@@ -168,7 +168,13 @@ func _fire() -> void:
 	var e: Enemy = primary_target()
 	var dmg: float = cfg.damage
 	var prev: Vector3 = cam.global_position
-	while e and last_targets.size() <= chain_count():
+	# The man in the Clinch is in the circuit: the arc goes through him first (+1 jump).
+	var chains: int = chain_count()
+	var held: Enemy = player.clinch_held()
+	if held:
+		e = held
+		chains += 1
+	while e and last_targets.size() <= chains:
 		last_targets.append(e)
 		var at: Vector3 = e.body.chest_position()
 		pts.append(at)

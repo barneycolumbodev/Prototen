@@ -298,6 +298,10 @@ func _fire() -> void:
 		var axis: Vector3 = dir.cross(Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT).normalized()
 		axis = axis.rotated(dir, _rng.randf() * TAU)
 		dir = dir.rotated(axis, deg_to_rad(spread) * sqrt(_rng.randf()))
+	# A man in the Clinch: point-blank through him, and on into whoever's behind.
+	var pb: Vector3 = player.clinch_point_blank(eye)
+	if pb != Vector3.ZERO:
+		dir = pb
 	var from: Vector3 = muzzle_tip.global_position if muzzle_tip else eye + dir * 0.6
 	Ballistics.fire(cfg.round, eye, dir, player, from)
 	EventBus.shot_fired.emit(player, eye, dir)

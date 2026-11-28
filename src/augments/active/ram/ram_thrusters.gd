@@ -125,7 +125,8 @@ func _on_active(_real: float) -> void:
 
 
 func _on_ram_hit(e: Enemy) -> void:
-	var push: float = ram_push()
+	# A man held in the Clinch rides the front of the burn: a rocket spear (× his mass).
+	var push: float = ram_push() * player.clinch_spear_scale()
 	var dmg: float = Player.slide_knock_damage(player.movement, push)
 	var lethal: bool = dmg >= e.health
 	var to: Vector3 = e.global_position - player.global_position

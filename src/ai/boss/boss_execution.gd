@@ -137,6 +137,12 @@ func script_start() -> void:
 	_script_go = true
 
 
+## RB: the Clinch starts it (docs/design.md §5.7c: brace zero, the grab is yours).
+func begin() -> void:
+	if not running and not done:
+		_script_go = true
+
+
 ## True if the operative could start it now: close, looking at him, alive.
 func can_start() -> bool:
 	var p: Player = _player()
@@ -159,7 +165,8 @@ func _process(delta: float) -> void:
 			prompt = false
 			return
 		prompt = can_start()
-		if _script_go or (prompt and Input.is_action_just_pressed(&"execute")):
+		# RB is the Clinch's: it calls begin() when he's down and in reach.
+		if _script_go:
 			_start()
 		return
 	t += real

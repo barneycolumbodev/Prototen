@@ -38,6 +38,17 @@ enum State { CHASE, WINDUP, LUNGE, RECOVER, BITE, FLINCH, DEAD }
 var state: State = State.CHASE
 ## Engulfed by the HV-3 swarm (docs/design.md §3.4e): yelping and twisting on the spot until swarm_kill().
 var engulfed: bool = false
+## Caught by the scruff in its leap (the Clinch, docs/design.md §5.7c, §8.8b):
+## hanging off the operative's left hand, flailing, until it's punted.
+var clinched: bool = false
+## Punted out of the Clinch: flying, flailing; it lands hurt (or dead at `_throw_lethal`).
+var thrown: bool = false
+var _throw_speed: float = 0.0
+var _throw_lethal: float = 9.0
+var _throw_t: float = 0.0
+var _throw_by: Node
+var _flail_t: float = 0.0
+var _spin: Vector3 = Vector3.ZERO
 var _engulf_t: float = 0.0
 ## How far the swarm has stripped it (set_flay).
 var flay: float = 0.0
@@ -294,6 +305,11 @@ func state_name() -> String:
 	return State.keys()[state]
 
 
+## In the air in its lunge: the one moment it can be caught (Brace 0).
+func is_leaping() -> bool:
+	return alive and state == State.LUNGE and not clinched
+
+
 func is_winding_up() -> bool:
 	return state == State.WINDUP
 
@@ -420,6 +436,12 @@ func _physics_process(delta: float) -> void:
 	if player == null or not is_instance_valid(player):
 		player = get_tree().get_first_node_in_group(&"player") as Player
 	var want: Vector3 = Vector3.ZERO
+	if clinched:
+		_flail(delta)
+		return
+	if thrown:
+		_thrown_frame(delta)
+		return
 	if engulfed:
 		_engulf_t -= delta
 		if _engulf_t <= 0.0:
@@ -597,6 +619,114 @@ func _voice(delta: float) -> void:
 		_growl_in = _rng.randf_range(config.growl_gap.x, config.growl_gap.y)
 		var bark: bool = _rng.randf() < config.bark_chance
 		Sfx.play_at(&"dog_bark" if bark else &"dog_growl", head_position(), 0.0 if bark else -3.0, 0.1)
+
+
+# ------------------------------------------------------------------ the Clinch
+
+## Caught by the scruff mid-leap. False if it isn't leaping (or can't be taken).
+func clinch_grab(_by: Node) -> bool:
+	if not alive or engulfed or clinched or state != State.LUNGE:
+		return false
+	clinched = true
+	_bit_this = true
+	remove_from_group(&"enemies")
+	remove_from_group(&"aim_assist_targets")
+	collision_layer = 0
+	collision_mask = 0
+	velocity = Vector3.ZERO
+	_knock = Vector3.ZERO
+	_run_vel = Vector3.ZERO
+	_flail_t = 0.0
+	_play(&"flinch", 0.04)
+	Sfx.play_at(&"dog_yelp", head_position(), 3.0, 0.1)
+	return true
+
+
+## Where it hangs this tick (the operative puts it there).
+func clinch_place(at: Vector3, yaw: float) -> void:
+	global_position = at
+	face(yaw)
+
+
+func _restore_layers() -> void:
+	clinched = false
+	collision_layer = Ballistics.LAYER_ENEMY if alive else 0
+	collision_mask = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS | Ballistics.LAYER_ENEMY | Ballistics.LAYER_CLIP if alive \
+			else Ballistics.LAYER_WORLD | Ballistics.LAYER_CLIP
+	if alive:
+		add_to_group(&"enemies")
+		add_to_group(&"aim_assist_targets")
+	if model:
+		model.rotation = Vector3.ZERO
+
+
+## Punted at `v` (m/s): it flies flailing and lands hurt, or dead at `lethal` m/s or more.
+func clinch_throw(v: Vector3, by: Node, lethal: float) -> void:
+	_restore_layers()
+	thrown = true
+	_throw_t = 0.0
+	_throw_by = by
+	_throw_speed = v.length()
+	_throw_lethal = lethal
+	_knock = _flat(v)
+	_run_vel = Vector3.ZERO
+	velocity = Vector3(0.0, v.y, 0.0)
+	_spin = Vector3(_rng.randf_range(-9.0, 9.0), _rng.randf_range(-4.0, 4.0), _rng.randf_range(-9.0, 9.0))
+	_play(&"flinch", 0.04)
+	Sfx.play_at(&"dog_yelp", head_position(), 4.0, 0.08)
+
+
+## Slammed into the floor by the scruff: dead.
+func clinch_spike(_by: Node) -> void:
+	_restore_layers()
+	Gore.spray(chest_position(), Vector3.UP, 1.2, 8)
+	Sfx.play_at(&"impact_flesh", chest_position(), 3.0, 0.08)
+	health = 0.0
+	die()
+
+
+## Let go (the operative died or was interrupted): it drops and shakes it off.
+func clinch_drop() -> void:
+	_restore_layers()
+	_enter(State.FLINCH)
+	_play(&"flinch", 0.04)
+
+
+func _flail(delta: float) -> void:
+	_flail_t -= delta
+	if _flail_t <= 0.0:
+		_flail_t = _rng.randf_range(0.14, 0.24)
+		_play(&"flinch", 0.03, _rng.randf_range(1.2, 1.8))
+		if model:
+			model.rotation = Vector3(_rng.randf_range(-0.35, 0.35), _rng.randf_range(-0.3, 0.3), _rng.randf_range(-0.45, 0.45))
+		if _rng.randf() < 0.45:
+			Sfx.play_at(&"dog_yelp", head_position(), 0.0, 0.15)
+
+
+func _thrown_frame(delta: float) -> void:
+	_throw_t += delta
+	if model:
+		model.rotation += _spin * delta
+	var vy: float = velocity.y - GRAVITY * delta
+	velocity = Vector3(_knock.x, vy, _knock.z)
+	move_and_slide()
+	_knock = _knock.move_toward(Vector3.ZERO, 1.5 * delta)
+	var hit_wall: bool = is_on_wall() and _knock.length() > 4.0
+	if (_throw_t > 0.12 and is_on_floor()) or hit_wall or _throw_t > 3.0:
+		thrown = false
+		if model:
+			model.rotation = Vector3.ZERO
+		var at: Vector3 = chest_position()
+		Sfx.play_at(&"impact_flesh", at, 2.0, 0.1)
+		Gore.spray(at, Vector3.UP, 0.9, 6)
+		if _throw_speed >= _throw_lethal or hit_wall:
+			health = 0.0
+			die()
+		else:
+			_hurt(config.flinch_damage + 10.0, _knock * 0.3, _throw_by, null)
+			if alive:
+				_enter(State.FLINCH)
+		_knock = Vector3.ZERO
 
 
 # ------------------------------------------------------------------ helpers

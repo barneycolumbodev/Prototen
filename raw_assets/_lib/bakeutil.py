@@ -201,3 +201,67 @@ def export_gltf(ob, path):
 def tri_count(ob):
     ob.data.calc_loop_triangles()
     return len(ob.data.loop_triangles)
+
+
+# ---------------------------------------------------------------- the support arm (docs/design.md §5.7c)
+# The Clinch takes the left hand off the gun to grab a collar: the game hides
+# the gun arms' left hand and arm (a `support_arm` node) so there's never a
+# second left hand on screen. Each arms build tags its pieces before joining
+# them (part_id 1 = the support arm), then splits the baked LOW mesh in two.
+
+def tag_support(meshes, is_support):
+    """Tags every face of each mesh object with part_id 1 (support arm) or 0 (firing arm)."""
+    for ob in meshes:
+        attr = ob.data.attributes.get("part_id") or ob.data.attributes.new("part_id", "INT", "FACE")
+        attr.data.foreach_set("value", [1 if is_support(ob) else 0] * len(ob.data.polygons))
+
+
+def split_support(low, name="support_arm", log=print):
+    """Moves the support arm's faces (part_id 1) into their own object `name`; returns it."""
+    import bmesh
+    sup = low.copy()
+    sup.data = low.data.copy()
+    sup.name = sup.data.name = name
+    for c in low.users_collection:
+        c.objects.link(sup)
+    for ob, keep in ((low, 0), (sup, 1)):
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        layer = bm.faces.layers.int.get("part_id")
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[layer] != keep], context="FACES")
+        bm.to_mesh(ob.data)
+        bm.free()
+        ob.data.attributes.remove(ob.data.attributes["part_id"])
+        log(f"{ob.name}: {tri_count(ob)} tris")
+    return sup
+
+
+def export_gltf_many(obs, path):
+    bpy.ops.object.select_all(action="DESELECT")
+    for ob in obs:
+        ob.select_set(True)
+    bpy.context.view_layer.objects.active = obs[0]
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLTF_SEPARATE", export_texture_dir="textures",
+                              use_selection=True, export_apply=True, export_tangents=True,
+                              export_image_format="AUTO")
+
+
+def write_vertex_tags(low, path):
+    """Writes every LOW vertex (glTF axes: x, z, -y) with its part_id, for tools/split_support_arm.py
+    to split an already-baked export without baking again."""
+    import json
+    me = low.data
+    layer = me.attributes["part_id"].data
+    tag = [0] * len(me.vertices)
+    for poly in me.polygons:
+        if layer[poly.index].value:
+            for vi in poly.vertices:
+                tag[vi] = 1
+    mw = low.matrix_world
+    out = []
+    for v in me.vertices:
+        p = mw @ v.co
+        out.append([round(p.x, 6), round(p.z, 6), round(-p.y, 6), tag[v.index]])
+    with open(path, "w") as f:
+        json.dump(out, f)
+    print(f"{low.name}: {len(out)} vertices tagged, {sum(t[3] for t in out)} in the support arm -> {path}")

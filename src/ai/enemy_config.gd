@@ -86,6 +86,16 @@ extends Resource
 @export_range(0.0, 1.0) var courage: float = 0.6
 @export_range(0.0, 1.0) var suppression_resist: float = 0.4
 
+@export_group("Clinch")
+## How hard he is to take by the collar (docs/design.md §5.7c): the
+## operative's Grip (usable strength) must reach his Brace, times the
+## modifiers in ClinchConfig (wounded, staggered, from behind, burning or
+## panicking; zero in the air or in a chop's wind-up). Above it, RB is a
+## Collar Check. 99: nobody (a boss until he's down on one knee).
+@export_range(0.0, 99.0) var clinch_brace: float = 1.05
+## His mass with what he carries (kg): held, it adds to the operative's load.
+@export_range(20.0, 400.0) var clinch_mass_kg: float = 78.0
+
 @export_group("Melee")
 ## A blade instead of a gun (the Hatchet Man, docs/design.md §8.8): no
 ## shooting, no cover-to-cover firefight. He flanks, sprints from cover to

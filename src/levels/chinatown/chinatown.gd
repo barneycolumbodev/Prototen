@@ -385,6 +385,12 @@ func _start_game(survival_mode: bool = false) -> void:
 			var dd: DogDemo = DogDemo.new()
 			dd.map = self
 			add_child(dd)
+		if arg == "--demo=clinch_glass":
+			spawns_on = false
+			var cg: ClinchDemo = ClinchDemo.new()
+			cg.map = self
+			cg.mode = "clinch_glass"
+			add_child.call_deferred(cg)
 		if arg == "--no-lod":
 			get_viewport().mesh_lod_threshold = 0.0  # capture A/B: every mesh at full detail
 		if arg == "--line-up":

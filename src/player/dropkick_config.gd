@@ -82,6 +82,10 @@ extends Resource
 @export var domino_morale_loss: float = 0.25
 ## How far he tips back (°) in flight, as a share of launch_tumble_deg.
 @export var domino_tumble_share: float = 0.85
+## A flyer at least this fast (m/s, horizontal) kills the men he bowls over
+## (0: never). The dropkick's flyers only knock men down; a man thrown out of
+## the Clinch at 13 m/s or more breaks them (docs/design.md §5.7c).
+@export var domino_lethal_speed: float = 0.0
 
 @export_group("Rebound & Recovery")
 ## Upward pop and backward recoil (m/s) when kicking off an enemy ("falling back").

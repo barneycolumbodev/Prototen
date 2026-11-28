@@ -39,6 +39,13 @@ signal slide_impact(enemy: Node, push: float)
 ## The player dropkicked a living enemy in midair (m/s launch shove given to him).
 @warning_ignore("unused_signal")
 signal dropkick_impact(enemy: Node, push: float)
+## The Clinch (docs/design.md §5.7c): a move out of the grip (&"grab",
+## &"collar_check", &"launch", &"overcharge", &"alley_oop", &"spike", ...),
+## and a kill out of it (the HUD's hitmarker, Survival's future stats).
+@warning_ignore("unused_signal")
+signal clinch_move(target: Node, move: StringName)
+@warning_ignore("unused_signal")
+signal clinch_kill(target: Node, move: StringName)
 ## Pause menu: start or stop wave mode.
 @warning_ignore("unused_signal")
 signal wave_mode_requested

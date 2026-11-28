@@ -68,6 +68,9 @@ func _physics_process(delta: float) -> void:
 	cooldown -= delta
 	var pressed: bool = _scripted or (player.input_enabled and not player.look_blocked and Input.is_action_just_pressed(&"melee"))
 	_scripted = false
+	# With a man in the Clinch, R3 is the knife in his neck (PlayerClinch).
+	if player.clinch and player.clinch.blocks_moves():
+		pressed = false
 	if pressed and cooldown <= 0.0 and windup_left < 0.0 and not player.dead and not player.is_mantling() and not player.is_dropkicking():
 		_start()
 	if windup_left >= 0.0:

@@ -156,6 +156,27 @@ const DROPKICK_PARAMS: Array = [
 	["Dropkick", "dive_roll_deg", 0.0, 18.0, 0.5, "Camera dive roll (°)"],
 ]
 
+## The Clinch (data/player/clinch_default.tres; docs/design.md §5.7c).
+const CLINCH_PARAMS: Array = [
+	["Clinch", "reach", 1.0, 4.0, 0.1, "Reach (m)"],
+	["Clinch", "cone_deg", 10.0, 80.0, 1.0, "Reach cone (°)"],
+	["Clinch", "window_time", 0.0, 1.5, 0.05, "Decision window (s)"],
+	["Clinch", "window_scale", 0.2, 1.0, 0.05, "Decision window speed (×)"],
+	["Clinch", "hold_time", 0.8, 5.0, 0.1, "Hold time (s)"],
+	["Clinch", "squad_hold_fire", 0.0, 2.0, 0.05, "Squad holds fire (s)"],
+	["Clinch", "carry_share", 0.0, 1.0, 0.05, "His weight on your load (×)"],
+	["Clinch", "throw_speed", 6.0, 26.0, 0.5, "Launch speed (m/s)"],
+	["Clinch", "throw_up", 0.0, 6.0, 0.1, "Launch lift (m/s)"],
+	["Clinch", "overcharge_scale", 1.0, 2.5, 0.05, "Overcharge (×)"],
+	["Clinch", "alley_up", 3.0, 12.0, 0.2, "Alley-oop height (m/s up)"],
+	["Clinch", "dive_up", 0.0, 7.0, 0.1, "Throw-dive up (m/s)"],
+	["Clinch", "dive_back", 0.0, 9.0, 0.1, "Throw-dive back (m/s)"],
+	["Clinch", "dive_slowmo_scale", 0.2, 1.0, 0.05, "Throw-dive slow motion (×)"],
+	["Clinch", "springboard_jump", 0.8, 2.0, 0.05, "Springboard (× jump)"],
+	["Clinch", "spike_ring", 0.0, 8.0, 0.25, "Spike stagger ring (m)"],
+	["Clinch", "check_brace_cut", 0.0, 0.8, 0.05, "Collar Check Brace cut"],
+]
+
 ## Dismemberment and blood (data/gore/gore_default.tres; 2026-11-11).
 const GORE_PARAMS: Array = [
 	["Gore", "toughness", 0.3, 3.0, 0.05, "Body toughness (× cut thresholds)"],
@@ -165,6 +186,7 @@ const GORE_PARAMS: Array = [
 var _root: Control
 var _move: MovementConfig
 var _dropkick: DropkickConfig
+var _clinch: ClinchConfig
 var _list: VBoxContainer
 var _readout: TextEdit
 var _first_focus: Control
@@ -193,6 +215,7 @@ func open() -> void:
 	_assist = player.aim_assist.config if player.aim_assist else null
 	_move = player.movement
 	_dropkick = player.dropkick_config
+	_clinch = player.clinch_config
 	_build()
 	_root.visible = true
 	DebugOverlay.visible = false
@@ -255,6 +278,16 @@ func save() -> void:
 			if def_dk and _same(val, def_dk.get(prop)):
 				continue
 			cfg.set_value("dropkick", prop, val)
+	if _clinch:
+		if cfg.has_section("clinch"):
+			cfg.erase_section("clinch")
+		var def_cl: ClinchConfig = ResourceLoader.load(_clinch.resource_path, "", ResourceLoader.CACHE_MODE_IGNORE) as ClinchConfig
+		for p: Array in CLINCH_PARAMS:
+			var prop: String = p[1]
+			var val: Variant = _clinch.get(prop)
+			if def_cl and _same(val, def_cl.get(prop)):
+				continue
+			cfg.set_value("clinch", prop, val)
 	for p: Array in GORE_PARAMS:
 		var prop: String = p[1]
 		cfg.set_value("gore", prop, Gore.config.get(prop))
@@ -373,6 +406,7 @@ static func load_saved_all(weapon: PlayerWeapon, assist: AimAssistConfig) -> voi
 	if player:
 		load_saved_movement(player.movement)
 		load_saved_dropkick(player.dropkick_config)
+		load_saved_clinch(player.clinch_config)
 	load_saved_gore()
 
 
@@ -384,6 +418,16 @@ static func load_saved_dropkick(dk: DropkickConfig) -> void:
 	for prop: String in cfg.get_section_keys("dropkick"):
 		if prop in dk:
 			dk.set(prop, cfg.get_value("dropkick", prop))
+
+
+## Applies saved Clinch tuning (the player's ClinchConfig).
+static func load_saved_clinch(cl: ClinchConfig) -> void:
+	var cfg: ConfigFile = ConfigFile.new()
+	if cl == null or cfg.load(SAVE_PATH) != OK or not cfg.has_section("clinch"):
+		return
+	for prop: String in cfg.get_section_keys("clinch"):
+		if prop in cl:
+			cl.set(prop, cfg.get_value("clinch", prop))
 
 
 ## Applies saved gore tuning (Gore.config).
@@ -488,6 +532,11 @@ func values_text() -> String:
 		for p: Array in DROPKICK_PARAMS:
 			var prop: String = p[1]
 			lines.append("%s = %s" % [prop, var_to_str(_dropkick.get(prop))])
+	if _clinch:
+		lines.append("# clinch (data/player/clinch_default.tres)")
+		for p: Array in CLINCH_PARAMS:
+			var prop: String = p[1]
+			lines.append("%s = %s" % [prop, var_to_str(_clinch.get(prop))])
 	lines.append("# gore (data/gore/gore_default.tres)")
 	for p: Array in GORE_PARAMS:
 		var prop: String = p[1]
@@ -537,7 +586,7 @@ func _build() -> void:
 			stats.reset())
 	_button("Restore defaults", _on_defaults)
 	var section: String = ""
-	for p: Array in WEAPON_PARAMS + (ASSIST_PARAMS if _assist else []) + (MOVE_PARAMS if _move else []) + (DROPKICK_PARAMS if _dropkick else []) + GORE_PARAMS:
+	for p: Array in WEAPON_PARAMS + (ASSIST_PARAMS if _assist else []) + (MOVE_PARAMS if _move else []) + (DROPKICK_PARAMS if _dropkick else []) + (CLINCH_PARAMS if _clinch else []) + GORE_PARAMS:
 		if not shows(p, _weapon.data):
 			continue
 		var sec: String = p[0]
@@ -556,6 +605,8 @@ func _build() -> void:
 				target = _move
 			"Dropkick":
 				target = _dropkick
+			"Clinch":
+				target = _clinch
 			"Gore":
 				target = Gore.config
 		var prop: String = p[1]
@@ -665,6 +716,12 @@ func _on_defaults() -> void:
 			for p: Array in DROPKICK_PARAMS:
 				var prop: String = p[1]
 				_dropkick.set(prop, fresh_dk.get(prop))
+	if _clinch:
+		var fresh_cl: ClinchConfig = ResourceLoader.load(_clinch.resource_path, "", ResourceLoader.CACHE_MODE_IGNORE) as ClinchConfig
+		if fresh_cl:
+			for p: Array in CLINCH_PARAMS:
+				var prop: String = p[1]
+				_clinch.set(prop, fresh_cl.get(prop))
 	var fresh_gore: GoreConfig = ResourceLoader.load(Gore.config.resource_path, "", ResourceLoader.CACHE_MODE_IGNORE) as GoreConfig
 	if fresh_gore:
 		for p: Array in GORE_PARAMS:
