@@ -1,0 +1,395 @@
+{
+ "entries": [
+  {
+   "source": "opengameart",
+   "page": "https://opengameart.org/content/the-free-firearm-sound-library",
+   "title": "The Free Firearm Sound Library | OpenGameArt.org",
+   "author": "bart",
+   "license": "CC0",
+   "description": "  From  The Free Firearm Sound Library homepage : \n  The firearm sound library was the brainchild of a team of college students with a mutual passion for the audio and \u00a0visual arts. In November, 2013 we launched a Kickstarter campaign to develop an extensive open source firearm sound effects library, and on December 7, 2013 our project was funded by an incredible group of backers and we went into full tilt production. This website serves to connect our backers with our two libraries, as well as to give credit to the backers who made it all possible.  \n   Along with the availability of these sounds comes the need to understand their proper application. The metadata included in the sound files along with some instructional videos will help make these sounds serve you to their full potential.  \n   Our team holds CC0 NO RIGHTS RESERVED for this library. It may be used without royalty or credit (though we would love to hear how you've used our sounds) for any application, personal or professional. Have at it!  \n Please note that OGA is not affiliated with this project, and as such, we encourage you to visit their site so as to make sure you're getting the latest version of the files: \n  http://freefirearmsfx.com \u00a0 raw \u00a0 prepared  \n Also note that their website includes instructions along with the raw versions of the sound effects, which are not archived here. \n Big thanks to  their team  and all of their  Kickstarter supporters  for this amazing collection! \n",
+   "files": [
+    {
+     "path": "raw_assets/audio/fetched/mp40/oga_Prepared_SFX_Library",
+     "bytes": 193954738,
+     "kept": [
+      "raw_assets/audio/fetched/mp40/oga_Prepared_SFX_Library/Prepared_SFX_Library__Carl_Gustav_M45__G_20P.wav",
+      "raw_assets/audio/fetched/mp40/oga_Prepared_SFX_Library/Prepared_SFX_Library__Carl_Gustav_M45__G_22P.wav",
+      "raw_assets/audio/fetched/mp40/oga_Prepared_SFX_Library/Prepared_SFX_Library__Carl_Gustav_M45__G_24P.wav",
+      "raw_assets/audio/fetched/mp40/oga_Prepared_SFX_Library/Prepared_SFX_Library__Carl_Gustav_M45__G_31P.wav",
+      "raw_assets/audio/fetched/mp40/oga_Prepared_SFX_Library/Prepared_SFX_Library__Carl_Gustav_M45__G_33P.wav",
+      "raw_assets/audio/fetched/mp40/oga_Prepared_SFX_Library/Prepared_SFX_Library__Carl_Gustav_M45__G_35P.wav",
+      "raw_assets/audio/fetched/mp40/oga_Prepared_SFX_Library/Prepared_SFX_Library__PPSh__P_16P.wav",
+      "raw_assets/audio/fetched/mp40/oga_Prepared_SFX_Library/Prepared_SFX_Library__PPSh__P_18P.wav",
+      "raw_assets/audio/fetched/mp40/oga_Prepared_SFX_Library/Prepared_SFX_Library__PPSh__P_22P.wav",
+      "raw_assets/audio/fetched/mp40/oga_Prepared_SFX_Library/Prepared_SFX_Library__PPSh__P_30P.wav",
+      "raw_assets/audio/fetched/mp40/oga_Prepared_SFX_Library/Prepared_SFX_Library__PPSh__P_32P.wav",
+      "raw_assets/audio/fetched/mp40/oga_Prepared_SFX_Library/Prepared_SFX_Library__PPSh__P_34P.wav"
+     ],
+     "all_members": [
+      "Prepared SFX Library/1911/A_34P.wav",
+      "Prepared SFX Library/1911/A_42P.wav",
+      "Prepared SFX Library/1917/B_16P.wav",
+      "Prepared SFX Library/1917/B_24P.wav",
+      "Prepared SFX Library/AK-47/C_27P.wav",
+      "Prepared SFX Library/AK-47/C_28P.wav",
+      "Prepared SFX Library/AK-47/C_29P.wav",
+      "Prepared SFX Library/AK-47/C_31P.wav",
+      "Prepared SFX Library/AK-47/C_34P.wav",
+      "Prepared SFX Library/AK-47/C_36P.wav",
+      "Prepared SFX Library/AR-15/D_24P.wav",
+      "Prepared SFX Library/AR-15/D_32P.wav",
+      "Prepared SFX Library/Arisaka/E_18P.wav",
+      "Prepared SFX Library/Arisaka/E_25P.wav",
+      "Prepared SFX Library/Bersa/F_41P.wav",
+      "Prepared SFX Library/Bersa/F_47P.wav",
+      "Prepared SFX Library/Carl Gustav M45/G_20P.wav",
+      "Prepared SFX Library/Carl Gustav M45/G_22P.wav",
+      "Prepared SFX Library/Carl Gustav M45/G_24P.wav",
+      "Prepared SFX Library/Carl Gustav M45/G_31P.wav",
+      "Prepared SFX Library/Carl Gustav M45/G_33P.wav",
+      "Prepared SFX Library/Carl Gustav M45/G_35P.wav",
+      "Prepared SFX Library/CD/H_16P.wav",
+      "Prepared SFX Library/CD/H_21P.wav",
+      "Prepared SFX Library/Marlin 336/I_17P.wav",
+      "Prepared SFX Library/Marlin 336/I_22P.wav",
+      "Prepared SFX Library/Model 12/K_17P.wav",
+      "Prepared SFX Library/Model 12/K_22P.wav",
+      "Prepared SFX Library/Model 1894/L_17P.wav",
+      "Prepared SFX Library/Model 1894/L_23P.wav",
+      "Prepared SFX Library/Mosin Nagant/M_21P.wav",
+      "Prepared SFX Library/Mosin Nagant/M_26P.wav",
+      "Prepared SFX Library/Mossberg/N_26P.wav",
+      "Prepared SFX Library/Mossberg/N_30P.wav",
+      "Prepared SFX Library/Nova/O_17P.wav",
+      "Prepared SFX Library/Nova/O_21P.wav",
+      "Prepared SFX Library/PPSh/P_16P.wav",
+      "Prepared SFX Library/PPSh/P_18P.wav",
+      "Prepared SFX Library/PPSh/P_22P.wav",
+      "Prepared SFX Library/PPSh/P_30P.wav",
+      "Prepared SFX Library/PPSh/P_32P.wav",
+      "Prepared SFX Library/PPSh/P_34P.wav",
+      "Prepared SFX Library/Ruger Mark III/R_30P.wav",
+      "Prepared SFX Library/Ruger Mark III/R_35P.wav",
+      "Prepared SFX Library/Ruger Single Six/S_11P.wav",
+      "Prepared SFX Library/Ruger Single Six/S_14P.wav",
+      "Prepared SFX Library/Savage 10 .300 Blackout/T_17P.wav",
+      "Prepared SFX Library/Savage 10 .300 Blackout/T_27P.wav",
+      "Prepared SFX Library/SKS/U_14P.wav",
+      "Prepared SFX Library/SKS/U_19P.wav",
+      "Prepared SFX Library/Smith & Wesson 642/V_22P.wav",
+      "Prepared SFX Library/Smith & Wesson 642/V_27P.wav",
+      "Prepared SFX Library/Tikka/W_24P.wav",
+      "Prepared SFX Library/Tikka/W_29P.wav",
+      "Prepared SFX Library/Walther PPQ/X_31P.wav",
+      "Prepared SFX Library/Walther PPQ/X_39P.wav",
+      "Prepared SFX Library/desktop.ini",
+      "Prepared SFX Library/Prepared Master Sheet.csv",
+      "Prepared SFX Library/1911/.DS_Store",
+      "Prepared SFX Library/1917/.DS_Store",
+      "Prepared SFX Library/AK-47/.DS_Store",
+      "Prepared SFX Library/AR-15/.DS_Store",
+      "Prepared SFX Library/Arisaka/.DS_Store",
+      "Prepared SFX Library/Bersa/.DS_Store",
+      "Prepared SFX Library/Carl Gustav M45/.DS_Store",
+      "Prepared SFX Library/CD/.DS_Store",
+      "Prepared SFX Library/Marlin 336/.DS_Store",
+      "Prepared SFX Library/Model 12/.DS_Store",
+      "Prepared SFX Library/Model 1894/.DS_Store",
+      "Prepared SFX Library/Mosin Nagant/.DS_Store",
+      "Prepared SFX Library/Mossberg/.DS_Store",
+      "Prepared SFX Library/Nova/.DS_Store",
+      "Prepared SFX Library/PPSh/.DS_Store",
+      "Prepared SFX Library/Ruger Mark III/.DS_Store",
+      "Prepared SFX Library/Ruger Single Six/.DS_Store",
+      "Prepared SFX Library/Savage 10 .300 Blackout/.DS_Store",
+      "Prepared SFX Library/SKS/.DS_Store",
+      "Prepared SFX Library/Smith & Wesson 642/.DS_Store",
+      "Prepared SFX Library/Tikka/.DS_Store",
+      "Prepared SFX Library/Walther PPQ/.DS_Store",
+      "Prepared SFX Library/.DS_Store",
+      "Prepared SFX Library/Walther PPQ",
+      "Prepared SFX Library/Tikka",
+      "Prepared SFX Library/Smith & Wesson 642",
+      "Prepared SFX Library/SKS",
+      "Prepared SFX Library/Savage 10 .300 Blackout",
+      "Prepared SFX Library/Ruger Single Six",
+      "Prepared SFX Library/Ruger Mark III",
+      "Prepared SFX Library/PPSh",
+      "Prepared SFX Library/Nova",
+      "Prepared SFX Library/Mossberg",
+      "Prepared SFX Library/Mosin Nagant",
+      "Prepared SFX Library/Model 1894",
+      "Prepared SFX Library/Model 12",
+      "Prepared SFX Library/Marlin 336",
+      "Prepared SFX Library/CD",
+      "Prepared SFX Library/Carl Gustav M45",
+      "Prepared SFX Library/Bersa",
+      "Prepared SFX Library/Arisaka",
+      "Prepared SFX Library/AR-15",
+      "Prepared SFX Library/AK-47",
+      "Prepared SFX Library/1917",
+      "Prepared SFX Library/1911",
+      "Prepared SFX Library"
+     ],
+     "url": "https://opengameart.org/sites/default/files/Prepared%20SFX%20Library.7z"
+    }
+   ]
+  },
+  {
+   "source": "commons",
+   "page": "https://commons.wikimedia.org/wiki/File:MP40.ogv",
+   "title": "File:MP40.ogv",
+   "license": "CC0",
+   "author": "U.S. Army Signal Corps",
+   "description": "This War Department Film Bulletin explains the handling and maintaining of the standard german infantery weapons in order to enable U.S. troops to identify and, when the opportunity exists, to operate them.\nThis movie was produced for the preparation of commandos and paratroops units for the invasion in normandy",
+   "files": [
+    {
+     "url": "https://upload.wikimedia.org/wikipedia/commons/6/67/MP40.ogv?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+     "path": "raw_assets/audio/fetched/mp40/commons_MP40.org&utm_campaign=imageinfo&utm_content=original",
+     "bytes": 16441657
+    }
+   ]
+  },
+  {
+   "source": "freesound",
+   "page": "https://freesound.org/people/InvisibleFrequencies/sounds/197372/",
+   "id": "197372",
+   "author": "InvisibleFrequencies",
+   "title": "Storm \u2014 Bristol, July 2013 [MP3 320kbps] by InvisibleFrequencies",
+   "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "description": "",
+   "files": [
+    {
+     "url": "https://cdn.freesound.org/previews/197/197372_1941075-hq.mp3",
+     "path": "raw_assets/audio/fetched/mp40/fs_197372_Storm_Bristol_July_2013_MP3_320kbps_by_InvisibleFrequencies.mp3",
+     "bytes": 60018096
+    }
+   ]
+  },
+  {
+   "source": "freesound",
+   "page": "https://freesound.org/people/gregconquest/sounds/812237/",
+   "id": "812237",
+   "author": "gregconquest",
+   "title": "sine waves, 20Hz-40kHz at 24bit96kHz, frequencies announced by gregconquest",
+   "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "description": "",
+   "files": [
+    {
+     "url": "https://cdn.freesound.org/previews/812/812237_3488502-hq.mp3",
+     "path": "raw_assets/audio/fetched/mp40/fs_812237_sine_waves_20Hz-40kHz_at_24bit96kHz_frequencies_announced_by.mp3",
+     "bytes": 2667000
+    }
+   ]
+  },
+  {
+   "source": "freesound",
+   "page": "https://freesound.org/people/FunWithSound/sounds/406098/",
+   "id": "406098",
+   "author": "FunWithSound",
+   "title": "Roadside Parking Lot 1.mp3 by FunWithSound",
+   "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "description": "",
+   "files": [
+    {
+     "url": "https://cdn.freesound.org/previews/406/406098_6456158-hq.mp3",
+     "path": "raw_assets/audio/fetched/mp40/fs_406098_Roadside_Parking_Lot_1.mp3_by_FunWithSound.mp3",
+     "bytes": 4139500
+    }
+   ]
+  },
+  {
+   "source": "freesound",
+   "page": "https://freesound.org/people/e9118586020/sounds/567612/",
+   "id": "567612",
+   "author": "e9118586020",
+   "title": ".40 Pistol Various Foley by e9118586020",
+   "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "description": "",
+   "files": [
+    {
+     "url": "https://cdn.freesound.org/previews/567/567612_5772061-hq.mp3",
+     "path": "raw_assets/audio/fetched/mp40/fs_567612_.40_Pistol_Various_Foley_by_e9118586020.mp3",
+     "bytes": 1940751
+    }
+   ]
+  },
+  {
+   "source": "freesound",
+   "page": "https://freesound.org/people/FunWithSound/sounds/608112/",
+   "id": "608112",
+   "author": "FunWithSound",
+   "title": "Horn 9 (Federal).mp3 by FunWithSound",
+   "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "description": "",
+   "files": [
+    {
+     "url": "https://cdn.freesound.org/previews/608/608112_6456158-hq.mp3",
+     "path": "raw_assets/audio/fetched/mp40/fs_608112_Horn_9_Federal_.mp3_by_FunWithSound.mp3",
+     "bytes": 104256
+    }
+   ]
+  },
+  {
+   "source": "freesound",
+   "page": "https://freesound.org/people/clothespeg/sounds/617618/",
+   "id": "617618",
+   "author": "clothespeg",
+   "title": "verbal abuse by clothespeg",
+   "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "description": "",
+   "files": [
+    {
+     "url": "https://cdn.freesound.org/previews/617/617618_13451617-hq.mp3",
+     "path": "raw_assets/audio/fetched/mp40/fs_617618_verbal_abuse_by_clothespeg.mp3",
+     "bytes": 3756267
+    }
+   ]
+  },
+  {
+   "source": "freesound",
+   "page": "https://freesound.org/people/lucasgonze/sounds/58976/",
+   "id": "58976",
+   "author": "lucasgonze",
+   "title": "LucasGonze-FrogInTheWell-bit8.wav by lucasgonze",
+   "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "description": "",
+   "files": [
+    {
+     "url": "https://cdn.freesound.org/previews/58/58976_741869-hq.mp3",
+     "path": "raw_assets/audio/fetched/mp40/fs_58976_LucasGonze-FrogInTheWell-bit8.wav_by_lucasgonze.mp3",
+     "bytes": 50514
+    }
+   ]
+  },
+  {
+   "source": "freesound",
+   "page": "https://freesound.org/people/CraftyIndividual/sounds/418431/",
+   "id": "418431",
+   "author": "CraftyIndividual",
+   "title": "FNP90 burst.mp3 by CraftyIndividual",
+   "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "description": "",
+   "files": [
+    {
+     "url": "https://cdn.freesound.org/previews/418/418431_6481539-hq.mp3",
+     "path": "raw_assets/audio/fetched/mp40/fs_418431_FNP90_burst.mp3_by_CraftyIndividual.mp3",
+     "bytes": 57513
+    }
+   ]
+  },
+  {
+   "source": "freesound",
+   "page": "https://freesound.org/people/Franki-01234/sounds/201672/",
+   "id": "201672",
+   "author": "Franki-01234",
+   "title": "MP5 submachine gun down the block.aif by Franki-01234",
+   "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "description": "",
+   "files": [
+    {
+     "url": "https://cdn.freesound.org/previews/201/201672_3749344-hq.mp3",
+     "path": "raw_assets/audio/fetched/mp40/fs_201672_MP5_submachine_gun_down_the_block.aif_by_Franki-01234.mp3",
+     "bytes": 42528
+    }
+   ]
+  },
+  {
+   "source": "freesound",
+   "page": "https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/854494/",
+   "id": "854494",
+   "author": "ser%C3%B8ut%C5%8Dnin--depriv%C9%99d",
+   "title": "A submachine gun being dropped on the floor // very metallic sounding // 3 takes by ser\u00f8ut\u014dnin--depriv\u0259d",
+   "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "description": "",
+   "files": [
+    {
+     "url": "https://cdn.freesound.org/previews/854/854494_7157894-hq.mp3",
+     "path": "raw_assets/audio/fetched/mp40/fs_854494_A_submachine_gun_being_dropped_on_the_floor_very_metallic_so.mp3",
+     "bytes": 144231
+    }
+   ]
+  },
+  {
+   "source": "freesound",
+   "page": "https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/677160/",
+   "id": "677160",
+   "author": "ser%C3%B8ut%C5%8Dnin--depriv%C9%99d",
+   "title": "Uzi submachine gun being reloaded while empty. Full sequence by ser\u00f8ut\u014dnin--depriv\u0259d",
+   "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "description": "",
+   "files": [
+    {
+     "url": "https://cdn.freesound.org/previews/677/677160_7157894-hq.mp3",
+     "path": "raw_assets/audio/fetched/mp40/fs_677160_Uzi_submachine_gun_being_reloaded_while_empty._Full_sequence.mp3",
+     "bytes": 100249
+    }
+   ]
+  },
+  {
+   "source": "freesound",
+   "page": "https://freesound.org/people/insaind/sounds/558210/",
+   "id": "558210",
+   "author": "insaind",
+   "title": "gun I: SMG 1.wav by insaind",
+   "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "description": "",
+   "files": [
+    {
+     "url": "https://cdn.freesound.org/previews/558/558210_9336536-hq.mp3",
+     "path": "raw_assets/audio/fetched/mp40/fs_558210_gun_I_SMG_1.wav_by_insaind.mp3",
+     "bytes": 97911
+    }
+   ]
+  },
+  {
+   "source": "freesound",
+   "page": "https://freesound.org/people/oneshotofficial/sounds/616757/",
+   "id": "616757",
+   "author": "oneshotofficial",
+   "title": "MP5A3 Reload by oneshotofficial",
+   "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "description": "",
+   "files": [
+    {
+     "url": "https://cdn.freesound.org/previews/616/616757_13618669-hq.mp3",
+     "path": "raw_assets/audio/fetched/mp40/fs_616757_MP5A3_Reload_by_oneshotofficial.mp3",
+     "bytes": 36945
+    }
+   ]
+  },
+  {
+   "source": "freesound",
+   "page": "https://freesound.org/people/OutsidetheboxAudio/sounds/612165/",
+   "id": "612165",
+   "author": "OutsidetheboxAudio",
+   "title": "Retro Sub-machine gun reload by OutsidetheboxAudio",
+   "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "description": "",
+   "files": [
+    {
+     "url": "https://cdn.freesound.org/previews/612/612165_13163383-hq.mp3",
+     "path": "raw_assets/audio/fetched/mp40/fs_612165_Retro_Sub-machine_gun_reload_by_OutsidetheboxAudio.mp3",
+     "bytes": 32463
+    }
+   ]
+  },
+  {
+   "source": "freesound",
+   "page": "https://freesound.org/people/RoozyDB/sounds/478002/",
+   "id": "478002",
+   "author": "RoozyDB",
+   "title": "SMG magazine out by RoozyDB",
+   "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "description": "",
+   "files": [
+    {
+     "url": "https://cdn.freesound.org/previews/478/478002_8171657-hq.mp3",
+     "path": "raw_assets/audio/fetched/mp40/fs_478002_SMG_magazine_out_by_RoozyDB.mp3",
+     "bytes": 14303
+    }
+   ]
+  }
+ ],
+ "errors": []
+}
