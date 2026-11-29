@@ -187,6 +187,9 @@ var _model: Node3D
 var _tree: AnimationTree
 var _sim: PhysicalBoneSimulator3D
 var _bones: Dictionary[StringName, PhysicalBone3D] = {}
+## ghost_world(): seconds left, and each bone's own collision mask.
+var _ghost_left: float = 0.0
+var _ghost_masks: Dictionary[PhysicalBone3D, int] = {}
 var _meshes: Dictionary[StringName, MeshInstance3D] = {}
 var _gun_socket: BoneAttachment3D
 var _wounds: PackedVector4Array = PackedVector4Array()
@@ -673,6 +676,26 @@ func fling_spin(velocity: Vector3, spin: Vector3) -> void:
 		pb.angular_velocity = spin
 
 
+## The ragdoll passes through the world for `seconds` (a thrown man going
+## over a balustrade's handrail once its glass has burst).
+func ghost_world(seconds: float) -> void:
+	if not ragdolling:
+		return
+	_ghost_left = seconds
+	for pb: PhysicalBone3D in _bones.values():
+		if not _ghost_masks.has(pb):
+			_ghost_masks[pb] = pb.collision_mask
+		pb.collision_mask = _ghost_masks[pb] & ~Ballistics.LAYER_WORLD
+
+
+## Adds `v` (m/s, world) to every bone of the ragdoll.
+func add_velocity(v: Vector3) -> void:
+	if not ragdolling:
+		return
+	for pb: PhysicalBone3D in _bones.values():
+		pb.linear_velocity += v
+
+
 func chest_velocity() -> Vector3:
 	var pb: PhysicalBone3D = chest_body()
 	return pb.linear_velocity if pb and ragdolling else Vector3.ZERO
@@ -727,6 +750,13 @@ func unfreeze() -> void:
 
 
 func _process(delta: float) -> void:
+	if _ghost_left > 0.0:
+		_ghost_left -= delta
+		if _ghost_left <= 0.0:
+			for pb: PhysicalBone3D in _ghost_masks.keys():
+				if is_instance_valid(pb):
+					pb.collision_mask = _ghost_masks[pb]
+			_ghost_masks.clear()
 	if not ragdolling:
 		pose.step_springs(delta)
 	elif not frozen:

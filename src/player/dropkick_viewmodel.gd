@@ -473,12 +473,12 @@ func _build_beat_keys() -> void:
 		_beat_keys.append(BeatKey.new(a * 0.55, Vector3(0.05, -0.46, 0.12), Vector3(-10.0, 0.0, 0.0), Vector3(58.0, -12.0, 6.0), -46.0, Vector3(20.0, 34.0, -18.0)))
 		_beat_keys.append(BeatKey.new(a, Vector3(0.04, -0.5, 0.02), Vector3(-8.0, 0.0, 0.0), Vector3(48.0, -14.0, 8.0), -10.0, Vector3(8.0, 38.0, -22.0)))
 		_beat_keys.append(BeatKey.new(a + 0.04, Vector3(0.04, -0.5, 0.04), Vector3(-8.0, 0.0, 0.0), Vector3(46.0, -14.0, 8.0), -14.0, Vector3(8.0, 36.0, -20.0)))
-		# Up to the chest, then the boot planted on his back.
-		_beat_keys.append(BeatKey.new(lerpf(a, b, 0.6), Vector3(0.02, -0.28, 0.16), Vector3(-6.0, 0.0, 2.0), Vector3(108.0, -4.0, 2.0), -108.0, Vector3(20.0, 0.0, -2.0)))
-		_beat_keys.append(BeatKey.new(b, Vector3(0.02, -0.26, 0.1), Vector3(-4.0, 0.0, 3.0), Vector3(90.0, -3.0, 2.0), -52.0, Vector3(4.0, 0.0, -2.0)))
+		# Up to the chest, then the boot planted between his shoulder blades.
+		_beat_keys.append(BeatKey.new(lerpf(a, b, 0.6), Vector3(0.02, -0.1, 0.16), Vector3(-6.0, 0.0, 2.0), Vector3(114.0, -4.0, 2.0), -112.0, Vector3(20.0, 0.0, -2.0)))
+		_beat_keys.append(BeatKey.new(b, Vector3(0.03, -0.1, 0.1), Vector3(-4.0, 0.0, 3.0), Vector3(96.0, -3.0, 2.0), -44.0, Vector3(6.0, 0.0, -2.0)))
 		# The push: the leg drives straight as he drops away below.
-		_beat_keys.append(BeatKey.new(b + 0.1, Vector3(0.02, -0.32, 0.04), Vector3(-10.0, 0.0, 3.0), Vector3(70.0, -2.0, 2.0), -6.0, Vector3(-6.0, 0.0, -2.0)))
-		_beat_keys.append(BeatKey.new(b + 0.16, Vector3(0.02, -0.4, 0.06), Vector3(-14.0, 0.0, 2.0), Vector3(62.0, -2.0, 2.0), -8.0, Vector3(-4.0, 0.0, 0.0)))
+		_beat_keys.append(BeatKey.new(b + 0.1, Vector3(0.02, -0.1, 0.04), Vector3(-10.0, 0.0, 3.0), Vector3(82.0, -2.0, 2.0), -6.0, Vector3(-6.0, 0.0, -2.0)))
+		_beat_keys.append(BeatKey.new(b + 0.16, Vector3(0.02, -0.22, 0.06), Vector3(-14.0, 0.0, 2.0), Vector3(68.0, -2.0, 2.0), -8.0, Vector3(-4.0, 0.0, 0.0)))
 	else:
 		_beat_keys.append(BeatKey.new(a * 0.55, Vector3(0.02, -0.3, 0.16), Vector3(-6.0, 0.0, 2.0), Vector3(104.0, -4.0, 2.0), -104.0, Vector3(18.0, 0.0, -2.0)))
 		_beat_keys.append(BeatKey.new(a, Vector3(0.02, -0.27, 0.06), Vector3(-4.0, 0.0, 3.0), Vector3(86.0, -3.0, 2.0), -6.0, Vector3(-2.0, 0.0, -2.0)))

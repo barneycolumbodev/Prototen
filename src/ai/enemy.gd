@@ -202,6 +202,8 @@ var _hurl_crunch: float = 0.0
 var _hurl_burst: float = 0.0
 var _hurl_knock: float = 4.0
 var _hurl_lethal: float = 9.0
+## Until this (s of the flight) he's going over a handrail: no crunch.
+var _hurl_ghost_until: float = -1.0
 var _hurl_speeds: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0])
 var _hurl_vels: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 ## Crunches since start (tests, demos).
@@ -573,7 +575,7 @@ func _update_launch(delta: float) -> bool:
 		_launch_vy_min = minf(_launch_vy_min, velocity.y)
 		if _launch_down:
 			# Over on his face: falling forward, faster as he goes.
-			var u: float = clampf(_launch_down_t / 0.32, 0.0, 1.0)
+			var u: float = clampf(_launch_down_t / 0.26, 0.0, 1.0)
 			_launch_tilt = -(PI * 0.5 - 0.06) * u * u
 		elif not is_zero_approx(_launch_spin):
 			_launch_tilt += _launch_spin * delta
@@ -616,7 +618,7 @@ func _update_launch(delta: float) -> bool:
 					return true
 	elif _launch_down:
 		# Face-down until his stun is nearly up, then back on his feet.
-		var u: float = clampf(_launch_down_t / 0.32, 0.0, 1.0)
+		var u: float = clampf(_launch_down_t / 0.26, 0.0, 1.0)
 		var hold: float = -(PI * 0.5 - 0.06) * u * u
 		var rise: float = clampf((_launch_time - (_launch_stun - 0.55)) / 0.55, 0.0, 1.0)
 		_launch_tilt = hold * (1.0 - rise * rise * (3.0 - 2.0 * rise))
@@ -881,6 +883,7 @@ func clinch_hurl(v: Vector3, spin: Vector3, by: Node, cfg: ClinchConfig, burst_s
 	_hurl_lethal = cfg.hurl_lethal_speed
 	_hurl_speeds.fill(v.length())
 	_hurl_vels.fill(v)
+	_hurl_ghost_until = -1.0
 	morale = 0.0
 	if Sfx.claim_death_voice():
 		vocal(&"death_scream", 1.0, 0.08)
@@ -1215,7 +1218,7 @@ func _update_hurl(at: Vector3, v: Vector3) -> void:
 	_hurl_vels[0] = _hurl_vels[1]
 	_hurl_vels[1] = _hurl_vels[2]
 	_hurl_vels[2] = v
-	if alive and _thrown_time > 0.06 and before - sp > maxf(2.2, before * 0.32):
+	if alive and _thrown_time > 0.06 and _thrown_time > _hurl_ghost_until and before - sp > maxf(2.2, before * 0.32):
 		# A hard stop over the last few ticks: he hit something.
 		if before >= _hurl_crunch:
 			_crunch_on(before_v, before)
@@ -1230,8 +1233,14 @@ func _update_hurl(at: Vector3, v: Vector3) -> void:
 		var gp: GlassPanes = g as GlassPanes
 		if gp == null:
 			continue
-		for k: int in gp.panes_near(at + v * 0.05, 0.7):
+		var near: PackedInt32Array = gp.panes_near(at + v * 0.05, 0.7)
+		for k: int in near:
 			gp.shatter(k, v.normalized() if sp > 0.1 else Vector3.FORWARD, at)
+		if not near.is_empty() and _hurl_ghost_until < 0.0:
+			# A balustrade: the glass bursts and he goes on over its handrail.
+			_hurl_ghost_until = _thrown_time + 0.3
+			body.ghost_world(0.3)
+			body.add_velocity(Vector3.UP * 1.4)
 	if sp < _hurl_knock:
 		return
 	for n: Node in get_tree().get_nodes_in_group(&"enemies"):

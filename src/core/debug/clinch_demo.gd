@@ -170,19 +170,21 @@ func _room_script() -> void:
 			_shoot("push")
 		272:
 			_shoot("leap")
-	if _frame >= 270 and _frame < 320 and _oop and is_instance_valid(_oop):
+	if _frame >= 276 and _frame < 330 and _oop and is_instance_valid(_oop):
 		# Down at him from the air, firing.
 		var to: Vector3 = _oop.body.chest_position() - _player.camera().global_position
 		var want: float = atan2(to.y, Vector2(to.x, to.z).length())
 		_player.set_view(_player.yaw, lerpf(_player.pitch, want, 0.35))
-		if _frame % 6 == 0:
+		if _frame >= 288 and _frame % 6 == 0:
 			w.script_input(true, false)
 	match _frame:
-		286:
+		282:
+			_shoot("air_aim")
+		296:
 			_shoot("air_fire")
 			_report.append("launch: dive=%s source=%s height=%.2f man alive=%s down=%s" % [_player.in_dive_stance(),
 					_player.dive_source(), _player.global_position.y, _oop.alive, _oop.launched])
-		320:
+		330:
 			w.end_script_input()
 		360:
 			_player.global_position = Vector3(2.0, 0.0, -4.0)
@@ -236,10 +238,12 @@ func _glass_script() -> void:
 			_shoot("glass_over")
 		110:
 			_shoot("glass_fall")
+		150:
+			_shoot("glass_landed")
 		170:
 			var hotel: HotelMap = map as HotelMap
-			_report.append("glass: broken=%d man y=%.2f alive=%s" % [hotel.glass.broken if hotel else -1,
-					_men[0].global_position.y if is_instance_valid(_men[0]) else -99.0, _men[0].alive])
+			_report.append("glass: broken=%d his chest y=%.2f alive=%s" % [hotel.glass.broken if hotel else -1,
+					_men[0].body.chest_position().y if is_instance_valid(_men[0]) else -99.0, _men[0].alive])
 			_finish()
 
 
