@@ -1,26 +1,20 @@
 {
- "out": "raw_assets/audio/fetched/magnum",
- "opengameart": [],
- "commons": [],
- "freesound_pages": [
-  "Shark_Anthony/683186",
-  "Shark_Anthony/683175",
-  "DarkShroom/645316",
-  "Nox_Sound/541818",
-  "Jon285/34708",
-  "reishugo/346906",
-  "ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/693125",
-  "ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/677159",
-  "Dredile/177863",
-  "tkane0512/722902",
-  "ajoyce86/240698",
-  "acidsnowflake/402790",
-  "AugustSandberg/508745",
-  "e9118586020/567611",
-  "shelbyshark/501560"
- ],
+ "out": "raw_assets/audio/fetched/mp40",
+ "opengameart": ["https://opengameart.org/content/the-free-firearm-sound-library"],
+ "keep": "Carl Gustav|PPSh|Master Sheet",
+ "commons": ["File:MP40.ogv"],
+ "freesound_pages": [],
  "freesound_ids": [],
- "freesound_queries": [],
- "per_query": 6,
- "manifest": "manifest_provenance.json"
+ "freesound_queries": [
+  "MP40",
+  "MP 40 submachine gun",
+  "submachine gun burst",
+  "9mm submachine gun",
+  "sten gun",
+  "submachine gun reload",
+  "submachine gun magazine",
+  "open bolt cocking"
+ ],
+ "per_query": 7,
+ "manifest": "manifest.json"
 }
