@@ -8,6 +8,7 @@
 script = ExtResource("1")
 icon = ExtResource("wheel_icon")
 display_name = "SL-9 Slagger"
+sidearm = true
 weapon_class = 0
 wheel_category = 5
 caliber = "Plasma cell"

@@ -107,16 +107,17 @@ const SEGMENT_ORDER: Array[StringName] = [&"head", &"upper_arm_L", &"forearm_L",
 		&"hand_R", &"thigh_L", &"shin_L", &"thigh_R", &"shin_R"]
 
 const STANCES: Array[StringName] = [&"loco", &"run", &"idle", &"cover", &"crouch_aim", &"blind_fire",
-		&"gut", &"crawl", &"surrender", &"flee", &"cower", &"melee_ready", &"melee_run", &"melee_crouch",
+		&"gut", &"crawl", &"surrender", &"flee", &"cower", &"choked", &"melee_ready", &"melee_run", &"melee_crouch",
 		&"brute_ready", &"brute_walk", &"brute_run", &"cannon", &"kneel_down"]
+## &"choked": held as a shield in the Clinch (on his toes, hands at his throat).
 const GUN_STANCES: Array[StringName] = [&"loco", &"run", &"idle", &"cover", &"crouch_aim", &"blind_fire",
-		&"gut", &"crawl", &"surrender", &"flee", &"cower"]
+		&"gut", &"crawl", &"surrender", &"flee", &"cower", &"choked"]
 const MELEE_TREE_STANCES: Array[StringName] = [&"melee_ready", &"melee_run", &"melee_crouch",
-		&"gut", &"crawl", &"surrender", &"flee", &"cower"]
+		&"gut", &"crawl", &"surrender", &"flee", &"cower", &"choked"]
 const BOSS_TREE_STANCES: Array[StringName] = [&"brute_ready", &"brute_walk", &"brute_run", &"cannon", &"kneel_down",
 		&"gut", &"crawl", &"surrender", &"flee", &"cower"]
 const LOOPS: Array[StringName] = [&"aim", &"idle", &"walk_f", &"walk_b", &"walk_l", &"walk_r", &"run", &"cover",
-		&"crouch_aim", &"blind_fire", &"gut", &"crawl", &"surrender", &"flee", &"cower", &"melee_ready", &"melee_run", &"melee_crouch",
+		&"crouch_aim", &"blind_fire", &"gut", &"crawl", &"surrender", &"flee", &"cower", &"choked", &"melee_ready", &"melee_run", &"melee_crouch",
 		&"brute_ready", &"brute_walk", &"brute_run", &"cannon", &"kneel_down"]
 const UPPER_BONES: Array[StringName] = [&"spine", &"chest", &"neck", &"head", &"clavicle.L", &"clavicle.R",
 		&"upper_arm.L", &"upper_arm.R", &"forearm.L", &"forearm.R", &"hand.L", &"hand.R", &"fingers.L", &"fingers.R", &"weapon"]
@@ -186,6 +187,9 @@ var _model: Node3D
 var _tree: AnimationTree
 var _sim: PhysicalBoneSimulator3D
 var _bones: Dictionary[StringName, PhysicalBone3D] = {}
+## ghost_world(): seconds left, and each bone's own collision mask.
+var _ghost_left: float = 0.0
+var _ghost_masks: Dictionary[PhysicalBone3D, int] = {}
 var _meshes: Dictionary[StringName, MeshInstance3D] = {}
 var _gun_socket: BoneAttachment3D
 var _wounds: PackedVector4Array = PackedVector4Array()
@@ -658,6 +662,40 @@ func fling(velocity: Vector3) -> void:
 		pb.linear_velocity = velocity
 
 
+## Throws the whole ragdoll turning over: every bone moves as one body
+## spinning at `spin` (rad/s, world) about the chest, then the joints take over.
+func fling_spin(velocity: Vector3, spin: Vector3) -> void:
+	if not ragdolling:
+		return
+	if frozen:
+		unfreeze()
+	var pb_c: PhysicalBone3D = chest_body()
+	var c: Vector3 = pb_c.global_position if pb_c else global_position
+	for pb: PhysicalBone3D in _bones.values():
+		pb.linear_velocity = velocity + spin.cross(pb.global_position - c)
+		pb.angular_velocity = spin
+
+
+## The ragdoll passes through the world for `seconds` (a thrown man going
+## over a balustrade's handrail once its glass has burst).
+func ghost_world(seconds: float) -> void:
+	if not ragdolling:
+		return
+	_ghost_left = seconds
+	for pb: PhysicalBone3D in _bones.values():
+		if not _ghost_masks.has(pb):
+			_ghost_masks[pb] = pb.collision_mask
+		pb.collision_mask = _ghost_masks[pb] & ~Ballistics.LAYER_WORLD
+
+
+## Adds `v` (m/s, world) to every bone of the ragdoll.
+func add_velocity(v: Vector3) -> void:
+	if not ragdolling:
+		return
+	for pb: PhysicalBone3D in _bones.values():
+		pb.linear_velocity += v
+
+
 func chest_velocity() -> Vector3:
 	var pb: PhysicalBone3D = chest_body()
 	return pb.linear_velocity if pb and ragdolling else Vector3.ZERO
@@ -712,6 +750,13 @@ func unfreeze() -> void:
 
 
 func _process(delta: float) -> void:
+	if _ghost_left > 0.0:
+		_ghost_left -= delta
+		if _ghost_left <= 0.0:
+			for pb: PhysicalBone3D in _ghost_masks.keys():
+				if is_instance_valid(pb):
+					pb.collision_mask = _ghost_masks[pb]
+			_ghost_masks.clear()
 	if not ragdolling:
 		pose.step_springs(delta)
 	elif not frozen:

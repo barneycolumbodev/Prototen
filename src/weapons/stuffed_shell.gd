@@ -1,10 +1,10 @@
 class_name StuffedShell
 extends Node3D
-## An M32 shell stuffed live into a man's vest in the Clinch (RT with the
-## M32, docs/design.md §5.7c): the fuze is armed by hand, so the 9 m minimum
-## doesn't apply. It beeps and blinks on his chest and bursts `fuse` s later
-## (world time: RX-9 slows it), or the moment he lands from a throw, wherever
-## you threw him. A human mortar. The burst is the round's own
+## An M32 shell fired into a man's back in the Clinch (X, docs/design.md
+## §5.7c, owner 2026-11-29: "fire a grenade into them and then kick them
+## forward"): point-blank, armed by hand, so the 9 m minimum doesn't apply. It
+## beeps and blinks in him and bursts `fuse` s later (world time: RX-9 slows
+## it), or the moment he hits something after the kick. A human mortar. The burst is the round's own
 ## (Explosion.grenade: blast, fragments, fireball).
 
 const SCENE_PATH: String = "res://assets/weapons/m32/grenade_40mm.gltf"
@@ -29,8 +29,9 @@ var _dot: MeshInstance3D
 var _dot_mat: StandardMaterial3D
 
 
-## Puts a live shell on `e`'s chest. Returns it.
-static func attach(e: Enemy, g: GrenadeData, w: WeaponData, by: Node, p_fuse: float, p_beep: float) -> StuffedShell:
+## Puts a live shell on `e`'s chest (in his back with `in_back`: the Clinch's
+## X fires it in there). Returns it.
+static func attach(e: Enemy, g: GrenadeData, w: WeaponData, by: Node, p_fuse: float, p_beep: float, in_back: bool = false) -> StuffedShell:
 	var s: StuffedShell = StuffedShell.new()
 	s.name = "StuffedShell"
 	s.victim = e
@@ -41,7 +42,7 @@ static func attach(e: Enemy, g: GrenadeData, w: WeaponData, by: Node, p_fuse: fl
 	s.beep_every = p_beep
 	var socket: Node3D = e.body.bone_attachment(&"chest") if e.body else e
 	socket.add_child(s)
-	s.position = Vector3(0.0, 0.05, 0.16)
+	s.position = Vector3(0.0, 0.05, -0.15 if in_back else 0.16)
 	return s
 
 
@@ -99,7 +100,7 @@ func _physics_process(delta: float) -> void:
 		_dot.visible = _beep > beep_every * 0.5
 		if _light:
 			_light.light_energy = move_toward(_light.light_energy, 0.0, delta * 12.0)
-	if victim and is_instance_valid(victim) and victim.in_air():
+	if victim and is_instance_valid(victim) and (victim.in_air() or victim.is_hurled()):
 		_airborne = true
 	if _left <= 0.0:
 		_burst()

@@ -181,6 +181,36 @@ var alley_scale: float = 1.0
 ## bursts him (0: never), and landing does `_launch_land_damage` (off a ledge).
 var _launch_burst_speed: float = 0.0
 var _launch_land_damage: float = 0.0
+## Turning over in the air (rad/s; the Clinch's Toss): a real tumble instead
+## of the tip back. Landing at `_launch_land_crunch` m/s or more (falling)
+## breaks him; slower does `_launch_land_per_mps` per m/s.
+var _launch_spin: float = 0.0
+var _launch_land_crunch: float = 0.0
+var _launch_land_per_mps: float = 0.0
+var _launch_vy_min: float = 0.0
+## Driven face-down (the Clinch's Launch off him): he goes over flat, stays
+## down until his stun is nearly up, then gets back up.
+var _launch_down: bool = false
+var _launch_down_t: float = 0.0
+var _tumble_pivot: float = TUMBLE_PIVOT
+## Hurled out of the Clinch (owner, 2026-11-29: "tumble in the air and then
+## land with a sickening crunch"): limp in the air (a living ragdoll), turning
+## over; the first hard thing he hits at `_hurl_crunch` m/s or more breaks
+## him. Slower, he dies where he comes to rest.
+var _hurl: bool = false
+var _hurl_crunch: float = 0.0
+var _hurl_burst: float = 0.0
+var _hurl_knock: float = 4.0
+var _hurl_lethal: float = 9.0
+## Until this (s of the flight) he's going over a handrail: no crunch.
+var _hurl_ghost_until: float = -1.0
+var _hurl_speeds: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0])
+var _hurl_vels: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+## Crunches since start (tests, demos).
+static var crunches: int = 0
+## Held as a shield in the Clinch: rounds that go through him are noted there
+## (what's left of them reaches the operative × ClinchConfig.shield_pass_share).
+var shield_for: PlayerClinch = null
 ## The highest he's been since he left the ground (-INF: on it): a fall of
 ## more than FALL_SAFE m hurts when he lands (thrown off the mezzanine).
 var _fall_peak: float = -INF
@@ -324,6 +354,8 @@ func _hunting() -> bool:
 
 func on_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 	var zone: StringName = part.get_meta(&"zone")
+	if shield_for and hit.result == BallisticHit.Result.PENETRATED and hit.shooter != shield_for.player:
+		shield_for.note_through(hit)
 	last_hit = hit
 	zone_hits[zone] = zone_hits.get(zone, 0) + 1
 	if hit.volley_id != _volley:
@@ -481,6 +513,13 @@ func launch(v: Vector3, from: Node, morale_loss: float, gravity: float, tumble_d
 		flamer.reset()
 	_launch_burst_speed = 0.0
 	_launch_land_damage = 0.0
+	_launch_spin = 0.0
+	_launch_land_crunch = 0.0
+	_launch_land_per_mps = 0.0
+	_launch_vy_min = minf(v.y, 0.0)
+	_launch_down = false
+	_launch_down_t = 0.0
+	_tumble_pivot = TUMBLE_PIVOT
 	var flat: Vector3 = Vector3(v.x, 0.0, v.z)
 	var dir: Vector3 = flat.normalized() if flat.length() > 0.05 else -global_basis.z
 	if damage > 0.0:
@@ -530,9 +569,19 @@ func _update_launch(delta: float) -> bool:
 		_over_rail_left -= delta
 		if _over_rail_left <= 0.0:
 			collision_mask = COLLIDE_MASK & ~Ballistics.LAYER_ENEMY if _launch_domino else COLLIDE_MASK
+	if _launch_down:
+		_launch_down_t += delta
 	if _launch_air:
-		var f: float = clampf(_launch_time / _launch_air_time, 0.0, 1.0)
-		_launch_tilt = _launch_tumble * pow(sin(PI * minf(f * 1.15, 1.0)), 0.6)
+		_launch_vy_min = minf(_launch_vy_min, velocity.y)
+		if _launch_down:
+			# Over on his face: falling forward, faster as he goes.
+			var u: float = clampf(_launch_down_t / 0.26, 0.0, 1.0)
+			_launch_tilt = -(PI * 0.5 - 0.06) * u * u
+		elif not is_zero_approx(_launch_spin):
+			_launch_tilt += _launch_spin * delta
+		else:
+			var f: float = clampf(_launch_time / _launch_air_time, 0.0, 1.0)
+			_launch_tilt = _launch_tumble * pow(sin(PI * minf(f * 1.15, 1.0)), 0.6)
 		if _launch_domino:
 			_bowl_over(_launch_domino)
 		if _launch_time > 0.12 and is_on_floor() and velocity.y <= 0.0:
@@ -545,6 +594,19 @@ func _update_launch(delta: float) -> bool:
 			body.play_stumble()
 			Sfx.play_at(&"body_fall", global_position + Vector3.UP * 0.3, -1.0, 0.1)
 			launch_landed.emit(self)
+			if not _launch_down:
+				_launch_tilt = wrapf(_launch_tilt, -PI, PI)
+			var fall: float = -_launch_vy_min
+			if _launch_land_crunch > 0.0 and fall >= _launch_land_crunch:
+				# Tossed high and down on the floor: it breaks him.
+				_crunch_on(Vector3.DOWN, fall)
+				return true
+			if _launch_land_per_mps > 0.0 and fall > 2.0:
+				health -= fall * _launch_land_per_mps
+				Sfx.play_at(&"impact_flesh", body.chest_position(), 1.0, 0.1)
+				if health <= 0.0:
+					_crunch_on(Vector3.DOWN, fall)
+					return true
 			if _launch_land_damage > 0.0:
 				# Thrown off a ledge head-first: the fall breaks him.
 				health -= _launch_land_damage
@@ -554,9 +616,20 @@ func _update_launch(delta: float) -> bool:
 					Sfx.play_at(&"impact_flesh", body.chest_position(), 3.0, 0.1)
 					die(null, &"head", &"impact")
 					return true
+	elif _launch_down:
+		# Face-down until his stun is nearly up, then back on his feet.
+		var u: float = clampf(_launch_down_t / 0.26, 0.0, 1.0)
+		var hold: float = -(PI * 0.5 - 0.06) * u * u
+		var rise: float = clampf((_launch_time - (_launch_stun - 0.55)) / 0.55, 0.0, 1.0)
+		_launch_tilt = hold * (1.0 - rise * rise * (3.0 - 2.0 * rise))
+		if _launch_time >= _launch_stun:
+			_launch_tilt = 0.0
+			_launch_down = false
+			_tumble_pivot = TUMBLE_PIVOT
+			launched = false
 	else:
 		_launch_tilt = move_toward(_launch_tilt, 0.0, delta * 4.0)
-		if _launch_time >= _launch_stun and _launch_tilt <= 0.0:
+		if _launch_time >= _launch_stun and absf(_launch_tilt) <= 0.0001:
 			launched = false
 	_apply_tumble()
 	return launched
@@ -624,7 +697,7 @@ func _apply_tumble() -> void:
 		body.transform = Transform3D.IDENTITY
 		return
 	var b: Basis = Basis(_launch_axis, _launch_tilt)
-	var pivot: Vector3 = Vector3.UP * TUMBLE_PIVOT
+	var pivot: Vector3 = Vector3.UP * _tumble_pivot
 	body.transform = Transform3D(b, pivot - b * pivot)
 
 
@@ -712,8 +785,8 @@ func clinch_grab(by: Node) -> bool:
 		if dropped and parried:
 			dropped.angular_velocity = Vector3(_rng.randf_range(-14.0, 14.0), _rng.randf_range(-6.0, 6.0), _rng.randf_range(-14.0, 14.0))
 	(get_node(^"Capsule") as CollisionShape3D).disabled = true
-	# Upright, hauled up by the collar, his hands up at the arm that has him.
-	body.set_stance(&"surrender")
+	# Hauled back by the neck, up on his toes, his hands at his throat.
+	body.set_stance(&"choked")
 	body.set_aim(0.0, 0.0, 0.0)
 	morale -= 0.3
 	suppression = 1.0
@@ -739,6 +812,7 @@ func clinch_release() -> void:
 	if not clinched:
 		return
 	clinched = false
+	shield_for = null
 	(get_node(^"Capsule") as CollisionShape3D).disabled = false
 	velocity = Vector3.ZERO
 	if alive:
@@ -750,17 +824,125 @@ func clinch_release() -> void:
 ## Thrown out of the grip (the Launch, the Overcharge, the Alley-oop): the
 ## dropkick's flight with the Clinch's numbers; `domino` makes him bowl men
 ## over; a wall hit at `burst_speed` or more bursts him; `land_damage` lands
-## with him (off a ledge). `damage` is taken now (a springboard's kick).
+## with him (off a ledge). `damage` is taken now.
 func clinch_throw(v: Vector3, by: Node, cfg: ClinchConfig, gravity: float, stun: float,
 		domino: DropkickConfig = null, burst_speed: float = 0.0, land_damage: float = 0.0, damage: float = 0.0,
-		tumble_deg: float = -1.0) -> void:
+		tumble_deg: float = -1.0, spin_deg: float = 0.0, land_crunch: float = 0.0, land_per_mps: float = 0.0) -> void:
 	clinch_release()
 	if not alive:
 		return
 	launch(v, by, cfg.throw_morale_loss, gravity, cfg.throw_tumble_deg if tumble_deg < 0.0 else tumble_deg, stun,
-			damage, cfg.throw_max_speed, cfg.wall_slam_damage, domino)
+			damage, maxf(cfg.throw_max_speed, v.length()), cfg.wall_slam_damage, domino)
 	_launch_burst_speed = burst_speed
 	_launch_land_damage = land_damage
+	_launch_spin = deg_to_rad(spin_deg) * _rng.randf_range(0.85, 1.15)
+	_launch_land_crunch = land_crunch
+	_launch_land_per_mps = land_per_mps
+
+
+## The Launch off him (A in the Clinch): a boot in the back of his knee, a boot
+## on his back, and he's driven face-down `push` m/s along `dir`, hurt
+## (`damage`), down for `stun` s. Alive, for the operative to shoot from the air.
+func clinch_knock_down(dir: Vector3, by: Node, push: float, damage: float, stun: float) -> void:
+	clinch_release()
+	if not alive:
+		return
+	launch(dir * push + Vector3.UP * 0.8, by, 0.5, GRAVITY, 0.0, stun, damage, 10.0)
+	if not alive:
+		return
+	_launch_down = true
+	_launch_down_t = 0.0
+	_tumble_pivot = 0.12
+	vocal(&"enemy_pain", 1.0, 0.1)
+
+
+## Hurled out of the Clinch (the Throw, the Overcharge, the grenade's kick):
+## he goes limp in the air (a living ragdoll) on `v` (m/s), turning over at
+## `spin` (rad/s, world). The first hard thing he hits at the config's
+## crunch speed or more breaks him (`_crunch_on`); into a wall at
+## `burst_speed` or more (the Overcharge), he bursts. The men he flies into are
+## knocked off their feet, killed from `hurl_lethal_speed`.
+func clinch_hurl(v: Vector3, spin: Vector3, by: Node, cfg: ClinchConfig, burst_speed: float = 0.0) -> void:
+	if not clinched or not alive:
+		return
+	clinched = false
+	shield_for = null
+	alley_by = null
+	body.hold_awake = false
+	body.ragdoll(Vector3.ZERO, body.chest_position(), &"chest")
+	body.fling_spin(v, spin)
+	velocity = v
+	_thrown_by = by
+	_thrown_speed = maxf(v.length(), 0.5)
+	_thrown_time = 0.0
+	_thrown_hit.clear()
+	_hurl = true
+	_hurl_crunch = cfg.crunch_speed
+	_hurl_burst = burst_speed
+	_hurl_knock = cfg.hurl_knock_speed
+	_hurl_lethal = cfg.hurl_lethal_speed
+	_hurl_speeds.fill(v.length())
+	_hurl_vels.fill(v)
+	_hurl_ghost_until = -1.0
+	morale = 0.0
+	if Sfx.claim_death_voice():
+		vocal(&"death_scream", 1.0, 0.08)
+	else:
+		vocal(&"enemy_pain", 2.0, 0.1)
+	set_physics_process(true)
+
+
+## True while he's flying limp out of the Clinch (before he's hit anything).
+func is_hurled() -> bool:
+	return _hurl and _thrown_speed > 0.0
+
+
+## Broken by an impact at `speed` m/s going `dir` (world): a crunch, his blood
+## on what he hit, and he's dead (into a wall at `_hurl_burst` or more, he
+## bursts). Emits launch_landed (a shell in his vest goes off).
+func _crunch_on(dir: Vector3, speed: float) -> void:
+	if not alive:
+		return
+	crunches += 1
+	var at: Vector3 = body.chest_position()
+	var head: Vector3 = body.head_position()
+	var n: Vector3 = Vector3.UP
+	var contact: Vector3 = Vector3(at.x, global_position.y, at.z)
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var d: Vector3 = dir.normalized() if dir.length() > 0.05 else Vector3.DOWN
+	for from: Vector3 in [head, at]:
+		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from - d * 0.35, from + d * 1.3, Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS)
+		var res: Dictionary = space.intersect_ray(q)
+		if not res.is_empty():
+			n = res["normal"]
+			contact = res["position"]
+			break
+	if n == Vector3.UP:
+		var down: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 2.5, Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS)
+		var fl: Dictionary = space.intersect_ray(down)
+		if not fl.is_empty():
+			contact = fl["position"]
+			n = fl["normal"]
+	Sfx.play_at(&"clinch_crunch", head, 5.0, 0.06)
+	Sfx.play_at(&"body_fall", at, 3.0, 0.1)
+	Gore.spray(head, n + Vector3.UP * 0.3, 1.5, 12)
+	Gore.splat(contact + n * 0.02, n, clampf(speed / 11.0, 0.5, 1.0))
+	var p: Player = get_tree().get_first_node_in_group(&"player") as Player
+	if p and p.global_position.distance_to(at) < 9.0:
+		p.add_shake(0.35 * (1.0 - p.global_position.distance_to(at) / 9.0))
+	launch_landed.emit(self)
+	if not alive:
+		return
+	if _hurl_burst > 0.0 and speed >= _hurl_burst and absf(n.y) < 0.5:
+		burst(n * 3.0 + Vector3.UP * 1.5)
+		return
+	health = 0.0
+	morale = 0.0
+	if body.hitboxes.has(&"neck"):
+		body.add_wound(&"neck", body.hitboxes[&"neck"].global_position, 0.03, false)
+	if mouth:
+		mouth.stop()
+	die(null, &"head", &"impact")
 
 
 ## R3 in the Clinch: the KB-1 into his neck. A quiet kill: no cry, no shot
@@ -997,7 +1179,11 @@ func _update_thrown(delta: float) -> void:
 	_thrown_time += delta
 	var at: Vector3 = body.chest_position()
 	var v: Vector3 = body.chest_velocity()
-	if _thrown_speed > 4.0:
+	if _hurl:
+		_update_hurl(at, v)
+		if _thrown_speed <= 0.0:
+			return
+	if _thrown_speed > 4.0 and not _hurl:
 		for n: Node in get_tree().get_nodes_in_group(&"enemies"):
 			var e: Enemy = n as Enemy
 			if e == null or e == self or not e.alive or n in _thrown_hit:
@@ -1011,12 +1197,76 @@ func _update_thrown(delta: float) -> void:
 				Gore.spray(at, v.normalized(), 1.2, 6)
 				EventBus.slide_impact.emit(e, v.length())
 	var landed: bool = _thrown_time > 0.2 and v.length() < maxf(_thrown_speed * 0.45, 2.5)
-	if landed or _thrown_time > 2.0:
+	if landed or _thrown_time > (3.0 if _hurl else 2.0):
 		_thrown_speed = 0.0
+		_hurl = false
 		if alive:
 			Gore.spray(at, Vector3.UP, 1.4, 10)
 			Sfx.play_at(&"impact_flesh", at, 3.0, 0.1)
 			die(null, &"chest", &"impact")
+
+
+## Hurled out of the Clinch: the first hard stop at crunch speed breaks him;
+## men he flies through are knocked off their feet; hotel glass in his way bursts.
+func _update_hurl(at: Vector3, v: Vector3) -> void:
+	var sp: float = v.length()
+	var before: float = _hurl_speeds[0]
+	var before_v: Vector3 = _hurl_vels[0]
+	_hurl_speeds[0] = _hurl_speeds[1]
+	_hurl_speeds[1] = _hurl_speeds[2]
+	_hurl_speeds[2] = sp
+	_hurl_vels[0] = _hurl_vels[1]
+	_hurl_vels[1] = _hurl_vels[2]
+	_hurl_vels[2] = v
+	if alive and _thrown_time > 0.06 and _thrown_time > _hurl_ghost_until and before - sp > maxf(2.2, before * 0.32):
+		# A hard stop over the last few ticks: he hit something.
+		if before >= _hurl_crunch:
+			_crunch_on(before_v, before)
+		elif _thrown_time > 0.2:
+			_thrown_speed = 0.0
+			_hurl = false
+			Gore.spray(at, Vector3.UP, 1.0, 6)
+			Sfx.play_at(&"impact_flesh", at, 2.0, 0.1)
+			die(null, &"chest", &"impact")
+			return
+	for g: Node in get_tree().get_nodes_in_group(&"glass_panes"):
+		var gp: GlassPanes = g as GlassPanes
+		if gp == null:
+			continue
+		var near: PackedInt32Array = gp.panes_near(at + v * 0.05, 0.7)
+		for k: int in near:
+			gp.shatter(k, v.normalized() if sp > 0.1 else Vector3.FORWARD, at)
+		if not near.is_empty() and _hurl_ghost_until < 0.0:
+			# A balustrade: the glass bursts and he goes on over its handrail.
+			_hurl_ghost_until = _thrown_time + 0.3
+			body.ghost_world(0.3)
+			body.add_velocity(Vector3.UP * 1.4)
+	if sp < _hurl_knock:
+		return
+	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+		var e: Enemy = n as Enemy
+		var dog: AttackDog = n as AttackDog
+		if n == self or n in _thrown_hit:
+			continue
+		var n3: Node3D = n as Node3D
+		var reach: Vector3 = (e.body.chest_position() if e else dog.chest_position()) - at
+		if reach.length() > (1.0 if e else 0.8):
+			continue
+		_thrown_hit.append(n)
+		var flat: Vector3 = Vector3(v.x, 0.0, v.z)
+		var out: Vector3 = flat.normalized() if flat.length() > 0.1 else (n3.global_position - at).normalized()
+		var lethal: bool = sp >= _hurl_lethal
+		if e and e.alive:
+			if e.boss:
+				e.knock_back(out * sp * 0.4, _thrown_by, 60.0, 0.3)
+			else:
+				e.launch(out * sp * 0.6 + Vector3.UP * 3.0, _thrown_by, 0.4, 11.2, 70.0, 1.3, 9999.0 if lethal else sp * 4.0)
+		elif dog and dog.alive:
+			dog.strike(9999.0 if lethal else sp * 6.0, out * sp * 0.6 + Vector3.UP * 2.5, _thrown_by)
+		Sfx.play_at(&"impact_flesh", at, 2.0, 0.1)
+		Sfx.play_at(&"body_fall", at, 1.0, 0.1)
+		Gore.spray(at, out, 1.0, 5)
+		EventBus.slide_impact.emit(n, sp)
 
 
 ## A round hit a plate in the carrier (stopped or not: Ballistics decided).

@@ -27,7 +27,7 @@ void fragment() {
 """
 const TRAIL_POINTS: int = 12
 
-enum State { IDLE, KICK, IMPACT_HOLD, RETRACT }
+enum State { IDLE, KICK, IMPACT_HOLD, RETRACT, LAUNCH_OFF, FRONT_KICK }
 
 var cfg: DropkickConfig
 var player: Player
@@ -48,6 +48,10 @@ var _sole_l: Node3D
 var _heel_l: Node3D
 
 var _rest_root: Vector3 = Vector3.ZERO
+## The Clinch's legs (docs/design.md §5.7c): when the knee kick lands and
+## the boot pushes off his back (LAUNCH_OFF), when the front kick lands (FRONT_KICK).
+var _beat_a: float = 0.11
+var _beat_b: float = 0.25
 var _t: float = 0.0
 var _retract_t: float = 0.0
 var _impact_hold_t: float = 0.0
@@ -185,6 +189,11 @@ func is_active() -> bool:
 	return state != State.IDLE
 
 
+## Playing one of the Clinch's single-leg beats (the Launch, the grenade's kick).
+func in_beat() -> bool:
+	return state == State.LAUNCH_OFF or state == State.FRONT_KICK
+
+
 ## Begins the kick animation. `lead_sign`: +1 right leg leads, -1 left leg leads.
 ## `lateral`: true for a sideways/backward Max Payne dive (lower, brisker leg sweep).
 func start(launch_yaw: float, launch_pitch: float, lead_sign: float = 1.0, lateral: bool = false) -> void:
@@ -202,6 +211,38 @@ func start(launch_yaw: float, launch_pitch: float, lead_sign: float = 1.0, later
 	_im.clear_surfaces()
 	rig.visible = true
 	_apply_kick_pose(0.0)
+
+
+## The Clinch's Launch off a man (docs/design.md §5.7c): the right boot
+## stamps into the back of his knee (landing at `knee_t`), comes up to the
+## chest and plants on his back, and drives straight as the operative pushes
+## off (at `push_t`), then folds away below the view.
+func start_launch_off(knee_t: float, push_t: float) -> void:
+	_start_beat(State.LAUNCH_OFF, knee_t, push_t)
+
+
+## The grenade's front kick (X in the Clinch): a push kick into his back
+## landing `kick_t` s from now.
+func start_front_kick(kick_t: float) -> void:
+	_start_beat(State.FRONT_KICK, maxf(kick_t, 0.06), 0.0)
+
+
+func _start_beat(st: State, a: float, b: float) -> void:
+	state = st
+	_t = 0.0
+	_beat_a = maxf(a, 0.04)
+	_beat_b = maxf(b, _beat_a + 0.06)
+	_lead_sign = 1.0
+	_lateral = false
+	_launch_yaw = player.yaw if player else 0.0
+	_launch_pitch = player.pitch if player else 0.0
+	_impact_spring.reset()
+	_knee_recoil.reset()
+	_hist_count = 0
+	_im.clear_surfaces()
+	rig.visible = true
+	_build_beat_keys()
+	_apply_beat_pose(0.0)
 
 
 ## Violent boot compression & recoil crunch on connecting with an enemy.
@@ -260,6 +301,12 @@ func tick(delta: float, ads: float) -> void:
 			_impact_hold_t += delta
 			_apply_kick_pose(_t)
 			if _impact_hold_t >= 0.075:
+				begin_retract()
+		State.LAUNCH_OFF, State.FRONT_KICK:
+			_t += delta
+			_apply_beat_pose(_t)
+			var done: float = (_beat_b + 0.16) if state == State.LAUNCH_OFF else (_beat_a + 0.14)
+			if _t >= done:
 				begin_retract()
 		State.RETRACT:
 			_retract_t += delta
@@ -388,6 +435,69 @@ func _apply_kick_pose(t: float) -> void:
 		_set_pose(root_pos, root_rot, l_th, l_sh, l_bt, t_th, t_sh, t_bt)
 	else:
 		_set_pose(root_pos, root_rot, t_th, t_sh, t_bt, l_th, l_sh, l_bt)
+
+
+## One key of the Clinch's single-leg beats (right leg): time, root
+## position and turn, thigh, shin, boot.
+class BeatKey:
+	var t: float
+	var p: Vector3
+	var r: Vector3
+	var th: Vector3
+	var sh: float
+	var bt: Vector3
+
+	func _init(p_t: float, p_p: Vector3, p_r: Vector3, p_th: Vector3, p_sh: float, p_bt: Vector3) -> void:
+		t = p_t
+		p = p_p
+		r = p_r
+		th = p_th
+		sh = p_sh
+		bt = p_bt
+
+
+var _beat_keys: Array[BeatKey] = []
+
+
+func _build_beat_keys() -> void:
+	_beat_keys.clear()
+	var hp: Vector3 = Vector3(0.0, -0.7, 0.26)
+	var hr: Vector3 = Vector3(-18.0, 0.0, 0.0)
+	var hth: Vector3 = Vector3(36.0, -4.0, 2.0)
+	var hbt: Vector3 = Vector3(12.0, 0.0, 0.0)
+	var a: float = _beat_a
+	var b: float = _beat_b
+	_beat_keys.append(BeatKey.new(0.0, hp, hr, hth, -112.0, hbt))
+	if state == State.LAUNCH_OFF:
+		# The stamp: low and forward, the sole turned out into the back of his knee.
+		_beat_keys.append(BeatKey.new(a * 0.55, Vector3(0.05, -0.46, 0.12), Vector3(-10.0, 0.0, 0.0), Vector3(58.0, -12.0, 6.0), -46.0, Vector3(20.0, 34.0, -18.0)))
+		_beat_keys.append(BeatKey.new(a, Vector3(0.04, -0.5, 0.02), Vector3(-8.0, 0.0, 0.0), Vector3(48.0, -14.0, 8.0), -10.0, Vector3(8.0, 38.0, -22.0)))
+		_beat_keys.append(BeatKey.new(a + 0.04, Vector3(0.04, -0.5, 0.04), Vector3(-8.0, 0.0, 0.0), Vector3(46.0, -14.0, 8.0), -14.0, Vector3(8.0, 36.0, -20.0)))
+		# Up to the chest, then the boot planted between his shoulder blades.
+		_beat_keys.append(BeatKey.new(lerpf(a, b, 0.6), Vector3(0.02, -0.1, 0.16), Vector3(-6.0, 0.0, 2.0), Vector3(114.0, -4.0, 2.0), -112.0, Vector3(20.0, 0.0, -2.0)))
+		_beat_keys.append(BeatKey.new(b, Vector3(0.03, -0.1, 0.1), Vector3(-4.0, 0.0, 3.0), Vector3(96.0, -3.0, 2.0), -44.0, Vector3(6.0, 0.0, -2.0)))
+		# The push: the leg drives straight as he drops away below.
+		_beat_keys.append(BeatKey.new(b + 0.1, Vector3(0.02, -0.1, 0.04), Vector3(-10.0, 0.0, 3.0), Vector3(82.0, -2.0, 2.0), -6.0, Vector3(-6.0, 0.0, -2.0)))
+		_beat_keys.append(BeatKey.new(b + 0.16, Vector3(0.02, -0.22, 0.06), Vector3(-14.0, 0.0, 2.0), Vector3(68.0, -2.0, 2.0), -8.0, Vector3(-4.0, 0.0, 0.0)))
+	else:
+		_beat_keys.append(BeatKey.new(a * 0.55, Vector3(0.02, -0.3, 0.16), Vector3(-6.0, 0.0, 2.0), Vector3(104.0, -4.0, 2.0), -104.0, Vector3(18.0, 0.0, -2.0)))
+		_beat_keys.append(BeatKey.new(a, Vector3(0.02, -0.27, 0.06), Vector3(-4.0, 0.0, 3.0), Vector3(86.0, -3.0, 2.0), -6.0, Vector3(-2.0, 0.0, -2.0)))
+		_beat_keys.append(BeatKey.new(a + 0.14, Vector3(0.02, -0.34, 0.08), Vector3(-10.0, 0.0, 2.0), Vector3(74.0, -2.0, 2.0), -12.0, Vector3(0.0, 0.0, 0.0)))
+
+
+## The Clinch's single-leg beats (right leg; the left hangs out of view).
+func _apply_beat_pose(t: float) -> void:
+	if _beat_keys.size() < 2:
+		return
+	var i: int = 0
+	while i < _beat_keys.size() - 2 and t >= _beat_keys[i + 1].t:
+		i += 1
+	var k0: BeatKey = _beat_keys[i]
+	var k1: BeatKey = _beat_keys[i + 1]
+	var u: float = _smooth(clampf((t - k0.t) / maxf(k1.t - k0.t, 0.001), 0.0, 1.0))
+	# The left leg hangs straight and back, out of the view.
+	_set_pose(k0.p.lerp(k1.p, u), k0.r.lerp(k1.r, u), k0.th.lerp(k1.th, u), lerpf(k0.sh, k1.sh, u), k0.bt.lerp(k1.bt, u),
+			Vector3(-14.0, 4.0, -2.0), -24.0, Vector3(10.0, 0.0, 0.0))
 
 
 func _snapshot_current() -> void:

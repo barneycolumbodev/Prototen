@@ -40,7 +40,8 @@ signal slide_impact(enemy: Node, push: float)
 @warning_ignore("unused_signal")
 signal dropkick_impact(enemy: Node, push: float)
 ## The Clinch (docs/design.md §5.7c): a move out of the grip (&"grab",
-## &"collar_check", &"launch", &"overcharge", &"alley_oop", &"spike", ...),
+## &"collar_check", &"throw", &"overcharge", &"alley_oop", &"spike",
+## &"launch" (A, off his back), &"grenade", ...),
 ## and a kill out of it (the HUD's hitmarker, Survival's future stats).
 @warning_ignore("unused_signal")
 signal clinch_move(target: Node, move: StringName)

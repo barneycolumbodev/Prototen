@@ -821,6 +821,38 @@ def _surrender(t):
     return p
 
 
+@clip("choked", 2.0)
+def _choked(t):
+    # Held as a shield in the Clinch (owner, 2026-11-29, docs/design.md §5.7c):
+    # dragged down and back by the neck, knees buckled, heels scrabbling for
+    # the floor, both hands clawing at the hand on his throat.
+    ph = t / 2.0
+    b = math.sin(2 * math.pi * ph)
+    j = 0.5 * math.sin(2 * math.pi * ph * 5) + 0.5 * math.sin(2 * math.pi * ph * 3 + 1.0)
+    kick_l = max(0.0, math.sin(2 * math.pi * ph * 2))
+    kick_r = max(0.0, -math.sin(2 * math.pi * ph * 2))
+    p = {
+        "hips": euler(x=-4 + 1.5 * b, z=3 * j), "hips_loc": (0.0, 0.08, -0.24),
+        "spine": euler(x=4 + 1.5 * b, z=-3 * j), "chest": euler(x=2), "neck": euler(x=-14 + 3 * j),
+        "head": euler(x=-6, z=6 * j),
+    }
+    p.update(feet(V((0.13, -0.2 - 0.12 * kick_l, 0.088 + 0.1 * kick_l)), V((-0.13, -0.14 - 0.12 * kick_r, 0.088 + 0.1 * kick_r)),
+                  l_yaw=-10, r_yaw=12, l_pitch=12, r_pitch=12))
+    p["poles"] = {"foot.L": V((0.2, -1.0, 0.5)), "foot.R": V((-0.2, -1.0, 0.5)),
+                  "hand.L": V((0.6, -0.4, 1.0)), "hand.R": V((-0.6, -0.4, 1.0))}
+    set_fk(p)
+    bpy.context.view_layer.update()
+    ch = bone_pose("chest")
+    for s, sx in (("L", 1), ("R", -1)):
+        claw = math.sin(2 * math.pi * ph * 4 + (0.0 if s == "L" else 1.7))
+        # Chest bone space: X = his left, Y = up, Z = forward. Both hands on the
+        # forearm across his throat, out in front of it.
+        p[f"hand.{s}"] = ch @ hand_matrix(V((0.06 * sx, 0.25 + 0.015 * claw, 0.22 + 0.012 * claw)),
+                                          (-0.5 * sx, 0.3, 0.45), (0.2 * sx, 0.3, 1))
+        p[f"open.{s}"] = 0.35 + 0.2 * abs(claw)
+    return p
+
+
 @clip("flee", RUN_T)
 def _flee(t):
     stride = (RUN_SPEED + 0.6) * 0.38 * RUN_T
@@ -2021,7 +2053,7 @@ def sheet(paths, cols, out):
 POSE_SHOTS = [("aim", 0, "type56"), ("idle", 0, "type56"), ("walk_f", 6, "type56"), ("run", 5, "type56"),
               ("crouch_aim", 0, "pump"), ("cover", 0, "type56"), ("blind_fire", 0, "smg"), ("reload", 30, "type56"),
               ("stumble", 12, "type56"), ("gut", 0, "smg"), ("crawl", 18, None), ("surrender", 0, None),
-              ("flee", 5, None), ("cower", 0, None), ("melee_ready", 0, "hatchet"), ("melee_run", 5, "hatchet"),
+              ("flee", 5, None), ("cower", 0, None), ("choked", 0, None), ("choked", 12, None), ("melee_ready", 0, "hatchet"), ("melee_run", 5, "hatchet"),
               ("chop", 9, "hatchet"), ("chop", 14, "hatchet"), ("chop", 17, "cleaver"), ("vault", 10, "cleaver"),
               ("melee_crouch", 0, "cleaver")]
 

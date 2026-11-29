@@ -262,7 +262,9 @@ func _apply_concuss() -> void:
 		var bus: int = AudioServer.get_bus_index(bus_name)
 		for i: int in AudioServer.get_bus_effect_count(bus):
 			var fx: AudioEffect = AudioServer.get_bus_effect(bus, i)
-			if fx in _concuss_filters:
+			# Only the low-pass filters (a typed-array lookup of the reverb errors).
+			var lp: AudioEffectLowPassFilter = fx as AudioEffectLowPassFilter
+			if lp and lp in _concuss_filters:
 				AudioServer.set_bus_effect_enabled(bus, i, _concuss > 0.001)
 
 

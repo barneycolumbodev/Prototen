@@ -263,6 +263,14 @@ var _select_left: float = -1.0
 ## guns instantiated at once keeps weapon VRAM bounded on 4 GB phones.
 const MAX_RESIDENT_RIGS: int = 3
 var _loaded_rigs: Array[ViewmodelRig] = []
+## The Clinch (docs/design.md §5.7c): the gun you had when it drew the sidearm
+## (-1: none to go back to), how long you've been on your feet since, the
+## last sidearm you used, and a faster draw for the Clinch's own swaps.
+var _clinch_return: int = -1
+var _return_wait: float = 0.0
+var _last_sidearm: int = -1
+var _draw_boost: float = 1.0
+var _switch_boost: float = 1.0
 
 
 func _ready() -> void:
@@ -542,6 +550,7 @@ static func wheel_slot(stick: Vector2, count: int) -> int:
 
 ## A tap on Y: back to the gun you had before (the next one if there isn't one).
 func quick_switch() -> void:
+	_clinch_return = -1
 	var target: int = previous if previous >= 0 and previous != current else (current + 1) % slots.size()
 	request_switch(target)
 
@@ -564,6 +573,7 @@ func _close_wheel(apply: bool) -> void:
 	if apply:
 		_category_pick[wheel_category] = wheel_pick
 	if apply and wheel_pick != current and wheel_pick != switching_to:
+		_clinch_return = -1
 		request_switch(wheel_pick)
 
 
@@ -679,7 +689,7 @@ func select_now(index: int) -> void:
 
 
 ## Starts putting the current gun away; the next one is drawn after.
-func request_switch(index: int = -1) -> void:
+func request_switch(index: int = -1, boost: float = 1.0) -> void:
 	if slots.size() < 2 or is_switching():
 		return
 	var target: int = (current + 1) % slots.size() if index < 0 else index
@@ -691,8 +701,104 @@ func request_switch(index: int = -1) -> void:
 	_finish_lever()
 	switching_to = target
 	slots[target].rig.preload_async()
-	_holster_left = data.holster_time / handling()
+	_switch_boost = maxf(boost, 0.1)
+	_holster_left = data.holster_time / handling() / _switch_boost
 	Sfx.play_ui(&"holster", -4.0)
+
+
+## The Clinch's sidearm (docs/design.md §5.7c): the gun in your hand if it's a
+## sidearm, else the last one you used, else the first you carry (-1: none).
+func sidearm_slot() -> int:
+	if not slots.is_empty() and data.sidearm:
+		return current
+	if _last_sidearm >= 0 and _last_sidearm < slots.size() and slots[_last_sidearm].data.sidearm:
+		return _last_sidearm
+	for i: int in slots.size():
+		if slots[i].data.sidearm:
+			return i
+	return -1
+
+
+## A man taken in the Clinch: the sidearm comes up fast (`boost` × the usual
+## switch), and the gun you had comes back once you're on your feet after it.
+## With no sidearm the gun goes away (only a sidearm fires over his shoulder).
+func clinch_begin(boost: float) -> void:
+	if slots.is_empty() or stowed:
+		return
+	if wheel_open:
+		_close_wheel(false)
+	_return_wait = 0.0
+	var aim_at: int = switching_to if is_switching() else current
+	if slots[aim_at].data.sidearm:
+		return
+	var i: int = sidearm_slot()
+	if i < 0:
+		stow()
+		return
+	if _clinch_return < 0:
+		_clinch_return = aim_at
+	if is_switching():
+		switching_to = i
+		_switch_boost = maxf(boost, 0.1)
+		_holster_left = minf(_holster_left, data.holster_time / handling() / _switch_boost)
+		slots[i].rig.preload_async()
+	else:
+		request_switch(i, boost)
+
+
+## Puts gun `index` in the hand at once and draws it at `boost` × the usual
+## speed (the Clinch's grenade: the M32 up into his back, and the sidearm back
+## after). `previous` (the Y tap) is left as it was.
+func flash_to(index: int, boost: float) -> void:
+	if index < 0 or index >= slots.size():
+		return
+	var keep_prev: int = previous
+	if stowed:
+		stowed = false
+		stowed_by = null
+		_stow_left = 0.0
+	if index != current or is_switching():
+		for ev: StringName in mechanism.holster():
+			_handle(ev)
+		_stop_charge_whine()
+		_finish_lever()
+		_activate(index)
+	previous = keep_prev
+	slots[current].rig.visible = true
+	motion.start_draw()
+	_bolt_home_if_dry()
+	mechanism.draw()
+	_draw_boost = maxf(boost, 0.1)
+	Sfx.play_ui(&"draw", -4.0)
+
+
+## Slot of a gun that fires grenades with a round in it or in reserve, or -1.
+func grenade_slot() -> int:
+	for i: int in slots.size():
+		var m: GunMechanism = slots[i].mechanism
+		if slots[i].data.grenade and (m.loaded() > 0 or m.reserve > 0):
+			return i
+	return -1
+
+
+## Takes one round out of gun `index` by hand (the Clinch's grenade). False if it had none.
+func take_round(index: int) -> bool:
+	if index < 0 or index >= slots.size():
+		return false
+	var m: GunMechanism = slots[index].mechanism
+	if m.magazine > 0:
+		m.magazine -= 1
+	elif m.chambered:
+		m.chambered = false
+	elif m.reserve > 0:
+		m.reserve -= 1
+	else:
+		return false
+	if index == current:
+		if data.cylinder_chambers > 0:
+			_cylinder_fired()
+		ammo_changed.emit(mechanism.loaded(), mechanism.reserve)
+	return true
 
 
 # ------------------------------------------------------------------ body stats (docs/design.md §3.6)
@@ -774,6 +880,8 @@ func _activate(index: int) -> void:
 	if index != current:
 		previous = current
 	current = index
+	if slots[index].data.sidearm:
+		_last_sidearm = index
 	for i: int in slots.size():
 		slots[i].rig.visible = i == current
 	switching_to = -1
@@ -830,16 +938,34 @@ func _physics_process(delta: float) -> void:
 		if _select_left < 0.0 and mechanism.needs_swap():
 			mechanism.request_swap()
 
-	# Holding a man in the Clinch (docs/design.md §5.7c): the left hand is on
-	# his collar, so no sights, no reload, no switch; a two-handed gun fires
-	# one gut shot per pull, the M32 stuffs a live shell into his vest.
+	# Holding a man in the Clinch (docs/design.md §5.7c, owner 2026-11-29): only
+	# a sidearm fires, over his shoulder (LT is the sight picture there); it
+	# reloads itself when it runs dry, X is the grenade, Y waits. Anything else
+	# in the hand (the sidearm still coming up, the Clinch's own moves) holds fire.
 	hold_fire = _player.clinch.fire_mode(data) if _player.clinch else &"none"
 	if hold_fire != &"none":
-		aim_held = false
 		reload = false
 		switch = false
-		if hold_fire == &"gut" or hold_fire == &"stuff":
+		if hold_fire == &"sidearm":
+			if mechanism.loaded() == 0 and mechanism.can_reload() and not is_switching():
+				reload = true
+		else:
+			pull = false
 			held = false
+			aim_held = false
+	elif _clinch_return >= 0:
+		# Back to the gun you had, once you're on your feet and not shooting.
+		var steady: bool = not _player.in_dive_stance() and _player.is_on_floor() and not is_switching() \
+				and not is_reloading() and not held and not pull and not aim_held and not stowed
+		_return_wait = _return_wait + delta if steady else 0.0
+		var cc: ClinchConfig = _player.clinch.cfg if _player.clinch else null
+		if cc == null or not cc.return_to_previous:
+			_clinch_return = -1
+		elif _return_wait >= cc.return_delay:
+			var back: int = _clinch_return
+			_clinch_return = -1
+			if back >= 0 and back < slots.size() and back != current:
+				request_switch(back)
 	if wheel_open:
 		# Picking a gun: no shooting, aiming or shell swaps until the wheel closes.
 		pull = false
@@ -868,6 +994,8 @@ func _physics_process(delta: float) -> void:
 			motion.start_draw()
 			_bolt_home_if_dry()
 			mechanism.draw()
+			_draw_boost = _switch_boost
+			_switch_boost = 1.0
 			Sfx.play_ui(&"draw", -4.0)
 
 	# Aiming or shooting beats sprinting (a run-and-gun gun only gives way to aiming).
@@ -900,7 +1028,9 @@ func _physics_process(delta: float) -> void:
 			slots[i].mechanism.idle(delta)
 	var before: int = mechanism.loaded()
 	mechanism.reload_rate = reload_rate()
-	mechanism.draw_rate = handling()
+	if mechanism.state != GunMechanism.State.DRAWING:
+		_draw_boost = 1.0
+	mechanism.draw_rate = handling() * _draw_boost
 	var events: Array[StringName] = mechanism.update(delta, pull, held, reload, blocked)
 	for ev: StringName in events:
 		_handle(ev)
@@ -928,8 +1058,9 @@ func _physics_process(delta: float) -> void:
 		move_f *= _player.dropkick_config.dive_move_spread_scale
 		air_k = _player.dropkick_config.dive_air_spread_scale
 	spread = r.spread_deg(ads, move_f, not _player.is_on_floor(), bloom, walk, _stat(&"stability"), air_k) / sqrt(proficiency())
-	if hold_fire == &"one_hand" and _player.clinch:
-		spread *= _player.clinch.cfg.one_hand_spread
+	if hold_fire == &"sidearm" and _player.clinch:
+		# The wrist braced on his shoulder.
+		spread *= lerpf(_player.clinch.cfg.shield_hip_spread, 1.0, ads)
 	reticle_spread = spread + (r.pattern_deg if r.pellets > 1 else 0.0)
 	_check_enemy()
 	if data.grenade:
@@ -965,21 +1096,41 @@ func _process(delta: float) -> void:
 	var s: Slot = slots[current]
 	_player.view_steady = a
 	s.motion.update(delta, a, _player.look_velocity, _move_fraction(), _player.is_on_floor(), pose, _player.gait)
-	s.rig.transform = s.motion.compose(s.hip_xform, s.optic_xform if optic else s.ads_xform, a)
+	# The Clinch's over-the-shoulder stance (docs/design.md §5.7c): from the hip
+	# the sidearm is pushed out over his right shoulder, part of the way to the
+	# sights and canted in; LT brings the sights up there.
+	var hand_k: float = _player.clinch.hand_amount() if _player.clinch else 0.0
+	var h_e: float = hand_k * hand_k * (3.0 - 2.0 * hand_k)
+	var hip_x: Transform3D = s.hip_xform
+	if h_e > 0.001 and data.sidearm:
+		var cc: ClinchConfig = _player.clinch.cfg
+		hip_x = s.hip_xform.interpolate_with(s.ads_xform, cc.shield_ads_share * h_e)
+		hip_x.origin += cc.shield_gun_offset * h_e
+		var g_piv: Vector3 = data.grip_pivot
+		hip_x = hip_x * Transform3D(Basis(), g_piv) * Transform3D(Basis.from_euler(cc.shield_gun_rot_deg * (PI / 180.0) * h_e), Vector3.ZERO) * Transform3D(Basis(), -g_piv)
+	s.rig.transform = s.motion.compose(hip_x, s.optic_xform if optic else s.ads_xform, a)
 	var away: float = _player.melee.gun_away() if _player.melee else 0.0
 	if away > 0.0:
 		# Dropped out of the knife's way (PlayerMelee / KnifeViewmodel).
 		var mc: MeleeConfig = _player.melee.cfg
 		s.rig.transform.basis = Basis.from_euler(mc.gun_away_rot_deg * (PI / 180.0) * away) * s.rig.transform.basis
 		s.rig.transform.origin += mc.gun_away_offset * away
-	var hand_k: float = _player.clinch.hand_amount() if _player.clinch else 0.0
 	s.rig.set_support_hidden(hand_k > 0.05)
-	if hand_k > 0.001 and data.weapon_class != WeaponData.WeaponClass.HANDGUN:
-		# The left hand is off the gun: held in the right, low and canted, from the hip.
-		var cc: ClinchConfig = _player.clinch.cfg
-		var h_e: float = hand_k * hand_k * (3.0 - 2.0 * hand_k)
-		s.rig.transform.basis = Basis.from_euler(cc.one_hand_rot_deg * (PI / 180.0) * h_e) * s.rig.transform.basis
-		s.rig.transform.origin += cc.one_hand_offset * h_e
+	if h_e > 0.001 and _player.clinch:
+		var cc2: ClinchConfig = _player.clinch.cfg
+		if is_reloading() and data.sidearm:
+			# One hand on his neck: the sidearm dips under his shoulder to reload.
+			var rp: float = mechanism.reload_progress()
+			var dip: float = clampf(minf(rp / 0.15, (1.0 - rp) / 0.2), 0.0, 1.0) * h_e
+			dip = dip * dip * (3.0 - 2.0 * dip)
+			s.rig.transform.basis = Basis.from_euler(cc2.reload_dip_rot_deg * (PI / 180.0) * dip) * s.rig.transform.basis
+			s.rig.transform.origin += cc2.reload_dip_offset * dip
+		var jam: float = _player.clinch.jam_amount()
+		if jam > 0.001 and data.grenade:
+			# The M32's muzzle jammed into his back.
+			var j_e: float = jam * jam * (3.0 - 2.0 * jam)
+			s.rig.transform.basis = Basis.from_euler(cc2.grenade_jam_rot_deg * (PI / 180.0) * j_e) * s.rig.transform.basis
+			s.rig.transform.origin += cc2.grenade_jam_offset * j_e
 	var dk_cfg: DropkickConfig = _player.dropkick_config
 	if dk_cfg:
 		var tuck: float = _player.dive_gun_tuck()
@@ -1247,13 +1398,6 @@ func _fire() -> void:
 	var eye: Transform3D = cam.global_transform
 	var forward: Vector3 = aim_forward()
 	var dir: Vector3 = Ballistics.random_in_cone(forward, spread, _rng)
-	var gut: bool = hold_fire == &"gut" and _player.clinch != null
-	if gut:
-		# The muzzle jammed into him: the round goes in, through him, and on.
-		var pb: Vector3 = _player.clinch.point_blank_dir(eye.origin)
-		if pb != Vector3.ZERO:
-			forward = pb
-			dir = pb
 	var gun: Transform3D = rig().global_transform
 	var muzzle: Transform3D = gun * Transform3D(Basis(), data.muzzle_point)
 	_shots += 1
@@ -1266,8 +1410,6 @@ func _fire() -> void:
 		var to_aim: Vector3 = (_view_point(eye.origin, forward, 400.0) - muzzle.origin).normalized()
 		PlasmaBolts.get_for(self).launch(r, _launch_origin(eye.origin, muzzle.origin),
 				Ballistics.random_in_cone(to_aim, spread, _rng), plasma_shot_charge, _player)
-	elif r.grenade and hold_fire == &"stuff" and _player.clinch:
-		_player.clinch.stuff_shell(r)
 	elif r.grenade:
 		_launch(r, muzzle.origin, forward)
 	else:
@@ -1281,8 +1423,6 @@ func _fire() -> void:
 				volley = id
 	if data.cylinder_chambers > 0:
 		_cylinder_fired()
-	if gut:
-		_player.clinch.on_gut_shot()
 	EventBus.shot_fired.emit(_player, eye.origin, dir)
 
 	var a: float = ads_visual()
