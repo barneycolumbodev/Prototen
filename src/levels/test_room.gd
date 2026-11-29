@@ -193,6 +193,11 @@ func _ready() -> void:
 			mg.room = self
 			mg.shot = arg.trim_prefix("--demo=magnum44:")
 			add_child(mg)
+		elif arg.begins_with("--demo=mp40:"):
+			var m40: Mp40Demo = Mp40Demo.new()
+			m40.room = self
+			m40.shot = arg.trim_prefix("--demo=mp40:")
+			add_child(m40)
 		elif arg.begins_with("--demo=spas12:"):
 			var sp: Spas12Demo = Spas12Demo.new()
 			sp.room = self
