@@ -16,6 +16,8 @@ rim_color = Color(1, 0.78, 0.55, 1)
 rim_strength = 1.2
 fill_light = 0.55
 health = 2600.0
+clinch_brace = 99.0
+clinch_mass_kg = 190.0
 zone_multipliers = Dictionary[StringName, float]({
 &"chest": 1.0,
 &"head": 2.0,

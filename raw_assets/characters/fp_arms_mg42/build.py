@@ -29,6 +29,7 @@ import bakeutil  # noqa: E402
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="")
+ap.add_argument("--tags", default="", help="write the LOW mesh's support-arm vertex tags (tools/split_support_arm.py)")
 ap.add_argument("--tex", type=int, default=2048)
 ap.add_argument("--preview", default="", help="first-person view of the hold")
 ap.add_argument("--pose", default="", help="fast unbaked pose check (writes <stem>_fp/_side/_left/_under)")
@@ -154,6 +155,8 @@ def build(detail):
     for ob in list(bpy.context.selected_objects):
         if ob not in meshes:
             bpy.data.objects.remove(ob)
+    # Tag every piece: 1 = the support (left) hand and arm, 0 = the firing arm (docs/design.md §5.7c).
+    bakeutil.tag_support(meshes, lambda ob: ob.name.startswith("L_"))
     bpy.ops.object.select_all(action="DESELECT")
     for ob in meshes:
         ob.select_set(True)
@@ -235,6 +238,8 @@ if args.pose:
     shoot(cam, stem + "_side.png", SIDE_CAM[0], SIDE_CAM[1], lens=40)
     shoot(cam, stem + "_left.png", LEFT_CAM[0], LEFT_CAM[1], lens=40)
     shoot(cam, stem + "_under.png", UNDER_CAM[0], UNDER_CAM[1], lens=40)
+elif args.tags:
+    bakeutil.write_vertex_tags(build(LOW), args.tags)
 elif args.out:
     high = build(HIGH)
     low = build(LOW)
@@ -245,7 +250,8 @@ elif args.out:
                                  log=print)
     bpy.data.objects.remove(high)
     bakeutil.apply_baked_material(low, tex, "fp_arms_mg42", emission_strength=1.5)
-    bakeutil.export_gltf(low, args.out)
+    support = bakeutil.split_support(low, "support_arm")
+    bakeutil.export_gltf_many([low, support], args.out)
     print(f"fp_arms_mg42: exported {args.out} ({bakeutil.tri_count(low)} tris)")
     if args.preview:
         import_gun()

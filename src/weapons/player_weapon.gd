@@ -249,6 +249,10 @@ var _pump_forward_heard: bool = false
 var pump_t: float:
 	get:
 		return lever_t if data.pump_action else -1.0
+## What RT does this tick while the Clinch holds a man (PlayerClinch.fire_mode):
+## &"none", &"one_hand", &"gut" (a two-handed gun's round jammed through
+## him) or &"stuff" (the M32's shell into his vest).
+var hold_fire: StringName = &"none"
 ## Real time (ms) Y went down, -1 when it's up.
 var _y_down_ms: int = -1
 ## Countdown from the last shell-type press to the swap (-1 = none pending).
@@ -816,6 +820,16 @@ func _physics_process(delta: float) -> void:
 		if _select_left < 0.0 and mechanism.needs_swap():
 			mechanism.request_swap()
 
+	# Holding a man in the Clinch (docs/design.md §5.7c): the left hand is on
+	# his collar, so no sights, no reload, no switch; a two-handed gun fires
+	# one gut shot per pull, the M32 stuffs a live shell into his vest.
+	hold_fire = _player.clinch.fire_mode(data) if _player.clinch else &"none"
+	if hold_fire != &"none":
+		aim_held = false
+		reload = false
+		switch = false
+		if hold_fire == &"gut" or hold_fire == &"stuff":
+			held = false
 	if wheel_open:
 		# Picking a gun: no shooting, aiming or shell swaps until the wheel closes.
 		pull = false
@@ -899,10 +913,12 @@ func _physics_process(delta: float) -> void:
 	# Diving in a dropkick locks the wrists for crisp Max Payne / John Woo aerial gunplay.
 	var move_f: float = _move_fraction()
 	var air_k: float = 1.0
-	if _player.is_dropkicking() and _player.dropkick_config:
+	if _player.in_dive_stance() and _player.dropkick_config:
 		move_f *= _player.dropkick_config.dive_move_spread_scale
 		air_k = _player.dropkick_config.dive_air_spread_scale
 	spread = r.spread_deg(ads, move_f, not _player.is_on_floor(), bloom, walk, _stat(&"stability"), air_k) / sqrt(proficiency())
+	if hold_fire == &"one_hand" and _player.clinch:
+		spread *= _player.clinch.cfg.one_hand_spread
 	reticle_spread = spread + (r.pattern_deg if r.pellets > 1 else 0.0)
 	_check_enemy()
 	if data.grenade:
@@ -945,10 +961,18 @@ func _process(delta: float) -> void:
 		var mc: MeleeConfig = _player.melee.cfg
 		s.rig.transform.basis = Basis.from_euler(mc.gun_away_rot_deg * (PI / 180.0) * away) * s.rig.transform.basis
 		s.rig.transform.origin += mc.gun_away_offset * away
+	var hand_k: float = _player.clinch.hand_amount() if _player.clinch else 0.0
+	s.rig.set_support_hidden(hand_k > 0.05)
+	if hand_k > 0.001 and data.weapon_class != WeaponData.WeaponClass.HANDGUN:
+		# The left hand is off the gun: held in the right, low and canted, from the hip.
+		var cc: ClinchConfig = _player.clinch.cfg
+		var h_e: float = hand_k * hand_k * (3.0 - 2.0 * hand_k)
+		s.rig.transform.basis = Basis.from_euler(cc.one_hand_rot_deg * (PI / 180.0) * h_e) * s.rig.transform.basis
+		s.rig.transform.origin += cc.one_hand_offset * h_e
 	var dk_cfg: DropkickConfig = _player.dropkick_config
 	if dk_cfg:
-		var tuck: float = _player.dropkick_gun_tuck()
-		var dive: float = _player.dropkick_gun_dive() * (1.0 - a)
+		var tuck: float = _player.dive_gun_tuck()
+		var dive: float = _player.dive_gun_amount() * (1.0 - a)
 		if tuck > 0.001:
 			var t_e: float = tuck * tuck * (3.0 - 2.0 * tuck)
 			s.rig.transform.basis = Basis.from_euler(dk_cfg.tuck_rot_deg * (PI / 180.0) * t_e) * s.rig.transform.basis
@@ -960,7 +984,7 @@ func _process(delta: float) -> void:
 				cant_k = 0.6
 			elif data.weapon_class == WeaponData.WeaponClass.RIFLE or data.weapon_class == WeaponData.WeaponClass.SHOTGUN:
 				cant_k = 0.78
-			var cant_rad: float = -deg_to_rad(dk_cfg.dive_cant_deg * cant_k) * _player.dropkick_roll_sign() * d_e
+			var cant_rad: float = -deg_to_rad(dk_cfg.dive_cant_deg * cant_k) * _player.dive_roll_sign() * d_e
 			var piv: Vector3 = data.grip_pivot
 			var cant_x: Transform3D = Transform3D(Basis(), piv) * Transform3D(Basis(Vector3.RIGHT, cant_rad), Vector3.ZERO) * Transform3D(Basis(), -piv)
 			s.rig.transform = s.rig.transform * cant_x
@@ -1041,7 +1065,7 @@ func _update_laser(s: Slot) -> void:
 		return
 	var cam: Camera3D = _player.camera()
 	var knife: float = _player.melee.gun_away() if _player.melee else 0.0
-	var away: bool = stowed or is_switching() or not s.rig.visible or knife > 0.5 or _player.dropkick_gun_tuck() > 0.5
+	var away: bool = stowed or is_switching() or not s.rig.visible or knife > 0.5 or _player.dive_gun_tuck() > 0.5
 	if data.laser_range <= 0.0 or cam == null or not cam.is_inside_tree() or away:
 		laser.hide_laser()
 		return
@@ -1212,6 +1236,13 @@ func _fire() -> void:
 	var eye: Transform3D = cam.global_transform
 	var forward: Vector3 = aim_forward()
 	var dir: Vector3 = Ballistics.random_in_cone(forward, spread, _rng)
+	var gut: bool = hold_fire == &"gut" and _player.clinch != null
+	if gut:
+		# The muzzle jammed into him: the round goes in, through him, and on.
+		var pb: Vector3 = _player.clinch.point_blank_dir(eye.origin)
+		if pb != Vector3.ZERO:
+			forward = pb
+			dir = pb
 	var gun: Transform3D = rig().global_transform
 	var muzzle: Transform3D = gun * Transform3D(Basis(), data.muzzle_point)
 	_shots += 1
@@ -1224,6 +1255,8 @@ func _fire() -> void:
 		var to_aim: Vector3 = (_view_point(eye.origin, forward, 400.0) - muzzle.origin).normalized()
 		PlasmaBolts.get_for(self).launch(r, _launch_origin(eye.origin, muzzle.origin),
 				Ballistics.random_in_cone(to_aim, spread, _rng), plasma_shot_charge, _player)
+	elif r.grenade and hold_fire == &"stuff" and _player.clinch:
+		_player.clinch.stuff_shell(r)
 	elif r.grenade:
 		_launch(r, muzzle.origin, forward)
 	else:
@@ -1237,6 +1270,8 @@ func _fire() -> void:
 				volley = id
 	if data.cylinder_chambers > 0:
 		_cylinder_fired()
+	if gut:
+		_player.clinch.on_gut_shot()
 	EventBus.shot_fired.emit(_player, eye.origin, dir)
 
 	var a: float = ads_visual()

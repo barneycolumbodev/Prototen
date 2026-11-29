@@ -121,7 +121,7 @@ func test_dropkick_allows_crisp_midair_shooting_with_rx9() -> void:
 	await wait_physics_frames(4)
 	w.script_input(false, false)
 	assert_lt(w.mechanism.loaded(), ammo_before, "gun fires cleanly mid-dropkick in RX-9 slow-mo")
-	assert_gt(player.dropkick_gun_dive(), 0.2, "gun whipped into Max Payne dive stance")
+	assert_gt(player.dive_gun_amount(), 0.2, "gun whipped into Max Payne dive stance")
 	rx9.stop()
 
 

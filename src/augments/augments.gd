@@ -170,11 +170,15 @@ func select(slot: int) -> bool:
 	return true
 
 
-## LB: toggle the selected part.
+## LB: toggle the selected part. With a man in the Clinch, it asks the
+## Clinch first (the HV-3 vents into him; docs/design.md §5.7c).
 func use_selected() -> void:
 	var p: ActivePart = selected_part()
-	if p:
-		p.toggle()
+	if p == null:
+		return
+	if player.clinch and player.clinch.on_lb(p):
+		return
+	p.toggle()
 
 
 func _process(_delta: float) -> void:

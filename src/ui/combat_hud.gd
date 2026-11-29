@@ -314,6 +314,98 @@ class HostileMarker:
 
 
 var _marker: HostileMarker
+
+
+## The Clinch's readout under the crosshair (docs/design.md §5.7c), Halo-style:
+## white CLINCH when RB would grab, amber CATCH on a man (or a dog) in the air
+## in reach, red BRACED with a bar of his Brace against your Grip that
+## shrinks as you hurt him, WRENCH on the boss's charging arm. While a man is
+## held: a ring of the hold left and the throw your aim picks (LAUNCH,
+## ALLEY-OOP, SPIKE, METEOR), filling toward OVERCHARGE while RB is held.
+class ClinchPrompt:
+	extends Control
+	const WHITE: Color = Color(0.96, 0.97, 1.0)
+	const AMBER: Color = Color(1.0, 0.74, 0.28)
+	const RED: Color = Color(1.0, 0.3, 0.24)
+	const FONT: int = 18
+	var player: Player
+	var font: Font
+	var t: float = 0.0
+	var _key: String = ""
+
+	func step(delta: float) -> void:
+		t += delta
+		var c: PlayerClinch = player.clinch if player else null
+		var key: String = ""
+		if c:
+			if c.is_holding():
+				key = "hold%d%s%d" % [int(c.hold_fraction() * 40.0), c.throw_kind(), int(c.overcharge_fraction() * 10.0)]
+			elif c.prompt != &"":
+				key = "%s%d" % [c.prompt, int(c.prompt_brace * 50.0)]
+		visible = key != ""
+		if key != _key or (visible and c and c.prompt == &"braced"):
+			_key = key
+			queue_redraw()
+
+	func _draw() -> void:
+		var c: PlayerClinch = player.clinch if player else null
+		if c == null:
+			return
+		var vp: Vector2 = get_viewport_rect().size
+		var centre: Vector2 = vp * 0.5
+		var y: float = vp.y * 0.5 + 58.0
+		var shade: Color = Color(0, 0, 0, 0.7)
+		if c.is_holding():
+			# The hold left: a ring around the crosshair, emptying.
+			var left: float = 1.0 - c.hold_fraction()
+			var r: float = 34.0
+			draw_arc(centre, r, -PI * 0.5, -PI * 0.5 + TAU * left, 48, Color(shade, 0.45), 6.0, true)
+			draw_arc(centre, r, -PI * 0.5, -PI * 0.5 + TAU * left, 48, Color(WHITE, 0.85), 3.0, true)
+			var kind: StringName = c.throw_kind()
+			var label: String = {&"launch": "LAUNCH", &"alley_oop": "ALLEY-OOP", &"spike": "SPIKE", &"meteor": "METEOR"}.get(kind, "THROW")
+			var over: float = c.overcharge_fraction()
+			var col: Color = WHITE.lerp(AMBER, over)
+			if over > 0.0:
+				label = "OVERCHARGE" if over >= 1.0 else label
+				draw_arc(centre, r + 7.0, -PI * 0.5, -PI * 0.5 + TAU * over, 48, Color(AMBER, 0.9), 3.0, true)
+			_pill("RB", label, y, col)
+			return
+		match c.prompt:
+			&"clinch":
+				_pill("RB", "CLINCH", y, WHITE)
+			&"catch":
+				_pill("RB", "CATCH", y, Color(AMBER, 0.75 + 0.25 * sin(t * 10.0)))
+			&"wrench":
+				_pill("RB", "WRENCH", y, Color(AMBER, 0.75 + 0.25 * sin(t * 8.0)))
+			&"braced":
+				_pill("RB", "BRACED", y, RED)
+				# His Brace against your Grip: the bar shrinks as you hurt him; the tick is your Grip.
+				var w: float = 120.0
+				var x0: float = centre.x - w * 0.5
+				var by: float = y + 14.0
+				var scale_max: float = 2.0
+				var brace: float = minf(c.prompt_brace, scale_max)
+				var grip: float = minf(c.grip(), scale_max)
+				draw_rect(Rect2(x0 - 1.0, by - 1.0, w + 2.0, 7.0), shade)
+				draw_rect(Rect2(x0, by, w * brace / scale_max, 5.0), Color(RED, 0.9))
+				var gx: float = x0 + w * grip / scale_max
+				draw_line(Vector2(gx, by - 4.0), Vector2(gx, by + 9.0), WHITE, 2.0)
+
+	## A button chip and its word, centred on `y`.
+	func _pill(button: String, word: String, y: float, col: Color) -> void:
+		var vp: Vector2 = get_viewport_rect().size
+		var tw: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x
+		var bw: float = 34.0
+		var total: float = bw + 8.0 + tw
+		var x: float = (vp.x - total) * 0.5
+		draw_rect(Rect2(x, y - 16.0, bw, 22.0), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(x, y - 16.0, bw, 22.0), col, false, 2.0)
+		draw_string(font, Vector2(x, y + 0.5), button, HORIZONTAL_ALIGNMENT_CENTER, bw, 14, col)
+		draw_string_outline(font, Vector2(x + bw + 8.0, y + 1.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, 5, Color(0, 0, 0, 0.75))
+		draw_string(font, Vector2(x + bw + 8.0, y + 1.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, col)
+
+
+var _clinch: ClinchPrompt
 var _hunt: HuntConfig = preload("res://data/enemies/hunt.tres")
 var _left: int = 0
 var _scan: float = 0.0
@@ -353,6 +445,12 @@ func _ready() -> void:
 	_marker.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_marker)
+	_clinch = ClinchPrompt.new()
+	_clinch.font = ThemeDB.fallback_font
+	_clinch.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_clinch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_clinch.visible = false
+	_root.add_child(_clinch)
 	EventBus.callout.connect(_on_callout)
 	EventBus.player_damaged.connect(_on_damaged)
 	EventBus.player_died.connect(func() -> void: _down.visible = true)
@@ -378,6 +476,9 @@ func _label(size: int) -> Label:
 
 func _process(delta: float) -> void:
 	_boss_bar.step(delta)
+	if player:
+		_clinch.player = player
+		_clinch.step(delta)
 	var vp: Vector2 = _root.get_viewport_rect().size
 	if vp != _last_vp or _boss_bar.visible != _last_boss_vis:
 		_last_vp = vp

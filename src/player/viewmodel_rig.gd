@@ -491,6 +491,13 @@ func support_position() -> Vector3:
 
 
 ## Bolt travel back from rest, metres (weapon space −X).
+## The Clinch has the left hand (docs/design.md §5.7c): the gun's support
+## hand and arm (`support_arm`) are hidden so there's never a second left hand.
+func set_support_hidden(hidden: bool) -> void:
+	if _support and _support.visible == hidden:
+		_support.visible = not hidden
+
+
 func set_bolt(back: float) -> void:
 	if _bolt:
 		_bolt.position = _bolt_rest + Vector3(-back, 0.0, 0.0)

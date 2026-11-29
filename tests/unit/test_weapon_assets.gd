@@ -226,6 +226,18 @@ func test_spas12_arms_have_a_support_arm_and_fit_the_budget() -> void:
 	assert_lt(tris, 22000, "first-person arms (SPAS-12 hold)")
 
 
+## The Clinch takes the left hand off the gun (docs/design.md §5.7c): every
+## gun's arms have the left hand and arm as their own node, hidden then.
+func test_every_guns_arms_have_a_separate_support_arm() -> void:
+	for d: String in ["fp_arms", "fp_arms_mg42", "fp_arms_saiga", "fp_arms_rail", "fp_arms_m14p", "fp_arms_mp5", "fp_arms_aug", "fp_arms_spas12"]:
+		var arms: Node = (load("res://assets/characters/%s/%s.gltf" % [d, d]) as PackedScene).instantiate()
+		var sup: MeshInstance3D = arms.find_child("support_arm", true, false) as MeshInstance3D
+		assert_not_null(sup, "%s has a support_arm" % d)
+		if sup:
+			assert_gt(sup.mesh.get_faces().size(), 3000, "%s: the left hand and arm are in it" % d)
+		arms.free()
+
+
 func test_magnum44_parts_budget_and_baked_material() -> void:
 	var gun: Node = (load("res://assets/weapons/magnum44/magnum44.gltf") as PackedScene).instantiate()
 	# The parts the game turns and swings, a round per chamber and the speedloader.

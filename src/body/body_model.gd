@@ -34,6 +34,8 @@ var offline: Dictionary[StringName, String] = {}
 
 var _stats: Dictionary[StringName, float] = {}
 var _active_loads: Dictionary[Object, Vector2] = {}
+## Mass held, not worn (kg): a man in the Clinch (docs/design.md §5.7c).
+var carried_kg: float = 0.0
 ## 0..1: how hidden a running cloak makes the body (TC-4). Cuts detection.
 var cloak: float = 0.0
 ## Inside this distance (m) enemies see through the cloak.
@@ -189,9 +191,10 @@ func strength_capped() -> bool:
 	return stat(&"strength") > usable_strength() + 0.001
 
 
-## The mass the muscles feel (kg): mass ÷ usable strength.
+## The mass the muscles feel (kg): mass (and a man held in the Clinch,
+## `carried_kg`) ÷ usable strength.
 func load_kg() -> float:
-	return mass_kg / maxf(usable_strength(), 0.1)
+	return (mass_kg + carried_kg) / maxf(usable_strength(), 0.1)
 
 
 ## Multiplier on speed, jump and wall-run from the load: 1 up to

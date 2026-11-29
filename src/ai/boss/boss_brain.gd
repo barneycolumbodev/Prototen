@@ -30,6 +30,9 @@ var enraged: bool = false
 ## Set by the execution just before the head goes: now he can die.
 var executed: bool = false
 var execution: BossExecution
+## The operative has his Gauss arm in the Clinch (docs/design.md §5.7c): the
+## charged shot goes where the arm was wrenched to.
+var wrenched: bool = false
 ## Counts (tests, the range readout).
 var swings: int = 0
 var swing_hits: int = 0
@@ -449,6 +452,46 @@ func _start_cannon() -> void:
 	_aim_at = _aim_point()
 
 
+## The Clinch's wrench (a Grip of 1.5 or more, in the charged shot): the arm
+## is turned `deg` toward `side` (±1; the side with more of his escorts in
+## line wins), the aim locks there and the shot comes in its own time. One
+## shot, then he throws the operative off. False if he isn't charging.
+func wrench(by: Node3D, deg: float, side: float) -> bool:
+	if phase != Phase.CANNON or wrenched:
+		return false
+	var from: Vector3 = e.body.chest_position()
+	var to: Vector3 = _aim_at - from
+	to.y = 0.0
+	if to.length() < 0.1:
+		to = e.global_basis.z
+	var best: float = side
+	var best_n: int = -1
+	for s: float in [side, -side]:
+		var dir: Vector3 = to.normalized().rotated(Vector3.UP, deg_to_rad(deg) * s)
+		var n: int = 0
+		for node: Node in e.get_tree().get_nodes_in_group(&"enemies"):
+			var o: Enemy = node as Enemy
+			if o == null or o == e or not o.alive:
+				continue
+			var t: Vector3 = o.global_position - e.global_position
+			t.y = 0.0
+			if t.length() > 0.5 and rad_to_deg(dir.angle_to(t.normalized())) < 20.0:
+				n += 1
+		if n > best_n:
+			best_n = n
+			best = s
+	var turned: Vector3 = to.normalized().rotated(Vector3.UP, deg_to_rad(deg) * best)
+	_aim_at = from + turned * maxf(to.length(), 12.0) + Vector3.UP * ((_aim_at - from).y * 0.3)
+	_locked = true
+	wrenched = true
+	_shots_left = 1
+	var charge: float = cfg.cannon_charge * (0.75 if enraged else 1.0)
+	_t = maxf(_t, charge - 0.45)
+	e.vocal(&"enemy_pain", 3.0, 0.05)
+	e.body.flinch(-turned, 1.4, false)
+	return true
+
+
 ## Where he wants the slug to go: the operative's chest if he sees him, else where he last was.
 func _aim_point() -> Vector3:
 	var p: Player = _player()
@@ -496,6 +539,10 @@ func _cannon_frame(p: Player, delta: float) -> void:
 			_t = charge - cfg.cannon_gap
 			_locked = false
 			_whine.play(_whine.stream.get_length() * 0.6 if _whine.stream else 0.0)
+	if wrenched:
+		var w_to: Vector3 = _aim_at - e.body.chest_position()
+		e._yaw = rotate_toward(e._yaw, atan2(w_to.x, w_to.z), deg_to_rad(cfg.turn_deg * 3.0) * delta)
+		e.rotation.y = e._yaw
 	if _shots_left <= 0 and _t >= charge + 0.6:
 		_tell.visible = false
 		_cool_cannon = cfg.cannon_cooldown * (cfg.rage_cooldown_scale if enraged else 1.0)

@@ -30,6 +30,7 @@ class Pane:
 
 
 func _ready() -> void:
+	add_to_group(&"glass_panes")
 	if _mat == null:
 		_mat = StandardMaterial3D.new()
 		_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
@@ -85,6 +86,24 @@ func _scaled(i: int) -> Transform3D:
 
 func count() -> int:
 	return bodies.size()
+
+
+## Intact panes within `radius` m (flat) of `point` whose glass spans its
+## height or lies below it (a balustrade under its handrail).
+func panes_near(point: Vector3, radius: float) -> PackedInt32Array:
+	var out: PackedInt32Array = PackedInt32Array()
+	for i: int in bodies.size():
+		if is_broken(i):
+			continue
+		var c: Vector3 = _xforms[i].origin
+		var half: Vector3 = _sizes[i] * 0.5
+		var local: Vector3 = _xforms[i].affine_inverse() * point
+		if absf(local.x) > half.x + radius or absf(local.z) > radius + 0.3:
+			continue
+		if point.y < c.y - half.y - 0.3 or point.y > c.y + half.y + 1.2:
+			continue
+		out.append(i)
+	return out
 
 
 func is_broken(i: int) -> bool:

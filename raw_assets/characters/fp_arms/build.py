@@ -31,6 +31,7 @@ import bakeutil  # noqa: E402
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="")
+ap.add_argument("--tags", default="", help="write the LOW mesh's support-arm vertex tags (tools/split_support_arm.py)")
 ap.add_argument("--tex", type=int, default=2048)
 ap.add_argument("--preview", default="", help="first-person aiming shot (60 deg vertical FOV, like the game)")
 ap.add_argument("--beauty", default="", help="three-quarter shot of the grip")
@@ -152,6 +153,8 @@ def build(detail):
     for ob in list(bpy.context.selected_objects):
         if ob not in meshes:
             bpy.data.objects.remove(ob)
+    # Tag every piece: 1 = the support (left) hand and arm, 0 = the firing arm (docs/design.md §5.7c).
+    bakeutil.tag_support(meshes, lambda ob: ob.name.startswith("L_"))
     bpy.ops.object.select_all(action="DESELECT")
     for ob in meshes:
         ob.select_set(True)
@@ -257,6 +260,8 @@ elif args.pose:
     scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.2, 0.21, 0.23, 1)
     scene.render.resolution_x, scene.render.resolution_y = 1280, 576
     shoot(cam, stem + "_game.png", GAME_CAM[0], GAME_CAM[1], fov_deg=60)
+elif args.tags:
+    bakeutil.write_vertex_tags(build(LOW), args.tags)
 elif args.out:
     high = build(HIGH)
     low = build(LOW)
@@ -267,7 +272,8 @@ elif args.out:
                                  log=print)
     bpy.data.objects.remove(high)
     bakeutil.apply_baked_material(low, tex, "fp_arms", emission_strength=1.5)
-    bakeutil.export_gltf(low, args.out)
+    support = bakeutil.split_support(low, "support_arm")
+    bakeutil.export_gltf_many([low, support], args.out)
     print(f"fp_arms: exported {args.out} ({bakeutil.tri_count(low)} tris)")
     if args.preview or args.beauty:
         import_gun()

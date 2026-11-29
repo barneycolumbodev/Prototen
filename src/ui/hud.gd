@@ -448,6 +448,7 @@ func _ready() -> void:
 	add_child(_gauge)
 	Input.joy_connection_changed.connect(func(_device: int, _connected: bool) -> void: _update_pad_notice())
 	EventBus.target_hit.connect(_on_target_hit)
+	EventBus.clinch_kill.connect(func(_n: Node, _move: StringName) -> void: _reticle.show_marker(&"kill"))
 	EventBus.dropkick_impact.connect(_on_dropkick_impact)
 	_update_pad_notice()
 
