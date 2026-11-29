@@ -2,8 +2,8 @@ class_name PlayerWeapon
 extends Node
 ## The player's guns (docs/m1-gunplay-plan.md). Holds a small loadout (the
 ## suppressed pistol, the MG42, the Saiga-12K, the RC-6 rail carbine, the M14/P, the MP5, the switched Glock 22, the M32A1,
-## the Governor lever action, the SL-9 Slagger plasma pistol, the Steyr AUG, the SPAS-12 pump gun and the
-## .44 Magnum revolver), one viewmodel
+## the Governor lever action, the SL-9 Slagger plasma pistol, the Steyr AUG, the SPAS-12 pump gun, the
+## .44 Magnum revolver and the MP40), one viewmodel
 ## rig per gun. Reads the
 ## controller, runs the active gun's GunMechanism, fires rounds through
 ## Ballistics from the eye (so the round goes exactly where the crosshair or
@@ -126,12 +126,14 @@ const CHAMBER_SPENT: int = 2
 	preload("res://data/weapons/aug.tres"),
 	preload("res://data/weapons/spas12.tres"),
 	preload("res://data/weapons/magnum44.tres"),
+	preload("res://data/weapons/mp40.tres"),
 ]
 @export var rig_paths: Array[NodePath] = [^"../Head/Camera3D/Viewmodel", ^"../Head/Camera3D/ViewmodelMG42",
 		^"../Head/Camera3D/ViewmodelSaiga", ^"../Head/Camera3D/ViewmodelRail", ^"../Head/Camera3D/ViewmodelM14",
 		^"../Head/Camera3D/ViewmodelMP5", ^"../Head/Camera3D/ViewmodelGlock", ^"../Head/Camera3D/ViewmodelM32",
 		^"../Head/Camera3D/ViewmodelGovernor", ^"../Head/Camera3D/ViewmodelSlagger",
-		^"../Head/Camera3D/ViewmodelAUG", ^"../Head/Camera3D/ViewmodelSPAS12", ^"../Head/Camera3D/ViewmodelMagnum"]
+		^"../Head/Camera3D/ViewmodelAUG", ^"../Head/Camera3D/ViewmodelSPAS12", ^"../Head/Camera3D/ViewmodelMagnum",
+		^"../Head/Camera3D/ViewmodelMP40"]
 @export var input_enabled: bool = true
 @export var wheel_config: WeaponWheelConfig = preload("res://data/input/weapon_wheel.tres")
 
@@ -433,8 +435,16 @@ func unstow() -> void:
 	_stow_left = 0.0
 	slots[current].rig.visible = true
 	motion.start_draw()
+	_bolt_home_if_dry()
 	mechanism.draw()
 	Sfx.play_ui(&"draw", -4.0)
+
+
+## An open bolt without a hold-open (the MP40) run dry stays home on the empty
+## chamber until the reload cocks it, also when the gun is drawn again.
+func _bolt_home_if_dry() -> void:
+	if data.recock_when_empty and mechanism.loaded() == 0:
+		motion.lock_slide()
 
 
 ## The gun is all the way down (hidden) while stowed.
@@ -856,6 +866,7 @@ func _physics_process(delta: float) -> void:
 			var next: int = switching_to
 			_activate(next)
 			motion.start_draw()
+			_bolt_home_if_dry()
 			mechanism.draw()
 			Sfx.play_ui(&"draw", -4.0)
 

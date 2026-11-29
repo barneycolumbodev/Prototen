@@ -27,6 +27,11 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 ## A tactical reload keeps the round in the chamber (20 + 1). False = open
 ## bolt (belt-fed MG): no +1, and every reload is the same length.
 @export var closed_bolt: bool = true
+## Open bolt with no hold-open (the MP40): after the last round the bolt rides
+## home on the empty chamber, so the empty reload is the longer one
+## (`reload_empty_time`) and ends with the cocking handle pulled back to the
+## sear (EV_SLIDE_RELEASE). A reload with rounds left finds it on the sear.
+@export var recock_when_empty: bool = false
 @export_range(0, 9999) var reserve_ammo: int = 200
 ## Range/testing: reserve never runs out.
 @export var infinite_reserve: bool = true
@@ -345,7 +350,10 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 @export_range(0.0, 1.0) var shot_shake: float = 0.0
 @export_range(0.0, 10.0) var shot_fov_punch_deg: float = 0.0
 ## How far the slide travels back and how long it takes to return, s.
-@export_range(0.0, 0.1) var slide_travel: float = 0.032
+## Negative = an open bolt (the MP40): node "slide" (bolt and cocking
+## handle) is built back on the sear and runs FORWARD to fire, then back;
+## locked after the last round, it stays home until the empty reload cocks it.
+@export_range(-0.2, 0.1) var slide_travel: float = 0.032
 @export_range(0.01, 0.3) var slide_cycle_time: float = 0.065
 
 @export_group("Aim down sights")

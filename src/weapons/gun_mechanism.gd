@@ -12,7 +12,9 @@ extends RefCounted
 ##
 ## Open bolt (MG42, `closed_bolt = false`): the bolt waits back and strips the
 ## next round from the belt as it fires, so there is never a "+1" and every
-## reload is the same length. Internally the round the bolt will strip next
+## reload is the same length. With `recock_when_empty` (the MP40, which has no
+## hold-open) a gun run dry has its bolt home on the empty chamber: the empty
+## reload is the longer one and ends by cocking it (EV_SLIDE_RELEASE). Internally the round the bolt will strip next
 ## counts as `chambered`, so `loaded()` is simply the rounds left on the belt.
 ##
 ## Railguns (`WeaponData.charge_time > 0`): a capacitor bank recharges after
@@ -150,7 +152,7 @@ func reload_duration() -> float:
 	if data.loads_singly():
 		var rounds: int = maxi(_single_need, 1)
 		return (data.reload_open_time + data.round_load_time * rounds + data.reload_close_time) / maxf(reload_rate, 0.05)
-	var t: float = data.reload_empty_time if empty_reload and data.closed_bolt else data.reload_tactical_time
+	var t: float = data.reload_empty_time if empty_reload else data.reload_tactical_time
 	return t / maxf(reload_rate, 0.05)
 
 
@@ -363,7 +365,7 @@ func _start_reload(events: Array[StringName], swap: bool = false) -> void:
 	_reload_buffered = -1.0
 	_swap_wanted = false
 	swapping = swap and data.closed_bolt
-	empty_reload = (not chambered or swapping) and data.closed_bolt
+	empty_reload = (swapping and data.closed_bolt) or (not chambered and (data.closed_bolt or data.recock_when_empty))
 	_mag_out_done = false
 	_mag_in_done = false
 	_slide_done = false

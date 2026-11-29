@@ -877,3 +877,29 @@ Please try:
 - Measured:
 - Notes from the owner:
 - Follow-ups: the hands are the shared pistol hands and don't move during the reload (the speedloader floats in on its own), as on the other guns; a real reload goes muzzle down, but these hands would then hide the cylinder.
+
+## The MP40 — 2026-11-29 (waiting for the owner)
+
+Owner (2026-11-29): "another gun ... in the submachine gun category ... an MP40 ... the same procedure you used with the other guns where you traced the outline of it, of a real picture ... real sounds ... a little bit of a slower firing, but more damaging submachine gun that rewards aiming down the sights and good shot placement more than running and spraying and praying. But still a submachine gun. Make it pretty close to how an actual MP40 would perform." Design: `docs/design.md` §4.13.
+
+What's in the APK:
+- **MP40**, stock folded, in the weapon wheel under **SMGs** (D-pad right from the MP5); Survival drops from wave 2.
+- **Traced from a photo of a real one** (a 1943 Erma MP40, Wikimedia Commons), at its real size (614 mm folded). The photo was slightly bent by the camera, so it was straightened first; the model's outline drawn over it: `docs/previews/mp40_overlay.png`.
+- **Works like the real gun:** it fires from an open bolt, so the cocking handle on the left runs forward and back with every shot; 32 rounds and no "+1". Run it dry and the bolt stays forward: the empty reload is longer (2.9 s against 2.25) and ends with the handle pulled back.
+- **Slower, harder hitting:** 522 rounds a minute (the MP5: 800). Each round does about 1.35× the MP5's (measured: 91 against 68 to a gunman's chest at 10 m): one doesn't drop a gunman, two always do.
+- **Aim it:** on the irons a burst stays tight even on the move (0.33° after a long burst); from the hip it is loose and gets looser the longer you hold the trigger (6° walking at the end of a long burst). Recoil climbs steadily, mostly straight up, little sideways. No firing on the sprint; slightly slower to the sights than the MP5.
+- **Sights:** the classic picture, the post in its ring hood sitting in the rear leaf's V.
+- **Sound from real recordings:** I found no clean, free recording of an MP40 (Freesound's search couldn't be run from the cloud; the only free MP40 recording found is a 1944 film soundtrack), so the shot is a Carl Gustav m/45, a Swedish 9 mm submachine gun of the same years that works the same way (open bolt, blowback); the magazine and cocking sounds are cut from a real pistol's handling, pitched down. Listen: `docs/previews/mp40_sound_preview.wav` (a ten-round burst, then a reload).
+
+Cloud evidence: `tests/scene/test_mp40.gd` (4) and the MP40 checks in `test_weapon_assets.gd` and `test_weapon_wheel.gd` pass. In-game captures: `docs/previews/mp40_ingame.png` (hip, a burst with the bolt forward, on the irons, the magazine out, run dry with the bolt home, the cocking). Renders: `mp40_beauty.png`, `mp40_beauty_right.png`, `mp40_receiver.png`, `mp40_left.png`.
+
+Please try:
+1. Is it slow enough and hard-hitting enough against the MP5? Too punishing from the hip?
+2. The sight picture: clear enough on the phone? Is the back of the receiver too big under the sights?
+3. The shot on the phone speaker and on headphones, against the MP5 and the AUG.
+4. The bolt running with every shot: visible enough from the hip?
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups: the shot is a close cousin (Carl Gustav m/45), not an MP40; if a free, clean MP40 recording turns up it can replace it. The hands don't move during the reload, as on the other guns.

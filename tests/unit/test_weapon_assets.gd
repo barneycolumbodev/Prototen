@@ -56,6 +56,7 @@ func test_textures_are_vram_compressed() -> void:
 			"res://assets/weapons/m14p/textures/m14p", "res://assets/characters/fp_arms_m14p/textures/fp_arms_m14p",
 			"res://assets/weapons/mp5/textures/mp5", "res://assets/weapons/glock22/textures/glock22",
 			"res://assets/weapons/aug/textures/aug", "res://assets/characters/fp_arms_aug/textures/fp_arms_aug",
+			"res://assets/weapons/mp40/textures/mp40", "res://assets/characters/fp_arms_mp40/textures/fp_arms_mp40",
 			"res://assets/characters/operative/textures/operative", "res://assets/characters/operative/textures/operative_head"]:
 		for name: String in ["basecolor", "orm", "normal", "emission"]:
 			if prefix.ends_with("operative_head") and name == "emission":
@@ -226,10 +227,33 @@ func test_spas12_arms_have_a_support_arm_and_fit_the_budget() -> void:
 	assert_lt(tris, 22000, "first-person arms (SPAS-12 hold)")
 
 
+func test_mp40_parts_size_and_budget() -> void:
+	var gun: Node = (load("res://assets/weapons/mp40/mp40.gltf") as PackedScene).instantiate()
+	# The bolt and its cocking handle run forward every shot (an open bolt); the magazine drops out.
+	for part: String in ["body", "slide", "magazine"]:
+		assert_true(gun.find_child(part, true, false) != null, "has a %s node" % part)
+	var lo: float = 1e9
+	var hi: float = -1e9
+	for mi: MeshInstance3D in _meshes(gun):
+		for v: Vector3 in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			lo = minf(lo, v.x)
+			hi = maxf(hi, v.x)
+	var tris: int = _tris(gun)
+	gun.free()
+	# Traced at 2.90 px/mm: 614 mm from the muzzle to the grip's heel with the stock folded.
+	assert_almost_eq(hi - lo, 0.614, 0.01, "614 mm folded (%.3f m)" % (hi - lo))
+	assert_between(tris, 10000, 25000, "first-person MP40 (%d tris)" % tris)
+	var arms: Node = (load("res://assets/characters/fp_arms_mp40/fp_arms_mp40.gltf") as PackedScene).instantiate()
+	var arm_tris: int = _tris(arms)
+	arms.free()
+	assert_lt(arm_tris, 22000, "first-person arms (MP40 hold)")
+
+
 ## The Clinch takes the left hand off the gun (docs/design.md §5.7c): every
 ## gun's arms have the left hand and arm as their own node, hidden then.
 func test_every_guns_arms_have_a_separate_support_arm() -> void:
-	for d: String in ["fp_arms", "fp_arms_mg42", "fp_arms_saiga", "fp_arms_rail", "fp_arms_m14p", "fp_arms_mp5", "fp_arms_aug", "fp_arms_spas12"]:
+	for d: String in ["fp_arms", "fp_arms_mg42", "fp_arms_saiga", "fp_arms_rail", "fp_arms_m14p", "fp_arms_mp5", "fp_arms_aug", "fp_arms_spas12",
+			"fp_arms_mp40"]:
 		var arms: Node = (load("res://assets/characters/%s/%s.gltf" % [d, d]) as PackedScene).instantiate()
 		var sup: MeshInstance3D = arms.find_child("support_arm", true, false) as MeshInstance3D
 		assert_not_null(sup, "%s has a support_arm" % d)
@@ -292,7 +316,7 @@ func test_m14p_arms_budget() -> void:
 
 func test_every_gun_has_a_wheel_icon() -> void:
 	for path: String in ["pistol_57", "mg42", "saiga12k", "rail_carbine", "m14p", "mp5", "glock22", "m32", "governor",
-			"slagger", "aug", "spas12", "magnum44"]:
+			"slagger", "aug", "spas12", "magnum44", "mp40"]:
 		var d: WeaponData = load("res://data/weapons/%s.tres" % path) as WeaponData
 		assert_not_null(d.icon, "%s has a weapon wheel icon" % path)
 
