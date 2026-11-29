@@ -18,6 +18,9 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 @export var display_name: String = "Five-seveN SR"
 @export var weapon_class: WeaponClass = WeaponClass.HANDGUN
 @export var wheel_category: WheelCategory = WheelCategory.PISTOLS
+## A one-handed sidearm: the Clinch draws it when you take a man as a shield,
+## and only a sidearm fires over his shoulder (owner, 2026-11-29; docs/design.md §5.7c).
+@export var sidearm: bool = false
 @export var caliber: String = "5.7×28mm"
 ## Weapon wheel icon (raw_assets/ui/weapon_icons/build.py renders one per gun).
 @export var icon: Texture2D

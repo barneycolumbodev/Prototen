@@ -20,6 +20,9 @@ Banks:
 - clinch_hiss_1          : a punctured aerosol can venting (1.2 s, the cook-off's fuse)
 - clinch_thoonk_1        : a 40 mm shell rammed into a vest by hand: a hollow thoonk
 - clinch_beep_1          : its armed fuze: a short, hard electronic beep
+- clinch_crunch_1..3     : a thrown man breaking on a wall or the floor (2026-11-29): a body
+                           slam, a cluster of bone snaps, a grinding crackle, a wet squelch
+- clinch_knee_1..2       : a boot stamped into the back of a knee: a dull thwack and a pop
 
 Usage: python3 raw_assets/audio/build_clinch_sfx.py [out_dir]  (default assets/audio/sfx)
 """
@@ -181,6 +184,49 @@ def beep():
     return w.band(tone * shape, 600, 9000, order=2)
 
 
+def snaps(sec, count, spread, v):
+    """A cluster of sharp bone snaps: each a 2-6 ms broadband crack with a short dry resonance."""
+    out = np.zeros(int(sec * SR))
+    for k in range(count):
+        off = spread * (k / max(count - 1, 1)) ** 1.4 + w.rng.uniform(0, 0.004)
+        nz = w.band(w.noise(w.rng.uniform(0.002, 0.006)), 1400, 9000, order=2)
+        crack = nz * np.exp(-np.arange(len(nz)) / (0.0012 * SR))
+        f = w.rng.uniform(1800, 3600) + 120 * v
+        rn = int(0.03 * SR)
+        ring = np.sin(2 * np.pi * f * np.arange(rn) / SR) * np.exp(-np.arange(rn) / (0.004 * SR)) * 0.5
+        g = w.rng.uniform(0.6, 1.0) * (1.0 - 0.35 * k / max(count, 1))
+        i = int(off * SR)
+        for sig in (crack * 1.6, ring):
+            m = min(len(sig), len(out) - i)
+            if m > 0:
+                out[i:i + m] += sig[:m] * g
+    return out
+
+
+def crunch(v):
+    sec = 0.95
+    slam = sweep(sec, 95 + 6 * v, 32, 0.035, 0.0008, 0.11, 1.7)
+    slap = w.band(w.noise(sec), 220, 1600, order=3) * w.env(sec, 0.0006, 0.028) * 1.5
+    knock = w.band(w.noise(sec), 140, 900, order=2) * w.env(sec, 0.0005, 0.018) * 0.9
+    bone = snaps(0.2, 5 + v, 0.055 + 0.01 * v, v) * 1.25
+    grind = grains(sec, 0.993, 800, 5200) * w.env(sec, 0.01, 0.07) * 0.9
+    wet_n = int(0.22 * SR)
+    wet = w.band(w.noise(0.22), 300, 2200, order=2) * w.env(0.22, 0.004, 0.05) * (1 + 0.5 * np.sin(2 * np.pi * (21 + 3 * v) * w.t(0.22)))
+    settle = w.band(w.noise(sec), 90, 700, order=2) * w.env(sec, 0.06, 0.16) * 0.25
+    mix = w.at(sec, (0.0, slam), (0.0, slap), (0.002, knock), (0.004, bone), (0.012, grind), (0.018, wet[:wet_n] * 0.9), (0.12, settle))
+    return np.tanh(mix * 1.45)
+
+
+def knee(v):
+    sec = 0.32
+    thwack = w.band(w.noise(sec), 120, 900, order=3) * w.env(sec, 0.0008, 0.03) * 1.5
+    body = sweep(sec, 150 + 10 * v, 55, 0.02, 0.001, 0.05, 0.9)
+    pop = snaps(0.06, 2, 0.012, v) * 0.6
+    cloth = w.band(w.noise(sec), 900, 4000, order=2) * w.env(sec, 0.004, 0.04) * 0.35
+    mix = w.at(sec, (0.0, thwack), (0.0, body), (0.006, pop), (0.0, cloth))
+    return np.tanh(mix * 1.4)
+
+
 def main():
     os.makedirs(w.OUT, exist_ok=True)
     for i in range(1, 3):
@@ -197,6 +243,11 @@ def main():
     w.save("clinch_hiss_1", hiss(), peak_db=-4.0)
     w.save("clinch_thoonk_1", thoonk(), peak_db=-1.5)
     w.save("clinch_beep_1", beep(), peak_db=-6.0)
+    # Added 2026-11-29, after the rest so the earlier banks come out the same.
+    for i in range(1, 4):
+        w.save(f"clinch_crunch_{i}", crunch(i), peak_db=-0.3)
+    for i in range(1, 3):
+        w.save(f"clinch_knee_{i}", knee(i), peak_db=-1.0)
     print(f"clinch sfx written to {w.OUT}")
 
 

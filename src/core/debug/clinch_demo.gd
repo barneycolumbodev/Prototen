@@ -2,10 +2,13 @@ class_name ClinchDemo
 extends Node
 ## Cloud screenshots of the Clinch (docs/design.md §5.7c), run with Godot's
 ## `--fixed-fps 60`:
-##   `-- --demo=clinch` (test room): RB takes a Gunman by the collar, RB again
-##   launches him into the two men behind him (they go over like pins) and the
-##   operative goes up and back into the dive stance; then a second man is
-##   tossed up with the Alley-oop and dropkicked out of the air.
+##   `-- --demo=clinch` (test room): RB takes a Gunman as a shield (the
+##   sidearm comes up over his shoulder; a shot from the hip, then the
+##   sights), RB throws him into the wall-run wall (he tumbles and breaks on
+##   it); then A on a second man (the knee, the boot on his back, up and back
+##   into the dive stance, shooting down at him); then X on a third (the M32
+##   into his back, the kick, the burst among two men behind him).
+##   `-- --demo=clinch_shield`: the shield part only (the grab, the shots).
 ##   `-- --demo=clinch_glass` (the hotel, `--map=hotel`): on the mezzanine, a
 ##   man is thrown through the glass balustrade into the atrium.
 ## Saves cl_<name>.png (first person) and cl_side_<name>.png (side view).
@@ -20,7 +23,6 @@ var _player: Player
 var _men: Array[Enemy] = []
 var _oop: Enemy
 var _kicked: bool = false
-var _t_release: int = -1
 var _report: PackedStringArray = PackedStringArray()
 
 
@@ -56,13 +58,21 @@ func _man(at: Vector3, seed_value: int) -> Enemy:
 
 
 func _setup_room() -> void:
-	_player.global_position = Vector3(0.0, 0.0, 8.0)
-	_player.set_view(0.0, -0.06)
+	# Facing west at the wall-run wall (its face at x = -8.75), 4.25 m off it.
+	_player.global_position = Vector3(-4.5, 0.0, 6.0)
+	_player.set_view(PI * 0.5, -0.04)
 	_player.reset_camera_smoothing()
-	_man(Vector3(0.0, 0.0, 6.4), 31)
-	_man(Vector3(0.0, 0.0, 2.6), 32)
-	_man(Vector3(0.45, 0.0, 0.6), 33)
-	_side.look_at_from_position(Vector3(7.5, 2.2, 4.6), Vector3(0.0, 1.2, 3.8))
+	_man(Vector3(-6.1, 0.0, 6.0), 31)
+	_side.look_at_from_position(Vector3(-5.2, 1.7, 10.2), Vector3(-7.2, 1.1, 6.0))
+
+
+## A man `ahead` m in front of the operative and `side` m to his right.
+func _man_ahead(ahead: float, side: float, seed_value: int) -> Enemy:
+	var fwd: Vector3 = -_player.global_basis.z
+	fwd.y = 0.0
+	fwd = fwd.normalized()
+	var right: Vector3 = Vector3(-fwd.z, 0.0, fwd.x)
+	return _man(_player.global_position + fwd * ahead + right * side, seed_value)
 
 
 func _setup_glass() -> void:
@@ -94,62 +104,116 @@ func _process(_delta: float) -> void:
 
 func _room_script() -> void:
 	var c: PlayerClinch = _player.clinch
+	var w: PlayerWeapon = _player.weapon()
 	match _frame:
+		4:
+			w.select_now(w.index_of("AUG A1"))
 		10:
 			_press(&"clinch")
 		12:
 			_release(&"clinch")
-		24:
+		22:
 			_shoot("grab")
+		44:
+			_report.append("grab: phase=%s gun=%s hold=%.1fs facing_away=%s" % [PlayerClinch.Phase.keys()[c.phase],
+					w.data.display_name, c.hold_fraction(), str(_men[0].global_basis.z.dot(-_player.global_basis.z) > 0.8)])
+			_shoot("shield")
+		48:
+			w.script_input(true, false)
+		50:
+			_shoot("shield_fire")
 		56:
-			_press(&"clinch")
+			w.end_script_input()
 		58:
-			_release(&"clinch")
-			_t_release = _frame
-		62:
-			_shoot("launch")
-		74:
-			_shoot("dive")
+			w.script_hold(false)
+			w.script_input(false, true)
+		60, 62, 64, 66, 68, 70, 72, 74:
+			w.script_input(false, true)
+		76:
+			_shoot("shield_ads")
+			w.end_script_input()
+			if mode == "clinch_shield":
+				_finish()
 		90:
-			_shoot("pins")
+			_press(&"clinch")
+		92:
+			_release(&"clinch")
+		96:
+			_shoot("throw")
+		104:
+			_shoot("tumble")
+		114:
+			_shoot("tumble2")
+		128:
+			_shoot("crunch")
 		170:
-			_report.append("launch: move=%s dive=%s pins=%d/%d" % [c.last_move, _player.dive_source(),
-					int(_down(_men[1])), int(_down(_men[2]))])
-			var fwd: Vector3 = -_player.global_basis.z
-			fwd.y = 0.0
-			_oop = _man(_player.global_position + fwd.normalized() * 1.6, 34)
-			_men.append(_man(_player.global_position + fwd.normalized() * 7.5 + Vector3(0.4, 0.0, 0.0), 35))
-		180:
-			_press(&"clinch")
-		182:
-			_release(&"clinch")
-		196:
-			_player.set_view(_player.yaw, deg_to_rad(38.0))
+			_report.append("throw: move=%s alive=%s crunches=%d man x=%.2f" % [c.last_move, _men[0].alive, Enemy.crunches, _men[0].body.chest_position().x])
+			_shoot("after")
 		200:
-			_press(&"move_forward")
+			_player.global_position = Vector3(-2.0, 0.0, 4.0)
+			_player.velocity = Vector3.ZERO
+			_player.set_view(PI * 0.5, -0.04)
+			_player.reset_camera_smoothing()
+			_oop = _man_ahead(1.5, 0.0, 34)
+			_side.look_at_from_position(Vector3(-1.5, 1.8, 9.5), Vector3(-2.6, 1.6, 4.0))
+		212:
 			_press(&"clinch")
-		202:
+		214:
 			_release(&"clinch")
-		206:
-			_shoot("alley_oop")
-	if _frame > 206 and _frame < 300 and _oop and is_instance_valid(_oop):
-		# Watch him up there, and kick him out of the air as he comes back down.
-		var to: Vector3 = _oop.global_position + Vector3.UP * 1.0 - _player.camera().global_position
-		var want: float = atan2(to.y, Vector2(to.x, to.z).length())
-		_player.set_view(_player.yaw, lerpf(_player.pitch, want, 0.3))
-		if not _kicked and _player.in_dive_stance() and _frame > 214:
-			_kicked = true
+		246:
 			_press(&"jump")
-		elif _kicked and _frame == 222:
+		248:
 			_release(&"jump")
-			_release(&"move_forward")
-	if _frame == 226:
-		_shoot("alley_kick")
-	if _frame == 244:
-		_shoot("alley_after")
-	if _frame == 300:
-		_report.append("alley-oop: kicked=%s oop launched=%s alive=%s" % [_kicked, _oop.launched if _oop else false, _oop.alive if _oop else false])
-		_finish()
+		252:
+			_shoot("knee")
+		261:
+			_shoot("push")
+		272:
+			_shoot("leap")
+	if _frame >= 270 and _frame < 320 and _oop and is_instance_valid(_oop):
+		# Down at him from the air, firing.
+		var to: Vector3 = _oop.body.chest_position() - _player.camera().global_position
+		var want: float = atan2(to.y, Vector2(to.x, to.z).length())
+		_player.set_view(_player.yaw, lerpf(_player.pitch, want, 0.35))
+		if _frame % 6 == 0:
+			w.script_input(true, false)
+	match _frame:
+		286:
+			_shoot("air_fire")
+			_report.append("launch: dive=%s source=%s height=%.2f man alive=%s down=%s" % [_player.in_dive_stance(),
+					_player.dive_source(), _player.global_position.y, _oop.alive, _oop.launched])
+		320:
+			w.end_script_input()
+		360:
+			_player.global_position = Vector3(2.0, 0.0, -4.0)
+			_player.velocity = Vector3.ZERO
+			_player.set_view(PI * 0.5, -0.04)
+			_player.reset_camera_smoothing()
+			_kicked = false
+			_men.append(_man_ahead(1.5, 0.0, 36))
+			_men.append(_man_ahead(7.5, 0.5, 37))
+			_men.append(_man_ahead(8.0, -0.7, 38))
+			_side.look_at_from_position(Vector3(-1.0, 2.6, 2.5), Vector3(-3.5, 0.9, -4.0))
+		372:
+			_press(&"clinch")
+		374:
+			_release(&"clinch")
+		404:
+			_press(&"reload")
+		406:
+			_release(&"reload")
+		414:
+			_shoot("jam")
+		430:
+			_shoot("kick")
+		446:
+			_shoot("kicked")
+		470:
+			_shoot("blast")
+		520:
+			_report.append("grenade: bursts=%d men down=%d/%d gun=%s" % [StuffedShell.bursts, int(_down(_men[_men.size() - 2])),
+					int(_down(_men[_men.size() - 1])), w.data.display_name])
+			_finish()
 
 
 func _glass_script() -> void:
@@ -184,7 +248,7 @@ func _down(e: Enemy) -> bool:
 
 
 func _finish() -> void:
-	for a: StringName in [&"clinch", &"jump", &"move_forward"]:
+	for a: StringName in [&"clinch", &"jump", &"move_forward", &"reload"]:
 		Input.action_release(a)
 	for line: String in _report:
 		print("clinch demo: ", line)

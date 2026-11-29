@@ -53,21 +53,37 @@ extends Resource
 @export var window_processing_ref: float = 1.0
 @export var window_min: float = 0.4
 @export var window_max: float = 1.1
-## The hold, all told (s, player time): at the end, with no input, he's dropped
+## The hold (s, player time; owner, 2026-11-29: "at least 5 seconds if you get
+## a solid clinch"): `hold_time` for a man you only just out-grip, up to
+## `hold_bonus` more as your Grip clears his Brace by `hold_margin_ref` (a man
+## caught in the air: all of it). At the end, with no input, he breaks free,
 ## dazed at your feet for `drop_stun` s.
-@export var hold_time: float = 2.5
+@export var hold_time: float = 5.0
+@export var hold_bonus: float = 3.0
+@export var hold_margin_ref: float = 0.6
 @export var drop_stun: float = 1.0
 ## His squad holds fire this long (s) after the grab, then shoots through him.
 @export var squad_hold_fire: float = 0.5
-## Where he hangs (m, flat, from the operative): in front, off to the left
-## (the left hand has him, the gun's side stays clear), lifted off his feet
-## by `lift` + `lift_per_strength` × (usable strength − 1).
-@export var hold_forward: float = 0.86
-@export var hold_left: float = 0.4
-@export var hold_lift: float = 0.04
-@export var hold_lift_per_strength: float = 0.18
-## Seconds for him to be yanked from where he was to the hold.
-@export var pull_in_time: float = 0.1
+## The human shield (owner, 2026-11-29): he's turned round with his back to
+## you, held close (m, flat, from the operative: in front, off to the left so
+## the sidearm comes over his right shoulder), the left forearm round his
+## neck pulling him back off balance `shield_lean_deg`. `pull_in_time`: the
+## grab spins him round into it.
+@export var hold_forward: float = 0.68
+@export var hold_left: float = 0.21
+@export_range(0.0, 25.0) var shield_lean_deg: float = 2.0
+@export var hold_lift: float = 0.0
+@export var pull_in_time: float = 0.16
+## The left hand clamped on his neck from behind (m from his neck bone, × his
+## size): out to his left, ahead (negative: toward you), up. Over his left
+## shoulder, where you can see it.
+@export var hand_side: float = 0.1
+@export var hand_ahead: float = -0.1
+@export var hand_up: float = 0.14
+## A round that goes through him reaches you with what's left of it (its
+## real loss in his body, Ballistics) × this: it's tumbling and broken up by
+## bone. Plates (the Enforcer's) stop rounds outright.
+@export_range(0.0, 1.0) var shield_pass_share: float = 0.55
 ## Share of his mass added to the load the muscles feel (design §3.6).
 @export_range(0.0, 2.0) var carry_share: float = 0.3
 ## Camera: the pull-in punch (degrees of field of view, zooming in), the kick
@@ -76,47 +92,87 @@ extends Resource
 @export var grab_kick_deg: Vector3 = Vector3(-1.6, -1.2, -2.4)
 @export var rumble_lock: Vector3 = Vector3(0.7, 0.9, 0.12)
 
+@export_group("Sidearm")
+## The grab draws a sidearm (WeaponData.sidearm: the one in your hand, else
+## the last you used, else the first you carry) at `sidearm_draw_speed` × the
+## usual switch; with none, the gun goes away and RT does nothing. Only a
+## sidearm fires in the Clinch. It reloads itself when it runs dry (dipped
+## under his shoulder: `reload_dip_offset`). After the Clinch, the gun you
+## had comes back `return_delay` s after you're on your feet (not mid-dive).
+@export var sidearm_draw_speed: float = 2.2
+@export var return_to_previous: bool = true
+@export var return_delay: float = 0.45
+## The over-the-shoulder stance from the hip: the pistol pushed out over his
+## right shoulder, `shield_ads_share` of the way to the sights, then moved
+## (camera space, m) and canted in (degrees, about the grip). LT is the real
+## sight picture over his shoulder. Hip spread there × `shield_hip_spread`
+## (the wrist braced on his shoulder).
+@export_range(0.0, 1.0) var shield_ads_share: float = 0.72
+@export var shield_gun_offset: Vector3 = Vector3(0.012, -0.014, -0.02)
+@export var shield_gun_rot_deg: Vector3 = Vector3(-13.0, 0.0, 0.0)
+@export_range(0.2, 2.0) var shield_hip_spread: float = 0.85
+@export var reload_dip_offset: Vector3 = Vector3(0.03, -0.16, 0.06)
+@export var reload_dip_rot_deg: Vector3 = Vector3(-26.0, 8.0, 18.0)
+
 @export_group("Throw")
-## The Launch: along the view at throw_speed × usable strength ÷
-## strength_ref × √impact (m/s), plus `inherit` of your own velocity, and
-## `throw_up` (m/s) up so he arcs; the aim is clamped to `max_pitch_deg`.
-@export var throw_speed: float = 14.0
+## The Throw (RB, aimed level; owner, 2026-11-29: "it's a fucking person"):
+## along the view at throw_speed × usable strength ÷ strength_ref × √impact
+## (m/s), plus `inherit` of your own velocity and `throw_up` (m/s) up, at most
+## `throw_max_speed`; the aim is clamped to `max_pitch_deg`. He goes limp in
+## the air (a living ragdoll) tumbling head over heels at `throw_spin_deg`
+## (degrees/s, ± `throw_spin_jitter`), and the first thing he hits at
+## `crunch_speed` m/s or more (a wall, the floor) breaks him: a crunch, his
+## blood on it, dead. Slower, he dies where he comes to rest. Men in his way
+## are knocked off their feet (`hurl_knock_speed` or more), killed from
+## `hurl_lethal_speed`.
+@export var throw_speed: float = 7.5
 @export var strength_ref: float = 1.15
-@export_range(0.0, 1.5) var inherit: float = 1.0
-@export var throw_up: float = 2.6
+@export_range(0.0, 1.5) var inherit: float = 0.5
+@export var throw_up: float = 3.2
 @export var max_pitch_deg: float = 18.0
-@export var throw_max_speed: float = 30.0
-## His flight (the dropkick's launch): gravity, tip back, stun on landing;
-## damage on a wall (the blood stays there), and the men he flies into die
-## at `domino_lethal_speed` or more (m/s).
+@export var throw_max_speed: float = 13.0
+@export var throw_spin_deg: float = 420.0
+@export_range(0.0, 1.0) var throw_spin_jitter: float = 0.3
+@export var crunch_speed: float = 4.0
+@export var hurl_knock_speed: float = 4.0
+@export var hurl_lethal_speed: float = 9.0
+## Flights that keep him on his feet's physics (the KR-5 spear, off a ledge):
+## gravity, tip back, stun on landing; a wall at speed does `wall_slam_damage`;
+## the men he flies into die at `domino_lethal_speed` or more (m/s).
 @export var throw_gravity: float = 11.2
 @export var throw_tumble_deg: float = 82.0
 @export var throw_stun: float = 1.4
-@export var wall_slam_damage: float = 30.0
+@export var wall_slam_damage: float = 120.0
 @export var domino_lethal_speed: float = 13.0
 @export var throw_morale_loss: float = 0.4
-## Aim above this (degrees) is the Alley-oop, below `spike_pitch_deg` the Spike.
+## Aim above this (degrees) is the Toss, below `spike_pitch_deg` the Spike.
 @export var alley_pitch_deg: float = 25.0
 @export var spike_pitch_deg: float = -25.0
 ## Overcharge: RB held this long (s) throws × `overcharge_scale` for
-## `overcharge_heat_j` of heat; a wall hit past `burst_speed` (m/s) bursts him.
+## `overcharge_heat_j` of heat; hitting a wall at `burst_speed` (m/s) or more bursts him.
 @export var overcharge_hold: float = 0.35
-@export var overcharge_scale: float = 1.6
+@export var overcharge_scale: float = 1.35
 @export var overcharge_heat_j: float = 2500.0
-@export var burst_speed: float = 19.0
-## Feel: hit-stop on the release (s, world scale), camera kick, rumble.
+@export var burst_speed: float = 11.0
+## Feel: camera kick, rumble.
 @export var throw_kick_deg: Vector3 = Vector3(3.5, 0.0, -4.0)
 @export var rumble_heave: Vector3 = Vector3(0.8, 1.0, 0.2)
+@export var rumble_crunch: Vector3 = Vector3(0.6, 0.9, 0.16)
 
 @export_group("Alley-oop")
-## A slow, high toss: up (m/s; about 3 m at this gravity), along the view
-## (m/s), the slide launch's lighter gravity. A dropkick on a man you threw
-## yourself launches him × `dropkick_scale`.
+## The Toss (aim high): a slow, high toss (m/s up; about 3 m at this
+## gravity; along the view), turning over backwards at `alley_spin_deg`
+## (degrees/s). A dropkick on a man you threw yourself launches him ×
+## `dropkick_scale`. Coming down at `land_crunch_speed` m/s or more (from
+## about 2.5 m) breaks him; slower, `land_damage_per_mps` per m/s.
 @export var alley_up: float = 7.8
 @export var alley_forward: float = 3.2
 @export var alley_gravity: float = 10.0
 @export var alley_stun: float = 1.4
 @export var alley_dropkick_scale: float = 1.6
+@export var alley_spin_deg: float = 300.0
+@export var land_crunch_speed: float = 7.0
+@export var land_damage_per_mps: float = 9.0
 
 @export_group("Dive")
 ## The throw-dive (owner, 2026-11-28): every throw puts the operative in the
@@ -134,7 +190,48 @@ extends Resource
 @export var dive_hitstop_time: float = 0.06
 @export_range(0.05, 1.0) var dive_hitstop_scale: float = 0.1
 @export var dive_slowmo_time: float = 0.35
-@export_range(0.1, 1.0) var dive_slowmo_scale: float = 0.55
+@export_range(0.05, 1.0) var dive_slowmo_scale: float = 0.55
+
+@export_group("Launch")
+## A: the Launch off him (owner, 2026-11-29): a boot into the back of his knee
+## (he buckles, at `launch_knee_time` s), the boot on his back, and the push
+## (at `launch_push_time` s) sends the operative up and back into the dive
+## stance with the sidearm up (m/s; the left stick steers it like the
+## throw-dive: sideways, back for a longer one). He lives: driven face-down
+## `launch_push` m/s ahead, `launch_damage`, down for `launch_stun` s, for you
+## to shoot from the air. The beat: hit-stop, then slow motion (RX-9 carries it).
+@export var launch_knee_time: float = 0.11
+@export var launch_push_time: float = 0.25
+@export var launch_up: float = 7.2
+@export var launch_back: float = 4.6
+@export var launch_side: float = 5.2
+@export var launch_back_long: float = 6.4
+@export var launch_push: float = 3.6
+@export var launch_damage: float = 20.0
+@export var launch_stun: float = 2.4
+@export var launch_knee_drop: float = 0.28
+@export var launch_hitstop_time: float = 0.08
+@export_range(0.05, 1.0) var launch_hitstop_scale: float = 0.08
+@export var launch_slowmo_time: float = 0.5
+@export_range(0.05, 1.0) var launch_slowmo_scale: float = 0.5
+@export var launch_kick_deg: Vector3 = Vector3(-4.0, 0.0, 3.0)
+
+@export_group("Grenade")
+## X: the M32 comes up in the right hand (it has to be one you carry, with a
+## round), its muzzle into his back over `grenade_draw_time` s: *thoonk*, the
+## shell goes in, live and beeping; at `grenade_kick_time` a front kick sends
+## him `grenade_kick_speed` m/s ahead (+ up), you a step back. The shell
+## bursts on whatever he hits first, or `grenade_fuse` s after the kick.
+@export var grenade_draw_time: float = 0.2
+@export var grenade_kick_time: float = 0.42
+@export var grenade_kick_speed: float = 9.5
+@export var grenade_kick_up: float = 2.4
+@export var grenade_step_back: float = 2.6
+@export var grenade_fuse: float = 0.9
+@export var m32_beep_every: float = 0.12
+## The M32 jammed into his back: moved (camera space, m) and turned (degrees).
+@export var grenade_jam_offset: Vector3 = Vector3(-0.06, -0.03, -0.1)
+@export var grenade_jam_rot_deg: Vector3 = Vector3(-22.0, 8.0, 0.0)
 
 @export_group("Spike")
 ## Aiming low: a head-first slam into the floor over `spike_time` s. It kills
@@ -153,14 +250,6 @@ extends Resource
 @export var spike_kick_deg: Vector3 = Vector3(-5.5, 0.0, 3.0)
 @export var rumble_spike: Vector3 = Vector3(1.0, 1.0, 0.24)
 
-@export_group("Springboard")
-## A: kick off his chest: × a normal jump, the air dropkick back. He's
-## driven down and launched back (m/s), hurt and stunned.
-@export var springboard_jump: float = 1.25
-@export var springboard_push: float = 3.0
-@export var springboard_damage: float = 18.0
-@export var springboard_stun: float = 1.6
-
 @export_group("Slide-surf")
 ## B: into a slide at least this fast (m/s), riding him face-down in front
 ## as a ram (the slide hit reaches `surf_reach` m further). When the slide
@@ -169,19 +258,6 @@ extends Resource
 @export var surf_reach: float = 0.9
 @export var surf_ahead: float = 0.95
 @export var surf_damage: float = 140.0
-
-@export_group("Fire")
-## Two-handed guns fire one gut shot (the muzzle jammed into him); at this
-## usable strength or more they fire one-handed. One-handed fire spreads ×.
-@export var one_hand_strength: float = 1.5
-@export var one_hand_spread: float = 1.35
-## Where a two-handed gun goes with only the right hand on it (camera space
-## m, and its own turn in degrees).
-@export var one_hand_offset: Vector3 = Vector3(0.025, -0.035, 0.03)
-@export var one_hand_rot_deg: Vector3 = Vector3(-3.0, 4.0, -9.0)
-## The M32's shell stuffed in his vest bursts this long after (s), or when he lands.
-@export var m32_fuse: float = 1.2
-@export var m32_beep_every: float = 0.22
 
 @export_group("Knife")
 ## R3: the KB-1 into his neck, a quiet kill. A Flamer's can hisses this long

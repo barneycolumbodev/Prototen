@@ -1,7 +1,10 @@
 extends GutTest
-## The Clinch (RB, docs/design.md §5.7c): the gate (Grip against Brace),
-## the Launch into the throw-dive, the M32 shell stuffed in a man's vest,
-## the knife on a Flamer's can, and the boss's execution through RB.
+## The Clinch (RB, docs/design.md §5.7c): the gate (Grip against Brace); the
+## human shield (the sidearm comes up, rounds through him are weaker, plates
+## stop them); the Throw (he tumbles and breaks on the wall); the Launch (A:
+## you go up into the dive stance, he's left alive face-down); the grenade (X:
+## a shell in his back, a kick, the burst); the knife on a Flamer's can; the
+## boss's execution through RB.
 
 var room: TestRoom
 var player: Player
@@ -25,7 +28,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
-	for a: StringName in [&"clinch", &"jump", &"melee", &"move_forward", &"fire"]:
+	for a: StringName in [&"clinch", &"jump", &"melee", &"move_forward", &"fire", &"reload"]:
 		Input.action_release(a)
 	if player and player.weapon():
 		player.weapon().end_script_input()
@@ -49,6 +52,19 @@ func _man(path: String, ahead: float, side: float = 0.0) -> Enemy:
 	return e
 
 
+## A Gunman at `at` facing the operative.
+func _man_at(at: Vector3) -> Enemy:
+	var e: Enemy = Enemy.new()
+	e.config = load("res://data/enemies/gunman.tres") as EnemyConfig
+	e.passive = true
+	room.add_child(e)
+	squad.add(e)
+	e.global_position = at
+	var to: Vector3 = player.global_position - at
+	e.face(atan2(to.x, to.z))
+	return e
+
+
 func _rb() -> void:
 	Input.action_press(&"clinch")
 	await wait_physics_frames(2)
@@ -59,6 +75,29 @@ func _rb() -> void:
 func _let_go() -> void:
 	player.clinch.cancel()
 	await wait_physics_frames(2)
+
+
+func _tap(action: StringName) -> void:
+	Input.action_press(action)
+	await wait_physics_frames(2)
+	Input.action_release(action)
+
+
+## Damage to the operative from one Type 56 round fired by `shooter` from 6 m
+## ahead: through the chest of the man held, if there is one, else at chest height.
+func _round_damage(shooter: Enemy, through: Enemy = null) -> float:
+	var t56: WeaponData = load("res://data/enemies/weapons/type56.tres") as WeaponData
+	var fwd: Vector3 = -player.global_basis.z
+	var left: Vector3 = Vector3(fwd.z, 0.0, -fwd.x)
+	var target: Vector3 = player.global_position + Vector3.UP * 1.25 + left * 0.15
+	if through:
+		target = through.body.chest_position()
+	var origin: Vector3 = target + fwd * 6.0
+	var before: float = player.health
+	Ballistics.fire(t56, origin, (target - origin).normalized(), shooter)
+	for k: int in 10:
+		await wait_physics_frames(1)
+	return before - player.health
 
 
 func test_the_gate_grip_against_brace() -> void:
@@ -124,72 +163,132 @@ func test_the_gate_grip_against_brace() -> void:
 	assert_eq(c.victim, red)
 
 
-func test_the_launch_bowls_men_over_and_dives() -> void:
+func test_the_grab_makes_a_shield_and_draws_the_sidearm() -> void:
 	var c: PlayerClinch = player.clinch
+	var w: PlayerWeapon = player.weapon()
+	w.select_now(w.index_of("AUG A1"))
+	await wait_physics_frames(40)
+	player.invulnerable = false
+	var shooter: Enemy = _man("res://data/enemies/gunman.tres", 9.0, 3.0)
+	await wait_physics_frames(3)
+	var open_damage: float = await _round_damage(shooter)
+	assert_gt(open_damage, 0.0, "a round in the open hurts")
+	player.health = player.max_health()
 	var held: Enemy = _man("res://data/enemies/gunman.tres", 1.5)
-	var pin_a: Enemy = _man("res://data/enemies/gunman.tres", 5.5)
-	var pin_b: Enemy = _man("res://data/enemies/gunman.tres", 7.5, 0.3)
+	await wait_physics_frames(3)
+	await _rb()
+	assert_eq(c.phase, PlayerClinch.Phase.HOLD)
+	assert_gte(c.hold_seconds(held.config.clinch_brace), 5.0, "a solid clinch lasts at least 5 s")
+	for k: int in 40:
+		await wait_physics_frames(1)
+	assert_true(w.data.sidearm, "the sidearm came up on its own (%s)" % w.data.display_name)
+	assert_eq(w.hold_fire, &"sidearm", "only a sidearm fires in the Clinch")
+	assert_gt(held.global_basis.z.dot(-player.global_basis.z), 0.8, "his back is to you")
+	var through: float = await _round_damage(shooter, held)
+	assert_gt(through, 0.0, "a round through him still hurts (%.1f)" % through)
+	assert_lt(through, open_damage * 0.75, "but less than in the open (%.1f vs %.1f)" % [through, open_damage])
+	assert_gt(c.shield_hits, 0, "it went through him")
+	# Run dry over his shoulder: it reloads itself (X is the grenade now).
+	w.mechanism.magazine = 0
+	w.mechanism.chambered = false
+	await wait_physics_frames(3)
+	assert_true(w.is_reloading(), "the sidearm reloads itself when it runs dry")
+	await _let_go()
+	held.queue_free()
+	player.health = player.max_health()
+	# Plates: a wounded Enforcer (taken) stops the round outright.
+	var plated: Enemy = _man("res://data/enemies/enforcer.tres", 1.5)
+	plated.health = plated.config.health * 0.5
+	await wait_physics_frames(3)
+	await _rb()
+	assert_eq(c.victim, plated)
+	for k: int in 30:
+		await wait_physics_frames(1)
+	var plate_damage: float = await _round_damage(shooter, plated)
+	assert_lt(plate_damage, through * 0.5, "his plate stops it (%.1f)" % plate_damage)
+	await _let_go()
+	for k: int in 90:
+		await wait_physics_frames(1)
+	assert_false(w.data.sidearm, "on your feet after it, the gun you had comes back")
+
+
+func test_the_throw_tumbles_and_breaks_him_on_the_wall() -> void:
+	var c: PlayerClinch = player.clinch
+	# Facing the wall-run wall (its face at x = -8.75), 3.75 m off it.
+	player.global_position = Vector3(-5.0, 0.0, 6.0)
+	player.set_view(PI * 0.5, 0.0)
+	player.reset_camera_smoothing()
+	await wait_physics_frames(2)
+	var held: Enemy = _man_at(Vector3(-6.5, 0.0, 6.0))
 	await wait_physics_frames(3)
 	await _rb()
 	assert_eq(c.phase, PlayerClinch.Phase.HOLD)
 	await wait_physics_frames(6)
+	var crunches: int = Enemy.crunches
 	await _rb()
-	assert_eq(c.last_move, &"launch", "aimed level: the Launch")
-	assert_true(held.launched and held.in_air(), "he's thrown")
-	assert_true(player.in_dive_stance(), "the throw puts the operative in the air stance")
-	assert_eq(player.dive_source(), &"clinch")
-	assert_true(player.hand_free(&"left", null), "the left hand is free again")
-	for k: int in 60:
-		if player.dive_gun_amount() > 0.6:
+	assert_eq(c.last_move, &"throw", "aimed level: the Throw")
+	assert_true(held.is_hurled(), "he goes limp in the air")
+	assert_true(player.in_dive_stance(), "the throw still puts you in the dive stance")
+	await wait_physics_frames(2)
+	assert_lt(held.body.chest_velocity().length(), 11.0, "a man's speed, not a fastball")
+	var most_tilt: float = 0.0
+	for k: int in 120:
+		await wait_physics_frames(1)
+		var up: Vector3 = held.body.head_position() - held.body.bone_position(&"hips")
+		most_tilt = maxf(most_tilt, rad_to_deg(up.angle_to(Vector3.UP)))
+		if Enemy.crunches > crunches:
 			break
-		await wait_physics_frames(1)
-	var w: PlayerWeapon = player.weapon()
-	var r: WeaponData = w.round_data()
-	var loose: float = r.spread_deg(0.0, w._move_fraction(), true, w.bloom, 0.0, w._stat(&"stability"), 1.0) / sqrt(w.proficiency())
-	assert_gt(player.dive_gun_amount(), 0.6, "the gun goes into the canted pose")
-	assert_lt(w.spread, loose * 0.5, "the dropkick's tight airborne spread (%.2f vs %.2f)" % [w.spread, loose])
-	var down: Array[bool] = [false]
-	for i: int in 90:
-		await wait_physics_frames(1)
-		if (pin_a.launched or not pin_a.alive) and (pin_b.launched or not pin_b.alive):
-			down[0] = true
-			break
-	assert_true(down[0], "he bowls the men behind him over like pins")
-	var ticks: int = 0
-	while player.in_dive_stance() and ticks < 160:
-		await wait_physics_frames(1)
-		ticks += 1
-	assert_false(player.in_dive_stance(), "lands through the skid back to normal")
+	assert_gt(most_tilt, 60.0, "he turns over in the air (%.0f°)" % most_tilt)
+	assert_eq(Enemy.crunches, crunches + 1, "he breaks on what he hits")
+	assert_false(held.alive, "and it kills him")
 
 
-func test_the_m32_shell_bursts_when_he_lands() -> void:
+func test_the_launch_springs_you_up_and_leaves_him_down() -> void:
 	var c: PlayerClinch = player.clinch
-	var w: PlayerWeapon = player.weapon()
-	var i: int = w.index_of("M32A1 MGL")
-	assert_gt(i, -1)
-	w.select_now(i)
-	await wait_physics_frames(70)
 	var held: Enemy = _man("res://data/enemies/gunman.tres", 1.5)
 	await wait_physics_frames(3)
 	await _rb()
-	assert_eq(c.phase, PlayerClinch.Phase.HOLD)
-	assert_eq(w.hold_fire, &"stuff", "RT with the M32: the shell goes in his vest")
-	var before: int = StuffedShell.bursts
-	var landed_before: int = StuffedShell.landing_bursts
-	w.script_input(true, false)
-	await wait_physics_frames(3)
-	w.end_script_input()
-	assert_not_null(held.find_child("StuffedShell", true, false), "a live shell on his chest")
-	assert_eq(StuffedShell.bursts, before, "not yet")
-	await _rb()
-	assert_true(held.in_air())
-	for k: int in 80:
+	await wait_physics_frames(10)
+	assert_true(c.launch_ready())
+	await _tap(&"jump")
+	assert_eq(c.phase, PlayerClinch.Phase.LAUNCH, "A: the knee, the boot on his back")
+	for k: int in int(c.cfg.launch_push_time * 60.0) + 6:
 		await wait_physics_frames(1)
-		if StuffedShell.bursts > before:
+	assert_true(player.in_dive_stance(), "up and back into the dive stance")
+	assert_eq(player.dive_source(), &"launch")
+	var top: float = 0.0
+	for k: int in 40:
+		await wait_physics_frames(1)
+		top = maxf(top, player.global_position.y)
+	assert_gt(top, 1.0, "a real leap (%.2f m)" % top)
+	assert_true(held.alive, "he lives")
+	assert_true(held.launched, "face-down on the floor")
+	assert_lt(held.body.global_basis.y.dot(Vector3.UP), 0.5, "flat on his face")
+
+
+func test_x_fires_a_shell_into_him_and_kicks_him_off() -> void:
+	var c: PlayerClinch = player.clinch
+	var w: PlayerWeapon = player.weapon()
+	var held: Enemy = _man("res://data/enemies/gunman.tres", 1.5)
+	await wait_physics_frames(3)
+	await _rb()
+	for k: int in 30:
+		await wait_physics_frames(1)
+	assert_true(c.grenade_ready(), "the M32 is carried and loaded")
+	var bursts: int = StuffedShell.bursts
+	await _tap(&"reload")
+	assert_eq(c.phase, PlayerClinch.Phase.GRENADE)
+	assert_true(w.data.grenade != null, "the M32 comes up")
+	for k: int in int(c.cfg.grenade_draw_time * 60.0) + 3:
+		await wait_physics_frames(1)
+	assert_not_null(held.find_child("StuffedShell", true, false), "a live shell in his back")
+	for k: int in 150:
+		await wait_physics_frames(1)
+		if StuffedShell.bursts > bursts:
 			break
-	assert_eq(StuffedShell.bursts, before + 1, "it went off")
-	assert_eq(StuffedShell.landing_bursts, landed_before + 1, "when he landed, before the fuse ran out")
+	assert_eq(StuffedShell.bursts, bursts + 1, "it went off")
 	assert_false(held.alive, "and took him with it")
+	assert_true(w.data.sidearm, "the sidearm is back in the hand")
 
 
 func test_the_knife_cooks_off_a_flamers_can() -> void:

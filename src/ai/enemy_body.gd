@@ -107,16 +107,17 @@ const SEGMENT_ORDER: Array[StringName] = [&"head", &"upper_arm_L", &"forearm_L",
 		&"hand_R", &"thigh_L", &"shin_L", &"thigh_R", &"shin_R"]
 
 const STANCES: Array[StringName] = [&"loco", &"run", &"idle", &"cover", &"crouch_aim", &"blind_fire",
-		&"gut", &"crawl", &"surrender", &"flee", &"cower", &"melee_ready", &"melee_run", &"melee_crouch",
+		&"gut", &"crawl", &"surrender", &"flee", &"cower", &"choked", &"melee_ready", &"melee_run", &"melee_crouch",
 		&"brute_ready", &"brute_walk", &"brute_run", &"cannon", &"kneel_down"]
+## &"choked": held as a shield in the Clinch (on his toes, hands at his throat).
 const GUN_STANCES: Array[StringName] = [&"loco", &"run", &"idle", &"cover", &"crouch_aim", &"blind_fire",
-		&"gut", &"crawl", &"surrender", &"flee", &"cower"]
+		&"gut", &"crawl", &"surrender", &"flee", &"cower", &"choked"]
 const MELEE_TREE_STANCES: Array[StringName] = [&"melee_ready", &"melee_run", &"melee_crouch",
-		&"gut", &"crawl", &"surrender", &"flee", &"cower"]
+		&"gut", &"crawl", &"surrender", &"flee", &"cower", &"choked"]
 const BOSS_TREE_STANCES: Array[StringName] = [&"brute_ready", &"brute_walk", &"brute_run", &"cannon", &"kneel_down",
 		&"gut", &"crawl", &"surrender", &"flee", &"cower"]
 const LOOPS: Array[StringName] = [&"aim", &"idle", &"walk_f", &"walk_b", &"walk_l", &"walk_r", &"run", &"cover",
-		&"crouch_aim", &"blind_fire", &"gut", &"crawl", &"surrender", &"flee", &"cower", &"melee_ready", &"melee_run", &"melee_crouch",
+		&"crouch_aim", &"blind_fire", &"gut", &"crawl", &"surrender", &"flee", &"cower", &"choked", &"melee_ready", &"melee_run", &"melee_crouch",
 		&"brute_ready", &"brute_walk", &"brute_run", &"cannon", &"kneel_down"]
 const UPPER_BONES: Array[StringName] = [&"spine", &"chest", &"neck", &"head", &"clavicle.L", &"clavicle.R",
 		&"upper_arm.L", &"upper_arm.R", &"forearm.L", &"forearm.R", &"hand.L", &"hand.R", &"fingers.L", &"fingers.R", &"weapon"]
@@ -656,6 +657,20 @@ func fling(velocity: Vector3) -> void:
 		unfreeze()
 	for pb: PhysicalBone3D in _bones.values():
 		pb.linear_velocity = velocity
+
+
+## Throws the whole ragdoll turning over: every bone moves as one body
+## spinning at `spin` (rad/s, world) about the chest, then the joints take over.
+func fling_spin(velocity: Vector3, spin: Vector3) -> void:
+	if not ragdolling:
+		return
+	if frozen:
+		unfreeze()
+	var pb_c: PhysicalBone3D = chest_body()
+	var c: Vector3 = pb_c.global_position if pb_c else global_position
+	for pb: PhysicalBone3D in _bones.values():
+		pb.linear_velocity = velocity + spin.cross(pb.global_position - c)
+		pb.angular_velocity = spin
 
 
 func chest_velocity() -> Vector3:

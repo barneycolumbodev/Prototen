@@ -320,8 +320,10 @@ var _marker: HostileMarker
 ## white CLINCH when RB would grab, amber CATCH on a man (or a dog) in the air
 ## in reach, red BRACED with a bar of his Brace against your Grip that
 ## shrinks as you hurt him, WRENCH on the boss's charging arm. While a man is
-## held: a ring of the hold left and the throw your aim picks (LAUNCH,
-## ALLEY-OOP, SPIKE, METEOR), filling toward OVERCHARGE while RB is held.
+## held: a ring of the hold left and the throw your aim picks (THROW, TOSS,
+## SPIKE, METEOR), filling toward OVERCHARGE while RB is held, and under it
+## the other moves: A LAUNCH, X GRENADE (with an M32 and a round), R3 KNIFE;
+## NO SIDEARM when there's none to come up over his shoulder.
 class ClinchPrompt:
 	extends Control
 	const WHITE: Color = Color(0.96, 0.97, 1.0)
@@ -339,7 +341,8 @@ class ClinchPrompt:
 		var key: String = ""
 		if c:
 			if c.is_holding():
-				key = "hold%d%s%d" % [int(c.hold_fraction() * 40.0), c.throw_kind(), int(c.overcharge_fraction() * 10.0)]
+				key = "hold%d%s%d%d%d%d" % [int(c.hold_fraction() * 40.0), c.throw_kind(), int(c.overcharge_fraction() * 10.0),
+						int(c.grenade_ready()), int(c.launch_ready()), int(_no_sidearm())]
 			elif c.prompt != &"":
 				key = "%s%d" % [c.prompt, int(c.prompt_brace * 50.0)]
 		visible = key != ""
@@ -362,13 +365,24 @@ class ClinchPrompt:
 			draw_arc(centre, r, -PI * 0.5, -PI * 0.5 + TAU * left, 48, Color(shade, 0.45), 6.0, true)
 			draw_arc(centre, r, -PI * 0.5, -PI * 0.5 + TAU * left, 48, Color(WHITE, 0.85), 3.0, true)
 			var kind: StringName = c.throw_kind()
-			var label: String = {&"launch": "LAUNCH", &"alley_oop": "ALLEY-OOP", &"spike": "SPIKE", &"meteor": "METEOR"}.get(kind, "THROW")
+			var label: String = {&"throw": "THROW", &"alley_oop": "TOSS", &"spike": "SPIKE", &"meteor": "METEOR"}.get(kind, "THROW")
 			var over: float = c.overcharge_fraction()
 			var col: Color = WHITE.lerp(AMBER, over)
 			if over > 0.0:
 				label = "OVERCHARGE" if over >= 1.0 else label
 				draw_arc(centre, r + 7.0, -PI * 0.5, -PI * 0.5 + TAU * over, 48, Color(AMBER, 0.9), 3.0, true)
 			_pill("RB", label, y, col)
+			if c.phase == PlayerClinch.Phase.HOLD:
+				var row: Array[PackedStringArray] = []
+				if c.launch_ready():
+					row.append(PackedStringArray(["A", "LAUNCH"]))
+				if c.grenade_ready():
+					row.append(PackedStringArray(["X", "GRENADE"]))
+				if c.grip_mode != PlayerClinch.Grip.DOG:
+					row.append(PackedStringArray(["R3", "KNIFE"]))
+				_row(row, y + 30.0, Color(WHITE, 0.8))
+			if _no_sidearm():
+				_pill("", "NO SIDEARM", y - 116.0, Color(RED, 0.85))
 			return
 		match c.prompt:
 			&"clinch":
@@ -391,18 +405,53 @@ class ClinchPrompt:
 				var gx: float = x0 + w * grip / scale_max
 				draw_line(Vector2(gx, by - 4.0), Vector2(gx, by + 9.0), WHITE, 2.0)
 
+	## Holding a man with no sidearm to come up (the gun went away).
+	func _no_sidearm() -> bool:
+		var c: PlayerClinch = player.clinch if player else null
+		var w: PlayerWeapon = player.weapon() if player else null
+		return c != null and w != null and c.is_holding() and c.grip_mode != PlayerClinch.Grip.DOG \
+				and w.stowed and w.stowed_by == null and w.sidearm_slot() < 0
+
+	## Smaller chips side by side, centred on `y`.
+	func _row(items: Array[PackedStringArray], y: float, col: Color) -> void:
+		if items.is_empty():
+			return
+		var vp: Vector2 = get_viewport_rect().size
+		var size: int = 14
+		var gap: float = 18.0
+		var widths: Array[float] = []
+		var total: float = 0.0
+		for it: PackedStringArray in items:
+			var bw: float = 28.0 if it[0].length() < 2 else 32.0
+			var wdt: float = bw + 6.0 + font.get_string_size(it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+			widths.append(wdt)
+			total += wdt
+		total += gap * float(items.size() - 1)
+		var x: float = (vp.x - total) * 0.5
+		for i: int in items.size():
+			var it: PackedStringArray = items[i]
+			var bw: float = 28.0 if it[0].length() < 2 else 32.0
+			draw_rect(Rect2(x, y - 13.0, bw, 18.0), Color(0, 0, 0, 0.55))
+			draw_rect(Rect2(x, y - 13.0, bw, 18.0), col, false, 1.5)
+			draw_string(font, Vector2(x, y), it[0], HORIZONTAL_ALIGNMENT_CENTER, bw, 12, col)
+			draw_string_outline(font, Vector2(x + bw + 6.0, y + 0.5), it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(0, 0, 0, 0.75))
+			draw_string(font, Vector2(x + bw + 6.0, y + 0.5), it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
+			x += widths[i] + gap
+
 	## A button chip and its word, centred on `y`.
 	func _pill(button: String, word: String, y: float, col: Color) -> void:
 		var vp: Vector2 = get_viewport_rect().size
 		var tw: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x
-		var bw: float = 34.0
-		var total: float = bw + 8.0 + tw
+		var bw: float = 34.0 if button != "" else 0.0
+		var pad: float = 8.0 if button != "" else 0.0
+		var total: float = bw + pad + tw
 		var x: float = (vp.x - total) * 0.5
-		draw_rect(Rect2(x, y - 16.0, bw, 22.0), Color(0, 0, 0, 0.6))
-		draw_rect(Rect2(x, y - 16.0, bw, 22.0), col, false, 2.0)
-		draw_string(font, Vector2(x, y + 0.5), button, HORIZONTAL_ALIGNMENT_CENTER, bw, 14, col)
-		draw_string_outline(font, Vector2(x + bw + 8.0, y + 1.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, 5, Color(0, 0, 0, 0.75))
-		draw_string(font, Vector2(x + bw + 8.0, y + 1.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, col)
+		if button != "":
+			draw_rect(Rect2(x, y - 16.0, bw, 22.0), Color(0, 0, 0, 0.6))
+			draw_rect(Rect2(x, y - 16.0, bw, 22.0), col, false, 2.0)
+			draw_string(font, Vector2(x, y + 0.5), button, HORIZONTAL_ALIGNMENT_CENTER, bw, 14, col)
+		draw_string_outline(font, Vector2(x + bw + pad, y + 1.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, 5, Color(0, 0, 0, 0.75))
+		draw_string(font, Vector2(x + bw + pad, y + 1.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, col)
 
 
 var _clinch: ClinchPrompt

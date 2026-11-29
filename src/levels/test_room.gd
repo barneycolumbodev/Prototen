@@ -211,9 +211,10 @@ func _ready() -> void:
 			var dkd: DropkickDemo = DropkickDemo.new()
 			dkd.room = self
 			add_child(dkd)
-		elif arg == "--demo=clinch":
+		elif arg == "--demo=clinch" or arg == "--demo=clinch_shield":
 			var cd: ClinchDemo = ClinchDemo.new()
 			cd.room = self
+			cd.mode = arg.trim_prefix("--demo=")
 			add_child(cd)
 		elif arg.begins_with("--demo="):
 			var demo: GunplayDemo = GunplayDemo.new()

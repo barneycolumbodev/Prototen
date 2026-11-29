@@ -157,22 +157,36 @@ const DROPKICK_PARAMS: Array = [
 ]
 
 ## The Clinch (data/player/clinch_default.tres; docs/design.md §5.7c).
+## Saved under its own section, new with the 2026-11-29 rework.
+const CLINCH_SECTION: String = "clinch_v2"
 const CLINCH_PARAMS: Array = [
 	["Clinch", "reach", 1.0, 4.0, 0.1, "Reach (m)"],
 	["Clinch", "cone_deg", 10.0, 80.0, 1.0, "Reach cone (°)"],
 	["Clinch", "window_time", 0.0, 1.5, 0.05, "Decision window (s)"],
 	["Clinch", "window_scale", 0.2, 1.0, 0.05, "Decision window speed (×)"],
-	["Clinch", "hold_time", 0.8, 5.0, 0.1, "Hold time (s)"],
+	["Clinch", "hold_time", 2.0, 10.0, 0.25, "Hold, solid grip (s)"],
+	["Clinch", "hold_bonus", 0.0, 6.0, 0.25, "Hold, extra for a strong grip (s)"],
 	["Clinch", "squad_hold_fire", 0.0, 2.0, 0.05, "Squad holds fire (s)"],
+	["Clinch", "shield_pass_share", 0.0, 1.0, 0.05, "Rounds through him (× what's left)"],
+	["Clinch", "hold_forward", 0.3, 1.0, 0.02, "Shield distance (m)"],
+	["Clinch", "hold_left", 0.0, 0.5, 0.01, "Shield to the left (m)"],
 	["Clinch", "carry_share", 0.0, 1.0, 0.05, "His weight on your load (×)"],
-	["Clinch", "throw_speed", 6.0, 26.0, 0.5, "Launch speed (m/s)"],
-	["Clinch", "throw_up", 0.0, 6.0, 0.1, "Launch lift (m/s)"],
-	["Clinch", "overcharge_scale", 1.0, 2.5, 0.05, "Overcharge (×)"],
-	["Clinch", "alley_up", 3.0, 12.0, 0.2, "Alley-oop height (m/s up)"],
+	["Clinch", "sidearm_draw_speed", 1.0, 4.0, 0.1, "Sidearm draw (× speed)"],
+	["Clinch", "throw_speed", 3.0, 16.0, 0.25, "Throw speed (m/s)"],
+	["Clinch", "throw_up", 0.0, 6.0, 0.1, "Throw lift (m/s)"],
+	["Clinch", "throw_spin_deg", 0.0, 900.0, 10.0, "Throw tumble (°/s)"],
+	["Clinch", "crunch_speed", 1.0, 10.0, 0.25, "Crunch: breaks him at (m/s)"],
+	["Clinch", "overcharge_scale", 1.0, 2.0, 0.05, "Overcharge (×)"],
+	["Clinch", "alley_up", 3.0, 12.0, 0.2, "Toss height (m/s up)"],
 	["Clinch", "dive_up", 0.0, 7.0, 0.1, "Throw-dive up (m/s)"],
 	["Clinch", "dive_back", 0.0, 9.0, 0.1, "Throw-dive back (m/s)"],
 	["Clinch", "dive_slowmo_scale", 0.2, 1.0, 0.05, "Throw-dive slow motion (×)"],
-	["Clinch", "springboard_jump", 0.8, 2.0, 0.05, "Springboard (× jump)"],
+	["Clinch", "launch_up", 2.0, 12.0, 0.1, "Launch up (m/s)"],
+	["Clinch", "launch_back", 0.0, 10.0, 0.1, "Launch back (m/s)"],
+	["Clinch", "launch_push_time", 0.08, 0.6, 0.01, "Launch wind-up (s)"],
+	["Clinch", "launch_slowmo_scale", 0.2, 1.0, 0.05, "Launch slow motion (×)"],
+	["Clinch", "grenade_kick_speed", 3.0, 16.0, 0.25, "Grenade kick (m/s)"],
+	["Clinch", "grenade_fuse", 0.2, 2.5, 0.05, "Grenade fuse after the kick (s)"],
 	["Clinch", "spike_ring", 0.0, 8.0, 0.25, "Spike stagger ring (m)"],
 	["Clinch", "check_brace_cut", 0.0, 0.8, 0.05, "Collar Check Brace cut"],
 ]
@@ -279,15 +293,18 @@ func save() -> void:
 				continue
 			cfg.set_value("dropkick", prop, val)
 	if _clinch:
-		if cfg.has_section("clinch"):
-			cfg.erase_section("clinch")
+		# The Clinch was reworked on 2026-11-29 (the shield, the hurl, the Launch):
+		# tuning saved for the old one (section "clinch") no longer applies.
+		for old_section: String in ["clinch", CLINCH_SECTION]:
+			if cfg.has_section(old_section):
+				cfg.erase_section(old_section)
 		var def_cl: ClinchConfig = ResourceLoader.load(_clinch.resource_path, "", ResourceLoader.CACHE_MODE_IGNORE) as ClinchConfig
 		for p: Array in CLINCH_PARAMS:
 			var prop: String = p[1]
 			var val: Variant = _clinch.get(prop)
 			if def_cl and _same(val, def_cl.get(prop)):
 				continue
-			cfg.set_value("clinch", prop, val)
+			cfg.set_value(CLINCH_SECTION, prop, val)
 	for p: Array in GORE_PARAMS:
 		var prop: String = p[1]
 		cfg.set_value("gore", prop, Gore.config.get(prop))
@@ -423,11 +440,11 @@ static func load_saved_dropkick(dk: DropkickConfig) -> void:
 ## Applies saved Clinch tuning (the player's ClinchConfig).
 static func load_saved_clinch(cl: ClinchConfig) -> void:
 	var cfg: ConfigFile = ConfigFile.new()
-	if cl == null or cfg.load(SAVE_PATH) != OK or not cfg.has_section("clinch"):
+	if cl == null or cfg.load(SAVE_PATH) != OK or not cfg.has_section(CLINCH_SECTION):
 		return
-	for prop: String in cfg.get_section_keys("clinch"):
+	for prop: String in cfg.get_section_keys(CLINCH_SECTION):
 		if prop in cl:
-			cl.set(prop, cfg.get_value("clinch", prop))
+			cl.set(prop, cfg.get_value(CLINCH_SECTION, prop))
 
 
 ## Applies saved gore tuning (Gore.config).

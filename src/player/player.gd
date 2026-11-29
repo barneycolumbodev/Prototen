@@ -501,19 +501,13 @@ func dash_velocity() -> Vector3:
 	return _dash_vel if _dash_left > 0.0 else Vector3.ZERO
 
 
-## Kicked off a man's chest (the Clinch's springboard): `scale` × a normal
-## jump, the air dropkick back, wall-runs in reach.
-func springboard(scale: float) -> void:
-	_end_dropkick_immediate()
-	move_state = MoveState.NORMAL
-	_crouching = false
-	_sprinting = false
-	velocity.y = jump_velocity() * scale
-	_coyote = 0.0
-	_jump_buffer = 0.0
-	_dk_used = false
-	_dk_cd = 0.0
-	_on_jumped()
+## Rounds you fire don't hit the man you hold as a shield (the Clinch):
+## the sidearm is over his shoulder, not in him.
+func ballistic_exclude() -> Array[RID]:
+	var held_man: Enemy = clinch.victim if clinch and clinch.is_holding() else null
+	if held_man and is_instance_valid(held_man) and held_man.body:
+		return held_man.body.ballistic_exclude()
+	return []
 
 
 func on_near_miss(shooter: Node, _weapon: WeaponData, distance: float, point: Vector3) -> void:
@@ -688,7 +682,7 @@ func _physics_body(delta: float) -> void:
 	var b_pressed: bool = input_enabled and Input.is_action_just_pressed(&"slide")
 	var b_held: bool = input_enabled and Input.is_action_pressed(&"slide")
 	var jump_pressed: bool = input_enabled and Input.is_action_just_pressed(&"jump")
-	# Holding a man: A, B and the sprint are the Clinch's (springboard, slide-surf).
+	# Holding a man: A, B and the sprint are the Clinch's (the Launch, slide-surf).
 	var holding: bool = clinch != null and clinch.blocks_moves()
 	if holding:
 		b_pressed = false
@@ -1537,7 +1531,8 @@ func enter_dive_stance(source: StringName, roll_sign: float, launch: Vector3, be
 	_sprinting = false
 	_crouching = true
 	velocity = launch
-	if dropkick_view:
+	# The Clinch's own leg beat (the boot on his back) plays out; a dropkick's stops.
+	if dropkick_view and not dropkick_view.in_beat():
 		dropkick_view.stop()
 	if beat.x > 0.0 or beat.z > 0.0:
 		_dive_beat(beat.x, beat.y, beat.z, beat.w)
