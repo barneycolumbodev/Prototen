@@ -3,16 +3,11 @@
  "opengameart": [],
  "commons": [],
  "freesound_pages": [
-  "ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/677160",
-  "ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/854494",
-  "oneshotofficial/616757",
-  "RoozyDB/478002",
-  "OutsidetheboxAudio/612165",
-  "Franki-01234/201672",
-  "insaind/558210"
+  "e9118586020/567612",
+  "AnthonyChan0/427505"
  ],
  "freesound_ids": [],
- "freesound_queries": ["mp40", "schmeisser", "submachine"],
- "per_query": 6,
- "manifest": "manifest_provenance.json"
+ "freesound_queries": [],
+ "per_query": 0,
+ "manifest": "manifest_provenance2.json"
 }
