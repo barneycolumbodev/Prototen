@@ -17,7 +17,10 @@ extends Node
 ##
 ## While you hold him: RB throws (where you aim picks it: level, the Throw:
 ## he tumbles limp and the first wall or floor he hits breaks him; high, the
-## Toss; low, the Spike or, in the air, the Meteor), RB held overcharges it;
+## Toss; low, the Spike or, in the air, the Meteor), RB held overcharges it.
+## A throw is a wind-up and a heave (owner, 2026-11-30): the shoulders coil
+## and swing him across, then the body unwinds, steps into it and the left
+## arm goes out after him; you stay on your feet (no dive);
 ## A is the Launch (a boot in the back of his knee, a boot on his back, and
 ## you go up and back into the dropkick's dive stance while he's left face
 ## down); X fires an M32 shell into his back and kicks him at his friends;
@@ -114,6 +117,16 @@ var _gren_shot: bool = false
 var _gren_kicked: bool = false
 var _jam: float = 0.0
 var _jam_goal: float = 0.0
+## The throw's wind-up and heave (ClinchConfig Heave): RB let go before the
+## wind-up is done (the throw waits for it); player seconds since the release
+## (-1: none); how far the coil was at the release; the hand's path out.
+var _release_queued: bool = false
+var _heave_r: float = -1.0
+var _heave_coil: float = 0.0
+var _heave_from: Vector3 = HAND_REST
+var _hand_now: Vector3 = HAND_REST
+var _fingers: Array[Node3D] = []
+var _finger_rest: Array[Quaternion] = []
 
 
 func _ready() -> void:
@@ -176,11 +189,46 @@ func hand_amount() -> float:
 ## &"sidearm" (a sidearm is up: it fires over his shoulder), &"busy" (any
 ## other gun, or the Clinch is in the middle of a move: no fire, no sights).
 func fire_mode(data: WeaponData) -> StringName:
+	if data != null and (coil_amount() > 0.0 or (_heave_r >= 0.0 and _heave_r < cfg.heave_follow * 0.55)):
+		return &"busy"  # both hands in the throw
 	if not is_holding() or data == null:
 		return &"none"
 	if phase == Phase.SPIKE or phase == Phase.METEOR or phase == Phase.LAUNCH or phase == Phase.GRENADE:
 		return &"busy"
 	return &"sidearm" if data.sidearm else &"busy"
+
+
+## How far the throw's wind-up has coiled (0 none, 1 a tap's, up to
+## 1 + coil_overcharge held to the Overcharge).
+func coil_amount() -> float:
+	if phase != Phase.HOLD or _rb_down < 0.0:
+		return 0.0
+	var k: float = clampf(_rb_down / maxf(cfg.heave_windup, 0.01), 0.0, 1.0)
+	k = k * k * (3.0 - 2.0 * k)
+	if grip_mode == Grip.DOG or cfg.overcharge_hold <= cfg.heave_windup:
+		return k
+	var over: float = clampf((_rb_down - cfg.heave_windup) / (cfg.overcharge_hold - cfg.heave_windup), 0.0, 1.0)
+	return k + over * cfg.coil_overcharge
+
+
+## 0..1 how far the sidearm is swung out of the throw's way (PlayerWeapon):
+## half of it tucked in on the coil, all of it on the heave, back after.
+func heave_amount() -> float:
+	if _heave_r < 0.0:
+		return minf(coil_amount(), 1.0) * 0.5
+	var snap: float = _ease_out(_heave_r / maxf(cfg.heave_snap, 0.01))
+	return lerpf(minf(_heave_coil, 1.0) * 0.5, 1.0, snap) * (1.0 - _heave_back())
+
+
+## 0..1 the heave coming back to rest after the snap.
+func _heave_back() -> float:
+	var b: float = clampf((_heave_r - cfg.heave_snap) / maxf(cfg.heave_follow - cfg.heave_snap, 0.01), 0.0, 1.0)
+	return b * b * (3.0 - 2.0 * b)
+
+
+static func _ease_out(x: float) -> float:
+	var c: float = clampf(x, 0.0, 1.0)
+	return 1.0 - (1.0 - c) * (1.0 - c) * (1.0 - c)
 
 
 ## 0..1 how far the M32 is jammed into his back (the grenade; PlayerWeapon's pose).
@@ -362,10 +410,34 @@ func _process(delta: float) -> void:
 		_window_left -= real
 		if _window_left < 0.0 or phase != Phase.HOLD:
 			_end_window()
-	var want: float = 1.0 if (is_holding() or phase == Phase.CHECK or phase == Phase.WRENCH) else 0.0
+	if _heave_r >= 0.0:
+		_heave_r += delta * TimeControl.player_boost()
+		if _heave_r >= cfg.heave_follow:
+			_heave_r = -1.0
+	_body_motion()
+	var want: float = 1.0 if (is_holding() or phase == Phase.CHECK or phase == Phase.WRENCH or _heave_r >= 0.0) else 0.0
 	_hand_k = move_toward(_hand_k, want, real / (0.08 if want > _hand_k else 0.16))
 	_jam = move_toward(_jam, _jam_goal if phase == Phase.GRENADE else 0.0, real / 0.09)
 	_update_hand()
+
+
+## The upper body in the throw (ClinchConfig Heave) on the player's head: the
+## coil while RB winds it up, then the unwind and the lunge after him.
+func _body_motion() -> void:
+	var rot: Vector3 = Vector3.ZERO
+	var pos: Vector3 = Vector3.ZERO
+	if _heave_r >= 0.0:
+		var snap: float = _ease_out(_heave_r / maxf(cfg.heave_snap, 0.01))
+		var env: float = snap * (1.0 - _heave_back())
+		var left: float = _heave_coil * (1.0 - snap)
+		rot = cfg.coil_rot_deg * left + cfg.heave_rot_deg * env
+		pos = cfg.coil_shift * left + cfg.heave_shift * env
+	else:
+		var c: float = coil_amount()
+		rot = cfg.coil_rot_deg * c
+		pos = cfg.coil_shift * c
+	player.body_motion_rot = rot * (PI / 180.0)
+	player.body_motion_pos = pos
 
 
 func _set_phase(p: Phase) -> void:
@@ -376,7 +448,8 @@ func _set_phase(p: Phase) -> void:
 # ------------------------------------------------------------------ targets
 
 func _flat_forward() -> Vector3:
-	var f: Vector3 = -player.camera().global_basis.z if player.camera() else -player.global_basis.z
+	# The aim (the player's yaw), not the camera: the throw turns the head under it.
+	var f: Vector3 = -player.global_basis.z
 	f.y = 0.0
 	return f.normalized() if f.length_squared() > 0.0001 else Vector3.FORWARD
 
@@ -598,6 +671,8 @@ func _start_hold(pull_from: Vector3, mass_kg: float, seconds: float) -> void:
 	_through.clear()
 	_jam_goal = 0.0
 	_rb_down = -1.0
+	_release_queued = false
+	_heave_r = -1.0
 	_pull_from = pull_from
 	_knife_left = -1.0
 	_spear = false
@@ -680,33 +755,53 @@ func _hold(dt: float, pressed: bool, released: bool, live: bool) -> void:
 		return
 	if live:
 		if Input.is_action_just_pressed(&"jump") and grip_mode != Grip.DOG:
+			_drop_coil()
 			_start_launch()
 			return
 		if Input.is_action_just_pressed(&"reload") and grenade_ready():
+			_drop_coil()
 			_start_grenade(player.weapon().grenade_slot())
 			return
 		if Input.is_action_just_pressed(&"slide") and grip_mode == Grip.LIVE:
+			_drop_coil()
 			_start_surf()
 			return
 		if Input.is_action_just_pressed(&"melee") and grip_mode != Grip.DOG:
+			_drop_coil()
 			_knife()
 			return
-	if pressed:
+	if pressed and _rb_down < 0.0:
+		# The wind-up: the shoulders coil and swing him across, the feet plant.
 		_rb_down = 0.0
+		_release_queued = false
+		player.move_lock = true
+		Sfx.play_ui(&"mw7_swish", -12.0, 0.1)
+		_kick(cfg.coil_kick_deg)
 	elif _rb_down >= 0.0:
 		_rb_down += dt
-		if _rb_down >= cfg.overcharge_hold and grip_mode != Grip.DOG:
+		if released or not Input.is_action_pressed(&"clinch"):
+			_release_queued = true
+		if _rb_down >= cfg.overcharge_hold and grip_mode != Grip.DOG and not _release_queued:
 			_throw(true)
 			return
-		if released or not Input.is_action_pressed(&"clinch"):
+		var kind: StringName = throw_kind()
+		if _release_queued and (_rb_down >= cfg.heave_windup or kind == &"spike" or kind == &"meteor"):
 			_throw(false)
 			return
 	var total: float = cfg.dog_hold_time if grip_mode == Grip.DOG else _hold_total
-	if hold_t >= total:
+	if hold_t >= total and _rb_down < 0.0:
 		if grip_mode == Grip.DOG:
 			_throw(false)  # a beat, and the dog is punted
 		else:
 			_drop()
+
+
+## Another move out of the hold (A, X, B, R3) calls off a throw's wind-up.
+func _drop_coil() -> void:
+	if _rb_down >= 0.0:
+		_rb_down = -1.0
+		_release_queued = false
+		player.move_lock = false
 
 
 ## Puts him where he hangs: the human shield (owner, 2026-11-29), in front
@@ -717,15 +812,22 @@ func _place() -> void:
 	var fwd: Vector3 = _flat_forward()
 	var left: Vector3 = Vector3(fwd.z, 0.0, -fwd.x)
 	var me: Vector3 = player.global_position
+	# The wind-up: swung round with your shoulders, pulled in and up off his heels.
+	var coil: float = coil_amount()
+	var swing: Vector3 = (left * cfg.coil_pull.x - fwd * cfg.coil_pull.z + Vector3.UP * cfg.coil_pull.y) * coil
 	if grip_mode == Grip.DOG:
-		dog.clinch_place(me + fwd * 0.72 + left * 0.28 + Vector3.UP * 0.75, atan2(-fwd.x, -fwd.z))
+		dog.clinch_place(me + fwd * 0.72 + left * 0.28 + Vector3.UP * 0.75 + swing, atan2(-fwd.x, -fwd.z))
 		return
 	if grip_mode == Grip.LIMP:
-		var chest: Vector3 = me + fwd * (cfg.hold_forward + 0.08) + left * cfg.hold_left + Vector3.UP * 1.3
+		var chest: Vector3 = me + fwd * (cfg.hold_forward + 0.08) + left * cfg.hold_left + Vector3.UP * 1.3 + swing
 		victim.body.drag_to(chest, 16.0, 10.0)
 		return
 	var out: Vector3 = fwd * cfg.hold_forward + left * cfg.hold_left
 	var face_dir: Vector3 = fwd
+	if coil > 0.0:
+		var turn: float = deg_to_rad(cfg.coil_rot_deg.y) * coil
+		out = out.rotated(Vector3.UP, turn) + (left * cfg.coil_pull.x - fwd * cfg.coil_pull.z) * coil
+		face_dir = fwd.rotated(Vector3.UP, turn)
 	if _spear:
 		out = Vector3(_spear_dir.x, 0.0, _spear_dir.z).normalized() * 1.05
 		face_dir = out.normalized()
@@ -737,9 +839,9 @@ func _place() -> void:
 	if not res.is_empty():
 		var hit: Vector3 = res["position"]
 		out = out.normalized() * maxf(Vector3(hit.x - me.x, 0.0, hit.z - me.z).length() - 0.32, 0.25)
-	var at: Vector3 = me + out + Vector3.UP * cfg.hold_lift
+	var at: Vector3 = me + out + Vector3.UP * (cfg.hold_lift + cfg.coil_pull.y * coil)
 	var yaw: float = atan2(face_dir.x, face_dir.z)
-	var lean: float = cfg.shield_lean_deg
+	var lean: float = cfg.shield_lean_deg + cfg.coil_lean_deg * coil
 	if _pull_from != Vector3.INF:
 		var k: float = clampf(hold_t / maxf(cfg.pull_in_time, 0.01), 0.0, 1.0)
 		var ke: float = k * k * (3.0 - 2.0 * k)
@@ -772,6 +874,7 @@ func _end() -> void:
 	dog = null
 	_set_phase(Phase.IDLE)
 	_rb_down = -1.0
+	_release_queued = false
 	_spear = false
 	_knife_left = -1.0
 	_pull_from = Vector3.INF
@@ -784,6 +887,9 @@ func _end() -> void:
 
 ## Let go of everything now (death, respawn, a cutscene): he's dropped as he is.
 func cancel() -> void:
+	_heave_r = -1.0
+	player.body_motion_rot = Vector3.ZERO
+	player.body_motion_pos = Vector3.ZERO
 	match phase:
 		Phase.IDLE, Phase.CHECK:
 			_set_phase(Phase.IDLE)
@@ -841,7 +947,14 @@ func _throw(over: bool) -> void:
 		_spike(kind == &"meteor")
 		return
 	var alley: bool = kind == &"alley_oop"
+	# Swung across: from where he hangs (off to the left, coiled) toward the
+	# point under the crosshair, not parallel to it.
 	var fwd: Vector3 = _flat_forward()
+	var held: Node3D = victim if victim else dog
+	var to_aim: Vector3 = player.global_position + fwd * cfg.throw_aim_distance - held.global_position
+	to_aim.y = 0.0
+	if to_aim.length() > 0.5:
+		fwd = to_aim.normalized()
 	var k: float = (cfg.overcharge_scale if over else 1.0) * _bonus
 	if over:
 		player.body.heat_j = minf(player.body.heat_j + cfg.overcharge_heat_j, player.body.frame.heat_capacity_j)
@@ -887,8 +1000,9 @@ func _throw(over: bool) -> void:
 	_kick(cfg.throw_kick_deg)
 	thrown.emit(target_node, move)
 	EventBus.clinch_move.emit(target_node, move)
+	_heave_coil = coil_amount()
 	_end()
-	_dive()
+	_heave()
 
 
 ## Head over heels along `fwd` at `deg` degrees/s, skewed a little each time.
@@ -899,27 +1013,19 @@ func _spin_for(fwd: Vector3, deg: float) -> Vector3:
 	return w + Vector3.UP * _rng.randf_range(-1.0, 1.0) * cfg.throw_spin_jitter * 2.0
 
 
-## Every throw out of the grab: the reaction carries the operative up and
-## back (or the way the left stick says) into the dropkick's air stance.
-func _dive() -> void:
-	var stick: Vector2 = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back", 0.0) if player.input_enabled else Vector2.ZERO
+## The release (owner, 2026-11-30: no dive after a throw): the body unwinds
+## and lunges after him, the left arm goes out at full stretch with the hand
+## opening; on the ground it's a step into the throw, in the air the throw
+## pushes you back.
+func _heave() -> void:
+	_heave_r = 0.0
+	_heave_from = _hand_now
 	var fwd: Vector3 = _flat_forward()
-	var right: Vector3 = Vector3(-fwd.z, 0.0, fwd.x)
-	var up_k: float = player.jump_scale * sqrt(player.body.stat(&"jump") * player.body.load_scale())
-	var v: Vector3
-	var roll: float = 1.0
-	if stick.length() < cfg.dive_stick:
-		v = -fwd * cfg.dive_back + Vector3.UP * cfg.dive_up * up_k
-	elif absf(stick.x) >= absf(stick.y):
-		var side: float = signf(stick.x)
-		v = right * side * cfg.dive_side - fwd * 1.0 + Vector3.UP * cfg.dive_up * 0.9 * up_k
-		roll = -side
-	elif stick.y < 0.0:
-		v = fwd * cfg.dive_forward + Vector3.UP * cfg.dive_up * up_k
+	if player.is_on_floor():
+		player.velocity += fwd * cfg.heave_step
 	else:
-		v = -fwd * cfg.dive_back_long + Vector3.UP * cfg.dive_up * 1.1 * up_k
-	player.enter_dive_stance(&"clinch", roll, v,
-			Vector4(cfg.dive_hitstop_time, cfg.dive_hitstop_scale, cfg.dive_slowmo_time, cfg.dive_slowmo_scale))
+		player.velocity -= fwd * cfg.heave_air_push
+	TimeControl.hitstop(cfg.heave_hitstop.x, cfg.heave_hitstop.y)
 
 
 ## A man thrown (or a body): if he dies in the next few seconds, the kill is the Clinch's.
@@ -1175,7 +1281,7 @@ func _leap() -> void:
 	var up_k: float = player.jump_scale * sqrt(player.body.stat(&"jump") * player.body.load_scale())
 	var v: Vector3
 	var roll: float = 1.0
-	if stick.length() < cfg.dive_stick or stick.y < -0.5:
+	if stick.length() < cfg.launch_stick or stick.y < -0.5:
 		v = -fwd * cfg.launch_back + Vector3.UP * cfg.launch_up * up_k
 	elif absf(stick.x) >= absf(stick.y):
 		var side: float = signf(stick.x)
@@ -1184,7 +1290,8 @@ func _leap() -> void:
 	else:
 		v = -fwd * cfg.launch_back_long + Vector3.UP * cfg.launch_up * 1.04 * up_k
 	player.enter_dive_stance(&"launch", roll, v,
-			Vector4(cfg.launch_hitstop_time, cfg.launch_hitstop_scale, cfg.launch_slowmo_time, cfg.launch_slowmo_scale))
+			Vector4(cfg.launch_hitstop_time, cfg.launch_hitstop_scale, cfg.launch_slowmo_time, cfg.launch_slowmo_scale),
+			Vector3(cfg.launch_gravity_scale, cfg.launch_hang_speed, cfg.launch_hang_scale))
 
 
 ## X: the M32 into his back, a shell in, and a kick sends him at his friends.
@@ -1473,6 +1580,13 @@ func _ensure_hands() -> void:
 	_hands.name = "ClinchHand"
 	player.camera().add_child(_hands)
 	_grip_hand = _hands.find_child("grip_l", true, false) as Node3D
+	if _grip_hand:
+		for n: Node in _grip_hand.find_children("*", "Node3D", true, false):
+			var f: Node3D = n as Node3D
+			for finger: String in ["index_", "middle_", "ring_", "little_", "thumb_"]:
+				if f.name.begins_with(finger):
+					_fingers.append(f)
+					_finger_rest.append(f.quaternion)
 	var fist: Node3D = _hands.find_child("fist_r", true, false) as Node3D
 	if fist:
 		fist.visible = false
@@ -1515,6 +1629,17 @@ func _update_hand() -> void:
 			goal = goal.normalized() * 0.82
 	var hk: float = _hand_k * _hand_k * (3.0 - 2.0 * _hand_k)
 	var hand: Vector3 = HAND_REST.lerp(goal, hk)
+	var open: float = 0.0
+	if _heave_r >= 0.0:
+		# The heave: out after him at full stretch, the hand opening, then back.
+		var snap: float = _ease_out(_heave_r / maxf(cfg.heave_snap, 0.01))
+		var back: float = clampf((_heave_r - cfg.heave_snap * 1.8) / maxf(cfg.heave_follow - cfg.heave_snap * 1.8, 0.01), 0.0, 1.0)
+		back = back * back * (3.0 - 2.0 * back)
+		hand = _heave_from.lerp(cfg.heave_hand, snap).lerp(HAND_REST, back)
+		open = snap * (1.0 - back)
+	_hand_now = hand
+	for i: int in _fingers.size():
+		_fingers[i].quaternion = Quaternion.IDENTITY.slerp(_finger_rest[i], lerpf(1.0, cfg.hand_open, open))
 	var x: Vector3 = (hand - SHOULDER_L).normalized()
 	var y: Vector3 = Vector3(0.5, 1.0, 0.4).normalized()
 	y = (y - x * y.dot(x)).normalized()

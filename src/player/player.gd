@@ -81,6 +81,12 @@ var _shake_time: float = 0.0
 var fov_extra_scale: float = 1.0
 ## The Clinch's pull-in (degrees, negative zooms in); it eases back on its own.
 var fov_clinch_deg: float = 0.0
+## The upper body under the look (the Clinch's throw: the shoulders coiling
+## and the lunge after him): head pitch, yaw and roll (radians) and a shift
+## (m, local: right, up, back) on top of the aim. Aiming itself (yaw, pitch)
+## doesn't move; whoever sets it sets it back to zero.
+var body_motion_rot: Vector3 = Vector3.ZERO
+var body_motion_pos: Vector3 = Vector3.ZERO
 ## Holding a man (the Clinch): sprint, crouch, jump and slide are the
 ## Clinch's while this is on, and `move_lock` holds the feet still.
 var move_lock: bool = false
@@ -135,13 +141,19 @@ var _dk_dive: float = 0.0
 var _dk_draw_started: bool = false
 var _dk_slowmo_delay: float = -1.0
 var _dk_eye_blend: float = 0.0
-## Who put the operative in the air stance: &"dropkick", or &"clinch" (a
-## throw-dive, docs/design.md §5.7c). A clinch dive still has the dropkick in it.
+## Who put the operative in the air stance: &"dropkick", or &"launch" (the
+## Clinch's Launch off a man's back, docs/design.md §5.7c). A Launch still has
+## the dropkick in it.
 var _dk_source: StringName = &"dropkick"
 ## The slow beat after the hit-stop: real seconds and world scale (the
 ## dropkick's own values, or the Clinch's).
 var _dk_slowmo_time: float = 0.0
 var _dk_slowmo_scale: float = 1.0
+## The air stance's gravity (× movement gravity) and its apex hang: within
+## `_dk_hang_speed` m/s of the top, × `_dk_hang_scale` more (the Launch's arc).
+var _dk_air_gravity: float = 0.68
+var _dk_hang_speed: float = 0.0
+var _dk_hang_scale: float = 1.0
 
 var _dash_vel: Vector3 = Vector3.ZERO
 var _dash_left: float = 0.0
@@ -287,15 +299,21 @@ func dropkick_fire_blocked() -> bool:
 
 
 ## In the air stance (docs/design.md §5.7b, §5.7c): a dropkick, its rebound,
-## or a throw-dive out of the Clinch, and the skid after it. One stance: the
+## or the Clinch's Launch, and the skid after it. One stance: the
 ## camera's cant, the canted gun and the tight airborne spread are the same.
 func in_dive_stance() -> bool:
 	return move_state == MoveState.DROPKICK
 
 
-## &"dropkick" or &"clinch": what put the operative in the air stance.
+## &"dropkick" or &"launch": what put the operative in the air stance.
 func dive_source() -> StringName:
 	return _dk_source
+
+
+## Seconds (player time) of the air stance's flight after a rebound or the
+## Clinch's Launch so far (0 on the ground and in the skid after it).
+func dive_air_time() -> float:
+	return _dk_phase_time if move_state == MoveState.DROPKICK and _dk_phase == DropkickPhase.REBOUND else 0.0
 
 
 ## 0..1 how far the gun is tucked down near the holster as the legs whip up.
@@ -1356,7 +1374,7 @@ func _dropkick(delta: float, wish: Vector3, b_held: bool, jump_pressed: bool, st
 				_dropkick_enter_recover(absf(vy))
 		DropkickPhase.REBOUND:
 			var h: Vector3 = Vector3(velocity.x, 0.0, velocity.z)
-			# A throw-dive out of the Clinch is airtime: A is the dropkick (one per airtime).
+			# The Clinch's Launch is airtime: A is the dropkick (one per airtime).
 			if _dk_source != &"dropkick" and jump_pressed and not _dk_used and _dk_cd <= 0.0 \
 					and _dk_phase_time >= cfg.min_air_time and not _near_floor(cfg.land_grace_height):
 				_jump_buffer = 0.0
@@ -1364,7 +1382,11 @@ func _dropkick(delta: float, wish: Vector3, b_held: bool, jump_pressed: bool, st
 				return
 			if wish.length() > 0.15:
 				h = movement.air_step(h, wish, movement.walk_speed * speed_factor(), body.stat(&"agility") * 0.6, delta)
-			var vy: float = maxf(velocity.y - movement.gravity * cfg.rebound_gravity_scale * delta, -movement.max_fall_speed)
+			var own_arc: bool = _dk_source != &"dropkick"
+			var g: float = movement.gravity * (_dk_air_gravity if own_arc else cfg.rebound_gravity_scale)
+			if own_arc and absf(velocity.y) < _dk_hang_speed:
+				g *= _dk_hang_scale
+			var vy: float = maxf(velocity.y - g * delta, -movement.max_fall_speed)
 			velocity = Vector3(h.x, vy, h.z)
 			_slide_move()
 			if is_on_floor() and _dk_phase_time > 0.05:
@@ -1506,14 +1528,15 @@ func _dive_beat(hitstop_time: float, hitstop_scale: float, slowmo_time: float, s
 		_dk_slowmo_delay = hitstop_time + 0.01
 
 
-## Into the air stance from outside a dropkick (docs/design.md §5.7c: every
-## throw out of the Clinch): flying on `launch` (m/s, world) with the gun
+## Into the air stance from outside a dropkick (docs/design.md §5.7c: the
+## Clinch's Launch): flying on `launch` (m/s, world) with the gun
 ## going straight into the canted pose (it's already in the right hand: no
-## holster tuck), the camera canted by `roll_sign`, 0.68 gravity, the tight
-## airborne spread, and the dropkick still to come on A (one per airtime).
-## Lands in the dropkick's braking skid. `beat`: hit-stop time and scale,
-## slow-motion time and scale (zero time: none).
-func enter_dive_stance(source: StringName, roll_sign: float, launch: Vector3, beat: Vector4 = Vector4.ZERO) -> void:
+## holster tuck), the camera canted by `roll_sign`, the tight airborne spread,
+## and the dropkick still to come on A (one per airtime). Lands in the
+## dropkick's braking skid. `beat`: hit-stop time and scale, slow-motion time
+## and scale (zero time: none). `air`: gravity (× movement gravity; zero: the
+## dropkick's rebound_gravity_scale), apex hang speed (m/s) and scale.
+func enter_dive_stance(source: StringName, roll_sign: float, launch: Vector3, beat: Vector4 = Vector4.ZERO, air: Vector3 = Vector3.ZERO) -> void:
 	if dropkick_config == null:
 		velocity = launch
 		return
@@ -1527,6 +1550,9 @@ func enter_dive_stance(source: StringName, roll_sign: float, launch: Vector3, be
 	_dk_used = false
 	_dk_hit.clear()
 	_dk_tuck = 0.0
+	_dk_air_gravity = air.x if air.x > 0.0 else dropkick_config.rebound_gravity_scale
+	_dk_hang_speed = air.y
+	_dk_hang_scale = air.z if air.z > 0.0 else 1.0
 	_dk_draw_started = true
 	_sprinting = false
 	_crouching = true
@@ -1737,8 +1763,9 @@ func _update_crouch_pose(delta: float) -> void:
 	# The stride, the heel strikes and the weight shift (Gait); less with the sights up.
 	var g_k: float = lerpf(1.0, cfg.ads_bob_scale, view_steady) if not dead else 0.0
 	var g_rot: Vector3 = gait.head_rotation_deg() * g_k
-	_head.rotation.z = _roll + _strafe_roll + deg_to_rad(g_rot.z)
-	_head.rotation.x = pitch - deg_to_rad(g_rot.x)
+	_head.rotation.z = _roll + _strafe_roll + deg_to_rad(g_rot.z) + body_motion_rot.z
+	_head.rotation.x = pitch - deg_to_rad(g_rot.x) + body_motion_rot.x
+	_head.rotation.y = body_motion_rot.y
 	_crouch_blend = move_toward(_crouch_blend, target, cfg.crouch_transition_speed * delta)
 	# Eased in and out (smoothstep), so the camera doesn't drop at a constant rate.
 	var ease_c: float = _crouch_blend * _crouch_blend * (3.0 - 2.0 * _crouch_blend)
@@ -1762,7 +1789,7 @@ func _update_crouch_pose(delta: float) -> void:
 			camera_lag = Vector3.ZERO  # teleported this frame
 	var local_lag: Vector3 = global_basis.inverse() * camera_lag
 	var g_pos: Vector3 = gait.head_offset() * g_k
-	_head.position = Vector3(local_lag.x + g_pos.x, base_eye + _step_offset + _land_spring.value.y + local_lag.y + g_pos.y, local_lag.z + g_pos.z)
+	_head.position = Vector3(local_lag.x + g_pos.x, base_eye + _step_offset + _land_spring.value.y + local_lag.y + g_pos.y, local_lag.z + g_pos.z) + body_motion_pos
 
 
 func _on_settings_changed() -> void:

@@ -931,3 +931,29 @@ Please try:
 - Measured:
 - Notes from the owner:
 - Follow-ups: the Straw Sandal (next boss) gets the Boss Threat layer automatically; a theme of his own could come later.
+
+## The Clinch's throw and Launch; the music and the real gun sounds actually in — 2026-11-30 (waiting for the owner)
+
+Owner (2026-11-30): "tune the newly developed clinch system so the throwing is better ... more of an animation showing you, like, use your arm and your body to throw them. But if that doesn't seem feasible to do in a way that's convincing, then don't ... when you throw the enemy, I don't need to enter the dive fire stance, but when I launch off an enemy, I do ... the launch needs to have more of an arc. I need to have more of a chance to get shots off ... verify whether the gun sounds have all been fixed and if the music is currently in the game, because I'm not hearing either of those." Design: `docs/design.md` §5.7c, §6.1, §4.14.
+
+Why you heard neither: the music (2026-11-27, branch `ccr-e99aeb41-mzt5vf`) and the gun-sound pass (2026-11-27, branch `ccr-0e9432fa-ebu2d2`) were finished and pushed, but no pull request was ever opened for either, so they never reached main. Each push rebuilds `dev-latest`, so the Clinch and MP40 builds after them replaced those APKs with builds that had neither. Both are merged into this build.
+
+What's in the APK:
+- **Music**: the adaptive score plays in Survival and in Sandbox on both maps (silent on the main menu and in boot camp drills). Pause → Music: Full / Medium / Low / Off. Details in the 2026-11-27 entry above.
+- **Gun sounds**: every firearm's shot and tail is cut from a real recording (the table in design §4.14). Not firearms, so still synthesized: the RC-6 rail carbine, the SL-9 Slagger, the GX-4 Gauss arm.
+- **The throw** (RB while holding a man): a short wind-up, then the heave. Your shoulders turn and he's swung across and lifted off his heels; then your body unwinds, you step into it, the left prosthetic arm shoots out after him with the hand opening, and the sidearm swings out of the way. He flies toward the crosshair. **No dive**: you stay on your feet, and your own gun comes back 0.45 s later. A tap throws after the 0.17 s wind-up; hold RB for the Overcharge as before (it coils deeper).
+- **The Launch** (A while holding): a much higher, floatier arc that hangs at the top right over him, about 2.8 m up and 2 s in the air (it was about 1.7 m and 1 s), less push backwards so you stay over him, and 0.9 s of slow motion after the push (was 0.5). He stays face-down 3.2 s, the whole flight. A in the air is still the dropkick.
+- Pause → Tuning → Clinch has new sliders: throw wind-up, follow-through, step; Launch gravity, apex hang, slow-motion length. Older saved Clinch tuning is dropped so these numbers apply.
+
+Cloud evidence: every one of the 46 firearm sound files the gun-sound pass makes was rebuilt here from the real recordings and is byte-identical to the game's; the MP40, the .44, the SPAS-12 and the MG42 (their own real-recording builders, 36 files) too. The music: `tests/unit/test_music.gd` (4) and `tests/unit/test_audio_feedback.gd` (5) pass, and headless runs of the real maps show the score starting and the combat layer coming in: Survival on the docks (armed at wave 1, combat drive in by 4 s), Sandbox on the docks and in the hotel. The Clinch: `tests/scene/test_clinch.gd` (7) and `test_dropkick.gd` (8) pass; the throw test now checks the wind-up comes first, there is no dive, and the body and arm go out after him; the Launch test checks over 2.2 m and over 1.6 s in the air. Captures: `docs/previews/clinch_throw.png` (holding him, wind-up, release, arm out, tumble, the wall), `docs/previews/clinch_launch.png` (the knee, off his back, rising, firing down, the top, coming down; 14 rounds fired before landing at a scripted 10 a second). The capture demo measured the Launch at 2.79 m and 1.96 s.
+
+Please try:
+1. Music: do you hear it now? Too loud or quiet against the guns?
+2. Gun sounds: any that still sound fake or wrong?
+3. The throw: does the wind-up feel physical, or does 0.17 s make RB feel laggy? (Pause → Tuning → Clinch → Throw wind-up.)
+4. The Launch: enough time to get shots off now? Too floaty, too high indoors in the hotel?
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups: the throw's body motion is procedural camera, arm and gun movement in first person; the operative's full body isn't animated for it (nothing shows it in first person). Tests can't hear the music or the guns: that's for your ears.

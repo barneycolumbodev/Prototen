@@ -124,8 +124,10 @@ extends Resource
 ## `crunch_speed` m/s or more (a wall, the floor) breaks him: a crunch, his
 ## blood on it, dead. Slower, he dies where he comes to rest. Men in his way
 ## are knocked off their feet (`hurl_knock_speed` or more), killed from
-## `hurl_lethal_speed`.
+## `hurl_lethal_speed`. You stay on your feet (the Heave below).
 @export var throw_speed: float = 7.5
+## He's thrown from where he hangs toward the point this far (m) along the aim.
+@export var throw_aim_distance: float = 7.0
 @export var strength_ref: float = 1.15
 @export_range(0.0, 1.5) var inherit: float = 0.5
 @export var throw_up: float = 3.2
@@ -174,45 +176,71 @@ extends Resource
 @export var land_crunch_speed: float = 7.0
 @export var land_damage_per_mps: float = 9.0
 
-@export_group("Dive")
-## The throw-dive (owner, 2026-11-28): every throw puts the operative in the
-## dropkick's air stance. Neutral stick: up and back (the dropkick's
-## rebound_up / rebound_back); sideways: a side dive across the throw;
-## forward: a chase dive after him; back: a long backward dive (m/s).
-@export var dive_up: float = 3.3
-@export var dive_back: float = 4.2
-@export var dive_side: float = 4.6
-@export var dive_forward: float = 5.6
-@export var dive_back_long: float = 6.8
-## Stick deflection that counts as a direction.
-@export_range(0.1, 0.9) var dive_stick: float = 0.35
-## The beat: hit-stop on the release, then 55 % for 0.35 s (RX-9 carries it).
-@export var dive_hitstop_time: float = 0.06
-@export_range(0.05, 1.0) var dive_hitstop_scale: float = 0.1
-@export var dive_slowmo_time: float = 0.35
-@export_range(0.05, 1.0) var dive_slowmo_scale: float = 0.55
+@export_group("Heave")
+## The throw's body (owner, 2026-11-30: "use your arm and your body to throw
+## them"; no dive after it). RB starts the wind-up: the shoulders turn
+## (`coil_rot_deg`: pitch, yaw left, roll, degrees) and the weight goes back
+## (`coil_shift`, camera space, m: right, up, back), and he's swung with them,
+## pulled in and lifted off his heels (`coil_pull`: m to the left, up, back
+## toward you; `coil_lean_deg` more lean). A tap throws once the wind-up is
+## done (`heave_windup`, s); held to the Overcharge it coils on by
+## `coil_overcharge` more. On the release the body unwinds past centre and
+## lunges after him (`heave_rot_deg`, `heave_shift`) in `heave_snap` s, the
+## left arm out at full stretch (`heave_hand`, camera space, m; the fingers
+## open to `hand_open` of their curl) and back over `heave_follow` s. On the
+## ground it's a step into the throw (`heave_step`, m/s); in the air the
+## throw pushes you back (`heave_air_push`, m/s). The sidearm swings out of
+## the way (`heave_gun_offset`, `heave_gun_rot_deg`).
+@export var heave_windup: float = 0.17
+@export var heave_snap: float = 0.075
+@export var heave_follow: float = 0.42
+@export var coil_rot_deg: Vector3 = Vector3(-1.5, 11.0, 4.0)
+@export var coil_shift: Vector3 = Vector3(0.03, -0.035, 0.08)
+@export var coil_pull: Vector3 = Vector3(0.22, 0.12, 0.1)
+@export var coil_lean_deg: float = 6.0
+@export_range(0.0, 1.0) var coil_overcharge: float = 0.35
+@export var heave_rot_deg: Vector3 = Vector3(-5.0, -7.0, -5.5)
+@export var heave_shift: Vector3 = Vector3(-0.03, -0.08, -0.2)
+@export var heave_hand: Vector3 = Vector3(-0.1, -0.13, -0.74)
+@export_range(0.0, 1.0) var hand_open: float = 0.12
+@export var heave_step: float = 2.8
+@export var heave_air_push: float = 1.6
+@export var heave_gun_offset: Vector3 = Vector3(0.07, -0.13, 0.1)
+@export var heave_gun_rot_deg: Vector3 = Vector3(-6.0, 16.0, 26.0)
+@export var coil_kick_deg: Vector3 = Vector3(-1.0, 1.4, 1.8)
+## The release beat: a hit-stop this long (real s) at this time scale.
+@export var heave_hitstop: Vector2 = Vector2(0.04, 0.2)
 
 @export_group("Launch")
 ## A: the Launch off him (owner, 2026-11-29): a boot into the back of his knee
 ## (he buckles, at `launch_knee_time` s), the boot on his back, and the push
 ## (at `launch_push_time` s) sends the operative up and back into the dive
-## stance with the sidearm up (m/s; the left stick steers it like the
-## throw-dive: sideways, back for a longer one). He lives: driven face-down
-## `launch_push` m/s ahead, `launch_damage`, down for `launch_stun` s, for you
-## to shoot from the air. The beat: hit-stop, then slow motion (RX-9 carries it).
+## stance with the sidearm up (m/s; the left stick steers it: sideways, back
+## for a longer one; `launch_stick` of deflection counts). He lives: driven
+## face-down `launch_push` m/s ahead, `launch_damage`, down for `launch_stun`
+## s, for you to shoot from the air. The beat: hit-stop, then slow motion
+## (RX-9 carries it).
+## The arc (owner, 2026-11-30: "more of an arc ... more of a chance to get
+## shots off"): gravity × `launch_gravity_scale` on the way, and within
+## `launch_hang_speed` m/s of the top × `launch_hang_scale` more: a high,
+## slow apex over him (about 2.6 m and 1.9 s in the air on the base body).
 @export var launch_knee_time: float = 0.11
 @export var launch_push_time: float = 0.25
-@export var launch_up: float = 7.2
-@export var launch_back: float = 4.6
-@export var launch_side: float = 5.2
-@export var launch_back_long: float = 6.4
+@export var launch_up: float = 7.0
+@export var launch_back: float = 3.0
+@export var launch_side: float = 3.6
+@export var launch_back_long: float = 4.4
+@export_range(0.1, 0.9) var launch_stick: float = 0.35
+@export_range(0.1, 1.0) var launch_gravity_scale: float = 0.5
+@export var launch_hang_speed: float = 2.4
+@export_range(0.1, 1.0) var launch_hang_scale: float = 0.4
 @export var launch_push: float = 3.6
 @export var launch_damage: float = 20.0
-@export var launch_stun: float = 2.4
+@export var launch_stun: float = 3.2
 @export var launch_knee_drop: float = 0.28
 @export var launch_hitstop_time: float = 0.08
 @export_range(0.05, 1.0) var launch_hitstop_scale: float = 0.08
-@export var launch_slowmo_time: float = 0.5
+@export var launch_slowmo_time: float = 0.9
 @export_range(0.05, 1.0) var launch_slowmo_scale: float = 0.5
 @export var launch_kick_deg: Vector3 = Vector3(-4.0, 0.0, 3.0)
 

@@ -1,8 +1,9 @@
 extends GutTest
 ## The Clinch (RB, docs/design.md §5.7c): the gate (Grip against Brace); the
 ## human shield (the sidearm comes up, rounds through him are weaker, plates
-## stop them); the Throw (he tumbles and breaks on the wall); the Launch (A:
-## you go up into the dive stance, he's left alive face-down); the grenade (X:
+## stop them); the Throw (a wind-up and a heave with the body and the arm;
+## he tumbles and breaks on the wall; no dive); the Launch (A: a high, slow
+## arc in the dive stance, he's left alive face-down); the grenade (X:
 ## a shell in his back, a kick, the burst); the knife on a Flamer's can; the
 ## boss's execution through RB.
 
@@ -226,9 +227,20 @@ func test_the_throw_tumbles_and_breaks_him_on_the_wall() -> void:
 	await wait_physics_frames(6)
 	var crunches: int = Enemy.crunches
 	await _rb()
+	assert_eq(c.phase, PlayerClinch.Phase.HOLD, "the wind-up first: he's still in your hand")
+	assert_gt(c.coil_amount(), 0.0, "coiling")
+	await wait_frames(1)
+	assert_gt(player.body_motion_rot.y, 0.0, "the shoulders turn back with him")
+	for k: int in 20:
+		await wait_physics_frames(1)
+		if c.phase != PlayerClinch.Phase.HOLD:
+			break
 	assert_eq(c.last_move, &"throw", "aimed level: the Throw")
 	assert_true(held.is_hurled(), "he goes limp in the air")
-	assert_true(player.in_dive_stance(), "the throw still puts you in the dive stance")
+	assert_false(player.in_dive_stance(), "you stay on your feet: no dive after a throw")
+	await wait_frames(4)
+	assert_lt(player.body_motion_pos.z, 0.0, "the body lunges after him")
+	assert_gt(c.hand_amount(), 0.9, "the arm goes out after him")
 	await wait_physics_frames(2)
 	assert_lt(held.body.chest_velocity().length(), 11.0, "a man's speed, not a fastball")
 	var most_tilt: float = 0.0
@@ -256,14 +268,22 @@ func test_the_launch_springs_you_up_and_leaves_him_down() -> void:
 		await wait_physics_frames(1)
 	assert_true(player.in_dive_stance(), "up and back into the dive stance")
 	assert_eq(player.dive_source(), &"launch")
+	# The arc (owner, 2026-11-30: "more of a chance to get shots off").
 	var top: float = 0.0
-	for k: int in 40:
+	var air: float = 0.0
+	for k: int in 400:
 		await wait_physics_frames(1)
 		top = maxf(top, player.global_position.y)
-	assert_gt(top, 1.0, "a real leap (%.2f m)" % top)
+		air = maxf(air, player.dive_air_time())
+		if k == 20:
+			assert_true(held.launched, "face-down on the floor")
+			assert_lt(held.body.global_basis.y.dot(Vector3.UP), 0.5, "flat on his face")
+		if not player.in_dive_stance() or (air > 0.3 and player.dive_air_time() == 0.0):
+			break
+	assert_gt(top, 2.2, "a high arc (%.2f m)" % top)
+	assert_gt(air, 1.6, "long in the air (%.2f s)" % air)
 	assert_true(held.alive, "he lives")
-	assert_true(held.launched, "face-down on the floor")
-	assert_lt(held.body.global_basis.y.dot(Vector3.UP), 0.5, "flat on his face")
+	assert_true(held.launched, "still down when you land")
 
 
 func test_x_fires_a_shell_into_him_and_kicks_him_off() -> void:
