@@ -4,8 +4,9 @@ extends Node
 ## `--fixed-fps 60`:
 ##   `-- --demo=clinch` (test room): RB takes a Gunman as a shield (the
 ##   sidearm comes up over his shoulder; a shot from the hip, then the
-##   sights), RB throws him into the wall-run wall (he tumbles and breaks on
-##   it); then A on a second man (the knee, the boot on his back, up and back
+##   sights), RB throws him into the wall-run wall (the wind-up, the heave
+##   with the arm out after him; he tumbles and breaks on it; you stay on
+##   your feet); then A on a second man (the knee, the boot on his back, up and back
 ##   into the dive stance, shooting down at him); then X on a third (the M32
 ##   into his back, the kick, the burst among two men behind him).
 ##   `-- --demo=clinch_shield`: the shield part only (the grab, the shots).
@@ -23,6 +24,10 @@ var _player: Player
 var _men: Array[Enemy] = []
 var _oop: Enemy
 var _kicked: bool = false
+var _top: float = -99.0
+var _air: float = 0.0
+var _air_from: int = -1
+var _air_frames: int = 0
 var _report: PackedStringArray = PackedStringArray()
 
 
@@ -138,16 +143,21 @@ func _room_script() -> void:
 			_press(&"clinch")
 		92:
 			_release(&"clinch")
-		96:
+		97:
+			_shoot("coil")
+		102:
+			_shoot("heave")
+		106:
 			_shoot("throw")
-		104:
-			_shoot("tumble")
 		114:
-			_shoot("tumble2")
+			_shoot("tumble")
 		128:
+			_shoot("tumble2")
+		140:
 			_shoot("crunch")
 		170:
-			_report.append("throw: move=%s alive=%s crunches=%d man x=%.2f" % [c.last_move, _men[0].alive, Enemy.crunches, _men[0].body.chest_position().x])
+			_report.append("throw: move=%s alive=%s crunches=%d man x=%.2f dive=%s on_floor=%s" % [c.last_move, _men[0].alive,
+					Enemy.crunches, _men[0].body.chest_position().x, _player.in_dive_stance(), _player.is_on_floor()])
 			_shoot("after")
 		200:
 			_player.global_position = Vector3(-2.0, 0.0, 4.0)
@@ -170,7 +180,15 @@ func _room_script() -> void:
 			_shoot("push")
 		272:
 			_shoot("leap")
-	if _frame >= 276 and _frame < 330 and _oop and is_instance_valid(_oop):
+	if _frame >= 261 and _frame < 460:
+		# The arc: the top and the time in the air (real frames at --fixed-fps 60).
+		_top = maxf(_top, _player.global_position.y)
+		_air = maxf(_air, _player.dive_air_time())
+		if _player.in_dive_stance() and not _player.is_on_floor():
+			if _air_from < 0:
+				_air_from = _frame
+			_air_frames = _frame - _air_from
+	if _frame >= 276 and _frame < 420 and _oop and is_instance_valid(_oop) and _player.in_dive_stance() and not _player.is_on_floor():
 		# Down at him from the air, firing.
 		var to: Vector3 = _oop.body.chest_position() - _player.camera().global_position
 		var want: float = atan2(to.y, Vector2(to.x, to.z).length())
@@ -180,13 +198,18 @@ func _room_script() -> void:
 	match _frame:
 		282:
 			_shoot("air_aim")
-		296:
+		300:
 			_shoot("air_fire")
-			_report.append("launch: dive=%s source=%s height=%.2f man alive=%s down=%s" % [_player.in_dive_stance(),
-					_player.dive_source(), _player.global_position.y, _oop.alive, _oop.launched])
 		330:
+			_shoot("air_apex")
+		370:
+			_shoot("air_late")
+		420:
 			w.end_script_input()
-		360:
+		455:
+			_report.append("launch: source=%s top=%.2f m air=%.2f s (game) %.2f s (real) man alive=%s down=%s" % [
+					_player.dive_source(), _top, _air, _air_frames / 60.0, _oop.alive, _oop.launched])
+		460:
 			_player.global_position = Vector3(2.0, 0.0, -4.0)
 			_player.velocity = Vector3.ZERO
 			_player.set_view(PI * 0.5, -0.04)
@@ -196,23 +219,23 @@ func _room_script() -> void:
 			_men.append(_man_ahead(7.5, 0.5, 37))
 			_men.append(_man_ahead(8.0, -0.7, 38))
 			_side.look_at_from_position(Vector3(-1.0, 2.6, 2.5), Vector3(-3.5, 0.9, -4.0))
-		372:
+		472:
 			_press(&"clinch")
-		374:
+		474:
 			_release(&"clinch")
-		404:
+		504:
 			_press(&"reload")
-		406:
+		506:
 			_release(&"reload")
-		414:
+		514:
 			_shoot("jam")
-		430:
+		530:
 			_shoot("kick")
-		446:
+		546:
 			_shoot("kicked")
-		470:
+		570:
 			_shoot("blast")
-		520:
+		620:
 			_report.append("grenade: bursts=%d men down=%d/%d gun=%s" % [StuffedShell.bursts, int(_down(_men[_men.size() - 2])),
 					int(_down(_men[_men.size() - 1])), w.data.display_name])
 			_finish()

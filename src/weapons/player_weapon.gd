@@ -1131,6 +1131,13 @@ func _process(delta: float) -> void:
 			var j_e: float = jam * jam * (3.0 - 2.0 * jam)
 			s.rig.transform.basis = Basis.from_euler(cc2.grenade_jam_rot_deg * (PI / 180.0) * j_e) * s.rig.transform.basis
 			s.rig.transform.origin += cc2.grenade_jam_offset * j_e
+	var heave: float = _player.clinch.heave_amount() if _player.clinch else 0.0
+	if heave > 0.001:
+		# The Clinch's throw: the right hand swings the gun out of the heave's way.
+		var hv_cfg: ClinchConfig = _player.clinch.cfg
+		var hv_e: float = heave * heave * (3.0 - 2.0 * heave)
+		s.rig.transform.basis = Basis.from_euler(hv_cfg.heave_gun_rot_deg * (PI / 180.0) * hv_e) * s.rig.transform.basis
+		s.rig.transform.origin += hv_cfg.heave_gun_offset * hv_e
 	var dk_cfg: DropkickConfig = _player.dropkick_config
 	if dk_cfg:
 		var tuck: float = _player.dive_gun_tuck()

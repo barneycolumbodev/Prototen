@@ -157,8 +157,8 @@ const DROPKICK_PARAMS: Array = [
 ]
 
 ## The Clinch (data/player/clinch_default.tres; docs/design.md §5.7c).
-## Saved under its own section, new with the 2026-11-29 rework.
-const CLINCH_SECTION: String = "clinch_v2"
+## Saved under its own section (clinch_v3 since the 2026-11-30 retune).
+const CLINCH_SECTION: String = "clinch_v3"
 const CLINCH_PARAMS: Array = [
 	["Clinch", "reach", 1.0, 4.0, 0.1, "Reach (m)"],
 	["Clinch", "cone_deg", 10.0, 80.0, 1.0, "Reach cone (°)"],
@@ -178,12 +178,15 @@ const CLINCH_PARAMS: Array = [
 	["Clinch", "crunch_speed", 1.0, 10.0, 0.25, "Crunch: breaks him at (m/s)"],
 	["Clinch", "overcharge_scale", 1.0, 2.0, 0.05, "Overcharge (×)"],
 	["Clinch", "alley_up", 3.0, 12.0, 0.2, "Toss height (m/s up)"],
-	["Clinch", "dive_up", 0.0, 7.0, 0.1, "Throw-dive up (m/s)"],
-	["Clinch", "dive_back", 0.0, 9.0, 0.1, "Throw-dive back (m/s)"],
-	["Clinch", "dive_slowmo_scale", 0.2, 1.0, 0.05, "Throw-dive slow motion (×)"],
+	["Clinch", "heave_windup", 0.05, 0.35, 0.01, "Throw wind-up (s)"],
+	["Clinch", "heave_follow", 0.15, 0.8, 0.01, "Throw follow-through (s)"],
+	["Clinch", "heave_step", 0.0, 6.0, 0.1, "Throw step forward (m/s)"],
 	["Clinch", "launch_up", 2.0, 12.0, 0.1, "Launch up (m/s)"],
 	["Clinch", "launch_back", 0.0, 10.0, 0.1, "Launch back (m/s)"],
+	["Clinch", "launch_gravity_scale", 0.2, 1.0, 0.02, "Launch gravity (×)"],
+	["Clinch", "launch_hang_scale", 0.1, 1.0, 0.05, "Launch apex hang gravity (×)"],
 	["Clinch", "launch_push_time", 0.08, 0.6, 0.01, "Launch wind-up (s)"],
+	["Clinch", "launch_slowmo_time", 0.0, 2.0, 0.05, "Launch slow motion (s)"],
 	["Clinch", "launch_slowmo_scale", 0.2, 1.0, 0.05, "Launch slow motion (×)"],
 	["Clinch", "grenade_kick_speed", 3.0, 16.0, 0.25, "Grenade kick (m/s)"],
 	["Clinch", "grenade_fuse", 0.2, 2.5, 0.05, "Grenade fuse after the kick (s)"],
@@ -293,9 +296,10 @@ func save() -> void:
 				continue
 			cfg.set_value("dropkick", prop, val)
 	if _clinch:
-		# The Clinch was reworked on 2026-11-29 (the shield, the hurl, the Launch):
-		# tuning saved for the old one (section "clinch") no longer applies.
-		for old_section: String in ["clinch", CLINCH_SECTION]:
+		# The Clinch was reworked on 2026-11-29 (the shield, the hurl, the Launch)
+		# and its throw and Launch retuned on 2026-11-30: tuning saved for the
+		# older ones (sections "clinch", "clinch_v2") no longer applies.
+		for old_section: String in ["clinch", "clinch_v2", CLINCH_SECTION]:
 			if cfg.has_section(old_section):
 				cfg.erase_section(old_section)
 		var def_cl: ClinchConfig = ResourceLoader.load(_clinch.resource_path, "", ResourceLoader.CACHE_MODE_IGNORE) as ClinchConfig
