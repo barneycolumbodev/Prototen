@@ -218,8 +218,9 @@ func test_the_hip_marker_shows_where_it_lands() -> void:
 func test_a_burst_draws_fire_smoke_dust_and_a_scorch() -> void:
 	Fx.enabled = true
 	var fx: ExplosionFx = Fx.explosion_fx()
-	var scorches: int = fx.scorch_count()
+	var scorches: int = fx.scorches_made
 	Explosion.grenade(room, Vector3(0, 0.05, 2.0), Vector3.UP, weapon.data.grenade, weapon.data, player, false)
 	await wait_process_frames(3)
 	assert_gte(fx.live_puffs(), 5, "fireball, three smoke lobes, a dust ring")
-	assert_gt(fx.scorch_count(), scorches, "a scorch on the floor")
+	assert_gt(fx.scorches_made, scorches, "a scorch on the floor")
+	assert_gt(fx.scorch_count(), 0)

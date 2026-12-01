@@ -1008,3 +1008,20 @@ Cloud evidence (Vulkan Mobile llvmpipe, 0 enemies):
 - Notes from the owner:
 - Follow-ups:
 
+
+## Triad weapons traced from photos, the Grenadier and the revolver Enforcer — 2026-12-01 (waiting for the owner)
+
+Owner (2026-12-01, after the cousins' Thanksgiving playtest): turn the triads' weapons into real models from photos, the way the AUG and the SPAS-12 were made (the Hatchet Man's too); a Grenadier with the grenade launcher and a black Gears-style bandana; an Enforcer, "powerful, sturdy, fast, and aggressive", who uses cover and a revolver. Not in the weapon wheel.
+
+What changed (design §5.6c, §8.8d, §8.8e):
+- Gunmen carry a traced Type 56, the Bruiser (the old pump-gun Enforcer) an Ithaca 37 riot gun, the Red Pole and Blue Lanterns an Uzi, the Hatchet Man a real Plumb half-hatchet or a Chinese cleaver. The Enforcer has the .44 Magnum, the Grenadier the M32.
+- The Grenadier lobs real 40 mm rounds over cover at you or where you were; a red ring shows where each lands. He backs off if you get inside 11 m. His blast hurts his own men.
+- The Enforcer runs cover to cover at you (6.2 m/s, 150 health, plates) and stands and shoots inside 6 m.
+- All three maps spawn Bruisers and Grenadiers; Survival from waves 2 and 3.
+
+Cloud evidence: `tests/scene/test_triad_arms.gd` (6 tests: every weapon one textured draw under 5k triangles with compressed maps; a lob lands where aimed and flattens under a ceiling; the Grenadier lobs at the operative, marks it and it hurts; he doesn't fire inside his arming range and backs off; the Enforcer carries the .44 and closes in; the maps spawn every role); `test_enemies`, `test_clinch`, `test_flamer`, `test_attack_dog`, `test_survival_waves`, `test_wardrobe`, `test_tripo_bodies`, `test_hatchet_man`, `test_rigid_merge` pass. Photo matches `docs/previews/triad_arms_*_overlay.jpg`; in the game `triad_arms_ingame*.jpg`.
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups: the rig's left hand is baked at one place for every gun (cups the Uzi's barrel nut, sits just behind the Ithaca's forend, round the .44's muzzle); a one-handed revolver stance and per-gun hand poses would need new clips. The Grenadier has no "Grenade!" callout yet (needs a new voice line).

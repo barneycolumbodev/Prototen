@@ -585,7 +585,7 @@ Weapon and arm motion is procedural: springs for sway, bob, recoil, landing, tur
 - Roles *(proposal)*: rifleman, shotgunner, shield carrier, machine gunner, marksman, launcher, anti-augment specialist (EMP grenades, armor-piercing rounds, drone jammer), officer.
 - Owner (2026-11-03): the first enemies are **triad members**. Built (M1c) as three roles *(Claude's reading)*; since 2026-11-11 each man is dressed from his role's outfits (below):
   - **Gunman** (street clothes, Type 56 rifle): holds cover, peeks and fires bursts.
-  - **Enforcer** (plate carrier over a hoodie or track top, pump shotgun): pushes in close and holds there.
+  - **Enforcer** (plate carrier over a hoodie or track top; a .44 Magnum since 2026-12-01, §8.8e): rushes cover to cover and stands his ground in close. Until 2026-12-01 he carried the pump gun; that man is now the **Bruiser** (§8.8e).
   - **Red Pole** (printed shirts, leather, gold; SMG; the triad rank for an enforcer-lieutenant): steadies the men near him; when he dies everyone's morale drops.
 - **Look, 2026-11-17: whole men made with Tripo3D** (§5.6b). The procedural body and wardrobe below are still in the game but every role now wears a Tripo man first (`Outfit.body_chance` 1.0).
 - **Look, rebuilt 2026-11-11.** Owner: "The enemies are really hard to see and they lack a lot of detail, they also are quite small and don't stand out against the environment... They need tattoos. They also need clothes they can wear that are randomly selected from a bank." Built (`raw_assets/characters/triad/`, `src/ai/triad_look.gd`, `data/enemies/wardrobe/`, `data/enemies/outfits/`):
@@ -628,6 +628,16 @@ Owner, 2026-11-17: "look for models that you're not impressed by or don't fit th
 - **Previews**: `docs/previews/tripo_sheet.jpg` (all twelve fitted to the rig: front, three-quarter, side; one each in `tripo_<id>.jpg`), `tripo_before_after.jpg`, `tripo_cast.png` and `tripo_cast_close.jpg` (the lineup in the game, `-- --demo=wardrobe --wardrobe-bodies`), `tripo_boss.jpg` (the boss demo: Gauss arm, pound, kneel, execution).
 - **Known**: hands are flat (the triad rig has one bone for the fingers), so a grip closes as a block; the hoodie enforcer's severed right thigh flies without its two flesh caps; the source GLBs are reduced masters (`<id>/master.glb`, 60k triangles, 2K maps), Tripo's downloads aren't committed.
 - Tests: `tests/scene/test_tripo_bodies.gd`.
+
+### 5.6c The triad's weapons, traced from photos (owner, 2026-12-01)
+
+Owner: "use the same process you made to make all the other 3D models of guns based on the picture, and I want you to turn the triad weapons into real 3D models ... even the hatchet man, like they need to be wielding weapons that are up to the standard." Not in the weapon wheel (how the player gets them is decided later).
+
+- **What they carry.** Gunman: a Chinese **Type 56** (fixed wooden stock, the spike bayonet folded under the barrel). Bruiser: an **Ithaca 37** riot gun with the pistol-grip adapter and the ribbed "ringtail" forend. Red Pole and Blue Lantern: an **Uzi** with the stock folded (the SMG's short barrel). Hatchet Man: a **Plumb half-hatchet** (hammer poll, nail notch) or a **Chinese cleaver** with a turned wooden handle. Enforcer: the operative's **S&W 629** (.44 Magnum). Grenadier: the operative's **M32A1**. The Flamer's can and lighter are unchanged.
+- **Traced.** Each from a side photo on Wikimedia Commons (sources and licences in `CREDITS.md`; the photos aren't committed). `raw_assets/weapons/triad_arms/trace.py` cuts the gun out of its background and takes every part's outline from the photo inside a region drawn round that part (`trace_specs.py`, pixel polygons read off zoomed crops), round parts measured column by column from the bore line; it writes `outlines/<weapon>.json`. Where the background can't be cut (the Ithaca on a carpet, the hatchet on an oak plaque) or glare broke the edge (the Type 56's front sight and trigger guard), the outline is drawn in photo pixels in `build.py`. Scales from known dimensions: Type 56 874 mm overall (2.08 px/mm); Ithaca 2.35 px/mm (the 18.5" riot barrel, 20 mm at the muzzle); Uzi 470 mm folded (2.24 px/mm); hatchet 13.5" (3.24 px/mm); cleaver 230 mm blade (3.30 px/mm). The Type 56 photo has no magazine; it comes from a public-domain cutaway of the same rifle, scaled to the same length and placed by the magazine catch.
+- **Built.** `raw_assets/weapons/triad_arms/build.py`: every outline becomes a signed-distance sculpt, extruded to the real part's width (a side photo can't show it) with rounded edges, tapered where the real part tapers (the stock, the blades from spine to edge); barrels, tubes, the forend and the cleaver's handle turned from their measured radii; cuts for the milled receiver's recesses, the ejection ports, the Uzi's stamped grooves and handguard ribs. Hand-placed parts the photo hides or that stand off its side: the AK's selector lever, charging handle, rivets, bayonet spike and cleaning rod; the Uzi's knurled cocking knob. Procedural wood (walnut-dark Chinese birch, hickory, pale cleaver handle), blued and parkerized steel, phosphate, polymer. Baked to one 1024 map set per weapon (base colour, ORM, normal) on a LOW mesh decimated from the sculpt: 1,500 to 4,000 triangles, **one draw per man** (the block guns were one draw too, after GunFlatten). The M32 and the .44 are the player's models joined, reduced and moved onto the enemy's grip (same UVs, maps at 1024).
+- **Checked.** `--overlay` renders the model's side view at the photo's scale; `trace.py overlay` draws its outline on the photo: `docs/previews/triad_arms_type56_overlay.jpg`, `_pump_overlay.jpg`, `_smg_overlay.jpg` (they follow the photos along the whole gun). Previews `docs/previews/triad_arms_<weapon>_{right,left,beauty}.jpg`; in the game `docs/previews/triad_arms_ingame.jpg` and `_ingame_close.jpg` (`-- --demo=wardrobe --wardrobe-arms`).
+- **Known.** The triad rig's left hand is baked at one place for every gun (wrist 0.25 m ahead of the grip): on the Uzi it cups the barrel nut just ahead of the short handguard, on the Ithaca it is a few centimetres behind the forend, on the .44 it sits round the muzzle. At fighting range it reads as two hands on the gun; a per-gun left-hand pose would need new clips.
 
 ### 5.6a The hunt: they come to you, and they work together (2026-11-16)
 
@@ -1002,7 +1012,9 @@ Each map has a theme and its own roster. For Chinatown, the triad *(proposal; �
 | **Blue Lantern** ✓ (built 2026-11-15) | Uninitiated recruits: Type 85 SMG, poor aim, slow to react, panic early. The bottom of the curve. | 1 | 1 |
 | **Gunman** ✓ | Rifleman. Holds cover, peeks, bursts. | 2 | 1 |
 | **Hatchet Man** ✓ (built 2026-11-15, §8.8a) | Melee. Cleaver or hatchet, sprints between cover, vaults low walls, comes from the side. Has to be killed or dodged, not out-shot from cover. | 2 | 4 |
-| **Enforcer** ✓ | Plate carrier, pump shotgun, pushes in close. | 3 | 2 |
+| **Enforcer** ✓ (re-armed 2026-12-01, §8.8e) | Plate carrier, .44 Magnum; fast, rushes cover to cover, stands his ground in close. | 3 | 2 |
+| **Bruiser** ✓ (2026-12-01, §8.8e) | The old Enforcer's job without the plates: an Ithaca 37 riot gun, pushes in close. | 3 | 2 |
+| **Grenadier** ✓ (owner, 2026-12-01; §8.8d) | M32 grenade launcher, black do-rag: lobs 40 mm rounds over cover at you or where you were, a red ring where each lands; backs off when you close in. | 3.5 | 3 |
 | **Dao swordsman** | Melee elite: a long blade, a guard that turns rounds aside from the front (a grafted forearm plate, so hardware), a lunge. | 4 | 8 |
 | **Red Pole** ✓ | Lieutenant. SMG, steadies the men near him; his death breaks them. | 4 | 3 |
 | **Firebomber** | Throws molotovs to flush you out of cover and close off streets. | 3 | 6 |
@@ -1020,7 +1032,7 @@ Melee men need their own code: the Hatchet Man's is built (§8.8a); the swordsma
 
 Owner: "start work on the Hatchet Man melee focused enemy." What he does (`src/ai/melee_brain.gd`; tuning in `data/enemies/hatchet_man.tres`, the Melee group of `EnemyConfig`):
 
-- **Kit.** A hand hatchet or a Chinese cleaver, one picked per man (`raw_assets/weapons/enemy_melee/build.py` → `assets/weapons/enemy/hatchet.gltf`, `cleaver.gltf`, on the guns' weapon socket). Tank tops, vests and street clothes, so the tattoos show. 95 health, no armour, brave (courage 0.85), sprints at 6.8 m/s (the operative sprints at 11).
+- **Kit.** A hand hatchet or a Chinese cleaver, one picked per man (`assets/weapons/enemy/hatchet.gltf`, `cleaver.gltf`, on the guns' weapon socket; traced from photos of a real Plumb half-hatchet and a real Chinese cleaver since 2026-12-01, §5.6c). Tank tops, vests and street clothes, so the tattoos show. 95 health, no armour, brave (courage 0.85), sprints at 6.8 m/s (the operative sprints at 11).
 - **Approach** (beyond 9 m): from cover to cover, each one nearer the operative and out of his sight, toward a point 75° off where the operative is looking, on the side the man is already on, with a short crouch (0.35–1.1 s) behind each.
 - **Charge** (inside 9 m): straight in, weaving across the operative's line when he's being looked at. Where the straight line only crosses low things (up to 1.25 m) and has ground all along, he takes it and **vaults** what's in the way (0.55 s, a speed vault) instead of following the nav path round.
 - **The chop.** Within 3 m, with nothing low between them, the blade goes up high over his right shoulder: **the tell**, with a grunt. He lunges (4.2 m/s) and turns after the operative at 200°/s at most. 0.46 s after the windup starts, the blow lands if the operative is within 2 m and 110° in front of him: 42 damage on the bare suit, scaled by armour (damage per kJ ÷ 7) and pushed back 3 m/s, with a shake and rumble. Then 0.55 s of recovery.
@@ -1052,6 +1064,23 @@ Owner, 2026-11-23: "a triad enemy flamer... relatively agile, fast-moving enemy 
 - **Sounds** (`raw_assets/audio/build_flamer_sfx.py`): `flamer_ignite`, `flamer_spray`, `flamer_can_boom`, `player_burn`.
 - **Where he appears.** Sandbox rolling spawns on Chinatown docks and the Golden Dragon Hotel (`flamer_weight = 0.14`) and Survival from wave 7 (cost 3, up to 2 per wave, 3 from wave 12; `tools/run/gen_pool.py`).
 - **Evidence.** `tests/scene/test_flamer.gd`, `tests/unit/test_survival_waves.gd`; captures via `-- --demo=flamer` (`docs/previews/enemy_flamer_kit.png`, `flamer_*.png`).
+
+### 8.8d The Grenadier (owner, 2026-12-01)
+
+Owner: "a triad that is a grenadier that shoots the grenade launcher ... give him a Gears of War style bandana, like a black bandana".
+
+- **Look.** Two of the Tripo men rebuilt with a black do-rag: the bald tattooed one in the singlet and the grey-haired older one (`raw_assets/characters/triad_tripo/build.py <id> --bandana` → `assets/characters/triad_tripo/<id>_bandana/`). The cloth is his own scalp above the brow, over the ears and down to the nape, lifted 8 mm and smoothed, 2 mm thick, a knot and two tails at the back; all of it on the head bone, so it goes with the head. A faded print on black (rings and teardrops) in a patch of the texture strip, so it reads as cloth and not hair. Previews `docs/previews/tripo_*_bandana.jpg`.
+- **Weapon.** The M32 (§5.6c), firing the operative's real 40 mm rounds (`Grenades`, `Explosion.grenade`: blast, fragments that cover stops, friendly fire on his own men) from `data/enemies/weapons/m32.tres` / `grenade_40mm_lob.tres`: no drag, so the arc he solves is the arc it flies; 240 blast damage, the operative's share 0.4, fuze arms at 8 m.
+- **The lob** (`GrenadierLob`, `Enemy._try_lob`): at your feet, led half the flight time if you're moving; when he's lost sight of you, over your cover at where he last saw you, for 6 s. He tries the highest arc first (1.7 s in the air) and flatter ones down to 0.9 s, each checked against the world, so he lobs over a wall and still fits under the hotel's ceilings. Scatter 1.3 m at 20 m, wider when suppressed, the first round of a fight twice as wide. Six in the cylinder, one or two at a time, 3 s apart, a 5.5 s reload. **A red ring** marks where each round will land until it does (Halo's readability).
+- **Range.** 11 to 38 m. Inside 11 m (his fuze wouldn't arm, and it's his own blast) he backs off, to cover farther from you if there is some.
+- **Where.** Chinatown, the hotel and Red Teak (weight 0.08 each); test-range waves from wave 2; Survival from wave 3 (cost 3.5, at most 1, 2 later). Tuning: `data/enemies/grenadier.tres` (`lob_*`). Captures with `-- --demo=grenadier` (`src/core/debug/grenadier_demo.gd`): `docs/previews/grenadier_lob.jpg` (the ring down where the round will land by the operative, then the burst).
+
+### 8.8e The Enforcer re-armed, and the Bruiser (owner, 2026-12-01)
+
+Owner: "a guy called an enforcer, who's a really like powerful, sturdy, fast, and aggressive unit who uses cover and uses a revolver."
+
+- **Enforcer** (`data/enemies/enforcer.tres`): the .44 Magnum (§5.6c; 240-grain at 440 m/s, `data/enemies/weapons/magnum44.tres`), the plate carrier as before, 150 health (was 120), runs at 6.2 m/s (a gunman 4.4), reacts in 0.35 s and settles his aim fast. **Cover to cover** (`cover_rush`): he runs to the next cover nearer you (within 7 m), stops 0.9 s to fire over it, and goes again; with none nearer he walks his fire straight in; inside 6 m he stands his ground and shoots. One or two shots, 0.5 s apart, six and a 2.6 s reload. Brace 1.55 in the Clinch, as before.
+- **Bruiser** (`data/enemies/bruiser.tres`): the man who carried the pump gun as "Enforcer" until now, with the Ithaca 37, no plates (125 health), in street and summer clothes; pushes in close like before. Survival from wave 2 (cost 3), the maps at weight 0.08.
 
 ### 8.9 What was built first (2026-11-15)
 

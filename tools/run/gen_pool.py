@@ -148,6 +148,10 @@ ROSTER = [
     ("attack_dog", 1.5, 6, 1.0, 0.03, 0.1, 3, 5, 12),
     # Triad Flamer (owner, 2026-11-23; design §8.8c): agile aerosol-and-lighter arsonist; shoot the can.
     ("flamer", 3.0, 7, 0.8, 0.03, 0.05, 2, 3, 12),
+    # Bruiser (the old Enforcer's Ithaca pump gun) and Grenadier (M32 lobs, black bandana), 2026-12-01
+    # (owner; design §8.8d, §8.8e). The Enforcer is now the .44 Magnum man who rushes cover to cover.
+    ("bruiser", 3.0, 2, 0.7, 0.04, 0.05, 0, 0, 10),
+    ("grenadier", 3.5, 3, 0.55, 0.03, 0.05, 1, 2, 10),
 ]
 
 # Boss roles, in order (data/enemies/<role>.tres, each with a BossConfig).

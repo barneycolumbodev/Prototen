@@ -89,7 +89,9 @@ static func composition(n: int) -> Array[String]:
 	if n >= 3:
 		out.append("red_pole")
 	for i: int in mini(n / 2, 3):
-		out.append("enforcer")
+		out.append("enforcer" if i % 2 == 0 else "bruiser")
+	if n >= 2:
+		out.append("grenadier")
 	while out.size() < count:
 		out.append("gunman")
 	return out

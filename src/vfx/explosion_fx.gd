@@ -29,6 +29,8 @@ var _next_scorch: int = 0
 ## Game time the last live puff ends (the puff mesh hides after it).
 var _puffs_until: float = -1.0
 var _scorch_count: int = 0
+## Scorches laid since start (tests: the pool count stops at SCORCHES).
+var scorches_made: int = 0
 ## Each puff's birth and end (game seconds), kept here too: the GPU buffer
 ## can't be read back on every renderer.
 var _puff_birth: PackedFloat32Array = PackedFloat32Array()
@@ -193,6 +195,7 @@ func _scorch(at: Vector3, n: Vector3, size: float, strength: float) -> void:
 	mm.set_instance_custom_data(_next_scorch, Color(now, _rng.randf() * 10.0, strength, 0.0))
 	_next_scorch = (_next_scorch + 1) % SCORCHES
 	_scorch_count = mini(_scorch_count + 1, SCORCHES)
+	scorches_made += 1
 	mm.visible_instance_count = _scorch_count
 
 

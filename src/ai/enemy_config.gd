@@ -1,8 +1,9 @@
 class_name EnemyConfig
 extends Resource
 ## One enemy role (data/enemies/*.tres): body, armour, weapon, behaviour.
-## Triad roles for M1 (owner, 2026-11-03): Gunman (rifle), Enforcer
-## (shotgun + plate carrier), Red Pole (lieutenant, SMG).
+## Triad roles (docs/design.md §5.6, §8.8): Gunman (Type 56), Bruiser (Ithaca
+## pump gun), Enforcer (.44 Magnum + plate carrier, cover to cover), Red Pole
+## (lieutenant, Uzi), Grenadier (M32), Hatchet Man, Flamer, Blue Lantern.
 
 @export var display_name: String = "Gunman"
 ## Shown with callouts ("GUNMAN: Augment!").
@@ -71,6 +72,36 @@ extends Resource
 @export var aggressive: bool = false
 ## Officer: holds morale up while alive, the squad wavers when he dies.
 @export var officer: bool = false
+
+## Pushes in cover to cover (the Enforcer, docs/design.md §8.8e): never sits
+## in one spot longer than `rush_hold` s while he can see a nearer cover
+## within `rush_step` m, and when there's none he walks his fire straight in.
+@export var cover_rush: bool = false
+@export_range(0.2, 5.0) var rush_hold: float = 0.9
+@export_range(2.0, 20.0) var rush_step: float = 7.0
+## Inside this range (m) he stops hopping and stands his ground, firing.
+@export_range(0.0, 20.0) var rush_stand: float = 6.0
+
+@export_group("Grenadier")
+## Lobs the weapon's 40 mm rounds (weapon.grenade) in an arc instead of firing
+## straight (docs/design.md §8.8d): at your feet, or over your cover at where
+## he last saw you. GrenadierLob solves the arc.
+@export var grenadier: bool = false
+## Won't fire closer than this (m): the fuze wouldn't arm and it's his own
+## blast. Inside it he backs off to get the range.
+@export_range(0.0, 30.0) var lob_min_range: float = 11.0
+@export_range(5.0, 80.0) var lob_max_range: float = 38.0
+## Flight time (s): he tries the highest arc first, then flatter ones under a
+## ceiling or a canopy.
+@export var lob_flight_time: Vector2 = Vector2(0.9, 1.7)
+## Landing scatter (m, radius) at 20 m when calm; grows with suppression and range.
+@export_range(0.0, 6.0) var lob_scatter: float = 1.3
+## How far ahead of a moving operative he leads the landing point (share of the flight time).
+@export_range(0.0, 1.0) var lob_lead: float = 0.5
+## Seconds after losing sight of him that he still drops rounds where he was.
+@export_range(0.0, 15.0) var lob_last_known_for: float = 6.0
+## The red ring where a round will land (readable danger, Halo-style).
+@export var lob_marker: bool = true
 
 @export_group("Perception")
 @export_range(5.0, 120.0) var sight_range: float = 45.0
