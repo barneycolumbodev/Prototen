@@ -770,6 +770,11 @@ def reduce_player_model(name, out_dir):
             img.file_format = "PNG"
             img.save()
             img.name = f"{name}_tp_{key}"
+            # bpy's Image.scale doesn't always stick on images loaded from a glTF: make sure on disk.
+            from PIL import Image as PImage
+            pim = PImage.open(img.filepath_raw)
+            if max(pim.size) > args.tex:
+                pim.resize((args.tex, args.tex), PImage.LANCZOS).save(img.filepath_raw, optimize=True)
     path = os.path.join(out_dir, f"{name}.gltf")
     bakeutil.export_gltf(low, path)
     print(f"{name}: reduced {n} -> {tri(low)} tris -> {path}")
