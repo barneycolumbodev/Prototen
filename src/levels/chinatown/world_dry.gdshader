@@ -11,6 +11,12 @@ uniform sampler2D lightmap : hint_default_black, filter_linear, repeat_disable;
 uniform float lm_max = 8.0;
 uniform float lm_gain = 1.0;
 uniform float emission_gain = 1.0;
+// 1 = the environment's ambient light adds on top of the lightmap (the hotel);
+// 0 = the lightmap is all the light there is (Red Teak: its sky light is baked).
+uniform float ambient_mix = 1.0;
+// Raises the darkest baked light (interiors, deep shade) without touching sunlit
+// surfaces much: lm + lift / (1 + 4 lm). 0 = off (the hotel).
+uniform float shadow_lift = 0.0;
 // 0 = normal, 1 = albedo only, 2 = lightmap only, 3 = UV (debug captures)
 uniform int debug_view = 0;
 
@@ -31,6 +37,7 @@ void fragment() {
 
 	vec3 lm = texture(lightmap, UV2).rgb;
 	lm = lm * lm * lm_max * lm_gain;
+	lm += shadow_lift / (1.0 + 4.0 * lm);
 	float micro_ao = mix(1.0, orm.r, 0.85);
 
 	ALBEDO = alb;
@@ -38,6 +45,8 @@ void fragment() {
 	METALLIC = orm.b;
 	NORMAL_MAP = nm;
 	SPECULAR = 0.5;
+	AO = ambient_mix;
+	AO_LIGHT_AFFECT = 0.0;
 	EMISSION = alb * lm * micro_ao + alb * a.a * v_emit * emission_gain;
 	if (debug_view == 1) {
 		EMISSION = alb;

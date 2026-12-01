@@ -22,17 +22,24 @@ var _follow: Node3D
 
 const SKY_TEXTURE: String = "res://assets/env/sky/harbour_night.png"
 ## Switches for the per-feature cost benchmark (FeatureSweep) and quality settings.
-const FEATURES: Array[StringName] = [&"probes", &"glow", &"water_streaks", &"ripples", &"rain", &"steam", &"fog"]
+const FEATURES: Array[StringName] = [&"probes", &"glow", &"water_streaks", &"ripples", &"rain", &"steam", &"fog", &"sun_shadows"]
+
+
+var sun: DirectionalLight3D
+var smoke: Array[GPUParticles3D] = []
 
 
 func _ready() -> void:
 	_build_environment()
-	if config.outdoor:
+	if config.daylight:
+		_build_sun()
+		_build_smoke()
+	elif config.outdoor:
 		_build_moon()
 		_build_water()
 		_build_skyline()
 	_build_probes()
-	if config.outdoor:
+	if config.outdoor and not config.daylight:
 		_build_roof_map.call_deferred()
 		_build_steam()
 	_build_sounds()
@@ -74,7 +81,7 @@ func _build_environment() -> void:
 	# old procedural sky used TIME, so the phone rebuilt its radiance every
 	# frame (playtest 2026-11-05). Now radiance is computed once.
 	var sky_mat: PanoramaSkyMaterial = PanoramaSkyMaterial.new()
-	sky_mat.panorama = load(SKY_TEXTURE) as Texture2D
+	sky_mat.panorama = load(config.sky_texture if config.sky_texture != "" else SKY_TEXTURE) as Texture2D
 	sky_mat.energy_multiplier = config.sky_energy
 	sky_mat.filter = true
 	var sky: Sky = Sky.new()
@@ -108,6 +115,7 @@ func _build_environment() -> void:
 	env.fog_sky_affect = config.fog_sky_affect
 	env.fog_height = config.fog_height
 	env.fog_height_density = config.fog_height_density
+	env.fog_sun_scatter = config.fog_sun_scatter
 	env.adjustment_enabled = true
 	env.adjustment_saturation = config.saturation
 	env.adjustment_contrast = config.contrast
@@ -143,6 +151,76 @@ func _build_moon() -> void:
 	moon.shadow_enabled = false
 	moon.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	add_child(moon)
+
+
+## The sun on a day map: lights the operative's arms and gun, the men and
+## the effects (the map's own sunlight is in its lightmap, so the map layer
+## is left out). Its direction comes from the layout ("sun": the direction
+## toward it, in Blender axes) so it matches the bake.
+func _build_sun() -> void:
+	sun = DirectionalLight3D.new()
+	sun.name = "Sun"
+	sun.light_color = config.sun_color
+	sun.light_energy = config.sun_energy
+	sun.light_cull_mask = 0xFFFFF & ~ChinatownMap.MAP_LAYER
+	sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
+	sun.shadow_enabled = config.sun_shadows and not ("--no-sun-shadows" in OS.get_cmdline_user_args())
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	sun.directional_shadow_max_distance = config.sun_shadow_distance
+	sun.shadow_bias = 0.06
+	sun.shadow_normal_bias = 1.5
+	add_child(sun)
+	var to_sun: Vector3 = sun_direction()
+	sun.look_at_from_position(Vector3.ZERO, -to_sun, Vector3.UP if absf(to_sun.y) < 0.99 else Vector3.FORWARD)
+
+
+## Unit vector toward the sun (Godot axes).
+func sun_direction() -> Vector3:
+	if map.layout.has("sun"):
+		var s: Dictionary = map.layout["sun"]
+		var d: Array = s["dir"]
+		return ChinatownMap.b2g(d).normalized()
+	return -_moon_dir()
+
+
+## Smoke from the map's "smoke" markers (the campfire): the steam emitter's
+## look, slower and greyer.
+func _build_smoke() -> void:
+	var pm: ParticleProcessMaterial = ParticleProcessMaterial.new()
+	pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	pm.emission_sphere_radius = 0.2
+	pm.direction = Vector3.UP
+	pm.spread = 8.0
+	pm.initial_velocity_min = 0.5
+	pm.initial_velocity_max = 0.9
+	pm.gravity = Vector3(0.18, 0.06, 0.05)
+	pm.scale_min = 0.6
+	pm.scale_max = 1.1
+	var curve: CurveTexture = CurveTexture.new()
+	var cv: Curve = Curve.new()
+	cv.add_point(Vector2(0, 0.3))
+	cv.add_point(Vector2(1, 3.2))
+	curve.curve = cv
+	pm.scale_curve = curve
+	pm.color = Color(0.55, 0.53, 0.5, 0.55)
+	var q: QuadMesh = QuadMesh.new()
+	q.size = Vector2(1.0, 1.0)
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	mat.shader = preload("res://src/levels/chinatown/steam.gdshader")
+	q.material = mat
+	for m: Dictionary in map.layout["markers"]:
+		if ChinatownMap.fstr(m, "kind") != "smoke":
+			continue
+		var p: GPUParticles3D = GPUParticles3D.new()
+		p.amount = 14
+		p.lifetime = 6.0
+		p.preprocess = 6.0
+		p.process_material = pm
+		p.draw_pass_1 = q
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(p)
+		p.global_position = ChinatownMap.fpos(m)
+		smoke.append(p)
 
 
 # ------------------------------------------------------------------ water and skyline
@@ -231,9 +309,12 @@ func set_feature(feature: StringName, on: bool) -> void:
 				rain.visible = on
 				rain.emitting = on
 		&"steam":
-			for s: GPUParticles3D in steam:
+			for s: GPUParticles3D in steam + smoke:
 				s.visible = on
 				s.emitting = on
+		&"sun_shadows":
+			if sun:
+				sun.shadow_enabled = on and config.sun_shadows
 		&"fog":
 			env.fog_enabled = on
 
@@ -437,12 +518,12 @@ func _build_sounds() -> void:
 		a.global_position = ChinatownMap.fpos(m)
 		if ChinatownMap.fstr(m, "sound").ends_with("_music"):
 			MusicDirector.register_lounge(a)
-	var beds: Dictionary[String, float] = {"rain": -9.0, "harbour": -12.0}
-	for bed: String in beds:
+	for bi: int in config.beds.size():
+		var bed: String = config.beds[bi]
 		var path2: String = "res://assets/audio/sfx/amb_%s.wav" % bed
 		if ResourceLoader.exists(path2):
 			var s: AudioStreamPlayer = AudioStreamPlayer.new()
 			s.stream = load(path2)
-			s.volume_db = beds[bed]
+			s.volume_db = config.bed_volumes[bi] if bi < config.bed_volumes.size() else -10.0
 			s.autoplay = true
 			add_child(s)

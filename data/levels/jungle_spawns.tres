@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="RollingSpawnConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/levels/rolling_spawn_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+start_count = 8
+low_water = 4
+batch = 3
+spawn_gap = 0.6
+min_distance = 16.0
+preferred_min = 20.0
+preferred_max = 44.0
+max_bodies = 10
+max_alive = 12
+gunman_weight = 0.42
+enforcer_weight = 0.2
+red_pole_weight = 0.08
+hatchet_man_weight = 0.2
+attack_dog_weight = 0.12
+flamer_weight = 0.12
+arrival_awareness = 0.55
