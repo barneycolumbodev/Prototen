@@ -957,3 +957,26 @@ Please try:
 - Measured:
 - Notes from the owner:
 - Follow-ups: the throw's body motion is procedural camera, arm and gun movement in first person; the operative's full body isn't animated for it (nothing shows it in first person). Tests can't hear the music or the guns: that's for your ears.
+
+## Map 3, Red Teak (紅柚木), the first day map — 2026-12-01 (waiting for the owner)
+
+Owner (2026-12-01): "another map ... an illegal mining / logging site run by the triads in some place in like Vietnam or Thailand ... blood on rice paddies ... a sense of scale with the background and skybox ... very important that this one is during the day ... a central camp structure with a cabin ... a campfire, food ... spawn points all over the place, a lot of them in the woods, out of sight ... a little navigable section of the woods ... use trees as cover ... poke, disengage, run in, drop kick, throw, shoot ... disengage, come back, hunt another pack." Design: `docs/design.md` §7.3.
+
+What's in the APK:
+- **Red Teak** (Main menu → Map ◀ ▶ Red Teak camp, then Begin or Survival; Pause → Map). You start on the longhouse verandah looking south over the camp, the paddies and the valley. A clearing of red laterite: the stilt longhouse (ramps front and west, a verandah, a main room behind half walls you shoot over with the mahjong and count tables, a bunk room), the blue cook tarp with food, the campfire with smoke, the generator, the water tower, a spirit house, motorbikes. East: the log yard (teak stacks for cover, the triad's red seal on the ends), the sawmill and a loaded logging truck on the road out. South-west: the open mine pit with a ramp, a mud pond, a sluice, a pump and an excavator. South: four flooded paddy terraces with rice, dikes and a field hut, a fence at the drop. North and west: the woods, rising, with big buttressed trees, bamboo, bananas, ferns, fallen logs and boulders.
+- **The view:** terraced rice down the hillside to a valley 60 m below (paddies, a river, hamlets) and 37 limestone karst towers out to 1.4 km in the haze, cumulus overhead.
+- **Daylight:** baked sun and sky with the canopy's dappled shade; the sun lights your gun and the men, and your gun goes dark under the verandah or the trees. Leaves sway; the paddies carry the sky.
+- **Enemies** from 22 spawns, 15 of them in the woods. Sandbox: 8, then 3 at a time; more hatchet men, dogs and flamers than the docks. Survival: the usual waves.
+- **Sound:** cicadas, birds and a far gibbon, the generator, the campfire, a radio bolero in the longhouse, frogs in the paddies, the mine pump.
+
+Cloud evidence: `tests/scene/test_jungle.gd` (5 tests: daylight map with every mesh kind and a sun, the player standing on the verandah, the ground solid at the camp, the pit floor and the north slope, paths from the camp to the woods, the west, the paddies and the pit floor, spawns kept and mostly in the woods); the Chinatown, hotel and menu tests pass with the shared changes. Screenshots from ten capture cameras, a line-up of three men in the camp, and a Sandbox run with spawns on (7 men in, firing). Lavapipe (software) counts in the views: 85–190 draw calls, 110k–255k triangles. Not checked in the cloud: the frame rate on the Moto G. The leaves are alpha-cut cards, which is the real cost on a Mali GPU (overdraw), worst looking up in the woods. Pause → Map cost test now has a "sun_shadows" row.
+
+Please try:
+1. Sandbox on Red Teak: poke from the treeline, fall back into the woods, run in. Do the woods work as cover? Too dark or too bright anywhere (the longhouse inside, under the canopy)? Can you read men in the trees?
+2. Does it feel like day, and like the place you described? Does the vista sell the scale?
+3. Frame rate in the woods, in the camp, and looking out over the paddies.
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups: blood stains baked into the paddies' dikes and the field hut (now only the gore system's own); a shallow-water splash for shots into the paddies (they hit the mud under them); a lower-cost foliage setting if the woods are heavy on the phone.
