@@ -61,6 +61,10 @@ var grazes: int = 0
 var splashes: int = 0
 
 
+func _ready() -> void:
+	get_tree().scene_changed.connect(clear)
+
+
 func _ensure(pd: PlasmaData) -> void:
 	if not bolts.is_empty():
 		return

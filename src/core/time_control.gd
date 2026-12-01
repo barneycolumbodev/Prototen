@@ -23,6 +23,18 @@ var _hitstop_until_ms: int = 0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().scene_changed.connect(reset)
+
+
+func reset() -> void:
+	slowmo_scale = 1.0
+	dilation_scale = 1.0
+	dilation_player_scale = 1.0
+	dilation_impact_boost = 1.0
+	window_scale = 1.0
+	_hitstop_scale = 1.0
+	_hitstop_until_ms = 0
+	_apply()
 
 
 ## Freezes time to `time_scale` for `seconds` of real time. Overlapping calls

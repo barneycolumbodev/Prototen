@@ -307,21 +307,35 @@ func build_cover(origin: Vector3, half_extent: float, world: World3D, append: bo
 	var space: PhysicsDirectSpaceState3D = world.direct_space_state
 	var steps: int = int(half_extent * 2.0 / COVER_SPACING)
 	var dirs: Array[Vector3] = [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]
+	var ray_q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
+	ray_q.collision_mask = Ballistics.LAYER_WORLD
+	var sphere_s: SphereShape3D = SphereShape3D.new()
+	sphere_s.radius = 0.35
+	var sphere_q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	sphere_q.shape = sphere_s
+	sphere_q.collision_mask = Ballistics.LAYER_WORLD
 	for ix: int in steps + 1:
 		for iz: int in steps + 1:
 			var p: Vector3 = origin + Vector3(-half_extent + ix * COVER_SPACING, 0.0, -half_extent + iz * COVER_SPACING)
 			# Standing room: nothing at 0.5 m or 1.6 m right here.
-			var down: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3.UP * 0.3, p + Vector3.DOWN * 0.5, Ballistics.LAYER_WORLD))
+			ray_q.from = p + Vector3.UP * 0.3
+			ray_q.to = p + Vector3.DOWN * 0.5
+			var down: Dictionary = space.intersect_ray(ray_q)
 			if down.is_empty():
 				continue
 			var ground: Vector3 = down["position"]
-			if _blocked_sphere(space, ground + Vector3.UP * 0.9, 0.35):
+			sphere_q.transform = Transform3D(Basis(), ground + Vector3.UP * 0.9)
+			if not space.intersect_shape(sphere_q, 1).is_empty():
 				continue
 			for d: Vector3 in dirs:
-				var low: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(ground + Vector3.UP * 0.8, ground + Vector3.UP * 0.8 + d * 0.9, Ballistics.LAYER_WORLD))
+				ray_q.from = ground + Vector3.UP * 0.8
+				ray_q.to = ray_q.from + d * 0.9
+				var low: Dictionary = space.intersect_ray(ray_q)
 				if low.is_empty():
 					continue
-				var high: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(ground + Vector3.UP * 1.55, ground + Vector3.UP * 1.55 + d * 1.0, Ballistics.LAYER_WORLD))
+				ray_q.from = ground + Vector3.UP * 1.55
+				ray_q.to = ray_q.from + d * 1.0
+				var high: Dictionary = space.intersect_ray(ray_q)
 				if high.is_empty():
 					var low_at: Vector3 = low["position"]
 					var at: Vector3 = low_at - d * 0.55

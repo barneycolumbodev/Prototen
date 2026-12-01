@@ -88,10 +88,28 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var live_puffs_now: bool = now < _puffs_until
+	if not live_puffs_now and _scorch_count == 0:
+		if _puffs.visible:
+			_puffs.visible = false
+		return
 	now += delta
-	_puff_mat.set_shader_parameter(&"now", now)
-	_scorch_mat.set_shader_parameter(&"now", now)
+	if live_puffs_now:
+		_puff_mat.set_shader_parameter(&"now", now)
 	_puffs.visible = now < _puffs_until
+	if _scorch_count > 0:
+		_scorch_mat.set_shader_parameter(&"now", now)
+
+
+func clear() -> void:
+	_puffs_until = -1.0
+	_puffs.visible = false
+	_next_puff = 0
+	_puff_birth.fill(-100.0)
+	_puff_end.fill(-100.0)
+	_scorch_count = 0
+	_next_scorch = 0
+	_scorches.multimesh.visible_instance_count = 0
 
 
 ## A burst at `at` with a fireball of `radius` m. `normal`: the surface it

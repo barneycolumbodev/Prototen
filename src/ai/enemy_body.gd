@@ -1270,6 +1270,19 @@ static func body_textures(mesh_id: StringName) -> Array:
 	return _body_tex[mesh_id]
 
 
+## Drops static texture and merged-mesh caches between maps so a 4 GB phone
+## doesn't keep every Tripo body from the previous map resident in VRAM.
+## Resources still referenced by live enemies in the new scene stay alive via RefCount.
+static func clear_caches() -> void:
+	_body_tex.clear()
+	_intact.clear()
+	_split_cache.clear()
+	_gib_meshes.clear()
+	_gib_centres.clear()
+	_prepared.clear()
+	TriadMeshBaker.clear_ready()
+
+
 ## The wardrobe glTF's meshes by node name (loaded once; the scene is freed).
 static func _load_wardrobe() -> void:
 	if _wardrobe_loaded:

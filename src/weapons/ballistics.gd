@@ -220,6 +220,7 @@ func _ready() -> void:
 	_build_embers()
 	wakes = RoundWakes.new()
 	add_child(wakes)
+	get_tree().scene_changed.connect(clear)
 
 
 func _build_embers() -> void:
@@ -515,7 +516,21 @@ func _catch_on(p: Projectile, a: Vector3, dir: Vector3, length: float) -> Array:
 func clear() -> void:
 	_live.clear()
 	_paths.clear()
+	_mesh.clear_surfaces()
+	for t: MeshInstance3D in _tracers:
+		t.visible = false
+		t.set_meta(&"owner", 0)
+	_tracer_fading.clear()
+	for tr: Trail in _trails:
+		tr.used = 0
+		tr.age = tr.life
+		tr.ends.clear()
+		for seg: MeshInstance3D in tr.segments:
+			seg.visible = false
+	_embers.multimesh.visible_instance_count = 0
+	_ember_count = 0
 	wakes.clear()
+	_catchers.clear()
 	_dirty = true
 
 

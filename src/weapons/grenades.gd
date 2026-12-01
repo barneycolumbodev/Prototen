@@ -64,6 +64,7 @@ var _scene: PackedScene
 
 func _ready() -> void:
 	_rng.randomize()
+	get_tree().scene_changed.connect(clear)
 
 
 ## Launches a round from `origin` at `velocity`. `fuze_at` > 0 programs an

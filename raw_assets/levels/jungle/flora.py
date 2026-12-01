@@ -72,7 +72,7 @@ def crown_cluster(c, radius, n, size, rects=("broad1", "broad2"), flat=0.45, bas
         K.card(p, right, up, s, s, "foliage_a", rect, leafc(base), wind=(0.25, 0.7), centred=True, flip=RNG.random() < 0.5)
 
 
-def buttress(x, y, g, r, n, tint=BARK_PALE):
+def buttress(x, y, g, r, n, tint=BARK_PALE, collide=True):
     for i in range(n):
         a = i / n * 2 * math.pi + rn(-0.3, 0.3)
         d = np.array([math.cos(a), math.sin(a), 0.0])
@@ -85,13 +85,14 @@ def buttress(x, y, g, r, n, tint=BARK_PALE):
         q = [p0 - s, p1 - s, p2 - s, p0 + s, p1 + s, p2 + s]
         faces = [[0, 1, 2], [5, 4, 3], [0, 3, 4, 1], [1, 4, 5, 2]]
         K.mesh(np.array(q), faces, np.eye(3), np.zeros(3), "pale_bark", tint, uv_origin=np.zeros(3))
-        mid = (p0 + p1 + p2) / 3
-        L = float(np.linalg.norm(p1[:2] - p2[:2])) + 0.3
-        K.colliders.append({"c": [round(float(mid[0]), 3), round(float(mid[1]), 3), round(float(g + top * 0.35), 3)],
-                            "s": [round(L, 3), 0.22, round(top * 0.7, 3)], "yaw": round(math.degrees(a), 2), "surface": "wood"})
+        if collide:
+            mid = (p0 + p1 + p2) / 3
+            L = float(np.linalg.norm(p1[:2] - p2[:2])) + 0.3
+            K.colliders.append({"c": [round(float(mid[0]), 3), round(float(mid[1]), 3), round(float(g + top * 0.35), 3)],
+                                "s": [round(L, 3), 0.22, round(top * 0.7, 3)], "yaw": round(math.degrees(a), 2), "surface": "wood"})
 
 
-def big_tree(x, y, h=None, r=None):
+def big_tree(x, y, h=None, r=None, collide=True):
     """An emergent hardwood: pale smooth trunk, buttress roots, a high spreading crown, vines."""
     g = C["gz"](x, y)
     h = h or rn(20, 28)
@@ -107,8 +108,9 @@ def big_tree(x, y, h=None, r=None):
         r0 = r * (1 - 0.45 * i / 4)
         r1 = r * (1 - 0.45 * (i + 1) / 4)
         K.cyl(pts[i], pts[i + 1], r0, mat, tint, sides=12, caps=False, r1=r1)
-    C["cyl_col"](pts[0], pts[2], r * 0.92, "wood")
-    buttress(x, y, g, r, int(RNG.integers(3, 6)), tint)
+    if collide:
+        C["cyl_col"](pts[0], pts[2], r * 0.92, "wood")
+    buttress(x, y, g, r, int(RNG.integers(3, 6)), tint, collide=collide)
     top = pts[-1]
     nb = int(RNG.integers(6, 9))
     for i in range(nb):
@@ -130,7 +132,7 @@ def big_tree(x, y, h=None, r=None):
         fern(top[0], top[1], top[2] - 3.0, scale=1.3)
 
 
-def mid_tree(x, y, h=None):
+def mid_tree(x, y, h=None, collide=True):
     g = C["gz"](x, y)
     h = h or rn(7, 13)
     r = rn(0.16, 0.3)
@@ -140,7 +142,8 @@ def mid_tree(x, y, h=None):
     pts = [np.array([x, y, g - 0.2]) + lean * t * t + np.array([0, 0, h * t]) for t in np.linspace(0, 1, 3)]
     for i in range(2):
         K.cyl(pts[i], pts[i + 1], r * (1 - 0.3 * i), mat, tint, sides=8, caps=False, r1=r * (1 - 0.3 * (i + 1)))
-    C["cyl_col"](pts[0], pts[1], r, "wood")
+    if collide:
+        C["cyl_col"](pts[0], pts[1], r, "wood")
     for i in range(int(RNG.integers(3, 5))):
         a = rn(0, 2 * math.pi)
         c = pts[-1] + np.array([math.cos(a) * rn(0.8, 2.4), math.sin(a) * rn(0.8, 2.4), rn(-3.0, 0.5)])
@@ -320,10 +323,10 @@ def build(ctx):
 
     wall_big = scatter((-62, -46, 62, 62), 7.0, border, tries=2500)
     for x, y in wall_big:
-        big_tree(x, y, h=rn(20, 30))
+        big_tree(x, y, h=rn(20, 30), collide=False)
     wall_mid = scatter((-62, -46, 62, 62), 3.2, border, tries=3000, existing=wall_big)
     for x, y in wall_mid:
-        mid_tree(x, y, h=rn(6, 12))
+        mid_tree(x, y, h=rn(6, 12), collide=False)
     print("  wall: big", len(wall_big), "mid", len(wall_mid), flush=True)
     # ---- palms: round the camp edge, along the paddy dikes, by the field hut
     def palm_ok(x, y):

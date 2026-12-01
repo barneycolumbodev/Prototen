@@ -123,6 +123,19 @@ static func release(look: TriadLook) -> void:
 	_mutex.unlock()
 
 
+## Drops unconsumed baked meshes between maps without disturbing running jobs. Main thread.
+static func clear_ready() -> void:
+	_mutex.lock()
+	var keys: Array[String] = _jobs.keys()
+	_mutex.unlock()
+	for k: String in keys:
+		_reap(k)
+	_mutex.lock()
+	_ready.clear()
+	_ready_order.clear()
+	_mutex.unlock()
+
+
 ## Waits for every build in flight (tests, and before quitting).
 static func finish_all() -> void:
 	_mutex.lock()

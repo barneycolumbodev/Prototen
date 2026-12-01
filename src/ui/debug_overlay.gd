@@ -36,7 +36,17 @@ func _ready() -> void:
 	add_child(_panel)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	Settings.changed.connect(_sync_visibility)
+	get_tree().scene_changed.connect(_reset_history)
 	_sync_visibility()
+
+
+func _reset_history() -> void:
+	_hist_idx = 0
+	_hist_count = 0
+	_since_refresh = 0.0
+	_frames = 0
+	_frame_sum = 0.0
+	_frame_max = 0.0
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -20,7 +20,7 @@ uniform sampler2D noise_tex : hint_default_white, filter_linear_mipmap, repeat_e
 uniform sampler2D hash_tex : filter_nearest, repeat_enable;
 // 0 = no rain ripples in puddles (feature benchmark / low setting)
 uniform float ripple_amount = 1.0;
-uniform sampler2D lightmap : hint_default_black, filter_linear, repeat_disable;
+uniform sampler2D lightmap : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform float lm_max = 8.0;
 uniform float lm_gain = 1.0;
 uniform float emission_gain = 1.0;

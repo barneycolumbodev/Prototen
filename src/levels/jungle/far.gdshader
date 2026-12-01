@@ -14,20 +14,19 @@ uniform float sun_energy = 1.0;
 uniform float sky_energy = 0.38;
 
 varying flat float v_layer;
-varying vec3 v_wnrm;
+varying vec3 v_lit;
 
 void vertex() {
 	v_layer = floor(COLOR.a * 255.0 + 0.5);
-	v_wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	vec3 n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	float ndl = max(dot(n, sun_dir), 0.0);
+	vec3 sky = mix(ground_color, sky_color, n.y * 0.5 + 0.5) * sky_energy;
+	v_lit = COLOR.rgb * (sun_color * ndl * sun_energy + sky);
 }
 
 void fragment() {
 	vec3 tex = texture(albedo_arr, vec3(UV, v_layer)).rgb;
 	float lum = dot(tex, vec3(0.33));
-	vec3 alb = COLOR.rgb * mix(0.75, 1.25, lum / max(lum + 0.2, 0.01));
-	vec3 n = normalize(v_wnrm);
-	float ndl = max(dot(n, sun_dir), 0.0);
-	vec3 sky = mix(ground_color, sky_color, n.y * 0.5 + 0.5) * sky_energy;
 	// unshaded: ALBEDO is the final colour
-	ALBEDO = alb * (sun_color * ndl * sun_energy + sky);
+	ALBEDO = v_lit * mix(0.75, 1.25, lum / (lum + 0.2));
 }

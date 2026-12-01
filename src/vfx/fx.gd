@@ -112,6 +112,57 @@ func _ready() -> void:
 	_flame = _emitters[0].duplicate() as CPUParticles3D
 	add_child(_flame)
 	EventBus.ballistic_hit.connect(_on_hit)
+	get_tree().scene_changed.connect(clear)
+
+
+func clear() -> void:
+	var gone: Transform3D = Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO)
+	for i: int in MAX_STATIC_HOLES:
+		_static_mm.set_instance_transform(i, gone)
+		_static_pos[i] = Vector3(0, -1000, 0)
+	_static_mm.visible_instance_count = 0
+	_static_next = 0
+	for q: MeshInstance3D in _holes:
+		if is_instance_valid(q):
+			q.visible = false
+			if q.get_parent() != self:
+				if q.get_parent():
+					q.get_parent().remove_child(q)
+				add_child(q)
+	for s: Shell in _shells:
+		s.node.visible = false
+		s.resting = true
+		s.age = SHELL_LIFETIME + 1.0
+	for b: RigidBody3D in _debris:
+		if is_instance_valid(b):
+			b.visible = false
+			b.freeze = true
+			b.collision_layer = 0
+			b.collision_mask = 0
+			b.global_position = Vector3(0, -500, 0)
+	_debris_age.clear()
+	for i: int in MAX_FIRES:
+		_fire_left[i] = 0.0
+		var f: CPUParticles3D = _fires[i]
+		if is_instance_valid(f):
+			f.emitting = false
+			if f.get_parent() != self:
+				if f.get_parent():
+					f.get_parent().remove_child(f)
+				add_child(f)
+	for e: CPUParticles3D in _emitters:
+		e.emitting = false
+	if _flame:
+		_flame.emitting = false
+	_flash_time = 0.0
+	_flash.visible = false
+	_light_time = 0.0
+	_light.visible = false
+	if _explosions != null:
+		_explosions.clear()
+	for beam: GaussBeam in _beams:
+		beam.visible = false
+		beam.age = beam.life
 
 
 # ------------------------------------------------------------------ blasts
@@ -488,6 +539,8 @@ func debris(at: Vector3, push: Vector3, color: Color, size: float, count: int, s
 		body.freeze = false
 		body.sleeping = false
 		body.visible = true
+		body.collision_layer = Ballistics.LAYER_DEBRIS
+		body.collision_mask = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS | Ballistics.LAYER_DEBRIS
 		body.process_mode = Node.PROCESS_MODE_INHERIT
 		body.set_meta(&"surface", surface)
 		_debris_age[body] = 0.0

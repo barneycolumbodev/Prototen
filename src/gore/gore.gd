@@ -121,6 +121,12 @@ func _ready() -> void:
 	add_child(drops)
 	bursts_fx = ImpactBursts.new()
 	add_child(bursts_fx)
+	get_tree().scene_changed.connect(_on_scene_changed)
+
+
+func _on_scene_changed() -> void:
+	clear()
+	EnemyBody.clear_caches()
 
 
 ## Weapon-specific gore (WeaponData.gore_style), e.g. the GX-4's corkscrew
@@ -459,6 +465,7 @@ func throw_gib(mesh: Mesh, xform: Transform3D, velocity: Vector3, spin: Vector3,
 	g.freeze = false
 	g.visible = true
 	g.collision_layer = Ballistics.LAYER_DEBRIS
+	g.collision_mask = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS | Ballistics.LAYER_DEBRIS
 	g.global_transform = xform
 	g.linear_velocity = velocity
 	g.angular_velocity = spin
@@ -683,11 +690,16 @@ func clear() -> void:
 	_pool_mm.visible_instance_count = 0
 	drops.clear()
 	bursts_fx.clear()
+	if gauss != null:
+		gauss.clear()
 	for g: RigidBody3D in _gibs:
 		if is_instance_valid(g):
 			g.visible = false
 			g.freeze = true
 			g.collision_layer = 0  # hidden gibs mustn't stop rounds (throw_gib turns it back on)
+			g.collision_mask = 0
+			g.global_position = Vector3(0, -500, 0)
+	_gib_age.clear()
 
 
 func _process(delta: float) -> void:

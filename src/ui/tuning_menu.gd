@@ -218,6 +218,18 @@ func _ready() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.visible = false
 	add_child(_root)
+	get_tree().scene_changed.connect(_on_scene_changed)
+
+
+func _on_scene_changed() -> void:
+	if _root.visible:
+		_root.visible = false
+		DebugOverlay.visible = true
+	_weapon = null
+	_assist = null
+	_move = null
+	_dropkick = null
+	_clinch = null
 
 
 func is_open() -> bool:

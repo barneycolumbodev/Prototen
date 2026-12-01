@@ -315,6 +315,7 @@ func _build_lighting() -> void:
 	sun.rotation_degrees = Vector3(-52, -35, 0)
 	sun.light_energy = 1.3
 	sun.shadow_enabled = true  # the only shadow-casting light (CLAUDE.md §8)
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 40.0
 	add_child(sun)
 	# Two warm fill lights under the mezzanine; no shadows. Total dynamic lights: 3.

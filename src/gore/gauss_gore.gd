@@ -139,6 +139,14 @@ func live_shocks() -> int:
 	return n
 
 
+func clear() -> void:
+	for s: Shock in _shocks:
+		s.left = 0.0
+		s.body = null
+		s.mesh.clear_surfaces()
+		s.node.visible = false
+
+
 func _process(delta: float) -> void:
 	for s: Shock in _shocks:
 		if s.left <= 0.0:

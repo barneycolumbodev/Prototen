@@ -32,6 +32,6 @@ rain_wetness = 0.0
 puddles = 0.0
 sun_color = Color(1, 0.93, 0.8, 1)
 sun_energy = 2.6
-sun_shadows = true
+sun_shadows = false
 sun_shadow_distance = 30.0
 fog_sun_scatter = 0.25

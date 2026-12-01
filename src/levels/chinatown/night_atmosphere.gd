@@ -376,7 +376,9 @@ func _build_probes() -> void:
 			var sy: float = sz[1]
 			var sz_: float = sz[2]
 			listed.append([ChinatownMap.fpos(m), Vector3(sx, sz_, sy)])
-	var probes: Array = listed if not listed.is_empty() else [
+	# Day maps use the sky radiance directly unless they list their own probes;
+	# falling back to Chinatown's 8 probes would render 48 wasted cubemap faces.
+	var probes: Array = listed if (not listed.is_empty() or config.daylight) else [
 		[Vector3(-22, 4, -7), Vector3(50, 10, 12)], [Vector3(24, 4, -7), Vector3(46, 10, 12)],
 		[Vector3(0, 3.5, 6), Vector3(32, 8, 15)], [Vector3(0, 3, 19), Vector3(94, 8, 10)],
 		[Vector3(-33, 4, 6), Vector3(26, 9, 16)], [Vector3(34, 4, 6), Vector3(24, 9, 16)],
@@ -399,6 +401,8 @@ func _build_probes() -> void:
 # ------------------------------------------------------------------ rain (stops under roofs)
 
 func _build_roof_map() -> void:
+	if not is_inside_tree() or not is_instance_valid(map) or not map.is_inside_tree():
+		return
 	var img: Image = Image.create(roof_size.x, roof_size.y, false, Image.FORMAT_RF)
 	var space: PhysicsDirectSpaceState3D = map.get_world_3d().direct_space_state
 	for j: int in roof_size.y:

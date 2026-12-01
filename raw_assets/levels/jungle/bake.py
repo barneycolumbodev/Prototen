@@ -487,7 +487,10 @@ def main():
     sys.path.insert(0, os.path.join(HERE, "..", "chinatown"))
     import split_cells
     split_cells.split(os.path.join(OUT_DIR, "jungle.gltf"), cells=CELLS)
-    log("split into cells")
+    sys.path.insert(0, HERE)
+    import optimize_cells
+    optimize_cells.optimize(os.path.join(OUT_DIR, "jungle.gltf"))
+    log("split and optimized cells")
 
 
 if __name__ == "__main__":

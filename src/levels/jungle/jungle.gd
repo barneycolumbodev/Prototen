@@ -33,11 +33,16 @@ const CAMERA_FAR: float = 1700.0
 
 var look: JungleLookConfig
 var terrain_material: ShaderMaterial
+var _terrain_far_material: ShaderMaterial
 var foliage_material: ShaderMaterial
 var grass_material: ShaderMaterial
 var water_material: ShaderMaterial
 var far_material: ShaderMaterial
 var shadow_proxies: Array[MeshInstance3D] = []
+var _sun_dir: Vector3 = Vector3(0.6, 0.74, 0.22)
+var _sun_shade_cur: float = 1.0
+var _sun_shade_target: float = 1.0
+var _sun_shade_timer: float = 1.0
 
 
 func layout_path() -> String:
@@ -65,7 +70,12 @@ func world_texture_prefix() -> String:
 
 
 func world_shader() -> Shader:
-	return preload("res://src/levels/chinatown/world_dry.gdshader")
+	return preload("res://src/levels/jungle/world_jungle.gdshader")
+
+
+## Unshaded baked daylight world doesn't sample normal maps (saves ~25 MB VRAM).
+func uses_world_normals() -> bool:
+	return false
 
 
 ## No rain or puddles in the world shader (the atmosphere is still outdoor).
@@ -103,7 +113,6 @@ func _build_map_meshes() -> void:
 	look = load(JUNGLE_LOOK) as JungleLookConfig
 	var tex: String = world_texture_prefix()
 	var albedo_arr: Resource = load(tex + "albedo.webp")
-	var normal_arr: Resource = load(tex + "normal.webp")
 	var mats: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/env/jungle/materials.json"))
 	var layers: Dictionary = mats["layers"]
 	var sun_dir: Vector3 = Vector3(0.6, 0.74, 0.22)
@@ -112,11 +121,12 @@ func _build_map_meshes() -> void:
 		var s: Dictionary = lay["sun"]
 		var sd: Array = s["dir"]
 		sun_dir = b2g(sd).normalized()
+	_sun_dir = sun_dir
 	terrain_material = ShaderMaterial.new()
 	terrain_material.shader = preload("res://src/levels/jungle/terrain.gdshader")
-	terrain_material.render_priority = WORLD_PRIORITY
+	# Draw right after nearest world bucket (buildings/trunks) so they Early-Z reject ground.
+	terrain_material.render_priority = WORLD_PRIORITY + 1
 	terrain_material.set_shader_parameter(&"albedo_arr", albedo_arr)
-	terrain_material.set_shader_parameter(&"normal_arr", normal_arr)
 	if ResourceLoader.exists(TERRAIN_LIGHTMAP):
 		terrain_material.set_shader_parameter(&"lightmap", load(TERRAIN_LIGHTMAP))
 	var li: Vector4 = Vector4.ZERO
@@ -132,6 +142,8 @@ func _build_map_meshes() -> void:
 	terrain_material.set_shader_parameter(&"tiles", ti)
 	terrain_material.set_shader_parameter(&"lm_gain", look.terrain_gain)
 	terrain_material.set_shader_parameter(&"shadow_lift", look.terrain_shadow_lift)
+	_terrain_far_material = terrain_material.duplicate() as ShaderMaterial
+	_terrain_far_material.render_priority = WORLD_PRIORITY + WORLD_BUCKETS - 1
 	foliage_material = _foliage(albedo_arr, sun_dir, look.foliage_fade_start, look.foliage_fade_end)
 	grass_material = _foliage(albedo_arr, sun_dir, look.grass_fade_start, look.grass_fade_end)
 	water_material = ShaderMaterial.new()
@@ -142,10 +154,13 @@ func _build_map_meshes() -> void:
 	water_material.set_shader_parameter(&"shade", look.water_shade)
 	water_material.set_shader_parameter(&"sky_horizon", look.water_sky_horizon)
 	water_material.set_shader_parameter(&"sky_zenith", look.water_sky_zenith)
+	water_material.set_shader_parameter(&"sun_dir", sun_dir)
+	water_material.set_shader_parameter(&"sun_color", look.sun_color)
 	water_material.set_shader_parameter(&"reflect_amount", look.water_reflect)
 	far_material = ShaderMaterial.new()
 	far_material.shader = preload("res://src/levels/jungle/far.gdshader")
-	far_material.render_priority = WORLD_PRIORITY + WORLD_BUCKETS + 1
+	# Draw last so opaque world, terrain, water and alpha-cut foliage reject hidden distant hills.
+	far_material.render_priority = WORLD_PRIORITY + WORLD_BUCKETS + 2
 	far_material.set_shader_parameter(&"albedo_arr", albedo_arr)
 	far_material.set_shader_parameter(&"sun_dir", sun_dir)
 	far_material.set_shader_parameter(&"sun_color", look.sun_color)
@@ -159,18 +174,28 @@ func _build_map_meshes() -> void:
 	for n: Node in map_root.find_children("*", "MeshInstance3D", true, false):
 		var mi: MeshInstance3D = n as MeshInstance3D
 		var nm: String = String(mi.name)
-		if nm.ends_with("water"):
-			mi.layers = SUNLIT_LAYER
+		if nm.ends_with("grass"):
+			mi.visibility_range_end = look.grass_fade_end + 4.0
+			mi.visibility_range_end_margin = 2.0
+			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+		elif nm.ends_with("terrain"):
+			var c: Vector3 = mi.global_transform * mi.get_aabb().get_center()
+			if c.x * c.x + c.z * c.z > 75.0 * 75.0:
+				mi.material_override = _terrain_far_material
 		elif nm.ends_with("far"):
 			mi.extra_cull_margin = 0.0
-	_build_shadow_proxies()
+			mi.lod_bias = 0.45
+	var cfg: NightAtmosphereConfig = load(atmos_config_path()) as NightAtmosphereConfig
+	if cfg and cfg.sun_shadows and not ("--no-sun-shadows" in OS.get_cmdline_user_args()):
+		_build_shadow_proxies()
 
 
 func _foliage(albedo_arr: Resource, sun_dir: Vector3, fade0: float, fade1: float) -> ShaderMaterial:
 	var m: ShaderMaterial = ShaderMaterial.new()
 	m.shader = preload("res://src/levels/jungle/foliage.gdshader")
-	# After the opaque world (alpha-tested pixels can't be rejected early anyway).
-	m.render_priority = WORLD_PRIORITY + WORLD_BUCKETS - 1
+	# Draw after every opaque world bucket, terrain and water so Mali Early-Z
+	# rejects occluded alpha-tested cards before shading them.
+	m.render_priority = WORLD_PRIORITY + WORLD_BUCKETS + 1
 	m.set_shader_parameter(&"albedo_arr", albedo_arr)
 	m.set_shader_parameter(&"sun_dir", sun_dir)
 	m.set_shader_parameter(&"sun_color", look.sun_color)
@@ -198,11 +223,9 @@ func mesh_material(mi: MeshInstance3D) -> Material:
 	return null
 
 
-## Sun shadows on the operative's gun and on the men: the map's meshes are
-## lit by their bake and left out of the sun, so the shade under the canopy
-## and the roofs reaches characters through these shadow-only copies of the
-## foliage and the opaque world near the play area (the same meshes, drawn
-## only into the sun's shadow map, which reaches 30 m).
+## Sun shadows on the operative's gun and on the men (only built when sun_shadows
+## is enabled on the atmosphere config; default daylight config uses a single
+## sun-direction ray for verandah/roof shading to avoid a 125k-tri shadow pass).
 func _build_shadow_proxies() -> void:
 	var root: Node3D = Node3D.new()
 	root.name = "ShadowProxies"
@@ -225,11 +248,115 @@ func _build_shadow_proxies() -> void:
 		shadow_proxies.append(p)
 
 
+# ------------------------------------------------------------------ occlusion
+
+## Red Teak's longhouse walls are 2.35 m tall (just under Chinatown's 2.6 m
+## threshold) and the surrounding hills rise steeply behind the woods. Build
+## conservative box occluders for building walls/roofs and buried hillside
+## cores (inset >= 1.5 m below the terrain surface) so interior and hillside
+## views skip hidden cells behind them.
+func _build_occluders() -> int:
+	var root: Node3D = Node3D.new()
+	root.name = "Occluders"
+	add_child(root)
+	var n: int = 0
+	for c: Dictionary in layout["colliders"]:
+		if fbool(c, "clip") or fstr(c, "shape") == "cyl":
+			continue
+		var surf: String = fstr(c, "surface")
+		var s: Vector3 = collider_size(c)
+		var upright: bool = absf(fnum(c, "rx")) <= 1.0 and absf(fnum(c, "ry")) <= 1.0
+		var is_wall: bool = upright and surf not in ["glass", "thin_metal", "cardboard"] \
+				and s.y >= 1.5 and maxf(s.x, s.z) >= 1.8
+		var is_roof: bool = surf == "thin_metal" and s.x >= 10.0 and s.z >= 3.0
+		if not (is_wall or is_roof):
+			continue
+		var inset: float = 0.15 if is_roof else 0.08
+		var sz: Vector3 = (s - Vector3(inset, inset, inset)).max(Vector3(0.02, 0.02, 0.02))
+		var box: BoxOccluder3D = BoxOccluder3D.new()
+		box.size = sz
+		var oi: OccluderInstance3D = OccluderInstance3D.new()
+		oi.occluder = box
+		oi.transform = collider_transform(c)
+		root.add_child(oi)
+		n += 1
+	if layout.has("heightmap"):
+		var hm: Dictionary = layout["heightmap"]
+		var w: int = int(fnum(hm, "w"))
+		var d: int = int(fnum(hm, "d"))
+		var step: float = fnum(hm, "step", 1.0)
+		var origin: Array = hm["origin"]
+		var ox: float = origin[0]
+		var oz: float = origin[1]
+		var data: Array = hm["data"]
+		var patch: int = 16
+		for iz0: int in range(0, d - patch, patch):
+			for ix0: int in range(0, w - patch, patch):
+				var min_h: float = INF
+				for dz: int in patch + 1:
+					var row: int = (iz0 + dz) * w
+					for dx: int in patch + 1:
+						var h: float = data[row + ix0 + dx]
+						if h < min_h:
+							min_h = h
+				var top_y: float = min_h - 1.5
+				if top_y < 2.5:
+					continue
+				var bot_y: float = -6.0
+				var box: BoxOccluder3D = BoxOccluder3D.new()
+				box.size = Vector3(float(patch) * step - 0.5, top_y - bot_y, float(patch) * step - 0.5)
+				var oi: OccluderInstance3D = OccluderInstance3D.new()
+				oi.occluder = box
+				oi.position = Vector3(ox + (float(ix0) + float(patch) * 0.5) * step,
+						(top_y + bot_y) * 0.5,
+						oz + (float(iz0) + float(patch) * 0.5) * step)
+				root.add_child(oi)
+				n += 1
+	return n
+
+
 # ------------------------------------------------------------------ colliders
 
-## The ground is a heightmap (layout "heightmap": a 1 m grid, rows by Godot z).
+## Prunes unreachable outer border-wall colliders beyond PLAY (+4 m pad) and
+## builds the terrain heightmap collider (layout "heightmap": a 1 m grid).
 func _build_colliders() -> void:
-	super._build_colliders()
+	var has_play: bool = layout.has("play")
+	var px0: float = -50.0
+	var py0: float = -44.0
+	var px1: float = 52.0
+	var py1: float = 48.0
+	if has_play:
+		var pl: Array = layout["play"]
+		var x0: float = pl[0]
+		var y0: float = pl[1]
+		var x1: float = pl[2]
+		var y1: float = pl[3]
+		px0 = x0 - 4.0
+		py0 = y0 - 4.0
+		px1 = x1 + 4.0
+		py1 = y1 + 4.0
+	for c: Dictionary in layout["colliders"]:
+		var clip: bool = fbool(c, "clip")
+		if not clip and has_play:
+			var cc: Array = c["c"]
+			var cx: float = cc[0]
+			var cy: float = cc[1]
+			if cx < px0 or cx > px1 or cy < py0 or cy > py1:
+				continue
+		var body: StaticBody3D = _body(fstr(c, "surface"), clip)
+		var cs: CollisionShape3D = CollisionShape3D.new()
+		if fstr(c, "shape") == "cyl":
+			var cyl: CylinderShape3D = CylinderShape3D.new()
+			var sz: Vector3 = collider_size(c)
+			cyl.radius = sz.x * 0.5
+			cyl.height = sz.y
+			cs.shape = cyl
+		else:
+			var box: BoxShape3D = BoxShape3D.new()
+			box.size = collider_size(c)
+			cs.shape = box
+		cs.transform = collider_transform(c)
+		body.add_child(cs)
 	if not layout.has("heightmap"):
 		return
 	var hm: Dictionary = layout["heightmap"]
@@ -259,6 +386,36 @@ func _build_colliders() -> void:
 
 
 # ------------------------------------------------------------------ game
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	_update_player_sun_shade(delta)
+
+
+## Replaces the costly real-time sun shadow map with a single sun-direction ray
+## from the camera: darkens the operative's gun under the verandah, cabin roof
+## or cook tarp at zero GPU cost.
+func _update_player_sun_shade(delta: float) -> void:
+	if player == null or atmos == null or atmos.sun == null or atmos.sun.shadow_enabled:
+		return
+	_sun_shade_timer += delta
+	if _sun_shade_timer >= 0.1:
+		var first: bool = _sun_shade_timer >= 0.99
+		_sun_shade_timer = 0.0
+		var origin: Vector3 = player.camera().global_position
+		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+				origin, origin + _sun_dir * 25.0, Ballistics.LAYER_WORLD)
+		q.collide_with_areas = false
+		var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(q)
+		_sun_shade_target = 0.28 if not hit.is_empty() else 1.0
+		if first:
+			_sun_shade_cur = _sun_shade_target
+			atmos.sun.light_energy = atmos.config.sun_energy * _sun_shade_cur
+			return
+	if not is_equal_approx(_sun_shade_cur, _sun_shade_target):
+		_sun_shade_cur = lerpf(_sun_shade_cur, _sun_shade_target, minf(delta * 8.0, 1.0))
+		atmos.sun.light_energy = atmos.config.sun_energy * _sun_shade_cur
+
 
 func _start_game(survival_mode: bool = false) -> void:
 	super._start_game(survival_mode)

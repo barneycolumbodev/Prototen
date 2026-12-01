@@ -136,6 +136,12 @@ func is_outdoor() -> bool:
 	return true
 
 
+## Whether the static world shader samples the normal-map texture array.
+## Unshaded baked maps (Red Teak) skip loading it to save ~25 MB VRAM.
+func uses_world_normals() -> bool:
+	return true
+
+
 ## Updates a uniform across every distance-bucketed world material.
 func set_world_param(key: StringName, val: Variant) -> void:
 	for m: ShaderMaterial in _world_buckets:
@@ -310,6 +316,8 @@ func start_survival(doctrine: Doctrine, gun: WeaponData, active: ActivePartData,
 	# Physics needs a frame to register the colliders before cover sampling.
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	if not is_inside_tree() or not is_instance_valid(survival):
+		return
 	survival.begin(doctrine, gun, active, seed_value)
 	_on_spawner(survival.director)
 
@@ -444,6 +452,8 @@ func _start_spawns() -> void:
 	# Physics needs a frame to register the colliders before cover sampling.
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	if not is_inside_tree() or not is_instance_valid(wave_mode):
+		return
 	wave_mode.start()
 
 
@@ -471,7 +481,8 @@ func room_size() -> float:
 func _build_map_meshes() -> void:
 	var tex: String = world_texture_prefix()
 	var albedo_arr: Resource = load(tex + "albedo.webp")
-	var normal_arr: Resource = load(tex + "normal.webp")
+	var use_normals: bool = uses_world_normals()
+	var normal_arr: Resource = load(tex + "normal.webp") if use_normals else null
 	var orm_arr: Resource = load(tex + "orm.webp")
 	var lightmap_tex: Resource = load(lightmap_path()) if ResourceLoader.exists(lightmap_path()) else null
 	var outdoor: bool = is_outdoor()
@@ -488,7 +499,8 @@ func _build_map_meshes() -> void:
 		# occluded far geometry before shading it.
 		m.render_priority = WORLD_PRIORITY + b
 		m.set_shader_parameter(&"albedo_arr", albedo_arr)
-		m.set_shader_parameter(&"normal_arr", normal_arr)
+		if use_normals:
+			m.set_shader_parameter(&"normal_arr", normal_arr)
 		m.set_shader_parameter(&"orm_arr", orm_arr)
 		if lightmap_tex != null:
 			m.set_shader_parameter(&"lightmap", lightmap_tex)
@@ -733,8 +745,8 @@ func _build_navigation() -> void:
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nm.geometry_collision_mask = Ballistics.LAYER_WORLD | LAYER_CLIP
 	nm.agent_radius = 0.5
-	nm.agent_height = 1.75
-	nm.agent_max_climb = 0.25
+	nm.agent_height = 1.8
+	nm.agent_max_climb = 0.2
 	nm.agent_max_slope = 40.0
 	nm.cell_size = 0.25
 	nm.cell_height = 0.1
@@ -746,10 +758,14 @@ func _build_navigation() -> void:
 	var source: NavigationMeshSourceGeometryData3D = NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(nm, source, self)
 	NavigationServer3D.bake_from_source_geometry_data_async(nm, source, func() -> void:
+		if not is_instance_valid(self) or not is_inside_tree() or not is_instance_valid(nav_region):
+			return
 		nav_region.navigation_mesh = nm
 		nav_region.enabled = true
 		# The map needs a sync before paths can be asked for.
-		get_tree().create_timer(0.3).timeout.connect(connect_spawns))
+		get_tree().create_timer(0.3).timeout.connect(func() -> void:
+			if is_instance_valid(self) and is_inside_tree():
+				connect_spawns()))
 
 
 ## Moves every spawn point that has no path to the player start onto the

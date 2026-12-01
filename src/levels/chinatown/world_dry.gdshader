@@ -7,7 +7,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_s
 uniform sampler2DArray albedo_arr : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray normal_arr : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2DArray orm_arr : hint_default_white, filter_linear_mipmap, repeat_enable;
-uniform sampler2D lightmap : hint_default_black, filter_linear, repeat_disable;
+uniform sampler2D lightmap : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform float lm_max = 8.0;
 uniform float lm_gain = 1.0;
 uniform float emission_gain = 1.0;

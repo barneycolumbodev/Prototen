@@ -13,6 +13,9 @@ extends Node
 
 const WINDOW: float = 0.75
 const MIN_SCALE: float = 0.6
+## Ignore the first seconds after a scene load so shader-compile and upload
+## hitches don't trip a fast map down to 0.85 and trigger an upscale pass.
+const SETTLE_TIME: float = 1.5
 ## Discrete resolution tiers: avoids the 0.90-0.99 band where Mobile Vulkan's
 ## extra upscale pass costs nearly as much as rendering at 1.0, and reduces
 ## framebuffer reallocations on Mali.
@@ -40,12 +43,28 @@ var _gpu_sum: float = 0.0
 var _frame_sum: float = 0.0
 var _n: int = 0
 var _calm_windows: int = 0
+var _settle: float = SETTLE_TIME
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	scale = max_scale
+	get_tree().scene_changed.connect(reset)
+
+
+## Restores the target render scale when changing maps so a slow level can't
+## leave the next map stuck at a lower tier and extra upscale pass.
+func reset() -> void:
+	_t = 0.0
+	_gpu_sum = 0.0
+	_frame_sum = 0.0
+	_n = 0
+	_calm_windows = 0
+	_settle = SETTLE_TIME
+	if not held:
+		scale = max_scale
+		_apply()
 
 
 func configure(on: bool, user_scale: float) -> void:
@@ -57,6 +76,9 @@ func configure(on: bool, user_scale: float) -> void:
 
 func _process(delta: float) -> void:
 	if not enabled or held or get_tree().paused:
+		return
+	if _settle > 0.0:
+		_settle -= minf(delta, 0.1)
 		return
 	_t += delta
 	_frame_sum += delta * 1000.0

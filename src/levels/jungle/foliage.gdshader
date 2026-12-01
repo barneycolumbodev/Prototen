@@ -25,39 +25,43 @@ uniform float fade_end = 500.0;
 uniform float alpha_cut = 0.5;
 
 varying flat float v_layer;
-varying float v_light;
-varying float v_fade;
-varying vec3 v_view;
+varying vec3 v_tint;
+varying float v_thresh;
 
 void vertex() {
 	v_layer = floor(COLOR.a * 255.0 + 0.5);
-	v_light = CUSTOM0.x * light_scale * light_gain;
+	float v_light = CUSTOM0.x * light_scale * light_gain;
 	v_light += shadow_lift / (1.0 + 4.0 * v_light);
 	// Map cells sit at the origin unrotated: model space is world space.
 	vec3 wp = VERTEX;
 	float wgt = UV2.x;
-	float ph = UV2.y;
-	float t = TIME * wind_speed;
-	vec3 sway = vec3(sin(t * 1.3 + ph + wp.x * 0.11) + 0.4 * sin(t * 3.7 + ph * 2.0),
-			0.25 * sin(t * 2.1 + ph * 1.7),
-			cos(t * 1.1 + ph * 1.3 + wp.z * 0.13) + 0.4 * sin(t * 4.3 + ph));
-	wp += sway * wgt * wind_strength;
-	VERTEX = wp;
+	if (wgt > 0.001) {
+		float ph = UV2.y;
+		float t = TIME * wind_speed;
+		float s1 = sin(t * 1.3 + ph + wp.x * 0.11);
+		float s2 = sin(t * 2.7 + ph * 1.7 + wp.z * 0.13);
+		vec3 sway = vec3(s1 + 0.35 * s2, 0.2 * s2, s2 * 0.9 - 0.35 * s1);
+		wp += sway * (wgt * wind_strength);
+		VERTEX = wp;
+	}
 	vec3 cam = (INV_VIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-	float d = distance(cam, wp);
-	v_fade = smoothstep(fade_start, fade_end, d);
-	v_view = normalize(wp - cam);
+	vec3 to_v = wp - cam;
+	float d = length(to_v);
+	vec3 view_dir = to_v / max(d, 0.001);
+	float sunlit = clamp(v_light * (1.0 / 3.0), 0.0, 1.0);
+	vec3 light = v_light * mix(sky_color, sun_color, sunlit);
+	// Looking toward the sun through leaves: they glow yellow-green.
+	float nd = max(dot(view_dir, sun_dir), 0.0);
+	float nd2 = nd * nd;
+	float through = (nd2 * nd2) * translucency * sunlit;
+	v_tint = (COLOR.rgb * 2.0) * (light + vec3(1.0, 0.95, 0.5) * (through * 2.0));
+	v_thresh = mix(alpha_cut, 1.02, smoothstep(fade_start, fade_end, d));
 }
 
 void fragment() {
 	vec4 a = texture(albedo_arr, vec3(UV, v_layer));
-	vec3 alb = a.rgb * COLOR.rgb * 2.0;
-	float sunlit = clamp(v_light / 3.0, 0.0, 1.0);
-	vec3 light = v_light * mix(sky_color, sun_color, sunlit);
-	// Looking toward the sun through leaves: they glow yellow-green.
-	float through = pow(max(dot(v_view, sun_dir), 0.0), 4.0) * translucency * sunlit;
 	// unshaded: ALBEDO is the final colour (EMISSION is ignored)
-	ALBEDO = alb * light + alb * vec3(1.0, 0.95, 0.5) * through * 2.0;
+	ALBEDO = a.rgb * v_tint;
 	ALPHA = a.a;
-	ALPHA_SCISSOR_THRESHOLD = mix(alpha_cut, 1.02, v_fade);
+	ALPHA_SCISSOR_THRESHOLD = v_thresh;
 }

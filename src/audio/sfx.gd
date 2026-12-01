@@ -82,6 +82,20 @@ func _ready() -> void:
 		_voices_tail.append(p)
 	EventBus.ballistic_hit.connect(_on_hit)
 	EventBus.target_hit.connect(_on_target_hit)
+	get_tree().scene_changed.connect(_on_scene_changed)
+
+
+func _on_scene_changed() -> void:
+	for p: AudioStreamPlayer3D in _voices3d:
+		p.stop()
+	if _ring and _ring.playing:
+		_ring.stop()
+	_death_voices.clear()
+	if _concuss > 0.0:
+		_concuss = 0.0
+		_apply_concuss()
+	if _muffle != null:
+		set_muffle(0.0)
 
 
 ## Room size 0..1 for the shot tail (small room = short and bright).

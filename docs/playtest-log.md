@@ -980,3 +980,31 @@ Please try:
 - Measured:
 - Notes from the owner:
 - Follow-ups: blood stains baked into the paddies' dikes and the field hut (now only the gore system's own); a shallow-water splash for shots into the paddies (they hit the mud under them); a lower-cost foliage setting if the woods are heavy on the phone.
+
+## Red Teak & cross-map transition optimization pass — 2026-12-01 (waiting for the owner)
+
+Owner (2026-12-01): Red Teak ran at ~20 fps at the same settings where Chinatown and Golden Dragon hold 55–60 fps, and returning to the Test Range afterwards in the same session ran ~20 fps worse than before.
+
+What was fixed:
+- **Red Teak (Part A):**
+  - **No phantom Chinatown reflection probes:** `NightAtmosphere._build_probes()` fell back to Chinatown's 8 hardcoded probes when a map had no `"probe"` markers, rendering 48 cubemap faces on load and running multi-probe IBL on every lit pixel (`-38 MB VRAM`). Day maps now use the sky radiance directly unless they list their own probes.
+  - **No 125k-tri real-time sun shadow pass:** `jungle_day.tres` now disables `sun_shadows` (eliminating 45 shadow-only proxy meshes and an alpha-tested foliage shadow pass); a lightweight single sun-direction ray from the camera smoothly darkens the operative's gun under the verandah, cabin roof or cook tarp at zero GPU cost.
+  - **Unshaded baked daylight shaders + mipmapped lightmaps:** `world_jungle.gdshader`, `terrain.gdshader` (top-2 height-blended splat with explicit `textureGrad`), and `paddy_water.gdshader` (analytical sun glint) now run `unshaded, shadows_disabled`, eliminating Mobile PBR lighting/IBL overhead and skipping `jungle_normal.webp` (`-25 MB VRAM`). `foliage.gdshader` and `far.gdshader` moved lighting, translucency (`pow` -> `x²·x²`), vertex tint, and fade scissor threshold into `vertex()`, leaving foliage `fragment()` as 1 texture fetch + multiply + scissor. All map lightmaps (`world`, `world_dry`, `world_jungle`, `terrain`) now use `filter_linear_mipmap`.
+  - **Early-Z draw order, occlusion, distance culling & cell merging:** draw priorities now put gun (0) -> men (1) -> near/mid/far opaque world & terrain (2..5) -> water (6) -> alpha-cut foliage & grass (7) -> far vista (8). Added conservative occluders for the longhouse walls/roof, trucks, and buried hillside cores; added `visibility_range_end = 42 m` on grass and `lod_bias = 0.45` on far karst hills; pruned ~358 unreachable border-wall colliders outside `PLAY`; reused physics query objects in `Squad.build_cover()`. `raw_assets/levels/jungle/optimize_cells.py` (hooked into `bake.py`) merged tiny outer cells (206 -> 81 meshes) and deterministically thinned stacked unreachable border-wall (-9,161 cards, remaining scaled 1.18×) and high-canopy (-2,193 cards, 1.10×) foliage while preserving 100% of undergrowth, mid canopy, rice paddies and distant hill blobs.
+  - Disabled accidental `create_shadow_meshes=true` on 8 newer weapon/augment/arm `.gltf.import` files.
+- **Cross-map transitions & Test Range (Part B):**
+  - **Autoload cleanup on `scene_changed`:** `Gore`, `Fx` (including `ExplosionFx` idle uniform skip), `Ballistics`, `Grenades`, `PlasmaBolts`, `TimeControl`, `Sfx` (3D voices + muffle/concussion), `DebugOverlay`, `TuningMenu`, and `RagdollBudget` now clear cleanly on every map switch instead of carrying active blood decals/drops/gibs, bullet holes, debris, shells, particles, slow-mo, and audio filters into the next map.
+  - **`AdaptiveResolution` reset + 1.5 s load grace:** switching maps now restores native `max_scale` (`1.0`) immediately and ignores the first 1.5 s of pipeline/upload frames so a slow map (or a load hitch) cannot leave the Test Range stuck at 60% scale with Mobile Vulkan's extra upscale pass.
+  - **Tripo cache release between maps:** `EnemyBody.clear_caches()` and `TriadMeshBaker.clear_ready()` release unreferenced Tripo skins/merged meshes on `scene_changed` so switching back to Test Range returns to baseline VRAM (~161 MB vs ~200 MB before).
+  - **Test Range shadows & async safety:** `TestRoom` Sun now uses single-cascade `SHADOW_ORTHOGONAL` instead of 4-split PSSM; guarded `ChinatownMap` async navmesh/spawn callbacks and aligned navmesh voxel heights to remove engine warnings.
+
+Cloud evidence (Vulkan Mobile llvmpipe, 0 enemies):
+- **Red Teak (960×540 uncontended):** `active` 104 -> 64 draws, 211k -> 148k tris, GPU 577 -> 243 ms (**2.4×**); `cam_camp` 152 -> 73 draws, 238k -> 150k tris, GPU 504 -> 337 ms (**1.5×**); `cam_jungle` 126 -> 71 draws, 233k -> 134k tris, GPU 1601 -> 333 ms (**4.8×**); `cam_paddies` 172 -> 84 draws, 227k -> 162k tris; `cam_cabin` 155 -> 76 draws, 253k -> 164k tris; VRAM **240 -> 178 MB** (-62 MB). Side-by-side screenshots confirm identical daylight look, canopy lushness, verandah gun shade, water reflections, and zero occlusion pop-in.
+- **Map transition (`TestRoom -> Red Teak (combat) -> TestRoom`, 320×180 Vulkan):** VRAM returns to baseline (`162.0 -> 223.9 -> 160.9 MB`; previously leaked `+46 MB` to `199.9 MB`), with 0 carried-over gore/fx/ballistics state and 0 orphans.
+- **Validation & tests:** `validate_scripts.gd` 289/289 clean; `tools/check.sh` passes on `test_map_transition`, `test_jungle`, `test_chinatown`, `test_hotel`, `test_test_room`, `test_perf_tuning`, `test_texture_sizes`, `test_gore`, `test_blood`, `test_ballistics`, `test_time_dilation`, `test_menus`, `test_mesh_baker`, `test_music`, `test_audio_feedback`, `test_m32`, `test_slagger`, `test_gauss_arm`, `test_range`, `test_squad_hunt`, `test_main_menu`.
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups:
+
