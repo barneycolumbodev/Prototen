@@ -36,7 +36,7 @@ MATS = os.path.join(ROOT, "assets", "env", "jungle", "materials.json")
 ALBEDO = os.path.join(ROOT, "assets", "env", "jungle", "jungle_albedo.webp")
 LM_MAX = 8.0
 SUN_IRRADIANCE = 3.4     # W/m² on a surface facing the sun (Cycles units)
-SKY_IRRADIANCE = 1.05    # on open, level ground from the sky alone
+SKY_IRRADIANCE = 1.45    # on open, level ground from the sky alone
 TERRAIN_LAYERS = ("laterite", "grass", "litter", "mud")
 # Cell size (m) per mesh kind for split_cells: outdoors the map is big, so cells are bigger
 # than Chinatown's 12 m (fewer draw calls); the vista is cut into a few big sectors.

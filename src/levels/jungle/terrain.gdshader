@@ -17,6 +17,8 @@ uniform vec4 tiles = vec4(3.0, 4.0, 2.5, 3.0);
 uniform vec4 rough = vec4(0.9, 0.85, 0.9, 0.55);
 uniform float lm_max = 8.0;
 uniform float lm_gain = 1.0;
+// Raises deep shade (under the canopy) for playability: lm + lift / (1 + 4 lm).
+uniform float shadow_lift = 0.0;
 uniform float blend_sharp = 0.35;
 uniform int debug_view = 0;
 
@@ -43,6 +45,7 @@ void fragment() {
 	nm = texture(normal_arr, vec3(p / ti, li)).rgb;
 	vec3 lm = texture(lightmap, UV2).rgb;
 	lm = lm * lm * lm_max * lm_gain;
+	lm += shadow_lift / (1.0 + 4.0 * lm);
 	ALBEDO = alb;
 	NORMAL_MAP = nm;
 	ROUGHNESS = dot(b, rough);

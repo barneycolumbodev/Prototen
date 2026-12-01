@@ -16,6 +16,7 @@ uniform vec3 sky_color : source_color = vec3(0.62, 0.74, 0.92);
 uniform vec3 sun_dir = vec3(0.6, 0.74, 0.22);
 uniform float light_scale = 4.0;
 uniform float light_gain = 1.0;
+uniform float shadow_lift = 0.0;
 uniform float translucency = 0.6;
 uniform float wind_strength = 0.12;
 uniform float wind_speed = 1.0;
@@ -31,6 +32,7 @@ varying vec3 v_view;
 void vertex() {
 	v_layer = floor(COLOR.a * 255.0 + 0.5);
 	v_light = CUSTOM0.x * light_scale * light_gain;
+	v_light += shadow_lift / (1.0 + 4.0 * v_light);
 	// Map cells sit at the origin unrotated: model space is world space.
 	vec3 wp = VERTEX;
 	float wgt = UV2.x;

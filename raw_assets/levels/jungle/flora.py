@@ -118,7 +118,7 @@ def big_tree(x, y, h=None, r=None):
         L = rn(4.0, 7.5)
         end = start + unit(d) * L
         K.cyl(start, end, r * 0.3, mat, tint, sides=6, caps=False, r1=r * 0.1)
-        crown_cluster(end + np.array([0, 0, 0.6]), rn(4.0, 5.5), int(RNG.integers(16, 22)), rn(3.4, 4.4), base=rn(0.85, 1.05))
+        crown_cluster(end + np.array([0, 0, 0.6]), rn(3.8, 5.2), int(RNG.integers(12, 17)), rn(3.2, 4.0), base=rn(0.85, 1.05))
         if RNG.random() < 0.45:
             vx, vy = end[0] + rn(-1, 1), end[1] + rn(-1, 1)
             vl = rn(5, 10)

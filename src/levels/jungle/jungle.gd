@@ -131,6 +131,7 @@ func _build_map_meshes() -> void:
 	terrain_material.set_shader_parameter(&"layers", li)
 	terrain_material.set_shader_parameter(&"tiles", ti)
 	terrain_material.set_shader_parameter(&"lm_gain", look.terrain_gain)
+	terrain_material.set_shader_parameter(&"shadow_lift", look.terrain_shadow_lift)
 	foliage_material = _foliage(albedo_arr, sun_dir, look.foliage_fade_start, look.foliage_fade_end)
 	grass_material = _foliage(albedo_arr, sun_dir, look.grass_fade_start, look.grass_fade_end)
 	water_material = ShaderMaterial.new()
@@ -139,6 +140,9 @@ func _build_map_meshes() -> void:
 	water_material.set_shader_parameter(&"wave_normal", NightAtmosphere._noise_texture(0.05, true, 23))
 	water_material.set_shader_parameter(&"mud", look.water_mud)
 	water_material.set_shader_parameter(&"shade", look.water_shade)
+	water_material.set_shader_parameter(&"sky_horizon", look.water_sky_horizon)
+	water_material.set_shader_parameter(&"sky_zenith", look.water_sky_zenith)
+	water_material.set_shader_parameter(&"reflect_amount", look.water_reflect)
 	far_material = ShaderMaterial.new()
 	far_material.shader = preload("res://src/levels/jungle/far.gdshader")
 	far_material.render_priority = WORLD_PRIORITY + WORLD_BUCKETS + 1
@@ -150,6 +154,8 @@ func _build_map_meshes() -> void:
 	far_material.set_shader_parameter(&"sky_energy", look.far_sky)
 	super._build_map_meshes()
 	set_world_param(&"lm_gain", look.world_gain)
+	set_world_param(&"ambient_mix", 0.0)
+	set_world_param(&"shadow_lift", look.world_shadow_lift)
 	for n: Node in map_root.find_children("*", "MeshInstance3D", true, false):
 		var mi: MeshInstance3D = n as MeshInstance3D
 		var nm: String = String(mi.name)
@@ -170,6 +176,7 @@ func _foliage(albedo_arr: Resource, sun_dir: Vector3, fade0: float, fade1: float
 	m.set_shader_parameter(&"sun_color", look.sun_color)
 	m.set_shader_parameter(&"sky_color", look.sky_color)
 	m.set_shader_parameter(&"light_gain", look.foliage_gain)
+	m.set_shader_parameter(&"shadow_lift", look.foliage_shadow_lift)
 	m.set_shader_parameter(&"wind_strength", look.wind_strength)
 	m.set_shader_parameter(&"fade_start", fade0)
 	m.set_shader_parameter(&"fade_end", fade1)

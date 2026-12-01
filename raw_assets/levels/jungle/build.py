@@ -186,11 +186,12 @@ def H(x, y):
     hpit = h * (1 - wall) + (PIT_FLOOR + bench * 3.0) * wall
     pond = 1 - smoothstep(3.2, 5.6, np.hypot(x - POND_C[0], y - POND_C[1]))
     hpit = hpit - pond * 0.9
+    h = np.where(rr < 1.2, hpit, h)
+    # the haul ramp: a cut from camp level down to the floor, carved through the rim
     t, off = ramp_info(x, y)
     rz = 0.0 + (PIT_FLOOR - 0.0) * np.clip(t, 0, 1)
-    rmask = (1 - smoothstep(1.7, 2.9, off)) * (t > -0.25) * (t < 1.1)
-    hpit = np.where(rmask > 0, hpit * (1 - rmask) + rz * rmask, hpit)
-    h = np.where(rr < 1.2, hpit, h)
+    rmask = (1 - smoothstep(1.7, 2.9, off)) * smoothstep(-0.3, -0.1, t) * (1 - smoothstep(1.0, 1.15, t))
+    h = h * (1 - rmask) + np.minimum(rz, h) * rmask
     # spoil heaps west of the pit
     for cx, cy, hh, r in ((-45.0, -17.0, 2.6, 5.0), (-43.0, -28.0, 2.0, 4.5), (-37.0, -36.0, 1.6, 4.0)):
         h = h + hh * np.exp(-((x - cx) ** 2 + (y - cy) ** 2) / (r * r))

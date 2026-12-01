@@ -1,0 +1,543 @@
+{
+ "size": 1024,
+ "cols": 6,
+ "rows": 5,
+ "layers": {
+  "concrete": {
+   "tile_m": 4.0,
+   "tint": false,
+   "mean_linear": [
+    0.0877,
+    0.0849,
+    0.0768
+   ],
+   "rough": 0.841,
+   "index": 0
+  },
+  "canvas": {
+   "tile_m": 1.0,
+   "tint": true,
+   "mean_linear": [
+    0.1771,
+    0.1771,
+    0.1769
+   ],
+   "rough": 0.9,
+   "index": 1
+  },
+  "plastic": {
+   "tile_m": 1.0,
+   "tint": true,
+   "mean_linear": [
+    0.2023,
+    0.2023,
+    0.2023
+   ],
+   "rough": 0.413,
+   "index": 2
+  },
+  "paint_metal": {
+   "tile_m": 2.0,
+   "tint": true,
+   "mean_linear": [
+    0.1942,
+    0.1921,
+    0.1912
+   ],
+   "rough": 0.482,
+   "index": 3
+  },
+  "galv": {
+   "tile_m": 1.0,
+   "tint": false,
+   "mean_linear": [
+    0.3415,
+    0.3541,
+    0.3667
+   ],
+   "rough": 0.348,
+   "index": 4
+  },
+  "rust": {
+   "tile_m": 2.0,
+   "tint": false,
+   "mean_linear": [
+    0.0675,
+    0.012,
+    0.002
+   ],
+   "rough": 0.851,
+   "index": 5
+  },
+  "emissive": {
+   "tile_m": 1.0,
+   "tint": true,
+   "mean_linear": [
+    0.2185,
+    0.2185,
+    0.2185
+   ],
+   "rough": 0.2,
+   "index": 6
+  },
+  "lantern": {
+   "tile_m": 1.0,
+   "tint": true,
+   "mean_linear": [
+    0.1981,
+    0.1968,
+    0.1962
+   ],
+   "rough": 0.8,
+   "index": 7
+  },
+  "cardboard": {
+   "tile_m": 1.0,
+   "tint": false,
+   "mean_linear": [
+    0.148,
+    0.0715,
+    0.0232
+   ],
+   "rough": 0.871,
+   "index": 8
+  },
+  "glass": {
+   "tile_m": 2.0,
+   "tint": false,
+   "mean_linear": [
+    0.0012,
+    0.0014,
+    0.0016
+   ],
+   "rough": 0.109,
+   "index": 9
+  },
+  "darkwood": {
+   "tile_m": 1.0,
+   "tint": false,
+   "mean_linear": [
+    0.0271,
+    0.0067,
+    0.0016
+   ],
+   "rough": 0.328,
+   "index": 10
+  },
+  "lacquer": {
+   "tile_m": 1.0,
+   "tint": false,
+   "mean_linear": [
+    0.1424,
+    0.0009,
+    0.0004
+   ],
+   "rough": 0.3,
+   "index": 11
+  },
+  "laterite": {
+   "tile_m": 3.0,
+   "tint": false,
+   "mean_linear": [
+    0.1324,
+    0.0464,
+    0.0242
+   ],
+   "rough": 0.737,
+   "index": 12
+  },
+  "grass": {
+   "tile_m": 4.0,
+   "tint": false,
+   "mean_linear": [
+    0.0489,
+    0.0524,
+    0.0059
+   ],
+   "rough": 0.959,
+   "index": 13
+  },
+  "litter": {
+   "tile_m": 2.5,
+   "tint": false,
+   "mean_linear": [
+    0.0689,
+    0.0425,
+    0.0247
+   ],
+   "rough": 0.712,
+   "index": 14
+  },
+  "mud": {
+   "tile_m": 3.0,
+   "tint": false,
+   "mean_linear": [
+    0.055,
+    0.0179,
+    0.0055
+   ],
+   "rough": 0.828,
+   "index": 15
+  },
+  "wetmud": {
+   "tile_m": 3.0,
+   "tint": false,
+   "mean_linear": [
+    0.0484,
+    0.0365,
+    0.0221
+   ],
+   "rough": 0.951,
+   "index": 16
+  },
+  "redmud": {
+   "tile_m": 3.0,
+   "tint": false,
+   "mean_linear": [
+    0.1618,
+    0.0554,
+    0.0194
+   ],
+   "rough": 0.957,
+   "index": 17
+  },
+  "limestone": {
+   "tile_m": 3.0,
+   "tint": false,
+   "mean_linear": [
+    0.1451,
+    0.1396,
+    0.0957
+   ],
+   "rough": 0.806,
+   "index": 18
+  },
+  "bark": {
+   "tile_m": 2.0,
+   "tint": false,
+   "mean_linear": [
+    0.1014,
+    0.0825,
+    0.0483
+   ],
+   "rough": 0.902,
+   "index": 19
+  },
+  "pale_bark": {
+   "tile_m": 2.5,
+   "tint": true,
+   "mean_linear": [
+    0.2291,
+    0.2291,
+    0.2291
+   ],
+   "rough": 0.699,
+   "index": 20
+  },
+  "tin": {
+   "tile_m": 2.0,
+   "tint": false,
+   "mean_linear": [
+    0.0989,
+    0.0207,
+    0.0067
+   ],
+   "rough": 0.936,
+   "index": 21
+  },
+  "planks": {
+   "tile_m": 2.0,
+   "tint": false,
+   "mean_linear": [
+    0.0799,
+    0.0551,
+    0.0404
+   ],
+   "rough": 0.737,
+   "index": 22
+  },
+  "boards": {
+   "tile_m": 2.5,
+   "tint": false,
+   "mean_linear": [
+    0.313,
+    0.1825,
+    0.0768
+   ],
+   "rough": 0.717,
+   "index": 23
+  },
+  "bamboo": {
+   "tile_m": 1.5,
+   "tint": false,
+   "mean_linear": [
+    0.2462,
+    0.154,
+    0.0891
+   ],
+   "rough": 0.707,
+   "index": 24
+  },
+  "sawdust": {
+   "tile_m": 1.5,
+   "tint": false,
+   "mean_linear": [
+    0.0983,
+    0.0496,
+    0.0141
+   ],
+   "rough": 0.878,
+   "index": 25
+  },
+  "thatch": {
+   "tile_m": 1.0,
+   "tint": false,
+   "mean_linear": [
+    0.0801,
+    0.0568,
+    0.0287
+   ],
+   "rough": 0.9,
+   "index": 26
+  },
+  "foliage_a": {
+   "tile_m": 1.0,
+   "tint": true,
+   "mean_linear": [
+    0.0544,
+    0.1104,
+    0.0114
+   ],
+   "rough": 0.62,
+   "rects": {
+    "broad1": [
+     0.0,
+     0.0,
+     0.5,
+     0.5
+    ],
+    "broad2": [
+     0.5,
+     0.0,
+     1.0,
+     0.5
+    ],
+    "palm": [
+     0.0,
+     0.5,
+     0.5,
+     1.0
+    ],
+    "banana": [
+     0.5,
+     0.5,
+     1.0,
+     1.0
+    ]
+   },
+   "alpha": true,
+   "index": 27
+  },
+  "foliage_b": {
+   "tile_m": 1.0,
+   "tint": true,
+   "mean_linear": [
+    0.0645,
+    0.1172,
+    0.0115
+   ],
+   "rough": 0.62,
+   "rects": {
+    "fern": [
+     0.0,
+     0.0,
+     0.5,
+     0.5
+    ],
+    "bamboo": [
+     0.5,
+     0.0,
+     1.0,
+     0.5
+    ],
+    "grass": [
+     0.0,
+     0.5,
+     0.5,
+     0.75
+    ],
+    "rice": [
+     0.0,
+     0.75,
+     0.5,
+     1.0
+    ],
+    "alocasia": [
+     0.5,
+     0.5,
+     0.75,
+     0.75
+    ],
+    "vine": [
+     0.75,
+     0.5,
+     1.0,
+     1.0
+    ],
+    "blob": [
+     0.5,
+     0.75,
+     0.75,
+     1.0
+    ]
+   },
+   "alpha": true,
+   "index": 28
+  },
+  "camp_atlas": {
+   "tile_m": 1.0,
+   "tint": false,
+   "mean_linear": [
+    0.3116,
+    0.1952,
+    0.1206
+   ],
+   "rough": 0.798,
+   "rects": {
+    "log_end_0": [
+     0.0,
+     0.0,
+     0.25,
+     0.25
+    ],
+    "log_end_1": [
+     0.25,
+     0.0,
+     0.5,
+     0.25
+    ],
+    "log_end_2": [
+     0.5,
+     0.0,
+     0.75,
+     0.25
+    ],
+    "log_end_3": [
+     0.75,
+     0.0,
+     1.0,
+     0.25
+    ],
+    "sign_camp": [
+     0.0,
+     0.25,
+     0.5,
+     0.375
+    ],
+    "sign_danger": [
+     0.5,
+     0.25,
+     0.75,
+     0.375
+    ],
+    "rice_sack": [
+     0.75,
+     0.25,
+     1.0,
+     0.375
+    ],
+    "calendar": [
+     0.0,
+     0.375,
+     0.25,
+     0.625
+    ],
+    "shrine": [
+     0.25,
+     0.375,
+     0.5,
+     0.5
+    ],
+    "mahjong": [
+     0.25,
+     0.5,
+     0.5,
+     0.625
+    ],
+    "bricks": [
+     0.5,
+     0.375,
+     0.75,
+     0.5
+    ],
+    "cash": [
+     0.5,
+     0.5,
+     0.75,
+     0.625
+    ],
+    "mat": [
+     0.75,
+     0.375,
+     1.0,
+     0.625
+    ],
+    "embers": [
+     0.0,
+     0.625,
+     0.25,
+     0.875
+    ],
+    "char": [
+     0.25,
+     0.625,
+     0.5,
+     0.75
+    ],
+    "teak_board": [
+     0.25,
+     0.75,
+     0.5,
+     0.875
+    ],
+    "tarp_print": [
+     0.5,
+     0.625,
+     1.0,
+     0.75
+    ],
+    "plate": [
+     0.5,
+     0.75,
+     0.75,
+     0.875
+    ],
+    "cloth": [
+     0.75,
+     0.75,
+     1.0,
+     0.875
+    ],
+    "crate": [
+     0.0,
+     0.875,
+     0.25,
+     1.0
+    ],
+    "fish": [
+     0.25,
+     0.875,
+     0.5,
+     1.0
+    ],
+    "blank": [
+     0.5,
+     0.875,
+     1.0,
+     1.0
+    ]
+   },
+   "index": 29
+  }
+ }
+}

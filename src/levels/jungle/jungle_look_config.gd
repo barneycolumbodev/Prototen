@@ -12,6 +12,11 @@ extends Resource
 @export var terrain_gain: float = 1.0
 ## Gain on the leaves' baked vertex light.
 @export var foliage_gain: float = 1.35
+## Shadow lift: raises the darkest baked light (inside the longhouse, under
+## the canopy) so the fight stays readable, barely touching sunlit surfaces.
+@export var world_shadow_lift: float = 0.3
+@export var terrain_shadow_lift: float = 0.2
+@export var foliage_shadow_lift: float = 0.2
 
 @export_group("Leaves")
 ## Light colours the leaves move between: sky-lit shade to full sun.
@@ -30,6 +35,10 @@ extends Resource
 ## The mud under the paddy water, and the sky's tint on it.
 @export var water_mud: Color = Color(0.06, 0.055, 0.035)
 @export var water_shade: Color = Color(0.45, 0.55, 0.62)
+## The sky the water mirrors (horizon, overhead) and how strongly (× Fresnel).
+@export var water_sky_horizon: Color = Color(0.62, 0.7, 0.76)
+@export var water_sky_zenith: Color = Color(0.2, 0.36, 0.66)
+@export var water_reflect: float = 0.75
 
 @export_group("Vista")
 ## Sun and sky light on the hills, the valley and the karst towers.

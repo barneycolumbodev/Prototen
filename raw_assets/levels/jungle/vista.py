@@ -166,7 +166,7 @@ def karst(x, y, h, rbase, seed):
             g = float(veg(th * 3.0, t * 6.0))
             ledge = g > 0.1 - 0.5 * t
             if t >= 0.78 or ledge or j == 0:
-                c = np.array([0.2, 0.3, 0.11]) * rng.uniform(0.75, 1.2)
+                c = np.array([0.16, 0.25, 0.09]) * rng.uniform(0.75, 1.2)
             else:
                 c = rock
             tints.append(c)

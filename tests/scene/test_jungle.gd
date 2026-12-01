@@ -37,19 +37,21 @@ func test_the_ground_is_solid() -> void:
 	var space: PhysicsDirectSpaceState3D = map.get_world_3d().direct_space_state
 	for probe: Array in [[[2.0, -2.0], 0.0, 0.3], [[-30.0, -22.0], -3.8, 0.7], [[0.0, 38.0], 4.0, 1.5]]:
 		var xy: Array = probe[0]
+		var want: float = probe[1]
+		var tol: float = probe[2]
 		var p: Vector3 = ChinatownMap.b2g([xy[0], xy[1], 30.0])
 		var res: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3.DOWN * 60.0, Ballistics.LAYER_WORLD))
 		assert_false(res.is_empty(), "ground under %s" % [xy])
 		if not res.is_empty():
 			var hit: Vector3 = res["position"]
-			assert_almost_eq(hit.y, float(probe[1]), float(probe[2]), "ground height at %s" % [xy])
+			assert_almost_eq(hit.y, want, tol, "ground height at %s" % [xy])
 
 
 func test_paths_reach_the_woods_paddies_and_pit() -> void:
 	await wait_seconds(2.0)
 	var m: RID = map.get_world_3d().navigation_map
 	var from: Vector3 = NavigationServer3D.map_get_closest_point(m, ChinatownMap.b2g([2.0, -2.0, 0.0]))
-	for target: Array in [[-10.0, 32.0, 3.0], [-38.0, 6.0, 1.0], [10.0, -24.0, -1.0], [-30.0, -22.0, -3.8]]:
+	for target: Array in [[-10.0, 32.0, 3.0], [-38.0, 6.0, 1.0], [10.0, -24.0, -1.0], [-26.5, -19.4, -3.8]]:
 		var to: Vector3 = ChinatownMap.b2g(target)
 		var path: PackedVector3Array = NavigationServer3D.map_get_path(m, from, to, true)
 		assert_false(path.is_empty(), "a path to %s" % [target])

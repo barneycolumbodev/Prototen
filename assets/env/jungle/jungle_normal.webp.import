@@ -1,0 +1,30 @@
+[remap]
+
+importer="2d_array_texture"
+type="CompressedTexture2DArray"
+uid="uid://citb4scjjc7yh"
+path.s3tc="res://.godot/imported/jungle_normal.webp-44cce1e23981f9318e206e7a2f4dab31.s3tc.ctexarray"
+path.etc2="res://.godot/imported/jungle_normal.webp-44cce1e23981f9318e206e7a2f4dab31.etc2.ctexarray"
+metadata={
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
+}
+
+[deps]
+
+source_file="res://assets/env/jungle/jungle_normal.webp"
+dest_files=["res://.godot/imported/jungle_normal.webp-44cce1e23981f9318e206e7a2f4dab31.s3tc.ctexarray", "res://.godot/imported/jungle_normal.webp-44cce1e23981f9318e206e7a2f4dab31.etc2.ctexarray"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+slices/horizontal=6
+slices/vertical=5
