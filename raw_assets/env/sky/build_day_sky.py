@@ -10,7 +10,7 @@ Godot's panorama mapping (PanoramaSkyMaterial): u = atan2(x, z) / 2π (from
 +Z, Godot axes), v = acos(y) / π (0 at the zenith). The sun direction is read
 from the map's layout.json so the glow sits where the bake's sun was.
 
-Run: python3 raw_assets/env/sky/build_day_sky.py [--w 4096]
+Run: python3 raw_assets/env/sky/build_day_sky.py [--w 2048]
 """
 import json
 import math
@@ -24,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 OUT = os.path.join(ROOT, "assets", "env", "sky", "jungle_day.png")
 LAYOUT = os.path.join(ROOT, "assets", "levels", "jungle", "layout.json")
-W = 4096
+W = 2048  # the texture budget (tests) caps every texture at 2048
 for i, a in enumerate(sys.argv):
     if a == "--w":
         W = int(sys.argv[i + 1])
