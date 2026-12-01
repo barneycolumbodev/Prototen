@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="NightAtmosphereConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/levels/chinatown/night_atmosphere_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+outdoor = true
+daylight = true
+sky_texture = "res://assets/env/sky/jungle_day.png"
+beds = PackedStringArray("jungle_day")
+bed_volumes = PackedFloat32Array(-10)
+exposure = 1.0
+lightmap_gain = 1.0
+emission_gain = 1.0
+ambient_color = Color(0.5, 0.58, 0.7, 1)
+ambient_energy = 0.55
+saturation = 1.08
+contrast = 1.05
+viewmodel_fill_color = Color(0.95, 0.92, 0.85, 1)
+viewmodel_fill_energy = 0.0
+sky_energy = 1.0
+glow_intensity = 0.5
+glow_bloom = 0.02
+glow_threshold = 1.2
+fog_color = Color(0.72, 0.8, 0.86, 1)
+fog_density = 0.0012
+fog_sky_affect = 0.0
+fog_height = -20.0
+fog_height_density = 0.0
+rain_amount = 0
+rain_wetness = 0.0
+puddles = 0.0
+sun_color = Color(1, 0.93, 0.8, 1)
+sun_energy = 2.6
+sun_shadows = true
+sun_shadow_distance = 30.0
+fog_sun_scatter = 0.25

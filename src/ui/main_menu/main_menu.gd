@@ -25,6 +25,7 @@ const DEFAULT_LOADOUT: BodyLoadout = preload("res://data/body/loadout_default.tr
 const MAPS: Array[Array] = [
 	["res://src/levels/chinatown/chinatown.tscn", "Chinatown docks"],
 	["res://src/levels/hotel/hotel.tscn", "Golden Dragon hotel"],
+	["res://src/levels/jungle/jungle.tscn", "Red Teak camp"],
 	["res://src/levels/test_room.tscn", "Test range"],
 ]
 ## Boot camp's end card picked Survival: the menu opens on the kit screen.

@@ -167,7 +167,7 @@ func _on_spawner(_spawner: RollingSpawner) -> void:
 ## map scene that loads starts the run with it ([doctrine, gun, active]).
 static var pending_survival: Array = []
 ## Maps Survival can be played on (the test range has no spawns).
-const SURVIVAL_MAPS: Array[String] = ["res://src/levels/chinatown/chinatown.tscn", "res://src/levels/hotel/hotel.tscn"]
+const SURVIVAL_MAPS: Array[String] = ["res://src/levels/chinatown/chinatown.tscn", "res://src/levels/hotel/hotel.tscn", "res://src/levels/jungle/jungle.tscn"]
 
 
 func _ready() -> void:
@@ -514,7 +514,10 @@ func _build_map_meshes() -> void:
 		mi.layers = MAP_LAYER
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var nm: String = String(mi.name)
-		if nm.ends_with("glass"):
+		var custom: Material = mesh_material(mi)
+		if custom != null:
+			mi.material_override = custom
+		elif nm.ends_with("glass"):
 			mi.material_override = glass_material
 		else:
 			mi.material_override = world_material
@@ -525,6 +528,12 @@ func _build_map_meshes() -> void:
 			mi.visibility_range_end = DETAIL_RANGE
 			mi.visibility_range_end_margin = 4.0
 			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+
+
+## A map's own material for one of its meshes (picked by name), or null for
+## the world material (Red Teak: terrain, foliage, water and the vista).
+func mesh_material(_mi: MeshInstance3D) -> Material:
+	return null
 
 
 func _assign_world_buckets(origin: Vector3) -> void:
@@ -576,7 +585,7 @@ const OCCLUDER_MIN: Vector2 = Vector2(2.6, 2.5)
 
 
 static func is_occluder(c: Dictionary) -> bool:
-	if fbool(c, "clip") or fstr(c, "surface") in ["glass", "thin_metal", "cardboard"]:
+	if fbool(c, "clip") or fstr(c, "surface") in ["glass", "thin_metal", "cardboard"] or fstr(c, "shape") == "cyl":
 		return false
 	if absf(fnum(c, "rx")) > 1.0 or absf(fnum(c, "ry")) > 1.0:
 		return false
@@ -644,9 +653,17 @@ func _build_colliders() -> void:
 		var clip: bool = fbool(c, "clip")
 		var body: StaticBody3D = _body(fstr(c, "surface"), clip)
 		var cs: CollisionShape3D = CollisionShape3D.new()
-		var box: BoxShape3D = BoxShape3D.new()
-		box.size = collider_size(c)
-		cs.shape = box
+		if fstr(c, "shape") == "cyl":
+			# Trunks, logs, posts (Red Teak): s = [diameter, diameter, length], along local Z (Blender).
+			var cyl: CylinderShape3D = CylinderShape3D.new()
+			var sz: Vector3 = collider_size(c)
+			cyl.radius = sz.x * 0.5
+			cyl.height = sz.y
+			cs.shape = cyl
+		else:
+			var box: BoxShape3D = BoxShape3D.new()
+			box.size = collider_size(c)
+			cs.shape = box
 		cs.transform = collider_transform(c)
 		body.add_child(cs)
 

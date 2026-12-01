@@ -1,0 +1,68 @@
+extends GutTest
+## Red Teak (map 3, docs/design.md §7.3): loads in daylight, the operative
+## starts standing on the longhouse verandah, the ground is solid (the
+## heightmap: the camp level, the mine pit's floor), and the men's paths
+## reach the woods, the paddies and the pit from the camp, with most of the
+## spawn points out in the trees.
+
+var map: JungleMap
+
+
+func before_each() -> void:
+	map = (load("res://src/levels/jungle/jungle.tscn") as PackedScene).instantiate() as JungleMap
+	map.autostart_spawns = false
+	add_child_autofree(map)
+	await wait_physics_frames(20)
+
+
+func test_map_builds_in_daylight() -> void:
+	var kinds: Dictionary = {}
+	for n: Node in map.map_root.find_children("*", "MeshInstance3D", true, false):
+		kinds[String(n.name).rsplit("_", true, 1)[1]] = true
+	for k: String in ["main", "terrain", "foliage", "water", "far"]:
+		assert_true(kinds.has(k), "has %s meshes" % k)
+	assert_true(map.atmos.config.daylight, "a day map")
+	assert_not_null(map.atmos.sun, "the sun lights the characters")
+	assert_null(map.atmos.rain, "no rain")
+	assert_gt(map.player.camera().far, 1000.0, "the vista is in reach of the camera")
+
+
+func test_player_starts_standing_on_the_verandah() -> void:
+	await wait_physics_frames(20)
+	assert_true(map.player.is_on_floor(), "standing")
+	assert_almost_eq(map.player.global_position.y, 0.85, 0.2, "on the deck, not the ground")
+
+
+func test_the_ground_is_solid() -> void:
+	var space: PhysicsDirectSpaceState3D = map.get_world_3d().direct_space_state
+	for probe: Array in [[[2.0, -2.0], 0.0, 0.3], [[-30.0, -22.0], -3.8, 0.7], [[0.0, 38.0], 4.0, 1.5]]:
+		var xy: Array = probe[0]
+		var p: Vector3 = ChinatownMap.b2g([xy[0], xy[1], 30.0])
+		var res: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(p, p + Vector3.DOWN * 60.0, Ballistics.LAYER_WORLD))
+		assert_false(res.is_empty(), "ground under %s" % [xy])
+		if not res.is_empty():
+			var hit: Vector3 = res["position"]
+			assert_almost_eq(hit.y, float(probe[1]), float(probe[2]), "ground height at %s" % [xy])
+
+
+func test_paths_reach_the_woods_paddies_and_pit() -> void:
+	await wait_seconds(2.0)
+	var m: RID = map.get_world_3d().navigation_map
+	var from: Vector3 = NavigationServer3D.map_get_closest_point(m, ChinatownMap.b2g([2.0, -2.0, 0.0]))
+	for target: Array in [[-10.0, 32.0, 3.0], [-38.0, 6.0, 1.0], [10.0, -24.0, -1.0], [-30.0, -22.0, -3.8]]:
+		var to: Vector3 = ChinatownMap.b2g(target)
+		var path: PackedVector3Array = NavigationServer3D.map_get_path(m, from, to, true)
+		assert_false(path.is_empty(), "a path to %s" % [target])
+		if not path.is_empty():
+			assert_lt(path[path.size() - 1].distance_to(to), 3.0, "the path gets to %s" % [target])
+
+
+func test_spawns_are_mostly_in_the_woods() -> void:
+	await wait_seconds(2.0)
+	assert_gt(map.spawn_points.size(), 18, "spawn points kept after snapping to the navmesh")
+	var woods: int = 0
+	for sp: Vector3 in map.spawn_points:
+		var b: Vector3 = Vector3(sp.x, -sp.z, sp.y)  # back to Blender axes
+		if b.y > 18.0 or b.x < -34.0:
+			woods += 1
+	assert_gt(woods, map.spawn_points.size() / 2, "most spawns among the trees north and west")
