@@ -28,21 +28,24 @@ extends Resource
 @export var attack_dog_weight: float = 0.0
 ## Triad Flamers (docs/design.md §8.8c), 2026-11-23.
 @export var flamer_weight: float = 0.0
+## Bruisers (the Ithaca pump gun) and Grenadiers (M32), 2026-12-01 (docs/design.md §8.8d, §8.8e).
+@export var bruiser_weight: float = 0.0
+@export var grenadier_weight: float = 0.0
 ## How aware a new arrival is (0..1) and whether it knows where you are.
 @export var arrival_awareness: float = 0.6
 
 
 func pick_role(r: float) -> String:
-	var total: float = gunman_weight + enforcer_weight + red_pole_weight + hatchet_man_weight + attack_dog_weight + flamer_weight
+	# Red Pole last: what's left over.
+	var names: Array[String] = ["gunman", "enforcer", "hatchet_man", "attack_dog", "flamer", "bruiser", "grenadier"]
+	var weights: Array[float] = [gunman_weight, enforcer_weight, hatchet_man_weight, attack_dog_weight, flamer_weight,
+			bruiser_weight, grenadier_weight]
+	var total: float = red_pole_weight
+	for w: float in weights:
+		total += w
 	var x: float = r * total
-	if x < gunman_weight:
-		return "gunman"
-	if x < gunman_weight + enforcer_weight:
-		return "enforcer"
-	if x < gunman_weight + enforcer_weight + hatchet_man_weight:
-		return "hatchet_man"
-	if x < gunman_weight + enforcer_weight + hatchet_man_weight + attack_dog_weight:
-		return "attack_dog"
-	if x < gunman_weight + enforcer_weight + hatchet_man_weight + attack_dog_weight + flamer_weight:
-		return "flamer"
+	for i: int in names.size():
+		x -= weights[i]
+		if x < 0.0:
+			return names[i]
 	return "red_pole"

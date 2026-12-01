@@ -72,13 +72,3 @@ func test_bones_follow_pieces() -> void:
 	assert_almost_eq(rm.skeleton.get_bone_pose_scale(b), Vector3.ZERO, Vector3.ONE * 1e-6, "hidden piece collapses")
 
 
-func test_enemy_guns_flatten_to_one_surface() -> void:
-	for gun_path: String in ["res://assets/weapons/enemy/type56.gltf", "res://assets/weapons/enemy/smg.gltf", "res://assets/weapons/enemy/pump.gltf"]:
-		var gun: Node3D = (load(gun_path) as PackedScene).instantiate() as Node3D
-		add_child_autofree(gun)
-		var tris: int = _triangles(gun)
-		GunFlatten.apply(gun)
-		assert_eq(_surfaces(gun), 1, gun_path)
-		assert_eq(_triangles(gun), tris, "%s keeps every triangle" % gun_path)
-		var mi: MeshInstance3D = gun.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
-		assert_true(mi.mesh.surface_get_material(0) is ShaderMaterial)

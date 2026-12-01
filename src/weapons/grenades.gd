@@ -207,11 +207,11 @@ func _dud_hit(r: Round, collider: Object, point: Vector3, normal: Vector3, dir: 
 		var who: int = part.target.get_instance_id() if part.target else part.get_instance_id()
 		if who not in r.hit_bodies:
 			r.hit_bodies.append(who)
-			AugHit.strike(part, r.weapon, r.shooter, point, dir, energy * r.data.blunt_damage_per_j,
+			AugHit.strike(part, r.weapon, r.shooter if is_instance_valid(r.shooter) else null, point, dir, energy * r.data.blunt_damage_per_j,
 					r.data.mass_kg * speed, energy, DamageInfo.Type.BLUNT, false)
 			var e: Enemy = part.target as Enemy
 			if e and e.alive:
-				e.knock_back(dir * minf(speed * 0.06, 4.0), r.shooter, 0.0, 12.0)
+				e.knock_back(dir * minf(speed * 0.06, 4.0), r.shooter if is_instance_valid(r.shooter) else null, 0.0, 12.0)
 		Sfx.play_at(&"m32_dud_body", point, -2.0, 0.08)
 		# Drops off him.
 		r.velocity = -dir * speed * 0.12 + Vector3.UP * 1.2
@@ -273,7 +273,9 @@ func _burst(r: Round, at: Vector3, normal: Vector3, airburst: bool) -> void:
 	var world: Node3D = get_tree().current_scene as Node3D
 	if world == null:
 		world = self
-	last_kills = Explosion.grenade(world, at, normal, r.data, r.weapon, r.shooter, airburst)
+	# The man who fired it may be gone (a Grenadier's body cleared away mid-flight).
+	var shooter: Node = r.shooter if is_instance_valid(r.shooter) else null
+	last_kills = Explosion.grenade(world, at, normal, r.data, r.weapon, shooter, airburst)
 	detonated.emit(at, last_kills)
 
 

@@ -20,182 +20,154 @@
 	],
 	"materials":[
 		{
-			"doubleSided":true,
-			"name":"enemy_steel",
+			"name":"pump",
+			"normalTexture":{
+				"index":0
+			},
+			"occlusionTexture":{
+				"index":1
+			},
 			"pbrMetallicRoughness":{
-				"baseColorFactor":[
-					0.04500000178813934,
-					0.04699999839067459,
-					0.05000000074505806,
-					1
-				],
-				"metallicFactor":0.8500000238418579,
-				"roughnessFactor":0.41999998688697815
-			}
-		},
-		{
-			"doubleSided":true,
-			"name":"enemy_polymer",
-			"pbrMetallicRoughness":{
-				"baseColorFactor":[
-					0.03500000014901161,
-					0.03500000014901161,
-					0.03700000047683716,
-					1
-				],
-				"metallicFactor":0,
-				"roughnessFactor":0.699999988079071
+				"baseColorTexture":{
+					"index":2
+				},
+				"metallicRoughnessTexture":{
+					"index":1
+				}
 			}
 		}
 	],
 	"meshes":[
 		{
-			"name":"receiver.001",
+			"name":"pump",
 			"primitives":[
 				{
 					"attributes":{
 						"POSITION":0,
 						"NORMAL":1,
-						"TEXCOORD_0":2
+						"TEXCOORD_0":2,
+						"TANGENT":3
 					},
-					"indices":3,
+					"indices":4,
 					"material":0
-				},
-				{
-					"attributes":{
-						"POSITION":4,
-						"NORMAL":5,
-						"TEXCOORD_0":6
-					},
-					"indices":7,
-					"material":1
 				}
 			]
+		}
+	],
+	"textures":[
+		{
+			"sampler":0,
+			"source":0
+		},
+		{
+			"sampler":0,
+			"source":1
+		},
+		{
+			"sampler":0,
+			"source":2
+		}
+	],
+	"images":[
+		{
+			"mimeType":"image/png",
+			"name":"pump_normal",
+			"uri":"textures/pump_normal.png"
+		},
+		{
+			"mimeType":"image/png",
+			"name":"pump_orm",
+			"uri":"textures/pump_orm.png"
+		},
+		{
+			"mimeType":"image/png",
+			"name":"pump_basecolor",
+			"uri":"textures/pump_basecolor.png"
 		}
 	],
 	"accessors":[
 		{
 			"bufferView":0,
 			"componentType":5126,
-			"count":168,
+			"count":3650,
 			"max":[
-				0.6599999666213989,
-				0.07200000435113907,
-				0.019999999552965164
+				0.6723405122756958,
+				0.08605194091796875,
+				0.024430982768535614
 			],
 			"min":[
-				-0.07000000029802322,
-				-0.029999999329447746,
-				-0.019999999552965164
+				-0.06460373103618622,
+				-0.08180785179138184,
+				-0.0247556921094656
 			],
 			"type":"VEC3"
 		},
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":168,
+			"count":3650,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":168,
+			"count":3650,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":3,
-			"componentType":5123,
-			"count":456,
-			"type":"SCALAR"
+			"componentType":5126,
+			"count":3650,
+			"type":"VEC4"
 		},
 		{
 			"bufferView":4,
-			"componentType":5126,
-			"count":268,
-			"max":[
-				0.375,
-				0.06488893181085587,
-				0.029500000178813934
-			],
-			"min":[
-				-0.36000001430511475,
-				-0.1045757308602333,
-				-0.029500000178813934
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":5,
-			"componentType":5126,
-			"count":268,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":6,
-			"componentType":5126,
-			"count":268,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":7,
 			"componentType":5123,
-			"count":672,
+			"count":10830,
 			"type":"SCALAR"
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":2016,
+			"byteLength":43800,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":2016,
-			"byteOffset":2016,
+			"byteLength":43800,
+			"byteOffset":43800,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":1344,
-			"byteOffset":4032,
+			"byteLength":29200,
+			"byteOffset":87600,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":912,
-			"byteOffset":5376,
+			"byteLength":58400,
+			"byteOffset":116800,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteLength":21660,
+			"byteOffset":175200,
 			"target":34963
-		},
+		}
+	],
+	"samplers":[
 		{
-			"buffer":0,
-			"byteLength":3216,
-			"byteOffset":6288,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":3216,
-			"byteOffset":9504,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":2144,
-			"byteOffset":12720,
-			"target":34962
-		},
-		{
-			"buffer":0,
-			"byteLength":1344,
-			"byteOffset":14864,
-			"target":34963
+			"magFilter":9729,
+			"minFilter":9987
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":16208,
+			"byteLength":196860,
 			"uri":"pump.bin"
 		}
 	]

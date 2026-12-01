@@ -240,6 +240,9 @@ var _stuck_check: float = 1.0
 var _stuck_from: Vector3 = Vector3.INF
 var _stuck_for: float = 0.0
 var _officer_near: bool = false
+## Grenadier: rounds lobbed and where the last one was aimed (tests, demos).
+var lobs: int = 0
+var last_lob_target: Vector3 = Vector3.INF
 var _settled_pos: Vector3 = Vector3.INF
 const MOUTH_UNIT_SIZE: float = 10.0
 
@@ -2101,7 +2104,22 @@ func _decide_combat() -> void:
 		return
 	if sees_player:
 		_said_lost = false
-	if config.aggressive:
+	# Grenadier: too close for his fuze; back off to get the range.
+	if config.grenadier and sees_player and d < config.lob_min_range:
+		var away: Vector3 = global_position - p.global_position
+		away.y = 0.0
+		var back_to: Vector3 = global_position + away.normalized() * (config.lob_min_range - d + 4.0)
+		var c2: Vector3 = squad.find_cover(self, p.global_position) if squad else Vector3.INF
+		if c2 != Vector3.INF and c2.distance_to(p.global_position) > d:
+			back_to = c2
+			_cover_point = c2
+		tactic = Tactic.MOVE
+		_go(back_to)
+		return
+	if config.cover_rush:
+		if _rush(p, d):
+			return
+	elif config.aggressive:
 		if d > 7.0 or not sees_player:
 			if tactic != Tactic.ADVANCE and _rng.randf() < 0.35:
 				_callout(&"advance")
@@ -2164,6 +2182,40 @@ func _decide_combat() -> void:
 		_stop()
 
 
+## The Enforcer's push (EnemyConfig.cover_rush, docs/design.md §8.8e): cover
+## to cover toward him, a short stop at each to fire, and in close he stands
+## his ground and shoots. Always decides (true).
+func _rush(p: Player, d: float) -> bool:
+	if sees_player and d <= config.rush_stand:
+		tactic = Tactic.HOLD
+		_cover_point = Vector3.INF
+		_stop()
+		return true
+	if tactic == Tactic.MOVE and _move_target != Vector3.INF and global_position.distance_to(_move_target) > 0.9:
+		return true
+	var in_cover: bool = _cover_point != Vector3.INF and global_position.distance_to(_cover_point) < 0.9
+	if in_cover:
+		_in_cover_for += _think
+		_stop()
+		tactic = Tactic.PEEK if suppression < 0.8 and _reloading <= 0.0 else Tactic.HIDE
+		if _in_cover_for < config.rush_hold or _reloading > 0.0:
+			return true
+	_in_cover_for = 0.0
+	var nearer: Vector3 = squad.find_cover_nearer(self, p.global_position, config.rush_step) if squad else Vector3.INF
+	if nearer != Vector3.INF and nearer.distance_to(p.global_position) < d - 1.0:
+		_cover_point = nearer
+		tactic = Tactic.MOVE
+		_go(nearer)
+		if _rng.randf() < 0.3:
+			_callout(&"advance")
+		return true
+	# No cover nearer: walk his fire straight in.
+	_cover_point = Vector3.INF
+	tactic = Tactic.ADVANCE
+	_go(p.global_position + (global_position - p.global_position).normalized() * config.rush_stand * 0.8)
+	return true
+
+
 func _act(delta: float) -> void:
 	var p: Player = squad.player() if squad else null
 	_reloading = maxf(0.0, _reloading - delta)
@@ -2187,7 +2239,8 @@ func _act(delta: float) -> void:
 					body.set_stance(&"crouch_aim" if suppression < 0.3 else &"cover")
 					aiming = true
 				Tactic.MOVE, Tactic.ADVANCE:
-					var fast: bool = not sees_player or global_position.distance_to(_move_target) > 8.0
+					var fast: bool = not sees_player or global_position.distance_to(_move_target) > 8.0 \
+							or (config.cover_rush and tactic == Tactic.MOVE)
 					body.set_stance(&"run" if fast and not limping else &"loco")
 					aiming = not fast
 				_:
@@ -2232,6 +2285,9 @@ func _try_fire(p: Player, _delta: float) -> void:
 	if ammo <= 0:
 		_start_reload()
 		return
+	if config.grenadier:
+		_try_lob(p)
+		return
 	# A pinner keeps firing where he went for a while: rounds into his
 	# cover keep his head down while the flankers go round.
 	var pin_fire: bool = false
@@ -2265,6 +2321,82 @@ func _try_fire(p: Player, _delta: float) -> void:
 			_release_token()
 
 
+## The Grenadier's shot (EnemyConfig.grenadier, docs/design.md §8.8d): a 40 mm
+## round lobbed at his feet (led a little if he's moving), or over his cover
+## at where he was last seen, with a red ring where it will land.
+func _try_lob(p: Player) -> void:
+	var target: Vector3 = Vector3.INF
+	if sees_player:
+		if _seen_for < config.reaction_time:
+			return
+		var lead: Vector3 = Vector3(p.velocity.x, 0.0, p.velocity.z) * config.lob_flight_time.y * config.lob_lead
+		target = p.global_position + lead
+	elif last_known != Vector3.INF and _unseen_for < config.lob_last_known_for and _rounds_this_engagement > 0:
+		target = last_known
+	else:
+		return
+	var flat: Vector3 = target - global_position
+	flat.y = 0.0
+	var d: float = flat.length()
+	if d < config.lob_min_range or d > config.lob_max_range:
+		return
+	if not _has_token:
+		_has_token = squad.request_token(self) if squad else true
+		if not _has_token:
+			return
+	if _shot_timer > 0.0:
+		return
+	if _burst_left <= 0:
+		_burst_left = _rng.randi_range(config.burst_min, config.burst_max)
+	var g: GrenadeData = config.weapon.grenade
+	var spread: float = config.lob_scatter * (d / 20.0) * (1.0 + 1.8 * suppression)
+	if _rounds_this_engagement < 1:
+		spread *= 2.0  # the first round goes wide: a warning the player can read
+	if arm_hurt:
+		spread *= 2.0
+	var a: float = _rng.randf() * TAU
+	var r: float = spread * sqrt(_rng.randf())
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	target = GrenadierLob.ground(space, target + Vector3(cos(a) * r, 0.0, sin(a) * r))
+	var m: Transform3D = body.muzzle_transform()
+	var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+	gravity *= g.gravity_scale
+	var v: Vector3 = GrenadierLob.solve(space, m.origin, target, config.lob_flight_time, gravity, ballistic_exclude(),
+			g.muzzle_velocity)
+	if v == Vector3.ZERO:
+		_shot_timer = 0.6  # no clear arc from here: try again in a moment
+		return
+	Grenades.launch(g, config.weapon, m.origin, v, self)
+	last_lob_target = target
+	lobs += 1
+	if config.lob_marker:
+		var hv: float = Vector2(v.x, v.z).length()
+		var t: float = Vector2(target.x - m.origin.x, target.z - m.origin.z).length() / maxf(hv, 0.1)
+		var at: Node = get_parent() if get_parent() else get_tree().root
+		GrenadierLob.mark(at, target, g.blast_radius * GrenadierLob.RING_SHARE, t)
+	ammo -= 1
+	_rounds_this_engagement += 1
+	Sfx.play_at(_shot_bank(), m.origin, config.weapon.shot_volume_db, 0.05)
+	_show_flash(m)
+	body.flinch(-global_basis.z, 0.4, false)
+	EventBus.shot_fired.emit(self, m.origin, v.normalized())
+	if _rng.randf() < 0.3:
+		_callout(&"suppress")
+	_burst_left -= 1
+	_shot_timer = config.fire_interval
+	if _burst_left <= 0:
+		_shot_timer = config.burst_pause * _rng.randf_range(0.7, 1.4) * (1.0 + suppression)
+		if squad and _rng.randf() < 0.5:
+			_release_token()
+
+
+## The enemy's own shot bank for his gun, else the operative's for the same gun.
+func _shot_bank() -> StringName:
+	var w: WeaponData = config.weapon
+	var own: StringName = StringName("enemy_" + w.sound_prefix + "shot")
+	return own if not Sfx.bank(own).is_empty() else StringName(w.sound_prefix + "shot")
+
+
 func _aim_error(p: Player) -> float:
 	var settle: float = lerpf(1.7, 1.0, clampf(_seen_for / maxf(config.aim_settle_time, 0.01), 0.0, 1.0))
 	var e: float = config.aim_error_deg * settle * (1.0 + 2.2 * suppression) * (1.0 + p.velocity.length() / 6.0)
@@ -2295,7 +2427,7 @@ func _fire_at(target: Vector3, error_deg: float) -> void:
 			volley = id
 	ammo -= 1
 	_rounds_this_engagement += 1
-	Sfx.play_at(StringName("enemy_" + w.sound_prefix + "shot"), m.origin, w.shot_volume_db, 0.05)
+	Sfx.play_at(_shot_bank(), m.origin, w.shot_volume_db, 0.05)
 	_show_flash(m)
 	body.flinch(-global_basis.z, 0.25, false)
 	EventBus.shot_fired.emit(self, m.origin, dir)
