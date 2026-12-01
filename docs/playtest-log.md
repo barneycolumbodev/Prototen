@@ -54,7 +54,7 @@ Please try:
 
 ## M1a.1 — 2026-11-01 — MG42 + playtest fixes (waiting for the owner)
 
-Build: `dev-latest` from branch `claude/mg42-light-gun-gu416b` @ 3fad758, CI run #5 (manual run; CI only builds `main` on push). 117 MB: the MG42's 4K textures ship in both ETC2 and ASTC. Throwaway signing key, so uninstall the old APK first.
+Build: `dev-latest` from branch `claude/mg42-light-gun-gu416b` @ 3fad758, CI run #5 (manual run). 117 MB: the MG42's 4K textures ship in both ETC2 and ASTC. Throwaway signing key, so uninstall the old APK first.
 
 What's new in the APK:
 - **MG42/A**: press **Y** to switch between the pistol and the MG42. Chrome and black steel, 7.62×51, 1,200 rpm, 150-round belt, tracer every third round. You move slower with it out, hip fire sprays (the cone grows the longer you hold the trigger), aimed fire (hold LT) is tight. **X** reloads the belt: the feed cover opens, the box comes off and on, the cover slams shut.
@@ -489,3 +489,522 @@ Please try:
 - Measured:
 - Notes from the owner:
 - Follow-ups: if the CPU side is the limit, try rendering on its own thread (needs a crash-safe toggle); spawns still cost 3–6 ms in the cloud (building the animation tree and hitboxes), so pooling men is next for those.
+
+## 2026-11-12 — MP5/SD-L: run-and-gun SMG with a red dot and a green laser (waiting for the owner)
+
+Owner's ask: "a very detailed mp5, with a red dot sight, suppressor, under barrel green laser ... great hipfire spread ... high mobility run and gun, contained hipfire, which is accurate to the green laser, even while moving, jumping, or walk running." Details in design §4.6.
+
+What's in the build:
+- The MP5 is the sixth gun on the weapon wheel (hold Y). Full auto, 800 rpm, 30 + 1, suppressed 9 mm, about two torso hits per gunman.
+- **Fire on the run:** with the MP5, RT doesn't stop a sprint. You keep sprint speed and the gun comes up out of the sprint pose while you fire. LT still ends the sprint. Other guns are unchanged.
+- **The laser is the reticle:** at the hip the crosshair disappears while the green dot is on something; rounds go to the dot (within a cone about a fist wide at 10 m). Walking, running and jumping don't move the dot; whipping the view round makes it lag a touch and settle, and the rounds follow it.
+- No weight penalty, fast draw (0.3 s), fast to the sights (0.14 s) through the red dot.
+- Empty reloads end with the HK slap: the cocking handle stays back until the reload slaps it home.
+
+Cloud evidence: `tools/check.sh` passes, 348 tests; `tests/scene/test_mp5.gd` (14 tests). Measured there: a 15-round burst while strafing and jumping stayed within 0.47° of the laser line; on a wall 28 m off, strafing and jumping, every round landed within 0.40 m of the dot; a running gunman at 10 m went down in 2 rounds. In-game screenshots: `docs/previews/mp5_ingame_hip.png`, `mp5_ingame_ads.png`, `mp5_ingame_burst.png`. Not checked: how it feels on the controller, the sounds by ear, and the phone's frame rate with it out (the laser adds two draw calls and no light).
+
+Please try:
+1. Sprint with the MP5 and hold RT while running and jumping across the range. Does the dot stay where the rounds go? Is the cone tight enough, or too tight?
+2. Flick the view quickly while firing. Is the dot's lag nice, or annoying? (It follows 60 % of the gun's sway; Pause → Tuning → Laser "Dot follows gun sway" changes it live, 0 pins it to the screen centre.)
+3. Is the laser easy to see: dot size, beam brightness? Do the sounds read as a suppressed MP5?
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups:
+
+## Optimization Phase 1 — 2026-11-13 — free wins (waiting for the owner)
+
+What's in the APK (details in `optimization overhaul.md` §12): no change to the picture is intended.
+- The gun is drawn before the men and the map, so the map isn't shaded under it.
+- Cheaper shaders: rain work only on wet ground, wounds only near wounds, plainer filtering on the arms.
+- Augment arms, the drone and the knife draw in 6–8 calls instead of 29–107; enemy guns in one call each, all contact shadows in one.
+- The HUD redraws only when something on it changes; frozen corpses stop running code; steam shares its materials and fades when you're inside a puff.
+- After a hitch, at most 3 physics steps in one frame (was 8).
+- Pause → Frame cap now has 40 (three refreshes of the 120 Hz screen).
+- Pause → **Frame pacing** (applies after restarting the app): "fixed" never lowers the frame rate by itself; "auto" is what the game used until now.
+
+Please try:
+1. A Chinatown fight with the overlay on. Screenshot the overlay. Does it feel steadier than the last build?
+2. Pause → Frame pacing → fixed. Close and reopen the app. Fight again: steadier or worse?
+3. Deploy the GX-4 and the fan shield in a fight: any hitch when they come out?
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups:
+
+## Impact feedback and RX-9 — 2026-11-13 (waiting for the owner)
+
+Owner: slow the world a little more under the RX-9 without slowing the operative; more feedback the moment a round hits ("a solid little wound... without that pattern"); in slow motion, clearly see the round go in, come out and throw a brutal but restrained splatter onto what's behind (Brutal Doom, Soldier of Fortune); cheap.
+
+What's in the APK (design §3.4 RX-9 and §5.5 "The moment of impact"):
+- RX-9: the world at 24 % (was 30 %); you still move, shoot and reload at 65 % of real time.
+- Wounds: solid shapes, no noise pattern. Black hole, hard rim, a soaked patch that spreads for 3 s and runs down. Exits are torn and bigger. Drawn bigger than life so they read at fighting distance.
+- The moment of impact: a burst of blood at the entry, a fan of jets out of the exit, more drops, bits of tissue, a bigger splatter on the wall behind with spines and runs.
+- In slow motion your rounds leave a thin wake, so you see each one go in and come out the back.
+- Bug fixed: every bullet-impact particle (dust, sparks, splinters, glass) was drawn about a metre wide. That was the big pale puff on walls; it hid the blood. They're now their real few centimetres, which also costs less.
+- Cost: two more draw calls at most (bursts, wakes); wound shading is cheaper than before (no noise).
+
+Please try:
+1. Shoot a man standing in front of a wall with the Five-seveN, normal speed. Do you see a hit land? Is the wall splatter the right size?
+2. Same with the RX-9 on. Do you see the round go in and come out? Too much, too little, too slow?
+3. Is the wound on his clothes readable at fighting distance? Does it look like a wound or a sticker?
+4. Does the RX-9 feel slower for them and the same for you?
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups:
+
+## SX-8 Urticating Setae — 2026-11-13 (waiting for the owner)
+
+Owner: a new active, nanotech: vents on the side of the arm that grow long razor-thin nanite hairs; a dead-eye where you mark up to 4 or 5 targets; the fire button throws the hairs, which harden in the air and leave cavitation wounds that wipe most enemies out. "Our AoE." A badass throwing animation.
+
+What's in the APK (design §3.4c):
+- Loadout screen (View): the SX-8 is an orange tile among the actives. It takes the left forearm (it replaces the NT-5 or BW-6) and runs on the Operator as it is. Install it and it goes on D-pad right.
+- LB: the gun goes down, the left arm comes forward, 48 fibres grow out of 24 ports, the world slows almost to a stop (colour drained, a heartbeat, amber edges).
+- LT marks the body part under the crosshair (it snaps to the nearest head or chest if you're close). 4 marks, 5 with OB-5 or TG-6 eyes. Several on one man are allowed. 5 s to mark (more with more processing).
+- RT: the arm whips across, the fibres leave as needles, time comes back. Head marks lose the head, limb marks lose the limb, torso marks burst the body (Maximum gore). Needles that go through stick in the wall.
+- LB while marking folds it and keeps the throw. One throw; it regrows in about 12 s.
+
+Please try:
+1. Wave mode or the docks: mark four men, throw. Does it feel like a finishing move? Is the throw animation strong enough?
+2. Is 5 s of marking right? Is ×0.06 too slow or not slow enough?
+3. Are the needles readable in flight? Do you see them reach each man?
+4. Too strong? It kills four men every 12 s. Options: longer regrowth, fewer marks, or torso marks that only kill.
+5. Is LT for marking natural, or would you rather mark by holding RT and release to throw?
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups:
+
+
+## LC-6 Lorentz Catcher — 2026-11-14 (waiting for the owner)
+
+Owner (2026-11-13): an active like the catch-and-return hand from a giant-robot shooter: hold LB and it collects the rounds fired at you; let go, or the timer runs out, and it releases a cloud of them over a large area where you're aiming. It can only shoot back as many as it caught.
+
+What's in the APK (design §3.4d):
+- Loadout screen (View): the LC-6 is an orange tile among the actives. It takes the left forearm (it replaces the NT-5, BW-6 or SX-8) and runs on the Operator as it is (it needs the HS-5's cooling). Install it and it goes on D-pad right.
+- Hold LB: the gun goes down, eight coil petals swing forward round the left hand. Rounds fired at you from the front stop in the air and hang, glowing, in front of the palm. CAUGHT n / 40 at the bottom; the amber ring at the crosshair is where they'll go.
+- Let go of LB (or hold for 6 s, or run hot): the hand punches forward and every caught round goes back out over that ring, some steered onto the men inside it. Nothing caught, nothing thrown.
+- Catching heats you (a rifle round is about 0.7 kJ of the 30 kJ heat store): hold too many and it lets go on its own.
+
+Cloud evidence: `tools/check.sh` passes, 376 tests (8 new in `tests/scene/test_catcher.gd`: online on the Operator and offline without the HS-5; catches 12 rifle rounds from the front with no damage taken; rounds from behind get through; holds 40 and lets the rest fly on; letting go throws back exactly the 18 it caught, at the crosshair, and they kill the man there; a tap with nothing caught just folds; the hold time and overheating both force the release; a PC-3 raises the hold to 58 and OB-5 eyes steer more of the spread). In-game captures with the Mobile renderer on the cloud's software Vulkan: `docs/previews/lc6_lorentz_catcher_ingame.png` (deploy, 13 caught, 34 caught, the release, the hits). Model previews: `lc6_lorentz_catcher_hero.png`, `lc6_lorentz_catcher_body.png`. Not checked in the cloud: how holding LB feels on the controller, the sounds by ear, and the phone's frame rate with a full cloud (two extra draw calls for the cloud, one for the field).
+
+Please try:
+1. On the docks: walk into a squad's fire holding LB, then let go with the ring on them. Does catching and throwing back feel powerful? Is it readable which rounds you caught?
+2. Is 40 rounds and 6 s right? Is the 3 m area too wide or too tight?
+3. Do you want the returned rounds to hit harder (faster than they came in), or as now (a little slower)?
+4. Holding means you can't shoot while catching. Good, or should RT also throw early?
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups:
+
+## M32A1 grenade launcher — 2026-11-14 (waiting for the owner)
+
+Owner (2026-11-14): "look around the code base and find a well-defined artistic task ... add something that you feel is missing." Claude's pick: nothing in the arsenal was explosive, nothing arced, nothing reached a man behind cover, and the only blast in the game (the drone's) was a few tiny particles. So: a six-shot 40 mm revolver grenade launcher, and a real look for every blast.
+
+What's in the APK (design §4.8):
+- **Hold Y**: the M32A1 MGL is the eighth gun on the wheel. Olive-grey frame, black six-chamber cylinder, a fire-control sight with a laser rangefinder, a fuze setter ring at the muzzle.
+- **From the hip**, rounds fly an arc (a level shot lands about 40 m out). A diamond in the HUD shows where the round will land and how far; it reads SAFE when the round would still be unarmed there (the fuze arms after 9 m).
+- **Hold LT**: the sight lases whatever is under the dot (RNG at the side of the sight). Aim at the top edge of the wall a man is hiding behind (AIRBURST +1.5 m) and the round goes just over it and bursts above him. Aim at a man (IMPACT) and it bursts on him.
+- **Close in** (under 9 m) the round doesn't go off: it hits like a brick and bounces away.
+- **The burst**: fireball, rising smoke, dust thrown along the floor, a scorch with embers; the shake and, close by, your hearing goes muffled with a ringing. Real fragments: they go through the men they reach, and cover stops them. A man a few metres out usually goes down; further out they get hit in an arm or a leg and limp or drop their aim.
+- **X**: the cylinder swings out to the right, the empty cases fall, rounds go in one at a time; RT shuts it and fires with whatever's in.
+
+Cloud evidence: `tools/check.sh` (22 new tests in `tests/unit/test_grenade_data.gd` and `tests/scene/test_m32.gd`; list in design §4.8). In-game captures with the Mobile renderer on the cloud's software Vulkan: `docs/previews/m32_ingame.png` (aimed, the burst, reload, hip marker) and `m32_ingame_blast.png` (an airburst over a wall, side-on). The tuning menu (Pause → Tuning) has a Launcher section for the arming distance, airburst offset, blast and fragments. Model previews `docs/previews/m32_*.png`. Not checked in the cloud: how the blast reads at night on the phone, the sounds by ear, and frame time with several bursts on screen.
+
+Please try:
+1. On the docks: fire from the hip at a squad behind a car or a stall. Then do the same aimed, on the top edge of their cover. Does the airburst feel like the right answer to men hiding?
+2. Is 9 m of arming right? Too short makes it a point-blank cannon; too long makes it useless in the alleys.
+3. Is the blast big enough? Too big? Does the smoke get in the way?
+4. Does reloading a round at a time feel good, or should X fill all six in one go?
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups:
+
+## Main menu and the slide launch — 2026-11-14 (waiting for the owner)
+
+Owner (2026-11-14): open on a main menu with the operative leaning on a wall outside a Chinese restaurant in Chinatown, helmet off, smoking; customize options and the loadout there, with the loadout changing how he looks in the scene; then load in. And: the slide should work like Dishonored's (slide into a man and knock him into the air, no damage, for traversal and skill shots), and be shorter ("it gives it a really arena shooter vibe").
+
+What's in the APK:
+- **The game opens on the menu.** He leans on the window of the Sea View restaurant under the red lanterns, right boot on the wall, smoking: every ~10 s the cigarette goes to his lips, the ember flares and lights his face, then he breathes the smoke out. Menu on the left: **Begin**, **Loadout**, **Map** (◀ ▶: Chinatown docks / test range), **Options**, **Quit**. View also opens the loadout; Menu opens Options.
+- **Loadout** opens the same loadout screen as in the game, over the scene; the camera moves so he stands on the left, wearing whatever the cursor is on. B saves it and goes back; Begin plays with it. Y still takes the helmet on and off.
+- **Begin** fades to black and starts on the docks right there. **Pause → Main menu** goes back to it.
+- **Slide**: about 7 m from a sprint now (was about 18). Slide into a man and he goes up in front of you (about 1.2 m, a second in the air) with a short slow-motion beat; no damage; he can't shoot until he's landed and recovered. Shoot him in the air and he flies on as a ragdoll.
+- If you had saved gun tuning before, your saved slide friction and boost are dropped once so the shorter slide reaches your phone; everything else you tuned is kept.
+
+Cloud evidence: `tools/check.sh` with the new `tests/scene/test_main_menu.gd` (opens on the menu with no player; the filter is on his lips during a drag and the ember flares; boots on the pavement and the wall; browsing a preset dresses him and applying it keeps it; Begin starts the game on the same map; Options shows only settings), the slide tests in `tests/scene/test_movement.gd` and `tests/unit/test_stats_system.gd`. Captures (compatibility renderer on the cloud's software GL): `docs/previews/main_menu.png`, `main_menu_drag.png`, `main_menu_loadout.png` (the Juggernaut preset on him), `slide_launch.png` (top: what you see; bottom: from the side). Not checked in the cloud: frame rate of the menu scene on the phone, how the smoke reads at night on the real screen, and the slide by feel.
+
+Please try:
+1. Does he read as your character at a glance? Is the pose right, and is the smoking too fast, too slow, too often?
+2. In Loadout, flip through the presets. Is it clear on him what changes?
+3. Slide into a gunman, then shoot him in the air. Is he up long enough? Too high or too low? (Pause → Tuning → Movement: "Slide launch: up" and "along".)
+4. Is 7 m the right length for the slide, or should it be shorter still?
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups:
+
+## S1 Survival foundation — 2026-11-15 (waiting for the owner)
+
+Owner (2026-11-15): the action base is there, but there are no rules or progression; the main mode is wave-based survival. Pick a baseline character, one gun (Five-seveN, MP5 or Saiga) and one active, tuned down; get harder waves and, after each, a drop or a choice of two; be able to steer a run toward a build; bosses later. Keep today's mode. Design: `docs/design.md` §8.
+
+What's in the APK:
+- **Main menu: SURVIVAL** first. Today's mode is now **SANDBOX** (Loadout and Map still go with Sandbox).
+- **Kit screen** (D-pad ▲▼ row, ◀ ▶ change, A deploy, B back): **doctrine** (Ghost, Reaper, Juggernaut, Marksman, Handler: the baseline body, and what the drops favour), **gun**, **active at Mk I** (only the ones that doctrine's body can run). He wears the doctrine's body in the scene as you flip through.
+- **Waves** on the docks: wave 1 is 3–5 men, mostly the new **Blue Lantern** recruits (SMG, poor aim, panic early) and Gunmen; Enforcers from wave 2, a Red Pole from wave 3. They come in out of sight; the banner shows the wave and how many are left.
+- **After every wave**: health and active charges refill, then the **supply drop** (the game pauses): a choice of two (◀ ▶, A) or one item delivered. Guns go on the wheel, parts into the body (the card says if something comes out or if it won't come online yet).
+- **Every fifth wave** is a lieutenant wave (two Red Poles leading) standing in for a boss; it ends with a gold **boss drop**: your active goes up a mark (Mk I → II → III), or a new active.
+- **Death ends the run**: the run-over screen, then A for the menu. The loadout screen (View) shows your body but can't change it.
+
+Cloud evidence: `tools/check.sh` with `tests/unit/test_run_marks.gd`, `test_run_state.gd`, `test_survival_waves.gd`, `tests/scene/test_survival.gd`, `test_survival_menu.gd`. Captures (compatibility renderer, software GL): `docs/previews/survival_kit.png`, `survival_kit_juggernaut.png`, `survival_drop.png`, `survival_boss_drop.png`, `survival_run_over.png`. Not checked in the cloud: how it plays and how fast it gets hard, frame rate in late waves.
+
+Please try:
+1. A few runs with different doctrines. Which wave do you reach? Does it get hard too fast, too slow, or about right?
+2. Do the Mk I actives feel weak enough that the upgrade means something, without feeling useless? (RX-9 Mk I: 4 s, SX-8 Mk I: 2 marks.)
+3. Do the drops feel like decisions? Is a choice of two the right amount, and how often should it be one item?
+4. Could you tell your doctrine was steering the drops?
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups:
+
+## S1 The Hatchet Man — 2026-11-15 (waiting for the owner)
+
+Owner (2026-11-15): "start work on the Hatchet Man melee focused enemy." Design: `docs/design.md` §8.8a.
+
+What's in the APK:
+- **The Hatchet Man**: a triad man with a hand hatchet or a Chinese cleaver (one or the other per man), no gun. Fast (6.8 m/s sprint), 95 health, no armour, hard to scare.
+- **Far out** he sprints from cover to cover, each one nearer you and out of your sight, swinging round toward your side, and crouches a moment behind each.
+- **Inside about 9 m** he charges, weaving if you're looking straight at him, and **vaults** anything waist-high in the way instead of running round it.
+- **The chop**: about 3 m out the blade goes up high over his shoulder (that's your warning) and comes down about half a second later. It hits for about 40 on the bare suit (less with armour) and shoves you.
+- **How to beat it**: sidestep, slide or jump past him while the blade is up (he can't turn fast enough), kill him first, hit him twice with the Five-seveN in the windup to stagger him, knife him (R3, one cut), or raise the fan shield (BW-6) and let it ring off the front.
+- **Where**: Survival from **wave 4**. Sandbox on the docks: about one in six arrivals.
+
+Cloud evidence: `tools/check.sh` with the new `tests/scene/test_hatchet_man.gd` (he carries a blade; runs 8 m in and the chop lands for the armour-scaled damage; a sidestep in the windup makes him miss; two quick rounds in the windup break it off; he vaults the 1 m crate but not the 2.4 m one; he crosses the crate to reach you and strikes; the flank point is 75° off your facing) and `test_actives.gd` (the fan shield turns a blade from the front, not from behind). Captures: `docs/previews/hatchet_man.png` (top: your eyes; bottom: from the side; sprint, vault over the crate, the blade up, the blow), `hatchet_man_poses.png` (the new animations), `enemy_melee.png` (the two blades). Not checked in the cloud: how the timing feels with a controller, how many at once is fair, frame rate with several on the docks.
+
+Please try:
+1. Survival to wave 4 or later, or Sandbox on the docks. Can you see the chop coming in time? Is half a second right?
+2. Does dodging feel fair, and does staggering him with gunfire feel good?
+3. Does he come from the side often enough, or does he just run straight at you?
+4. Is about 40 damage per hit right, and are three at once in a wave too many?
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups:
+
+## S1 The Incense Master, the first boss — 2026-11-15 (waiting for the owner)
+
+Owner (2026-11-15): "It's time for the first boss of the triad map... he should spawn on wave 5... a massive triad enforcer with a bald head, a leather jacket, and a gold and diamond necklace... a powerful prosthetic arm that he uses both in ground pound and melee attacks, but can also launch something similar to the gauss cannon... the boss drop should be a gauss cannon upgrade or the original item... if you use the active that lets you hold projectiles it should work... a badass very short cutscene... when his health goes to zero, instead of dying he falls to one knee... a prompt to hit the right bumper... a first person execution... brutal head punches that ends up gibbing his head... examines his bloody fist and shakes off the blood." Design: `docs/design.md` §8.7a, §8.7b.
+
+What's in the APK:
+- **Wave 5 in Survival is his.** It opens with a 4-second entrance: he drops out of the sky in front of you, lands in a crouch with his fist in the street, rises, flexes the Gauss arm as it lights up, spreads his arms and roars; his name comes up. Then it's your eyes again, facing him. His escorts start arriving a few seconds later (about half a normal wave).
+- **Him**: about 2.4 m, bald, goatee, tattoos, an open black leather jacket on a bare chest, a gold medallion with diamonds on a heavy chain, and a Gauss prosthetic where his right arm was (copper coils lit blue, rails, a gold knuckle duster). His name and a gold health bar across the top.
+- **Close: the haymaker.** The arm cocks back by his side, then swings across at head height (about 48 and a big throw). Sidestep, slide or back off while it's cocked.
+- **Close for a while: the ground pound.** Both fists go up over his head with a scream, then the arm goes into the ground: a shockwave out to 8 m (up to 55, and you're thrown). **Jump as it lands** and it misses you. It throws his own men too.
+- **Far: the Gauss shot.** He plants and raises the arm; it charges for 1.5 s with a whine and a thin blue line pointing at you, which stops following you just before he fires. A real slug: about 64, and it goes through thin cover. Below half health he fires two.
+- **The LC-6 catches it.** Hold LB in front of the shot: the slug hangs in the field as a fat blue-glowing rod; let go and it goes straight back at him. A Gauss slug staggers him (so does a lot of damage at once).
+- **At zero he goes down on one knee** and stays there; the wave doesn't end until you finish him. Walk up and look at him: **RB EXECUTE**. You grab his collar, punch him in the face three times, the fourth (in slow motion) takes his head apart, he goes over backwards; then you lift the bloody fist, look at it, and shake the blood off.
+- **His drop**: the GX-4 Gauss Arm at Mk I, or its next mark if you have it. If it would push out one of your actives (the whip is on the same arm, or your D-pad is full), you get a choice of it or the usual boss drop.
+
+Cloud evidence: `tools/check.sh` with the new `tests/scene/test_incense_master.gd` (his hardware and bald, leathered, chained look; the haymaker lands for its armour-scaled damage and a sidestep makes him miss; the pound hurts on the ground and misses in the air; the Gauss shot is one Ballistics round that took 64 off the operative; the LC-6 holds his slug as a Gauss slug and throwing it back hurts and staggers him; at zero he kneels and gunfire, bursting and severing don't finish him; the execution needs you close and facing him, lands four punches, takes the head, counts the kill, shakes off the blood, hands control back and ends the slow motion; the rage; the entrance lands him in front of you and hands back control), `tests/scene/test_survival.gd` (wave 5 brings him with his entrance and escorts, the wave holds while he kneels, executing him and clearing the escorts brings the GX-4 boss drop, and it goes on the body), `test_run_state.gd` (his drop: the arm, then Mk II, then Mk III, then the usual drop; a choice when it would cost the whip), `test_survival_waves.gd`. Captures: `docs/previews/incense_master_intro.png` (the entrance), `incense_master_moves.png` (your eyes and from the side: standing, the shot charging and firing, fists up and the pound, the haymaker, on his knee), `incense_master_execution.png` (the grab, a punch, the head, the fist examined and shaken), `incense_master_arm.png` (the hardware). Not checked in the cloud: how the fight feels and how long it lasts with each starting gun, whether 1.5 s of charge is readable on the phone, frame rate on the docks with him and his escorts, how the sounds sound (synthesized, never listened to).
+
+Please try:
+1. Reach wave 5 with each gun. How long does he take? Too tanky, too soft, about right (he has 2,600)?
+2. Can you read each attack in time: the arm cocked back, the fists up, the blue line?
+3. With the LC-6: catch a slug and throw it back. Does it feel like it should?
+4. The entrance and the execution: too long, too short, anything you'd add?
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups:
+
+## S1 They come to you: the hunt, pin and flank, the last-hostile marker — 2026-11-16 (waiting for the owner)
+
+Owner (2026-11-16): "They need to come to me... when there is one more enemy, I need them marked like with an arrow... once they realize where I'm at, they're coordinating together and they need to pin me down and kill me." Design: `docs/design.md` §5.6a.
+
+What's in the APK:
+- **No more hunting for the last man.** Two causes, both fixed: men who lost you used to stand down and wait where they were; and 8 of the docks' 20 spawn points had no walkable way out (tenement stairwells, the boat, the gallery, the cold room), so a man who arrived there was stuck for good. Those spawn points now sit on the nearest ground that connects, and a man who's stuck for 6 s anyway is moved somewhere you can't see.
+- **They always know roughly where you are.** If nobody has seen you for 5 s, lookouts phone it in (within about 7 m) and they all come, running. Down to the last two: every 2 s, within 2 m.
+- **They work together once they find you.** Up to two pin you (stay in cover, and when you duck they keep shooting at your cover for a few seconds), up to two run round to your side, the rest move up cover by cover every 5 s or so. You'll hear "Covering fire!", "Flank him!", "Move up!".
+- **The last one runs out of places to hide**: with two or fewer left, men who ran away turn back.
+- **LAST HOSTILE**: with one man left in a wave, a red arrow at the screen edge points at him (with the distance), or a red marker sits over him when he's on screen, through walls.
+
+Cloud evidence: `tools/check.sh` (468 tests pass) with the new `tests/scene/test_squad_hunt.gd`: a straggler who forgot about you finds you; lookout tips land within 7 m of you and everyone heads there; with five men, contact makes 2 pinners and 2 flankers and the flank point is round your side; a flanker runs for his spot; a pinner fires at where you ducked and stops after 3.5 s, a man with no role doesn't; the last man stops running; every docks spawn point has a path to the player start; a man put on the boat is moved off it; the marker shows only for the last man, low-left for a man behind-left, over his head when he's ahead. Capture: `docs/previews/hunt_marker.png`. Not checked in the cloud: how hard the pressure feels in a real run (it may be too much on early waves), the new voice lines' sound (rendered with the same voice pipeline, not transcribed this time), frame cost on the phone (small: a role pass once a second).
+
+Please try:
+1. Survival to wave 3 or 4. When you break contact and hide, do they come looking within a few seconds? Too fast, too slow?
+2. Do you feel pinned: rounds hitting your cover while someone comes round the side? Can you tell from the callouts what they're doing?
+3. Is the LAST HOSTILE arrow easy to read? Should it start at two left instead of one (one number in `data/enemies/hunt.tres`)?
+4. Is it too hard now? The knobs: how many pin, how many flank, how often they push.
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups: the docks' navmesh islands (boat gangway, gallery stair, stairwell thresholds) should be fixed in the map itself on its next rebuild.
+
+## Movement: stepping, not gliding — 2026-11-17 (waiting for the owner)
+
+Owner (2026-11-17): "I want it to feel like someone is smoothly, buttery, creamy, smooth stepping, almost like the movement in the reboot 2019 Modern Warfare game, but instead it just feels like a camera is kind of gliding. The only movement that has the quality of feel I'm going for is the slide... I want the other movements to be creamy and crisp as well, so that I can rely on them and not play the game like just an arena shooter." Design: `docs/design.md` §5.7a.
+
+What's in the APK:
+- **You take steps.** Each stride of ground is a heel strike: the head dips onto that foot, nods, shifts over it and rolls onto it, then settles. Faster means longer strides and a slightly quicker cadence (about 2.5 steps a second walking, 3.2 sprinting). Half as much crouched, 30 % aimed.
+- **Weight.** Push off and the view rocks back a touch; stop and it pitches forward over your feet; strafe and it leans in, then sways back when you stop.
+- **The gun has weight too**: it rides the stride a beat behind your head, lags back and to the side as you get going, carries on over a stop, sinks as you jump and floats as you fall. The MG42 swings most, the pistols least.
+- **Footsteps**: heavy boots on concrete, metal, wood or dirt (whatever you're on), the suit's kit rattling at a run, a thump when you land, a push-off when you jump.
+- **Crisper on your feet**: stops plant in about 0.15 s instead of creeping, the first step builds and then arrives at speed firmly, a sharp turn costs a moment of speed and a sprint turns wider than a walk. **The slide and slide-hops are unchanged.**
+
+Cloud evidence: `tools/check.sh` with the new `tests/unit/test_gait.gd` (one step per stride of ground, left-right alternating; cadence rises from walk to sprint; no steps in the air or standing; the head is lowest at the heel strike and dips after it; pushing off rocks back, stopping pitches forward, a strafe leans in; heavier guns lag more; everything settles when you stand; landing nods; footstep banks per surface), the updated `tests/unit/test_movement_config.gd` (a 90° turn costs some speed but recovers within 0.5 s; momentum above a sprint still carves; stops finish in 0.08–0.22 s with at most 3 ticks under 1 m/s; the first tick pushes less than the stride after it) and `test_walking_takes_steps_and_the_head_rides_them` in the test room. Traces from the game code: `docs/previews/gait_trace.png`. Not checked in the cloud: the feel itself on the controller, and how the footsteps sound through the phone speaker or headphones.
+
+Please try:
+1. Walk, stop, strafe left-right, sprint and stop in Chinatown. Does it feel like stepping now? Too much head motion, or too little?
+2. Footsteps: too loud, too quiet, too samey? (Pause → Tuning → Gait: "Footstep volume".)
+3. Snap turns and strafe switches: reliable and planted, or sluggish? (Movement: "Turn plant", "Turn rate".)
+4. If something's off, the Gait sliders are: step sharpness, head bob height, sway, roll, heel-strike dip, nod and bounce, weight shift pitch/roll/speed, gun lag, gun tilt, gun heel-strike share, bob left aimed. Copy the values and send them.
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups: the augment arms (`arm_rig.gd`) and the knife still have their own simple bob; move them onto the gait if the gun's feels right.
+
+## Map 2, the Golden Dragon hotel; the Governor; the SL-9 Slagger — 2026-11-18 (waiting for the owner)
+
+Owner (2026-11-18): "time for map 2 ... a luxurious Chinese 5 star hotel lobby, abandoned ofc but still fully lit ... waves spawn in elevators that release into the lobby and also enter from outside ... tight corridors that wind around a central lobby atrium ... the long sitelines of the massive atrium ... to stalk my foes", plus two guns: "The Governor", a tactical black polymer .45-70 lever action, and the first energy weapon, a makeshift welder-pistol that charges a ball of plasma. Design: `docs/design.md` §7.2 (map), §4.9 (guns).
+
+What's in the APK:
+- **The hotel** (Main menu → Map ◀ ▶ Golden Dragon hotel, then Begin or Survival; Pause → Map). A 15 m marble atrium with the fountain, chandeliers, reception, lounges and twin grand stairs up to a mezzanine gallery with a glass balustrade you shoot over; winding red-damask corridors (drywall: the Governor goes through them) round it, the Dragon Bar, restrooms, offices, tea lounge, ballroom foyer, a back stair in each wing, the lift hall, a staff service corridor, the entrance hall and the porte-cochère with the hotel car. Abandoned and fortified: dust, papers, sandbags, toppled sofas, luggage carts. Ceiling speakers still play.
+- **Where they come from:** the six lifts (the floor lantern lights, a chime, the brass doors roll open and out they come; the doors close when the car's empty) and the street, through the glass doors. Same rolling rule as Chinatown in Sandbox; Survival waves the same way.
+- **The Governor** (the wheel): 6+1 rounds of .45-70. Each shot is answered by the lever: thrown down and up, the case flying, the bolt and hammer moving, a two-part clunk in your ears and both rumble motors. A trunk hit kills and throws the man; limbs come off; it shoves a survivor off his feet. X loads round by round through the gate on the right.
+- **The SL-9 Slagger** (the wheel): hold RT to charge (2.75 s to full: the ball of plasma at the emitter swells, the field bands strain, the gun trembles and the controller rumbles harder), let go to fire. Tap = fizzle. Hold 3 s past full = overload in your hands. A graze sets a man alight and he runs blind, screaming, dropping his gun; a charged hit to the body burns a hole you can see through and the bolt goes on into the next man; an arm or leg comes off cauterised and burning, a full charge burns it to charred chunks; it bursts on walls in a splash of fire that lights up anyone standing there.
+
+Cloud evidence: `tools/check.sh` (515+ tests; new `tests/scene/test_hotel.gd`: indoors, six lifts, spawns only in the cars and on the drive, the player starts standing, the grand stair is a walkable ramp at the right height, the navigation reaches the gallery, shut doors hide a car and a spawn in it chimes and opens it; `test_governor.gd`: 6+1, the lever throws and the hammer cocks, round-by-round reload to 7, a chest hit kills, a thigh hit takes the leg; `test_slagger.gd`: hold and release fires with the charge built, 2.75 s to full, a tap fizzles, holding past full overloads, a full charge burns through the chest, a graze sets him alight and running, a charged arm hit takes it off with no bleeding). Screenshots of the hotel from the capture cameras and of both guns (lever thrown, gate loading, the charge at 85 %, the field straining past full, bolt hits on the range). Not checked in the cloud: the frame rate on the Moto G (the hotel is ~75k triangles, 98 meshes; the atrium is the busiest view), the sounds and rumble on the controller, and how fast the plasma bolt feels.
+
+Added after the first build: the gallery's glass balustrade and the glass front break (shoot a pane out and knock a man through it), fire spreads from a burning man to the men he runs into, and the Tuning screen has Lever and Plasma sections (Pause → Tuning with the gun out).
+
+Please try:
+1. Hotel, Sandbox: hold the gallery and stalk across the atrium, then fight through the corridors. Do the lifts feel like the place they come from? Too dark or too bright anywhere? Lost anywhere?
+2. The Governor: does the lever clunk feel right (timing 0.16 s after the shot, 0.42 s stroke)? Recoil too much or too little?
+3. The Slagger: charge time, how big the ball gets, how strong the recoil is at full, the bolt speed (58 m/s at full). Does a graze read? Do the holes and burning limbs read?
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups: the right hand stays on the grip while the lever swings (the M14/P arms are one mesh): split the arms and move the hand with the lever if it reads badly. The Slagger has no HUD charge meter (the ball is the meter). Lightmap tuning from the phone.
+
+## The Steyr AUG A1 — 2026-11-20 (waiting for the owner)
+
+Owner (2026-11-20): "I think there's an automatic rifle, like an assault rifle niche that needs filled ... a really awesome AUG model. It's super realistic. If you need to look at reference pictures and superimpose them, do that." Design: `docs/design.md` §4.10.
+
+What's in the APK:
+- **The AUG A1** (the weapon wheel; Survival drops from wave 2). The Austrian Army StG 77: olive stock, black receiver and carry handle, the 1.5x scope, the folding foregrip, the clear 30-round magazine.
+- **The model was traced from photos of a real StG 77**, not drawn from memory, then rendered on top of the photo to check it (`docs/previews/aug_overlay.png`: the red line is the model's outline over the photo).
+- **Trigger:** squeeze RT part way for single shots, pull it all the way for automatic (680 rpm), like the real AUG's two-stage trigger.
+- **LT** goes through the scope: 1.5x, the StG 77's circle reticle (aim at its centre).
+- **The magazine is see-through:** the rounds you fire disappear from the stack and the follower rides up; a new magazine comes up full. An empty reload pulls the cocking handle on the left.
+
+Cloud evidence: `tools/check.sh`, 528 tests passed, including the new `tests/scene/test_aug.gd` (6 tests: 5.56×45 at 1.77 kJ, 680 rpm, 30 + 1; a full pull fires automatic, a light pull one round, then squeezing through goes automatic; LT ends in the scope view at 1.5x and the viewmodel steps aside; the clear magazine shows 25 rounds after 5 shots and the follower moves up, 30 after a reload; an empty reload works the handle) and `test_weapon_assets.gd` (parts, the shell, rounds and follower ride on the magazine, 30 slot-coded rounds, 15.5k triangles, compressed textures). In-game captures (software Vulkan): `docs/previews/aug_ingame.png` (hip, a burst with 19 left in the clear magazine, the scope, the reload). Renders: `aug_beauty.png`, `aug_side.png`, `aug_left_side.png`, `aug_receiver.png`, `aug_front.png`, `aug_mag.png`, `fp_arms_aug.png`. Not checked in the cloud: the frame rate on the Moto G (15.5k triangles with the rounds, one transparent shell), the sounds and rumble on the controller, where the second stage of the trigger feels right on your controller (85 % travel, `full_auto_pull` in `data/weapons/aug.tres`).
+
+Please try:
+1. Light pull vs full pull on RT: does the switch to automatic land where it should?
+2. The scope: is the circle the right size? The zoom (1.5x) and how long it takes to get behind it (0.24 s)?
+3. The hip view: the bullpup puts the stock close to your face; is it too big on screen?
+4. Recoil and sound against the MP5 and the M14/P.
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups: the reload is a pose and a magazine drop (the hands don't move off the grips), as on the other guns.
+
+## The SPAS-12 — 2026-11-20 (waiting for the owner)
+
+Owner (2026-11-20): "do the same thing for the SPAS 12 ... the stock folded up ... one-to-one with the actual SPAS 12 ... exclusively pump ... after every shot, almost like the old Doom games ... raise the barrel and do the pump ... more damage and a little more range ... a slightly tighter spread ... a smaller reticule ... It also needs a boom." Design: `docs/design.md` §4.11.
+
+What's in the APK:
+- **The SPAS-12** (the weapon wheel; Survival drops from wave 2), stock folded over the top with the hook up.
+- **Traced from a studio photo of a real one, folded**, at its real size (810 mm), and checked by laying the model's side view over the photo (`docs/previews/spas12_overlay.png`: top, the model in orange over the photo; bottom, where they differ in red and blue).
+- **Pump only:** after every shot the gun comes up, your left hand racks the pump back (the red hull flies out) and slams it home, and the gun goes back down. 0.74 s a shot, against the Saiga's 0.16.
+- **Against the Saiga's buck:** about 38 % more damage a shell, 190 m range instead of 160, a tighter pattern (2.6° against 3.4°) and a ring about 23 % smaller, the same shape.
+- **LT** shoulders it; the folded stock covers the sights, so the ring stays on screen, smaller.
+- **X** loads a shell at a time (8 + 1); RT with a shell in stops and fires.
+- **Sound:** a new layered stereo shot (crack, bark, chest punch, sub boom, steel), a long rolling tail, and a heavy "shuck ... CHUNK" pump.
+
+Cloud evidence: 537 tests pass (212 unit, 325 scene), including `tests/scene/test_spas12.gd` (7) and the SPAS checks in `test_weapon_assets.gd` (parts, 810 mm, budget, the support arm, 2K VRAM-compressed textures on the phone). In-game captures: `docs/previews/spas12_ingame.png` (hip, the shot, raised with the pump back and the hull flying, pump home, aimed, reloading). Renders: `spas12_beauty.png`, `spas12_side.png`, `spas12_left_side.png`, `spas12_rear.png`, `spas12_stock.png`, `spas12_pump.png`, `fp_arms_spas12.png`. Not checked in the cloud: how the sounds actually sound (they were checked by meter and spectrogram, not by ear), rumble, frame rate on the Moto G (17.9k triangles plus 7.8k for the arms).
+
+Please try:
+1. The rhythm: is 0.74 s between shots right? (Pause → Gun tuning → Pump: start delay, stroke time.)
+2. The raise: too much, too little? Does it block your view of the target too long?
+3. The boom: on the phone speaker and on headphones, against the Saiga and the Governor.
+4. Aiming: the gun drops low with the hook under the ring. Keep it, or bring the gun up more?
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups: the reload pose rolls the gun but doesn't show the loading port well; the hands don't move to load shells (as on the Governor).
+
+## The .44 Magnum — 2026-11-23 (waiting for the owner)
+
+Owner (2026-11-23): "the revolver, a wheel gun ... a beautiful looking 44 Magnum with ... reflective stainless steel chrome, maybe a nice wooden handle ... really, really punchy recoil and a nice smoke effect smoking from the barrel ... jump out of your hand almost ... modeled after a real picture of one ... blowing people's fucking heads off ... another real sound." Design: `docs/design.md` §4.12.
+
+What's in the APK:
+- **Smith & Wesson Model 629**, .44 Magnum, 6" barrel, polished stainless, red wood target grips with checkered panels. In the weapon wheel under **Pistols**; Survival drops from wave 2.
+- **Traced from a photo of a real one** (a stainless 6" 629 with wood target grips, CC0 on Wikimedia Commons), at its real size (295 mm), checked by drawing the model's outline over the photo (`docs/previews/magnum44_overlay.png`).
+- **The leap:** every shot the gun is thrown about 38° up out of your grip and hauled back down in a quarter second, with a hard camera kick, a view shake, a field-of-view punch and both rumble motors. Back on target for the next pull (0.3 s).
+- **Smoke:** a cloud out of the muzzle every shot, jets from the cylinder gap, and the barrel keeps smoking for a couple of seconds (longer after several shots).
+- **Heads come off:** a hollow point to the head bursts it (tested at 15 m); one to the chest does about 140, more than any triad can take.
+- **Six rounds, speedloader:** X swings the cylinder out, the ejector throws all six cases, a speedloader puts six back at once, the cylinder snaps shut. 1.9 s.
+- **Sound from real recordings:** a real revolver's shot over a big-bore .45's range boom (the loudest gun in the game on a phone speaker), a range tail, and a real latch, ejector, speedloader, snap shut and dry fire. Listen: `docs/previews/magnum44_sound_preview.wav` (three shots, a reload, a shot).
+
+Cloud evidence: `tests/scene/test_magnum44.gd` (4: the gun, the leap/smoke/cylinder, the speedloader reload, head and chest kills) and the 629 checks in `test_weapon_assets.gd` pass. In-game captures: `docs/previews/magnum44_ingame.png` (hip, the leap, the barrel smoking, aimed, swung out, the speedloader going in). Renders: `magnum44_beauty_left.png`, `magnum44_beauty.png`, `magnum44_cylinder.png`.
+
+Please try:
+1. The leap: too much, too little, too slow to come back? (Pause → Gun tuning → Hand cannon.)
+2. The smoke: enough? Too much in your face after a few shots?
+3. The shot on the phone speaker and on headphones, against the SPAS-12 and the Governor.
+4. Aiming: the shared pistol hands; can you see the sights well enough?
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups: the hands are the shared pistol hands and don't move during the reload (the speedloader floats in on its own), as on the other guns; a real reload goes muzzle down, but these hands would then hide the cylinder.
+
+## The MP40 — 2026-11-29 (waiting for the owner)
+
+Owner (2026-11-29): "another gun ... in the submachine gun category ... an MP40 ... the same procedure you used with the other guns where you traced the outline of it, of a real picture ... real sounds ... a little bit of a slower firing, but more damaging submachine gun that rewards aiming down the sights and good shot placement more than running and spraying and praying. But still a submachine gun. Make it pretty close to how an actual MP40 would perform." Design: `docs/design.md` §4.13.
+
+What's in the APK:
+- **MP40**, stock folded, in the weapon wheel under **SMGs** (D-pad right from the MP5); Survival drops from wave 2.
+- **Traced from a photo of a real one** (a 1943 Erma MP40, Wikimedia Commons), at its real size (614 mm folded). The photo was slightly bent by the camera, so it was straightened first; the model's outline drawn over it: `docs/previews/mp40_overlay.png`.
+- **Works like the real gun:** it fires from an open bolt, so the cocking handle on the left runs forward and back with every shot; 32 rounds and no "+1". Run it dry and the bolt stays forward: the empty reload is longer (2.9 s against 2.25) and ends with the handle pulled back.
+- **Slower, harder hitting:** 522 rounds a minute (the MP5: 800). Each round does about 1.35× the MP5's (measured: 91 against 68 to a gunman's chest at 10 m): one doesn't drop a gunman, two always do.
+- **Aim it:** on the irons a burst stays tight even on the move (0.33° after a long burst); from the hip it is loose and gets looser the longer you hold the trigger (6° walking at the end of a long burst). Recoil climbs steadily, mostly straight up, little sideways. No firing on the sprint; slightly slower to the sights than the MP5.
+- **Sights:** the classic picture, the post in its ring hood sitting in the rear leaf's V.
+- **Sound from real recordings:** I found no clean, free recording of an MP40 (Freesound's search couldn't be run from the cloud; the only free MP40 recording found is a 1944 film soundtrack), so the shot is a Carl Gustav m/45, a Swedish 9 mm submachine gun of the same years that works the same way (open bolt, blowback); the magazine and cocking sounds are cut from a real pistol's handling, pitched down. Listen: `docs/previews/mp40_sound_preview.wav` (a ten-round burst, then a reload).
+
+Cloud evidence: `tests/scene/test_mp40.gd` (4) and the MP40 checks in `test_weapon_assets.gd` and `test_weapon_wheel.gd` pass. In-game captures: `docs/previews/mp40_ingame.png` (hip, a burst with the bolt forward, on the irons, the magazine out, run dry with the bolt home, the cocking). Renders: `mp40_beauty.png`, `mp40_beauty_right.png`, `mp40_receiver.png`, `mp40_left.png`.
+
+Please try:
+1. Is it slow enough and hard-hitting enough against the MP5? Too punishing from the hip?
+2. The sight picture: clear enough on the phone? Is the back of the receiver too big under the sights?
+3. The shot on the phone speaker and on headphones, against the MP5 and the AUG.
+4. The bolt running with every shot: visible enough from the hip?
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups: the shot is a close cousin (Carl Gustav m/45), not an MP40; if a free, clean MP40 recording turns up it can replace it. The hands don't move during the reload, as on the other guns.
+
+## The adaptive score and stingers — 2026-11-27 (waiting for the owner)
+
+Asked (2026-11-27): "Adaptive Industrial Combat Score & Event Stingers" — a music director with three layers that follow the fight, RX-9 dropping the score under water, the hotel's jazz ducking in combat, and short stingers for the big moments.
+
+What's in the APK:
+- **Music in every fight**, silent on the menu. Survival, the waves in the range, and Sandbox on both maps.
+- **Three layers** that fade with the fight: a dark sub-bass and distant-metal **Tension Pulse** while nobody is shooting; a syncopated industrial **Combat Drive** that comes in when men engage you (or you get hit) and stays 7 s after; a low-brass and heavy-drum **Boss Threat** while the Incense Master is up.
+- **RX-9**: the score sinks into a muffled, slower, lower throb while time is dilated.
+- **Golden Dragon**: the lobby and bar jazz drops back and goes muffled during a wave or a fight, and swells back between waves.
+- **Stingers**: wave start, wave cleared, supply drop (instead of the old click), an active reaching Mk III, the boss going down on one knee, and death.
+- **Pause → Music**: Full / Medium / Low / Off.
+
+Listen before playing: `docs/previews/music_preview.mp3` (72 s, mixed offline from the game's own files): tension → wave start → combat → RX-9 at 0:20 → boss at 0:31 → kneel → wave cleared → supply drop → Mk III → run over.
+
+Cloud evidence: `tests/unit/test_music.gd` (4: files and the 6 MB budget, layers following the fight, the RX-9 filter and pitch, the lounge ducking and swelling) passes. A headless run of the hotel captured the Music bus mixing (combat adds about 5 dB over tension) and the Lounge bus at −16 dB with men engaged. I can't hear the music; the spectrograms look as intended, but how it sounds is your call.
+
+Please try:
+1. Is the music too loud or too quiet against the guns? (Pause → Music, and tell me which step felt right.)
+2. Does Combat Drive come in at the right moment, and does it drop out too soon or too late after a fight?
+3. RX-9: does the under-water sound feel heavy, or just muddy?
+4. The stingers: any that annoy after a few waves?
+5. In the hotel: does the jazz come back nicely between waves?
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups: the Straw Sandal (next boss) gets the Boss Threat layer automatically; a theme of his own could come later.
+
+## The Clinch's throw and Launch; the music and the real gun sounds actually in — 2026-11-30 (waiting for the owner)
+
+Owner (2026-11-30): "tune the newly developed clinch system so the throwing is better ... more of an animation showing you, like, use your arm and your body to throw them. But if that doesn't seem feasible to do in a way that's convincing, then don't ... when you throw the enemy, I don't need to enter the dive fire stance, but when I launch off an enemy, I do ... the launch needs to have more of an arc. I need to have more of a chance to get shots off ... verify whether the gun sounds have all been fixed and if the music is currently in the game, because I'm not hearing either of those." Design: `docs/design.md` §5.7c, §6.1, §4.14.
+
+Why you heard neither: the music (2026-11-27, branch `ccr-e99aeb41-mzt5vf`) and the gun-sound pass (2026-11-27, branch `ccr-0e9432fa-ebu2d2`) were finished and pushed, but no pull request was ever opened for either, so they never reached main. Each push rebuilds `dev-latest`, so the Clinch and MP40 builds after them replaced those APKs with builds that had neither. Both are merged into this build.
+
+What's in the APK:
+- **Music**: the adaptive score plays in Survival and in Sandbox on both maps (silent on the main menu and in boot camp drills). Pause → Music: Full / Medium / Low / Off. Details in the 2026-11-27 entry above.
+- **Gun sounds**: every firearm's shot and tail is cut from a real recording (the table in design §4.14). Not firearms, so still synthesized: the RC-6 rail carbine, the SL-9 Slagger, the GX-4 Gauss arm.
+- **The throw** (RB while holding a man): a short wind-up, then the heave. Your shoulders turn and he's swung across and lifted off his heels; then your body unwinds, you step into it, the left prosthetic arm shoots out after him with the hand opening, and the sidearm swings out of the way. He flies toward the crosshair. **No dive**: you stay on your feet, and your own gun comes back 0.45 s later. A tap throws after the 0.17 s wind-up; hold RB for the Overcharge as before (it coils deeper).
+- **The Launch** (A while holding): a much higher, floatier arc that hangs at the top right over him, about 2.8 m up and 2 s in the air (it was about 1.7 m and 1 s), less push backwards so you stay over him, and 0.9 s of slow motion after the push (was 0.5). He stays face-down 3.2 s, the whole flight. A in the air is still the dropkick.
+- Pause → Tuning → Clinch has new sliders: throw wind-up, follow-through, step; Launch gravity, apex hang, slow-motion length. Older saved Clinch tuning is dropped so these numbers apply.
+
+Cloud evidence: every one of the 46 firearm sound files the gun-sound pass makes was rebuilt here from the real recordings and is byte-identical to the game's; the MP40, the .44, the SPAS-12 and the MG42 (their own real-recording builders, 36 files) too. The music: `tests/unit/test_music.gd` (4) and `tests/unit/test_audio_feedback.gd` (5) pass, and headless runs of the real maps show the score starting and the combat layer coming in: Survival on the docks (armed at wave 1, combat drive in by 4 s), Sandbox on the docks and in the hotel. The Clinch: `tests/scene/test_clinch.gd` (7) and `test_dropkick.gd` (8) pass; the throw test now checks the wind-up comes first, there is no dive, and the body and arm go out after him; the Launch test checks over 2.2 m and over 1.6 s in the air. Captures: `docs/previews/clinch_throw.png` (holding him, wind-up, release, arm out, tumble, the wall), `docs/previews/clinch_launch.png` (the knee, off his back, rising, firing down, the top, coming down; 14 rounds fired before landing at a scripted 10 a second). The capture demo measured the Launch at 2.79 m and 1.96 s.
+
+Please try:
+1. Music: do you hear it now? Too loud or quiet against the guns?
+2. Gun sounds: any that still sound fake or wrong?
+3. The throw: does the wind-up feel physical, or does 0.17 s make RB feel laggy? (Pause → Tuning → Clinch → Throw wind-up.)
+4. The Launch: enough time to get shots off now? Too floaty, too high indoors in the hotel?
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups: the throw's body motion is procedural camera, arm and gun movement in first person; the operative's full body isn't animated for it (nothing shows it in first person). Tests can't hear the music or the guns: that's for your ears.
+
+## Map 3, Red Teak (紅柚木), the first day map — 2026-12-01 (waiting for the owner)
+
+Owner (2026-12-01): "another map ... an illegal mining / logging site run by the triads in some place in like Vietnam or Thailand ... blood on rice paddies ... a sense of scale with the background and skybox ... very important that this one is during the day ... a central camp structure with a cabin ... a campfire, food ... spawn points all over the place, a lot of them in the woods, out of sight ... a little navigable section of the woods ... use trees as cover ... poke, disengage, run in, drop kick, throw, shoot ... disengage, come back, hunt another pack." Design: `docs/design.md` §7.3.
+
+What's in the APK:
+- **Red Teak** (Main menu → Map ◀ ▶ Red Teak camp, then Begin or Survival; Pause → Map). You start on the longhouse verandah looking south over the camp, the paddies and the valley. A clearing of red laterite: the stilt longhouse (ramps front and west, a verandah, a main room behind half walls you shoot over with the mahjong and count tables, a bunk room), the blue cook tarp with food, the campfire with smoke, the generator, the water tower, a spirit house, motorbikes. East: the log yard (teak stacks for cover, the triad's red seal on the ends), the sawmill and a loaded logging truck on the road out. South-west: the open mine pit with a ramp, a mud pond, a sluice, a pump and an excavator. South: four flooded paddy terraces with rice, dikes and a field hut, a fence at the drop. North and west: the woods, rising, with big buttressed trees, bamboo, bananas, ferns, fallen logs and boulders.
+- **The view:** terraced rice down the hillside to a valley 60 m below (paddies, a river, hamlets) and 37 limestone karst towers out to 1.4 km in the haze, cumulus overhead.
+- **Daylight:** baked sun and sky with the canopy's dappled shade; the sun lights your gun and the men, and your gun goes dark under the verandah or the trees. Leaves sway; the paddies carry the sky.
+- **Enemies** from 22 spawns, 15 of them in the woods. Sandbox: 8, then 3 at a time; more hatchet men, dogs and flamers than the docks. Survival: the usual waves.
+- **Sound:** cicadas, birds and a far gibbon, the generator, the campfire, a radio bolero in the longhouse, frogs in the paddies, the mine pump.
+
+Cloud evidence: `tests/scene/test_jungle.gd` (5 tests: daylight map with every mesh kind and a sun, the player standing on the verandah, the ground solid at the camp, the pit floor and the north slope, paths from the camp to the woods, the west, the paddies and the pit floor, spawns kept and mostly in the woods); the Chinatown, hotel and menu tests pass with the shared changes. Screenshots from ten capture cameras, a line-up of three men in the camp, and a Sandbox run with spawns on (7 men in, firing). Lavapipe (software) counts in the views: 85–190 draw calls, 110k–255k triangles. Not checked in the cloud: the frame rate on the Moto G. The leaves are alpha-cut cards, which is the real cost on a Mali GPU (overdraw), worst looking up in the woods. Pause → Map cost test now has a "sun_shadows" row.
+
+Please try:
+1. Sandbox on Red Teak: poke from the treeline, fall back into the woods, run in. Do the woods work as cover? Too dark or too bright anywhere (the longhouse inside, under the canopy)? Can you read men in the trees?
+2. Does it feel like day, and like the place you described? Does the vista sell the scale?
+3. Frame rate in the woods, in the camp, and looking out over the paddies.
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups: blood stains baked into the paddies' dikes and the field hut (now only the gore system's own); a shallow-water splash for shots into the paddies (they hit the mud under them); a lower-cost foliage setting if the woods are heavy on the phone.
+
+## Red Teak & cross-map transition optimization pass — 2026-12-01 (waiting for the owner)
+
+Owner (2026-12-01): Red Teak ran at ~20 fps at the same settings where Chinatown and Golden Dragon hold 55–60 fps, and returning to the Test Range afterwards in the same session ran ~20 fps worse than before.
+
+What was fixed:
+- **Red Teak (Part A):**
+  - **No phantom Chinatown reflection probes:** `NightAtmosphere._build_probes()` fell back to Chinatown's 8 hardcoded probes when a map had no `"probe"` markers, rendering 48 cubemap faces on load and running multi-probe IBL on every lit pixel (`-38 MB VRAM`). Day maps now use the sky radiance directly unless they list their own probes.
+  - **No 125k-tri real-time sun shadow pass:** `jungle_day.tres` now disables `sun_shadows` (eliminating 45 shadow-only proxy meshes and an alpha-tested foliage shadow pass); a lightweight single sun-direction ray from the camera smoothly darkens the operative's gun under the verandah, cabin roof or cook tarp at zero GPU cost.
+  - **Unshaded baked daylight shaders + mipmapped lightmaps:** `world_jungle.gdshader`, `terrain.gdshader` (top-2 height-blended splat with explicit `textureGrad`), and `paddy_water.gdshader` (analytical sun glint) now run `unshaded, shadows_disabled`, eliminating Mobile PBR lighting/IBL overhead and skipping `jungle_normal.webp` (`-25 MB VRAM`). `foliage.gdshader` and `far.gdshader` moved lighting, translucency (`pow` -> `x²·x²`), vertex tint, and fade scissor threshold into `vertex()`, leaving foliage `fragment()` as 1 texture fetch + multiply + scissor. All map lightmaps (`world`, `world_dry`, `world_jungle`, `terrain`) now use `filter_linear_mipmap`.
+  - **Early-Z draw order, occlusion, distance culling & cell merging:** draw priorities now put gun (0) -> men (1) -> near/mid/far opaque world & terrain (2..5) -> water (6) -> alpha-cut foliage & grass (7) -> far vista (8). Added conservative occluders for the longhouse walls/roof, trucks, and buried hillside cores; added `visibility_range_end = 42 m` on grass and `lod_bias = 0.45` on far karst hills; pruned ~358 unreachable border-wall colliders outside `PLAY`; reused physics query objects in `Squad.build_cover()`. `raw_assets/levels/jungle/optimize_cells.py` (hooked into `bake.py`) merged tiny outer cells (206 -> 81 meshes) and deterministically thinned stacked unreachable border-wall (-9,161 cards, remaining scaled 1.18×) and high-canopy (-2,193 cards, 1.10×) foliage while preserving 100% of undergrowth, mid canopy, rice paddies and distant hill blobs.
+  - Disabled accidental `create_shadow_meshes=true` on 8 newer weapon/augment/arm `.gltf.import` files.
+- **Cross-map transitions & Test Range (Part B):**
+  - **Autoload cleanup on `scene_changed`:** `Gore`, `Fx` (including `ExplosionFx` idle uniform skip), `Ballistics`, `Grenades`, `PlasmaBolts`, `TimeControl`, `Sfx` (3D voices + muffle/concussion), `DebugOverlay`, `TuningMenu`, and `RagdollBudget` now clear cleanly on every map switch instead of carrying active blood decals/drops/gibs, bullet holes, debris, shells, particles, slow-mo, and audio filters into the next map.
+  - **`AdaptiveResolution` reset + 1.5 s load grace:** switching maps now restores native `max_scale` (`1.0`) immediately and ignores the first 1.5 s of pipeline/upload frames so a slow map (or a load hitch) cannot leave the Test Range stuck at 60% scale with Mobile Vulkan's extra upscale pass.
+  - **Tripo cache release between maps:** `EnemyBody.clear_caches()` and `TriadMeshBaker.clear_ready()` release unreferenced Tripo skins/merged meshes on `scene_changed` so switching back to Test Range returns to baseline VRAM (~161 MB vs ~200 MB before).
+  - **Test Range shadows & async safety:** `TestRoom` Sun now uses single-cascade `SHADOW_ORTHOGONAL` instead of 4-split PSSM; guarded `ChinatownMap` async navmesh/spawn callbacks and aligned navmesh voxel heights to remove engine warnings.
+
+Cloud evidence (Vulkan Mobile llvmpipe, 0 enemies):
+- **Red Teak (960×540 uncontended):** `active` 104 -> 64 draws, 211k -> 148k tris, GPU 577 -> 243 ms (**2.4×**); `cam_camp` 152 -> 73 draws, 238k -> 150k tris, GPU 504 -> 337 ms (**1.5×**); `cam_jungle` 126 -> 71 draws, 233k -> 134k tris, GPU 1601 -> 333 ms (**4.8×**); `cam_paddies` 172 -> 84 draws, 227k -> 162k tris; `cam_cabin` 155 -> 76 draws, 253k -> 164k tris; VRAM **240 -> 178 MB** (-62 MB). Side-by-side screenshots confirm identical daylight look, canopy lushness, verandah gun shade, water reflections, and zero occlusion pop-in.
+- **Map transition (`TestRoom -> Red Teak (combat) -> TestRoom`, 320×180 Vulkan):** VRAM returns to baseline (`162.0 -> 223.9 -> 160.9 MB`; previously leaked `+46 MB` to `199.9 MB`), with 0 carried-over gore/fx/ballistics state and 0 orphans.
+- **Validation & tests:** `validate_scripts.gd` 289/289 clean; `tools/check.sh` passes on `test_map_transition`, `test_jungle`, `test_chinatown`, `test_hotel`, `test_test_room`, `test_perf_tuning`, `test_texture_sizes`, `test_gore`, `test_blood`, `test_ballistics`, `test_time_dilation`, `test_menus`, `test_mesh_baker`, `test_music`, `test_audio_feedback`, `test_m32`, `test_slagger`, `test_gauss_arm`, `test_range`, `test_squad_hunt`, `test_main_menu`.
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups:
+

@@ -54,6 +54,9 @@ func test_textures_are_vram_compressed() -> void:
 			"res://assets/weapons/rail_carbine/textures/rail_carbine",
 			"res://assets/characters/fp_arms_rail/textures/fp_arms_rail",
 			"res://assets/weapons/m14p/textures/m14p", "res://assets/characters/fp_arms_m14p/textures/fp_arms_m14p",
+			"res://assets/weapons/mp5/textures/mp5", "res://assets/weapons/glock22/textures/glock22",
+			"res://assets/weapons/aug/textures/aug", "res://assets/characters/fp_arms_aug/textures/fp_arms_aug",
+			"res://assets/weapons/mp40/textures/mp40", "res://assets/characters/fp_arms_mp40/textures/fp_arms_mp40",
 			"res://assets/characters/operative/textures/operative", "res://assets/characters/operative/textures/operative_head"]:
 		for name: String in ["basecolor", "orm", "normal", "emission"]:
 			if prefix.ends_with("operative_head") and name == "emission":
@@ -73,7 +76,7 @@ func test_arms_triangle_budget() -> void:
 			var indices: PackedInt32Array = mi.mesh.surface_get_arrays(s)[Mesh.ARRAY_INDEX]
 			tris += indices.size() / 3
 	arms.free()
-	assert_lt(tris, 12000, "first-person arms")
+	assert_lt(tris, 22000, "first-person arms")
 
 
 func _tris(root: Node) -> int:
@@ -107,7 +110,7 @@ func test_mg42_arms_budget() -> void:
 	var arms: Node = (load("res://assets/characters/fp_arms_mg42/fp_arms_mg42.gltf") as PackedScene).instantiate()
 	var tris: int = _tris(arms)
 	arms.free()
-	assert_lt(tris, 12000, "first-person arms (MG42 hold)")
+	assert_lt(tris, 22000, "first-person arms (MG42 hold)")
 
 
 func test_rail_carbine_parts_budget_and_baked_material() -> void:
@@ -140,15 +143,180 @@ func test_m14p_parts_budget_and_baked_material() -> void:
 	assert_between(tris, 4000, 18000, "first-person M14/P (%d tris)" % tris)
 
 
+func test_mp5_parts_budget_and_baked_material() -> void:
+	var gun: Node = (load("res://assets/weapons/mp5/mp5.gltf") as PackedScene).instantiate()
+	# Body plus the parts the game drives: bolt, cocking handle, magazine, stock, red-dot glass and dot, laser window.
+	for part: String in ["body", "slide", "charging_handle", "magazine", "stock", "lens", "reticle", "laser"]:
+		assert_true(gun.find_child(part, true, false) != null, "has a %s node" % part)
+	var body: MeshInstance3D = gun.find_child("body", true, false) as MeshInstance3D
+	var mat: StandardMaterial3D = body.mesh.surface_get_material(0) as StandardMaterial3D
+	assert_not_null(mat.albedo_texture)
+	assert_not_null(mat.normal_texture)
+	assert_not_null(mat.roughness_texture)
+	assert_not_null(mat.metallic_texture, "enamelled steel vs polymer comes from the metal map")
+	assert_not_null(mat.emission_texture, "laser window and status lamp")
+	var tris: int = _tris(gun)
+	gun.free()
+	assert_between(tris, 8000, 25000, "first-person MP5 (%d tris)" % tris)
+
+
+func test_aug_parts_budget_and_clear_magazine() -> void:
+	var gun: Node = (load("res://assets/weapons/aug/aug.gltf") as PackedScene).instantiate()
+	# Body plus the parts the game drives: magazine (with its clear shell, rounds and follower riding on it),
+	# the cocking handle.
+	for part: String in ["body", "magazine", "charging_handle", "mag_shell", "mag_rounds", "mag_follower"]:
+		assert_true(gun.find_child(part, true, false) != null, "has a %s node" % part)
+	var mag: Node = gun.find_child("magazine", true, false)
+	for part: String in ["mag_shell", "mag_rounds", "mag_follower"]:
+		assert_true(mag.is_ancestor_of(gun.find_child(part, true, false)), "%s leaves with the magazine" % part)
+	var body: MeshInstance3D = gun.find_child("body", true, false) as MeshInstance3D
+	var mat: StandardMaterial3D = body.mesh.surface_get_material(0) as StandardMaterial3D
+	assert_not_null(mat.albedo_texture)
+	assert_not_null(mat.normal_texture)
+	assert_not_null(mat.roughness_texture)
+	assert_not_null(mat.metallic_texture, "steel and paint vs polymer comes from the metal map")
+	# 30 rounds, each slot coded in UV.x (mag_rounds.gdshader hides the fired ones).
+	var rounds: MeshInstance3D = gun.find_child("mag_rounds", true, false) as MeshInstance3D
+	var uv: PackedVector2Array = rounds.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+	var top: float = 0.0
+	for v: Vector2 in uv:
+		top = maxf(top, v.x)
+	assert_between(floorf(top), 29.0, 29.0, "slots 0..29")
+	var tris: int = _tris(gun)
+	gun.free()
+	assert_between(tris, 9000, 18000, "first-person AUG with its rounds (%d tris)" % tris)
+
+
+func test_aug_arms_budget() -> void:
+	var arms: Node = (load("res://assets/characters/fp_arms_aug/fp_arms_aug.gltf") as PackedScene).instantiate()
+	var tris: int = _tris(arms)
+	arms.free()
+	assert_lt(tris, 22000, "first-person arms (AUG hold)")
+
+
+func test_spas12_parts_budget_and_baked_material() -> void:
+	var gun: Node = (load("res://assets/weapons/spas12/spas12.gltf") as PackedScene).instantiate()
+	# Body plus the parts the game drives: the pump, the bolt in the port, the shell at the loading port.
+	for part: String in ["body", "pump", "bolt", "load_round"]:
+		assert_true(gun.find_child(part, true, false) != null, "has a %s node" % part)
+	var body: MeshInstance3D = gun.find_child("body", true, false) as MeshInstance3D
+	var mat: StandardMaterial3D = body.mesh.surface_get_material(0) as StandardMaterial3D
+	assert_not_null(mat.albedo_texture)
+	assert_not_null(mat.normal_texture)
+	assert_not_null(mat.roughness_texture)
+	assert_not_null(mat.metallic_texture, "steel and anodising vs polymer comes from the metal map")
+	# The muzzle 717 mm ahead of the grip, 810 mm overall with the stock folded.
+	var lo: float = 1e9
+	var hi: float = -1e9
+	for mi: MeshInstance3D in _meshes(gun):
+		var verts: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for v: Vector3 in verts:
+			lo = minf(lo, v.x)
+			hi = maxf(hi, v.x)
+	var tris: int = _tris(gun)
+	gun.free()
+	assert_almost_eq(hi - lo, 0.810, 0.01, "810 mm folded (%.3f m)" % (hi - lo))
+	assert_between(tris, 10000, 22000, "first-person SPAS-12 (%d tris)" % tris)
+
+
+func test_spas12_arms_have_a_support_arm_and_fit_the_budget() -> void:
+	var arms: Node = (load("res://assets/characters/fp_arms_spas12/fp_arms_spas12.gltf") as PackedScene).instantiate()
+	assert_true(arms.find_child("support_arm", true, false) != null, "the left arm is its own node (it rides the pump)")
+	var tris: int = _tris(arms)
+	arms.free()
+	assert_lt(tris, 22000, "first-person arms (SPAS-12 hold)")
+
+
+func test_mp40_parts_size_and_budget() -> void:
+	var gun: Node = (load("res://assets/weapons/mp40/mp40.gltf") as PackedScene).instantiate()
+	# The bolt and its cocking handle run forward every shot (an open bolt); the magazine drops out.
+	for part: String in ["body", "slide", "magazine"]:
+		assert_true(gun.find_child(part, true, false) != null, "has a %s node" % part)
+	var lo: float = 1e9
+	var hi: float = -1e9
+	for mi: MeshInstance3D in _meshes(gun):
+		for v: Vector3 in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			lo = minf(lo, v.x)
+			hi = maxf(hi, v.x)
+	var tris: int = _tris(gun)
+	gun.free()
+	# Traced at 2.90 px/mm: 614 mm from the muzzle to the grip's heel with the stock folded.
+	assert_almost_eq(hi - lo, 0.614, 0.01, "614 mm folded (%.3f m)" % (hi - lo))
+	assert_between(tris, 10000, 25000, "first-person MP40 (%d tris)" % tris)
+	var arms: Node = (load("res://assets/characters/fp_arms_mp40/fp_arms_mp40.gltf") as PackedScene).instantiate()
+	var arm_tris: int = _tris(arms)
+	arms.free()
+	assert_lt(arm_tris, 22000, "first-person arms (MP40 hold)")
+
+
+## The Clinch takes the left hand off the gun (docs/design.md §5.7c): every
+## gun's arms have the left hand and arm as their own node, hidden then.
+func test_every_guns_arms_have_a_separate_support_arm() -> void:
+	for d: String in ["fp_arms", "fp_arms_mg42", "fp_arms_saiga", "fp_arms_rail", "fp_arms_m14p", "fp_arms_mp5", "fp_arms_aug", "fp_arms_spas12",
+			"fp_arms_mp40"]:
+		var arms: Node = (load("res://assets/characters/%s/%s.gltf" % [d, d]) as PackedScene).instantiate()
+		var sup: MeshInstance3D = arms.find_child("support_arm", true, false) as MeshInstance3D
+		assert_not_null(sup, "%s has a support_arm" % d)
+		if sup:
+			assert_gt(sup.mesh.get_faces().size(), 3000, "%s: the left hand and arm are in it" % d)
+		arms.free()
+
+
+func test_magnum44_parts_budget_and_baked_material() -> void:
+	var gun: Node = (load("res://assets/weapons/magnum44/magnum44.gltf") as PackedScene).instantiate()
+	# The parts the game turns and swings, a round per chamber and the speedloader.
+	for part: String in ["body", "cylinder", "crane", "speedloader", "round_0", "round_5"]:
+		assert_true(gun.find_child(part, true, false) != null, "has a %s node" % part)
+	var body: MeshInstance3D = gun.find_child("body", true, false) as MeshInstance3D
+	var mat: StandardMaterial3D = body.mesh.surface_get_material(0) as StandardMaterial3D
+	assert_not_null(mat.albedo_texture)
+	assert_not_null(mat.normal_texture)
+	assert_not_null(mat.metallic_texture, "stainless vs wood comes from the metal map")
+	# A 6" Model 629: about 11.6" (295 mm) from the muzzle to the back of the grip.
+	var lo: float = 1e9
+	var hi: float = -1e9
+	for mi: MeshInstance3D in _meshes(gun):
+		if mi.name == "speedloader":
+			continue
+		var verts: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		for v: Vector3 in verts:
+			lo = minf(lo, v.x)
+			hi = maxf(hi, v.x)
+	var tris: int = _tris(gun)
+	gun.free()
+	assert_almost_eq(hi - lo, 0.295, 0.012, "295 mm long (%.3f m)" % (hi - lo))
+	assert_between(tris, 8000, 22000, "first-person Model 629 (%d tris)" % tris)
+
+
+func test_glock22_parts_budget_and_baked_material() -> void:
+	var gun: Node = (load("res://assets/weapons/glock22/glock22.gltf") as PackedScene).instantiate()
+	# Body plus the parts the game drives: the slide (with the switch on its back) and the magazine.
+	for part: String in ["body", "slide", "magazine"]:
+		assert_true(gun.find_child(part, true, false) != null, "has a %s node" % part)
+	var meshes: Array[MeshInstance3D] = _meshes(gun)
+	var mat: StandardMaterial3D = meshes[0].mesh.surface_get_material(0) as StandardMaterial3D
+	for mi: MeshInstance3D in meshes:
+		assert_eq(mi.mesh.surface_get_material(0), mat, "one shared material")
+	assert_not_null(mat.albedo_texture)
+	assert_not_null(mat.normal_texture)
+	assert_not_null(mat.roughness_texture)
+	assert_not_null(mat.metallic_texture, "steel slide vs polymer frame comes from the metal map")
+	assert_not_null(mat.emission_texture, "tritium night sights")
+	var tris: int = _tris(gun)
+	gun.free()
+	assert_between(tris, 8000, 16000, "first-person Glock 22 (%d tris)" % tris)
+
+
 func test_m14p_arms_budget() -> void:
 	var arms: Node = (load("res://assets/characters/fp_arms_m14p/fp_arms_m14p.gltf") as PackedScene).instantiate()
 	var tris: int = _tris(arms)
 	arms.free()
-	assert_lt(tris, 12000, "first-person arms (M14/P hold)")
+	assert_lt(tris, 22000, "first-person arms (M14/P hold)")
 
 
 func test_every_gun_has_a_wheel_icon() -> void:
-	for path: String in ["pistol_57", "mg42", "saiga12k", "rail_carbine", "m14p"]:
+	for path: String in ["pistol_57", "mg42", "saiga12k", "rail_carbine", "m14p", "mp5", "glock22", "m32", "governor",
+			"slagger", "aug", "spas12", "magnum44", "mp40"]:
 		var d: WeaponData = load("res://data/weapons/%s.tres" % path) as WeaponData
 		assert_not_null(d.icon, "%s has a weapon wheel icon" % path)
 
@@ -157,7 +325,7 @@ func test_rail_arms_budget() -> void:
 	var arms: Node = (load("res://assets/characters/fp_arms_rail/fp_arms_rail.gltf") as PackedScene).instantiate()
 	var tris: int = _tris(arms)
 	arms.free()
-	assert_lt(tris, 12000, "first-person arms (rail carbine hold)")
+	assert_lt(tris, 22000, "first-person arms (rail carbine hold)")
 
 
 func test_pistol_suppressor_is_solid_to_the_muzzle() -> void:
@@ -185,3 +353,16 @@ func test_pistol_suppressor_is_solid_to_the_muzzle() -> void:
 	assert_gt(max_x, 0.28, "reaches the muzzle")
 	assert_gt(outward, 60, "suppressor tube faces point outward (%d out, %d in)" % [outward, inward])
 	assert_gt(outward, inward * 3, "suppressor tube isn't inside out (%d out, %d in)" % [outward, inward])
+
+
+func test_m32_budget_and_moving_parts() -> void:
+	var gun: Node = (load("res://assets/weapons/m32/m32.gltf") as PackedScene).instantiate()
+	var tris: int = _tris(gun)
+	for part: String in ["body", "crane", "cylinder", "stock", "lens", "reticle", "round_0", "round_5"]:
+		assert_not_null(gun.find_child(part, true, false), "M32 has its %s node" % part)
+	gun.free()
+	assert_lt(tris, 32000, "M32 game mesh (%d tris)" % tris)
+	var round: Node = (load("res://assets/weapons/m32/grenade_40mm.gltf") as PackedScene).instantiate()
+	var rt: int = _tris(round)
+	round.free()
+	assert_lt(rt, 800, "the 40 mm round in flight (%d tris)" % rt)

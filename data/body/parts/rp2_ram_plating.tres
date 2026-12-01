@@ -4,7 +4,6 @@
 [ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
 [ext_resource type="Script" path="res://src/body/part_visual.gd" id="3"]
 [ext_resource type="Script" path="res://src/body/stat_requirement.gd" id="4"]
-[ext_resource type="PackedScene" path="res://assets/augments/passives/rp2_ram_plating/rp2_ram_plating.gltf" id="5"]
 
 [sub_resource type="Resource" id="mod_0"]
 script = ExtResource("2")
@@ -39,7 +38,7 @@ mul = 0.95
 [sub_resource type="Resource" id="vis_0"]
 script = ExtResource("3")
 socket = &"root"
-scene = ExtResource("5")
+scene_path = "res://assets/augments/passives/rp2_ram_plating/rp2_ram_plating.gltf"
 model_space = true
 
 [resource]
@@ -54,5 +53,5 @@ heat_w = 0.0
 capacity = 2
 modifiers = Array[ExtResource("2")]([SubResource("mod_0"), SubResource("mod_1"), SubResource("mod_2"), SubResource("mod_3"), SubResource("mod_4")])
 requirements = Array[ExtResource("4")]([])
-synergy = "Impact multiplies slide and melee knockback: with mass and strength, slides break bodies."
+synergy = "Impact multiplies slide and melee knockback: with mass and strength, slides throw men higher and the ram charge breaks bodies."
 visuals = Array[ExtResource("3")]([SubResource("vis_0")])

@@ -241,11 +241,13 @@ part("oc2_respirocytes", "OC-2 Respirocyte Blood", BLOOD, 0.1, 10, 0, 2,
 
 # ============================================================== actives (hand-edited files) and presets
 ACTIVES = ["rx9_reflex_overclock", "gx4_gauss_arm", "mw7_monofilament_whip", "nt5_mesh_arm", "bw6_fan_shield", "sd3_shrike_drone",
-           "ad2_arc_projector", "kr5_ram_thrusters", "tc4_thermoptic_shroud"]
+           "ad2_arc_projector", "kr5_ram_thrusters", "tc4_thermoptic_shroud", "sx8_urticating_setae",
+           "lc6_lorentz_catcher", "hv3_harvester_hive"]
 ORDER = [SUIT, HEAD, EYES, EARS, NERVOUS, SKELETON, MUSCLE, ORGANS, TORSO, ARMS, HANDS, LEGS, SPINE, BACK, SKIN, BLOOD]
 ACTIVE_LOC = {"rx9_reflex_overclock": NERVOUS, "gx4_gauss_arm": ARMS, "mw7_monofilament_whip": ARMS, "nt5_mesh_arm": ARMS,
               "bw6_fan_shield": ARMS, "sd3_shrike_drone": BACK, "ad2_arc_projector": BACK, "kr5_ram_thrusters": BACK,
-              "tc4_thermoptic_shroud": SKIN}
+              "tc4_thermoptic_shroud": SKIN, "sx8_urticating_setae": ARMS,
+              "lc6_lorentz_catcher": ARMS, "hv3_harvester_hive": HANDS}
 
 PRESETS = {
     "loadout_default": ("Operator", "The all-rounder: titanium frame, fast muscle, cooling, the synaptic accelerator; RX-9 and the GX-4 arm.",
@@ -431,6 +433,50 @@ active("tc4_thermoptic_shroud", "TC-4 Thermoptic Shroud", "TC-4", SKIN, "cloak/t
             ("upper_arm.L", CYL, (0.01, 0.004, 0.01), (0.05, 0.12, 0.0), "glow", (0, 0, 90)), ("upper_arm.R", CYL, (0.01, 0.004, 0.01), (-0.05, 0.12, 0.0), "glow", (0, 0, 90)),
             ("thigh.L", CYL, (0.01, 0.004, 0.01), (0.07, 0.2, 0.02), "glow", (0, 0, 90)), ("thigh.R", CYL, (0.01, 0.004, 0.01), (-0.07, 0.2, 0.02), "glow", (0, 0, 90))])
 
+active("sx8_urticating_setae", "SX-8 Urticating Setae", "SX-8", ARMS, "setae/setae.gd", "setae/setae_data.gd", 3.0, 15, 10, 2,
+       "A bank of 24 ports along the back of the left forearm, each over a nanite assembler. LB brings the arm up and the "
+       "assemblers grow two long, hair-thin fibres out of every port while the world slows to a crawl. LT marks the body part "
+       "under the crosshair: four marks, five with sharp eyes, several on one man if you like. RT throws: time comes back, the "
+       "arm whips across, the fibres stiffen into needles in flight and home on their marks. Each bundle leaves a cavitation "
+       "wound that takes most men apart.",
+       [("processing", 1.15, "tracking five bodies through slowed time takes a co-processor")],
+       "Needs processing ×1.15 (SA-2). Processing stretches the marking time (5 s at ×1.20); perception ×1.20 (OB-5, TG-6) "
+       "gives the fifth mark; usable strength sets how fast the needles fly and how hard each cavity hits (the Operator's "
+       "bursts a torso; a light body only kills). The fibres regrow in about 12 s, faster with spare power. Takes the left "
+       "arm: not with the NT-5 or the BW-6; the gun goes down while it's out.",
+       (0.45, 0.35, 0.3), (1.0, 0.0, 0.08, 0.5, 1.0), (80, 220), mount="arm_left",
+       scene="res://assets/augments/sx8_urticating_setae/sx8_urticating_setae.gltf", view=vm((-0.5, 0.16, 0.26), (1.0, 0.02, -0.1)),
+       vis=[("forearm.L", BOX, (0.05, 0.2, 0.03), (0.0, 0.14, 0.04), "hardware"), ("forearm.L", BOX, (0.002, 0.16, 0.002), (0.0, 0.14, 0.057), "glow")])
+
+
+active("lc6_lorentz_catcher", "LC-6 Lorentz Catcher", "LC-6", ARMS, "catcher/lorentz_catcher.gd", "catcher/lorentz_catcher_data.gd", 3.5, 10, 5, 3,
+       "Eight coil petals on a drive ring behind the left wrist. Hold LB: they bloom forward round the open hand and throw a "
+       "pulsed magnetic field out in front of you. Rounds fired at you from the front are braked to a stop by eddy currents and "
+       "held, hot, in a cloud in front of the palm. Let go of LB (or run out of hold time) and the coils throw every round it "
+       "caught back out, as a spread over a wide area where you're aiming. It throws back exactly what it caught.",
+       [("heat_dissipation_w", 500.0, "every round it stops dumps its energy into the coils as heat")],
+       "Needs 500 W of cooling (HS-5, or HP-4 with OC-2). Each catch puts a third of the round's energy into the body as heat: "
+       "overheat and it lets go of everything at once. Power supply sets how many it holds (40 at 450 W, 58 with a PC-3); the "
+       "power reserve pays to throw them back (short of it they go slower). Perception sends more of the spread onto bodies. "
+       "Six seconds of hold. Takes the left arm: not with the NT-5, BW-6 or SX-8; the gun goes down while it's up.",
+       (0.35, 0.3, 0.4), (6.0, 1.0, 0.75, 1.5, 1.5), (120, 200), mount="arm_left",
+       scene="res://assets/augments/lc6_lorentz_catcher/lc6_lorentz_catcher.gltf", view=vm((-0.5, 0.17, 0.34), (1.0, 0.02, -0.04)),
+       vis=[("forearm.L", CYL, (0.06, 0.03, 0.06), (0.0, 0.24, 0.0), "hardware"), ("forearm.L", CYL, (0.062, 0.004, 0.062), (0.0, 0.24, 0.0), "glow")])
+
+
+active("hv3_harvester_hive", "HV-3 Harvester Hive", "HV-3", HANDS, "hive/harvester_hive.gd", "hive/harvester_hive_data.gd", 1.4, 10, 5, 2,
+       "A hive grafted into the left hand. Select it on the D-pad and press LB with a man near the crosshair: the hand comes up, "
+       "the iris in the palm blooms open, and a few hundred harvester microdrones pour out at him. They wrap him and strip him to "
+       "the muscle in under a second, then stream back into the palm with what they took, and the hive's reactor turns it into "
+       "repair nanites in your blood: over a third of your health, back at once. An emergency heal that kills.",
+       [("processing", 1.1, "steering six hundred harvesters at once takes a co-processor")],
+       "Needs processing ×1.10 (SA-2). Heals 38 % of max health, so a tougher body gets more back. Connectivity extends the reach (16 m, 20.5 m with an MR-1, "
+       "25 m with an NL-3). The reactor's heat has to go somewhere: cooling sets how fast the hive rebuilds the swarm (about 22 s "
+       "at 380 W, 15 s with HS-5). Takes the left hand while it works: the gun goes down for under two seconds. Whoever sees a man "
+       "eaten loses his nerve.",
+       (0.35, 0.3, 0.3), (1.0, 0.0, 0.045, 1.0, 1.0), (40, 120), mount="hand_left",
+       scene="res://assets/augments/hv3_harvester_hive/hv3_harvester_hive.gltf", view=vm((-0.5, 0.28, 0.3), (1.0, -0.3, -0.15)),
+       vis=[("hand.L", CYL, (0.024, 0.006, 0.024), (0.0, 0.05, -0.02), "glow", (90, 0, 0)), ("forearm.L", BOX, (0.026, 0.18, 0.024), (-0.035, 0.12, 0.0), "hardware")])
 
 def body_scene(pid):
     """The part's hardware modelled on the operative, if it has been built."""
@@ -473,7 +519,9 @@ def write_active(p):
             vis.append(f'SubResource("vis_{i}")')
     cls = {"whip/whip_data.gd": "WhipData", "mesh_arm/mesh_arm_data.gd": "MeshArmData", "shield/fan_shield_data.gd": "FanShieldData",
            "drone/shrike_drone_data.gd": "ShrikeDroneData", "arc/arc_projector_data.gd": "ArcProjectorData",
-           "ram/ram_thrusters_data.gd": "RamThrustersData", "cloak/thermoptic_shroud_data.gd": "ThermopticShroudData"}[p["data_script"]]
+           "ram/ram_thrusters_data.gd": "RamThrustersData", "cloak/thermoptic_shroud_data.gd": "ThermopticShroudData",
+           "setae/setae_data.gd": "SetaeData", "catcher/lorentz_catcher_data.gd": "LorentzCatcherData",
+           "hive/harvester_hive_data.gd": "HarvesterHiveData"}[p["data_script"]]
     out = [f'[gd_resource type="Resource" script_class="{cls}" load_steps={len(ext) + len(subs) + 1} format=3]', ""] + ext + [""] + subs
     dep, rec, cd = p["timing"]
     cmax, drain, regen, delay, least = p["charge"]

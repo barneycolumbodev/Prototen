@@ -74,6 +74,8 @@ var sprays_fired: int = 0
 
 ## Blood in the air.
 var drops: BloodDrops
+## The burst thrown out of a wound the moment a round goes in or out.
+var bursts_fx: ImpactBursts
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _splat_mm: MultiMesh
@@ -111,13 +113,20 @@ func _ready() -> void:
 	_rng.randomize()
 	_splat_mm = _make_mm(MAX_SPLATS + MAX_SPOTS, SPLAT_TEX, 4.0, "BloodStains")
 	_splat_mat = _splat_mm.mesh.surface_get_material(0) as ShaderMaterial
-	_splat_mm.visible_instance_count = MAX_SPLATS + MAX_SPOTS
 	_stain_xform.resize(MAX_SPLATS + MAX_SPOTS)
 	_stain_data.resize(MAX_SPLATS + MAX_SPOTS)
 	_pool_mm = _make_mm(MAX_POOLS, POOL_TEX, 1.0, "BloodPools")
 	_pool_mat = _pool_mm.mesh.surface_get_material(0) as ShaderMaterial
 	drops = BloodDrops.new()
 	add_child(drops)
+	bursts_fx = ImpactBursts.new()
+	add_child(bursts_fx)
+	get_tree().scene_changed.connect(_on_scene_changed)
+
+
+func _on_scene_changed() -> void:
+	clear()
+	EnemyBody.clear_caches()
 
 
 ## Weapon-specific gore (WeaponData.gore_style), e.g. the GX-4's corkscrew
@@ -185,13 +194,18 @@ func _amount() -> float:
 
 
 ## A round went into (and maybe out of) a body. `scale`: how violent (1 = a
-## pistol round to the torso).
-## - Entry: a little fine back-spatter toward the shooter.
-## - Exit (the round went through): a cone of drops along the round, faster
-##   and heavier with the energy it left; a fine spray on head shots and
-##   heavy hits; a gout that carries on to whatever is behind and leaves the
-##   big stain there.
-## - No exit: sometimes a drop falls from the wound.
+## pistol round to the torso). Owner, 2026-11-13: the moment of impact needs
+## more punch, clearest in RX-9 slow motion: "the round clearly entering,
+## exiting, throwing a blood splatter that's reasonably sized but brutal into
+## a nearby object or surface" (Brutal Doom, Soldier of Fortune, but
+## restrained, and cheap).
+## - Entry: a small burst (ImpactBursts) and a fast back-spatter toward the
+##   shooter.
+## - Exit (the round went through): a fan burst along the round, a cone of
+##   drops, a few dark bits of tissue, a fine spray on head shots and heavy
+##   hits, and the gout: the bulk of what left, in one piece, carried to
+##   whatever is behind, where it leaves the big stain.
+## - No exit: a heavier burst at the entry and sometimes a drop falls.
 func flesh_hit(hit: BallisticHit, scale: float, headshot: bool) -> void:
 	if not is_on():
 		return
@@ -199,18 +213,27 @@ func flesh_hit(hit: BallisticHit, scale: float, headshot: bool) -> void:
 	var k: float = clampf(scale, 0.3, 4.0) * _amount()
 	var back: Vector3 = (hit.normal * 0.75 - hit.direction * 0.25).normalized()
 	var floor_y: float = _floor_y(hit.point)
-	drops.cone(hit.point, back, roundi(4.0 * k), 0.6, 2.2 + 0.8 * k, 34.0, 0.004, 0.011, 2.2,
-			1 if k > 1.2 else 0, Vector3.ZERO, floor_y, 0.9)
-	if hit.result == BallisticHit.Result.PENETRATED:
+	var through: bool = hit.result == BallisticHit.Result.PENETRATED
+	var c: float = drops.clock
+	bursts_fx.emit(c, hit.point, back, (0.07 + 0.025 * k) * (1.0 if through else 1.35), 0.11, 0.022, false)
+	drops.cone(hit.point, back, roundi(6.0 * k), 1.2, 3.2 + 1.0 * k, 30.0, 0.004, 0.012, 2.0,
+			1 if k > 1.0 else 0, Vector3.ZERO, floor_y, 0.9)
+	if through:
 		var fast: float = sqrt(k)
-		drops.cone(hit.exit_point, hit.direction, mini(roundi(9.0 * k), 36), 1.5, 4.5 + 4.5 * fast, 17.0, 0.006, 0.02,
-				0.9, clampi(roundi(3.0 * k), 2, 7), Vector3.ZERO, floor_y)
+		var reach: float = clampf(0.22 + 0.1 * k, 0.22, 0.6)
+		bursts_fx.emit(c, hit.exit_point, hit.direction, reach, 0.2 + 0.04 * fast, 0.045, true)
+		drops.cone(hit.exit_point, hit.direction, mini(roundi(12.0 * k), 40), 2.0, 5.0 + 4.5 * fast, 16.0, 0.006, 0.022,
+				0.9, clampi(roundi(3.0 * k), 2, 8), Vector3.ZERO, floor_y)
+		# Bits of tissue: few, heavy, dark; they carry and leave their own marks.
+		drops.cone(hit.exit_point, hit.direction, clampi(roundi(1.5 * k), 1, 5), 3.0, 4.0 + 3.0 * fast, 12.0, 0.016,
+				0.026, 0.35, clampi(roundi(1.5 * k), 1, 5), Vector3.ZERO, floor_y, BloodDrops.MAX_FLIGHT,
+				BloodDrops.KIND_CHUNK)
 		if headshot or k > 1.6:
 			mist(hit.exit_point, hit.direction, k)
 		# The gout: the bulk of what leaves, in one piece, to the wall behind.
 		var out: Vector3 = (hit.direction + Vector3(0, _rng.randf_range(-0.03, 0.1), 0)).normalized()
-		drops.emit(hit.exit_point, out * (6.0 + 2.5 * fast), 0.026 + 0.006 * k, 0.35, true, floor_y, BloodDrops.MAX_FLIGHT,
-				0.26 + 0.15 * k)
+		drops.emit(hit.exit_point, out * (6.5 + 2.5 * fast), 0.028 + 0.006 * k, 0.3, true, floor_y, BloodDrops.MAX_FLIGHT,
+				clampf(0.38 + 0.2 * k, 0.38, 0.95))
 	elif _rng.randf() < 0.5:
 		drip(hit.point, 0.012 + 0.003 * k)
 	if headshot:
@@ -345,6 +368,8 @@ func _stain(ring: Array[int], point: Vector3, n: Vector3, x: Vector3, sx: float,
 	_stain_data[i] = Color(float(cell), 1.0, drops.clock, run_time)
 	_splat_mm.set_instance_transform(i, _stain_xform[i])
 	_splat_mm.set_instance_custom_data(i, _stain_data[i])
+	if i + 1 > _splat_mm.visible_instance_count:
+		_splat_mm.visible_instance_count = i + 1
 	splats_placed += 1
 
 
@@ -440,6 +465,7 @@ func throw_gib(mesh: Mesh, xform: Transform3D, velocity: Vector3, spin: Vector3,
 	g.freeze = false
 	g.visible = true
 	g.collision_layer = Ballistics.LAYER_DEBRIS
+	g.collision_mask = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS | Ballistics.LAYER_DEBRIS
 	g.global_transform = xform
 	g.linear_velocity = velocity
 	g.angular_velocity = spin
@@ -496,6 +522,7 @@ func gib_piece(name: StringName) -> Mesh:
 			_gib_lib[StringName(mi.name)] = mi.mesh
 		root.free()
 		_gib_mat = StandardMaterial3D.new()
+		_gib_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
 		_gib_mat.vertex_color_use_as_albedo = true
 		_gib_mat.roughness = 0.28
 		_gib_mat.metallic_specular = 0.6
@@ -590,6 +617,64 @@ func burst_chunks(at: Vector3, dir: Vector3, count: int, speed: float) -> void:
 				v * speed * _rng.randf_range(0.4, 1.0), Vector3(_rng.randf_range(-20, 20), _rng.randf_range(-20, 20), 0), sz, mat, scale)
 
 
+# ------------------------------------------------------------------ plasma (docs/design.md §4.9)
+
+## A plasma bolt struck flesh: no gunshot spray, a burn. Sparks of molten
+## matter and greasy smoke where it went in; burned clean `through`, cooked
+## pieces and a thin, half-boiled spray blow out of the back.
+func plasma_hit(hit: BallisticHit, charge: float, through: bool) -> void:
+	Fx._emit(&"sparks", hit.point, hit.normal, Color(1.0, 0.62, 0.22, 1.0), 10 + roundi(22.0 * charge), 1.0 + 1.4 * charge)
+	Fx._emit(&"smoke", hit.point, Vector3.UP, Color(0.2, 0.18, 0.17, 0.4), 2 + roundi(3.0 * charge), 0.6)
+	Sfx.play_at(&"plasma_flesh", hit.point, 0.0, 0.1)
+	if not is_on():
+		return
+	sprays_fired += 1
+	var floor_y: float = _floor_y(hit.point)
+	if through:
+		var out: Vector3 = hit.point + hit.direction * 0.32
+		Fx._emit(&"sparks", out, hit.direction, Color(1.0, 0.5, 0.15, 1.0), 26, 2.4)
+		Fx._emit(&"smoke", out, hit.direction, Color(0.16, 0.14, 0.13, 0.45), 4, 1.2)
+		drops.cone(out, hit.direction, roundi(10.0 * charge * _amount()) + 2, 1.6, 4.0 + 3.0 * charge, 22.0, 0.004, 0.012,
+				1.4, 1, Vector3.ZERO, floor_y, 0.6)
+		charred_chunks(out, hit.direction, 2 + roundi(3.0 * charge), 4.0 + 5.0 * charge, 4.0)
+	else:
+		drops.cone(hit.point, hit.normal, roundi(4.0 * _amount()), 1.0, 2.0, 35.0, 0.003, 0.008, 2.0, 0, Vector3.ZERO,
+				floor_y, 0.6)
+
+
+var _char_mat: StandardMaterial3D
+
+
+## Burned pieces thrown from `at` along `dir`: black, glowing at the edges;
+## the first couple go on burning where they land for `burn_s` seconds.
+func charred_chunks(at: Vector3, dir: Vector3, count: int, speed: float, burn_s: float) -> void:
+	if not is_maximum():
+		return
+	if _char_mat == null:
+		_char_mat = StandardMaterial3D.new()
+		_char_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
+		_char_mat.albedo_color = Color(0.035, 0.028, 0.022)
+		_char_mat.roughness = 0.92
+		_char_mat.emission_enabled = true
+		_char_mat.emission = Color(1.0, 0.3, 0.05)
+		_char_mat.emission_energy_multiplier = 0.55
+	var meat: Array[StringName] = [&"gib_meat_a", &"gib_meat_b", &"gib_meat_c"]
+	for i: int in count:
+		var sz: float = _rng.randf_range(0.025, 0.055)
+		var mesh: Mesh = gib_piece(meat[i % 3])
+		var scale: float = sz / 0.05
+		if mesh == null:
+			var box: BoxMesh = BoxMesh.new()
+			box.size = Vector3(sz, sz * 0.7, sz)
+			mesh = box
+			scale = 1.0
+		var v: Vector3 = (dir.normalized() + Vector3(_rng.randf_range(-0.7, 0.7), _rng.randf_range(-0.1, 0.9), _rng.randf_range(-0.7, 0.7))).normalized()
+		var g: RigidBody3D = throw_gib(mesh, Transform3D(Basis.from_euler(Vector3(_rng.randf() * TAU, _rng.randf() * TAU, 0)), at),
+				v * speed * _rng.randf_range(0.5, 1.0), Vector3(_rng.randf_range(-15, 15), _rng.randf_range(-15, 15), 0), sz, _char_mat, scale)
+		if g and i < 2 and burn_s > 0.0:
+			Fx.burn_at(g, at, Vector3.UP, burn_s, true)
+
+
 func clear() -> void:
 	_big[2] = 0
 	_big[3] = 0
@@ -600,21 +685,31 @@ func clear() -> void:
 	for i: int in MAX_SPLATS + MAX_SPOTS:
 		_splat_mm.set_instance_transform(i, gone)
 		_stain_xform[i] = gone
+	_splat_mm.visible_instance_count = 0
 	_pools.clear()
 	_pool_mm.visible_instance_count = 0
 	drops.clear()
+	bursts_fx.clear()
+	if gauss != null:
+		gauss.clear()
 	for g: RigidBody3D in _gibs:
 		if is_instance_valid(g):
 			g.visible = false
 			g.freeze = true
 			g.collision_layer = 0  # hidden gibs mustn't stop rounds (throw_gib turns it back on)
+			g.collision_mask = 0
+			g.global_position = Vector3(0, -500, 0)
+	_gib_age.clear()
 
 
 func _process(delta: float) -> void:
 	for l: BloodDrops.Landing in drops.advance(delta):
 		_on_landing(l)
-	_splat_mat.set_shader_parameter(&"now", drops.clock)
-	_pool_mat.set_shader_parameter(&"now", drops.clock)
+	if splat_count() > 0:
+		_splat_mat.set_shader_parameter(&"now", drops.clock)
+	bursts_fx.set_clock(drops.clock)
+	if not _pools.is_empty():
+		_pool_mat.set_shader_parameter(&"now", drops.clock)
 	if not _fading.is_empty():
 		for i: int in _fading.keys():
 			var left: float = _fading[i] - delta
@@ -742,6 +837,7 @@ func _chunk_material(bone: bool) -> StandardMaterial3D:
 	if _chunk_mats.is_empty():
 		for c: Color in [Color(0.38, 0.03, 0.03), Color(0.8, 0.74, 0.62)]:
 			var m: StandardMaterial3D = StandardMaterial3D.new()
+			m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
 			m.albedo_color = c
 			m.roughness = 0.3
 			_chunk_mats.append(m)

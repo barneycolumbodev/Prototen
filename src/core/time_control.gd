@@ -13,12 +13,28 @@ var dilation_scale: float = 1.0
 var dilation_player_scale: float = 1.0
 ## How much heavier hits land at full dilation (set by the part's data).
 var dilation_impact_boost: float = 1.0
+## The Clinch's decision window (docs/design.md §5.7c): its own scale, so it
+## ends the moment the throw does (a hit-stop would hold the lowest scale to the
+## longest end).
+var window_scale: float = 1.0
 var _hitstop_scale: float = 1.0
 var _hitstop_until_ms: int = 0
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().scene_changed.connect(reset)
+
+
+func reset() -> void:
+	slowmo_scale = 1.0
+	dilation_scale = 1.0
+	dilation_player_scale = 1.0
+	dilation_impact_boost = 1.0
+	window_scale = 1.0
+	_hitstop_scale = 1.0
+	_hitstop_until_ms = 0
+	_apply()
 
 
 ## Freezes time to `time_scale` for `seconds` of real time. Overlapping calls
@@ -36,6 +52,12 @@ func hitstop(seconds: float, time_scale: float) -> void:
 ## Slow motion (weapon wheel now, the time-slowdown part in M2). 1 = normal.
 func set_slowmo(time_scale: float) -> void:
 	slowmo_scale = clampf(time_scale, 0.01, 1.0)
+	_apply()
+
+
+## The Clinch's decision window: `time_scale` until set back to 1.
+func set_window(time_scale: float) -> void:
+	window_scale = clampf(time_scale, 0.05, 1.0)
 	_apply()
 
 
@@ -94,4 +116,4 @@ func _process(_delta: float) -> void:
 
 
 func _apply() -> void:
-	Engine.time_scale = maxf(0.001, slowmo_scale * _hitstop_scale * dilation_scale)
+	Engine.time_scale = maxf(0.001, slowmo_scale * _hitstop_scale * dilation_scale * window_scale)

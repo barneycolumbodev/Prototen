@@ -9,7 +9,8 @@ extends Node3D
 ##
 ## Enemies arrive on a rolling clock (RollingSpawner, data/levels/
 ## chinatown_spawns.tres): 8 at the start, 3 more whenever fewer than 4 are
-## still fighting, always out of sight.
+## still fighting, always out of sight. That's Sandbox; Survival (docs/
+## design.md §8) runs waves here instead (SurvivalRun, `start_survival`).
 ##
 ## Layout coordinates are Blender's (x east, y north, z up); Godot's are
 ## (x, z, -y). See `b2g`.
@@ -23,6 +24,10 @@ const PLAYER_SCENE: PackedScene = preload("res://src/player/player.tscn")
 ## Visual layer of the static map. Character lights and the moon skip it
 ## (its lighting is baked).
 const MAP_LAYER: int = 2
+const WORLD_PRIORITY: int = 2
+## Front-to-back Early-Z distance buckets for opaque map cells (priorities 2..5).
+const WORLD_BUCKETS: int = 4
+const BUCKET_DIST2: Array[float] = [324.0, 1156.0, 2704.0]  # 18 m, 34 m, 52 m
 ## Physics layer for invisible walls: they stop people, not bullets.
 const LAYER_CLIP: int = Ballistics.LAYER_CLIP
 const DETAIL_RANGE: float = 42.0
@@ -30,6 +35,8 @@ const DETAIL_RANGE: float = 42.0
 var layout: Dictionary = {}
 var player: Player
 var wave_mode: RollingSpawner
+## The Survival run, when the game was started as one (null in Sandbox).
+var survival: SurvivalRun
 var combat_hud: CombatHud
 var atmos: NightAtmosphere
 var spawn_points: Array[Vector3] = []
@@ -48,6 +55,12 @@ var _bench: FrameBench
 var _hud: Node
 var _bench_yaw0: float = 0.0
 var _quit_after_bench: bool = false
+var _world_buckets: Array[ShaderMaterial] = []
+var _world_cells: Array[MeshInstance3D] = []
+var _world_centers: PackedVector3Array = PackedVector3Array()
+var _world_cell_bucket: PackedInt32Array = PackedInt32Array()
+var _bucket_cam_pos: Vector3 = Vector3.INF
+var _bucket_timer: float = 0.0
 
 
 static func b2g(v: Array) -> Vector3:
@@ -86,18 +99,235 @@ static func fcolor(d: Dictionary, key: String = "color") -> Color:
 	return Color(r, g, b)
 
 
+# ------------------------------------------------------------------ per-map data (HotelMap overrides)
+
+func layout_path() -> String:
+	return LAYOUT_PATH
+
+
+func map_scene_path() -> String:
+	return MAP_SCENE
+
+
+func lightmap_path() -> String:
+	return LIGHTMAP
+
+
+func spawn_config_path() -> String:
+	return SPAWN_CONFIG
+
+
+func atmos_config_path() -> String:
+	return ATMOS_CONFIG
+
+
+## Prefix of the map's three texture arrays (`<prefix>albedo.webp`...).
+func world_texture_prefix() -> String:
+	return "res://assets/env/world/world_"
+
+
+## Static world shader (indoor maps override with the lean dry variant).
+func world_shader() -> Shader:
+	return preload("res://src/levels/chinatown/world.gdshader")
+
+
+## Whether the map uses outdoor rain/puddle uniforms.
+func is_outdoor() -> bool:
+	return true
+
+
+## Whether the static world shader samples the normal-map texture array.
+## Unshaded baked maps (Red Teak) skip loading it to save ~25 MB VRAM.
+func uses_world_normals() -> bool:
+	return true
+
+
+## Updates a uniform across every distance-bucketed world material.
+func set_world_param(key: StringName, val: Variant) -> void:
+	for m: ShaderMaterial in _world_buckets:
+		m.set_shader_parameter(key, val)
+
+
+## Where Squad.build_cover samples cover: [origin, half extent] pairs.
+func level_cover_regions() -> Array:
+	return cover_regions()
+
+
+## What the navigation mesh is baked from.
+func nav_bounds() -> AABB:
+	# Only the ground floor and the first-floor gallery: no roofs.
+	return AABB(Vector3(-47, -1.0, -35), Vector3(94, 6.0, 81))
+
+
+## Where the benchmark spins the camera (Blender coordinates).
+func bench_point() -> Vector3:
+	return b2g([-8.0, 7.0, -0.15])
+
+
+## The spawner (Sandbox) or Survival director is set up: a map can hook its spawns.
+func _on_spawner(_spawner: RollingSpawner) -> void:
+	pass
+
+
+## A Survival kit picked on the menu for a map other than this one: the next
+## map scene that loads starts the run with it ([doctrine, gun, active]).
+static var pending_survival: Array = []
+## Maps Survival can be played on (the test range has no spawns).
+const SURVIVAL_MAPS: Array[String] = ["res://src/levels/chinatown/chinatown.tscn", "res://src/levels/hotel/hotel.tscn", "res://src/levels/jungle/jungle.tscn"]
+
+
 func _ready() -> void:
-	layout = load_layout()
+	layout = _read_layout()
 	_build_map_meshes()
 	_build_colliders()
 	_build_occluders()
 	_build_markers()
+	_assign_world_buckets(player_start)
 	atmos = NightAtmosphere.new()
 	atmos.name = "Atmosphere"
-	atmos.config = load(ATMOS_CONFIG) as NightAtmosphereConfig
+	atmos.config = load(atmos_config_path()) as NightAtmosphereConfig
 	atmos.map = self
 	add_child(atmos)
-	Sfx.set_room(0.25)
+	Sfx.set_room(room_size())
+	if not pending_survival.is_empty():
+		var kd: Doctrine = pending_survival[0]
+		var kg: WeaponData = pending_survival[1]
+		var ka: ActivePartData = pending_survival[2]
+		pending_survival = []
+		start_survival.call_deferred(kd, kg, ka)
+		return
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with("--survival"):
+			# Cloud captures and tests: --survival[=doctrine,gun,active] (indices).
+			var k: PackedStringArray = a.get_slice("=", 1).split(",") if a.contains("=") else PackedStringArray()
+			var cfg: SurvivalConfig = load("res://data/run/survival.tres") as SurvivalConfig
+			var d: Doctrine = cfg.doctrines[k[0].to_int() if k.size() > 0 else 0]
+			var g: WeaponData = cfg.starter_weapons[k[1].to_int() if k.size() > 1 else 0]
+			var act: ActivePartData = d.starter_actives[k[2].to_int() if k.size() > 2 else 0]
+			start_survival.call_deferred(d, g, act)
+			return
+	if wants_menu():
+		_open_menu()
+		return
+	_start_game()
+
+
+## The game opens on the main menu (owner, 2026-11-14): the first load of
+## the app, and after Pause → Main menu. Not under tests, cloud captures
+## (unless --menu) or the benchmark and perf runs.
+static var menu_on_load: bool = true
+var menu: MainMenu
+## Open on the menu whatever wants_menu says (tests).
+var force_menu: bool = false
+
+
+func wants_menu() -> bool:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if force_menu or "--menu" in args:
+		return true
+	if not menu_on_load or not LoadoutStore.enabled():
+		return false
+	for a: String in args:
+		for flag: String in ["--bench", "--sweep", "--perf", "--line-up", "--waves", "--nospawn", "--god"]:
+			if a.begins_with(flag):
+				return false
+	return true
+
+
+func _open_menu() -> void:
+	menu_on_load = false
+	menu = MainMenu.new()
+	menu.name = "MainMenu"
+	add_child(menu)
+	atmos.follow(menu.camera)
+	menu.begin_requested.connect(_on_begin)
+	menu.survival_requested.connect(_on_survival)
+
+
+## Begin on the main menu: Chinatown starts here (the map is already
+## built), anything else loads its scene. Fades in from the menu's black.
+func _on_begin(scene_path: String) -> void:
+	if scene_path != scene_file_path and scene_path != "":
+		get_tree().change_scene_to_file.call_deferred(scene_path)
+		return
+	var black: CanvasLayer = CanvasLayer.new()
+	black.layer = 120
+	var rect: ColorRect = ColorRect.new()
+	rect.color = Color.BLACK
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	black.add_child(rect)
+	add_child(black)
+	menu.queue_free()
+	menu = null
+	_start_game()
+	var tw: Tween = black.create_tween()
+	tw.tween_interval(0.1)
+	tw.tween_property(rect, "color:a", 0.0, 0.6)
+	tw.tween_callback(black.queue_free)
+
+
+## Survival on the main menu: the menu goes, the run starts here (or on the
+## map picked on the menu: it loads and starts the run).
+func _on_survival(doctrine: Doctrine, gun: WeaponData, active: ActivePartData) -> void:
+	var want: String = menu.map_path()
+	if want != scene_file_path and want in SURVIVAL_MAPS:
+		pending_survival = [doctrine, gun, active]
+		get_tree().change_scene_to_file.call_deferred(want)
+		return
+	var black: CanvasLayer = CanvasLayer.new()
+	black.layer = 120
+	var rect: ColorRect = ColorRect.new()
+	rect.color = Color.BLACK
+	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	black.add_child(rect)
+	add_child(black)
+	menu.queue_free()
+	menu = null
+	start_survival(doctrine, gun, active)
+	var tw: Tween = black.create_tween()
+	tw.tween_interval(0.1)
+	tw.tween_property(rect, "color:a", 0.0, 0.6)
+	tw.tween_callback(black.queue_free)
+
+
+## Starts a Survival run (docs/design.md §8) with this kit.
+func start_survival(doctrine: Doctrine, gun: WeaponData, active: ActivePartData, seed_value: int = 0) -> void:
+	if player == null:
+		_start_game(true)
+	else:
+		# Already playing Sandbox here (tests): its spawner goes, the operative stays.
+		if wave_mode:
+			if EventBus.wave_mode_requested.is_connected(wave_mode.toggle):
+				EventBus.wave_mode_requested.disconnect(wave_mode.toggle)
+			wave_mode.stop()
+			wave_mode.queue_free()
+			wave_mode = null
+		player.respawn()
+	survival = SurvivalRun.new()
+	survival.name = "Survival"
+	survival.level = self
+	survival.player = player
+	survival.spawn_config = load(spawn_config_path()) as RollingSpawnConfig
+	survival.spawn_points = spawn_points
+	survival.cover_regions = level_cover_regions()
+	add_child(survival)
+	# Physics needs a frame to register the colliders before cover sampling.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not is_inside_tree() or not is_instance_valid(survival):
+		return
+	survival.begin(doctrine, gun, active, seed_value)
+	_on_spawner(survival.director)
+
+
+## Cover: the whole ground level, and the gallery on the east tenement.
+static func cover_regions() -> Array:
+	return [[Vector3(0, 0, 5), 47.0], [Vector3(35, 3.95, 14.1), 11.0]]
+
+
+func _start_game(survival_mode: bool = false) -> void:
 	player = PLAYER_SCENE.instantiate() as Player
 	add_child(player)
 	player.global_position = player_start
@@ -128,19 +358,21 @@ func _ready() -> void:
 	combat_hud = CombatHud.new()
 	combat_hud.player = player
 	add_child(combat_hud)
-	wave_mode = RollingSpawner.new()
-	wave_mode.name = "WaveMode"
-	wave_mode.config = load(SPAWN_CONFIG) as RollingSpawnConfig
-	wave_mode.level = self
-	wave_mode.player = player
-	wave_mode.spawn_points = spawn_points
-	# Cover: the whole ground level, and the gallery on the east tenement.
-	wave_mode.cover_regions = [[Vector3(0, 0, 5), 47.0], [Vector3(35, 3.95, 14.1), 11.0]]
-	add_child(wave_mode)
-	EventBus.wave_mode_requested.connect(wave_mode.toggle)
 	EventBus.benchmark_requested.connect(start_benchmark)
 	EventBus.feature_sweep_requested.connect(start_feature_sweep)
 	_build_navigation()
+	if survival_mode:
+		return
+	wave_mode = RollingSpawner.new()
+	wave_mode.name = "WaveMode"
+	wave_mode.config = load(spawn_config_path()) as RollingSpawnConfig
+	wave_mode.level = self
+	wave_mode.player = player
+	wave_mode.spawn_points = spawn_points
+	wave_mode.cover_regions = level_cover_regions()
+	add_child(wave_mode)
+	_on_spawner(wave_mode)
+	EventBus.wave_mode_requested.connect(wave_mode.toggle)
 	var spawns_on: bool = autostart_spawns and not CaptureDirector.is_capturing()
 	for arg: String in OS.get_cmdline_user_args():
 		if arg == "--waves":
@@ -148,9 +380,25 @@ func _ready() -> void:
 		if arg == "--nospawn":
 			spawns_on = false
 		if arg.begins_with("--debug-view="):
-			world_material.set_shader_parameter(&"debug_view", arg.trim_prefix("--debug-view=").to_int())
+			set_world_param(&"debug_view", arg.trim_prefix("--debug-view=").to_int())
 		if arg == "--god":
 			player.invulnerable = true
+		if arg == "--demo=hunt":
+			spawns_on = false
+			var hd: HuntDemo = HuntDemo.new()
+			hd.map = self
+			add_child(hd)
+		if arg == "--demo=dogs":
+			spawns_on = false
+			var dd: DogDemo = DogDemo.new()
+			dd.map = self
+			add_child(dd)
+		if arg == "--demo=clinch_glass":
+			spawns_on = false
+			var cg: ClinchDemo = ClinchDemo.new()
+			cg.map = self
+			cg.mode = "clinch_glass"
+			add_child.call_deferred(cg)
 		if arg == "--no-lod":
 			get_viewport().mesh_lod_threshold = 0.0  # capture A/B: every mesh at full detail
 		if arg == "--line-up":
@@ -204,49 +452,127 @@ func _start_spawns() -> void:
 	# Physics needs a frame to register the colliders before cover sampling.
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	if not is_inside_tree() or not is_instance_valid(wave_mode):
+		return
 	wave_mode.start()
 
 
 static func load_layout() -> Dictionary:
-	var f: FileAccess = FileAccess.open(LAYOUT_PATH, FileAccess.READ)
+	return read_layout(LAYOUT_PATH)
+
+
+static func read_layout(path: String) -> Dictionary:
+	var f: FileAccess = FileAccess.open(path, FileAccess.READ)
 	var d: Dictionary = JSON.parse_string(f.get_as_text())
 	return d
+
+
+func _read_layout() -> Dictionary:
+	return read_layout(layout_path())
+
+
+## Reverb size for Sfx (0 = small room .. 1 = huge).
+func room_size() -> float:
+	return 0.25
 
 
 # ------------------------------------------------------------------ meshes
 
 func _build_map_meshes() -> void:
-	world_material = ShaderMaterial.new()
-	world_material.shader = preload("res://src/levels/chinatown/world.gdshader")
-	world_material.set_shader_parameter(&"albedo_arr", load("res://assets/env/world/world_albedo.webp"))
-	world_material.set_shader_parameter(&"normal_arr", load("res://assets/env/world/world_normal.webp"))
-	world_material.set_shader_parameter(&"orm_arr", load("res://assets/env/world/world_orm.webp"))
-	if ResourceLoader.exists(LIGHTMAP):
-		world_material.set_shader_parameter(&"lightmap", load(LIGHTMAP))
-	world_material.set_shader_parameter(&"noise_tex", NightAtmosphere._noise_texture(0.06, false, 7))
-	world_material.set_shader_parameter(&"hash_tex", hash_texture())
+	var tex: String = world_texture_prefix()
+	var albedo_arr: Resource = load(tex + "albedo.webp")
+	var use_normals: bool = uses_world_normals()
+	var normal_arr: Resource = load(tex + "normal.webp") if use_normals else null
+	var orm_arr: Resource = load(tex + "orm.webp")
+	var lightmap_tex: Resource = load(lightmap_path()) if ResourceLoader.exists(lightmap_path()) else null
+	var outdoor: bool = is_outdoor()
+	var noise_tex: Texture2D = NightAtmosphere._noise_texture(0.06, false, 7) if outdoor else null
+	var h_tex: ImageTexture = hash_texture() if outdoor else null
+	var w_shader: Shader = world_shader()
+	_world_buckets.clear()
+	for b: int in WORLD_BUCKETS:
+		var m: ShaderMaterial = ShaderMaterial.new()
+		m.shader = w_shader
+		# Drawn after the first-person view (0) and the men (EnemyBody.RENDER_PRIORITY):
+		# the Mobile renderer draws lower priorities first (optimization overhaul R-01).
+		# Four distance buckets (2..5) draw near cells first so Mali Early-Z rejects
+		# occluded far geometry before shading it.
+		m.render_priority = WORLD_PRIORITY + b
+		m.set_shader_parameter(&"albedo_arr", albedo_arr)
+		if use_normals:
+			m.set_shader_parameter(&"normal_arr", normal_arr)
+		m.set_shader_parameter(&"orm_arr", orm_arr)
+		if lightmap_tex != null:
+			m.set_shader_parameter(&"lightmap", lightmap_tex)
+		if outdoor:
+			m.set_shader_parameter(&"noise_tex", noise_tex)
+			m.set_shader_parameter(&"hash_tex", h_tex)
+		_world_buckets.append(m)
+	world_material = _world_buckets[0]
 	glass_material = ShaderMaterial.new()
 	glass_material.shader = preload("res://src/levels/chinatown/glass.gdshader")
-	glass_material.set_shader_parameter(&"albedo_arr", load("res://assets/env/world/world_albedo.webp"))
-	glass_material.set_shader_parameter(&"orm_arr", load("res://assets/env/world/world_orm.webp"))
+	glass_material.set_shader_parameter(&"albedo_arr", albedo_arr)
+	glass_material.set_shader_parameter(&"orm_arr", orm_arr)
 	glass_material.render_priority = 1
-	var scene: PackedScene = load(MAP_SCENE) as PackedScene
+	var scene: PackedScene = load(map_scene_path()) as PackedScene
 	map_root = scene.instantiate() as Node3D
 	map_root.name = "Map"
 	add_child(map_root)
+	_world_cells.clear()
+	_world_centers.clear()
+	_world_cell_bucket.clear()
 	for n: Node in map_root.find_children("*", "MeshInstance3D", true, false):
 		var mi: MeshInstance3D = n as MeshInstance3D
 		mi.layers = MAP_LAYER
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var nm: String = String(mi.name)
-		if nm.ends_with("glass"):
+		var custom: Material = mesh_material(mi)
+		if custom != null:
+			mi.material_override = custom
+		elif nm.ends_with("glass"):
 			mi.material_override = glass_material
 		else:
 			mi.material_override = world_material
+			_world_cells.append(mi)
+			_world_centers.append(mi.global_transform * mi.get_aabb().get_center())
+			_world_cell_bucket.append(0)
 		if nm.ends_with("detail"):
 			mi.visibility_range_end = DETAIL_RANGE
 			mi.visibility_range_end_margin = 4.0
 			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+
+
+## A map's own material for one of its meshes (picked by name), or null for
+## the world material (Red Teak: terrain, foliage, water and the vista).
+func mesh_material(_mi: MeshInstance3D) -> Material:
+	return null
+
+
+func _assign_world_buckets(origin: Vector3) -> void:
+	_bucket_cam_pos = origin
+	var d0: float = BUCKET_DIST2[0]
+	var d1: float = BUCKET_DIST2[1]
+	var d2: float = BUCKET_DIST2[2]
+	var count: int = _world_cells.size()
+	for i: int in count:
+		var d2_cell: float = _world_centers[i].distance_squared_to(origin)
+		var b: int = 0 if d2_cell < d0 else (1 if d2_cell < d1 else (2 if d2_cell < d2 else 3))
+		if b != _world_cell_bucket[i]:
+			_world_cell_bucket[i] = b
+			_world_cells[i].material_override = _world_buckets[b]
+
+
+func _update_world_buckets(delta: float) -> void:
+	_bucket_timer += delta
+	if _bucket_timer < 0.25:
+		return
+	_bucket_timer = 0.0
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var p: Vector3 = cam.global_position
+	if _bucket_cam_pos.distance_squared_to(p) > 6.25:
+		_assign_world_buckets(p)
 
 
 ## 64×64 white noise, one random per channel per texel (the world shader's
@@ -271,7 +597,7 @@ const OCCLUDER_MIN: Vector2 = Vector2(2.6, 2.5)
 
 
 static func is_occluder(c: Dictionary) -> bool:
-	if fbool(c, "clip") or fstr(c, "surface") in ["glass", "thin_metal", "cardboard"]:
+	if fbool(c, "clip") or fstr(c, "surface") in ["glass", "thin_metal", "cardboard"] or fstr(c, "shape") == "cyl":
 		return false
 	if absf(fnum(c, "rx")) > 1.0 or absf(fnum(c, "ry")) > 1.0:
 		return false
@@ -339,9 +665,17 @@ func _build_colliders() -> void:
 		var clip: bool = fbool(c, "clip")
 		var body: StaticBody3D = _body(fstr(c, "surface"), clip)
 		var cs: CollisionShape3D = CollisionShape3D.new()
-		var box: BoxShape3D = BoxShape3D.new()
-		box.size = collider_size(c)
-		cs.shape = box
+		if fstr(c, "shape") == "cyl":
+			# Trunks, logs, posts (Red Teak): s = [diameter, diameter, length], along local Z (Blender).
+			var cyl: CylinderShape3D = CylinderShape3D.new()
+			var sz: Vector3 = collider_size(c)
+			cyl.radius = sz.x * 0.5
+			cyl.height = sz.y
+			cs.shape = cyl
+		else:
+			var box: BoxShape3D = BoxShape3D.new()
+			box.size = collider_size(c)
+			cs.shape = box
 		cs.transform = collider_transform(c)
 		body.add_child(cs)
 
@@ -391,6 +725,9 @@ func _character_light(m: Dictionary, p: Vector3) -> void:
 	l.light_cull_mask = 0xFFFFF & ~MAP_LAYER
 	l.shadow_enabled = false
 	l.light_specular = 0.6
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = 26.0
+	l.distance_fade_length = 8.0
 	add_child(l)
 	l.global_position = p
 	if m.has("dir"):
@@ -408,13 +745,12 @@ func _build_navigation() -> void:
 	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nm.geometry_collision_mask = Ballistics.LAYER_WORLD | LAYER_CLIP
 	nm.agent_radius = 0.5
-	nm.agent_height = 1.75
-	nm.agent_max_climb = 0.25
+	nm.agent_height = 1.8
+	nm.agent_max_climb = 0.2
 	nm.agent_max_slope = 40.0
 	nm.cell_size = 0.25
 	nm.cell_height = 0.1
-	# Only the ground floor and the first-floor gallery: no roofs.
-	nm.filter_baking_aabb = AABB(Vector3(-47, -1.0, -35), Vector3(94, 6.0, 81))
+	nm.filter_baking_aabb = nav_bounds()
 	add_child(nav_region)
 	NavigationServer3D.map_set_cell_height(get_world_3d().navigation_map, nm.cell_height)
 	NavigationServer3D.map_set_cell_size(get_world_3d().navigation_map, nm.cell_size)
@@ -422,13 +758,56 @@ func _build_navigation() -> void:
 	var source: NavigationMeshSourceGeometryData3D = NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(nm, source, self)
 	NavigationServer3D.bake_from_source_geometry_data_async(nm, source, func() -> void:
+		if not is_instance_valid(self) or not is_inside_tree() or not is_instance_valid(nav_region):
+			return
 		nav_region.navigation_mesh = nm
-		nav_region.enabled = true)
+		nav_region.enabled = true
+		# The map needs a sync before paths can be asked for.
+		get_tree().create_timer(0.3).timeout.connect(func() -> void:
+			if is_instance_valid(self) and is_inside_tree():
+				connect_spawns()))
+
+
+## Moves every spawn point that has no path to the player start onto the
+## nearest ground that does (owner, 2026-11-16: men who spawned in a
+## stairwell, on the moored boat or the gallery could never reach him, so
+## the last man of a wave was never found). A point with nothing walkable
+## within SPAWN_SNAP metres goes. Returns how many were moved.
+const SPAWN_SNAP: float = 6.0
+var spawns_fixed: int = -1
+
+
+func connect_spawns() -> int:
+	var m: RID = get_world_3d().navigation_map
+	var home: Vector3 = NavigationServer3D.map_get_closest_point(m, player_start)
+	var keep: Array[Vector3] = []
+	var moved: int = 0
+	for sp: Vector3 in spawn_points:
+		var path: PackedVector3Array = NavigationServer3D.map_get_path(m, home, sp, true)
+		if path.is_empty():
+			keep.append(sp)
+			continue
+		var reach: Vector3 = path[path.size() - 1]
+		if reach.distance_to(sp) < 0.6:
+			keep.append(sp)
+		elif reach.distance_to(sp) < SPAWN_SNAP:
+			keep.append(reach + Vector3.DOWN * 0.15)
+			moved += 1
+		else:
+			moved += 1
+	# In place: the spawner holds this same array.
+	spawn_points.clear()
+	spawn_points.append_array(keep)
+	spawns_fixed = moved
+	return moved
 
 
 # ------------------------------------------------------------------ benchmark (same as the test room)
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_update_world_buckets(delta)
+	if _bench == null:
+		return  # still on the main menu
 	if _bench.is_running() or sweep.is_running():
 		var t: float = _bench.progress() if _bench.is_running() else 0.0
 		player.set_view(_bench_yaw0 + TAU * t, -0.08 + 0.1 * sin(t * TAU * 2.0))
@@ -437,7 +816,7 @@ func _process(_delta: float) -> void:
 func start_benchmark(duration_sec: float) -> void:
 	player.input_enabled = false
 	player.invulnerable = true
-	player.global_position = b2g([-8.0, 7.0, -0.15])
+	player.global_position = bench_point()
 	player.velocity = Vector3.ZERO
 	_bench_yaw0 = 0.0
 	_bench.start(duration_sec)
@@ -447,10 +826,10 @@ func start_benchmark(duration_sec: float) -> void:
 func start_feature_sweep() -> void:
 	player.input_enabled = false
 	player.invulnerable = true
-	player.global_position = b2g([-8.0, 7.0, -0.15])
+	player.global_position = bench_point()
 	player.velocity = Vector3.ZERO
 	_bench_yaw0 = 0.0
-	if wave_mode.running:
+	if wave_mode and wave_mode.running:
 		wave_mode.stop()
 	sweep.start()
 

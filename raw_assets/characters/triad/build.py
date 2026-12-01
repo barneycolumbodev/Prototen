@@ -38,6 +38,9 @@ Run (about 25 minutes at --tex 4096 on 4 cores):
   tools/blender.sh raw_assets/characters/triad/build.py --out assets/characters/triad/triad.gltf --tex 4096 \
       --preview docs/previews/triad
   Fast check (no bakes, flat textures): add --fast --tex 512
+  Animation only (new or changed clips): --fast --tex 512 --out <scratch>/triad.gltf, then copy
+  triad.gltf and triad.bin into assets/characters/triad/ (the mesh comes out the same; keep the
+  textures and the wardrobe as they are). docs/tooling-status.md, 2026-11-15.
 """
 import argparse
 import math
@@ -818,6 +821,38 @@ def _surrender(t):
     return p
 
 
+@clip("choked", 2.0)
+def _choked(t):
+    # Held as a shield in the Clinch (owner, 2026-11-29, docs/design.md §5.7c):
+    # dragged down and back by the neck, knees buckled, heels scrabbling for
+    # the floor, both hands clawing at the hand on his throat.
+    ph = t / 2.0
+    b = math.sin(2 * math.pi * ph)
+    j = 0.5 * math.sin(2 * math.pi * ph * 5) + 0.5 * math.sin(2 * math.pi * ph * 3 + 1.0)
+    kick_l = max(0.0, math.sin(2 * math.pi * ph * 2))
+    kick_r = max(0.0, -math.sin(2 * math.pi * ph * 2))
+    p = {
+        "hips": euler(x=-4 + 1.5 * b, z=3 * j), "hips_loc": (0.0, 0.08, -0.24),
+        "spine": euler(x=4 + 1.5 * b, z=-3 * j), "chest": euler(x=2), "neck": euler(x=-14 + 3 * j),
+        "head": euler(x=-6, z=6 * j),
+    }
+    p.update(feet(V((0.13, -0.2 - 0.12 * kick_l, 0.088 + 0.1 * kick_l)), V((-0.13, -0.14 - 0.12 * kick_r, 0.088 + 0.1 * kick_r)),
+                  l_yaw=-10, r_yaw=12, l_pitch=12, r_pitch=12))
+    p["poles"] = {"foot.L": V((0.2, -1.0, 0.5)), "foot.R": V((-0.2, -1.0, 0.5)),
+                  "hand.L": V((0.6, -0.4, 1.0)), "hand.R": V((-0.6, -0.4, 1.0))}
+    set_fk(p)
+    bpy.context.view_layer.update()
+    ch = bone_pose("chest")
+    for s, sx in (("L", 1), ("R", -1)):
+        claw = math.sin(2 * math.pi * ph * 4 + (0.0 if s == "L" else 1.7))
+        # Chest bone space: X = his left, Y = up, Z = forward. Both hands on the
+        # forearm across his throat, out in front of it.
+        p[f"hand.{s}"] = ch @ hand_matrix(V((0.06 * sx, 0.25 + 0.015 * claw, 0.22 + 0.012 * claw)),
+                                          (-0.5 * sx, 0.3, 0.45), (0.2 * sx, 0.3, 1))
+        p[f"open.{s}"] = 0.35 + 0.2 * abs(claw)
+    return p
+
+
 @clip("flee", RUN_T)
 def _flee(t):
     stride = (RUN_SPEED + 0.6) * 0.38 * RUN_T
@@ -855,6 +890,371 @@ def _cower(t):
         p[f"hand.{s}"] = hd @ hand_matrix(V((0.07 * sx, 0.12, 0.02)), (-0.4 * sx, 0.3, 0.7), (0.2 * sx, -1, 0.3))
     p["poles"] = {"hand.L": V((0.5, -0.8, 1.0)), "hand.R": V((-0.5, -0.8, 1.0))}
     return p
+
+
+# ---------------------------------------------------------------- melee (Hatchet Man, docs/design.md §8.8)
+# A one-handed blade (raw_assets/weapons/enemy_melee) on the same weapon bone as the guns:
+# the gun frame's origin is the right hand's web, and the handle runs through the fist
+# along the pistol-grip line, BLADE_TILT forward of the frame's up axis.
+BLADE_TILT = math.atan2(0.045, 0.105)
+
+
+def blade_frame(origin, handle, edge):
+    """Gun-frame matrix for a blade held at `origin` (hand web, rig space) with its
+    handle pointing along `handle` (fist -> head) and its edge facing `edge`."""
+    u = V(handle).normalized()
+    e = V(edge)
+    e = (e - u * e.dot(u)).normalized()
+    c, s = math.cos(BLADE_TILT), math.sin(BLADE_TILT)
+    return gun_frame(origin, e * c + u * s, u * c - e * s)
+
+
+def keyed(t, keys):
+    """Smoothstepped interpolation of numeric tuples between (time, {name: tuple}) keys."""
+    if t <= keys[0][0]:
+        return dict(keys[0][1])
+    for (t0, a), (t1, b) in zip(keys, keys[1:]):
+        if t <= t1:
+            u = ss_f((t - t0) / max(t1 - t0, 1e-6))
+            return {k: tuple(x + (y - x) * u for x, y in zip(a[k], b[k])) for k in a}
+    return dict(keys[-1][1])
+
+
+def melee_pose(k, breath=0.0):
+    """Builds a pose from keyed melee parameters (all rig space)."""
+    p = {
+        "hips": euler(*k["hips"]), "hips_loc": k["hips_loc"],
+        "spine": euler(*k["spine"]), "chest": euler(*k["chest"]),
+        "neck": euler(x=k["head"][0] * 0.4), "head": euler(*k["head"]),
+    }
+    p.update(feet(V(k["foot_l"]), V(k["foot_r"]), l_yaw=k["yaw"][0], r_yaw=k["yaw"][1]))
+    if "lift" in k:
+        p["foot.L"] = ankle_target("L", V(k["foot_l"]) + V((0, 0, k["lift"][0])), k["yaw"][0], -18 * k["lift"][0] / 0.1)
+        p["foot.R"] = ankle_target("R", V(k["foot_r"]) + V((0, 0, k["lift"][1])), k["yaw"][1], -18 * k["lift"][1] / 0.1)
+    p["gun"] = blade_frame(V(k["hand_r"]) + V((0, 0, 0.004 * breath)), k["handle"], k["edge"])
+    p["hand.L"] = hand_matrix(V(k["hand_l"]) + V((0, 0, 0.006 * breath)), k["l_along"], k["l_back"])
+    p["open.L"] = k["l_open"][0]
+    p["poles"] = {"hand.L": V((0.7, 0.2, 0.9)), "hand.R": V((-0.7, 0.5, 0.9))}
+    return p
+
+
+# Fighting stance: weight forward, left foot leading, blade cocked by the right ear,
+# the left hand up in front as a guard.
+MELEE_READY = {
+    "hips": (10, 0, -14), "hips_loc": (0.0, -0.03, -0.1),
+    "spine": (8, 0, 6), "chest": (6, 0, 6), "head": (-6, 0, 0),
+    "foot_l": (0.15, -0.24, 0.088), "foot_r": (-0.16, 0.2, 0.088), "yaw": (-10, -35),
+    "hand_r": (-0.33, -0.12, 1.36), "handle": (-0.3, 0.15, 1.0), "edge": (0, -1, 0.2),
+    "hand_l": (0.1, -0.36, 1.24), "l_along": (-0.15, -0.5, 0.85), "l_back": (0.35, -0.85, 0.1), "l_open": (0.35,),
+    "lift": (0.0, 0.0),
+}
+
+
+@clip("melee_ready", 1.6)
+def _melee_ready(t):
+    b = math.sin(2 * math.pi * t / 1.6 * 2)
+    k = dict(MELEE_READY)
+    k["hips_loc"] = (0.0, -0.03, -0.1 - 0.012 * b)
+    return melee_pose(k, b)
+
+
+# Waiting behind cover: down on one knee, the blade up by the right shoulder, the
+# left hand on the knee, ready to go again.
+@clip("melee_crouch", 2.4)
+def _melee_crouch(t):
+    b = math.sin(2 * math.pi * t / 2.4)
+    p = kneel(0.52 + 0.006 * b)
+    p["gun"] = blade_frame(V((-0.27, -0.14, 1.02 + 0.004 * b)), (-0.25, 0.2, 1.0), (0, -1, 0.2))
+    p["hand.L"] = hand_matrix(V((0.17, -0.36, 0.6 + 0.004 * b)), (0.0, -0.6, -0.8), (0, -0.8, 0.6))
+    p["open.L"] = 0.8
+    p["poles"].update({"hand.L": V((0.7, 0.2, 0.9)), "hand.R": V((-0.7, 0.5, 0.9))})
+    return p
+
+
+# The chop: cock the blade high over the right shoulder (the tell), lunge on the
+# left foot and bring it down through the target, follow through low, recover.
+# The blow lands at CHOP_HIT s (EnemyConfig.melee_windup is matched to it in game).
+CHOP_T, CHOP_HIT = 1.0, 0.46
+CHOP_KEYS = [
+    (0.0, MELEE_READY),
+    (0.3, dict(MELEE_READY, **{
+        "hips": (2, 0, -24), "hips_loc": (0.0, 0.04, -0.06), "spine": (-6, 0, 14), "chest": (-8, 0, 14), "head": (-10, 0, -4),
+        "hand_r": (-0.2, 0.14, 1.8), "handle": (0.1, 1.0, -0.15), "edge": (0, 0.25, 1),
+        "hand_l": (0.16, -0.48, 1.42), "l_along": (0.0, -1, 0.2), "l_back": (0.2, 0, 1), "l_open": (0.6,),
+        "lift": (0.07, 0.0)})),
+    (0.4, dict(MELEE_READY, **{
+        "hips": (10, 0, -6), "hips_loc": (0.0, -0.14, -0.13), "spine": (8, 0, 0), "chest": (6, 0, -4), "head": (-10, 0, 0),
+        "foot_l": (0.15, -0.44, 0.088),
+        "hand_r": (-0.12, -0.42, 1.48), "handle": (0.0, -0.4, 1.0), "edge": (0, -1, -0.3),
+        "hand_l": (0.2, -0.2, 1.2), "l_along": (0.0, -0.6, 0.6), "l_back": (0.7, 0, 0.3), "l_open": (0.2,)})),
+    (CHOP_HIT, dict(MELEE_READY, **{
+        "hips": (12, 0, 4), "hips_loc": (0.0, -0.2, -0.17), "spine": (10, 0, -6), "chest": (8, 0, -10), "head": (-12, 0, 0),
+        "foot_l": (0.15, -0.46, 0.088),
+        "hand_r": (-0.06, -0.64, 1.24), "handle": (0.05, -1.0, 0.1), "edge": (0, 0, -1),
+        "hand_l": (0.22, -0.05, 1.08), "l_along": (0.0, -0.4, -0.6), "l_back": (0.8, 0, 0.2), "l_open": (0.0,)})),
+    (0.56, dict(MELEE_READY, **{
+        "hips": (16, 0, 8), "hips_loc": (0.0, -0.2, -0.19), "spine": (12, 0, -10), "chest": (8, 0, -12), "head": (-8, 0, 0),
+        "foot_l": (0.15, -0.46, 0.088),
+        "hand_r": (0.02, -0.44, 0.92), "handle": (0.3, -0.5, -0.8), "edge": (0, 0.7, -0.6),
+        "hand_l": (0.22, -0.02, 1.05), "l_along": (0.0, -0.4, -0.6), "l_back": (0.8, 0, 0.2), "l_open": (0.0,)})),
+    (0.72, dict(MELEE_READY, **{"hips_loc": (0.0, -0.1, -0.14), "foot_l": (0.15, -0.36, 0.088)})),
+    (CHOP_T, MELEE_READY),
+]
+
+
+@clip("chop", CHOP_T, loop=False)
+def _chop(t):
+    return melee_pose(keyed(t, CHOP_KEYS))
+
+
+# The sprint: a flat-out run with the blade held high by the right ear, the left arm pumping.
+@clip("melee_run", RUN_T)
+def _melee_run(t):
+    stride = (RUN_SPEED + 0.6) * 0.38 * RUN_T
+    f, bob, sway = gait(t, RUN_T, (0, -1), stride, 0.38, 0.17)
+    ph = (t / RUN_T) % 1.0
+    p = {
+        "hips": euler(x=16, z=-10 * sway), "hips_loc": (0.012 * sway, -0.03, -0.05 - 0.03 * bob),
+        "spine": euler(x=10, z=12 * sway), "chest": euler(x=5, z=6 * sway), "neck": euler(x=-10), "head": euler(x=-10),
+    }
+    p.update(f)
+    set_fk(p)
+    bpy.context.view_layer.update()
+    ch = bone_pose("chest")
+    sw = math.sin(2 * math.pi * ph + math.pi)
+    # Chest bone space: X = his left, Y = up, Z = forward.
+    p["hand.L"] = ch @ hand_matrix(V((0.19, -0.12 + 0.12 * sw, 0.04 + 0.22 * sw)), (-0.25, 0.55, 0.8), (1, 0, 0))
+    rs = math.sin(2 * math.pi * ph)
+    hand_r = ch @ V((-0.24, 0.2 + 0.03 * rs, 0.06 + 0.07 * rs))
+    to_rig = ch.to_3x3()
+    p["gun"] = blade_frame(hand_r, to_rig @ V((-0.05, 1.0, -0.4)), to_rig @ V((0, 0.35, 1)))
+    p["poles"] = {"hand.L": V((0.5, 0.6, 0.9)), "hand.R": V((-0.7, 0.5, 0.9))}
+    return p
+
+
+# A speed vault over something waist-high, in place (the game lifts and carries the
+# body): the left hand plants low in front, the knees tuck up and swing through.
+VAULT_T = 0.6
+VAULT_KEYS = [
+    (0.0, dict(MELEE_READY, **{"hips": (16, 0, -8), "hips_loc": (0.0, -0.05, -0.08)})),
+    (0.16, dict(MELEE_READY, **{
+        "hips": (30, 0, 10), "hips_loc": (0.04, -0.1, 0.0), "spine": (18, 0, 0), "chest": (10, 0, 0), "head": (-14, 0, 0),
+        "foot_l": (0.2, 0.05, 0.4), "foot_r": (0.0, 0.15, 0.36), "yaw": (20, 10),
+        "hand_r": (-0.3, -0.05, 1.5), "handle": (-0.2, 0.4, 1.0), "edge": (0, -1, 0.1),
+        "hand_l": (0.18, -0.42, 0.78), "l_along": (0.0, -0.8, -0.6), "l_back": (0, -0.5, 0.8), "l_open": (0.9,)})),
+    (0.34, dict(MELEE_READY, **{
+        "hips": (22, 0, 18), "hips_loc": (0.06, -0.08, 0.06), "spine": (12, 0, -4), "chest": (6, 0, 0), "head": (-12, 0, 0),
+        "foot_l": (0.3, -0.25, 0.5), "foot_r": (0.12, -0.1, 0.44), "yaw": (30, 20),
+        "hand_r": (-0.32, -0.05, 1.55), "handle": (-0.2, 0.4, 1.0), "edge": (0, -1, 0.1),
+        "hand_l": (0.24, -0.15, 0.8), "l_along": (0.0, -0.8, -0.6), "l_back": (0, -0.5, 0.8), "l_open": (0.9,)})),
+    (VAULT_T, dict(MELEE_READY, **{"hips_loc": (0.0, -0.05, -0.16), "hips": (16, 0, -10)})),
+]
+
+
+@clip("vault", VAULT_T, loop=False)
+def _vault(t):
+    return melee_pose(keyed(t, VAULT_KEYS))
+
+
+# ---------------------------------------------------------------- brute (the Incense Master, docs/design.md §8.7a)
+# No gun: two fists, the right one his Gauss prosthetic. Hands by IK in rig space (X = his left,
+# -Y = forward, Z = up): hand_matrix(pos, wrist -> knuckles, back of the hand).
+def brute_pose(k, breath=0.0):
+    p = {
+        "hips": euler(*k["hips"]), "hips_loc": k["hips_loc"],
+        "spine": euler(*k["spine"]), "chest": euler(*k["chest"]),
+        "neck": euler(x=k["head"][0] * 0.4), "head": euler(*k["head"]),
+    }
+    p.update(feet(V(k["foot_l"]), V(k["foot_r"]), l_yaw=k["yaw"][0], r_yaw=k["yaw"][1]))
+    lift = k.get("lift", (0.0, 0.0))
+    if lift[0] or lift[1]:
+        p["foot.L"] = ankle_target("L", V(k["foot_l"]) + V((0, 0, lift[0])), k["yaw"][0], -18 * lift[0] / 0.1)
+        p["foot.R"] = ankle_target("R", V(k["foot_r"]) + V((0, 0, lift[1])), k["yaw"][1], -18 * lift[1] / 0.1)
+    p["hand.R"] = hand_matrix(V(k["hand_r"]) + V((0, 0, 0.005 * breath)), k["r_along"], k["r_back"])
+    p["hand.L"] = hand_matrix(V(k["hand_l"]) + V((0, 0, 0.007 * breath)), k["l_along"], k["l_back"])
+    p["open.L"] = k.get("l_open", (0.0,))[0]
+    p["open.R"] = 0.0
+    p["poles"] = {"hand.L": V((0.8, 0.4, 0.9)), "hand.R": V((-0.8, 0.4, 0.9))}
+    return p
+
+
+# Wide and low, the prosthetic hanging heavy in front of the hip, the left fist up.
+BRUTE_READY = {
+    "hips": (8, 0, -10), "hips_loc": (0.0, 0.0, -0.07),
+    "spine": (10, 0, 4), "chest": (8, 0, 4), "head": (-14, 0, 0),
+    "foot_l": (0.21, -0.14, 0.088), "foot_r": (-0.21, 0.16, 0.088), "yaw": (-12, -28),
+    "hand_r": (-0.27, -0.28, 1.0), "r_along": (0.15, -0.55, -0.6), "r_back": (-1, -0.3, 0),
+    "hand_l": (0.17, -0.33, 1.26), "l_along": (-0.3, -0.5, 0.8), "l_back": (0.6, -0.6, 0.2),
+    "lift": (0.0, 0.0), "l_open": (0.0,),
+}
+
+
+@clip("brute_ready", 1.8)
+def _brute_ready(t):
+    b = math.sin(2 * math.pi * t / 1.8)
+    k = dict(BRUTE_READY)
+    k["hips_loc"] = (0.0, 0.0, -0.07 - 0.012 * b)
+    k["chest"] = (8 - 2 * b, 0, 4)
+    return brute_pose(k, b)
+
+
+BRUTE_WALK_T, BRUTE_WALK_SPEED = 1.0, 1.3
+
+
+@clip("brute_walk", BRUTE_WALK_T)
+def _brute_walk(t):
+    stride = BRUTE_WALK_SPEED * 0.62 * BRUTE_WALK_T
+    f, bob, sway = gait(t, BRUTE_WALK_T, (0, -1), stride, 0.62, 0.08, 0.17)
+    ph = (t / BRUTE_WALK_T) % 1.0
+    sw = math.sin(2 * math.pi * ph)
+    k = dict(BRUTE_READY)
+    k.update({
+        "hips": (8, 0, -10 * sway), "hips_loc": (0.02 * sway, 0.0, -0.05 - 0.025 * bob),
+        "spine": (10, 0, 8 * sway), "chest": (8, 0, 6 * sway), "head": (-14, 0, -3 * sway),
+        "hand_r": (-0.28, -0.22 - 0.12 * sw, 1.0 + 0.03 * abs(sw)),
+        "hand_l": (0.24, -0.12 + 0.18 * sw, 1.02 + 0.05 * abs(sw)), "l_along": (0.0, -0.4, -0.9), "l_back": (1, -0.2, 0),
+    })
+    p = brute_pose(k)
+    p.update(f)
+    return p
+
+
+BRUTE_RUN_T, BRUTE_RUN_SPEED = 0.72, 4.0
+
+
+@clip("brute_run", BRUTE_RUN_T)
+def _brute_run(t):
+    stride = BRUTE_RUN_SPEED * 0.4 * BRUTE_RUN_T
+    f, bob, sway = gait(t, BRUTE_RUN_T, (0, -1), stride, 0.4, 0.15, 0.16)
+    ph = (t / BRUTE_RUN_T) % 1.0
+    sw = math.sin(2 * math.pi * ph)
+    k = dict(BRUTE_READY)
+    k.update({
+        "hips": (16, 0, -12 * sway), "hips_loc": (0.015 * sway, -0.02, -0.06 - 0.04 * bob),
+        "spine": (12, 0, 12 * sway), "chest": (8, 0, 8 * sway), "head": (-16, 0, -4 * sway),
+        "hand_r": (-0.27, -0.2 - 0.25 * sw, 1.1 + 0.08 * sw), "r_along": (0.1, -0.7, 0.2), "r_back": (-1, 0, 0.3),
+        "hand_l": (0.26, -0.15 + 0.3 * sw, 1.1 - 0.08 * sw), "l_along": (-0.1, -0.7, 0.3), "l_back": (1, 0, 0.3),
+    })
+    p = brute_pose(k)
+    p.update(f)
+    return p
+
+
+# Ground pound: both fists up over his head (the tell), up on his toes, then the
+# prosthetic comes down into the ground in front of him from a deep crouch.
+POUND_T, POUND_HIT = 1.7, 1.0
+POUND_LAND = dict(BRUTE_READY, **{
+    "hips": (32, 0, -6), "hips_loc": (0.0, -0.06, -0.4), "spine": (20, 0, 4), "chest": (14, 0, 4), "head": (-30, 0, 0),
+    "foot_l": (0.22, -0.32, 0.088), "foot_r": (-0.24, 0.22, 0.088), "yaw": (-8, -25),
+    "hand_r": (-0.14, -0.56, 0.12), "r_along": (0.0, -0.25, -1), "r_back": (0, -1, 0.1),
+    "hand_l": (0.21, -0.4, 0.56), "l_along": (0, -0.4, -1), "l_back": (0.3, -1, 0), "l_open": (0.8,)})
+POUND_KEYS = [
+    (0.0, BRUTE_READY),
+    (0.38, dict(BRUTE_READY, **{
+        "hips": (-4, 0, -6), "hips_loc": (0.0, 0.06, -0.16), "spine": (-6, 0, 2), "chest": (-10, 0, 2), "head": (-6, 0, 0),
+        "hand_r": (-0.22, -0.02, 1.9), "r_along": (0.1, -0.2, 1), "r_back": (-0.3, -1, 0),
+        "hand_l": (0.22, -0.04, 1.86), "l_along": (-0.1, -0.2, 1), "l_back": (0.3, -1, 0)})),
+    (0.78, dict(BRUTE_READY, **{
+        "hips": (-6, 0, -6), "hips_loc": (0.0, 0.06, 0.03), "spine": (-8, 0, 2), "chest": (-12, 0, 2), "head": (-4, 0, 0),
+        "hand_r": (-0.2, 0.04, 1.98), "r_along": (0.1, 0.1, 1), "r_back": (-0.3, -1, 0),
+        "hand_l": (0.2, 0.02, 1.95), "l_along": (-0.1, 0.1, 1), "l_back": (0.3, -1, 0), "lift": (0.06, 0.06)})),
+    (POUND_HIT, POUND_LAND),
+    (1.25, dict(POUND_LAND, **{"hips_loc": (0.0, -0.06, -0.37)})),
+    (POUND_T, BRUTE_READY),
+]
+
+
+@clip("pound", POUND_T, loop=False)
+def _pound(t):
+    return brute_pose(keyed(t, POUND_KEYS))
+
+
+# The haymaker: the prosthetic cocked back by his right side, the body wound up,
+# then whipped across at head height and through.
+SWING_T, SWING_HIT = 1.2, 0.52
+SWING_KEYS = [
+    (0.0, BRUTE_READY),
+    (0.32, dict(BRUTE_READY, **{
+        "hips": (6, 0, -32), "hips_loc": (0.0, 0.05, -0.1), "spine": (6, 0, -18), "chest": (4, 0, -18), "head": (-12, 0, 20),
+        "hand_r": (-0.4, 0.22, 1.32), "r_along": (-0.2, -0.3, 0.9), "r_back": (-1, 0.3, 0),
+        "hand_l": (0.1, -0.46, 1.36), "l_along": (-0.2, -0.8, 0.4), "l_back": (0.6, -0.4, 0.5)})),
+    (SWING_HIT, dict(BRUTE_READY, **{
+        "hips": (10, 0, 18), "hips_loc": (0.0, -0.12, -0.12), "spine": (8, 0, 18), "chest": (6, 0, 16), "head": (-12, 0, -8),
+        "foot_l": (0.2, -0.34, 0.088),
+        "hand_r": (0.06, -0.6, 1.46), "r_along": (0.85, -0.45, 0.1), "r_back": (0, -0.2, 1),
+        "hand_l": (0.28, 0.08, 1.22), "l_along": (0.2, -0.4, 0.8), "l_back": (1, 0, 0)})),
+    (0.72, dict(BRUTE_READY, **{
+        "hips": (12, 0, 28), "hips_loc": (0.0, -0.12, -0.13), "spine": (10, 0, 24), "chest": (8, 0, 20), "head": (-10, 0, -12),
+        "foot_l": (0.2, -0.34, 0.088),
+        "hand_r": (0.32, -0.44, 1.26), "r_along": (0.8, 0.2, -0.3), "r_back": (0, -0.3, 1),
+        "hand_l": (0.3, 0.1, 1.2), "l_along": (0.2, -0.4, 0.8), "l_back": (1, 0, 0)})),
+    (SWING_T, BRUTE_READY),
+]
+
+
+@clip("swing", SWING_T, loop=False)
+def _swing(t):
+    return brute_pose(keyed(t, SWING_KEYS))
+
+
+# The Gauss shot: planted wide, the prosthetic straight out at shoulder height, the
+# left hand under the forearm bracing it. The game's aim layer turns the chest onto the target.
+CANNON = dict(BRUTE_READY, **{
+    "hips": (4, 0, -16), "hips_loc": (0.0, 0.03, -0.1), "spine": (2, 0, 8), "chest": (0, 0, 10), "head": (-4, 0, -4),
+    "foot_l": (0.24, -0.2, 0.088), "foot_r": (-0.22, 0.22, 0.088), "yaw": (-15, -40),
+    "hand_r": (-0.1, -0.56, 1.42), "r_along": (0.02, -1, 0.02), "r_back": (-0.3, 0, 1),
+    "hand_l": (-0.06, -0.33, 1.32), "l_along": (-0.9, -0.3, 0.25), "l_back": (0, 0.2, -1), "l_open": (0.7,)})
+
+
+@clip("cannon", 2.0)
+def _cannon(t):
+    b = math.sin(2 * math.pi * t / 2.0)
+    k = dict(CANNON)
+    k["hips_loc"] = (0.0, 0.03, -0.1 - 0.008 * b)
+    return brute_pose(k, b * 0.5)
+
+
+# Beaten: down on his right knee, hunched, the prosthetic hanging dead by his
+# side, the left hand on his knee, breathing hard.
+@clip("kneel_down", 2.4)
+def _kneel_down(t):
+    b = math.sin(2 * math.pi * t / 2.4 * 2)
+    p = kneel(0.5 + 0.012 * b, 26 + 3 * b)
+    p["hand.R"] = hand_matrix(V((-0.27, -0.16, 0.42)), (0.05, -0.25, -1), (-1, 0, 0))
+    p["hand.L"] = hand_matrix(V((0.17, -0.34, 0.6 + 0.006 * b)), (0.0, -0.6, -0.8), (0, -0.8, 0.6))
+    p["open.L"] = 0.8
+    p["poles"].update({"hand.L": V((0.7, 0.2, 0.9)), "hand.R": V((-0.8, 0.3, 0.9))})
+    return p
+
+
+# The entrance: lands in a crouch with the prosthetic in the ground (the game holds
+# frame 0 while he falls), rises, brings the fist up in front of his face as the
+# coils light, then spreads his arms and roars.
+INTRO_T = 2.8
+INTRO_FLEX = dict(BRUTE_READY, **{
+    "hips": (2, 0, -8), "hips_loc": (0.0, 0.0, -0.05), "spine": (2, 0, 2), "chest": (0, 0, 4), "head": (-4, 0, 6),
+    "hand_r": (-0.18, -0.3, 1.62), "r_along": (0.05, -0.15, 1), "r_back": (0, -1, 0.1),
+    "hand_l": (0.15, -0.3, 1.2), "l_along": (-0.3, -0.5, 0.8), "l_back": (0.6, -0.6, 0.2)})
+INTRO_ROAR = dict(BRUTE_READY, **{
+    "hips": (-2, 0, -4), "hips_loc": (0.0, 0.04, -0.09), "spine": (-6, 0, 0), "chest": (-14, 0, 0), "head": (24, 0, 0),
+    "foot_l": (0.24, -0.16, 0.088), "foot_r": (-0.24, 0.16, 0.088),
+    "hand_r": (-0.6, -0.18, 1.06), "r_along": (-0.6, -0.2, -0.6), "r_back": (-0.3, -1, 0.2),
+    "hand_l": (0.6, -0.18, 1.06), "l_along": (0.6, -0.2, -0.6), "l_back": (0.3, -1, 0.2), "l_open": (0.0,)})
+INTRO_KEYS = [
+    (0.0, POUND_LAND),
+    (0.18, dict(POUND_LAND, **{"hips_loc": (0.0, -0.06, -0.44)})),
+    (0.75, dict(BRUTE_READY, **{"hips_loc": (0.0, 0.0, -0.1)})),
+    (1.1, INTRO_FLEX),
+    (1.5, dict(INTRO_FLEX, **{"hand_r": (-0.17, -0.31, 1.64)})),
+    (1.85, INTRO_ROAR),
+    (2.4, dict(INTRO_ROAR, **{"chest": (-16, 0, 0), "head": (28, 0, 0)})),
+    (INTRO_T, BRUTE_READY),
+]
+
+
+@clip("intro", INTRO_T, loop=False)
+def _intro(t):
+    return brute_pose(keyed(t, INTRO_KEYS))
 
 
 def ss_f(t):
@@ -1576,7 +1976,7 @@ if args.out:
 # ====================================================================== previews
 def import_guns():
     guns = {}
-    for name in ("type56", "pump", "smg"):
+    for name in ("type56", "pump", "smg", "hatchet", "cleaver"):
         path = os.path.join(args.guns, f"{name}.gltf")
         if not os.path.exists(path):
             continue
@@ -1653,7 +2053,9 @@ def sheet(paths, cols, out):
 POSE_SHOTS = [("aim", 0, "type56"), ("idle", 0, "type56"), ("walk_f", 6, "type56"), ("run", 5, "type56"),
               ("crouch_aim", 0, "pump"), ("cover", 0, "type56"), ("blind_fire", 0, "smg"), ("reload", 30, "type56"),
               ("stumble", 12, "type56"), ("gut", 0, "smg"), ("crawl", 18, None), ("surrender", 0, None),
-              ("flee", 5, None), ("cower", 0, None)]
+              ("flee", 5, None), ("cower", 0, None), ("choked", 0, None), ("choked", 12, None), ("melee_ready", 0, "hatchet"), ("melee_run", 5, "hatchet"),
+              ("chop", 9, "hatchet"), ("chop", 14, "hatchet"), ("chop", 17, "cleaver"), ("vault", 10, "cleaver"),
+              ("melee_crouch", 0, "cleaver")]
 
 
 PREVIEW_OUTFIT = ("bomber", "cargo", "sneakers", "hair_fade")
@@ -1676,7 +2078,7 @@ def preview_poses(prefix, guns):
             g.hide_render = False
             g.matrix_world = ARM.matrix_world @ PB["weapon"].matrix @ GUN_TO_BONE
         camera((1.9, -2.6, 1.25), (0, -0.1, 0.8), 50)
-        tmp.append(render(f"{prefix}_pose_{name}.png"))
+        tmp.append(render(f"{prefix}_pose_{name}_{frame_no}.png"))
     sheet(tmp, 7, f"{prefix}_poses.png")
     for p in tmp:
         os.remove(p)

@@ -20,6 +20,8 @@ extends CharacterBody3D
 ## Passive mode (the firing range): they stand and react but never fire or walk off.
 
 signal died(enemy: Enemy)
+## Down again after a launch (the end of his flight: he hit the ground).
+signal launch_landed(enemy: Enemy)
 
 enum State { IDLE, ALERT, COMBAT, FLEE, SURRENDER, COWER, BLIND, CRAWL, GUT, DEAD }
 enum Tactic { HOLD, MOVE, HIDE, PEEK, ADVANCE }
@@ -39,6 +41,12 @@ var look: TriadLook
 
 var squad: Squad
 var body: EnemyBody
+## A man with a blade (EnemyConfig.melee): how he fights instead of shooting.
+var melee: MeleeBrain
+## A triad arsonist (EnemyConfig.flamer): aerosol can + lighter flame stream.
+var flamer: FlamerBrain
+## A boss (EnemyConfig.boss): his attacks, his knee, his execution.
+var boss: BossBrain
 var nav: NavigationAgent3D
 var state: State = State.IDLE
 var tactic: Tactic = Tactic.HOLD
@@ -58,6 +66,17 @@ var arm_hurt: bool = false
 var burn_left: float = 0.0
 var burn_dps: float = 0.0
 var charred: float = 0.0
+## Plasma (docs/design.md §4.9): seconds left of burning agony (he runs
+## blind, flails and screams, and doesn't fight), and when he next lurches.
+var agony: float = 0.0
+var _agony_turn: float = 0.0
+var _agony_cry: float = 0.0
+var _spread_check: float = 0.0
+## Fire on a man spreads: a burning man who comes within SPREAD_REACH of
+## another sets him alight too (checked every SPREAD_EVERY s, CATCH_CHANCE each time).
+const SPREAD_REACH: float = 1.1
+const SPREAD_EVERY: float = 0.4
+const CATCH_CHANCE: float = 0.45
 var last_hit: BallisticHit
 ## Hits per zone (range readout, tests).
 var zone_hits: Dictionary[StringName, int] = {}
@@ -104,16 +123,101 @@ var _pain_cooldown: float = 0.0
 ## Shove from a slide or a blast (m/s, world); decays on the ground.
 var _knock: Vector3 = Vector3.ZERO
 const KNOCK_DECAY: float = 13.0
+## Launched by a slide (owner, 2026-11-14: "knock them in the air and then
+## shoot them"): airborne, tumbling, out of the fight until he has landed
+## and found his feet again. See `launch`.
+var launched: bool = false
+var _launch_air: bool = false
+var _launch_time: float = 0.0
+var _launch_air_time: float = 1.0
+var _launch_gravity: float = 20.0
+var _launch_tumble: float = 0.0
+## Tumble axis in his own frame, and the tilt now (rad).
+var _launch_axis: Vector3 = Vector3.RIGHT
+var _launch_tilt: float = 0.0
+var _launch_stun: float = 0.0
+var _launch_from: Node
+var _launch_wall_damage: float = 0.0
+var _launch_wall_hit: bool = false
+## Set while a dropkick has him flying: he bowls over the men he reaches (§5.7b).
+var _launch_domino: DropkickConfig
+var _launch_domino_hit: Array[Node] = []
+const GRAVITY: float = 20.0
+const COLLIDE_MASK: int = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS | Ballistics.LAYER_ENEMY | Ballistics.LAYER_CLIP
+## Height (m) of the point his body tumbles about (about his hips).
+const TUMBLE_PIVOT: float = 1.0
 ## State when the killing blow landed (picks the death voice).
 var state_before_death: State = State.IDLE
 ## Seized by the mesh arm (NT-5): limp in its grip, alive until he's thrown
 ## or dropped. Out of the fight (no AI, not in the enemies group).
 var held: bool = false
+## Engulfed by the HV-3 swarm (docs/design.md §3.4e): out of the fight, thrashing
+## while it strips him, until swarm_kill().
+var engulfed: bool = false
+var _engulf_thrash: float = 0.0
+var _engulf_cry: float = 0.0
 ## Thrown by the mesh arm: flying. He hits whoever is in the way and dies when he lands.
 var _thrown_by: Node
 var _thrown_speed: float = 0.0
 var _thrown_time: float = 0.0
 var _thrown_hit: Array[Node] = []
+## Held by the collar in the Clinch (docs/design.md §5.7c): out of the fight
+## (no thinking, no shooting, out of the "enemies" group), kicking and
+## clawing; the operative puts him where he hangs every physics tick.
+var clinched: bool = false
+## His wrist was caught in the chop's wind-up (the parry-clinch).
+var parried: bool = false
+var _clinch_thrash: float = 0.0
+## Collar Check: his Brace is cut by `_brace_cut` for `_brace_cut_left` s,
+## and his aim is off-line for `_aim_off_left` s.
+var _brace_cut: float = 0.0
+var _brace_cut_left: float = 0.0
+var _aim_off_left: float = 0.0
+## Thrown up by the operative's Alley-oop: a dropkick on him while he's up
+## launches him × `alley_scale` (cleared when he lands).
+var alley_by: Node = null
+var alley_scale: float = 1.0
+## Set by a throw out of the Clinch: a wall hit at this speed (m/s) or more
+## bursts him (0: never), and landing does `_launch_land_damage` (off a ledge).
+var _launch_burst_speed: float = 0.0
+var _launch_land_damage: float = 0.0
+## Turning over in the air (rad/s; the Clinch's Toss): a real tumble instead
+## of the tip back. Landing at `_launch_land_crunch` m/s or more (falling)
+## breaks him; slower does `_launch_land_per_mps` per m/s.
+var _launch_spin: float = 0.0
+var _launch_land_crunch: float = 0.0
+var _launch_land_per_mps: float = 0.0
+var _launch_vy_min: float = 0.0
+## Driven face-down (the Clinch's Launch off him): he goes over flat, stays
+## down until his stun is nearly up, then gets back up.
+var _launch_down: bool = false
+var _launch_down_t: float = 0.0
+var _tumble_pivot: float = TUMBLE_PIVOT
+## Hurled out of the Clinch (owner, 2026-11-29: "tumble in the air and then
+## land with a sickening crunch"): limp in the air (a living ragdoll), turning
+## over; the first hard thing he hits at `_hurl_crunch` m/s or more breaks
+## him. Slower, he dies where he comes to rest.
+var _hurl: bool = false
+var _hurl_crunch: float = 0.0
+var _hurl_burst: float = 0.0
+var _hurl_knock: float = 4.0
+var _hurl_lethal: float = 9.0
+## Until this (s of the flight) he's going over a handrail: no crunch.
+var _hurl_ghost_until: float = -1.0
+var _hurl_speeds: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0])
+var _hurl_vels: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+## Crunches since start (tests, demos).
+static var crunches: int = 0
+## Held as a shield in the Clinch: rounds that go through him are noted there
+## (what's left of them reaches the operative × ClinchConfig.shield_pass_share).
+var shield_for: PlayerClinch = null
+## The highest he's been since he left the ground (-INF: on it): a fall of
+## more than FALL_SAFE m hurts when he lands (thrown off the mezzanine).
+var _fall_peak: float = -INF
+## Going over a balustrade's handrail: world collisions off this long (s).
+var _over_rail_left: float = 0.0
+const FALL_SAFE: float = 3.0
+const FALL_DAMAGE_PER_M: float = 90.0
 ## Which of the triad voices speaks for him (VoiceLines.VOICES), picked at spawn.
 var voice: StringName = &""
 ## His voice: callouts, pain and dying sounds, from his head. Every enemy has
@@ -121,7 +225,26 @@ var voice: StringName = &""
 var mouth: AudioStreamPlayer3D
 ## Said "where'd he go" since he last saw the operative.
 var _said_lost: bool = false
+## What the squad has him doing while there's contact (Squad.assign_roles,
+## docs/design.md §5.6a): pin, flank or push. NONE: his own judgment.
+var squad_role: Squad.Role = Squad.Role.NONE
+## Which pack of the squad he runs with (Squad.add).
+var pack: int = 0
+## Where a flanker is running to, and when his last flank ended (-1: never).
+var flank_target: Vector3 = Vector3.INF
+var flank_done_at: float = -1.0
+var _role_time: float = 0.0
+var _in_cover_for: float = 0.0
+var _said_suppress: bool = false
+var _stuck_check: float = 1.0
+var _stuck_from: Vector3 = Vector3.INF
+var _stuck_for: float = 0.0
+var _officer_near: bool = false
+var _settled_pos: Vector3 = Vector3.INF
 const MOUTH_UNIT_SIZE: float = 10.0
+
+static var _flash_mesh: ArrayMesh
+static var _flash_mat: StandardMaterial3D
 
 
 ## A stump bleeding after a limb or the head came off. A cut artery pumps
@@ -155,11 +278,11 @@ func _ready() -> void:
 	add_to_group(&"suppressible")
 	add_to_group(&"triad")
 	collision_layer = Ballistics.LAYER_ENEMY
-	collision_mask = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS | Ballistics.LAYER_ENEMY | Ballistics.LAYER_CLIP
+	collision_mask = COLLIDE_MASK
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	cs.name = "Capsule"
 	var cap: CapsuleShape3D = CapsuleShape3D.new()
-	cap.radius = 0.3
+	cap.radius = 0.3 * maxf(config.body_scale / 1.12, 1.0)
 	cap.height = 1.75 * config.body_scale
 	cs.shape = cap
 	cs.position = Vector3(0, cap.height * 0.5, 0)
@@ -179,6 +302,15 @@ func _ready() -> void:
 	_build_flash()
 	_build_mouth()
 	body.set_stance(&"idle")
+	if config.melee:
+		melee = MeleeBrain.new(self)
+	if config.flamer:
+		flamer = FlamerBrain.new(self)
+		flamer.setup()
+	if config.boss:
+		boss = BossBrain.new(self)
+		boss.setup()
+		morale = 1.0
 	if not passive:
 		EventBus.shot_fired.connect(_on_shot_heard)
 
@@ -200,17 +332,30 @@ func ballistic_exclude() -> Array[RID]:
 
 
 func is_threat() -> bool:
-	return alive and has_gun and state in [State.COMBAT, State.ALERT, State.BLIND]
+	return alive and has_gun and (state == State.COMBAT or state == State.ALERT or state == State.BLIND)
 
 
 func state_name() -> String:
 	return State.keys()[state]
 
 
+func set_squad_role(r: Squad.Role) -> void:
+	if r == squad_role:
+		return
+	squad_role = r
+	_role_time = 0.0
+
+
+func _hunting() -> bool:
+	return squad != null and squad.hunt != null
+
+
 # ------------------------------------------------------------------ hits
 
 func on_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 	var zone: StringName = part.get_meta(&"zone")
+	if shield_for and hit.result == BallisticHit.Result.PENETRATED and hit.shooter != shield_for.player:
+		shield_for.note_through(hit)
 	last_hit = hit
 	zone_hits[zone] = zone_hits.get(zone, 0) + 1
 	if hit.volley_id != _volley:
@@ -223,10 +368,12 @@ func on_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 	_volley_dep[zone] = _volley_dep.get(zone, 0.0) + dep
 	var head: bool = zone == &"head" or zone == &"neck"
 	# Wounds and blood (also on corpses).
-	var entry_r: float = clampf(0.007 + dep * 0.000006, 0.006, 0.02)
+	# Drawn a little bigger than life so a hit reads at a distance on a
+	# 720p phone (owner, 2026-11-13: more feedback the moment a round hits).
+	var entry_r: float = clampf(0.011 + dep * 0.000006, 0.011, 0.024)
 	body.add_wound(zone, hit.point, entry_r, false)
 	if hit.result == BallisticHit.Result.PENETRATED:
-		body.add_wound(zone, hit.exit_point, clampf(0.012 + hit.energy_out * 0.000004, 0.012, 0.045), true)
+		body.add_wound(zone, hit.exit_point, clampf(0.02 + hit.energy_out * 0.000005, 0.02, 0.05), true)
 	var violence: float = sqrt(maxf(dep, 30.0) / 300.0)
 	if hit.weapon and hit.weapon.gore_style != &"":
 		# Its own effect replaces the usual sprays (the GX-4's corkscrew).
@@ -242,10 +389,17 @@ func on_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 	var mult: float = config.zone_multipliers.get(zone, 1.0)
 	var dmg: float = hit.damage.amount * mult
 	zone_damage[zone] = zone_damage.get(zone, 0.0) + dmg
+	if boss:
+		_boss_hit(zone, dmg, hit, head)
+		return
 	health -= dmg
 	if hit.result == BallisticHit.Result.PENETRATED:
 		bleed_dps = minf(bleed_dps + 1.5, 6.0)
 	body.flinch(hit.direction, clampf(hit.damage.impulse / 3.0 * TimeControl.impact_multiplier(), 0.3, 3.5), head)
+	if melee:
+		melee.on_hurt(dmg)
+	if flamer:
+		flamer.on_hurt(dmg)
 	_alerted_by(hit.shooter)
 	suppression = minf(suppression + 0.45, 1.0)
 	morale -= 0.08 + clampf(dmg / 300.0, 0.0, 0.2)
@@ -260,7 +414,36 @@ func on_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 	else:
 		if head:
 			kind = &"headshot"
+		if hit.weapon and hit.weapon.stagger_push > 0.0 and not melee:
+			# A heavy round that doesn't kill still takes him off his feet's line.
+			knock_back(hit.direction * hit.weapon.stagger_push + Vector3.UP * 0.6, hit.shooter, 0.0, 0.15)
+			if not alive:
+				EventBus.target_hit.emit(&"kill", hit)
+				EventBus.damage_applied.emit(hit.damage, self)
+				return
 		_react(zone, dmg, hit)
+	EventBus.target_hit.emit(kind, hit)
+	EventBus.damage_applied.emit(hit.damage, self)
+
+
+## A round into the boss: no limb wounds or flight, no gore that takes him
+## apart; staggers and rage (BossBrain); at zero he goes down on one knee.
+func _boss_hit(zone: StringName, dmg: float, hit: BallisticHit, head: bool) -> void:
+	if boss.is_down() or boss.phase == BossBrain.Phase.INTRO:
+		body.flinch(hit.direction, 0.6, head)
+		EventBus.target_hit.emit(&"hit", hit)
+		return
+	health -= dmg
+	body.flinch(hit.direction, clampf(hit.damage.impulse / 9.0 * TimeControl.impact_multiplier(), 0.15, 1.6), head)
+	_alerted_by(hit.shooter)
+	boss.on_hurt(dmg, hit)
+	var kind: StringName = &"headshot" if head else &"hit"
+	if health <= 0.0:
+		kind = &"kill"
+		die(hit, zone)
+	elif _pain_cooldown <= 0.0 and dmg > 30.0:
+		_pain_cooldown = 1.6
+		vocal(&"enemy_pain", 2.0, 0.05)
 	EventBus.target_hit.emit(kind, hit)
 	EventBus.damage_applied.emit(hit.damage, self)
 
@@ -271,6 +454,30 @@ func on_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 func knock_back(push: Vector3, from: Node, damage: float, morale_loss: float) -> void:
 	if not alive:
 		return
+	if boss:
+		# Too heavy to shove: it hurts (capped: a knife isn't a kill here) and may stagger.
+		if boss.is_down() or boss.phase == BossBrain.Phase.INTRO:
+			return
+		var dmg: float = minf(damage, 150.0)
+		health -= dmg
+		body.flinch(push.normalized(), 1.0, false)
+		Sfx.play_at(&"impact_flesh", body.chest_position(), -2.0, 0.1)
+		_alerted_by(from)
+		boss.on_hurt(dmg, null)
+		if health <= 0.0:
+			die(null, &"chest", &"impact")
+		return
+	if clinched:
+		# In the operative's grip: it hurts and he jerks, he goes nowhere.
+		health -= damage
+		body.flinch(push.normalized(), clampf(push.length() / 2.5, 0.6, 3.0), false)
+		if health <= 0.0:
+			die(null, &"chest", &"impact")
+		return
+	if melee:
+		melee.reset()
+	if flamer:
+		flamer.reset()
 	_knock = Vector3(push.x, 0.0, push.z).limit_length(14.0)
 	velocity.y = maxf(velocity.y, minf(push.y, 6.0))
 	body.play_stumble()
@@ -289,13 +496,580 @@ func knock_back(push: Vector3, from: Node, damage: float, morale_loss: float) ->
 		die(null, &"chest", &"impact")
 
 
+## Knocked into the air by a slide (no damage) or a dropkick (blunt impact,
+## wall-slam, domino): `v` (m/s, world) sends him up and along; he falls under
+## `gravity`, tumbling back up to `tumble_deg` (feet swept out, head toward
+## whoever hit him), can't shoot or think while he's up, and needs `stun`
+## seconds on the ground after he lands. A kill on impact or in the air sends
+## the ragdoll on with his flight (die() uses his velocity). With `domino` he
+## flies through other men instead of landing on them, and bowls them over.
+func launch(v: Vector3, from: Node, morale_loss: float, gravity: float, tumble_deg: float, stun: float,
+		damage: float = 0.0, max_speed: float = 10.0, wall_slam_damage: float = 0.0, domino: DropkickConfig = null) -> void:
+	if not alive or held or clinched or _thrown_speed > 0.0 or boss:
+		return
+	if melee:
+		melee.reset()
+	if flamer:
+		flamer.reset()
+	_launch_burst_speed = 0.0
+	_launch_land_damage = 0.0
+	_launch_spin = 0.0
+	_launch_land_crunch = 0.0
+	_launch_land_per_mps = 0.0
+	_launch_vy_min = minf(v.y, 0.0)
+	_launch_down = false
+	_launch_down_t = 0.0
+	_tumble_pivot = TUMBLE_PIVOT
+	var flat: Vector3 = Vector3(v.x, 0.0, v.z)
+	var dir: Vector3 = flat.normalized() if flat.length() > 0.05 else -global_basis.z
+	if damage > 0.0:
+		health -= damage
+		if health <= 0.0:
+			velocity = Vector3(flat.x, maxf(v.y, 2.5), flat.z).limit_length(max_speed)
+			die(null, &"chest", &"impact")
+			return
+	launched = true
+	_launch_air = true
+	_launch_time = 0.0
+	_launch_gravity = maxf(gravity, 1.0)
+	_launch_air_time = 2.0 * maxf(v.y, 0.5) / _launch_gravity
+	_launch_tumble = deg_to_rad(tumble_deg) * _rng.randf_range(0.85, 1.15)
+	_launch_stun = stun
+	_launch_from = from
+	_launch_wall_damage = wall_slam_damage
+	_launch_wall_hit = false
+	_launch_domino = domino
+	_launch_domino_hit.clear()
+	# Other men don't stop him (no standing on heads); _bowl_over() hits them.
+	collision_mask = COLLIDE_MASK & ~Ballistics.LAYER_ENEMY if domino else COLLIDE_MASK
+	# Top of the body toward -dir: about dir × up, a little skewed so no two
+	# launches look the same.
+	var axis_world: Vector3 = dir.cross(Vector3.UP).rotated(Vector3.UP, _rng.randf_range(-0.35, 0.35))
+	_launch_axis = (global_basis.inverse() * axis_world).normalized()
+	_knock = flat.limit_length(max_speed)
+	velocity.y = v.y
+	_stop()
+	body.play_stumble()
+	body.flinch(-dir, 3.0, false)
+	suppression = 1.0
+	morale -= morale_loss
+	_alerted_by(from)
+	Sfx.play_at(&"body_fall", body.chest_position(), -4.0, 0.1)
+	if _pain_cooldown <= 0.0:
+		_pain_cooldown = 1.2
+		vocal(&"enemy_pain", -2.0, 0.1)
+
+
+## Flight, landing and getting up after a launch. True while he's out of the fight.
+func _update_launch(delta: float) -> bool:
+	if not launched:
+		return false
+	_launch_time += delta
+	if _over_rail_left > 0.0:
+		_over_rail_left -= delta
+		if _over_rail_left <= 0.0:
+			collision_mask = COLLIDE_MASK & ~Ballistics.LAYER_ENEMY if _launch_domino else COLLIDE_MASK
+	if _launch_down:
+		_launch_down_t += delta
+	if _launch_air:
+		_launch_vy_min = minf(_launch_vy_min, velocity.y)
+		if _launch_down:
+			# Over on his face: falling forward, faster as he goes.
+			var u: float = clampf(_launch_down_t / 0.26, 0.0, 1.0)
+			_launch_tilt = -(PI * 0.5 - 0.06) * u * u
+		elif not is_zero_approx(_launch_spin):
+			_launch_tilt += _launch_spin * delta
+		else:
+			var f: float = clampf(_launch_time / _launch_air_time, 0.0, 1.0)
+			_launch_tilt = _launch_tumble * pow(sin(PI * minf(f * 1.15, 1.0)), 0.6)
+		if _launch_domino:
+			_bowl_over(_launch_domino)
+		if _launch_time > 0.12 and is_on_floor() and velocity.y <= 0.0:
+			_launch_air = false
+			_launch_time = 0.0
+			_launch_domino = null
+			alley_by = null
+			alley_scale = 1.0
+			collision_mask = COLLIDE_MASK
+			body.play_stumble()
+			Sfx.play_at(&"body_fall", global_position + Vector3.UP * 0.3, -1.0, 0.1)
+			launch_landed.emit(self)
+			if not _launch_down:
+				_launch_tilt = wrapf(_launch_tilt, -PI, PI)
+			var fall: float = -_launch_vy_min
+			if _launch_land_crunch > 0.0 and fall >= _launch_land_crunch:
+				# Tossed high and down on the floor: it breaks him.
+				_crunch_on(Vector3.DOWN, fall)
+				return true
+			if _launch_land_per_mps > 0.0 and fall > 2.0:
+				health -= fall * _launch_land_per_mps
+				Sfx.play_at(&"impact_flesh", body.chest_position(), 1.0, 0.1)
+				if health <= 0.0:
+					_crunch_on(Vector3.DOWN, fall)
+					return true
+			if _launch_land_damage > 0.0:
+				# Thrown off a ledge head-first: the fall breaks him.
+				health -= _launch_land_damage
+				_launch_land_damage = 0.0
+				if health <= 0.0:
+					Gore.spray(body.chest_position(), Vector3.UP, 1.4, 10)
+					Sfx.play_at(&"impact_flesh", body.chest_position(), 3.0, 0.1)
+					die(null, &"head", &"impact")
+					return true
+	elif _launch_down:
+		# Face-down until his stun is nearly up, then back on his feet.
+		var u: float = clampf(_launch_down_t / 0.26, 0.0, 1.0)
+		var hold: float = -(PI * 0.5 - 0.06) * u * u
+		var rise: float = clampf((_launch_time - (_launch_stun - 0.55)) / 0.55, 0.0, 1.0)
+		_launch_tilt = hold * (1.0 - rise * rise * (3.0 - 2.0 * rise))
+		if _launch_time >= _launch_stun:
+			_launch_tilt = 0.0
+			_launch_down = false
+			_tumble_pivot = TUMBLE_PIVOT
+			launched = false
+	else:
+		_launch_tilt = move_toward(_launch_tilt, 0.0, delta * 4.0)
+		if _launch_time >= _launch_stun and absf(_launch_tilt) <= 0.0001:
+			launched = false
+	_apply_tumble()
+	return launched
+
+
+## Domino (docs/design.md §5.7b): flying into another man sends him flying
+## the same way (a little spread, like pins), and he can bowl over the next;
+## each pass gives up speed, so the chain dies out. Dogs are struck, bosses shoved.
+func _bowl_over(cfg: DropkickConfig) -> void:
+	var flat: Vector3 = Vector3(_knock.x, 0.0, _knock.z)
+	var spd: float = flat.length()
+	if spd < cfg.domino_min_speed:
+		return
+	var me: Vector3 = global_position
+	# He tumbles about his hips, legs flailing: a body skimming a man's head still takes him down.
+	var hip_y: float = me.y + TUMBLE_PIVOT
+	var dir: Vector3 = flat / spd
+	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+		if n == self or n in _launch_domino_hit:
+			continue
+		var other: Enemy = n as Enemy
+		var dog: AttackDog = n as AttackDog
+		if other == null and dog == null:
+			continue
+		var n3: Node3D = n as Node3D
+		var to: Vector3 = n3.global_position - me
+		var rise: float = hip_y - n3.global_position.y
+		if rise < -0.2 or rise > (cfg.domino_reach_man if other else cfg.domino_reach_dog):
+			continue
+		to.y = 0.0
+		var dist: float = to.length()
+		if dist > cfg.domino_radius:
+			continue
+		if other and (not other.alive or (other.launched and other._launch_air)):
+			continue
+		if dog and not dog.alive:
+			continue
+		_launch_domino_hit.append(n)
+		var side: Vector3 = to / dist if dist > 0.05 else dir
+		var out: Vector3 = (dir * 0.7 + side * 0.3).normalized()
+		var give: float = spd * cfg.domino_transfer
+		var dmg: float = 9999.0 if cfg.domino_lethal_speed > 0.0 and spd >= cfg.domino_lethal_speed else cfg.domino_damage
+		var at: Vector3 = (body.chest_position() + n3.global_position + Vector3.UP * (1.2 if other else 0.5)) * 0.5
+		if other and other.boss:
+			other.knock_back(out * give + Vector3.UP * 2.0, _launch_from, minf(dmg, 150.0), cfg.domino_morale_loss)
+		elif other:
+			other.launch(out * give + Vector3.UP * cfg.domino_up_speed, _launch_from, cfg.domino_morale_loss,
+					_launch_gravity, cfg.launch_tumble_deg * cfg.domino_tumble_share, cfg.launch_stun,
+					dmg, cfg.launch_max_speed, cfg.wall_slam_damage, cfg)
+		else:
+			dog.strike(dmg, out * give + Vector3.UP * cfg.domino_up_speed, _launch_from)
+		Sfx.play_at(&"impact_flesh", at, 1.0, 0.1)
+		Sfx.play_at(&"body_fall", at, 0.0, 0.1)
+		Gore.spray(at, out + Vector3.UP * 0.2, 0.8, 4)
+		# He loses speed in the collision and carries on through.
+		_knock = flat * cfg.domino_keep
+		flat = _knock
+		spd = flat.length()
+		if spd < cfg.domino_min_speed:
+			return
+
+
+func _apply_tumble() -> void:
+	if is_zero_approx(_launch_tilt):
+		body.transform = Transform3D.IDENTITY
+		return
+	var b: Basis = Basis(_launch_axis, _launch_tilt)
+	var pivot: Vector3 = Vector3.UP * _tumble_pivot
+	body.transform = Transform3D(b, pivot - b * pivot)
+
+
+# ------------------------------------------------------------------ the Clinch (docs/design.md §5.7c)
+
+## How hard he is to take by the collar right now, for an operative at
+## `from` (world): his EnemyConfig Brace × the modifiers in `cfg`. Zero in
+## the air (anything airborne can be caught) and in the Hatchet Man's chop
+## wind-up (the parry-clinch); a boss is unbreakable until he's on one knee.
+func brace_against(from: Vector3, cfg: ClinchConfig) -> float:
+	if not alive:
+		return 0.0
+	if boss:
+		return 0.0 if boss.is_down() else config.clinch_brace
+	if launched and _launch_air:
+		return 0.0
+	if melee and melee.is_winding_up():
+		return 0.0
+	var b: float = config.clinch_brace
+	b *= cfg.wounded_base + (1.0 - cfg.wounded_base) * clampf(health / maxf(config.health, 1.0), 0.0, 1.0)
+	if staggered():
+		b *= cfg.staggered_scale
+	var to: Vector3 = from - global_position
+	to.y = 0.0
+	if to.length() > 0.05 and rad_to_deg(global_basis.z.angle_to(to.normalized())) > cfg.behind_deg:
+		b *= cfg.behind_scale
+	if panicked():
+		b *= cfg.panic_scale
+	if _brace_cut_left > 0.0:
+		b -= _brace_cut
+	return maxf(b, 0.0)
+
+
+## Off balance: crippled (limping, crawling, doubled over), getting up from a
+## launch, shoved, or just stiff-armed.
+func staggered() -> bool:
+	return limping or state == State.CRAWL or state == State.GUT or (launched and not _launch_air) \
+			or _knock.length() > 1.0 or _aim_off_left > 0.0
+
+
+## Burning, in agony, running, cowering or surrendered: no fight left in his arms.
+func panicked() -> bool:
+	return is_burning() or agony > 0.0 or state == State.FLEE or state == State.COWER \
+			or state == State.SURRENDER or state == State.BLIND
+
+
+## In the air from a launch (thrown, kicked, blown).
+func in_air() -> bool:
+	return launched and _launch_air
+
+
+## Taken by the collar (the clutch locks): out of the fight at once, his
+## gun clatters to the floor (a Flamer keeps his can: it's what the knife is
+## for), and he kicks and claws until he's thrown, dropped or killed. A
+## Hatchet Man caught in his wind-up loses the blade (`parried`). False if
+## he can't be taken (dead, held, engulfed, a boss).
+func clinch_grab(by: Node) -> bool:
+	if not alive or clinched or held or engulfed or boss:
+		return false
+	parried = melee != null and melee.is_winding_up()
+	clinched = true
+	if launched:
+		launched = false
+		_launch_air = false
+		_launch_tilt = 0.0
+		_launch_domino = null
+		collision_mask = COLLIDE_MASK
+		_apply_tumble()
+	alley_by = null
+	_knock = Vector3.ZERO
+	velocity = Vector3.ZERO
+	if melee:
+		melee.reset()
+	if flamer:
+		flamer.reset()
+	remove_from_group(&"enemies")
+	remove_from_group(&"aim_assist_targets")
+	remove_from_group(&"suppressible")
+	_release_token()
+	_stop()
+	if has_gun and flamer == null:
+		has_gun = false
+		var spin: Vector3 = Vector3(_rng.randf_range(-0.8, 0.8), 0.1, _rng.randf_range(-0.8, 0.8))
+		var dropped: RigidBody3D = body.drop_gun(spin + (Vector3(_rng.randf_range(-2.0, 2.0), 2.0, 0.0) if parried else Vector3.ZERO))
+		if dropped and parried:
+			dropped.angular_velocity = Vector3(_rng.randf_range(-14.0, 14.0), _rng.randf_range(-6.0, 6.0), _rng.randf_range(-14.0, 14.0))
+	(get_node(^"Capsule") as CollisionShape3D).disabled = true
+	# Hauled back by the neck, up on his toes, his hands at his throat.
+	body.set_stance(&"choked")
+	body.set_aim(0.0, 0.0, 0.0)
+	morale -= 0.3
+	suppression = 1.0
+	_clinch_thrash = 0.0
+	_pain_cooldown = 0.5
+	if _rng.randf() < 0.6:
+		speak(&"grabbed")
+	else:
+		vocal(&"death_choke", -2.0, 0.1)
+	if squad:
+		squad.on_ally_seized(self, by)
+	return true
+
+
+## Where he hangs this tick (the operative puts him there): feet at `at`, facing `yaw`.
+func clinch_place(at: Vector3, yaw: float) -> void:
+	global_position = at
+	face(yaw)
+
+
+## Let go: back in the fight's lists (if he's alive), his capsule back.
+func clinch_release() -> void:
+	if not clinched:
+		return
+	clinched = false
+	shield_for = null
+	(get_node(^"Capsule") as CollisionShape3D).disabled = false
+	velocity = Vector3.ZERO
+	if alive:
+		add_to_group(&"enemies")
+		add_to_group(&"aim_assist_targets")
+		add_to_group(&"suppressible")
+
+
+## Thrown out of the grip (the Launch, the Overcharge, the Alley-oop): the
+## dropkick's flight with the Clinch's numbers; `domino` makes him bowl men
+## over; a wall hit at `burst_speed` or more bursts him; `land_damage` lands
+## with him (off a ledge). `damage` is taken now.
+func clinch_throw(v: Vector3, by: Node, cfg: ClinchConfig, gravity: float, stun: float,
+		domino: DropkickConfig = null, burst_speed: float = 0.0, land_damage: float = 0.0, damage: float = 0.0,
+		tumble_deg: float = -1.0, spin_deg: float = 0.0, land_crunch: float = 0.0, land_per_mps: float = 0.0) -> void:
+	clinch_release()
+	if not alive:
+		return
+	launch(v, by, cfg.throw_morale_loss, gravity, cfg.throw_tumble_deg if tumble_deg < 0.0 else tumble_deg, stun,
+			damage, maxf(cfg.throw_max_speed, v.length()), cfg.wall_slam_damage, domino)
+	_launch_burst_speed = burst_speed
+	_launch_land_damage = land_damage
+	_launch_spin = deg_to_rad(spin_deg) * _rng.randf_range(0.85, 1.15)
+	_launch_land_crunch = land_crunch
+	_launch_land_per_mps = land_per_mps
+
+
+## The Launch off him (A in the Clinch): a boot in the back of his knee, a boot
+## on his back, and he's driven face-down `push` m/s along `dir`, hurt
+## (`damage`), down for `stun` s. Alive, for the operative to shoot from the air.
+func clinch_knock_down(dir: Vector3, by: Node, push: float, damage: float, stun: float) -> void:
+	clinch_release()
+	if not alive:
+		return
+	launch(dir * push + Vector3.UP * 0.8, by, 0.5, GRAVITY, 0.0, stun, damage, 10.0)
+	if not alive:
+		return
+	_launch_down = true
+	_launch_down_t = 0.0
+	_tumble_pivot = 0.12
+	vocal(&"enemy_pain", 1.0, 0.1)
+
+
+## Hurled out of the Clinch (the Throw, the Overcharge, the grenade's kick):
+## he goes limp in the air (a living ragdoll) on `v` (m/s), turning over at
+## `spin` (rad/s, world). The first hard thing he hits at the config's
+## crunch speed or more breaks him (`_crunch_on`); into a wall at
+## `burst_speed` or more (the Overcharge), he bursts. The men he flies into are
+## knocked off their feet, killed from `hurl_lethal_speed`.
+func clinch_hurl(v: Vector3, spin: Vector3, by: Node, cfg: ClinchConfig, burst_speed: float = 0.0) -> void:
+	if not clinched or not alive:
+		return
+	clinched = false
+	shield_for = null
+	alley_by = null
+	body.hold_awake = false
+	body.ragdoll(Vector3.ZERO, body.chest_position(), &"chest")
+	body.fling_spin(v, spin)
+	velocity = v
+	_thrown_by = by
+	_thrown_speed = maxf(v.length(), 0.5)
+	_thrown_time = 0.0
+	_thrown_hit.clear()
+	_hurl = true
+	_hurl_crunch = cfg.crunch_speed
+	_hurl_burst = burst_speed
+	_hurl_knock = cfg.hurl_knock_speed
+	_hurl_lethal = cfg.hurl_lethal_speed
+	_hurl_speeds.fill(v.length())
+	_hurl_vels.fill(v)
+	_hurl_ghost_until = -1.0
+	morale = 0.0
+	if Sfx.claim_death_voice():
+		vocal(&"death_scream", 1.0, 0.08)
+	else:
+		vocal(&"enemy_pain", 2.0, 0.1)
+	set_physics_process(true)
+
+
+## True while he's flying limp out of the Clinch (before he's hit anything).
+func is_hurled() -> bool:
+	return _hurl and _thrown_speed > 0.0
+
+
+## Broken by an impact at `speed` m/s going `dir` (world): a crunch, his blood
+## on what he hit, and he's dead (into a wall at `_hurl_burst` or more, he
+## bursts). Emits launch_landed (a shell in his vest goes off).
+func _crunch_on(dir: Vector3, speed: float) -> void:
+	if not alive:
+		return
+	crunches += 1
+	var at: Vector3 = body.chest_position()
+	var head: Vector3 = body.head_position()
+	var n: Vector3 = Vector3.UP
+	var contact: Vector3 = Vector3(at.x, global_position.y, at.z)
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var d: Vector3 = dir.normalized() if dir.length() > 0.05 else Vector3.DOWN
+	for from: Vector3 in [head, at]:
+		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from - d * 0.35, from + d * 1.3, Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS)
+		var res: Dictionary = space.intersect_ray(q)
+		if not res.is_empty():
+			n = res["normal"]
+			contact = res["position"]
+			break
+	if n == Vector3.UP:
+		var down: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 2.5, Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS)
+		var fl: Dictionary = space.intersect_ray(down)
+		if not fl.is_empty():
+			contact = fl["position"]
+			n = fl["normal"]
+	Sfx.play_at(&"clinch_crunch", head, 5.0, 0.06)
+	Sfx.play_at(&"body_fall", at, 3.0, 0.1)
+	Gore.spray(head, n + Vector3.UP * 0.3, 1.5, 12)
+	Gore.splat(contact + n * 0.02, n, clampf(speed / 11.0, 0.5, 1.0))
+	var p: Player = get_tree().get_first_node_in_group(&"player") as Player
+	if p and p.global_position.distance_to(at) < 9.0:
+		p.add_shake(0.35 * (1.0 - p.global_position.distance_to(at) / 9.0))
+	launch_landed.emit(self)
+	if not alive:
+		return
+	if _hurl_burst > 0.0 and speed >= _hurl_burst and absf(n.y) < 0.5:
+		burst(n * 3.0 + Vector3.UP * 1.5)
+		return
+	health = 0.0
+	morale = 0.0
+	if body.hitboxes.has(&"neck"):
+		body.add_wound(&"neck", body.hitboxes[&"neck"].global_position, 0.03, false)
+	if mouth:
+		mouth.stop()
+	die(null, &"head", &"impact")
+
+
+## R3 in the Clinch: the KB-1 into his neck. A quiet kill: no cry, no shot
+## for anyone to hear; only men who see him drop know.
+func knife_kill(by: Node) -> void:
+	if not alive:
+		return
+	health = 0.0
+	morale = 0.0
+	if body.hitboxes.has(&"neck"):
+		body.add_wound(&"neck", body.hitboxes[&"neck"].global_position, 0.022, false)
+	_bleeders.append(Bleeder.new(&"head"))
+	die(null, &"neck", &"knife")
+	_launch_from = by
+
+
+## A body thrown out of the Clinch (killed in the grip, a flayed corpse):
+## the ragdoll flies, knocks down whoever it hits (lethal at 13 m/s).
+func throw_corpse(v: Vector3, by: Node) -> void:
+	body.hold_awake = false
+	body.fling(v)
+	_thrown_by = by
+	_thrown_speed = maxf(v.length(), 0.5)
+	_thrown_time = 0.0
+	_thrown_hit.clear()
+	set_physics_process(true)
+
+
+## Dropped at the operative's feet (the hold ran out): dazed, out for `stun` s.
+func clinch_drop(away: Vector3, by: Node, stun: float) -> void:
+	clinch_release()
+	if not alive:
+		return
+	launch(away * 0.6 + Vector3.UP * 1.2, by, 0.1, GRAVITY, 35.0, stun)
+
+
+## The Collar Check: a stiff-arm on a man too braced to take. His gun goes
+## off-line, he staggers back, and his Brace drops for a moment (the next RB
+## may clinch him).
+func collar_check(dir: Vector3, by: Node, cfg: ClinchConfig) -> void:
+	if not alive:
+		return
+	_aim_off_left = cfg.check_aim_off
+	_brace_cut = cfg.check_brace_cut
+	_brace_cut_left = cfg.check_brace_time
+	_burst_left = 0
+	_shot_timer = maxf(_shot_timer, cfg.check_aim_off)
+	if boss:
+		body.flinch(dir, 1.2, false)
+		Sfx.play_at(&"impact_flesh", body.chest_position(), -2.0, 0.1)
+		return
+	knock_back(dir * cfg.check_push + Vector3.UP * 0.4, by, 0.0, 0.12)
+
+
+## Held: kicking and clawing at the hand on his collar. Bleeding, burning and
+## a Flamer's can (the cook-off) keep running.
+func _update_clinched(delta: float) -> void:
+	_update_bleeders(delta)
+	_update_burn(delta)
+	if not alive:
+		return
+	if flamer:
+		flamer.tick(delta)
+		if not alive:
+			return
+	if bleed_dps > 0.0:
+		health -= bleed_dps * delta
+		if health <= 0.0:
+			die(last_hit, &"stomach", &"bleed")
+			return
+	_clinch_thrash -= delta
+	if _clinch_thrash <= 0.0:
+		_clinch_thrash = _rng.randf_range(0.12, 0.26)
+		var dir: Vector3 = Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-0.2, 0.6), _rng.randf_range(-1, 1)).normalized()
+		body.flinch(dir, _rng.randf_range(0.9, 1.8), _rng.randf() < 0.3)
+	_pain_cooldown -= delta
+	if _pain_cooldown <= 0.0:
+		_pain_cooldown = _rng.randf_range(0.9, 1.7)
+		vocal(&"enemy_pain", -1.0, 0.15)
+	body.set_motion(Vector3.ZERO)
+
+
+## Flying into the hotel's glass (thrown out of the Clinch, kicked, blown):
+## the panes burst and he goes on through (a balustrade: over its handrail,
+## into the atrium). True if he did.
+func _through_glass(pre_knock: Vector3, pre_velocity: Vector3) -> bool:
+	var broke: bool = false
+	var over_rail: bool = false
+	var dir: Vector3 = pre_knock.normalized() if pre_knock.length() > 0.1 else pre_velocity.normalized()
+	for i: int in get_slide_collision_count():
+		var c: KinematicCollision3D = get_slide_collision(i)
+		var pane: GlassPanes.Pane = c.get_collider() as GlassPanes.Pane
+		if pane and pane.panes:
+			pane.panes.shatter(pane.index, dir, c.get_position())
+			broke = true
+		elif pre_knock.length() > 4.5 and absf(c.get_normal().y) < 0.4:
+			# The handrail over a glass balustrade: the glass under it goes, and he goes over.
+			for g: Node in get_tree().get_nodes_in_group(&"glass_panes"):
+				var gp: GlassPanes = g as GlassPanes
+				for k: int in gp.panes_near(c.get_position(), 0.9):
+					gp.shatter(k, dir, c.get_position())
+					broke = true
+					over_rail = true
+	if over_rail:
+		# Over the rail: he clears it (no world for a moment), then falls into the atrium.
+		global_position.y += 0.35
+		pre_velocity.y = maxf(pre_velocity.y, 2.5)
+		_over_rail_left = 0.22
+		collision_mask = COLLIDE_MASK & ~(Ballistics.LAYER_WORLD | Ballistics.LAYER_ENEMY)
+	if broke:
+		_knock = pre_knock
+		velocity = pre_velocity
+		global_position += Vector3(pre_velocity.x, 0.0, pre_velocity.z) * get_physics_process_delta_time()
+	return broke
+
+
 ## Seized by the mesh arm: he goes limp in its grip (a ragdoll, still
 ## alive), drops his gun and leaves the fight. Returns false if he can't be
 ## taken (dead, already held).
 func seize(by: Node) -> bool:
-	if not alive or held:
+	if not alive or held or boss:
 		return false
 	held = true
+	if melee:
+		melee.reset()
+	if flamer:
+		flamer.reset()
 	remove_from_group(&"enemies")
 	remove_from_group(&"aim_assist_targets")
 	remove_from_group(&"suppressible")
@@ -330,14 +1104,86 @@ func release(throw_velocity: Vector3, by: Node) -> void:
 	_thrown_by = by
 	_thrown_speed = maxf(throw_velocity.length(), 0.5)
 	_thrown_time = 0.0
+	set_physics_process(true)
 	_thrown_hit.clear()
+
+
+## The HV-3's harvesters are on him (docs/design.md §3.4e): he's out of the
+## fight at once (the gun goes, no more thinking or shooting), and stands
+## there clawing at himself and screaming while they strip him. The swarm
+## kills him when it's done (swarm_kill). Returns false if he can't be taken
+## (dead, held, already engulfed, a boss).
+func engulf(by: Node) -> bool:
+	if not alive or engulfed or held or boss:
+		return false
+	engulfed = true
+	if melee:
+		melee.reset()
+	remove_from_group(&"enemies")
+	remove_from_group(&"aim_assist_targets")
+	remove_from_group(&"suppressible")
+	_release_token()
+	_stop()
+	velocity = Vector3.ZERO
+	agony = 0.0
+	burn_left = 0.0
+	if has_gun:
+		has_gun = false
+		body.drop_gun(Vector3(_rng.randf_range(-1.0, 1.0), 1.4, _rng.randf_range(-1.0, 1.0)))
+	body.set_stance(&"cower")
+	morale = 0.0
+	_engulf_thrash = 0.0
+	_engulf_cry = 0.45
+	if Sfx.claim_death_voice():
+		vocal(&"death_scream", 3.0, 0.08)
+	else:
+		vocal(&"enemy_pain", 2.0, 0.15)
+	if squad:
+		squad.on_ally_seized(self, by)
+	return true
+
+
+## Engulfed: he claws at the swarm and lurches, screaming, on the spot.
+func _update_engulfed(delta: float) -> void:
+	_engulf_thrash -= delta
+	if _engulf_thrash <= 0.0:
+		_engulf_thrash = _rng.randf_range(0.07, 0.16)
+		var dir: Vector3 = Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-0.3, 0.5), _rng.randf_range(-1, 1)).normalized()
+		body.flinch(dir, _rng.randf_range(1.6, 3.0), _rng.randf() < 0.45)
+		if _rng.randf() < 0.12:
+			body.play_stumble()
+	_engulf_cry -= delta
+	if _engulf_cry <= 0.0:
+		_engulf_cry = _rng.randf_range(0.5, 0.8)
+		if Sfx.claim_death_voice():
+			vocal(&"death_scream", 2.0, 0.12)
+		else:
+			vocal(&"enemy_pain", 1.0, 0.2)
+	if not is_on_floor():
+		velocity.y -= GRAVITY * delta
+		move_and_slide()
+
+
+## The swarm has finished with him: he drops, flayed.
+func swarm_kill(hit: BallisticHit) -> void:
+	if not alive:
+		return
+	engulfed = false
+	health = 0.0
+	die(hit, &"chest", &"swarm")
+	if hit:
+		EventBus.target_hit.emit(&"kill", hit)
 
 
 func _update_thrown(delta: float) -> void:
 	_thrown_time += delta
 	var at: Vector3 = body.chest_position()
 	var v: Vector3 = body.chest_velocity()
-	if _thrown_speed > 4.0:
+	if _hurl:
+		_update_hurl(at, v)
+		if _thrown_speed <= 0.0:
+			return
+	if _thrown_speed > 4.0 and not _hurl:
 		for n: Node in get_tree().get_nodes_in_group(&"enemies"):
 			var e: Enemy = n as Enemy
 			if e == null or e == self or not e.alive or n in _thrown_hit:
@@ -351,12 +1197,76 @@ func _update_thrown(delta: float) -> void:
 				Gore.spray(at, v.normalized(), 1.2, 6)
 				EventBus.slide_impact.emit(e, v.length())
 	var landed: bool = _thrown_time > 0.2 and v.length() < maxf(_thrown_speed * 0.45, 2.5)
-	if landed or _thrown_time > 2.0:
+	if landed or _thrown_time > (3.0 if _hurl else 2.0):
 		_thrown_speed = 0.0
+		_hurl = false
 		if alive:
 			Gore.spray(at, Vector3.UP, 1.4, 10)
 			Sfx.play_at(&"impact_flesh", at, 3.0, 0.1)
 			die(null, &"chest", &"impact")
+
+
+## Hurled out of the Clinch: the first hard stop at crunch speed breaks him;
+## men he flies through are knocked off their feet; hotel glass in his way bursts.
+func _update_hurl(at: Vector3, v: Vector3) -> void:
+	var sp: float = v.length()
+	var before: float = _hurl_speeds[0]
+	var before_v: Vector3 = _hurl_vels[0]
+	_hurl_speeds[0] = _hurl_speeds[1]
+	_hurl_speeds[1] = _hurl_speeds[2]
+	_hurl_speeds[2] = sp
+	_hurl_vels[0] = _hurl_vels[1]
+	_hurl_vels[1] = _hurl_vels[2]
+	_hurl_vels[2] = v
+	if alive and _thrown_time > 0.06 and _thrown_time > _hurl_ghost_until and before - sp > maxf(2.2, before * 0.32):
+		# A hard stop over the last few ticks: he hit something.
+		if before >= _hurl_crunch:
+			_crunch_on(before_v, before)
+		elif _thrown_time > 0.2:
+			_thrown_speed = 0.0
+			_hurl = false
+			Gore.spray(at, Vector3.UP, 1.0, 6)
+			Sfx.play_at(&"impact_flesh", at, 2.0, 0.1)
+			die(null, &"chest", &"impact")
+			return
+	for g: Node in get_tree().get_nodes_in_group(&"glass_panes"):
+		var gp: GlassPanes = g as GlassPanes
+		if gp == null:
+			continue
+		var near: PackedInt32Array = gp.panes_near(at + v * 0.05, 0.7)
+		for k: int in near:
+			gp.shatter(k, v.normalized() if sp > 0.1 else Vector3.FORWARD, at)
+		if not near.is_empty() and _hurl_ghost_until < 0.0:
+			# A balustrade: the glass bursts and he goes on over its handrail.
+			_hurl_ghost_until = _thrown_time + 0.3
+			body.ghost_world(0.3)
+			body.add_velocity(Vector3.UP * 1.4)
+	if sp < _hurl_knock:
+		return
+	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+		var e: Enemy = n as Enemy
+		var dog: AttackDog = n as AttackDog
+		if n == self or n in _thrown_hit:
+			continue
+		var n3: Node3D = n as Node3D
+		var reach: Vector3 = (e.body.chest_position() if e else dog.chest_position()) - at
+		if reach.length() > (1.0 if e else 0.8):
+			continue
+		_thrown_hit.append(n)
+		var flat: Vector3 = Vector3(v.x, 0.0, v.z)
+		var out: Vector3 = flat.normalized() if flat.length() > 0.1 else (n3.global_position - at).normalized()
+		var lethal: bool = sp >= _hurl_lethal
+		if e and e.alive:
+			if e.boss:
+				e.knock_back(out * sp * 0.4, _thrown_by, 60.0, 0.3)
+			else:
+				e.launch(out * sp * 0.6 + Vector3.UP * 3.0, _thrown_by, 0.4, 11.2, 70.0, 1.3, 9999.0 if lethal else sp * 4.0)
+		elif dog and dog.alive:
+			dog.strike(9999.0 if lethal else sp * 6.0, out * sp * 0.6 + Vector3.UP * 2.5, _thrown_by)
+		Sfx.play_at(&"impact_flesh", at, 2.0, 0.1)
+		Sfx.play_at(&"body_fall", at, 1.0, 0.1)
+		Gore.spray(at, out, 1.0, 5)
+		EventBus.slide_impact.emit(n, sp)
 
 
 ## A round hit a plate in the carrier (stopped or not: Ballistics decided).
@@ -371,11 +1281,19 @@ func on_plate_hit(_plate: Node, hit: BallisticHit) -> void:
 		_alerted_by(hit.shooter)
 		if hit.energy_in > 1500.0 and _rng.randf() < 0.6:
 			body.play_stumble()
+		if boss:
+			boss.on_hurt(hit.damage.amount * config.armor_blunt, hit)
 		if health <= 0.0:
 			die(hit, &"chest")
 			EventBus.target_hit.emit(&"kill", hit)
 			return
 		EventBus.target_hit.emit(&"armor", hit)
+
+
+## Precision shot hit a Triad Flamer's aerosol can (AerosolCan weak point).
+func on_can_hit(_can: Node, hit: BallisticHit) -> void:
+	if flamer:
+		flamer.on_can_hit(hit)
 
 
 func on_part_burn(part: HitboxPart, hit: BallisticHit) -> void:
@@ -436,6 +1354,8 @@ func _react(zone: StringName, dmg: float, hit: BallisticHit) -> void:
 		var drop: float = {&"r_hand": 0.8, &"l_hand": 0.55, &"r_forearm": 0.5, &"l_forearm": 0.35}.get(zone, 0.15)
 		if has_gun and _rng.randf() < drop:
 			has_gun = false
+			if flamer:
+				flamer.on_death()
 			body.drop_gun(hit.direction * 2.0 + Vector3.UP)
 			morale -= 0.25
 			if morale < 0.45 and squad and squad.player() and global_position.distance_to(squad.player().global_position) < 18.0:
@@ -457,7 +1377,7 @@ func _react(zone: StringName, dmg: float, hit: BallisticHit) -> void:
 ## volley is violent enough there, or enough has added up (GoreConfig).
 ## Returns whether something came off.
 func _try_sever(zone: StringName, hit: BallisticHit) -> bool:
-	if not Gore.is_maximum() or body.gibbed:
+	if not Gore.is_maximum() or body.gibbed or (boss and not boss.executed):
 		return false
 	var cfg: GoreConfig = Gore.config
 	var type: DamageInfo.Type = hit.damage.type if hit.damage else DamageInfo.Type.BALLISTIC
@@ -486,11 +1406,18 @@ func _try_sever(zone: StringName, hit: BallisticHit) -> bool:
 
 ## Cuts `seg` off (and what's on it) and makes the man react. Also used by
 ## blasts. Returns whether it came off.
-func sever(seg: StringName, velocity_out: Vector3, destroy: bool, hit: BallisticHit = null, zone: StringName = &"chest") -> bool:
-	var group: Array[StringName] = body.attached(seg)
-	if not body.sever(seg, velocity_out, destroy):
+func sever(seg: StringName, velocity_out: Vector3, destroy: bool, hit: BallisticHit = null, zone: StringName = &"chest",
+		cauterize: bool = false) -> bool:
+	if boss and not boss.executed:
 		return false
-	_bleeders.append(Bleeder.new(seg))
+	var group: Array[StringName] = body.attached(seg)
+	if not body.sever(seg, velocity_out, destroy, cauterize):
+		return false
+	if flamer:
+		flamer.on_sever(group)
+	if not cauterize:
+		_bleeders.append(Bleeder.new(seg))
+	set_physics_process(true)
 	Sfx.play_at(&"gore_sever", body.cut_point(seg), 0.0, 0.1)
 	if not alive:
 		return true
@@ -508,14 +1435,194 @@ func sever(seg: StringName, velocity_out: Vector3, destroy: bool, hit: Ballistic
 		morale = 0.0
 		_enter(State.COWER if _rng.randf() < 0.5 else State.FLEE)
 		speak(&"limb_off")
-	bleed_dps = maxf(bleed_dps, 14.0 if seg.begins_with("upper_arm") or seg.begins_with("thigh") else 9.0)
+	if not cauterize:
+		bleed_dps = maxf(bleed_dps, 14.0 if seg.begins_with("upper_arm") or seg.begins_with("thigh") else 9.0)
 	return true
+
+
+# ------------------------------------------------------------------ plasma (docs/design.md §4.9)
+
+## A plasma bolt hit `part` square on. `charge`: the shot's 0..1. Returns
+## true if the bolt stops in him, false if it burned through and carries on.
+func on_plasma_hit(part: HitboxPart, hit: BallisticHit, charge: float, pd: PlasmaData) -> bool:
+	var zone: StringName = part.get_meta(&"zone")
+	last_hit = hit
+	zone_hits[zone] = zone_hits.get(zone, 0) + 1
+	var torso: bool = zone in Dismemberment.TORSO
+	var head: bool = zone == &"head" or zone == &"neck"
+	var maximum: bool = Gore.is_maximum()
+	var through: bool = torso and charge >= pd.burn_through_charge
+	# The wound is a burn: cooked, no blood (Gore.plasma_hit), charred round it.
+	body.add_wound(zone, hit.point, pd.at(0.02, 0.045, charge), false)
+	if through:
+		body.add_hole(zone, hit.point, hit.direction, pd.hole_radius(charge))
+	Gore.plasma_hit(hit, charge, through)
+	var push: Vector3 = hit.direction * pd.push_full * charge
+	if not alive:
+		body.push_bone(zone, push * 6.0, hit.point)
+		if not torso and maximum and charge >= pd.sever_charge and not body.gibbed:
+			_plasma_sever(zone, hit, charge, pd)
+		Fx.burn_at(part, hit.point, hit.normal, pd.burn_time, true)
+		charred = minf(charred + 0.3 * charge, 1.0)
+		body.set_char(charred)
+		return not through
+	var mult: float = config.zone_multipliers.get(zone, 1.0)
+	var dmg: float = pd.damage(charge) * mult
+	if boss:
+		_boss_hit(zone, dmg, hit, head)
+		ignite(part, hit, pd.burn_time * 0.5, pd.burn_dps(charge) * 0.5, 0.0)
+		return true
+	zone_damage[zone] = zone_damage.get(zone, 0.0) + dmg
+	health -= dmg
+	_alerted_by(hit.shooter)
+	body.flinch(hit.direction, clampf(1.0 + 2.5 * charge, 0.6, 3.5), head)
+	if maximum and charge >= (pd.head_charge if head else pd.sever_charge) and not torso:
+		_plasma_sever(zone, hit, charge, pd)
+		if not alive:
+			return true
+	ignite(part, hit, pd.burn_time, pd.burn_dps(charge), pd.agony_time)
+	var kind: StringName = &"hit"
+	if health <= 0.0:
+		kind = &"kill"
+		die(hit, zone, &"shot")
+	elif head:
+		kind = &"headshot"
+	EventBus.target_hit.emit(kind, hit)
+	EventBus.damage_applied.emit(hit.damage, self)
+	if alive and charge > 0.3 and not melee:
+		knock_back(push + Vector3.UP * 0.5, hit.shooter, 0.0, 0.2)
+	return not through
+
+
+## Plasma that only passed close (or the splash where it burst): he catches
+## fire and goes mad with it.
+func on_plasma_graze(part: HitboxPart, hit: BallisticHit, charge: float, pd: PlasmaData) -> void:
+	if not alive:
+		Fx.burn_at(part, hit.point, hit.normal, pd.burn_time * 0.5, false)
+		return
+	last_hit = hit
+	_alerted_by(hit.shooter)
+	health -= pd.damage(charge) * 0.12
+	ignite(part, hit, pd.burn_time * pd.graze_burn, pd.burn_dps(charge), pd.agony_time)
+	if health <= 0.0:
+		die(hit, &"chest", &"burn")
+		EventBus.target_hit.emit(&"kill", hit)
+	else:
+		EventBus.target_hit.emit(&"hit", hit)
+
+
+## Sets him alight (Fx fire riding on `part`): `seconds` of `dps`, and
+## `agony_s` seconds of burning panic.
+func ignite(part: HitboxPart, hit: BallisticHit, seconds: float, dps: float, agony_s: float) -> void:
+	if not alive:
+		return
+	var first: bool = burn_left <= 0.0
+	burn_left = maxf(burn_left, seconds)
+	burn_dps = maxf(burn_dps, dps)
+	charred = minf(charred + 0.12, 1.0)
+	body.set_char(charred)
+	var on: Node3D = part
+	if on == null:
+		on = body
+	Fx.burn_at(on, hit.point, hit.normal, seconds, true)
+	if agony_s <= 0.0 or boss:
+		return
+	var was: float = agony
+	agony = maxf(agony, agony_s)
+	morale = 0.0
+	suppression = 1.0
+	if was <= 0.0 and state != State.CRAWL and state != State.DEAD and state != State.SURRENDER:
+		if has_gun and _rng.randf() < 0.55:
+			has_gun = false
+			body.drop_gun(Vector3(_rng.randf_range(-1, 1), 1.5, _rng.randf_range(-1, 1)))
+		_enter(State.FLEE)
+		_agony_turn = 0.0
+	if first or was <= 0.0:
+		_agony_cry = 0.0
+
+
+## Takes off the piece nearest a plasma hit, cauterised: whole and burning,
+## or (a full charge, or the head) burned to charred pieces.
+func _plasma_sever(zone: StringName, hit: BallisticHit, charge: float, pd: PlasmaData) -> void:
+	var pick: Array = Dismemberment.nearest_cut(Gore.config, zone, hit.point, body.cut_points(), body.severed)
+	var seg: StringName = pick[0]
+	if seg == &"":
+		return
+	var destroy: bool = seg == &"head" or charge >= pd.pulp_charge
+	var v_out: Vector3 = hit.direction * (3.0 + 4.0 * charge) + Vector3.UP * (1.5 + 1.5 * charge)
+	var at: Vector3 = body.cut_point(seg)
+	if sever(seg, v_out, destroy, hit, zone, true):
+		Gore.charred_chunks(at, hit.direction + Vector3.UP * 0.4, 3 + roundi(4.0 * charge) if destroy else 2,
+				3.0 + 5.0 * charge, pd.burn_time)
+		Fx._emit(&"smoke", at, Vector3.UP, Color(0.18, 0.16, 0.15, 0.4), 4, 0.8)
+
+
+## A burning man sets those he runs into alight (and the panic with it).
+func _spread_fire(delta: float) -> void:
+	if burn_left <= 0.0 or not alive:
+		return
+	_spread_check -= delta
+	if _spread_check > 0.0:
+		return
+	_spread_check = SPREAD_EVERY
+	for n: Node in get_tree().get_nodes_in_group(&"triad"):
+		var other: Enemy = n as Enemy
+		if other == null or other == self or not other.alive or other.is_burning() or other.boss:
+			continue
+		if other.global_position.distance_to(global_position) > SPREAD_REACH:
+			continue
+		if _rng.randf() > CATCH_CHANCE:
+			continue
+		var h: BallisticHit = last_hit
+		if h == null:
+			continue
+		var part: HitboxPart = other.body.hitboxes[&"chest"] if other.body.hitboxes.has(&"chest") else null
+		var catch_hit: BallisticHit = BallisticHit.new()
+		catch_hit.weapon = h.weapon
+		catch_hit.shooter = h.shooter
+		catch_hit.damage = h.damage
+		catch_hit.point = other.body.chest_position()
+		catch_hit.normal = (global_position - other.global_position).normalized()
+		catch_hit.direction = -catch_hit.normal
+		other.last_hit = catch_hit
+		other.ignite(part, catch_hit, burn_left * 0.8, burn_dps * 0.8, 4.0)
+		other.speak(&"burning")
+
+
+func _update_agony(delta: float) -> void:
+	_spread_fire(delta)
+	if agony <= 0.0:
+		return
+	agony -= delta
+	if not alive or state == State.DEAD or state == State.CRAWL:
+		agony = 0.0
+		return
+	_agony_turn -= delta
+	if _agony_turn <= 0.0:
+		# Blind, burning: he lurches one way then another, clawing at himself.
+		_agony_turn = _rng.randf_range(0.45, 0.9)
+		var dir: Vector3 = Vector3(_rng.randf_range(-1, 1), 0.0, _rng.randf_range(-1, 1)).normalized()
+		_go(global_position + dir * _rng.randf_range(3.0, 6.5))
+		body.flinch(-dir, _rng.randf_range(1.2, 2.6), _rng.randf() < 0.3)
+		if _rng.randf() < 0.3:
+			body.play_stumble()
+	_agony_cry -= delta
+	if _agony_cry <= 0.0:
+		_agony_cry = _rng.randf_range(1.4, 2.4)
+		if _rng.randf() < 0.45:
+			speak(&"burning")
+		elif Sfx.claim_death_voice():
+			vocal(&"death_scream", -1.0, 0.15)
+		else:
+			vocal(&"enemy_pain", 0.0, 0.2)
+	if state != State.FLEE and state != State.DEAD:
+		_enter(State.FLEE)
 
 
 ## Maximum gore: enough into the torso in one volley (or into a corpse over
 ## time) blows the whole body apart. Returns whether it did.
 func _try_burst(zone: StringName, hit: BallisticHit) -> bool:
-	if not Gore.is_maximum() or body.gibbed or not zone in Dismemberment.TORSO:
+	if not Gore.is_maximum() or body.gibbed or not zone in Dismemberment.TORSO or (boss and not boss.executed):
 		return false
 	var cfg: GoreConfig = Gore.config
 	var type: DamageInfo.Type = hit.damage.type if hit.damage else DamageInfo.Type.BALLISTIC
@@ -530,7 +1637,7 @@ func _try_burst(zone: StringName, hit: BallisticHit) -> bool:
 
 ## Blown apart (a huge hit, a blast up close, a corpse shot to pieces).
 func burst(push: Vector3, hit: BallisticHit = null, zone: StringName = &"chest") -> void:
-	if body.gibbed:
+	if body.gibbed or (boss and not boss.executed):
 		return
 	if alive:
 		health = 0.0
@@ -542,11 +1649,16 @@ func burst(push: Vector3, hit: BallisticHit = null, zone: StringName = &"chest")
 	Sfx.play_at(&"gore_sever", body.global_position + Vector3.UP, 3.0, 0.1)
 
 
-## `cause`: &"shot", &"bleed" (bled out) or &"burn" (burned to death).
+## `cause`: &"shot", &"bleed" (bled out), &"burn" (burned to death) or &"swarm" (flayed, §3.4e).
 func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot") -> void:
 	if not alive:
 		return
+	if boss and not boss.executed:
+		# A boss doesn't die at zero: he goes down on one knee for the execution.
+		boss.go_down()
+		return
 	alive = false
+	clinched = false
 	state_before_death = state
 	_enter(State.DEAD)
 	remove_from_group(&"enemies")
@@ -554,19 +1666,27 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot") -> vo
 	remove_from_group(&"suppressible")
 	_release_token()
 	(get_node(^"Capsule") as CollisionShape3D).disabled = true
+	if flamer:
+		flamer.on_death()
 	if body.gun:
 		body.drop_gun(velocity + (hit.direction if hit else Vector3.ZERO) * 1.5 + Vector3.UP)
 	var impulse: Vector3 = Vector3.ZERO
 	var point: Vector3 = body.chest_position()
-	if hit:
-		var heavy: float = clampf(hit.damage.impulse, 4.0, 40.0)
+	if hit and cause == &"burn":
+		impulse = hit.direction * clampf(hit.damage.impulse, 0.0, 2.5) * TimeControl.impact_multiplier()
+		point = hit.point
+	elif hit:
+		var heavy: float = clampf(hit.damage.impulse, 4.0, 40.0) * (hit.weapon.ragdoll_push if hit.weapon else 1.0)
 		impulse = (hit.direction * heavy * 1.4 + Vector3.UP * heavy * 0.15) * TimeControl.impact_multiplier()
 		point = hit.point
 	body.ragdoll(impulse + velocity * 40.0, point, zone)
 	body.ragdoll_frozen.connect(_on_frozen, CONNECT_ONE_SHOT)
 	create_tween().tween_method(body.set_rim, 1.0, 0.0, 0.8)
 	Sfx.play_at(&"body_fall", global_position + Vector3.UP * 0.5, -2.0, 0.1)
-	var cry: StringName = death_cry(zone, cause == &"shot" and hit != null, state_before_death, cause == &"burn" or is_burning(), _rng.randf())
+	# Stripped by the swarm: no lips left, a wet gurgle. A knife in the neck: nothing.
+	var cry: StringName = &"death_choke" if cause == &"swarm" else death_cry(zone, cause == &"shot" and hit != null, state_before_death, cause == &"burn" or is_burning(), _rng.randf())
+	if cause == &"knife":
+		cry = &""
 	if cry != &"" and Sfx.claim_death_voice():
 		vocal(cry, -1.0, 0.08)
 	elif cry == &"" and mouth:
@@ -636,11 +1756,25 @@ func on_ally_down(where: Vector3, gory: bool, officer: bool) -> void:
 
 func _physics_process(delta: float) -> void:
 	if not alive:
+		if flamer and flamer.flame_jet and flamer.flame_jet.intensity > 0.0:
+			flamer.flame_jet.step(delta)
 		_update_bleeders(delta)
 		if _thrown_speed > 0.0:
 			_update_thrown(delta)
+		elif _bleeders.is_empty() and body.frozen and not held and (flamer == null or flamer.flame_jet == null or flamer.flame_jet.intensity <= 0.0):
+			# A frozen corpse that has stopped bleeding runs no code until a
+			# cut or a throw wakes it (optimization overhaul F-15).
+			set_physics_process(false)
+		return
+	if engulfed:
+		_update_engulfed(delta)
+		return
+	if clinched:
+		_update_clinched(delta)
 		return
 	if held or _thrown_speed > 0.0:
+		if flamer:
+			flamer.tick(delta)
 		_update_bleeders(delta)
 		if _thrown_speed > 0.0:
 			_update_thrown(delta)
@@ -649,15 +1783,26 @@ func _physics_process(delta: float) -> void:
 			vocal(&"enemy_pain", -2.0, 0.15)
 		_pain_cooldown -= delta
 		return
+	if boss and (boss.phase == BossBrain.Phase.INTRO or boss.is_down()):
+		if boss.is_down():
+			boss.down_frame(delta)
+		return
 	_state_time += delta
 	_pain_cooldown -= delta
+	_aim_off_left = maxf(0.0, _aim_off_left - delta)
+	_brace_cut_left = maxf(0.0, _brace_cut_left - delta)
 	if state == State.CRAWL and _pain_cooldown <= 0.0:
 		# Crawling wounded moan as they drag themselves away.
 		_pain_cooldown = _rng.randf_range(3.5, 6.5)
 		vocal(&"death_groan", -9.0)
 	_update_flash(delta)
 	_update_burn(delta)
+	_update_agony(delta)
 	_update_bleeders(delta)
+	if flamer:
+		flamer.tick(delta)
+		if not alive:
+			return
 	if bleed_dps > 0.0:
 		health -= bleed_dps * delta
 		_drip_dist += global_position.distance_to(_last_pos)
@@ -682,15 +1827,46 @@ func _physics_process(delta: float) -> void:
 	if _perceive <= 0.0:
 		_perceive = 0.15
 		_update_perception(0.15)
+	if _update_launch(delta):
+		# Up in the air or finding his feet: no thinking, no shooting.
+		if alive:
+			_move(delta)
+		return
+	if melee and melee.update_vault(delta):
+		return
 	_think -= delta
 	if _think <= 0.0:
 		_think = _rng.randf_range(0.35, 0.7)
 		_decide()
 	_act(delta)
 	_move(delta)
+	if _hunting() and boss == null and squad.hunt.stuck_after > 0.0:
+		_check_stuck(delta)
+
+
+## Hunting and getting nowhere (caught on something, or thrown where
+## there's no way back): after `stuck_after` the squad moves him to a spawn
+## point out of the operative's sight.
+func _check_stuck(delta: float) -> void:
+	_stuck_check -= delta
+	if _stuck_check > 0.0:
+		return
+	_stuck_check = 1.0
+	var moved: float = global_position.distance_to(_stuck_from) if _stuck_from != Vector3.INF else 99.0
+	_stuck_from = global_position
+	var wants: bool = (state == State.ALERT or state == State.COMBAT) and not sees_player and not launched \
+			and _move_target != Vector3.INF and global_position.distance_to(_move_target) > 2.5
+	if wants and moved < 0.5:
+		_stuck_for += 1.0
+	else:
+		_stuck_for = 0.0
+	if _stuck_for >= squad.hunt.stuck_after:
+		_stuck_for = 0.0
+		squad.unstick(self)
 
 
 func _update_perception(dt: float) -> void:
+	_officer_near = squad != null and squad.officer_near(self)
 	var p: Player = squad.player() if squad else null
 	sees_player = false
 	if p == null:
@@ -716,7 +1892,7 @@ func _update_perception(dt: float) -> void:
 		# A bigger, hotter body is spotted faster (silhouette × signature, docs/design.md §3.6).
 		var rate: float = (3.0 if dist < 12.0 else 1.4) * (2.0 if p.velocity.length() > 7.0 else 1.0) * p.body.detection_scale()
 		awareness = minf(awareness + rate * dt, 1.0)
-		if awareness >= 1.0 and state in [State.IDLE, State.ALERT] and not passive:
+		if awareness >= 1.0 and (state == State.IDLE or state == State.ALERT) and not passive:
 			_enter(State.COMBAT)
 			if squad:
 				squad.report_contact(self, p.global_position)
@@ -738,16 +1914,24 @@ func _update_perception(dt: float) -> void:
 
 
 func _update_morale(delta: float) -> void:
-	if state in [State.SURRENDER, State.CRAWL, State.DEAD]:
+	if boss:
+		morale = 1.0
+		return
+	if state == State.SURRENDER or state == State.CRAWL or state == State.DEAD:
 		return
 	var calm: bool = suppression < 0.2 and not sees_player
-	morale += delta * ((0.02 if calm else 0.0) + (0.03 if squad and squad.officer_near(self) else 0.0))
+	morale += delta * ((0.02 if calm else 0.0) + (0.03 if _officer_near else 0.0))
 	morale -= delta * 0.04 * suppression
 	morale = clampf(morale, 0.0, 1.0)
 	if morale < 0.18 and state == State.COMBAT and not passive:
 		_break()
-	elif state in [State.FLEE, State.COWER, State.BLIND] and morale > 0.45 and _state_time > 6.0 and has_gun:
-		_enter(State.COMBAT)
+	elif (state == State.FLEE or state == State.COWER or state == State.BLIND) and has_gun:
+		if morale > 0.45 and _state_time > 6.0:
+			_enter(State.COMBAT)
+		elif squad and squad.cornered() and _state_time > squad.hunt.cornered_after:
+			# The last of them: nowhere left to run, so he comes back.
+			morale = maxf(morale, 0.35)
+			_enter(State.COMBAT)
 
 
 func _break() -> void:
@@ -757,7 +1941,7 @@ func _break() -> void:
 	if not has_gun or (d < 9.0 and r < 0.5):
 		_enter(State.SURRENDER)
 	elif _cover_point != Vector3.INF and global_position.distance_to(_cover_point) < 1.0 and r < 0.6:
-		_enter(State.BLIND if r < 0.35 else State.COWER)
+		_enter(State.BLIND if r < 0.35 and melee == null and flamer == null else State.COWER)
 	else:
 		_enter(State.FLEE)
 
@@ -770,11 +1954,16 @@ func _enter(s: State) -> void:
 	var prev: State = state
 	state = s
 	_state_time = 0.0
+	if melee and s != State.COMBAT:
+		melee.reset()
+	if flamer and s != State.COMBAT:
+		flamer.reset()
 	match s:
 		State.COMBAT:
 			_tactic_time = 0.0
 			if prev == State.IDLE or prev == State.ALERT:
-				_callout(&"contact")
+				# A man with a blade or flamer pushes in rather than shouting "shoot him".
+				_callout(&"advance" if (melee or flamer) else &"contact")
 		State.FLEE:
 			_release_token()
 			body.set_stance(&"flee")
@@ -784,6 +1973,8 @@ func _enter(s: State) -> void:
 			_pick_flee_point()
 		State.SURRENDER:
 			_release_token()
+			if flamer:
+				flamer.on_death()
 			if body.gun:
 				has_gun = false
 				body.drop_gun(global_basis.z * 1.5 + Vector3.UP)
@@ -799,6 +1990,8 @@ func _enter(s: State) -> void:
 		State.CRAWL:
 			_release_token()
 			has_gun = false
+			if flamer:
+				flamer.on_death()
 			if body.gun:
 				body.drop_gun(Vector3.UP)
 			body.set_stance(&"crawl")
@@ -822,10 +2015,16 @@ func _decide() -> void:
 			if passive:
 				body.set_stance(&"loco")
 				return
-			body.set_stance(&"loco")
+			# Hunting (wave modes): run where the squad says he is, never
+			# stand down (docs/design.md §5.6a).
+			var hunting: bool = _hunting()
+			if hunting and (last_known == Vector3.INF or global_position.distance_to(last_known) <= 2.0):
+				last_known = squad.search_point(self)
+			var far: bool = last_known != Vector3.INF and global_position.distance_to(last_known) > (squad.hunt.run_beyond if hunting else INF)
+			body.set_stance(&"run" if far and not limping else &"loco")
 			if last_known != Vector3.INF and global_position.distance_to(last_known) > 2.0:
 				_go(last_known)
-			elif _state_time > 6.0:
+			elif _state_time > 6.0 and not hunting:
 				_enter(State.IDLE)
 		State.GUT:
 			if _state_time > 3.5 and health > config.health * 0.3 and has_gun and not passive:
@@ -834,13 +2033,28 @@ func _decide() -> void:
 			if passive:
 				body.set_stance(&"cower")
 				return
-			if _move_target == Vector3.INF or global_position.distance_to(_move_target) < 1.5:
+			if agony > 0.0:
+				pass  # running blind (_update_agony picks where)
+			elif _move_target == Vector3.INF or global_position.distance_to(_move_target) < 1.5:
 				_pick_flee_point()
 		State.CRAWL:
 			if not passive and (_move_target == Vector3.INF or global_position.distance_to(_move_target) < 1.0):
 				_pick_flee_point()
 		State.COMBAT:
-			_decide_combat()
+			if boss and not passive:
+				boss.decide()
+			elif melee and not passive:
+				if not has_gun:
+					_enter(State.FLEE)
+				else:
+					melee.decide()
+			elif flamer and not passive:
+				if not has_gun or not flamer.has_lighter:
+					_enter(State.FLEE)
+				else:
+					flamer.decide()
+			else:
+				_decide_combat()
 		_:
 			pass
 
@@ -858,9 +2072,28 @@ func _decide_combat() -> void:
 		return
 	var d: float = global_position.distance_to(p.global_position)
 	_tactic_time += _think
-	# Lost him: go look where he was.
+	_role_time += _think
+	var hunting: bool = _hunting()
+	if sees_player:
+		_said_suppress = false
+	# Flanking: run round to his side while the pinners hold him.
+	if squad_role == Squad.Role.FLANK and hunting:
+		var there: bool = flank_target == Vector3.INF or global_position.distance_to(flank_target) < 1.5
+		if there or (sees_player and d < 9.0) or _role_time > squad.hunt.flank_timeout:
+			flank_done_at = squad.clock
+			set_squad_role(Squad.Role.PUSH)
+			_cover_point = Vector3.INF
+			tactic = Tactic.HOLD
+		else:
+			tactic = Tactic.MOVE
+			_cover_point = Vector3.INF
+			_go(flank_target)
+			return
+	# Lost him: go look where he was (hunting: and keep looking).
 	if _unseen_for > 4.0 and last_known != Vector3.INF:
 		tactic = Tactic.MOVE
+		if hunting and global_position.distance_to(last_known) < 2.5:
+			last_known = squad.search_point(self)
 		_go(last_known)
 		if not _said_lost:
 			_said_lost = true
@@ -879,8 +2112,21 @@ func _decide_combat() -> void:
 			_stop()
 		return
 	var in_cover: bool = _cover_point != Vector3.INF and global_position.distance_to(_cover_point) < 0.9
+	_in_cover_for = _in_cover_for + _think if in_cover else 0.0
 	if tactic == Tactic.MOVE and _move_target != Vector3.INF and global_position.distance_to(_move_target) > 0.9:
 		return
+	# Pushing: don't sit in one spot, move up cover by cover.
+	if in_cover and hunting and squad_role == Squad.Role.PUSH and _in_cover_for > squad.hunt.push_after \
+			and suppression < 0.5 and _reloading <= 0.0:
+		var nearer: Vector3 = squad.find_cover_nearer(self, p.global_position, squad.hunt.push_step)
+		_in_cover_for = 0.0
+		if nearer != Vector3.INF:
+			_cover_point = nearer
+			tactic = Tactic.MOVE
+			_go(nearer)
+			if _rng.randf() < 0.4:
+				_callout(&"advance")
+			return
 	if in_cover:
 		_stop()
 		if tactic != Tactic.HIDE and tactic != Tactic.PEEK:
@@ -889,12 +2135,13 @@ func _decide_combat() -> void:
 			_tactic_len = _rng.randf_range(1.0, 2.5)
 		if _tactic_time > _tactic_len:
 			_tactic_time = 0.0
-			if tactic == Tactic.HIDE and suppression < 0.6 and _reloading <= 0.0:
+			var pinning: bool = squad_role == Squad.Role.PIN
+			if tactic == Tactic.HIDE and suppression < (0.75 if pinning else 0.6) and _reloading <= 0.0:
 				tactic = Tactic.PEEK
-				_tactic_len = _rng.randf_range(1.8, 3.8)
+				_tactic_len = _rng.randf_range(1.8, 3.8) * (1.5 if pinning else 1.0)
 			else:
 				tactic = Tactic.HIDE
-				_tactic_len = _rng.randf_range(1.2, 3.0) * (1.0 + suppression * 1.5)
+				_tactic_len = _rng.randf_range(1.2, 3.0) * (1.0 + suppression * 1.5) * (0.6 if pinning else 1.0)
 				if _rng.randf() < 0.2:
 					_cover_point = Vector3.INF  # move on to another spot next time
 		# Cover no longer between us: find another.
@@ -922,6 +2169,15 @@ func _act(delta: float) -> void:
 	_reloading = maxf(0.0, _reloading - delta)
 	_shot_timer -= delta
 	var aiming: bool = false
+	if boss and state == State.COMBAT and not passive:
+		boss.act(delta)
+		return
+	if melee and state == State.COMBAT and not passive:
+		melee.act(delta)
+		return
+	if flamer and state == State.COMBAT and not passive:
+		flamer.act(delta)
+		return
 	match state:
 		State.COMBAT:
 			match tactic:
@@ -951,7 +2207,7 @@ func _act(delta: float) -> void:
 		look_at_pos = p.camera().global_position - Vector3.UP * 0.3 if sees_player else last_known + Vector3.UP * 1.3
 	if passive and p and state == State.IDLE:
 		look_at_pos = p.camera().global_position
-	if look_at_pos != Vector3.INF and state in [State.COMBAT, State.ALERT, State.GUT, State.SURRENDER, State.IDLE]:
+	if look_at_pos != Vector3.INF and (state == State.COMBAT or state == State.ALERT or state == State.GUT or state == State.SURRENDER or state == State.IDLE):
 		var to: Vector3 = look_at_pos - body.chest_position()
 		var want_yaw: float = atan2(to.x, to.z)
 		var rel: float = wrapf(want_yaw - _yaw, -PI, PI)
@@ -968,12 +2224,23 @@ func _act(delta: float) -> void:
 
 
 func _try_fire(p: Player, _delta: float) -> void:
-	if _reloading > 0.0:
+	if _reloading > 0.0 or _aim_off_left > 0.0:
+		return
+	# A friend just went into the augment's grip: a beat before they shoot through him.
+	if p.clinch and p.clinch.squad_holds_fire():
 		return
 	if ammo <= 0:
 		_start_reload()
 		return
-	if not sees_player or _seen_for < config.reaction_time:
+	# A pinner keeps firing where he went for a while: rounds into his
+	# cover keep his head down while the flankers go round.
+	var pin_fire: bool = false
+	if not sees_player:
+		if squad_role != Squad.Role.PIN or not _hunting() or last_known == Vector3.INF \
+				or _unseen_for > squad.hunt.pin_fire_time or _rounds_this_engagement == 0:
+			return
+		pin_fire = true
+	elif _seen_for < config.reaction_time:
 		return
 	if not _has_token:
 		_has_token = squad.request_token(self) if squad else true
@@ -983,7 +2250,13 @@ func _try_fire(p: Player, _delta: float) -> void:
 		return
 	if _burst_left <= 0:
 		_burst_left = _rng.randi_range(config.burst_min, config.burst_max)
-	_fire_at(p.camera().global_position - Vector3.UP * _rng.randf_range(0.15, 0.55), _aim_error(p))
+	if pin_fire:
+		if not _said_suppress:
+			_said_suppress = true
+			_callout(&"suppress")
+		_fire_at(last_known + Vector3.UP * _rng.randf_range(0.9, 1.7), _aim_error(p) * squad.hunt.pin_error_scale)
+	else:
+		_fire_at(p.camera().global_position - Vector3.UP * _rng.randf_range(0.15, 0.55), _aim_error(p))
 	_burst_left -= 1
 	_shot_timer = config.fire_interval
 	if _burst_left <= 0:
@@ -1080,8 +2353,18 @@ func _move(delta: float) -> void:
 	if not passive and _move_target != Vector3.INF:
 		match state:
 			State.COMBAT, State.ALERT:
-				run = body.stance == &"run"
-				speed = config.run_speed if run else config.walk_speed
+				if boss:
+					run = true
+					speed = boss.speed()
+				elif melee:
+					run = true
+					speed = melee.speed() * (1.0 if state == State.COMBAT else 0.55)
+				elif flamer:
+					run = body.stance == &"run"
+					speed = flamer.speed() * (1.0 if state == State.COMBAT else 0.7) if run else config.walk_speed
+				else:
+					run = body.stance == &"run"
+					speed = config.run_speed if run else config.walk_speed
 			State.FLEE:
 				speed = config.run_speed * 1.1
 				run = true
@@ -1105,15 +2388,89 @@ func _move(delta: float) -> void:
 		to2.y = 0.0
 		if to2.length() > 0.8:
 			want = to2.normalized() * speed
-	var horizontal: Vector3 = Vector3(velocity.x, 0, velocity.z).move_toward(want, 14.0 * delta)
+	if melee and state == State.COMBAT and not passive:
+		# Straight over low walls, the lunge, standing still for the chop.
+		var mv: Vector3 = melee.want_velocity()
+		if mv != Vector3.INF:
+			want = mv
+	if flamer and state == State.COMBAT and not passive:
+		var fv: Vector3 = flamer.want_velocity()
+		if fv != Vector3.INF:
+			want = fv
+	if boss and state == State.COMBAT and not passive:
+		var bv: Vector3 = boss.want_velocity()
+		if bv != Vector3.INF:
+			want = bv
+	if want == Vector3.ZERO and absf(velocity.x) < 0.001 and absf(velocity.z) < 0.001 \
+			and is_on_floor() and _knock.length_squared() < 0.0001 and not launched \
+			and global_position.distance_squared_to(_settled_pos) < 1e-6:
+		body.set_motion(Vector3.ZERO)
+		return
+	var horizontal: Vector3 = Vector3(velocity.x, 0, velocity.z).move_toward(want, (20.0 if (melee or flamer) else 14.0) * delta)
 	if _knock.length_squared() > 0.01:
 		# Shoved: the push wins over his own legs until it dies away.
 		horizontal = _knock
-		_knock = _knock.move_toward(Vector3.ZERO, KNOCK_DECAY * delta)
-	var vy: float = velocity.y - 20.0 * delta if (not is_on_floor() or velocity.y > 0.0) else -0.5
+		# In the air nothing but drag slows him.
+		_knock = _knock.move_toward(Vector3.ZERO, KNOCK_DECAY * (0.1 if _launch_air else 1.0) * delta)
+	var g: float = _launch_gravity if _launch_air else GRAVITY
+	var vy: float = velocity.y - g * delta if (not is_on_floor() or velocity.y > 0.0) else -0.5
+	var pre_knock: Vector3 = _knock
 	velocity = Vector3(horizontal.x, vy, horizontal.z)
+	var before_pos: Vector3 = global_position
+	var pre_velocity: Vector3 = velocity
 	move_and_slide()
-	if horizontal.length() > 0.3 and (run or state in [State.FLEE, State.CRAWL] or not sees_player):
+	if launched and _launch_air and _through_glass(pre_knock, pre_velocity):
+		return
+	if launched and _launch_air and not _launch_wall_hit and _launch_wall_damage > 0.0 \
+			and is_on_wall() and pre_knock.length() > 4.5:
+		for i: int in get_slide_collision_count():
+			var c: KinematicCollision3D = get_slide_collision(i)
+			var n: Vector3 = c.get_normal()
+			if absf(n.y) < 0.4:
+				_launch_wall_hit = true
+				var at: Vector3 = body.chest_position()
+				Sfx.play_at(&"impact_concrete", at, 1.0, 0.08)
+				Sfx.play_at(&"body_fall", at, 1.5, 0.1)
+				Gore.spray(at, n, 1.1, 6)
+				# The blood stays on the wall where he hit it.
+				Gore.splat(Vector3(c.get_position().x, at.y, c.get_position().z) + n * 0.02, n, clampf(pre_knock.length() / 18.0, 0.35, 0.9))
+				if _launch_burst_speed > 0.0 and pre_knock.length() >= _launch_burst_speed:
+					# Thrown that hard into a wall, the body comes apart (the gore model's gibbing).
+					burst(n * 3.0 + Vector3.UP * 1.5)
+					return
+				_launch_stun += 0.45
+				_knock = Vector3(pre_knock.x, 0.0, pre_knock.z).bounce(Vector3(n.x, 0.0, n.z).normalized()) * 0.35
+				health -= _launch_wall_damage
+				if health <= 0.0:
+					velocity = n * 2.2 + Vector3.UP * 1.4
+					die(null, &"chest", &"impact")
+					return
+				break
+	if is_on_floor():
+		if _fall_peak > -INF:
+			var drop: float = _fall_peak - global_position.y
+			_fall_peak = -INF
+			if drop > FALL_SAFE:
+				health -= 50.0 + (drop - FALL_SAFE) * FALL_DAMAGE_PER_M
+				Sfx.play_at(&"body_fall", global_position + Vector3.UP * 0.3, 3.0, 0.1)
+				if health <= 0.0:
+					Gore.spray(body.chest_position(), Vector3.UP, 1.3, 10)
+					Sfx.play_at(&"impact_flesh", body.chest_position(), 3.0, 0.1)
+					die(null, &"chest", &"impact")
+					return
+	else:
+		_fall_peak = maxf(_fall_peak, global_position.y)
+	if is_on_floor() and want == Vector3.ZERO and _knock.length_squared() < 0.0001 and not launched \
+			and absf(velocity.x) < 0.001 and absf(velocity.z) < 0.001 \
+			and before_pos.distance_squared_to(global_position) < 1e-6:
+		_settled_pos = global_position
+	else:
+		_settled_pos = Vector3.INF
+	if launched:
+		body.set_motion(Vector3.ZERO)
+		return
+	var flamer_locked: bool = flamer != null and (flamer.is_spraying() or flamer.is_igniting())
+	if horizontal.length() > 0.3 and (run or state == State.FLEE or state == State.CRAWL or not sees_player) and not (boss and boss.is_busy()) and not flamer_locked:
 		_turn_toward(atan2(horizontal.x, horizontal.z), delta)
 	var local: Vector3 = global_basis.inverse() * horizontal
 	body.set_motion(local)
@@ -1203,28 +2560,30 @@ func _update_flash(delta: float) -> void:
 
 
 func _build_flash() -> void:
+	if _flash_mesh == null:
+		var st: SurfaceTool = SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# Two crossed quads along +X plus a front star.
+		for k: int in 2:
+			var a: float = PI * 0.5 * k
+			var u: Vector3 = Vector3(0, cos(a), sin(a)) * 0.07
+			st.add_vertex(-u)
+			st.add_vertex(u)
+			st.add_vertex(u + Vector3(0.22, 0, 0))
+			st.add_vertex(-u)
+			st.add_vertex(u + Vector3(0.22, 0, 0))
+			st.add_vertex(-u + Vector3(0.22, 0, 0))
+		_flash_mesh = st.commit()
+		_flash_mat = StandardMaterial3D.new()
+		_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_flash_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_flash_mat.albedo_color = Color(2.6, 1.7, 0.8)
+		_flash_mat.albedo_texture = preload("res://assets/gore/mist.png")
 	_flash = MeshInstance3D.new()
 	_flash.top_level = true
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Two crossed quads along +X plus a front star.
-	for k: int in 2:
-		var a: float = PI * 0.5 * k
-		var u: Vector3 = Vector3(0, cos(a), sin(a)) * 0.07
-		st.add_vertex(-u)
-		st.add_vertex(u)
-		st.add_vertex(u + Vector3(0.22, 0, 0))
-		st.add_vertex(-u)
-		st.add_vertex(u + Vector3(0.22, 0, 0))
-		st.add_vertex(-u + Vector3(0.22, 0, 0))
-	_flash.mesh = st.commit()
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = Color(2.6, 1.7, 0.8)
-	mat.albedo_texture = preload("res://assets/gore/mist.png")
-	_flash.material_override = mat
+	_flash.mesh = _flash_mesh
+	_flash.material_override = _flash_mat
 	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flash.visible = false
 	add_child(_flash)

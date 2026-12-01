@@ -109,6 +109,8 @@ func _build_rig() -> void:
 			anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 			anim.play(anim_name)
 			anim.seek(0.0, true)
+	# One draw per material instead of one per piece (optimization overhaul C-07).
+	RigidMerge.apply(model)
 	muzzle_tip = model.find_child("muzzle_tip", true, false) as Node3D
 	for k: int in 10:
 		var led: Node3D = model.find_child("led_%d" % k, true, false) as Node3D
@@ -296,6 +298,10 @@ func _fire() -> void:
 		var axis: Vector3 = dir.cross(Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT).normalized()
 		axis = axis.rotated(dir, _rng.randf() * TAU)
 		dir = dir.rotated(axis, deg_to_rad(spread) * sqrt(_rng.randf()))
+	# A man in the Clinch: point-blank through him, and on into whoever's behind.
+	var pb: Vector3 = player.clinch_point_blank(eye)
+	if pb != Vector3.ZERO:
+		dir = pb
 	var from: Vector3 = muzzle_tip.global_position if muzzle_tip else eye + dir * 0.6
 	Ballistics.fire(cfg.round, eye, dir, player, from)
 	EventBus.shot_fired.emit(player, eye, dir)

@@ -3,6 +3,19 @@ extends Resource
 ## Look of a night map: exposure, fog, rain, glow, sky, water.
 ## data/levels/chinatown_night.tres holds the Chinatown values.
 
+## False for an indoor map (the hotel): no moon, harbour water, skyline,
+## rain or steam; reflection probes come from the map's "probe" markers.
+@export var outdoor: bool = true
+## A day map (Red Teak, 2026-12-01): a sun instead of the moon (it lights
+## the characters and guns; the map's own sunlight is baked), no harbour
+## water, skyline, rain or steam vents. Smoke from the map's "smoke" markers.
+@export var daylight: bool = false
+## The sky panorama (res:// path; empty = the harbour night sky).
+@export var sky_texture: String = ""
+## Ambient beds played everywhere (assets/audio/sfx/amb_<name>.wav), with volumes (dB).
+@export var beds: PackedStringArray = PackedStringArray(["rain", "harbour"])
+@export var bed_volumes: PackedFloat32Array = PackedFloat32Array([-9.0, -12.0])
+
 @export_group("Exposure")
 @export var exposure: float = 1.35
 @export var lightmap_gain: float = 1.0
@@ -32,6 +45,8 @@ extends Resource
 @export var fog_sky_affect: float = 0.35
 @export var fog_height: float = 0.6
 @export var fog_height_density: float = 0.12
+## Haze glowing toward the sun (day maps).
+@export var fog_sun_scatter: float = 0.0
 
 @export_group("Rain")
 @export var rain_amount: int = 1400
@@ -45,6 +60,16 @@ extends Resource
 @export var moon_color: Color = Color(0.55, 0.65, 1.0)
 @export var moon_energy: float = 0.18
 @export var moon_dir_deg: Vector2 = Vector2(-40.0, 150.0)
+
+@export_group("Sun")
+## Direction the sunlight travels from (pitch, yaw in degrees, like the moon);
+## a day map takes it from its layout's "sun" instead when it has one.
+@export var sun_color: Color = Color(1.0, 0.93, 0.8)
+@export var sun_energy: float = 3.0
+## Sun shadows on characters and guns (a cheap shadow-only proxy of the
+## canopy and roofs casts them). Off on the low setting.
+@export var sun_shadows: bool = true
+@export var sun_shadow_distance: float = 30.0
 
 @export_group("Water")
 @export var water_color: Color = Color(0.008, 0.014, 0.018)

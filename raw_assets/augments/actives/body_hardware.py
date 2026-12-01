@@ -11,6 +11,10 @@ exported as B_<bone>__<part> meshes that BodyAppearance mounts on the bones).
   mw7_monofilament_whip the reel and its folded boom on the back of the right wrist
   nt5_mesh_arm          the braid sleeved over the left forearm between a driver collar and a slip ring
   bw6_fan_shield        the seven leaves folded in a stack along the outer left forearm on their hub
+  sx8_urticating_setae  the setae bank on the back of the left forearm: 24 ceramic ports, gill plates, feed lines
+  lc6_lorentz_catcher   the drive ring at the left wrist and its eight coil petals folded back along the forearm
+  hv3_harvester_hive    the closed hex iris in the left palm, six cells on the back of the hand, the windowed
+                        canister of sleeping harvesters along the inner left forearm
 
 Run (one part per run; they bake independently):
   tools/blender.sh raw_assets/augments/actives/body_hardware.py --part sd3_shrike_drone \\
@@ -282,6 +286,139 @@ elif PART == "bw6_fan_shield":
     hi, lo = both(build)
     C.add_piece("shield", "forearm.L", hi, lo)
     views = (("side", (1.5, -1.5, 1.2), (0.5, 0.0, 1.05), 60), ("front", (1.0, -3.4, 1.7), (0.0, 0.0, 1.3), 85))
+
+# ====================================================================== SX-8 setae bank
+elif PART == "sx8_urticating_setae":
+    CERAMIC = C.mat_paint(PART + "_ceramic", (0.78, 0.74, 0.66), 0.38)
+    MATS.append(CERAMIC)
+    o0, d, w, n = arm_frame("L", 0.2)
+    o1, _d, _w, _n = arm_frame("L", 0.86)
+    L = (o1 - o0).length
+
+    def build(det, out):
+        mid = o0.lerp(o1, 0.5)
+        out.append(C.slab("bank", mid + n * 0.006, (d, w, n), (L, 0.046, 0.012), METAL, det, 0.003))
+        for s in (-1, 1):
+            out.append(C.slab("gill", mid + n * 0.002 + w * s * 0.031, (d, w, n), (L * 0.8, 0.014, 0.004), GRAFT, det, 0.001))
+            out.append(C.slab("gill_glow", mid + n * 0.0045 + w * s * 0.025, (d, w, n), (L * 0.7, 0.0016, 0.0012), GLOW, False))
+        if det:
+            for r, ws in enumerate((-0.013, 0.0, 0.013)):
+                for k in range(8):
+                    t = (k + (0.5 if r == 1 else 0.0)) / 7.5
+                    p = o0 + d * (0.012 + (L - 0.024) * t) + w * ws + n * 0.012
+                    out.append(C.cyl("port", p, p + n * 0.003, 0.0042, CERAMIC, True, 12, 0.0004))
+                    out.append(C.cyl("bore", p + n * 0.0026, p + n * 0.0032, 0.0025, RUBBER, False, 10, 0.0))
+            for s in (-1, 1):
+                out.append(C.cable("feed", [o0 + w * s * 0.012 + n * 0.008, o0 - d * 0.04 + w * s * 0.014 + n * 0.012, o0 - d * 0.09 + w * s * 0.016 + n * 0.006], 0.0035, RUBBER, True))
+        else:
+            out.append(C.slab("ports", mid + n * 0.0125, (d, w, n), (L - 0.02, 0.036, 0.002), CERAMIC, False))
+
+    hi, lo = both(build)
+    C.add_piece("bank", "forearm.L", hi, lo)
+    views = (("side", (1.3, -1.3, 1.25), (0.45, 0.0, 1.13), 60), ("front", (1.0, -3.4, 1.7), (0.0, 0.0, 1.3), 85))
+
+# ====================================================================== LC-6 Lorentz Catcher, folded
+elif PART == "lc6_lorentz_catcher":
+    a, b = body.joint("forearm.L"), body.joint("hand.L")
+    d = (b - a).normalized()
+    u = d.cross(Z).normalized()
+    v = d.cross(u).normalized()
+    L = (b - a).length
+    R0, R1 = 0.055, 0.046  # the suit's forearm, elbow to wrist (with the plates)
+
+    def build(det, out):
+        ring_at = L - 0.03
+        out.append(C.cyl("ring", a + d * (ring_at - 0.016), a + d * (ring_at + 0.012), R1 + 0.011, METAL, det, 32, 0.0014))
+        out.append(C.cyl("ring_glow", a + d * (ring_at - 0.004), a + d * (ring_at - 0.001), R1 + 0.0118, GLOW, False, 32, 0.0))
+        out.append(C.cyl("ring_lip", a + d * (ring_at + 0.012), a + d * (ring_at + 0.017), R1 + 0.005, GRAFT, det, 32, 0.0006))
+        plen = 0.19
+        for k in range(8):
+            ang = math.radians(22.5 + 45.0 * k)
+            r = u * math.cos(ang) + v * math.sin(ang)
+            w_ = d.cross(r).normalized()
+            # Folded: lying back from the ring toward the elbow, a little proud of the plates.
+            t_mid = (ring_at - plen * 0.5) / L
+            rad = R0 + (R1 - R0) * t_mid + 0.009
+            mid = a + d * (ring_at - plen * 0.5) + r * rad
+            out.append(C.slab("petal", mid, (d, w_, r), (plen, 0.026, 0.0055), GRAFT, det, 0.0012))
+            out.append(C.slab("petal_glow", mid + r * 0.0032, (d, w_, r), (plen * 0.8, 0.003, 0.0012), GLOW, False))
+            pack = a + d * (ring_at - plen * 0.55) + r * (rad + 0.002)
+            if det:
+                for i in range(7):
+                    out.append(C.slab("turn", pack + d * ((i - 3) * 0.0102), (d, w_, r), (0.0072, 0.03, 0.0095), COPPER, True, 0.0007))
+            else:
+                out.append(C.slab("pack", pack, (d, w_, r), (0.072, 0.03, 0.0095), COPPER, False))
+            out.append(C.slab("shoe", a + d * (ring_at - plen + 0.008) + r * rad, (d, w_, r), (0.016, 0.022, 0.0075), METAL, det, 0.001))
+
+    hi, lo = both(build)
+    C.add_piece("petals", "forearm.L", hi, lo)
+    views = (("side", (1.3, -1.3, 1.25), (0.45, 0.0, 1.13), 60), ("front", (1.0, -3.4, 1.7), (0.0, 0.0, 1.3), 85))
+
+# ====================================================================== HV-3 Harvester Hive, closed
+elif PART == "hv3_harvester_hive":
+    RED = C.mat_glow(PART + "_red", (1.0, 0.16, 0.09))
+    MATS.append(RED)
+    ha, hb = body.joint("hand.L"), body.joint("fingers.L")
+    dh = (hb - ha).normalized()
+    outv = V((1.0, 0.0, 0.0))
+    nb = (outv - dh * outv.dot(dh)).normalized()  # back of the hand
+    wh = dh.cross(nb).normalized()
+    hc = ha + dh * 0.045
+    back, _n1 = body.cast(hc + nb * 0.2, -nb, ("suit",), 0.4)
+    palm, _n2 = body.cast(hc - nb * 0.2, nb, ("suit",), 0.4)
+    back = back if back else hc + nb * 0.018
+    palm = palm if palm else hc - nb * 0.018
+
+    def build_hand(det, out):
+        # The six cells on the back of the hand round a boss.
+        out.append(C.cyl("cell_plate", back, back + nb * 0.0016, 0.019, METAL, det, 6, 0.0004))
+        out.append(C.cyl("cell_boss", back + nb * 0.0016, back + nb * 0.0036, 0.0045, GRAFT, det, 6, 0.0003))
+        for k in range(6):
+            a = math.radians(60 * k + 30)
+            p = back + (dh * math.cos(a) + wh * math.sin(a)) * 0.0108 + nb * 0.0016
+            out.append(C.cyl("cell", p, p + nb * 0.0012, 0.0045, RED, False, 6, 0.0))
+        # The palm: the hex iris, shut, in its rim.
+        out.append(C.cyl("vent_rim", palm, palm - nb * 0.003, 0.023, METAL, det, 6, 0.0006))
+        out.append(C.cyl("iris", palm - nb * 0.003, palm - nb * 0.0045, 0.02, GRAFT, det, 6, 0.0004))
+        if det:
+            for k in range(6):
+                a = math.radians(60 * k)
+                r = dh * math.cos(a) + wh * math.sin(a)
+                out.append(C.slab("seam", palm - nb * 0.0047 + r * 0.01, (r, r.cross(nb).normalized(), nb), (0.02, 0.0008, 0.0006), RED, False))
+
+    hi, lo = both(build_hand)
+    C.add_piece("hive", "hand.L", hi, lo)
+
+    # The canister along the inner side of the forearm (toward the body's front).
+    fa, fb = body.joint("forearm.L"), body.joint("hand.L")
+    d = (fb - fa).normalized()
+    front = V((0.0, -1.0, 0.0))
+    nf = (front - d * front.dot(d)).normalized()
+    wf = d.cross(nf).normalized()
+
+    def surf(t):
+        p = fa.lerp(fb, t)
+        hit, _n = body.cast(p + nf * 0.25, -nf, ("suit",), 0.5)
+        return hit if hit else p + nf * 0.045
+
+    c0, c1 = surf(0.3) + nf * 0.011, surf(0.9) + nf * 0.011
+
+    def build_can(det, out):
+        out.append(C.cyl("canister", c0, c1, 0.0115, GRAFT, det, 6, 0.001))
+        for t in (0.0, 0.5, 1.0):
+            p = c0.lerp(c1, t)
+            out.append(C.cyl("band", p - d * 0.005, p + d * 0.005, 0.0128, METAL, det, 6, 0.0006))
+        L = (c1 - c0).length
+        for k in range(3):
+            p = c0 + d * (L * (0.18 + 0.32 * k)) + nf * 0.0112
+            out.append(C.slab("window", p, (d, wf, nf), (L * 0.22, 0.012, 0.0015), RUBBER, det, 0.0004))
+            out.append(C.slab("strip", p - wf * 0.0062 + nf * 0.0004, (d, wf, nf), (L * 0.2, 0.0012, 0.001), RED, False))
+        if det:
+            out.append(C.cable("feed", [c1 + d * 0.004, c1 + d * 0.03 - nf * 0.004, palm + dh * -0.01 - nb * 0.006], 0.004, RUBBER, True))
+
+    hi, lo = both(build_can)
+    C.add_piece("canister", "forearm.L", hi, lo)
+    views = (("side", (1.3, -1.3, 1.25), (0.45, 0.0, 1.1), 60), ("hand", (0.95, -0.55, 0.95), (0.5, 0.0, 0.92), 40))
 
 else:
     raise SystemExit("unknown part " + PART)

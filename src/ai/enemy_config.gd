@@ -16,7 +16,7 @@ extends Resource
 ## Whole-body scale (model, hitboxes, capsule). Owner, 2026-11-05: enemies read
 ## too small on the phone screen; 1.08 made a 1.75 m man about 1.89 m.
 ## 2026-11-11 ("they are quite small"): 1.12, about 1.96 m.
-@export_range(0.8, 1.3) var body_scale: float = 1.12
+@export_range(0.8, 1.6) var body_scale: float = 1.12
 ## Rim light that outlines the body against a dark background, stronger with
 ## distance (owner: "they need to stand out against the environment, think
 ## Halo CE"). 0 = off. Fades out when he dies.
@@ -85,3 +85,96 @@ extends Resource
 @export_group("Morale")
 @export_range(0.0, 1.0) var courage: float = 0.6
 @export_range(0.0, 1.0) var suppression_resist: float = 0.4
+
+@export_group("Clinch")
+## How hard he is to take by the collar (docs/design.md §5.7c): the
+## operative's Grip (usable strength) must reach his Brace, times the
+## modifiers in ClinchConfig (wounded, staggered, from behind, burning or
+## panicking; zero in the air or in a chop's wind-up). Above it, RB is a
+## Collar Check. 99: nobody (a boss until he's down on one knee).
+@export_range(0.0, 99.0) var clinch_brace: float = 1.05
+## His mass with what he carries (kg): held, it adds to the operative's load.
+@export_range(20.0, 400.0) var clinch_mass_kg: float = 78.0
+
+@export_group("Melee")
+## A blade instead of a gun (the Hatchet Man, docs/design.md §8.8): no
+## shooting, no cover-to-cover firefight. He flanks, sprints from cover to
+## cover, vaults what's low enough, and closes in for a telegraphed chop
+## (MeleeBrain). `gun_scene` is then unused: one of `melee_scenes` is
+## picked per man.
+@export var melee: bool = false
+@export var melee_scenes: Array[PackedScene] = []
+## Damage of a chop that lands, before armour: scaled by the operative's
+## damage per kJ over the bare suit's 7 (armour parts lower it).
+@export_range(0.0, 500.0) var melee_damage: float = 42.0
+## Seconds from the start of the chop to the blow (the tell: the blade goes
+## up high over his shoulder), and from the blow until he can move again.
+@export_range(0.15, 1.5) var melee_windup: float = 0.46
+@export_range(0.1, 2.0) var melee_recovery: float = 0.55
+## The blow lands if the operative is within this reach (m, flat, from his
+## feet) and this arc (degrees, full) in front of him when it falls.
+@export_range(0.8, 4.0) var melee_reach: float = 2.0
+@export_range(20.0, 240.0) var melee_arc_deg: float = 110.0
+## He starts the chop this close (m), and lunges (m/s) through the windup,
+## turning toward the operative at most this fast (deg/s): a sidestep, a
+## slide or a jump at the right moment leaves him swinging at air.
+@export_range(1.0, 6.0) var melee_commit_range: float = 3.0
+@export_range(0.0, 10.0) var melee_lunge_speed: float = 4.2
+@export_range(30.0, 720.0) var melee_track_deg: float = 200.0
+## This much damage taken during the windup (added up) breaks off the chop:
+## two quick Five-seveN rounds (about 13 each to the body), one rifle round.
+@export_range(1.0, 200.0) var melee_interrupt: float = 20.0
+## Shove (m/s) and view kick (degrees) the operative takes from a chop.
+@export_range(0.0, 10.0) var melee_push: float = 3.0
+@export_range(0.0, 20.0) var melee_kick_deg: float = 7.0
+## Inside this range (m) he stops hopping between covers and charges.
+@export_range(2.0, 30.0) var charge_range: float = 9.0
+## Approach angle (degrees) off the operative's facing: he runs wide to come
+## in from the side, and switches sides when he's looked at.
+@export_range(0.0, 150.0) var flank_angle_deg: float = 75.0
+## Seconds crouched at each cover on the way in (min, max).
+@export var cover_pause: Vector2 = Vector2(0.35, 1.1)
+## Highest obstacle (m) he vaults, and how long a vault takes (s).
+@export_range(0.4, 1.6) var vault_height: float = 1.25
+@export_range(0.25, 1.5) var vault_time: float = 0.55
+
+@export_group("Flamer")
+## Agile triad arsonist (docs/design.md §8.8c): carries a pressurized aerosol
+## can (`gun_scene`) in the right hand and a flip-top lighter (`lighter_scene`)
+## in the left. Shooting the can ruptures it into a fireball that engulfs him
+## and ignites nearby enemies.
+@export var flamer: bool = false
+@export var lighter_scene: PackedScene
+## Reach (m) and full cone angle (deg) of the aerosol flame stream.
+@export_range(2.0, 16.0) var flamer_range: float = 7.5
+## Distance (m) at which he starts the ignite tell and flame spray.
+@export_range(2.0, 18.0) var flamer_engage_range: float = 8.0
+@export_range(10.0, 80.0) var flamer_cone_deg: float = 34.0
+## Bare-suit direct DPS in the flame stream, plus lingering afterburn (s, DPS).
+@export_range(5.0, 150.0) var flamer_dps: float = 34.0
+@export_range(0.0, 8.0) var flamer_burn_time: float = 2.4
+@export_range(0.0, 40.0) var flamer_burn_dps: float = 9.0
+## Pre-spray tell (flint spark + hiss), spray burst length (s), reposition gap (s).
+@export_range(0.1, 1.5) var flamer_ignite_time: float = 0.34
+@export var flamer_spray_time: Vector2 = Vector2(1.4, 2.3)
+@export var flamer_cooldown: Vector2 = Vector2(0.85, 1.45)
+## Agile sideways strafe speed (m/s) and max turn speed (deg/s) while spraying.
+@export_range(0.5, 6.0) var flamer_strafe_speed: float = 3.1
+@export_range(30.0, 360.0) var flamer_track_deg: float = 155.0
+## Cumulative damage during ignite/spray that staggers him off the burst.
+@export_range(5.0, 150.0) var flamer_interrupt: float = 28.0
+## Precision can-shot fireball: radius (m), self damage (engulfs him in place),
+## splash heat damage, and burn/agony applied to nearby enemies.
+@export_range(1.5, 10.0) var flamer_fireball_radius: float = 4.2
+@export_range(20.0, 400.0) var flamer_can_self_damage: float = 140.0
+@export_range(5.0, 150.0) var flamer_splash_damage: float = 42.0
+@export_range(1.0, 12.0) var flamer_splash_burn_time: float = 5.0
+@export_range(2.0, 40.0) var flamer_splash_burn_dps: float = 14.0
+@export_range(0.0, 8.0) var flamer_splash_agony: float = 3.8
+@export_range(0.0, 1.0) var flamer_player_splash_scale: float = 0.35
+
+@export_group("Boss")
+## A boss (docs/design.md §8.7): his attacks, entrance and execution
+## (BossBrain). He doesn't die at zero health: he goes down on one knee and
+## waits for the execution. Null for everyone else.
+@export var boss: BossConfig

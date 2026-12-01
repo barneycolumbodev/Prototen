@@ -5,7 +5,8 @@ extends GutTest
 var frame: PlayerBodyConfig = preload("res://data/player/body_default.tres")
 var lib: PartLibrary = preload("res://data/body/part_library.tres")
 const NEW: Array[StringName] = [&"mw7_monofilament_whip", &"nt5_mesh_arm", &"bw6_fan_shield", &"sd3_shrike_drone",
-	&"ad2_arc_projector", &"kr5_ram_thrusters", &"tc4_thermoptic_shroud"]
+	&"ad2_arc_projector", &"kr5_ram_thrusters", &"tc4_thermoptic_shroud", &"sx8_urticating_setae",
+	&"lc6_lorentz_catcher", &"hv3_harvester_hive"]
 
 
 func _operator_with(ids: Array[StringName]) -> BodyLoadout:
@@ -15,9 +16,9 @@ func _operator_with(ids: Array[StringName]) -> BodyLoadout:
 	return lo
 
 
-func test_the_library_has_nine_actives_with_behaviours() -> void:
+func test_the_library_has_twelve_actives_with_behaviours() -> void:
 	var acts: Array[ActivePartData] = lib.actives()
-	assert_eq(acts.size(), 9, "RX-9, GX-4 and the seven of 2026-11-10")
+	assert_eq(acts.size(), 12, "RX-9, GX-4, the seven of 2026-11-10, the SX-8, the LC-6 and the HV-3")
 	for a: ActivePartData in acts:
 		assert_not_null(a.behaviour, String(a.id))
 		assert_ne(a.short_name, "", String(a.id))
@@ -56,6 +57,11 @@ func test_one_part_per_arm() -> void:
 	lo.install(lib.find(&"bw6_fan_shield"))
 	assert_false(lo.has_part(&"nt5_mesh_arm"), "the shield and the mesh arm are both the left arm")
 	assert_true(lo.has_part(&"mw7_monofilament_whip"))
+	lo.install(lib.find(&"sx8_urticating_setae"))
+	assert_false(lo.has_part(&"bw6_fan_shield"), "the setae bank is the left forearm too")
+	lo.install(lib.find(&"lc6_lorentz_catcher"))
+	assert_false(lo.has_part(&"sx8_urticating_setae"), "so is the catcher's drive ring")
+	assert_true(lo.has_part(&"mw7_monofilament_whip"), "the whip in the right hand goes with it")
 
 
 func test_requirements_come_from_the_passives() -> void:
@@ -130,3 +136,11 @@ func test_region_maps_exist_for_the_suit_and_every_arm_set() -> void:
 			seen[roundi(img.get_pixel(x, y).r * 255.0)] = true
 	for id: int in range(1, 11):
 		assert_true(seen.has(id), "channel %d (%s) is somewhere on the suit" % [id, BodyColors.SUIT_CHANNELS[id - 1]])
+	# The prosthetic arms: hand shells, forearm shells, weave, chassis and lights each paint with their channel.
+	var arms: Image = (load("res://assets/characters/fp_arms/textures/fp_arms_regions.png") as Texture2D).get_image()
+	var on_arms: Dictionary[int, bool] = {}
+	for y: int in range(0, arms.get_height(), 4):
+		for x: int in range(0, arms.get_width(), 4):
+			on_arms[roundi(arms.get_pixel(x, y).r * 255.0)] = true
+	for ch: StringName in [&"undersuit", &"arms", &"hands", &"trim", &"lights"]:
+		assert_true(on_arms.has(BodyColors.SUIT_CHANNELS.find(ch) + 1), "%s is somewhere on the first-person arms" % ch)

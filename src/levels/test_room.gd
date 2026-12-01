@@ -73,8 +73,14 @@ const PLAYER_SCENE: PackedScene = preload("res://src/player/player.tscn")
 const SPAWN: Vector3 = Vector3(0, 0, 12)
 const BENCH_POINT: Vector3 = Vector3(0, 0, 3)
 
+## Boot camp on the main menu: the next time the range loads, it runs boot camp.
+static var boot_camp_pending: bool = false
+const BOOT_CAMP_LOADOUT: String = "res://data/body/loadout_default.tres"
+
 var player: Player
 var shooting_range: ShootingRange
+## The guided sequence (docs/design.md §8.11), or null.
+var boot_camp: BootCamp
 var wave_mode: WaveMode
 var combat_hud: CombatHud
 var _bench: FrameBench
@@ -91,7 +97,12 @@ func _ready() -> void:
 	shooting_range.name = "ShootingRange"
 	add_child(shooting_range)
 	Sfx.set_room(0.6)
+	var camp: bool = boot_camp_pending or "--boot-camp" in OS.get_cmdline_user_args()
+	boot_camp_pending = false
 	player = PLAYER_SCENE.instantiate() as Player
+	if camp:
+		# The default body whatever the loadout screen saved: RX-9 on D-left, GX-4 on D-down.
+		player.loadout = (load(BOOT_CAMP_LOADOUT) as BodyLoadout).copy()
 	add_child(player)
 	player.global_position = SPAWN
 	player.spawn_point = SPAWN
@@ -117,6 +128,8 @@ func _ready() -> void:
 	add_child(wave_mode)
 	EventBus.wave_mode_requested.connect(wave_mode.toggle)
 	EventBus.benchmark_requested.connect(start_benchmark)
+	if camp:
+		start_boot_camp.call_deferred()
 	# `-- --bench=<seconds>`: run the benchmark at startup and quit (cloud/CI use).
 	for arg: String in OS.get_cmdline_user_args():
 		if arg == "--waves":
@@ -136,14 +149,73 @@ func _ready() -> void:
 			var gl: GoreLineup = GoreLineup.new()
 			gl.room = self
 			add_child(gl)
+		elif arg == "--demo=impact":
+			var im: ImpactDemo = ImpactDemo.new()
+			im.room = self
+			add_child(im)
 		elif arg == "--demo=wardrobe":
 			var wl: WardrobeLineup = WardrobeLineup.new()
 			wl.room = self
 			add_child(wl)
+		elif arg == "--demo=grenade":
+			var gr: GrenadeDemo = GrenadeDemo.new()
+			gr.room = self
+			add_child(gr)
 		elif arg == "--demo=gore":
 			var gd: GoreDemo = GoreDemo.new()
 			gd.room = self
 			add_child(gd)
+		elif arg == "--demo=hatchet":
+			var hd: HatchetDemo = HatchetDemo.new()
+			hd.room = self
+			add_child(hd)
+		elif arg == "--demo=flamer":
+			var fd: FlamerDemo = FlamerDemo.new()
+			fd.room = self
+			add_child(fd)
+		elif arg == "--demo=boss" or arg == "--demo=boss-intro":
+			var bd: BossDemo = BossDemo.new()
+			bd.room = self
+			bd.intro = arg == "--demo=boss-intro"
+			add_child(bd)
+		elif arg.begins_with("--demo=newguns:"):
+			var ng: NewGunsDemo = NewGunsDemo.new()
+			ng.room = self
+			ng.shot = arg.trim_prefix("--demo=newguns:")
+			add_child(ng)
+		elif arg.begins_with("--demo=aug:"):
+			var ag: AugDemo = AugDemo.new()
+			ag.room = self
+			ag.shot = arg.trim_prefix("--demo=aug:")
+			add_child(ag)
+		elif arg.begins_with("--demo=magnum44:"):
+			var mg: Magnum44Demo = Magnum44Demo.new()
+			mg.room = self
+			mg.shot = arg.trim_prefix("--demo=magnum44:")
+			add_child(mg)
+		elif arg.begins_with("--demo=mp40:"):
+			var m40: Mp40Demo = Mp40Demo.new()
+			m40.room = self
+			m40.shot = arg.trim_prefix("--demo=mp40:")
+			add_child(m40)
+		elif arg.begins_with("--demo=spas12:"):
+			var sp: Spas12Demo = Spas12Demo.new()
+			sp.room = self
+			sp.shot = arg.trim_prefix("--demo=spas12:")
+			add_child(sp)
+		elif arg == "--demo=slide":
+			var sd: SlideDemo = SlideDemo.new()
+			sd.room = self
+			add_child(sd)
+		elif arg == "--demo=dropkick":
+			var dkd: DropkickDemo = DropkickDemo.new()
+			dkd.room = self
+			add_child(dkd)
+		elif arg == "--demo=clinch" or arg == "--demo=clinch_shield":
+			var cd: ClinchDemo = ClinchDemo.new()
+			cd.room = self
+			cd.mode = arg.trim_prefix("--demo=")
+			add_child(cd)
 		elif arg.begins_with("--demo="):
 			var demo: GunplayDemo = GunplayDemo.new()
 			demo.room = self
@@ -152,6 +224,17 @@ func _ready() -> void:
 		if arg.begins_with("--bench="):
 			_quit_after_bench = true
 			start_benchmark.call_deferred(arg.trim_prefix("--bench=").to_float())
+
+
+## Boot camp (docs/design.md §8.11) in this room.
+func start_boot_camp() -> BootCamp:
+	if boot_camp and is_instance_valid(boot_camp):
+		return boot_camp
+	boot_camp = BootCamp.new()
+	boot_camp.name = "BootCamp"
+	boot_camp.room = self
+	add_child(boot_camp)
+	return boot_camp
 
 
 func _process(_delta: float) -> void:
@@ -232,6 +315,7 @@ func _build_lighting() -> void:
 	sun.rotation_degrees = Vector3(-52, -35, 0)
 	sun.light_energy = 1.3
 	sun.shadow_enabled = true  # the only shadow-casting light (CLAUDE.md §8)
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 40.0
 	add_child(sun)
 	# Two warm fill lights under the mezzanine; no shadows. Total dynamic lights: 3.

@@ -152,6 +152,19 @@ func _on_blend(a: float) -> void:
 	rig.seek(a)
 
 
+## The Clinch takes the man it holds (RB, docs/design.md §5.7c): he's let
+## go into the left hand's grip, limp, and the arm folds away at once.
+## Returns him (null if it holds nobody).
+func hand_off() -> Enemy:
+	if mode != Mode.HOLDING or victim == null or not is_instance_valid(victim) or not victim.held:
+		return null
+	var e: Enemy = victim
+	victim = null
+	mode = Mode.READY
+	interrupt()
+	return e
+
+
 ## Lets go of whoever it holds without throwing him.
 func _drop() -> void:
 	if victim and is_instance_valid(victim) and victim.held:

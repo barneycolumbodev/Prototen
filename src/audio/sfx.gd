@@ -16,12 +16,16 @@ const VOICES_3D: int = 16
 const VOICES_2D: int = 8
 const VOICES_SHOT: int = 8
 const VOICES_TAIL: int = 3
+## The operative's own footsteps: their own voices, so a run never steals a reload beat.
+const VOICES_STEP: int = 3
 
 var _banks: Dictionary[StringName, Array] = {}
 var _voices3d: Array[AudioStreamPlayer3D] = []
 var _voices2d: Array[AudioStreamPlayer] = []
 var _voices_shot: Array[AudioStreamPlayer] = []
 var _voices_tail: Array[AudioStreamPlayer] = []
+var _voices_step: Array[AudioStreamPlayer] = []
+var _next_step: int = 0
 var _next_shot: int = 0
 var _next_tail: int = 0
 var _next3d: int = 0
@@ -66,6 +70,11 @@ func _ready() -> void:
 		p.bus = &"SFX"
 		add_child(p)
 		_voices_shot.append(p)
+	for i: int in VOICES_STEP:
+		var p: AudioStreamPlayer = AudioStreamPlayer.new()
+		p.bus = &"SFX"
+		add_child(p)
+		_voices_step.append(p)
 	for i: int in VOICES_TAIL:
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
 		p.bus = &"Tail"
@@ -73,6 +82,20 @@ func _ready() -> void:
 		_voices_tail.append(p)
 	EventBus.ballistic_hit.connect(_on_hit)
 	EventBus.target_hit.connect(_on_target_hit)
+	get_tree().scene_changed.connect(_on_scene_changed)
+
+
+func _on_scene_changed() -> void:
+	for p: AudioStreamPlayer3D in _voices3d:
+		p.stop()
+	if _ring and _ring.playing:
+		_ring.stop()
+	_death_voices.clear()
+	if _concuss > 0.0:
+		_concuss = 0.0
+		_apply_concuss()
+	if _muffle != null:
+		set_muffle(0.0)
 
 
 ## Room size 0..1 for the shot tail (small room = short and bright).
@@ -124,6 +147,20 @@ func _play_pool(pool: Array[AudioStreamPlayer], index: int, name: StringName, vo
 	var p: AudioStreamPlayer = pool[index]
 	var stream: AudioStream = streams[_rng.randi() % streams.size()]
 	p.stream = stream
+	p.volume_db = volume_db
+	p.pitch_scale = TimeControl.player_pitch() * (1.0 + _rng.randf_range(-pitch_rand, pitch_rand))
+	p.play()
+
+
+## The operative's footstep (non-positional, its own voices). `pan`: -1
+## left foot, +1 right; a touch of stereo so the stride is felt.
+func play_step(name: StringName, volume_db: float, pitch_rand: float = 0.06) -> void:
+	var streams: Array = bank(name)
+	if streams.is_empty() or _voices_step.is_empty():
+		return
+	var p: AudioStreamPlayer = _voices_step[_next_step]
+	_next_step = (_next_step + 1) % _voices_step.size()
+	p.stream = streams[_rng.randi() % streams.size()]
 	p.volume_db = volume_db
 	p.pitch_scale = TimeControl.player_pitch() * (1.0 + _rng.randf_range(-pitch_rand, pitch_rand))
 	p.play()
@@ -184,6 +221,65 @@ func set_muffle(amount: float, cutoff_hz: float = 2400.0) -> void:
 	_muffle.cutoff_hz = lerpf(20000.0, cutoff_hz, sqrt(a))
 	if idx >= 0:
 		AudioServer.set_bus_effect_enabled(bus, idx, a > 0.001)
+
+
+## Stunned hearing after a blast close by (Explosion.grenade): every sound but
+## the ring is muffled by `amount` (0..1), easing back over CONCUSS_TIME of
+## real time; above a quarter, a ring in the ears.
+const CONCUSS_TIME: float = 2.6
+var _concuss: float = 0.0
+var _concuss_filters: Array[AudioEffectLowPassFilter] = []
+var _ring: AudioStreamPlayer
+
+
+func concuss(amount: float) -> void:
+	var a: float = clampf(amount, 0.0, 1.0)
+	if _concuss_filters.is_empty():
+		for bus_name: StringName in [&"SFX", &"Tail"]:
+			var bus: int = AudioServer.get_bus_index(bus_name)
+			if bus < 0:
+				continue
+			var f: AudioEffectLowPassFilter = AudioEffectLowPassFilter.new()
+			f.resonance = 0.5
+			f.cutoff_hz = 20000.0
+			AudioServer.add_bus_effect(bus, f)
+			_concuss_filters.append(f)
+		_ring = AudioStreamPlayer.new()
+		_ring.bus = &"Master"
+		add_child(_ring)
+	if a > 0.25:
+		var streams: Array = bank(&"ear_ring")
+		if not streams.is_empty() and (not _ring.playing or a > _concuss + 0.2):
+			_ring.stream = streams[_rng.randi() % streams.size()]
+			_ring.volume_db = lerpf(-26.0, -9.0, a)
+			_ring.play()
+	_concuss = maxf(_concuss, a)
+	_apply_concuss()
+
+
+## How stunned the hearing is now (0..1).
+func concussion() -> float:
+	return _concuss
+
+
+func _process(delta: float) -> void:
+	if _concuss <= 0.0:
+		return
+	_concuss = maxf(0.0, _concuss - TimeControl.real_delta(delta) / CONCUSS_TIME)
+	_apply_concuss()
+
+
+func _apply_concuss() -> void:
+	for f: AudioEffectLowPassFilter in _concuss_filters:
+		f.cutoff_hz = lerpf(20000.0, 450.0, pow(_concuss, 0.6))
+	for bus_name: StringName in [&"SFX", &"Tail"]:
+		var bus: int = AudioServer.get_bus_index(bus_name)
+		for i: int in AudioServer.get_bus_effect_count(bus):
+			var fx: AudioEffect = AudioServer.get_bus_effect(bus, i)
+			# Only the low-pass filters (a typed-array lookup of the reverb errors).
+			var lp: AudioEffectLowPassFilter = fx as AudioEffectLowPassFilter
+			if lp and lp in _concuss_filters:
+				AudioServer.set_bus_effect_enabled(bus, i, _concuss > 0.001)
 
 
 ## Rate limit for dying voices: a shotgun blast into a crowd shouldn't stack

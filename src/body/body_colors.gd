@@ -24,11 +24,13 @@ const FINISH_SURF: Array[Vector2] = [Vector2(-1, -1), Vector2(0.8, 0.0), Vector2
 ## Luminance (linear) of each suit channel's own base colour: the baked
 ## albedo divided by this is the detail the new colour keeps.
 const SUIT_REF: Array[float] = [0.009, 0.03, 0.017, 0.009, 0.009, 0.009, 0.009, 0.014, 0.125, 0.72]
-## The arms' texture sets were baked from lighter materials.
-const ARMS_REF: Array[float] = [0.024, 0.03, 0.047, 0.024, 0.047, 0.024, 0.024, 0.024, 0.032, 0.55]
-## Material names on unbaked models (the actives' arms) -> suit channel.
+## The arms' texture sets were baked from their own materials (the prosthetic
+## arms, raw_assets/_lib/prosthetic.py: weave, forearm shell, hand shell, chassis).
+const ARMS_REF: Array[float] = [0.024, 0.03, 0.027, 0.024, 0.036, 0.032, 0.024, 0.024, 0.115, 0.55]
+## Material names on unbaked models (the actives' arms, first-person legs) -> suit channel.
 const NAME_CHANNEL: Dictionary[String, StringName] = {
-	"graft": &"arms", "weave": &"undersuit", "polymer": &"hands", "gunmetal": &"trim",
+	"graft": &"arms", "weave": &"undersuit", "polymer": &"hands", "hand_shell": &"hands", "gunmetal": &"trim",
+	"leg_plate": &"legs", "boot": &"boots", "sole": &"boots",
 }
 ## Swatches for the quick palette (name, colour).
 const PALETTE: Array[Array] = [
@@ -211,9 +213,20 @@ func _suit_material(src: BaseMaterial3D, regions: Texture2D, ref: Array[float]) 
 			paint[k + 1] = Vector4(c.r, c.g, c.b, 1.0)
 	m.set_shader_parameter(&"paint", paint)
 	m.set_shader_parameter(&"surf", surf)
+	if not _any_suit_channel():
+		# Nothing painted: every region keeps the baked look, so the shader
+		# can skip the region map (optimization overhaul C-04).
+		m.set_shader_parameter(&"single_region", 0)
 	if has(&"lights"):
 		m.set_shader_parameter(&"glow_paint", _glow(color(&"lights")))
 	return m
+
+
+func _any_suit_channel() -> bool:
+	for ch: StringName in SUIT_CHANNELS:
+		if has(ch) or finish(ch) != Finish.DEFAULT:
+			return true
+	return false
 
 
 func _part_material(src: BaseMaterial3D, key: StringName, gkey: StringName) -> ShaderMaterial:

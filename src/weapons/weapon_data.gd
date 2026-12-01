@@ -10,9 +10,17 @@ extends Resource
 ## Which body proficiency stat it uses (docs/design.md §3.6): handgun,
 ## shotgun, rifle (rifles and rail guns) or heavy (machine guns).
 enum WeaponClass { HANDGUN, SHOTGUN, RIFLE, HEAVY }
+## Weapon wheel category (owner, 2026-11-20: categories like GTA V's wheel;
+## the stick picks a category, the D-pad scrolls the guns in it).
+enum WheelCategory { PISTOLS, SMGS, SHOTGUNS, RIFLES, HEAVY, SPECIAL }
+const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES", "HEAVY", "SPECIAL"]
 
 @export var display_name: String = "Five-seveN SR"
 @export var weapon_class: WeaponClass = WeaponClass.HANDGUN
+@export var wheel_category: WheelCategory = WheelCategory.PISTOLS
+## A one-handed sidearm: the Clinch draws it when you take a man as a shield,
+## and only a sidearm fires over his shoulder (owner, 2026-11-29; docs/design.md §5.7c).
+@export var sidearm: bool = false
 @export var caliber: String = "5.7×28mm"
 ## Weapon wheel icon (raw_assets/ui/weapon_icons/build.py renders one per gun).
 @export var icon: Texture2D
@@ -22,18 +30,123 @@ enum WeaponClass { HANDGUN, SHOTGUN, RIFLE, HEAVY }
 ## A tactical reload keeps the round in the chamber (20 + 1). False = open
 ## bolt (belt-fed MG): no +1, and every reload is the same length.
 @export var closed_bolt: bool = true
+## Open bolt with no hold-open (the MP40): after the last round the bolt rides
+## home on the empty chamber, so the empty reload is the longer one
+## (`reload_empty_time`) and ends with the cocking handle pulled back to the
+## sear (EV_SLIDE_RELEASE). A reload with rounds left finds it on the sear.
+@export var recock_when_empty: bool = false
 @export_range(0, 9999) var reserve_ammo: int = 200
 ## Range/testing: reserve never runs out.
 @export var infinite_reserve: bool = true
+
+@export_group("Launcher")
+## A grenade launcher: each shot launches this round (Grenades) from the
+## muzzle instead of firing a Ballistics round. Aimed, the fire control lases
+## the range and programs an airburst (GrenadeData, PlayerWeapon.fcs_*).
+@export var grenade: GrenadeData
+## Revolver cylinder: chambers (0 = none). The rig turns node "cylinder" one
+## chamber per shot about `cylinder_axis` (a line along X through this point,
+## weapon space) and shows a "round_<n>" in each loaded chamber.
+@export_range(0, 12) var cylinder_chambers: int = 0
+@export var cylinder_axis: Vector3 = Vector3.ZERO
+## Seconds the cylinder takes to turn one chamber.
+@export_range(0.01, 0.5) var cylinder_index_time: float = 0.07
+## The crane the cylinder swings out on to load ("crane", "cylinder" and the
+## rounds turn about a line along X through `crane_hinge` by `crane_swing_deg`).
+@export var crane_hinge: Vector3 = Vector3.ZERO
+@export_range(-180.0, 180.0) var crane_swing_deg: float = 0.0
+## Speedloader (the .44 Magnum; a magazine-style reload, not a round at a
+## time): the cylinder swings out (fully out by `mag_out_point` × 0.8), the
+## ejector throws every case out at `mag_out_point` with the muzzle up
+## (`reload_rotation_deg`), the gun turns muzzle down (`reload_load_*`, between
+## `reload_load_turn` x and y of the reload), node "speedloader" pushes six
+## rounds in from `speedloader_from` (weapon space, relative to where it seats)
+## at `mag_in_point`, and the cylinder snaps shut just after.
+@export var speedloader: bool = false
+@export var reload_load_offset: Vector3 = Vector3.ZERO
+@export var reload_load_rotation_deg: Vector3 = Vector3.ZERO
+@export var reload_load_turn: Vector2 = Vector2(0.3, 0.42)
+@export var speedloader_from: Vector3 = Vector3(-0.1, -0.03, 0.0)
+
+@export_group("Plasma")
+## A plasma gun (the SL-9 Slagger): hold the trigger to charge, let go to
+## fire one bolt of the charge (PlasmaBolts). Charge, bolt, burn and gore
+## values live in the PlasmaData; recoil and kick here are the full-charge
+## values (PlasmaData.recoil scales them).
+@export var plasma: PlasmaData
+
+@export_group("Lever action")
+## A lever action (the Governor): after each shot the lever is thrown down
+## and back up (`lever_delay` after the shot, over `lever_time`), which runs
+## the bolt back (`bolt_travel`, node "bolt"), throws the case out at the
+## bottom of the stroke and cocks the hammer (node "hammer", fallen
+## `hammer_fall_deg` about `hammer_hinge` after a shot). The lever (node
+## "lever") swings `lever_open_deg` about the line along the gun's side
+## through `lever_hinge` (weapon space). fire_interval should be at least
+## lever_delay + lever_time. The gun cants by `lever_cant_deg` (x roll, y
+## yaw, z muzzle rise) and moves `lever_cant_offset` (camera space) at the
+## bottom of the stroke. `rumble_lever_open` / `rumble_lever_close`: the
+## clunks in the hands. Loading: one round at a time through the gate (node
+## "load_round" is shown sliding in from `load_round_from`).
+@export var lever_action: bool = false
+@export var lever_hinge: Vector3 = Vector3.ZERO
+@export_range(-120.0, 120.0) var lever_open_deg: float = 50.0
+@export_range(0.0, 0.5) var lever_delay: float = 0.12
+@export_range(0.1, 1.5) var lever_time: float = 0.4
+@export_range(0.0, 0.15) var bolt_travel: float = 0.05
+@export var hammer_hinge: Vector3 = Vector3.ZERO
+@export_range(-90.0, 90.0) var hammer_fall_deg: float = -32.0
+@export var lever_cant_deg: Vector3 = Vector3(-10.0, 4.0, 7.0)
+@export var lever_cant_offset: Vector3 = Vector3(0.0, -0.015, 0.02)
+@export var rumble_lever_open: Vector3 = Vector3(0.2, 0.5, 0.06)
+@export var rumble_lever_close: Vector3 = Vector3(0.45, 0.85, 0.09)
+@export var load_round_from: Vector3 = Vector3(-0.02, -0.03, 0.06)
+## How much of the lever's swing the firing hand follows (0 = stays on the grip).
+@export_range(0.0, 1.0) var lever_hand_follow: float = 0.8
+
+@export_group("Pump action")
+## A pump action (the SPAS-12, pump only): `pump_delay` after the shot the
+## gun comes up, muzzle high (`pump_raise_deg`: x roll, y yaw, z muzzle rise,
+## about `grip_pivot`; `pump_raise_offset` camera space), the fore-end
+## (node "pump", the support arm "support_arm" with it, the bolt "bolt" too)
+## is racked back `pump_travel` and slammed forward, and the gun comes back
+## down; `pump_time` for the whole move. The hull flies out at the back of
+## the stroke. fire_interval should be at least pump_delay + pump_time.
+## Loads one shell at a time (`round_load_time`, node "load_round" pushed in
+## from `load_round_from`); if it went in empty, the pump chambers one.
+@export var pump_action: bool = false
+@export_range(0.0, 0.5) var pump_delay: float = 0.08
+@export_range(0.1, 1.5) var pump_time: float = 0.62
+@export_range(0.0, 0.2) var pump_travel: float = 0.085
+@export var pump_raise_deg: Vector3 = Vector3(-8.0, 6.0, 26.0)
+@export var pump_raise_offset: Vector3 = Vector3(-0.015, 0.035, 0.02)
+## Where in the stroke (0..1 of pump_time) the "pump_back" and "pump_forward"
+## sounds start. Recorded racks (2026-11-21) begin at the unlock and the start
+## of the forward push, so they start early enough that their hard stop and
+## lock land when the fore-end reaches the rear (0.42) and home (0.62).
+@export_range(0.0, 1.0) var pump_back_sound_t: float = 0.41
+@export_range(0.0, 1.0) var pump_forward_sound_t: float = 0.6
+@export var rumble_pump_back: Vector3 = Vector3(0.3, 0.6, 0.07)
+@export var rumble_pump_forward: Vector3 = Vector3(0.6, 1.0, 0.1)
+## Colour of the spent hull the pump throws out.
+@export var hull_color: Color = Color(0.78, 0.1, 0.07)
 
 @export_group("Fire")
 ## Fastest the mechanism cycles (seconds between shots). Semi-auto.
 @export_range(0.03, 1.0) var fire_interval: float = 0.1
 @export var automatic: bool = false
+## The AUG's progressive trigger (automatic guns): a light pull fires one
+## round per pull; pulled past `full_auto_pull` (raw right-trigger travel,
+## 0..1) it fires automatic. Mouse and digital triggers are always full.
+@export var progressive_trigger: bool = false
+@export_range(0.4, 1.0) var full_auto_pull: float = 0.85
 ## A trigger pull this early before the gun is ready still fires when it is.
 @export_range(0.0, 0.3) var fire_buffer: float = 0.12
 ## Delay between leaving a sprint and the first shot.
 @export_range(0.0, 0.5) var sprint_to_fire: float = 0.13
+## Fires on the run: the trigger doesn't end a sprint, and the gun comes up
+## out of the sprint pose while firing (the MP5's run-and-gun).
+@export var sprint_fire: bool = false
 @export_range(0.0, 1.5) var draw_time: float = 0.4
 ## Seconds to put the gun away when switching to the other one.
 @export_range(0.05, 1.5) var holster_time: float = 0.2
@@ -56,6 +169,14 @@ enum WeaponClass { HANDGUN, SHOTGUN, RIFLE, HEAVY }
 @export_range(0.0, 1.0) var mag_out_point: float = 0.22
 ## Fraction where the new magazine seats; ammo is committed from here.
 @export_range(0.0, 1.0) var mag_in_point: float = 0.6
+## One round at a time (a revolver cylinder): > 0 = seconds per round. The
+## reload opens the gun (`reload_open_time`, spent cases out), loads rounds
+## one by one until it's full, then closes (`reload_close_time`). A trigger
+## pull with a round in closes it early; sprinting or switching stops it with
+## whatever went in.
+@export_range(0.0, 2.0) var round_load_time: float = 0.0
+@export_range(0.0, 2.0) var reload_open_time: float = 0.4
+@export_range(0.0, 2.0) var reload_close_time: float = 0.35
 
 @export_group("Ballistics")
 ## Metres per second at the muzzle (SS190 from a 4.8" barrel with can ≈ 650).
@@ -98,6 +219,24 @@ enum WeaponClass { HANDGUN, SHOTGUN, RIFLE, HEAVY }
 @export_range(0.3, 1.0) var optic_fov_scale: float = 0.9
 @export_range(0.03, 1.0) var optic_ads_time: float = 0.3
 @export_range(0.1, 1.5) var optic_sensitivity: float = 0.75
+## The optic is part of the gun (the AUG's 1.5x scope): aiming always goes
+## through it with the values above, no shell type needed.
+@export var integral_optic: bool = false
+## What the HUD scope view draws: &"chevron" (the Saiga slug optic's ranging
+## reticle) or &"ring" (the AUG's circle, the aim point in its centre).
+@export var scope_reticle: StringName = &"chevron"
+## Ring reticle: angular diameter (degrees of true field) and how much of the
+## screen's height the eyepiece fills.
+@export_range(0.2, 6.0) var scope_ring_deg: float = 1.6
+@export_range(0.2, 0.6) var scope_eyepiece: float = 0.44
+
+@export_group("Clear magazine")
+## A see-through magazine (the AUG's): the viewmodel's "mag_rounds" show the
+## rounds left and its "mag_follower" rides up under the last one, turning
+## `mag_follower_step_deg` per round gone about the line along Z through
+## `mag_arc_center` (weapon space; the magazine's curve).
+@export var mag_arc_center: Vector3 = Vector3.ZERO
+@export_range(-5.0, 5.0) var mag_follower_step_deg: float = 0.0
 
 @export_group("Damage")
 ## Damage per joule the round leaves inside a body.
@@ -106,6 +245,12 @@ enum WeaponClass { HANDGUN, SHOTGUN, RIFLE, HEAVY }
 @export_range(0.0, 500.0) var min_damage: float = 10.0
 ## Multiplies real bullet momentum for physics pushes (props, plates, ragdolls).
 @export_range(0.0, 200.0) var impulse_scale: float = 30.0
+
+## How hard a man this round kills is thrown (× the usual push: a .45-70
+## carries him off his feet), and the shove it gives a man it doesn't kill
+## (m/s; 0 = only the usual flinch).
+@export_range(0.5, 4.0) var ragdoll_push: float = 1.0
+@export_range(0.0, 12.0) var stagger_push: float = 0.0
 
 ## Special gore for this round (Gore.special_hit): &"gauss" = the GX-4 arm
 ## cannon's corkscrew wound and electrocution. Empty = the normal wounds.
@@ -151,10 +296,27 @@ enum WeaponClass { HANDGUN, SHOTGUN, RIFLE, HEAVY }
 @export_range(0.0, 30.0) var bloom_recovery_deg_s: float = 4.5
 ## Fraction of hip spread, movement spread and bloom that still applies aimed.
 @export_range(0.0, 1.0) var ads_spread_scale: float = 0.12
+## Fraction of the viewmodel's turn (sway, recoil, poses) the shots follow:
+## 0 = rounds always leave along the centre of the view; above 0 they leave
+## along the gun, and so does the laser, so the dot shows where they go.
+@export_range(0.0, 1.0) var aim_follows_gun: float = 0.0
+
+@export_group("Laser")
+## Under-barrel laser: emitter in weapon space, how far it reaches (0 = no
+## laser), colour. The beam and dot mark the centre of the shot cone, at the
+## hip and aimed; the hip reticle gives way to the dot while it's on a surface.
+@export var laser_point: Vector3 = Vector3.ZERO
+@export_range(0.0, 500.0) var laser_range: float = 0.0
+@export var laser_color: Color = Color(0.25, 1.0, 0.35)
+## Dot size: angular diameter (degrees) and the smallest it gets up close (m).
+@export_range(0.01, 2.0) var laser_dot_deg: float = 0.22
+@export_range(0.001, 0.1) var laser_dot_min_m: float = 0.012
+## Beam brightness near the emitter (0 = dot only; a real 5 mW beam is faint).
+@export_range(0.0, 4.0) var laser_beam_energy: float = 0.6
 
 @export_group("Recoil: camera")
 ## Peak upward kick per shot, degrees.
-@export_range(0.0, 10.0) var kick_pitch_deg: float = 1.1
+@export_range(0.0, 20.0) var kick_pitch_deg: float = 1.1
 ## Random sideways kick, ± degrees.
 @export_range(0.0, 5.0) var kick_yaw_deg: float = 0.28
 ## Consistent drift to the right (+) or left (−), degrees per shot.
@@ -175,13 +337,35 @@ enum WeaponClass { HANDGUN, SHOTGUN, RIFLE, HEAVY }
 @export_range(0.5, 30.0) var vm_spring_hz: float = 8.5
 @export_range(0.1, 2.0) var vm_spring_damping: float = 0.55
 @export_range(0.0, 2.0) var ads_vm_scale: float = 0.45
+## Hand-cannon flip on top of the spring (the .44 Magnum: the gun leaps up
+## out of the grip and is hauled back down): the muzzle rises `vm_flip_deg`
+## about the grip in `vm_flip_rise` s, hangs a beat and comes back down over
+## `vm_flip_fall` s, dipping a little under the line; the gun rolls
+## `vm_flip_roll_deg` outward and moves `vm_flip_offset` (camera space) at the
+## top. × `ads_vm_scale` aimed. 0 = off.
+@export_range(0.0, 90.0) var vm_flip_deg: float = 0.0
+@export_range(0.01, 0.2) var vm_flip_rise: float = 0.05
+@export_range(0.05, 1.0) var vm_flip_fall: float = 0.3
+@export_range(-30.0, 30.0) var vm_flip_roll_deg: float = 0.0
+@export var vm_flip_offset: Vector3 = Vector3.ZERO
+## Camera shake (Player.add_shake: 1 = a grenade at arm's length) and a
+## field-of-view punch (degrees, back over about 0.2 s) on every shot.
+@export_range(0.0, 1.0) var shot_shake: float = 0.0
+@export_range(0.0, 10.0) var shot_fov_punch_deg: float = 0.0
 ## How far the slide travels back and how long it takes to return, s.
-@export_range(0.0, 0.1) var slide_travel: float = 0.032
+## Negative = an open bolt (the MP40): node "slide" (bolt and cocking
+## handle) is built back on the sear and runs FORWARD to fire, then back;
+## locked after the last round, it stays home until the empty reload cocks it.
+@export_range(-0.2, 0.1) var slide_travel: float = 0.032
 @export_range(0.01, 0.3) var slide_cycle_time: float = 0.065
 
 @export_group("Aim down sights")
 ## Seconds from hip to fully aimed.
 @export_range(0.03, 1.0) var ads_time: float = 0.15
+## Keep the hip reticle while aiming (the SPAS-12: the folded stock sits over
+## the sights, so aiming brings the gun up to the shoulder and the ring stays,
+## shrunk by `ads_spread_scale`).
+@export var reticle_when_aimed: bool = false
 ## Field of view while aimed, as a fraction of the normal one.
 @export_range(0.3, 1.0) var ads_fov_scale: float = 0.8
 ## Look sensitivity while aimed, before the FOV correction.
@@ -197,11 +381,16 @@ enum WeaponClass { HANDGUN, SHOTGUN, RIFLE, HEAVY }
 @export_range(0.0, 15.0) var sway_max_deg: float = 6.0
 @export_range(0.5, 30.0) var sway_spring_hz: float = 5.0
 @export_range(0.1, 2.0) var sway_spring_damping: float = 0.7
-## Walk bob amplitude (metres) and steps per second at walking speed.
+## Walk bob amplitude (metres). Steps per second at walking speed: only for
+## a viewmodel with no gait (the stride sets the cadence since 2026-11-17).
 @export_range(0.0, 0.05) var bob_amount: float = 0.008
 @export_range(0.5, 4.0) var bob_rate: float = 1.9
 ## Dip on landing, metres per (m/s) of fall speed.
 @export_range(0.0, 0.02) var land_dip: float = 0.006
+## How much the gun trails the body when you speed up, stop and strafe, and
+## rides each heel strike (× MovementConfig gun_* values; 2026-11-17). A
+## pistol is light in the hands, the MG42 swings.
+@export_range(0.0, 3.0) var move_inertia: float = 1.0
 ## Pivot for procedural rotation (in the hand, behind the trigger guard).
 @export var grip_pivot: Vector3 = Vector3(-0.07, -0.055, 0.0)
 ## Poses: offset in camera space (m; +X right, +Y up, +Z back) and rotation in
@@ -234,6 +423,14 @@ enum WeaponClass { HANDGUN, SHOTGUN, RIFLE, HEAVY }
 @export_range(0, 10) var tracer_every: int = 0
 ## Muzzle smoke puffs per shot (suppressor puff / propellant smoke).
 @export_range(0, 10) var smoke_per_shot: int = 3
+## A big propellant cloud thrown out of the muzzle on every shot (BarrelSmoke;
+## 0 = none), and the smoke that keeps curling up out of the barrel after it:
+## seconds of smoke each shot adds (they stack, up to 3× this).
+@export_range(0.0, 3.0) var blast_smoke: float = 0.0
+@export_range(0.0, 6.0) var barrel_smoke: float = 0.0
+## A revolver's cylinder gap (weapon space): the flash and smoke that spit
+## out sideways between the cylinder and the barrel (ZERO = none).
+@export var cylinder_gap_point: Vector3 = Vector3.ZERO
 ## Ionized-air trail along the whole path of every round, seconds it lingers
 ## (0 = none). Drawn from the muzzle through every wall it crosses.
 @export_range(0.0, 3.0) var beam_trail_time: float = 0.0
@@ -252,14 +449,18 @@ enum WeaponClass { HANDGUN, SHOTGUN, RIFLE, HEAVY }
 
 @export_group("Moving parts")
 ## Feed cover (node "cover"): hinge point in weapon space, and how far it
-## opens during a reload (degrees, muzzle up).
+## opens during a reload (degrees; positive swings the front up about a rear
+## hinge, negative the rear up about a front hinge, as on the MG42).
 @export var cover_hinge: Vector3 = Vector3.ZERO
-@export_range(0.0, 120.0) var cover_open_deg: float = 0.0
+@export_range(-120.0, 120.0) var cover_open_deg: float = 0.0
 ## Direction the magazine (node "magazine") leaves the gun during a reload,
 ## weapon space. Down for a pistol; back and up for a top-mounted magazine.
 @export var magazine_travel: Vector3 = Vector3(0.0, -1.0, 0.0)
 ## Belt (node "belt") shake per shot, metres.
 @export_range(0.0, 0.02) var belt_jiggle: float = 0.0
+## Cocking handle (node "charging_handle"): how far back it sits while the
+## bolt is held open (empty gun) before the slap forward, weapon −X metres.
+@export_range(0.0, 0.2) var charging_handle_travel: float = 0.0
 
 @export_group("Feedback")
 ## Controller rumble per shot: weak motor, strong motor, seconds.
@@ -275,6 +476,11 @@ enum WeaponClass { HANDGUN, SHOTGUN, RIFLE, HEAVY }
 ## Kinetic energy at the muzzle, J (`power`: capacitor charge fraction for railguns).
 func muzzle_energy(power: float = 1.0) -> float:
 	return 0.5 * bullet_mass_g * 0.001 * muzzle_velocity * muzzle_velocity * power
+
+
+## True for guns that load one round at a time (a revolver cylinder).
+func loads_singly() -> bool:
+	return round_load_time > 0.0
 
 
 ## True for guns with a capacitor bank (railguns).
@@ -296,11 +502,11 @@ func charge_power(since_shot: float) -> float:
 
 ## Full-width spread cone in degrees for the current state.
 ## `stability` (body stat) divides the movement and air penalties.
-func spread_deg(aim: float, move_fraction: float, airborne: bool, bloom: float, hip_walk: float = 0.0, stability: float = 1.0) -> float:
+func spread_deg(aim: float, move_fraction: float, airborne: bool, bloom: float, hip_walk: float = 0.0, stability: float = 1.0, air_scale: float = 1.0) -> float:
 	var st: float = maxf(stability, 0.1)
 	var extra: float = move_spread_deg * clampf(move_fraction, 0.0, 1.0) / st + bloom + hip_walk
 	if airborne:
-		extra += air_spread_deg / st
+		extra += air_spread_deg * air_scale / st
 	var mech: float = mechanical_moa / 60.0
 	var hip: float = maxf(hip_spread_deg + extra, mech)
 	# Aimed: the gun's own precision plus a fraction of the movement/bloom penalty.

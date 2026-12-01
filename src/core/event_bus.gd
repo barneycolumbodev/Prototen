@@ -36,9 +36,25 @@ signal wave_changed(wave: int, left: int)
 ## The player slid into a living enemy and shoved him (m/s given to him).
 @warning_ignore("unused_signal")
 signal slide_impact(enemy: Node, push: float)
+## The player dropkicked a living enemy in midair (m/s launch shove given to him).
+@warning_ignore("unused_signal")
+signal dropkick_impact(enemy: Node, push: float)
+## The Clinch (docs/design.md §5.7c): a move out of the grip (&"grab",
+## &"collar_check", &"throw", &"overcharge", &"alley_oop", &"spike",
+## &"launch" (A, off his back), &"grenade", ...),
+## and a kill out of it (the HUD's hitmarker, Survival's future stats).
+@warning_ignore("unused_signal")
+signal clinch_move(target: Node, move: StringName)
+@warning_ignore("unused_signal")
+signal clinch_kill(target: Node, move: StringName)
 ## Pause menu: start or stop wave mode.
 @warning_ignore("unused_signal")
 signal wave_mode_requested
+## A musical moment (MusicDirector plays sting_<cue>): &"supply_drop",
+## &"mk3", &"boss_kneel" (wave start/clear and run over come from
+## wave_changed and player_died).
+@warning_ignore("unused_signal")
+signal music_cue(cue: StringName)
 ## Rolling spawns (open maps): kills so far, enemies in the fight or on their way.
 @warning_ignore("unused_signal")
 signal score_changed(kills: int, hostiles: int)

@@ -13,6 +13,7 @@ extends Node
 ## Named "WaveMode" in the scene so the pause menu's toggle works on it.
 
 signal spawned(e: Enemy)
+signal dog_spawned(d: AttackDog)
 
 var config: RollingSpawnConfig
 var level: Node3D
@@ -24,6 +25,12 @@ var running: bool = false
 var kills: int = 0
 var spawned_total: int = 0
 var enemies: Array[Enemy] = []
+## Attack dogs (docs/design.md §8.8b) aren't men: kept apart, counted with them.
+var dogs: Array[AttackDog] = []
+## Most dead dogs left lying about (oldest go first).
+const MAX_DOG_BODIES: int = 4
+## One draw for every man's contact shadow.
+var blobs: BlobShadows = BlobShadows.new()
 
 var _queue: int = 0
 var _timer: float = 0.0
@@ -34,10 +41,17 @@ var _recent: Array[int] = []
 ## (TriadMeshBaker), so a spawn costs no merge on the main thread.
 var _looks: Dictionary[String, Array] = {}
 const LOOKS_AHEAD: int = 2
+## Men left to place in the pack being spawned, and where it came in
+## (INF: the next man starts a new pack, away from the others).
+var _pack_left: int = 0
+var _pack_anchor: Vector3 = Vector3.INF
+var _emitted_kills: int = -1
+var _emitted_left: int = -1
 
 
 func _ready() -> void:
 	_rng.randomize()
+	add_child(blobs)
 	EventBus.player_died.connect(_on_player_died)
 
 
@@ -45,32 +59,49 @@ func start() -> void:
 	if running:
 		return
 	running = true
+	_build_squad()
+	kills = 0
+	spawned_total = 0
+	_emitted_kills = -1
+	_emitted_left = -1
+	_queue = config.start_count
+	# The first wave: enough of each role in the oven for the opening spawns.
+	for role: String in ["gunman", "enforcer", "red_pole", "hatchet_man", "flamer"]:
+		_fill_looks(role, LOOKS_AHEAD + (config.start_count if role == "gunman" else 1))
+	AttackDog.prefetch()
+	_timer = 0.5
+	_emit()
+
+
+## The squad every spawn joins, with cover sampled over `cover_regions`.
+func _build_squad() -> void:
 	squad = Squad.new()
 	squad.name = "Squad"
 	add_child(squad)
 	squad.set_player(player)
+	# They come to him: lookouts, pin and flank (docs/design.md §5.6a).
+	squad.enable_hunt()
+	squad.relocate = _relocate
 	var first: bool = true
 	for region: Array in cover_regions:
 		var origin: Vector3 = region[0]
 		var half: float = region[1]
 		squad.build_cover(origin, half, level.get_world_3d(), not first)
 		first = false
-	kills = 0
-	spawned_total = 0
-	_queue = config.start_count
-	# The first wave: enough of each role in the oven for the opening spawns.
-	for role: String in ["gunman", "enforcer", "red_pole"]:
-		_fill_looks(role, LOOKS_AHEAD + (config.start_count if role == "gunman" else 1))
-	_timer = 0.5
-	_emit()
 
 
 func stop() -> void:
 	running = false
+	_emitted_kills = -1
+	_emitted_left = -1
 	for e: Enemy in enemies:
 		if is_instance_valid(e):
 			e.queue_free()
 	enemies.clear()
+	for d: AttackDog in dogs:
+		if is_instance_valid(d):
+			d.queue_free()
+	dogs.clear()
 	_queue = 0
 	if squad:
 		squad.queue_free()
@@ -86,13 +117,21 @@ func toggle() -> void:
 
 
 func fighting() -> int:
-	return squad.fighting_count() if squad else 0
+	return (squad.fighting_count() if squad else 0) + dogs_alive()
 
 
 func alive() -> int:
-	var n: int = 0
+	var n: int = dogs_alive()
 	for e: Enemy in enemies:
 		if is_instance_valid(e) and e.alive:
+			n += 1
+	return n
+
+
+func dogs_alive() -> int:
+	var n: int = 0
+	for d: AttackDog in dogs:
+		if is_instance_valid(d) and d.alive:
 			n += 1
 	return n
 
@@ -116,13 +155,14 @@ func _process(delta: float) -> void:
 		return
 	if wants_batch(fighting(), _queue, config):
 		_queue = config.batch
+		_pack_left = 0  # a batch is a pack of its own
 		_timer = minf(_timer, 0.8)
 	if _queue > 0:
 		_timer -= delta
 		if _timer <= 0.0 and alive() < config.max_alive:
 			var i: int = pick_spawn()
 			if i >= 0:
-				_spawn(config.pick_role(_rng.randf()), spawn_points[i])
+				_spawn_role(config.pick_role(_rng.randf()), spawn_points[i])
 				_queue -= 1
 				_timer = config.spawn_gap
 			else:
@@ -131,11 +171,18 @@ func _process(delta: float) -> void:
 
 
 func _emit() -> void:
-	EventBus.score_changed.emit(kills, fighting() + _queue)
+	var left: int = fighting() + _queue
+	if kills == _emitted_kills and left == _emitted_left:
+		return
+	_emitted_kills = kills
+	_emitted_left = left
+	EventBus.score_changed.emit(kills, left)
 
 
-## Index of the best hidden spawn point, or -1.
-func pick_spawn() -> int:
+## Index of the best hidden spawn point, or -1. `for_pack`: a new pack
+## comes in away from the men already up; the rest of a pack next to its
+## first man (owner, 2026-11-21: spawns further apart, no massing).
+func pick_spawn(for_pack: bool = true) -> int:
 	var cam: Camera3D = player.camera()
 	var eye: Vector3 = cam.global_position
 	var fwd: Vector3 = -cam.global_basis.z
@@ -155,6 +202,11 @@ func pick_spawn() -> int:
 		var behind: float = 1.0 - clampf(fwd.dot(to), -1.0, 1.0)  # 0 ahead .. 2 behind
 		var band: float = 0.0 if d >= config.preferred_min and d <= config.preferred_max else minf(absf(d - clampf(d, config.preferred_min, config.preferred_max)) / 10.0, 1.5)
 		var score: float = behind - band - (0.8 if i in _recent else 0.0) + _rng.randf() * 0.6
+		if for_pack:
+			if _pack_left <= 0 or _pack_anchor == Vector3.INF:
+				score -= 1.6 * clampf(1.0 - _nearest_man(p) / 18.0, 0.0, 1.0)
+			else:
+				score += 1.2 * clampf(1.0 - p.distance_to(_pack_anchor) / 15.0, 0.0, 1.0)
 		best.append(i)
 		scores.append(score)
 	if best.is_empty():
@@ -179,11 +231,59 @@ static func sees(space: PhysicsDirectSpaceState3D, eye: Vector3, p: Vector3) -> 
 	return false
 
 
+## Distance from `p` to the nearest living man.
+func _nearest_man(p: Vector3) -> float:
+	var best: float = INF
+	for e: Enemy in enemies:
+		if is_instance_valid(e) and e.alive:
+			best = minf(best, e.global_position.distance_to(p))
+	return best
+
+
 func _occupied(p: Vector3) -> bool:
 	for e: Enemy in enemies:
 		if is_instance_valid(e) and e.alive and e.global_position.distance_to(p) < 1.6:
 			return true
+	for d: AttackDog in dogs:
+		if is_instance_valid(d) and d.alive and d.global_position.distance_to(p) < 1.6:
+			return true
 	return false
+
+
+## A man of `role`, or a dog.
+func _spawn_role(role: String, at: Vector3) -> void:
+	if role == AttackDog.ROLE:
+		_spawn_dog(at)
+		return
+	var size: int = squad.hunt.pack_size if squad and squad.hunt else 3
+	if _pack_left <= 0:
+		if squad:
+			squad.new_pack()
+		_pack_left = size
+		_pack_anchor = at
+	_pack_left -= 1
+	_spawn(role, at)
+
+
+## An attack dog: it knows where the operative is (by scent) and comes straight in.
+func _spawn_dog(at: Vector3) -> AttackDog:
+	var d: AttackDog = AttackDog.new()
+	d.player = player
+	level.add_child(d)
+	var jit: Vector3 = at + Vector3(_rng.randf_range(-0.3, 0.3), 0.0, _rng.randf_range(-0.3, 0.3))
+	if sees(level.get_world_3d().direct_space_state, player.camera().global_position, jit):
+		jit = at
+	d.global_position = jit + Vector3(0, 0.05, 0)
+	var to: Vector3 = player.global_position - d.global_position
+	d.face(atan2(to.x, to.z))
+	d.died.connect(func(_x: AttackDog) -> void:
+		kills += 1
+		_emit())
+	dogs.append(d)
+	spawned_total += 1
+	_cleanup()
+	dog_spawned.emit(d)
+	return d
 
 
 func _spawn(role: String, at: Vector3) -> Enemy:
@@ -203,12 +303,9 @@ func _spawn(role: String, at: Vector3) -> Enemy:
 	e.awareness = config.arrival_awareness
 	e.last_known = player.global_position + Vector3(_rng.randf_range(-4, 4), 0, _rng.randf_range(-4, 4))
 	e._enter(Enemy.State.ALERT)
-	var blob: MeshInstance3D = _blob_shadow()
-	e.add_child(blob)
+	blobs.track(e)
 	e.died.connect(func(_x: Enemy) -> void:
 		kills += 1
-		if is_instance_valid(blob):
-			blob.queue_free()
 		_emit())
 	enemies.append(e)
 	spawned_total += 1
@@ -218,6 +315,21 @@ func _spawn(role: String, at: Vector3) -> Enemy:
 
 
 ## The next look for `role` (picked ahead), and another put in the oven.
+## A stuck man (Squad.unstick): moved to a spawn point the player can't
+## see, if he can't see the man where he is now either.
+func _relocate(e: Enemy) -> bool:
+	var space: PhysicsDirectSpaceState3D = level.get_world_3d().direct_space_state
+	if sees(space, player.camera().global_position, e.global_position):
+		return false
+	var i: int = pick_spawn(false)
+	if i < 0:
+		return false
+	e.global_position = spawn_points[i] + Vector3(0, 0.05, 0)
+	e.velocity = Vector3.ZERO
+	e._stop()
+	return true
+
+
 func _take_look(role: String) -> TriadLook:
 	_fill_looks(role, LOOKS_AHEAD + 1)
 	var list: Array = _looks[role]
@@ -227,6 +339,8 @@ func _take_look(role: String) -> TriadLook:
 
 
 func _fill_looks(role: String, count: int) -> void:
+	if role == AttackDog.ROLE:
+		return  # a dog has no wardrobe
 	if not _looks.has(role):
 		_looks[role] = []
 	var list: Array = _looks[role]
@@ -235,26 +349,6 @@ func _fill_looks(role: String, count: int) -> void:
 		var look: TriadLook = TriadLook.pick(cfg.outfits, _rng)
 		TriadMeshBaker.prefetch(look, EnemyBody.source_meshes())
 		list.append(look)
-
-
-static var _blob_mesh: QuadMesh
-
-
-## A soft dark disc at the feet (baked maps get no live shadows).
-static func _blob_shadow() -> MeshInstance3D:
-	if _blob_mesh == null:
-		_blob_mesh = QuadMesh.new()
-		_blob_mesh.size = Vector2(1.1, 1.1)
-		_blob_mesh.orientation = PlaneMesh.FACE_Y
-		var mat: ShaderMaterial = ShaderMaterial.new()
-		mat.shader = preload("res://src/levels/blob_shadow.gdshader")
-		_blob_mesh.material = mat
-	var mi: MeshInstance3D = MeshInstance3D.new()
-	mi.name = "BlobShadow"
-	mi.mesh = _blob_mesh
-	mi.position = Vector3(0, 0.03, 0)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mi
 
 
 ## Oldest bodies go once there are too many.
@@ -272,6 +366,19 @@ func _cleanup() -> void:
 		keep.erase(old)
 		old.queue_free()
 	enemies = keep
+	var dead_dogs: Array[AttackDog] = []
+	var keep_dogs: Array[AttackDog] = []
+	for d: AttackDog in dogs:
+		if not is_instance_valid(d):
+			continue
+		if not d.alive:
+			dead_dogs.append(d)
+		keep_dogs.append(d)
+	while dead_dogs.size() > MAX_DOG_BODIES:
+		var od: AttackDog = dead_dogs.pop_front()
+		keep_dogs.erase(od)
+		od.queue_free()
+	dogs = keep_dogs
 
 
 func _on_player_died() -> void:

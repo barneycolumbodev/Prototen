@@ -20,6 +20,11 @@ var land: Spring
 
 var bob_phase: float = 0.0
 var bob: Vector3 = Vector3.ZERO
+## The body's weight on the gun (Gait, 2026-11-17): it trails the body,
+## rides the stride and nods with each heel strike. Camera space (m) and
+## weapon space (deg).
+var gait_pos: Vector3 = Vector3.ZERO
+var gait_rot: Vector3 = Vector3.ZERO
 ## 0..1, how far the slide is back.
 var slide: float = 0.0
 var _slide_time: float = 1.0
@@ -46,6 +51,7 @@ func start_draw() -> void:
 	recoil_rot.reset()
 	_slide_locked = false
 	_slide_time = 1.0
+	_flip_t = 99.0
 
 
 ## Re-reads spring tuning from the data (the tuning menu changes it live).
@@ -71,6 +77,42 @@ func fire(ads: float, rng: RandomNumberGenerator, strength: float = 1.0) -> void
 			rng.randf_range(-0.3, 0.3) * data.vm_kick_roll_deg,
 			data.vm_kick_rise_deg * rng.randf_range(0.85, 1.1)) * s)
 	_slide_time = 0.0
+	if data.vm_flip_deg > 0.0:
+		_flip_from = _flip_curve(_flip_t)
+		_flip_amp = s * rng.randf_range(0.92, 1.08)
+		_flip_t = 0.0
+
+
+## Hand-cannon flip (WeaponData.vm_flip_deg): seconds since the last shot,
+## its strength, and where the flip was when it fired (so it rises from there).
+var _flip_t: float = 99.0
+var _flip_amp: float = 0.0
+var _flip_from: float = 0.0
+## Speedloader reloads: 0..1 from the eject pose (muzzle up) to the load pose
+## (muzzle down); set by the weapon each frame.
+var reload_turn: float = 0.0
+
+
+## The flip's height now (× vm_flip_deg): 0 at rest, 1 at the top.
+func flip_amount() -> float:
+	return _flip_curve(_flip_t)
+
+
+func _flip_curve(t: float) -> float:
+	if _flip_amp <= 0.0:
+		return 0.0
+	var rise: float = data.vm_flip_rise
+	if t < rise:
+		# Snaps up (fastest at the start), from wherever the last one had got to.
+		return lerpf(_flip_from, _flip_amp, sin(t / rise * PI * 0.5))
+	var hold: float = 0.025
+	if t < rise + hold:
+		return _flip_amp
+	var u: float = (t - rise - hold) / maxf(data.vm_flip_fall, 0.01)
+	if u >= 2.2:
+		return 0.0
+	# Hauled back down: crosses the line at 0.71 of the fall, a small dip under it, settles.
+	return _flip_amp * exp(-3.2 * u) * cos(2.2 * u)
 
 
 ## Small extra jolts for reload beats (magazine out, slap in, slide release).
@@ -86,8 +128,9 @@ func landed(fall_speed: float) -> void:
 ## `look_rate`: degrees per second, x = turning right, y = looking up.
 ## `pose`: 0 = none, 1 = sprint, 2 = reload, 3 = holstering (going down to
 ## the draw pose; the draw itself starts from there via `start_draw`).
+## `gait`: the player's stride and weight (null: the old free-running bob).
 func update(delta: float, ads: float, look_rate: Vector2, move_fraction: float,
-		on_floor: bool, pose: int) -> void:
+		on_floor: bool, pose: int, gait: Gait = null) -> void:
 	var still: float = 1.0 - 0.75 * ads
 	var sway_target: Vector3 = Vector3(
 			-look_rate.x * data.sway_per_turn * 0.4,
@@ -101,8 +144,9 @@ func update(delta: float, ads: float, look_rate: Vector2, move_fraction: float,
 			pose_pos.target = data.sprint_offset
 			pose_rot.target = data.sprint_rotation_deg
 		2:
-			pose_pos.target = data.reload_offset * (1.0 - ads)
-			pose_rot.target = data.reload_rotation_deg * (1.0 - ads)
+			var k: float = reload_turn if data.speedloader else 0.0
+			pose_pos.target = data.reload_offset.lerp(data.reload_load_offset, k) * (1.0 - ads)
+			pose_rot.target = data.reload_rotation_deg.lerp(data.reload_load_rotation_deg, k) * (1.0 - ads)
 		3:
 			pose_pos.target = data.draw_offset
 			pose_rot.target = data.draw_rotation_deg
@@ -114,13 +158,30 @@ func update(delta: float, ads: float, look_rate: Vector2, move_fraction: float,
 	recoil_pos.step(delta)
 	recoil_rot.step(delta)
 	land.step(delta)
+	_flip_t += delta
 
-	# Figure-eight bob, faster and bigger when sprinting, nearly gone when aimed.
-	var rate: float = data.bob_rate * (1.45 if pose == 1 else 1.0)
-	if on_floor and move_fraction > 0.05:
-		bob_phase = fmod(bob_phase + TAU * rate * move_fraction * delta, TAU * 2.0)
-	var amp: float = data.bob_amount * clampf(move_fraction, 0.0, 1.6) * (1.0 - 0.85 * ads) * (1.0 if on_floor else 0.3)
-	bob = bob.lerp(Vector3(sin(bob_phase) * amp, sin(bob_phase * 2.0) * amp * 0.5, 0.0), clampf(delta * 12.0, 0.0, 1.0))
+	var steady: float = 1.0 - 0.85 * ads
+	if gait != null:
+		# Locked to the feet: across once per two steps, down at each heel
+		# strike (shaped like the head's), a beat behind the head so it trails.
+		var p: float = gait.phase - 0.08
+		var amp_g: float = data.bob_amount * gait.intensity * steady
+		var down: float = lerpf(0.5 - 0.5 * cos(TAU * p), absf(sin(PI * p)), gait.cfg.bob_cusp) - 0.5
+		# The sprint carry swings wider across the body.
+		var across: float = (1.6 if pose == 1 else 1.0)
+		bob = Vector3(-sin(PI * p) * amp_g * across, down * amp_g * 0.9, 0.0)
+		var k: float = data.move_inertia * lerpf(1.0, 0.35, ads)
+		gait_pos = gait.gun_offset(k)
+		gait_rot = gait.gun_rotation_deg(k)
+	else:
+		# Figure-eight bob, faster and bigger when sprinting, nearly gone when aimed.
+		var rate: float = data.bob_rate * (1.45 if pose == 1 else 1.0)
+		if on_floor and move_fraction > 0.05:
+			bob_phase = fmod(bob_phase + TAU * rate * move_fraction * delta, TAU * 2.0)
+		var amp: float = data.bob_amount * clampf(move_fraction, 0.0, 1.6) * steady * (1.0 if on_floor else 0.3)
+		bob = bob.lerp(Vector3(sin(bob_phase) * amp, sin(bob_phase * 2.0) * amp * 0.5, 0.0), clampf(delta * 12.0, 0.0, 1.0))
+		gait_pos = Vector3.ZERO
+		gait_rot = Vector3.ZERO
 
 	_slide_time += delta
 	var cycle: float = data.slide_cycle_time
@@ -140,15 +201,28 @@ func lock_slide() -> void:
 	_slide_locked = true
 
 
+func slide_locked() -> bool:
+	return _slide_locked
+
+
 func release_slide() -> void:
 	_slide_locked = false
 	_slide_time = data.slide_cycle_time * 0.25
 
 
+## The gun's turn away from its rest placement that the aim line follows
+## (sway and poses, degrees, weapon space). Not the recoil kick: that is the
+## viewmodel's exaggerated flip, the real recoil is the camera kick.
+func aim_rotation_deg() -> Vector3:
+	return sway.value + pose_rot.value
+
+
 func compose(hip: Transform3D, ads_xform: Transform3D, ads: float) -> Transform3D:
 	var base: Transform3D = hip.interpolate_with(ads_xform, ads)
-	var rot: Vector3 = (recoil_rot.value + sway.value + pose_rot.value) * (PI / 180.0)
+	var f: float = _flip_curve(_flip_t)
+	var flip: Vector3 = Vector3(data.vm_flip_roll_deg, 0.0, data.vm_flip_deg) * f
+	var rot: Vector3 = (recoil_rot.value + sway.value + pose_rot.value + gait_rot + flip) * (PI / 180.0)
 	var pivot: Vector3 = data.grip_pivot
 	var local: Transform3D = Transform3D(Basis(), pivot) * Transform3D(Basis.from_euler(rot), Vector3.ZERO) * Transform3D(Basis(), -pivot)
-	var offset: Vector3 = recoil_pos.value + pose_pos.value + land.value + bob
+	var offset: Vector3 = recoil_pos.value + pose_pos.value + land.value + bob + gait_pos + data.vm_flip_offset * maxf(f, 0.0)
 	return Transform3D(Basis(), offset) * base * local

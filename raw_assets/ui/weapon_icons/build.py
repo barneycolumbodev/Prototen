@@ -30,10 +30,18 @@ GUNS = {
     "saiga12k": "assets/weapons/saiga12k/saiga12k.gltf",
     "rail_carbine": "assets/weapons/rail_carbine/rail_carbine.gltf",
     "m14p": "assets/weapons/m14p/m14p.gltf",
+    "mp5": "assets/weapons/mp5/mp5.gltf",
     "glock22": "assets/weapons/glock22/glock22.gltf",
+    "m32": "assets/weapons/m32/m32.gltf",
+    "governor": "assets/weapons/governor/governor.gltf",
+    "slagger": "assets/weapons/slagger/slagger.gltf",
+    "aug": "assets/weapons/aug/aug.gltf",
+    "spas12": "assets/weapons/spas12/spas12.gltf",
+    "magnum44": "assets/weapons/magnum44/magnum44.gltf",
+    "mp40": "assets/weapons/mp40/mp40.gltf",
 }
 # Parts left out of the icon (shown only in some states in game).
-HIDE = {"lens", "reticle"}
+HIDE = {"lens", "reticle", "load_round", "plasma_core", "mag_rounds", "speedloader"}
 
 
 def render(name, path, out_dir, w, h):

@@ -17,6 +17,7 @@ extends Node3D
 ##   targets that burn. Fires on targets ride along with them.
 ## - 12-gauge shells: their own small pool, hull tinted per load.
 ## - GX-4 arm cannon beams: a core and a corkscrew helix (GaussBeam), 3 pooled.
+## - Blasts (grenades, the drone): fireball, smoke, dust ring, scorch (ExplosionFx).
 
 const MAX_HOLES: int = 24
 const MAX_STATIC_HOLES: int = 128
@@ -72,6 +73,7 @@ var _debris_age: Dictionary[RigidBody3D, float] = {}
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _fade: Gradient
 var _grow: Curve
+var _gravity: float = 9.8
 
 
 class Shell:
@@ -86,6 +88,7 @@ class Shell:
 
 
 func _ready() -> void:
+	_gravity = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
 	_rng.randomize()
 	_fade = Gradient.new()
 	_fade.set_color(0, Color(1, 1, 1, 1))
@@ -109,6 +112,77 @@ func _ready() -> void:
 	_flame = _emitters[0].duplicate() as CPUParticles3D
 	add_child(_flame)
 	EventBus.ballistic_hit.connect(_on_hit)
+	get_tree().scene_changed.connect(clear)
+
+
+func clear() -> void:
+	var gone: Transform3D = Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO)
+	for i: int in MAX_STATIC_HOLES:
+		_static_mm.set_instance_transform(i, gone)
+		_static_pos[i] = Vector3(0, -1000, 0)
+	_static_mm.visible_instance_count = 0
+	_static_next = 0
+	for q: MeshInstance3D in _holes:
+		if is_instance_valid(q):
+			q.visible = false
+			if q.get_parent() != self:
+				if q.get_parent():
+					q.get_parent().remove_child(q)
+				add_child(q)
+	for s: Shell in _shells:
+		s.node.visible = false
+		s.resting = true
+		s.age = SHELL_LIFETIME + 1.0
+	for b: RigidBody3D in _debris:
+		if is_instance_valid(b):
+			b.visible = false
+			b.freeze = true
+			b.collision_layer = 0
+			b.collision_mask = 0
+			b.global_position = Vector3(0, -500, 0)
+	_debris_age.clear()
+	for i: int in MAX_FIRES:
+		_fire_left[i] = 0.0
+		var f: CPUParticles3D = _fires[i]
+		if is_instance_valid(f):
+			f.emitting = false
+			if f.get_parent() != self:
+				if f.get_parent():
+					f.get_parent().remove_child(f)
+				add_child(f)
+	for e: CPUParticles3D in _emitters:
+		e.emitting = false
+	if _flame:
+		_flame.emitting = false
+	_flash_time = 0.0
+	_flash.visible = false
+	_light_time = 0.0
+	_light.visible = false
+	if _explosions != null:
+		_explosions.clear()
+	for beam: GaussBeam in _beams:
+		beam.visible = false
+		beam.age = beam.life
+
+
+# ------------------------------------------------------------------ blasts
+
+var _explosions: ExplosionFx
+
+
+## A blast's fireball, smoke, dust ring and scorch (ExplosionFx).
+func explosion(at: Vector3, normal: Vector3, radius: float, airburst: bool) -> void:
+	if not enabled:
+		return
+	explosion_fx().spawn(at, normal, radius, airburst)
+
+
+func explosion_fx() -> ExplosionFx:
+	if _explosions == null:
+		_explosions = ExplosionFx.new()
+		_explosions.name = "Explosions"
+		add_child(_explosions)
+	return _explosions
 
 
 # ------------------------------------------------------------------ muzzle
@@ -213,7 +287,7 @@ func live_shells() -> int:
 
 func _physics_process(delta: float) -> void:
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
-	var g: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+	var g: float = _gravity
 	for s: Shell in _shells:
 		if not s.node.visible:
 			continue
@@ -387,6 +461,8 @@ func bullet_hole(target: Node3D, point: Vector3, normal: Vector3, s: SurfaceMate
 		_static_next = (_static_next + 1) % MAX_STATIC_HOLES
 		_static_mm.set_instance_transform(i, xform)
 		_static_mm.set_instance_color(i, s.decal_color)
+		if i + 1 > _static_mm.visible_instance_count:
+			_static_mm.visible_instance_count = i + 1
 		_static_pos[i] = point
 		return
 	var q: MeshInstance3D = _holes[_hole_next]
@@ -463,6 +539,8 @@ func debris(at: Vector3, push: Vector3, color: Color, size: float, count: int, s
 		body.freeze = false
 		body.sleeping = false
 		body.visible = true
+		body.collision_layer = Ballistics.LAYER_DEBRIS
+		body.collision_mask = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS | Ballistics.LAYER_DEBRIS
 		body.process_mode = Node.PROCESS_MODE_INHERIT
 		body.set_meta(&"surface", surface)
 		_debris_age[body] = 0.0
@@ -595,6 +673,7 @@ func _particle_material(kind: StringName) -> StandardMaterial3D:
 	var m: StandardMaterial3D = StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	m.billboard_keep_scale = true
 	m.vertex_color_use_as_albedo = true
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_texture = _soft_dot()
@@ -619,6 +698,7 @@ func _build_holes() -> void:
 	_static_mm.use_colors = true
 	_static_mm.mesh = _hole_mesh
 	_static_mm.instance_count = MAX_STATIC_HOLES
+	_static_mm.visible_instance_count = 0
 	_static_pos.resize(MAX_STATIC_HOLES)
 	for i: int in MAX_STATIC_HOLES:
 		_static_mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
@@ -628,6 +708,7 @@ func _build_holes() -> void:
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.top_level = true
 	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
 	m.albedo_texture = _hole_tex
 	m.vertex_color_use_as_albedo = true
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -650,6 +731,7 @@ func _hole_material(color: Color) -> StandardMaterial3D:
 	if _hole_mats.has(color):
 		return _hole_mats[color]
 	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
 	m.albedo_texture = _hole_tex
 	m.albedo_color = color
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -775,6 +857,7 @@ func _hull_material(color: Color) -> StandardMaterial3D:
 	if _hull_mats.has(color):
 		return _hull_mats[color]
 	var m: StandardMaterial3D = StandardMaterial3D.new()
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
 	m.albedo_color = color
 	m.roughness = 0.5
 	_hull_mats[color] = m
@@ -789,6 +872,7 @@ func _build_shells() -> void:
 	mesh.radial_segments = 8
 	mesh.rings = 1
 	var brass: StandardMaterial3D = StandardMaterial3D.new()
+	brass.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
 	brass.albedo_color = Color(0.85, 0.66, 0.33)
 	brass.metallic = 1.0
 	brass.roughness = 0.32
@@ -840,6 +924,7 @@ func _new_debris() -> RigidBody3D:
 	var mesh: MeshInstance3D = MeshInstance3D.new()
 	mesh.mesh = BoxMesh.new()
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
 	mat.roughness = 0.9
 	mesh.material_override = mat
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

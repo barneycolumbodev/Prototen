@@ -75,8 +75,10 @@ class Writer:
         return len(self.accessors) - 1
 
 
-def split(path, cell=12.0, out_path=None):
+def split(path, cell=12.0, out_path=None, cells=None):
+    """cells: optional {kind: cell size} overriding `cell` per mesh kind."""
     out_path = out_path or path
+    cells = cells or {}
     g = json.load(open(path))
     bin_path = os.path.join(os.path.dirname(path), g["buffers"][0]["uri"])
     buf = open(bin_path, "rb").read()
@@ -88,6 +90,7 @@ def split(path, cell=12.0, out_path=None):
         if "mesh" not in node:
             continue
         kind = node["name"].rsplit("_", 1)[1]  # main / glow / glass
+        csz = cells.get(kind, cell)
         prim = g["meshes"][node["mesh"]]["primitives"][0]
         attrs = {k: read_accessor(g, buf, v) for k, v in prim["attributes"].items()}
         for an, (_arr, acc) in attrs.items():
@@ -97,9 +100,9 @@ def split(path, cell=12.0, out_path=None):
         p = attrs["POSITION"][0][tri]  # (T, 3, 3), glTF y-up
         cen = p.mean(1)
         ext = p.max(1) - p.min(1)
-        wide = np.maximum(ext[:, 0], ext[:, 2]) > cell
-        cx = np.floor(cen[:, 0] / cell).astype(np.int64)
-        cz = np.floor(cen[:, 2] / cell).astype(np.int64)
+        wide = np.maximum(ext[:, 0], ext[:, 2]) > csz
+        cx = np.floor(cen[:, 0] / csz).astype(np.int64)
+        cz = np.floor(cen[:, 2] / csz).astype(np.int64)
         keys = np.where(wide, WIDE, cx * 1000 + cz)
         for key in np.unique(keys):
             sel = tri[keys == key]

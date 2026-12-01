@@ -7,7 +7,14 @@ extends Node
 ##   --stage=<0..1>   freeze part-way through the deploy
 ##   --act=<name>     after deploying, do the part's thing: lash (whip),
 ##                    grab / throw (mesh arm), fly / boom (drone), arc,
-##                    ram
+##                    ram, deadeye / mark / volley / impact (setae: fibres
+##                    grown; four marks placed; needles in flight; the
+##                    first cavity), catch / full / release (catcher: rounds
+##                    streaming into the field; the field nearly full; just
+##                    after letting go, the rounds on their way back),
+##                    out / feed / flayed / home (hive: the swarm on its way;
+##                    halfway through stripping him; just after he drops;
+##                    the swarm docking and the health coming back)
 ##   --hold=<frames>  frames to let run after the act before freezing (default 6)
 ##   --paint=channel:rrggbb,...  suit colours (BodyColors channels)
 ##   --cam=x,y,z,tx,ty,tz  shoot from a camera at x,y,z looking at tx,ty,tz
@@ -30,6 +37,13 @@ var _phase: int = 0
 var _frames: int = 0
 var _a: Enemy
 var _b: Enemy
+var _c: Enemy
+var _d: Enemy
+var _marked: bool = false
+const SETAE_ACTS: Array[String] = ["deadeye", "mark", "volley", "impact"]
+const CATCH_ACTS: Array[String] = ["catch", "full", "release"]
+const HIVE_ACTS: Array[String] = ["out", "feed", "flayed", "home"]
+var _shots: int = 0
 var _cam: Camera3D
 
 
@@ -71,6 +85,18 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
+	if not act in SETAE_ACTS:
+		_step()
+
+
+## The setae's acts run per drawn frame: physics frames barely tick in their
+## slowed time. Their --hold is milliseconds of the part's real time after the release.
+func _process(_delta: float) -> void:
+	if act in SETAE_ACTS:
+		_step()
+
+
+func _step() -> void:
 	var p: Player = room.player
 	_frames += 1
 	match _phase:
@@ -88,6 +114,9 @@ func _physics_process(_delta: float) -> void:
 			_b = room.shooting_range.targets[2]
 			_place_targets()
 			p.augments.select(part.slot)
+			var lc: LorentzCatcher = part as LorentzCatcher
+			if lc:
+				lc.script_hold(true)
 			p.augments.use_selected()
 			_phase = 1
 			_frames = 0
@@ -125,10 +154,39 @@ func _place_targets() -> void:
 		"ram":
 			_a.global_position = Vector3(0.5, 0.0, 1.5)
 			_b.global_position = Vector3(0.9, 0.0, -1.0)
+		"deadeye", "mark", "volley", "impact":
+			_a.global_position = Vector3(-1.4, 0.0, -2.5)
+			_b.global_position = Vector3(1.3, 0.0, -4.5)
+			_c = room.shooting_range.targets[1]
+			_d = room.shooting_range.targets[3]
+			if _c and _d:
+				_c.global_position = Vector3(3.2, 0.0, -1.5)
+				_d.global_position = Vector3(-0.2, 0.0, -7.5)
+				_c.face(0.0)
+				_d.face(0.0)
+		"out", "feed", "flayed", "home":
+			_a.global_position = Vector3(-0.6, 0.0, -1.5)
+			_b.global_position = Vector3(2.4, 0.0, -3.5)
+			room.player.health = room.player.max_health() * 0.3
+		"catch", "full", "release":
+			_a.global_position = Vector3(-2.6, 0.0, -5.0)
+			_b.global_position = Vector3(1.0, 0.0, -11.0)
+			_c = room.shooting_range.targets[1]
+			if _c:
+				_c.global_position = Vector3(2.4, 0.0, -6.5)
+				_c.face(0.0)
 		_:
 			return
 	_a.face(0.0)
 	_b.face(0.0)
+	if act in CATCH_ACTS:
+		# The gunmen turn to the operative; the crosshair is on the man down range.
+		for e: Enemy in [_a, _c]:
+			if e:
+				var d: Vector3 = room.player.global_position - e.global_position
+				e.face(atan2(-d.x, -d.z))
+		GunplayDemo.aim_at(room.player, _b.body.chest_position() + Vector3(-1.2, 0.0, 0.0))
+		return
 	GunplayDemo.aim_at(room.player, _a.body.chest_position())
 
 
@@ -180,11 +238,85 @@ func _acted() -> bool:
 		"ram":
 			if (part as RamThrusters).struck == 0 and _frames < 40:
 				return false
+		"catch", "full", "release":
+			var lc: LorentzCatcher = part as LorentzCatcher
+			if lc.mode == LorentzCatcher.Mode.CATCHING:
+				_shoot_at_player()
+				var want: int = 14 if act == "catch" else 34
+				if lc.held.size() < want:
+					_frames = 0
+					return false
+				if act == "release":
+					GunplayDemo.aim_at(room.player, _b.body.chest_position())
+					lc.script_hold(false)
+					_frames = 0
+					return false
+				return true
+			return lc.mode == LorentzCatcher.Mode.RELEASING
+		"out", "feed", "flayed", "home":
+			var hv: HarvesterHive = part as HarvesterHive
+			match act:
+				"out":
+					return hv.phase == HarvesterHive.Phase.OUT and hv.swarm_t >= hv._t_out * 0.55
+				"feed":
+					return hv.phase == HarvesterHive.Phase.FEEDING and hv.flay_now >= 0.55
+				"flayed":
+					return hv.phase == HarvesterHive.Phase.RETURN
+				"home":
+					return hv.healed > 0.0
+		"deadeye", "mark", "volley", "impact":
+			var st: Setae = part as Setae
+			if st.throws == 0 and st.hairs_grown() < st.needles.size() + 40:
+				_frames = 0
+				return false
+			if act == "deadeye":
+				return true
+			if not _marked:
+				_marked = true
+				st.script_mark(_a, &"head")
+				st.script_mark(_b, &"chest")
+				if _c and _d:
+					st.script_mark(_c, &"chest")
+					st.script_mark(_d, &"head")
+				_frames = 0
+				return false
+			if act == "mark":
+				return true
+			if st.throws == 0:
+				if _frames > 8:
+					st.script_throw()
+				return false
+			if act == "impact" and st.cavities == 0:
+				return false
+			_frames = hold
+			return st.released_for * 1000.0 >= hold
 	return true
+
+
+## The two gunmen fire at the operative's eye, one round each every other frame, with tracers.
+func _shoot_at_player() -> void:
+	_shots += 1
+	if _shots % 2 != 0:
+		return
+	var eye: Vector3 = room.player.camera().global_position
+	for e: Enemy in [_a, _c]:
+		if e == null or not e.alive:
+			continue
+		var from: Vector3 = e.body.chest_position() + Vector3(0.0, 0.25, 0.0) + (eye - e.global_position).normalized() * 0.6
+		var at: Vector3 = eye + Vector3(randf_range(-0.3, 0.3), randf_range(-0.5, 0.15), 0.0)
+		Ballistics.fire(e.config.weapon, from, (at - from).normalized(), e, from)
 
 
 func _freeze() -> void:
 	_phase = 9
+	var hv: HarvesterHive = part as HarvesterHive
+	if hv:
+		print("capture: hive phase %d swarm_t %.2f flay %.2f healed %.1f health %.0f / %.0f" % [hv.phase, hv.swarm_t, hv.flay_now, hv.healed,
+			room.player.health, room.player.max_health()])
+	var st: Setae = part as Setae
+	if st:
+		print("capture: setae mode %d state %d throw_t %.2f deadeye %.2f needles %d cavities %d time %.3f" % [st.mode, st.state,
+			st._throw_t, st.deadeye, st.needles.size(), st.cavities, Engine.time_scale])
 	if _cam:
 		_cam.make_current()
 	get_tree().paused = true

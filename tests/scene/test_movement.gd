@@ -45,20 +45,22 @@ func test_b_while_sprinting_slides_faster_and_lower() -> void:
 
 
 func test_a_tap_of_b_slides_the_whole_way() -> void:
-	# Owner, 2026-11-07: a longer slide. No holding B: a tap runs it out.
+	# Owner, 2026-11-07: no holding B, a tap runs it out. 2026-11-14: but
+	# shorter (about 7 m), a move for cover and shots, not for skating.
 	await _sprint()
 	var start: Vector3 = player.global_position
 	Input.action_press(&"slide")
 	await wait_physics_frames(2)
 	Input.action_release(&"slide")
-	await wait_physics_frames(60)
-	assert_true(player.is_sliding(), "still sliding a second after letting go")
+	await wait_physics_frames(20)
+	assert_true(player.is_sliding(), "still sliding after letting go")
 	var t: int = 0
 	while player.is_sliding() and t < 300:
 		await wait_physics_frames(1)
 		t += 1
 	var dist: float = Vector2(player.global_position.x - start.x, player.global_position.z - start.z).length()
-	assert_gt(dist, 14.0, "a long slide (%.1f m)" % dist)
+	assert_between(dist, 5.0, 10.0, "a short slide (%.1f m)" % dist)
+	assert_lt(t, 60, "over in under a second and a bit")
 
 
 func test_b_again_ends_the_slide() -> void:
@@ -72,7 +74,8 @@ func test_b_again_ends_the_slide() -> void:
 	assert_false(player.is_sliding(), "a second tap stands you up")
 
 
-func test_sliding_into_an_enemy_shoves_him() -> void:
+func test_sliding_into_an_enemy_launches_him() -> void:
+	# Owner, 2026-11-14 (after Dishonored): no damage, he goes up in the air.
 	var e: Enemy = room.shooting_range.targets[0]
 	await _sprint()
 	var fwd: Vector3 = -player.global_basis.z
@@ -87,13 +90,23 @@ func test_sliding_into_an_enemy_shoves_him() -> void:
 	Input.action_press(&"slide")
 	await wait_physics_frames(2)
 	Input.action_release(&"slide")
-	await wait_physics_frames(30)
-	assert_eq(hits.size(), 1, "one shove per slide")
+	var peak: float = 0.0
+	var was_launched: bool = false
+	for i: int in 60:
+		await wait_physics_frames(1)
+		peak = maxf(peak, e.global_position.y - before.y)
+		was_launched = was_launched or e.launched
+	assert_eq(hits.size(), 1, "one hit per slide")
+	assert_true(was_launched, "launched")
+	assert_gt(peak, 0.9, "up in the air (%.2f m)" % peak)
 	var moved: Vector3 = e.global_position - before
 	moved.y = 0.0
-	assert_gt(moved.dot(fwd), 0.6, "knocked back along the slide (%.2f m)" % moved.dot(fwd))
-	assert_lt(e.health, hp, "it hurts")
-	assert_true(e.alive, "but a shove alone doesn't kill")
+	assert_gt(moved.dot(fwd), 0.6, "and along the slide (%.2f m)" % moved.dot(fwd))
+	assert_eq(e.health, hp, "no damage")
+	assert_true(e.alive)
+	await wait_physics_frames(90)
+	assert_false(e.launched, "back on his feet")
+	assert_lt(e.global_position.y - before.y, 0.1, "on the ground")
 
 
 func test_jumping_out_of_a_slide_keeps_the_speed() -> void:
@@ -288,3 +301,27 @@ class FrameProbe:
 			body_steps.append(Vector2(b.x - _last_body.x, b.z - _last_body.z).length() / dt)
 		_last_cam = c
 		_last_body = b
+
+
+func test_walking_takes_steps_and_the_head_rides_them() -> void:
+	# 2026-11-17 (owner: "it just feels like a camera gliding"): the stride
+	# is on the real player in the real room, the head moves with it.
+	Input.action_press(&"move_forward", 0.8)  # below auto-sprint
+	await wait_physics_frames(20)
+	var phase0: float = player.gait.phase
+	var x0: Vector3 = player.global_position
+	var lo: float = INF
+	var hi: float = -INF
+	for i: int in 60:
+		await get_tree().process_frame
+		var y: float = player.camera().global_position.y - player.global_position.y
+		lo = minf(lo, y)
+		hi = maxf(hi, y)
+	Input.action_release(&"move_forward")
+	var walked: float = Vector2(player.global_position.x - x0.x, player.global_position.z - x0.z).length()
+	var steps: float = player.gait.phase - phase0
+	var expected: float = walked / player.gait.stride(_speed() if _speed() > 1.0 else player.movement.walk_speed * 0.8)
+	gut.p("walked %.2f m, %.2f steps, head range %.1f mm" % [walked, steps, (hi - lo) * 1000.0])
+	assert_gt(steps, 1.0, "steps were taken")
+	assert_almost_eq(steps, expected, expected * 0.35 + 0.3, "about one step per stride of ground")
+	assert_gt(hi - lo, player.movement.bob_height * 0.5, "the head rides the stride")

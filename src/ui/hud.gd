@@ -7,7 +7,12 @@ extends CanvasLayer
 ## railguns, the weapon wheel (hold Y), controller prompt, benchmark status.
 ## Reticles are seaglass, crimson while the line of sight is on an enemy
 ## (ReticleStyle); the shotgun's is a circle the size of the pattern, a dot
-## with slugs.
+## with slugs. A gun with a laser (the MP5) hides the hip reticle while the
+## dot is on a surface: the dot is the reticle. Guns whose rounds follow the
+## gun (`aim_follows_gun`) draw the reticle where the aim line points.
+## Grenade launchers (the M32A1): a ring at the hip plus a diamond where the
+## round would land and how far; aimed, the fire control's readout beside the
+## sight (range, AIRBURST +1.5 m / IMPACT / SAFE inside the arming distance).
 
 var bench: FrameBench
 ## Set by the level.
@@ -28,6 +33,8 @@ var _blink: float = 0.0
 var _reticle: Reticle
 var _wheel: WeaponWheelView
 var _gauge: RailGauge
+var _last_gauge_vp: Vector2 = Vector2(-1.0, -1.0)
+var _last_shell_text: String = ""
 
 
 ## Railgun gauge: capacitor charge (cyan, full = bright) and rail heat
@@ -37,12 +44,31 @@ class RailGauge:
 	var charge: float = 1.0
 	var heat: float = 0.0
 	var venting: bool = false
+	## The SL-9's charge instead: orange, the second bar is the field's strain past full.
+	var plasma: bool = false
 	var _t: float = 0.0
 	const W: float = 150.0
 
+	var _d_charge: float = -1.0
+	var _d_heat: float = -1.0
+	var _d_venting: bool = false
+	var _d_plasma: bool = false
+	var _d_size: Vector2 = Vector2(-1.0, -1.0)
+
 	func _process(delta: float) -> void:
+		if not visible:
+			return
 		_t += delta
-		queue_redraw()
+		# Redrawn only when something it shows changed (optimization overhaul U-07).
+		if venting or (plasma and heat > 0.0) or absf(charge - _d_charge) > 0.001 \
+				or absf(heat - _d_heat) > 0.001 or venting != _d_venting \
+				or plasma != _d_plasma or size != _d_size:
+			_d_charge = charge
+			_d_heat = heat
+			_d_venting = venting
+			_d_plasma = plasma
+			_d_size = size
+			queue_redraw()
 
 	func _draw() -> void:
 		var x0: float = size.x - W
@@ -58,6 +84,11 @@ class RailGauge:
 		var font: Font = get_theme_default_font()
 		var label: String = "VENTING" if venting else ("CHARGED" if full else "CHARGING")
 		var col: Color = Color(1.0, 0.5, 0.2, hot.a) if venting else c
+		if plasma:
+			c = Color(1.0, 0.55, 0.15, 1.0 if full else 0.8).lerp(Color(1, 0.95, 0.8), 0.5 if full else 0.0)
+			draw_rect(Rect2(x0, 0, W * charge, 5), c)
+			label = "RECOVERING" if venting else ("FIELD FAILING" if heat > 0.5 else ("FULL" if full else "PLASMA %d%%" % roundi(charge * 100.0)))
+			col = Color(1.0, 0.3, 0.1, 0.55 + 0.45 * sin(_t * 18.0)) if heat > 0.5 or venting else c
 		draw_string(font, Vector2(x0, -4), label, HORIZONTAL_ALIGNMENT_LEFT, W, 12, col)
 
 
@@ -76,13 +107,41 @@ class ScopeView:
 	var ammo: AmmoData
 	## Illuminated reticle colour (seaglass, crimson over an enemy; set by the HUD).
 	var lit_color: Color = ReticleStyle.SEAGLASS
+	## &"chevron" (the Saiga slug optic) or &"ring" (the AUG's 1.5x: a circle
+	## `ring_deg` across with the aim point in its centre); how much of the
+	## screen height the eyepiece fills (`eyepiece` x 2).
+	var style: StringName = &"chevron"
+	var ring_deg: float = 1.6
+	var eyepiece: float = 0.44
 	const MARKS: Array[float] = [100.0, 200.0, 300.0]
 	var _drops: Dictionary[float, float] = {}
 	var _drops_for: AmmoData
+	var _d_amount: float = -1.0
+	var _d_fov: float = -1.0
+	var _d_ammo: AmmoData
+	var _d_lit: Color = Color(-1, -1, -1, -1)
+	var _d_style: StringName = &""
+	var _d_ring: float = -1.0
+	var _d_eye: float = -1.0
+	var _d_size: Vector2 = Vector2(-1.0, -1.0)
 
 	func _process(_delta: float) -> void:
-		visible = amount > 0.001
-		if visible:
+		var show: bool = amount > 0.001
+		if visible != show:
+			visible = show
+		if not show:
+			return
+		if absf(amount - _d_amount) > 0.001 or absf(fov_deg - _d_fov) > 0.01 \
+				or ammo != _d_ammo or lit_color != _d_lit or style != _d_style \
+				or ring_deg != _d_ring or eyepiece != _d_eye or size != _d_size:
+			_d_amount = amount
+			_d_fov = fov_deg
+			_d_ammo = ammo
+			_d_lit = lit_color
+			_d_style = style
+			_d_ring = ring_deg
+			_d_eye = eyepiece
+			_d_size = size
 			queue_redraw()
 
 	## Pixels below the centre for an angle `rad` below the line of sight.
@@ -103,7 +162,7 @@ class ScopeView:
 	func _draw() -> void:
 		var c: Vector2 = size * 0.5
 		var a: float = amount
-		var r: float = minf(size.x, size.y) * 0.44
+		var r: float = minf(size.x, size.y) * eyepiece
 		# Outside the eyepiece: dimmed, not black (1x, both eyes open). Inside: a faint lens tint.
 		var far: float = c.length() + 4.0
 		draw_arc(c, (r + far) * 0.5, 0.0, TAU, 96, Color(0.0, 0.0, 0.0, 0.62 * a), far - r, true)
@@ -115,6 +174,9 @@ class ScopeView:
 		lit.a = a
 		var glow: Color = lit_color
 		glow.a = 0.22 * a
+		if style == &"ring":
+			_ring(c, r, lit, glow, a)
+			return
 		# Main chevron: the tip is the aim point.
 		_chevron(c, 9.0, 10.0, lit, glow, 2.0)
 		# Holdover marks at their true drop (small at 1x), numbered in hundreds
@@ -162,6 +224,22 @@ class ScopeView:
 			draw_line(Vector2(x, base_y), Vector2(x, base_y + 4.0), lit, 1.2, true)
 			draw_string(font, Vector2(x - 3.0, base_y + 16.0), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, lit)
 
+	## The AUG's circle reticle: a thin ring (dark edged, so it reads on a
+	## bright sky too) round the aim point, a pin-point in the centre, faint
+	## crosshair stubs at the edge of the field for a quick level.
+	func _ring(c: Vector2, field: float, lit: Color, glow: Color, a: float) -> void:
+		var rr: float = maxf(px(deg_to_rad(ring_deg) * 0.5), 9.0)
+		var dark: Color = Color(0.0, 0.0, 0.0, 0.55 * a)
+		draw_arc(c, rr, 0.0, TAU, 64, dark, 4.2, true)
+		draw_arc(c, rr, 0.0, TAU, 64, glow, 5.0, true)
+		draw_arc(c, rr, 0.0, TAU, 64, lit, 1.6, true)
+		draw_circle(c, 2.6, dark, true, -1.0, true)
+		draw_circle(c, 1.4, lit, true, -1.0, true)
+		var stub: Color = lit
+		stub.a = 0.45 * a
+		for d: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+			draw_line(c + d * field * 0.86, c + d * field * 0.98, stub, 1.4, true)
+
 	func _chevron(tip: Vector2, w: float, h: float, lit: Color, glow: Color, width: float) -> void:
 		var pts: PackedVector2Array = PackedVector2Array([tip + Vector2(-w, h), tip, tip + Vector2(w, h)])
 		draw_polyline(pts, glow, width + 3.0, true)
@@ -170,7 +248,7 @@ class ScopeView:
 
 class Reticle:
 	extends Control
-	enum Shape { CROSS, CIRCLE, DOT }
+	enum Shape { CROSS, CIRCLE, DOT, LAUNCHER }
 	var shape: Shape = Shape.CROSS
 	var color: Color = ReticleStyle.SEAGLASS
 	var gap_px: float = 6.0
@@ -179,14 +257,68 @@ class Reticle:
 	var marker_color: Color = Color.WHITE
 	var marker_scale: float = 1.0
 	var reload: float = 0.0
+	## Aim point relative to the screen centre, pixels (guns whose rounds follow the gun).
+	var aim_offset: Vector2 = Vector2.ZERO
+	## Launchers: where the round would land (screen pixels; INF = none), its
+	## distance text, and whether it'd still be unarmed when it got there.
+	var impact_px: Vector2 = Vector2.INF
+	var impact_text: String = ""
+	var impact_safe: bool = false
+	## Launchers, aimed: the fire control's readout and how visible it is.
+	var fcs_text: String = ""
+	var fcs_sub: String = ""
+	var fcs_color: Color = Color.WHITE
+	var fcs_alpha: float = 0.0
 	const MARKER_SEC: float = 0.28
 
+	var _d_shape: int = -1
+	var _d_color: Color = Color(-1, -1, -1, -1)
+	var _d_gap: float = -1.0
+	var _d_alpha: float = -1.0
+	var _d_mtime: float = -1.0
+	var _d_mcolor: Color = Color(-1, -1, -1, -1)
+	var _d_mscale: float = -1.0
+	var _d_reload: float = -1.0
+	var _d_offset: Vector2 = Vector2.INF
+	var _d_size: Vector2 = Vector2(-1.0, -1.0)
+	var _d_impact: Vector2 = Vector2.ZERO
+	var _d_itext: String = ""
+	var _d_isafe: bool = false
+	var _d_ftext: String = ""
+	var _d_fsub: String = ""
+	var _d_falpha: float = -1.0
+
 	func _process(delta: float) -> void:
-		marker_time = maxf(0.0, marker_time - delta)
-		queue_redraw()
+		if marker_time > 0.0:
+			marker_time = maxf(0.0, marker_time - delta)
+		# Redrawn only when something it shows changed (optimization overhaul U-07).
+		if int(shape) != _d_shape or color != _d_color or absf(gap_px - _d_gap) > 0.05 \
+				or absf(alpha - _d_alpha) > 0.002 or marker_time != _d_mtime \
+				or marker_color != _d_mcolor or marker_scale != _d_mscale \
+				or absf(reload - _d_reload) > 0.002 or aim_offset != _d_offset \
+				or size != _d_size or impact_px != _d_impact or impact_text != _d_itext \
+				or impact_safe != _d_isafe or fcs_text != _d_ftext or fcs_sub != _d_fsub \
+				or absf(fcs_alpha - _d_falpha) > 0.002:
+			_d_shape = int(shape)
+			_d_color = color
+			_d_gap = gap_px
+			_d_alpha = alpha
+			_d_mtime = marker_time
+			_d_mcolor = marker_color
+			_d_mscale = marker_scale
+			_d_reload = reload
+			_d_offset = aim_offset
+			_d_size = size
+			_d_impact = impact_px
+			_d_itext = impact_text
+			_d_isafe = impact_safe
+			_d_ftext = fcs_text
+			_d_fsub = fcs_sub
+			_d_falpha = fcs_alpha
+			queue_redraw()
 
 	func _draw() -> void:
-		var c: Vector2 = size * 0.5
+		var c: Vector2 = size * 0.5 + aim_offset
 		var col: Color = Color(color.r, color.g, color.b, 0.92 * alpha)
 		var shadow: Color = Color(0, 0, 0, 0.5 * alpha)
 		if alpha > 0.01:
@@ -202,6 +334,29 @@ class Reticle:
 					# Slugs: a single dot.
 					draw_circle(c, 3.6, shadow, true, -1.0, true)
 					draw_circle(c, 2.6, col, true, -1.0, true)
+				Shape.LAUNCHER:
+					# A broken ring the size of the spread, a centre dot, and the
+					# landing diamond: where it comes down, how far.
+					for k: int in 4:
+						var a0: float = PI * 0.5 * k + 0.32
+						draw_arc(c, g + 4.0, a0, a0 + PI * 0.5 - 0.64, 12, shadow, 3.4, true)
+						draw_arc(c, g + 4.0, a0, a0 + PI * 0.5 - 0.64, 12, col, 1.5, true)
+					draw_circle(c, 2.0, shadow, true, -1.0, true)
+					draw_circle(c, 1.2, col, true, -1.0, true)
+					if impact_px.is_finite():
+						var d: Vector2 = size * 0.5 + impact_px
+						var mc: Color = Color(0.7, 0.72, 0.74, 0.8 * alpha) if impact_safe else col
+						var pts: PackedVector2Array = PackedVector2Array([d + Vector2(0, -6), d + Vector2(6, 0), d + Vector2(0, 6),
+								d + Vector2(-6, 0), d + Vector2(0, -6)])
+						draw_polyline(pts, shadow, 3.4, true)
+						draw_polyline(pts, mc, 1.6, true)
+						if (d - c).length() > 14.0:
+							draw_dashed_line(c + (d - c).normalized() * (g + 6.0), d - (d - c).normalized() * 8.0,
+									Color(mc.r, mc.g, mc.b, mc.a * 0.45), 1.0, 4.0)
+						var font: Font = ThemeDB.fallback_font
+						draw_string_outline(font, d + Vector2(10, 5), impact_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 3,
+								Color(0, 0, 0, 0.6 * alpha))
+						draw_string(font, d + Vector2(10, 5), impact_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, mc)
 				_:
 					# Four thin ticks whose gap shows the real spread cone, plus a small centre dot.
 					var l: float = 6.0
@@ -210,6 +365,17 @@ class Reticle:
 						draw_line(c + d * g, c + d * (g + l), col, 1.6, true)
 					draw_circle(c, 2.0, shadow, true, -1.0, true)
 					draw_circle(c, 1.2, col, true, -1.0, true)
+		if fcs_alpha > 0.01 and not fcs_text.is_empty():
+			var font: Font = ThemeDB.fallback_font
+			var at: Vector2 = size * 0.5 + Vector2(46, -4)
+			var fc: Color = Color(fcs_color.r, fcs_color.g, fcs_color.b, 0.95 * fcs_alpha)
+			for row: Array in [[fcs_text, 0.0, 15], [fcs_sub, 17.0, 12]]:
+				var txt: String = row[0]
+				var dy: float = row[1]
+				var px: int = row[2]
+				draw_string_outline(font, at + Vector2(0, dy), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 3, Color(0, 0, 0, 0.6 * fcs_alpha))
+				draw_string(font, at + Vector2(0, dy), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, px, fc)
+			draw_line(at + Vector2(-8, -12), at + Vector2(-8, 20), Color(fc.r, fc.g, fc.b, fc.a * 0.6), 1.2)
 		if marker_time > 0.0:
 			var k: float = marker_time / MARKER_SEC
 			var m: Color = marker_color
@@ -221,6 +387,7 @@ class Reticle:
 				draw_line(c + n * r0, c + n * r1, Color(0, 0, 0, m.a * 0.6), 4.0)
 				draw_line(c + n * r0, c + n * r1, m, 2.5)
 		if reload > 0.0:
+			c = size * 0.5
 			var w: float = 70.0
 			var y: float = c.y + 34.0
 			draw_rect(Rect2(c.x - w * 0.5, y, w, 4), Color(0, 0, 0, 0.5))
@@ -281,12 +448,15 @@ func _ready() -> void:
 	add_child(_gauge)
 	Input.joy_connection_changed.connect(func(_device: int, _connected: bool) -> void: _update_pad_notice())
 	EventBus.target_hit.connect(_on_target_hit)
+	EventBus.clinch_kill.connect(func(_n: Node, _move: StringName) -> void: _reticle.show_marker(&"kill"))
+	EventBus.dropkick_impact.connect(_on_dropkick_impact)
 	_update_pad_notice()
 
 
 func _process(delta: float) -> void:
-	_name_time = maxf(0.0, _name_time - delta)
-	_weapon_name.modulate.a = clampf(_name_time, 0.0, 1.0)
+	if _name_time > 0.0:
+		_name_time = maxf(0.0, _name_time - delta)
+		_weapon_name.modulate.a = clampf(_name_time, 0.0, 1.0)
 	if bench and bench.is_running():
 		_status.text = "BENCHMARK %d%%  (don't touch the controller)" % roundi(bench.progress() * 100.0)
 	elif not _status.text.is_empty() and not _status.text.begins_with("Benchmark done"):
@@ -296,21 +466,37 @@ func _process(delta: float) -> void:
 		if cam:
 			_reticle.gap_px = spread_to_pixels(weapon.reticle_spread, cam.fov, _reticle.size.y) + 3.0
 			_scope.fov_deg = cam.fov
-		_reticle.alpha = clampf(1.0 - weapon.ads_visual() * 2.0, 0.0, 1.0)
+		_reticle.alpha = 0.0 if weapon.laser_on() else (1.0 if weapon.data.reticle_when_aimed
+				else clampf(1.0 - weapon.ads_visual() * 2.0, 0.0, 1.0))
+		_reticle.aim_offset = aim_offset_px(weapon, cam, _reticle.size)
 		_reticle.reload = weapon.mechanism.reload_progress()
 		_reticle.shape = reticle_shape(weapon)
 		_reticle.color = ReticleStyle.color(weapon.enemy_amount)
+		_update_launcher(cam)
 		_scope.lit_color = _reticle.color
 		_wheel.weapon = weapon
-		_gauge.visible = weapon.data.is_rail()
-		if _gauge.visible:
-			var vp: Vector2 = get_viewport().get_visible_rect().size
-			_gauge.position = Vector2(vp.x - RailGauge.W - 26.0, vp.y - 118.0)
-			_gauge.charge = weapon.mechanism.charge()
-			_gauge.heat = weapon.mechanism.heat
-			_gauge.venting = weapon.mechanism.venting
+		var show_gauge: bool = weapon.data.is_rail() or (weapon.data.plasma != null and (weapon.plasma_charging or weapon.plasma_locked()))
+		if _gauge.visible != show_gauge:
+			_gauge.visible = show_gauge
+		_gauge.plasma = weapon.data.plasma != null
+		if show_gauge:
+			var vp_g: Vector2 = get_viewport().get_visible_rect().size
+			if vp_g != _last_gauge_vp:
+				_last_gauge_vp = vp_g
+				_gauge.position = Vector2(vp_g.x - RailGauge.W - 26.0, vp_g.y - 118.0)
+			if _gauge.plasma:
+				_gauge.charge = weapon.plasma_charge()
+				_gauge.heat = weapon.plasma_strain()
+				_gauge.venting = weapon.plasma_locked()
+			else:
+				_gauge.charge = weapon.mechanism.charge()
+				_gauge.heat = weapon.mechanism.heat
+				_gauge.venting = weapon.mechanism.venting
 		_scope.amount = weapon.scope_amount()
 		_scope.ammo = weapon.magazine_ammo()
+		_scope.style = weapon.data.scope_reticle
+		_scope.ring_deg = weapon.data.scope_ring_deg
+		_scope.eyepiece = weapon.data.scope_eyepiece
 		_update_shell(delta)
 		_update_stowed()
 
@@ -325,8 +511,10 @@ func _update_stowed() -> void:
 	if arm:
 		_showing_part = true
 		var n: int = arm.rounds()
-		_ammo.text = "GX-4  %d" % n
-		_ammo.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35) if n <= 2 else Color(0.6, 0.82, 1.0))
+		var txt: String = "GX-4  %d" % n
+		if _ammo.text != txt:
+			_ammo.text = txt
+			_ammo.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35) if n <= 2 else Color(0.6, 0.82, 1.0))
 		_reticle.shape = Reticle.Shape.CROSS
 		_reticle.gap_px = 6.0
 	elif _showing_part:
@@ -337,18 +525,67 @@ func _update_stowed() -> void:
 ## Loaded shell type; while a swap is pending, the one coming in (blinking).
 func _update_shell(delta: float) -> void:
 	var loaded: AmmoData = weapon.chamber_ammo()
-	_shell.visible = loaded != null
+	var show_shell: bool = loaded != null
+	if _shell.visible != show_shell:
+		_shell.visible = show_shell
 	if loaded == null:
 		return
 	var selected: AmmoData = weapon.selected_ammo()
 	if weapon.swap_pending() and selected != loaded:
 		_blink += delta
-		_shell.text = "%s  >  %s" % [loaded.short_name, selected.short_name]
+		var s_txt: String = "%s  >  %s" % [loaded.short_name, selected.short_name]
+		if s_txt != _last_shell_text:
+			_last_shell_text = s_txt
+			_shell.text = s_txt
 		_shell.modulate = selected.color.lerp(Color.WHITE, 0.35) if fmod(_blink, 0.5) < 0.32 else Color(1, 1, 1, 0.8)
 	else:
 		_blink = 0.0
-		_shell.text = loaded.short_name
-		_shell.modulate = loaded.color.lerp(Color.WHITE, 0.35)
+		if loaded.short_name != _last_shell_text:
+			_last_shell_text = loaded.short_name
+			_shell.text = loaded.short_name
+			_shell.modulate = loaded.color.lerp(Color.WHITE, 0.35)
+
+
+## Launchers: the landing marker at the hip, the fire control's readout aimed.
+func _update_launcher(cam: Camera3D) -> void:
+	var g: GrenadeData = weapon.data.grenade
+	if g == null or cam == null:
+		_reticle.impact_px = Vector2.INF
+		_reticle.fcs_alpha = 0.0
+		return
+	_reticle.impact_px = Vector2.INF
+	if weapon.impact_point.is_finite() and not cam.is_position_behind(weapon.impact_point):
+		var vp: Vector2 = get_viewport().get_visible_rect().size
+		var p: Vector2 = cam.unproject_position(weapon.impact_point) - vp * 0.5
+		_reticle.impact_px = p * (_reticle.size.y / maxf(vp.y, 1.0))
+		_reticle.impact_safe = weapon.impact_path < g.arming_distance
+		var dist: float = cam.global_position.distance_to(weapon.impact_point)
+		_reticle.impact_text = "SAFE" if _reticle.impact_safe else "%d m" % roundi(dist)
+	_reticle.fcs_alpha = clampf((weapon.ads_visual() - 0.6) / 0.3, 0.0, 1.0)
+	if weapon.fcs_range < 0.0:
+		_reticle.fcs_text = "RNG  ---"
+		_reticle.fcs_sub = "NO RETURN"
+		_reticle.fcs_color = Color(0.7, 0.72, 0.74)
+	else:
+		_reticle.fcs_text = "RNG  %.1f m" % weapon.fcs_range
+		if weapon.fcs_too_close:
+			_reticle.fcs_sub = "SAFE  < %d m" % roundi(g.arming_distance)
+			_reticle.fcs_color = Color(1.0, 0.62, 0.3)
+		elif not weapon.fcs_locked:
+			_reticle.fcs_sub = "LASING"
+			_reticle.fcs_color = ReticleStyle.SEAGLASS
+		elif weapon.fcs_on_body:
+			_reticle.fcs_sub = "IMPACT"
+			_reticle.fcs_color = _reticle.color
+		else:
+			_reticle.fcs_sub = "AIRBURST  +%.1f m" % g.airburst_offset
+			_reticle.fcs_color = _reticle.color
+
+
+## Launcher readout now (tests): the landing text and the fire control's lines.
+func launcher_state() -> Dictionary:
+	return {"impact": _reticle.impact_px, "impact_text": _reticle.impact_text, "fcs": _reticle.fcs_text,
+			"fcs_sub": _reticle.fcs_sub, "fcs_alpha": _reticle.fcs_alpha}
 
 
 ## Shell-type text shown (tests).
@@ -359,6 +596,8 @@ func shell_text() -> String:
 ## Hip reticle for the gun in hand: a circle for shotgun pellets, a dot for
 ## slugs (a shell-type gun firing single projectiles), ticks for the rest.
 static func reticle_shape(w: PlayerWeapon) -> Reticle.Shape:
+	if w.data.grenade:
+		return Reticle.Shape.LAUNCHER
 	var r: WeaponData = w.round_data()
 	if r.pellets > 1:
 		return Reticle.Shape.CIRCLE
@@ -367,9 +606,22 @@ static func reticle_shape(w: PlayerWeapon) -> Reticle.Shape:
 	return Reticle.Shape.CROSS
 
 
+## Where the aim line points on screen, relative to the centre (pixels in
+## `area`); zero for guns whose rounds always leave along the centre.
+static func aim_offset_px(w: PlayerWeapon, cam: Camera3D, area: Vector2) -> Vector2:
+	if cam == null or w.data.aim_follows_gun <= 0.0:
+		return Vector2.ZERO
+	var at: Vector3 = cam.global_position + w.aim_forward() * 50.0
+	if cam.is_position_behind(at):
+		return Vector2.ZERO
+	var vp: Vector2 = cam.get_viewport().get_visible_rect().size
+	var p: Vector2 = cam.unproject_position(at) - vp * 0.5
+	return p * (area.y / maxf(vp.y, 1.0))
+
+
 ## Reticle drawn now (tests).
 func reticle_state() -> Dictionary:
-	return {"shape": _reticle.shape, "color": _reticle.color}
+	return {"shape": _reticle.shape, "color": _reticle.color, "alpha": _reticle.alpha}
 
 
 ## Half the spread cone in screen pixels (vertical FOV, viewport height).
@@ -398,6 +650,17 @@ func _on_weapon_changed(data: WeaponData) -> void:
 func _on_target_hit(kind: StringName, hit: BallisticHit) -> void:
 	if hit.shooter and hit.shooter.is_in_group(&"player"):
 		_reticle.show_marker(kind)
+
+
+func _on_dropkick_impact(victim: Node, _push: float) -> void:
+	var alive_now: bool = true
+	var e: Enemy = victim as Enemy
+	var d: AttackDog = victim as AttackDog
+	if e != null:
+		alive_now = e.alive
+	elif d != null:
+		alive_now = d.alive
+	_reticle.show_marker(&"hit" if alive_now else &"kill")
 
 
 func _update_pad_notice() -> void:

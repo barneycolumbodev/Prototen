@@ -8,6 +8,10 @@ const FREEZE_AFTER: float = 2.5
 var _active: Array[Node] = []
 
 
+func _ready() -> void:
+	get_tree().scene_changed.connect(func() -> void: _active.clear())
+
+
 func started(body: Node) -> void:
 	_prune()
 	_active.erase(body)
