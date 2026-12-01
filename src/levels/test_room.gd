@@ -165,6 +165,10 @@ func _ready() -> void:
 			var gd: GoreDemo = GoreDemo.new()
 			gd.room = self
 			add_child(gd)
+		elif arg == "--demo=grenadier":
+			var gn: GrenadierDemo = GrenadierDemo.new()
+			gn.room = self
+			add_child(gn)
 		elif arg == "--demo=hatchet":
 			var hd: HatchetDemo = HatchetDemo.new()
 			hd.room = self
