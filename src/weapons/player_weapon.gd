@@ -510,8 +510,11 @@ func equip_snatched(id: StringName, p_data: WeaponData, model_paths: PackedStrin
 	if _player.colors:
 		rig_node.repaint(_player.colors)
 	var slot: Slot = Slot.new(p_data, rig_node)
-	slot.mechanism.magazine = p_data.magazine_size
-	slot.mechanism.chambered = false
+	# A full load with the round ready to fire. Snatched guns use open-bolt
+	# bookkeeping (closed_bolt = false), where the next round counts as
+	# `chambered`; leaving it unchambered with no reserve made every pull a dry click.
+	slot.mechanism.magazine = p_data.magazine_size - (0 if p_data.closed_bolt else 1)
+	slot.mechanism.chambered = true
 	slot.mechanism.reserve = 0
 	_snatched = slot
 	_snatched_id = id
