@@ -1327,9 +1327,15 @@ func _update_thrown(delta: float) -> void:
 				EventBus.slide_impact.emit(e, v.length())
 	var landed: bool = _thrown_time > 0.2 and v.length() < maxf(_thrown_speed * 0.45, 2.5)
 	if landed or _thrown_time > (3.0 if _hurl else 2.0):
+		var was_hurl: bool = _hurl
 		_thrown_speed = 0.0
 		_hurl = false
-		if alive:
+		if alive and was_hurl and landed:
+			# Hurled out of the Clinch and down at a glancing angle (slowed over
+			# more than the hard-stop window): it still breaks him on what he hit.
+			var hit_v: Vector3 = _hurl_vels[0]
+			_crunch_on(hit_v, maxf(hit_v.length(), v.length()))
+		elif alive:
 			Gore.spray(at, Vector3.UP, 1.4, 10)
 			Sfx.play_at(&"impact_flesh", at, 3.0, 0.1)
 			die(null, &"chest", &"impact")

@@ -19,9 +19,12 @@ on:
 permissions:
   contents: write
 
-# One dev-latest: a newer build cancels an older one still running.
+# Builds are grouped per branch: a newer push cancels that branch's older build,
+# but other branches' builds never cancel each other (one shared group did, and
+# with several sessions pushing most runs ended "cancelled", 2026-12-02).
+# Publishing to dev-latest is its own job, queued so two builds can't race it.
 concurrency:
-  group: dev-latest
+  group: ci-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 env:
@@ -29,8 +32,14 @@ env:
 
 jobs:
   build:
+    # A pull request from a branch in this repo is already built by that branch's
+    # push (same commit, and its check shows on the PR); building it twice made
+    # the two runs cancel each other. Pull requests from forks still build here.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      tests: ${{ steps.tests.outcome }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -150,18 +159,8 @@ jobs:
           ls -la build/graft-debug.apk
           echo "APK_BYTES=$(stat -c %s build/graft-debug.apk)" >> "$GITHUB_ENV"
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: graft-debug-apk
-          path: |
-            build/graft-debug.apk
-            build/export.log
-          retention-days: 14
-
-      - name: Publish to dev-latest release
+      - name: Write release title and notes
         env:
-          GH_TOKEN: ${{ github.token }}
           BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           BUILD_BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
@@ -170,19 +169,55 @@ jobs:
           when="$(date -u '+%Y-%m-%d %H:%M UTC')"
           subject="$(git log -1 --format=%s "$BUILD_SHA")"
           tests="${{ steps.tests.outcome == 'success' && 'All tests passed.' || 'WARNING: some tests failed (see the run).' }}"
-          notes="Built ${when} from branch ${BUILD_BRANCH} @ ${short}: ${subject}
+          echo "$BUILD_SHA" > build/release-sha.txt
+          echo "GRAFT ${when} (${short})" > build/release-title.txt
+          cat > build/release-notes.txt <<EOT
+          Built ${when} from branch ${BUILD_BRANCH} @ ${short}: ${subject}
           ${tests}
           CI run #${{ github.run_number }} (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}).
           Install graft-debug.apk on the phone. Needs a controller.
-          Size: $((APK_BYTES / 1000000)) MB (${APK_BYTES} bytes). If the downloaded file is smaller, the download was cut off: download it again."
+          Size: $((APK_BYTES / 1000000)) MB (${APK_BYTES} bytes). If the downloaded file is smaller, the download was cut off: download it again.
+          EOT
+          sed -i 's/^ *//' build/release-notes.txt
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: graft-debug-apk
+          path: |
+            build/graft-debug.apk
+            build/export.log
+            build/release-*.txt
+          retention-days: 14
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # One publisher at a time; a waiting one is never cancelled by a running one.
+    concurrency:
+      group: dev-latest-publish
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: graft-debug-apk
+          path: build
+
+      - name: Publish to dev-latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
           gh release delete dev-latest --cleanup-tag --yes 2>/dev/null || true
           sleep 3
           gh release create dev-latest build/graft-debug.apk \
-            --prerelease --target "$BUILD_SHA" \
-            --title "GRAFT ${when} (${short})" --notes "$notes"
+            --prerelease --target "$(cat build/release-sha.txt)" \
+            --title "$(cat build/release-title.txt)" --notes-file build/release-notes.txt
 
       - name: Report failing tests
-        if: steps.tests.outcome != 'success'
+        if: needs.build.outputs.tests != 'success'
         run: |
-          echo "::error::Tests failed. The APK was still built and published; see 'Validate scripts and run GUT' above."
+          echo "::error::Tests failed. The APK was still built and published; see 'Validate scripts and run GUT' in the build job."
           exit 1

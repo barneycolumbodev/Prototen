@@ -25,6 +25,7 @@ func _spawn(n: int) -> Array[Enemy]:
 	c.hatchet_man_weight = 0.0
 	c.attack_dog_weight = 0.0  # the men's tactics; dogs aren't in the squad
 	c.flamer_weight = 0.0
+	c.grenadier_weight = 0.0  # he lobs regardless of squad role (design §8.8d)
 	map.wave_mode.config = c
 	map.wave_mode.start()
 	await wait_until(func() -> bool: return map.wave_mode.spawned_total >= n, c.spawn_gap * n + 4.0)
@@ -82,6 +83,11 @@ func test_contact_splits_them_into_pinners_and_flankers() -> void:
 	var sq: Squad = map.wave_mode.squad
 	for e: Enemy in men:
 		e._enter(Enemy.State.COMBAT)
+		# A fresh contact: drop roles and flank cooldowns the squad's own role
+		# ticks handed out during the spawn wait (a kept flank point from an
+		# older pin line, or a man still barred from flanking, made this flaky).
+		e.set_squad_role(Squad.Role.NONE)
+		e.flank_done_at = -1.0
 	sq.seen_at = sq.clock
 	sq.intel = map.player.global_position
 	sq.assign_roles()
