@@ -99,6 +99,9 @@ func on_hurt(damage: float) -> void:
 	if _windup_damage >= cfg.melee_interrupt:
 		e.body.cancel_chop()
 		e.body.play_stumble()
+		var p: Player = _player()
+		if p and p.snatch_config:
+			e.try_pop_weapon(p, p.snatch_config.chop_interrupt_pop_chance)
 		_enter(Phase.RECOVER, cfg.melee_recovery + 0.35)
 
 

@@ -122,6 +122,10 @@ func weapon_bank(data: WeaponData, name: StringName) -> StringName:
 		var own: StringName = StringName(data.sound_prefix + String(name))
 		if not bank(own).is_empty():
 			return own
+	if name == &"pump_back" and bank(name).is_empty():
+		return &"spas12_pump_back"
+	if name == &"pump_forward" and bank(name).is_empty():
+		return &"spas12_pump_forward"
 	return name
 
 

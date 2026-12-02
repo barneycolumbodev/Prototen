@@ -338,26 +338,77 @@ class ClinchPrompt:
 	func step(delta: float) -> void:
 		t += delta
 		var c: PlayerClinch = player.clinch if player else null
+		var s: PlayerSnatch = player.snatch if player else null
+		var m: PlayerMeleeWeapon = player.melee_weapon if player else null
 		var key: String = ""
-		if c:
+		var animate: bool = false
+		if m and m.is_embedded():
+			key = "embed%d%s" % [int(m.embed_remaining_fraction() * 40.0), m.data.wrench_prompt if m.data else ""]
+			animate = true
+		elif m and m.is_charging_power():
+			key = "pow%d" % int(m.power_charge * 30.0)
+			animate = true
+		elif m and m.is_throw_cocking():
+			key = "throw%d" % int(m.throw_cock * 20.0)
+			animate = true
+		elif s and s.has_target():
+			var sw: SnatchableWeapon = s.prompt_weapon
+			key = "snatch%s%d" % [sw.display_name, int(sw.pinned)]
+			animate = true
+		elif c:
 			if c.is_holding():
 				key = "hold%d%s%d%d%d%d" % [int(c.hold_fraction() * 40.0), c.throw_kind(), int(c.overcharge_fraction() * 10.0),
 						int(c.grenade_ready()), int(c.launch_ready()), int(_no_sidearm())]
 			elif c.prompt != &"":
 				key = "%s%d" % [c.prompt, int(c.prompt_brace * 50.0)]
+				animate = c.prompt == &"braced" or c.prompt == &"catch" or c.prompt == &"wrench"
 		visible = key != ""
-		if key != _key or (visible and c and c.prompt == &"braced"):
+		if key != _key or (visible and animate):
 			_key = key
 			queue_redraw()
 
 	func _draw() -> void:
-		var c: PlayerClinch = player.clinch if player else null
-		if c == null:
-			return
 		var vp: Vector2 = get_viewport_rect().size
 		var centre: Vector2 = vp * 0.5
 		var y: float = vp.y * 0.5 + 58.0
 		var shade: Color = Color(0, 0, 0, 0.7)
+		var m: PlayerMeleeWeapon = player.melee_weapon if player else null
+		if m and m.is_embedded():
+			var left_m: float = m.embed_remaining_fraction()
+			var r_m: float = 36.0
+			var pulse_m: float = 0.75 + 0.25 * sin(t * 14.0)
+			var col_m: Color = RED.lerp(AMBER, 0.35 * pulse_m)
+			draw_arc(centre, r_m, -PI * 0.5, -PI * 0.5 + TAU * left_m, 48, Color(shade, 0.5), 7.0, true)
+			draw_arc(centre, r_m, -PI * 0.5, -PI * 0.5 + TAU * left_m, 48, Color(col_m, 0.95), 3.6, true)
+			var prompt_word: String = m.data.wrench_prompt if m.data else "WRENCH"
+			_pill("LT", prompt_word, y, Color(col_m, 0.8 + 0.2 * pulse_m))
+			return
+		if m and m.is_charging_power():
+			var ch: float = m.power_charge
+			var r_p: float = 28.0
+			var col_p: Color = WHITE.lerp(AMBER, ch)
+			draw_arc(centre, r_p, -PI * 0.5, -PI * 0.5 + TAU * ch, 36, Color(shade, 0.45), 5.0, true)
+			draw_arc(centre, r_p, -PI * 0.5, -PI * 0.5 + TAU * ch, 36, Color(col_p, 0.92), 2.8, true)
+			_pill("", "POWER" if ch < 0.95 else "POWER READY", y, col_p)
+			return
+		if m and m.is_throw_cocking():
+			var ck: float = m.throw_cock
+			var r_t: float = lerpf(32.0, 14.0, ck)
+			draw_arc(centre, r_t, 0.0, TAU, 36, Color(shade, 0.45), 4.0, true)
+			draw_arc(centre, r_t, 0.0, TAU, 36, Color(AMBER, 0.9), 2.0, true)
+			_pill("RT", "THROW", y, AMBER)
+			return
+		var s: PlayerSnatch = player.snatch if player else null
+		if s and s.has_target():
+			var sw: SnatchableWeapon = s.prompt_weapon
+			var verb: String = "PULL" if sw.pinned else "SNATCH"
+			var pulse_s: float = 0.78 + 0.22 * sin(t * 12.0)
+			var col_s: Color = Color(1.0, 0.56, 0.22) if sw.is_melee else AMBER
+			_pill("RB", "%s %s" % [verb, sw.display_name], y, Color(col_s, pulse_s))
+			return
+		var c: PlayerClinch = player.clinch if player else null
+		if c == null:
+			return
 		if c.is_holding():
 			# The hold left: a ring around the crosshair, emptying.
 			var left: float = 1.0 - c.hold_fraction()

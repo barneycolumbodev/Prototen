@@ -220,6 +220,10 @@ func _ready() -> void:
 			cd.room = self
 			cd.mode = arg.trim_prefix("--demo=")
 			add_child(cd)
+		elif arg == "--demo=snatch":
+			var snd: SnatchDemo = SnatchDemo.new()
+			snd.room = self
+			add_child(snd)
 		elif arg.begins_with("--demo="):
 			var demo: GunplayDemo = GunplayDemo.new()
 			demo.room = self

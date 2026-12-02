@@ -58,3 +58,11 @@ signal music_cue(cue: StringName)
 ## Rolling spawns (open maps): kills so far, enemies in the fight or on their way.
 @warning_ignore("unused_signal")
 signal score_changed(kills: int, hostiles: int)
+## An enemy weapon was caught out of midair (Snatch, docs/design.md §5.7d).
+@warning_ignore("unused_signal")
+signal weapon_snatched(weapon_id: StringName, weapon_name: String)
+## A snatched first-person melee weapon hit a target (Fire Axe / Cleaver).
+## style: &"light", &"power", &"embed", &"wrench", &"throw".
+@warning_ignore("unused_signal")
+signal melee_weapon_hit(victim: Node, style: StringName, lethal: bool)
+

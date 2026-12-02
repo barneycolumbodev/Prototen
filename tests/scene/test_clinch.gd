@@ -103,6 +103,9 @@ func _round_damage(shooter: Enemy, through: Enemy = null) -> float:
 
 func test_the_gate_grip_against_brace() -> void:
 	var c: PlayerClinch = player.clinch
+	player.snatch_config = player.snatch_config.duplicate() as SnatchConfig
+	player.snatch_config.collar_check_pop_chance = 0.0
+	player.snatch.cfg = player.snatch_config
 	assert_almost_eq(c.grip(), 1.15, 0.01, "the default body is the Operator: Grip 1.15")
 	var gunman: Enemy = _man("res://data/enemies/gunman.tres", 1.6)
 	await wait_physics_frames(3)

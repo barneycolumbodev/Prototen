@@ -71,6 +71,8 @@ func _physics_process(delta: float) -> void:
 	# With a man in the Clinch, R3 is the knife in his neck (PlayerClinch).
 	if player.clinch and player.clinch.blocks_moves():
 		pressed = false
+	if player.melee_weapon and player.melee_weapon.is_active():
+		pressed = false
 	if pressed and cooldown <= 0.0 and windup_left < 0.0 and not player.dead and not player.is_mantling() and not player.is_dropkicking():
 		_start()
 	if windup_left >= 0.0:
@@ -146,6 +148,8 @@ func _land() -> void:
 	var lethal: bool = push >= cfg.lethal_push or dmg >= e.health
 	var hit_at: Vector3 = e.global_position + Vector3.UP * 1.3
 	e.knock_back(dir * push + Vector3.UP * push * 0.3, player, 9999.0 if lethal else dmg, cfg.morale_loss)
+	if e.alive and player.snatch_config:
+		e.try_pop_weapon(player, player.snatch_config.melee_strike_pop_chance)
 	Sfx.play_at(&"impact_flesh", hit_at, 2.0, 0.08)
 	Sfx.play_at(&"mw7_cut", hit_at, 0.0, 0.1)
 	if knife:

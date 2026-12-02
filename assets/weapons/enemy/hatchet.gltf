@@ -20,22 +20,19 @@
 	],
 	"materials":[
 		{
-			"emissiveTexture":{
-				"index":0
-			},
 			"name":"hatchet",
 			"normalTexture":{
-				"index":1
+				"index":0
 			},
 			"occlusionTexture":{
-				"index":2
+				"index":1
 			},
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":3
+					"index":2
 				},
 				"metallicRoughnessTexture":{
-					"index":2
+					"index":1
 				}
 			}
 		}
@@ -69,18 +66,9 @@
 		{
 			"sampler":0,
 			"source":2
-		},
-		{
-			"sampler":0,
-			"source":3
 		}
 	],
 	"images":[
-		{
-			"mimeType":"image/png",
-			"name":"black",
-			"uri":"textures/black.png"
-		},
 		{
 			"mimeType":"image/png",
 			"name":"hatchet_normal",
@@ -101,73 +89,73 @@
 		{
 			"bufferView":0,
 			"componentType":5126,
-			"count":1402,
+			"count":1950,
 			"max":[
-				0.14839927852153778,
+				0.14840172231197357,
 				0.23932373523712158,
-				0.01499995868653059
+				0.014999991282820702
 			],
 			"min":[
-				-0.054785989224910736,
+				-0.05468708649277687,
 				-0.11341631412506104,
-				-0.014999943785369396
+				-0.014999999664723873
 			],
 			"type":"VEC3"
 		},
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":1402,
+			"count":1950,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":1402,
+			"count":1950,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":3,
 			"componentType":5126,
-			"count":1402,
+			"count":1950,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":4,
 			"componentType":5123,
-			"count":4794,
+			"count":6594,
 			"type":"SCALAR"
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":16824,
+			"byteLength":23400,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":16824,
-			"byteOffset":16824,
+			"byteLength":23400,
+			"byteOffset":23400,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":11216,
-			"byteOffset":33648,
+			"byteLength":15600,
+			"byteOffset":46800,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":22432,
-			"byteOffset":44864,
+			"byteLength":31200,
+			"byteOffset":62400,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":9588,
-			"byteOffset":67296,
+			"byteLength":13188,
+			"byteOffset":93600,
 			"target":34963
 		}
 	],
@@ -179,7 +167,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":76884,
+			"byteLength":106788,
 			"uri":"hatchet.bin"
 		}
 	]

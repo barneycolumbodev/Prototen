@@ -10,6 +10,7 @@ extends CharacterBody3D
 @export var movement: MovementConfig = preload("res://data/player/movement_default.tres")
 @export var dropkick_config: DropkickConfig = preload("res://data/player/dropkick_default.tres")
 @export var clinch_config: ClinchConfig = preload("res://data/player/clinch_default.tres")
+@export var snatch_config: SnatchConfig = preload("res://data/player/snatch_default.tres")
 @export var body_config: PlayerBodyConfig = preload("res://data/player/body_default.tres")
 ## Installed parts (docs/design.md §3). The loadout screen replaces this in M2.
 @export var loadout: BodyLoadout = preload("res://data/body/loadout_default.tres")
@@ -21,6 +22,10 @@ var augments: Augments
 var melee: PlayerMelee
 ## RB grab (docs/design.md §5.7c, docs/clinch-plan.md).
 var clinch: PlayerClinch
+## RB midair weapon catch & chaining (docs/design.md §5.7d).
+var snatch: PlayerSnatch
+## True first-person melee weapon controller (Fire Axe & Chinese Cleaver, RT/LT).
+var melee_weapon: PlayerMeleeWeapon
 ## First-person legs & boots for the midair dropkick (null in bare tests without a camera).
 var dropkick_view: DropkickViewmodel
 ## Turned off while a benchmark or cutscene drives the camera.
@@ -233,6 +238,13 @@ func _ready() -> void:
 	clinch.name = "Clinch"
 	clinch.cfg = clinch_config
 	add_child(clinch)
+	snatch = PlayerSnatch.new()
+	snatch.name = "Snatch"
+	snatch.cfg = snatch_config
+	add_child(snatch)
+	melee_weapon = PlayerMeleeWeapon.new()
+	melee_weapon.name = "MeleeWeapon"
+	add_child(melee_weapon)
 	_make_dropkick_view.call_deferred()
 	# Snap down curbs and stairs instead of flying off them; constant speed on slopes.
 	floor_snap_length = movement.step_height + 0.05
@@ -440,6 +452,8 @@ func take_damage(amount: float, from_dir: Vector3) -> void:
 		_end_dropkick_immediate()
 		if clinch:
 			clinch.cancel()
+		if snatch:
+			snatch.discard_active(false, false)
 		died.emit()
 		EventBus.player_died.emit()
 
@@ -477,6 +491,8 @@ func _update_hands() -> void:
 	if hands.is_empty() or one_hand:
 		w.unstow()
 		return
+	if snatch and melee_weapon and melee_weapon.is_active():
+		snatch.discard_active(false, false)
 	w.stow()
 	# The HUD shows the rounds of the part in the right hand, if there is one.
 	var owner_part: Node = hands.get(&"right", hands.values()[0])
@@ -541,6 +557,8 @@ func respawn() -> void:
 	_end_dropkick_immediate()
 	if clinch:
 		clinch.cancel()
+	if snatch:
+		snatch.discard_active(false, true)
 	_burn_left = 0.0
 	_burn_dps = 0.0
 	_burn_tick = 0.0
@@ -651,7 +669,8 @@ func _process(delta: float) -> void:
 	_move_fov = lerpf(_move_fov, fov_target * fov_scale, 1.0 - exp(-movement.fov_smooth * real_dt))
 	shot_fov_punch = move_toward(shot_fov_punch, 0.0, (shot_fov_punch * 14.0 + 2.0) * real_dt)
 	fov_clinch_deg = move_toward(fov_clinch_deg, 0.0, (absf(fov_clinch_deg) * 9.0 + 1.0) * real_dt)
-	_camera.fov = Settings.vertical_fov * fov_scale * fov_extra_scale + fov_add_deg + fov_punch_deg + shot_fov_punch + _move_fov + fov_clinch_deg
+	var melee_fov: float = melee_weapon.fov_scale() if melee_weapon else 1.0
+	_camera.fov = Settings.vertical_fov * fov_scale * fov_extra_scale * melee_fov + fov_add_deg + fov_punch_deg + shot_fov_punch + _move_fov + fov_clinch_deg
 	if delta > 0.0:
 		var measured: Vector2 = Vector2(-angle_difference(_last_yaw, yaw), angle_difference(_last_pitch, pitch)) / delta
 		look_velocity = look_velocity.lerp(Vector2(rad_to_deg(measured.x), rad_to_deg(measured.y)), clampf(delta * 20.0, 0.0, 1.0))

@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="MeleeWeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/weapons/melee_weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+weapon_id = &"hatchet"
+display_name = "Fire Axe"
+subtitle = "PLUMB HATCHET"
+weight_kg = 1.45
+power_style = &"overhead_axe"
+fp_scene_path = "res://assets/weapons/snatched/fire_axe_fp.gltf"
+world_scene_path = "res://assets/weapons/enemy/hatchet.gltf"
+sound_prefix = "axe_"
+light_windup = 0.14
+light_swing_time = 0.12
+light_recovery = 0.30
+light_damage = 62.0
+light_reach = 2.4
+light_arc_deg = 66.0
+light_cleave_max = 1
+light_push = 6.8
+light_lunge_speed = 4.4
+light_bleed_dps = 4.0
+combo_steps = 2
+power_hold_time = 0.22
+power_charge_max = 0.54
+power_swing_time = 0.14
+power_recovery = 0.44
+power_damage = 155.0
+power_reach = 2.75
+power_arc_deg = 56.0
+power_cleave_max = 1
+power_push = 10.0
+power_lunge_speed = 6.8
+power_lethality_factor = 1.32
+power_sever_bonus = 0.35
+power_embed_chance = 0.85
+embed_hold_max = 2.6
+wrench_time = 0.38
+wrench_release_at = 0.52
+wrench_damage = 999.0
+wrench_sever_chance = 0.5
+wrench_blood_jets = 6
+wrench_prompt = "WRENCH"
+throw_cock_time = 0.17
+throw_speed = 21.5
+throw_gravity = 10.2
+throw_damage = 165.0
+throw_head_mult = 2.8
+throw_spin_speed = 17.0
+throw_spin_axis = Vector3(0, 0, -1)
+throw_zoom_fov_scale = 0.90
+hitstop_light = 0.048
+hitstop_power = 0.078
+hitstop_wrench = 0.092
+hitstop_scale = 0.07
+trail_color = Color(0.85, 0.88, 0.96, 0.32)
+trail_power_color = Color(1.0, 0.56, 0.18, 0.58)
+trail_blood_color = Color(0.72, 0.02, 0.02, 0.78)
+blood_per_hit = 0.24
+blood_per_wrench = 0.72

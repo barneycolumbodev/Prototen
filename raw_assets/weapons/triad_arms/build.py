@@ -54,6 +54,7 @@ ap.add_argument("--preview", default="", help="preview stem: <stem>_<weapon>.png
 ap.add_argument("--overlay", default="", help="orthographic side view at the photo's scale (one weapon)")
 ap.add_argument("--samples", type=int, default=64)
 ap.add_argument("--fast", action="store_true")
+ap.add_argument("--fp", action="store_true", help="export player first-person models with moving parts")
 args = ap.parse_args(argv)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -63,15 +64,15 @@ PI = math.pi
 
 
 # ---------------------------------------------------------------- materials
-def wood(name, light, dark, rough=0.55, scale=150.0, ring=0.5):
-    """Oiled wood: long grain bands along X with a noise warp, darker late wood, fine pores."""
+def wood(name, light, dark, rough=0.55, scale=150.0, ring=0.5, axis="X"):
+    """Oiled wood: long grain bands along `axis` ('X' for stocks, 'Z' for vertical handles)."""
     m = bpy.data.materials.new(name)
     nt = m.node_tree
     N, L = nt.nodes, nt.links
     bsdf = N["Principled BSDF"]
     tc = N.new("ShaderNodeTexCoord")
     mp = N.new("ShaderNodeMapping")
-    mp.inputs["Scale"].default_value = (0.08, 1.0, 1.0)
+    mp.inputs["Scale"].default_value = (1.0, 1.0, 0.08) if axis == "Z" else (0.08, 1.0, 1.0)
     L.new(tc.outputs["Object"], mp.inputs["Vector"])
     warp = N.new("ShaderNodeTexNoise")
     warp.inputs["Scale"].default_value = 18.0
@@ -84,7 +85,7 @@ def wood(name, light, dark, rough=0.55, scale=150.0, ring=0.5):
     L.new(warp.outputs["Color"], mixv.inputs["B"])
     wave = N.new("ShaderNodeTexWave")
     wave.wave_type = "BANDS"
-    wave.bands_direction = "Z"
+    wave.bands_direction = "X" if axis == "Z" else "Z"
     wave.inputs["Scale"].default_value = scale
     wave.inputs["Distortion"].default_value = 4.0
     wave.inputs["Detail"].default_value = 2.0
@@ -121,28 +122,32 @@ mat = hs.material
 M = {
     "blued": mat("t_blued", (0.030, 0.031, 0.034), 0.42, 0.85, wear=(0.30, 0.30, 0.31), wear_rough=0.3,
                  bump_scale=1500, bump_strength=0.04),
-    "phosphate": mat("t_phosphate", (0.02, 0.02, 0.019), 0.5, 0.7, wear=(0.16, 0.16, 0.16), wear_rough=0.35,
+    "phosphate": mat("t_phosphate", (0.022, 0.023, 0.022), 0.48, 0.72, wear=(0.20, 0.20, 0.21), wear_rough=0.33,
                      bump_scale=2200, bump_strength=0.06),
-    "bright": mat("t_bright", (0.52, 0.52, 0.53), 0.28, 1.0, brushed=0.05),
-    "polymer": mat("t_polymer", (0.022, 0.022, 0.024), 0.62, 0.0, wear=(0.07, 0.07, 0.075), wear_rough=0.45,
+    "bright": mat("t_bright", (0.56, 0.57, 0.59), 0.24, 1.0, brushed=0.05),
+    "polymer": mat("t_polymer", (0.020, 0.021, 0.023), 0.58, 0.0, wear=(0.075, 0.075, 0.08), wear_rough=0.42,
                    bump_scale=2400, bump_strength=0.10),
-    "rubber": mat("t_rubber", (0.018, 0.018, 0.019), 0.85, 0.0, bump_scale=3000, bump_strength=0.15),
-    "bore": mat("t_bore", (0.01, 0.01, 0.011), 0.5, 1.0),
-    "brass": mat("t_brass", (0.78, 0.56, 0.26), 0.3, 1.0),
+    "rubber": mat("t_rubber", (0.016, 0.016, 0.018), 0.82, 0.0, bump_scale=3000, bump_strength=0.15),
+    "bore": mat("t_bore", (0.008, 0.008, 0.009), 0.5, 1.0),
+    "brass": mat("t_brass", (0.82, 0.58, 0.24), 0.26, 1.0),
     "red_hull": mat("t_red_hull", (0.42, 0.03, 0.025), 0.45, 0.0),
-    "t56_wood": wood("t_t56_wood", (0.115, 0.042, 0.016), (0.05, 0.017, 0.007)),
+    "t56_wood": wood("t_t56_wood", (0.135, 0.048, 0.018), (0.055, 0.018, 0.007), rough=0.48),
     "birch": wood("t_birch", (0.42, 0.20, 0.08), (0.22, 0.09, 0.035), rough=0.5),
     "ash": wood("t_ash", (0.55, 0.40, 0.24), (0.36, 0.22, 0.11), rough=0.6, scale=40.0),
-    "parkerized": mat("t_parkerized", (0.045, 0.048, 0.035), 0.66, 0.35, wear=(0.16, 0.16, 0.14), wear_rough=0.4,
-                      bump_scale=2600, bump_strength=0.08),
-    "forged": mat("t_forged", (0.06, 0.058, 0.055), 0.5, 0.9, wear=(0.36, 0.36, 0.37), wear_rough=0.32,
-                  bump_scale=900, bump_strength=0.12),
-    "hickory": wood("t_hickory", (0.26, 0.15, 0.055), (0.12, 0.062, 0.022), rough=0.45),
-    "pale_wood": wood("t_pale_wood", (0.62, 0.45, 0.25), (0.45, 0.30, 0.15), rough=0.6, scale=90.0),
-    "edge": mat("t_edge", (0.62, 0.63, 0.65), 0.2, 1.0, brushed=0.06),
-    "carbon": mat("t_carbon_steel", (0.30, 0.30, 0.30), 0.42, 1.0, wear=(0.10, 0.085, 0.07), wear_rough=0.6,
+    "parkerized": mat("t_parkerized", (0.036, 0.039, 0.034), 0.56, 0.55, wear=(0.20, 0.20, 0.19), wear_rough=0.35,
+                      bump_scale=2400, bump_strength=0.07),
+    "forged": mat("t_forged", (0.055, 0.053, 0.052), 0.48, 0.90, wear=(0.40, 0.40, 0.42), wear_rough=0.28,
+                  bump_scale=900, bump_strength=0.14),
+    "fire_red": mat("t_fire_red", (0.36, 0.022, 0.016), 0.36, 0.12, wear=(0.38, 0.38, 0.40), wear_rough=0.28,
+                    bump_scale=1100, bump_strength=0.09),
+    "kurouchi": mat("t_kurouchi", (0.075, 0.072, 0.070), 0.54, 0.88, wear=(0.34, 0.34, 0.35), wear_rough=0.32,
+                    bump_scale=520, bump_strength=0.18),
+    "hickory": wood("t_hickory", (0.28, 0.16, 0.060), (0.12, 0.062, 0.022), rough=0.44, scale=110.0, axis="Z"),
+    "pale_wood": wood("t_pale_wood", (0.52, 0.34, 0.17), (0.31, 0.18, 0.075), rough=0.52, scale=95.0, axis="Z"),
+    "edge": mat("t_edge", (0.72, 0.73, 0.76), 0.16, 1.0, brushed=0.05),
+    "carbon": mat("t_carbon_steel", (0.34, 0.34, 0.35), 0.36, 1.0, wear=(0.14, 0.12, 0.10), wear_rough=0.52,
                   bump_scale=600, bump_strength=0.10, brushed=0.06),
-    "ferrule": mat("t_ferrule", (0.55, 0.56, 0.58), 0.3, 1.0),
+    "ferrule": mat("t_ferrule", (0.58, 0.59, 0.62), 0.26, 1.0),
 }
 
 
@@ -215,7 +220,7 @@ def extrude(name, polys, width, bevel, material, y=0.0, widths=None, res=3, h=No
     lo2, hi2 = pts.min(axis=0) - stroke, pts.max(axis=0) + stroke
     size = max(hi2[0] - lo2[0], hi2[1] - lo2[1])
     if h is None:
-        h = min(max(size / 520.0, 0.00022), 0.0007)
+        h = min(max(size / 360.0, 0.00035), 0.0009)
     if args.fast:
         h *= 1.8
     wmax = max([width] + ([w for _, w in widths] if widths and not callable(widths) else []))
@@ -414,11 +419,17 @@ def uzi_cuts(F):
 def uzi_extra(F, data):
     obs = []
     bore = F.Z(224)
-    # The SMG's short barrel past the nut, and the bore.
-    obs.append(lathe("uzi_barrel", [(F.X(1028), F.L(18.0)), (F.X(1092), F.L(18.0)), (F.X(1094), F.L(16.5))], bore,
-                     M["phosphate"], verts=16))
-    obs.append(lathe("uzi_bore", [(F.X(1086), F.L(10.0)), (F.X(1094.5), F.L(10.0))], bore, M["bore"], verts=12))
-    # The knurled cocking knob on top (a vertical cylinder).
+    # Barrel nut trunnion bridge (closes any gap behind the barrel nut) + short SMG barrel + bore.
+    obs.append(lathe("uzi_trunnion", [(F.X(935), F.L(22.0)), (F.X(995), F.L(22.0))], bore, M["phosphate"], verts=20))
+    obs.append(lathe("uzi_barrel", [(F.X(990), F.L(18.0)), (F.X(1092), F.L(18.0)), (F.X(1094), F.L(16.5))], bore,
+                     M["phosphate"], verts=20))
+    obs.append(lathe("uzi_bore", [(F.X(1086), F.L(10.0)), (F.X(1094.5), F.L(10.0))], bore, M["bore"], verts=14))
+    # Bolt face visible inside the right ejection port (moves with the cocking knob in --fp).
+    bolt = hs.box("uzi_bolt", (F.L(122), 0.012, F.L(62)), (F.X(466), -0.0175, F.Z(187)))
+    obs.append(hs.finish(bolt, M["bright"], bevel=0.0005))
+    # The knurled cocking knob on top (a vertical cylinder) + its sliding base shoe.
+    shoe = hs.box("uzi_knob_shoe", (F.L(62), 0.016, F.L(14)), (F.X(720), 0.0, F.Z(143)))
+    obs.append(hs.finish(shoe, M["phosphate"], bevel=0.0008))
     knob = lathe("uzi_knob", [(0.0, F.L(10.0)), (F.L(4), F.L(11.5))] +
                  [(F.L(6 + 3 * i), F.L(11.5 if i % 2 else 10.8)) for i in range(10)] + [(F.L(38), F.L(9.0))],
                  0.0, M["phosphate"], verts=18)
@@ -426,6 +437,9 @@ def uzi_extra(F, data):
     knob.data.transform(Matrix.Rotation(PI, 4, "X"))
     knob.data.transform(Matrix.Translation((F.X(720), 0.0, F.Z(137))))
     obs.append(knob)
+    # Protected front sight post between the sight ears.
+    post = hs.box("uzi_front_post", (0.003, 0.0025, 0.014), (F.X(902), 0.0, F.Z(114)))
+    obs.append(hs.finish(post, M["blued"], bevel=0.0004))
     # Screws on the side (the photo's): grip, handguard, lower frame.
     for px, py in [(402, 401), (404, 467), (700, 272), (893, 272), (366, 272), (535, 268), (608, 268)]:
         r = lathe(f"uzi_screw_{px}", [(0.0, F.L(8.0)), (0.0010, F.L(6.5)), (0.0014, 0.0)], 0.0, M["phosphate"], verts=10)
@@ -450,7 +464,7 @@ UZI = {
     "rear_sight": ("phosphate", 0.030, 0.003),
     "front_sight": ("phosphate", 0.036, 0.003),
     "handguard": ("polymer", 0.052, 0.008, {"cuts": "uzi_handguard_cuts"}),
-    "nut": ("phosphate", 0, 0, {"verts": 20}),
+    "nut": ("phosphate", 0, 0, {"verts": 22}),
     "stock": ("phosphate", 0.058, 0.004),
     "grip": ("polymer", 0.035, 0.009),
     "magazine": ("phosphate", 0.024, 0.0025),
@@ -482,9 +496,16 @@ def ithaca():
                          verts=verts))
 
     bore = 353.5
-    # Receiver: the sloped top at the back, the trigger plate step underneath.
+    # Receiver: the sloped top at the back, bottom-ejection trigger plate step, subtle top sighting groove.
+    rcv_cuts = [
+        sdf.RoundBox((F.X(510), 0.0, F.Z(323)), (F.L(170), 0.004, 0.0022), r=0.0005),
+        sdf.RoundBox((F.X(545), 0.0, F.Z(455)), (F.L(92), 0.010, 0.006), r=0.0012),
+    ]
     poly("receiver", [(282, 341), (330, 329), (712, 321), (712, 466), (668, 466), (662, 452), (297, 452)],
-         0.030, 0.0022, "parkerized")
+         0.032, 0.0024, "parkerized", cuts=rcv_cuts)
+    # Internal bolt block (moves with pump in --fp).
+    bolt = hs.box("ithaca_bolt", (F.L(120), 0.016, F.L(30)), (F.X(560), 0.0, F.Z(380)))
+    obs.append(hs.finish(bolt, M["bright"], bevel=0.0008))
     # Pistol grip and its adapter, one moulding (black polymer).
     poly("grip", [(282, 341), (245, 348), (200, 370), (135, 400), (117, 415), (109, 432), (112, 450), (127, 465),
                   (165, 477), (180, 492), (182, 515), (162, 560), (140, 605), (118, 650), (97, 690), (90, 705),
@@ -500,38 +521,38 @@ def ithaca():
     # Sling loop on the adapter.
     loop = [F.P(243 + 12 * math.cos(a), 331 + 12 * math.sin(a)) for a in np.linspace(0, 2 * PI, 17)]
     obs.append(extrude("ithaca_swivel", [[loop]], 0.004, 0.0012, M["parkerized"], stroke=F.L(4.0)))
-    # Barrel: the thick chamber end to the forend, then 20 mm to the muzzle; the bead.
+    # Barrel: the thick chamber end to the forend, then 20 mm to the muzzle; gleaming brass front bead.
     turned("barrel", [(706, 34), (960, 34), (962, 31), (968, 23.5), (1822, 23.5)], bore, "parkerized", 24)
     turned("bore", [(1815, 19), (1823, 19)], bore, "bore", 14)
-    turned("bead", [(1797, 0.5), (1800, 3.2), (1803, 0.5)], 328, "bright", 8)
-    # Magazine tube, the ringtail forend (18 grooves), the magazine cap and the
+    turned("bead", [(1797, 0.5), (1800, 3.6), (1803, 0.5)], 327, "brass", 10)
+    # Magazine tube, the ringtail forend (14 clean grooves), the magazine cap and the
     # barrel band with its sling swivel.
     turned("mag_tube", [(706, 30), (1360, 30)], 435, "parkerized", 20)
-    prof = [(970, 30), (972, 45), (976, 51), (982, 52.5)]
-    for i in range(18):
-        x0 = 990 + i * 20.6
-        prof += [(x0, 52.5), (x0 + 1.5, 47.5), (x0 + 5.0, 47.5), (x0 + 6.5, 52.5)]
-    prof += [(1346, 52.5), (1352, 50), (1356, 44), (1358, 30)]
-    turned("forend", prof, 427.5, "polymer", 28)
+    prof = [(970, 30), (974, 46), (982, 52.5)]
+    for i in range(12):
+        x0 = 992 + i * 29.0
+        prof += [(x0, 52.5), (x0 + 5.0, 46.8), (x0 + 11.0, 52.5)]
+    prof += [(1346, 52.5), (1354, 46), (1358, 30)]
+    turned("forend", prof, 427.5, "polymer", 16)
     turned("mag_cap", [(1356, 33), (1360, 38), (1376, 38), (1378, 35), (1381, 38), (1396, 38), (1398, 35),
-                       (1401, 40), (1440, 40), (1445, 36), (1448, 28)], 425, "parkerized", 22)
+                       (1401, 40), (1440, 40), (1445, 36), (1448, 28)], 425, "parkerized", 20)
     poly("band", [(1365, 372), (1395, 372), (1395, 392), (1365, 392)], 0.016, 0.002, "parkerized")
     poly("band_front", [(1440, 370), (1495, 370), (1488, 384), (1462, 392), (1447, 402), (1440, 402)], 0.012, 0.002,
          "parkerized")
     sw = [F.P(1457 + 10 * math.cos(a), 462 + 14 * math.sin(a)) for a in np.linspace(0, 2 * PI, 17)]
     obs.append(extrude("ithaca_swivel_front", [[sw]], 0.004, 0.0012, M["parkerized"], stroke=F.L(4.0)))
     # Slide action bars along the magazine tube, behind the forend.
-    obs.append(hs.finish(hs.box("ithaca_bar_r", (F.L(260), 0.002, F.L(8)), (F.X(840), -0.0135, F.Z(402))),
+    obs.append(hs.finish(hs.box("ithaca_bar_r", (F.L(260), 0.0024, F.L(9)), (F.X(840), -0.014, F.Z(402))),
                          M["bright"], bevel=0.0004))
-    obs.append(hs.finish(hs.box("ithaca_bar_l", (F.L(260), 0.002, F.L(8)), (F.X(840), 0.0135, F.Z(402))),
+    obs.append(hs.finish(hs.box("ithaca_bar_l", (F.L(260), 0.0024, F.L(9)), (F.X(840), 0.014, F.Z(402))),
                          M["bright"], bevel=0.0004))
     # Takedown screw and pins on the receiver's side (the photo's three dots).
     for px, py, rr in [(330, 365, 7.0), (330, 420, 5.0), (520, 440, 4.0)]:
         for side in (-1, 1):
             r = lathe(f"ithaca_pin_{px}{side}", [(0.0, F.L(rr)), (0.0012, F.L(rr) * 0.8), (0.0016, 0.0)], 0.0,
-                      M["parkerized"], verts=10)
+                      M["blued"], verts=10)
             r.data.transform(Matrix.Rotation(side * PI / 2, 4, "Z"))
-            r.data.transform(Matrix.Translation((F.X(px), side * 0.0148, F.Z(py))))
+            r.data.transform(Matrix.Translation((F.X(px), side * 0.0158, F.Z(py))))
             obs.append(r)
     return obs
 
@@ -578,15 +599,39 @@ def hatchet():
         t = np.clip((Z - z_edge) / (z_eye1 - z_edge), 0.0, 1.0)
         bit = 0.0012 + (0.026 - 0.0012) * t ** 0.8
         return np.where(Z < z_eye1, bit, w)
-    obs.append(extrude("hatchet_head", [[[F.P(*p) for p in head]]], 0.030, 0.0025, M["carbon"], widths=head_w,
-                       smooth=1))
+    head_ob = extrude("hatchet_head", [[[F.P(*p) for p in head]]], 0.030, 0.0025, M["fire_red"], widths=head_w,
+                      smooth=1)
+    # Multi-material finish on the axe head: fire-engine red enamel cheeks,
+    # dark forged steel poll face, and razor-bright satin cutting bevel!
+    head_ob.data.materials.append(M["forged"])
+    head_ob.data.materials.append(M["edge"])
+    z_bevel_top = z_edge + 0.022
+    z_poll_face = F.Z(355)
+    for poly in head_ob.data.polygons:
+        c = poly.center
+        if c.z < z_bevel_top:
+            poly.material_index = 2  # razor-ground bright steel bevel
+        elif c.z > z_poll_face or (c.z > z_eye1 - 0.008 and abs(c.y) < 0.011):
+            poly.material_index = 1  # forged steel hammer poll & eye face
+        else:
+            poly.material_index = 0  # classic crimson Plumb / fire-hatchet enamel cheeks
+    obs.append(head_ob)
     handle = [(300, 435), (355, 437), (430, 455), (505, 464), (580, 467), (680, 470), (780, 472), (860, 475),
               (960, 480), (1110, 485), (1235, 489), (1247, 492), (1255, 505), (1255, 595), (1240, 612), (1110, 605),
               (960, 595), (860, 587), (780, 581), (730, 579), (630, 572), (530, 565), (455, 557), (380, 556),
               (300, 560), (270, 545), (262, 450)]
-    obs.append(extrude("hatchet_handle", [[[F.P(*p) for p in handle]]], 0.025, 0.0115, M["hickory"], smooth=2,
-                       widths=[(F.X(300), 0.027), (F.X(700), 0.023), (F.X(1250), 0.026)]))
-    # The wedge in the eye, on top of the head (the poll side) - a small steel plug.
+    h_ob = extrude("hatchet_handle", [[[F.P(*p) for p in handle]]], 0.025, 0.0115, M["hickory"], smooth=2,
+                   widths=[(F.X(300), 0.027), (F.X(700), 0.023), (F.X(1250), 0.026)])
+    # Black friction-tape wrap near the grip butt for close-up player detail.
+    h_ob.data.materials.append(M["rubber"])
+    x_wrap0, x_wrap1 = F.X(935), F.X(1165)
+    for poly in h_ob.data.polygons:
+        if x_wrap0 <= poly.center.x <= x_wrap1:
+            poly.material_index = 1
+    obs.append(h_ob)
+    # Visible steel locking wedge seated inside the wooden eye on top of the head.
+    wedge = hs.box("hatchet_wedge", (0.004, 0.010, 0.026), (F.X(148), 0.0, F.Z(505)))
+    obs.append(hs.finish(wedge, M["bright"], bevel=0.0006))
     return to_hand(obs)
 
 
@@ -602,33 +647,72 @@ def cleaver():
     obs = []
     blade = [(75, 70), (300, 67), (560, 64), (805, 61), (812, 64), (812, 140), (808, 333), (600, 330), (300, 322),
              (60, 306), (53, 298), (55, 250), (64, 150), (72, 80)]
+    # Authentic circular butcher's hanging hole near the top-front corner of the blade.
+    hole = [(130 + 16.0 * math.cos(a), 118 + 16.0 * math.sin(a)) for a in np.linspace(0, 2 * PI, 18, endpoint=False)]
     edge_z = lambda X: F.Z(300) + (F.Z(333) - F.Z(300)) * np.clip((X - F.X(55)) / (F.X(808) - F.X(55)), 0, 1)
 
-    def blade_w(X, Z):  # 3 mm at the spine, ground to a 0.6 mm edge over the lower 18 mm
-        t = np.clip((Z - edge_z(X)) / 0.018, 0.0, 1.0)
-        return 0.0006 + (0.0030 - 0.0006) * t ** 0.7
-    obs.append(extrude("cleaver_blade", [[[F.P(*p) for p in blade]]], 0.003, 0.0006, M["carbon"], widths=blade_w,
-                       smooth=1))
-    obs.append(lathe("cleaver_ferrule", [(F.X(806), F.L(30)), (F.X(812), F.L(38)), (F.X(850), F.L(37)),
-                                         (F.X(860), F.L(35))], F.Z(101), M["ferrule"], verts=20))
+    def blade_w(X, Z):  # 3.4 mm at the heavy spine, ground to a 0.6 mm edge over the lower 22 mm
+        t = np.clip((Z - edge_z(X)) / 0.022, 0.0, 1.0)
+        return 0.0006 + (0.0034 - 0.0006) * t ** 0.72
+    blade_ob = extrude("cleaver_blade", [[[F.P(*p) for p in blade], [F.P(*p) for p in hole]]], 0.0034, 0.0006,
+                       M["kurouchi"], widths=blade_w, smooth=1)
+    # Dark hammered kurouchi upper spine, satin carbon mid-flat, mirror-bright lower bevel edge.
+    blade_ob.data.materials.append(M["carbon"])
+    blade_ob.data.materials.append(M["edge"])
+    for poly in blade_ob.data.polygons:
+        c = poly.center
+        ez = float(edge_z(c.x))
+        above_edge = c.z - ez
+        if above_edge < 0.014:
+            poly.material_index = 2  # razor-bright ground cutting bevel
+        elif above_edge < 0.036:
+            poly.material_index = 1  # satin carbon steel transition
+        else:
+            poly.material_index = 0  # dark forged hammered upper flat
+    obs.append(blade_ob)
+    obs.append(lathe("cleaver_ferrule", [(F.X(806), F.L(30)), (F.X(812), F.L(39)), (F.X(850), F.L(38)),
+                                         (F.X(860), F.L(36))], F.Z(101), M["ferrule"], verts=20))
     prof = [(858, 40), (866, 50), (900, 52), (904, 49.5), (908, 52), (1020, 51.5), (1024, 49), (1028, 51.5),
             (1140, 50.5), (1144, 48), (1148, 50.5), (1180, 49), (1192, 44), (1198, 34), (1200, 12)]
     obs.append(lathe("cleaver_handle", [(F.X(x), F.L(r)) for x, r in prof], F.Z(103), M["pale_wood"], verts=20))
-    obs.append(lathe("cleaver_pin", [(F.X(1199), F.L(9)), (F.X(1203), F.L(7))], F.Z(103), M["ferrule"], verts=10))
+    obs.append(lathe("cleaver_washer", [(F.X(1196), F.L(16)), (F.X(1200), F.L(16))], F.Z(103), M["brass"], verts=14))
+    obs.append(lathe("cleaver_pin", [(F.X(1199), F.L(9)), (F.X(1204), F.L(7))], F.Z(103), M["ferrule"], verts=12))
     return to_hand(obs)
 
 
 WEAPONS = {
-    "type56": {"parts": TYPE56, "extra": type56_extra, "tris": 3600, "muzzle_px": (1856, 170)},
-    "smg": {"parts": UZI, "extra": uzi_extra, "outlines": "uzi", "tris": 3000, "muzzle_px": (1094, 224)},
+    "type56": {
+        "parts": TYPE56, "extra": type56_extra, "tris": 3600, "fp_tris": 9500, "muzzle_px": (1856, 170),
+        "fp_shift": (-0.054, 0.0, -0.0472),
+        "fp_groups": {
+            "slide": ("type56_carrier", "type56_charging"),
+            "magazine": ("type56_magazine", "type56_magrib0-1", "type56_magrib01", "type56_magrib1-1", "type56_magrib11"),
+            "stock": ("type56_stock", "type56_buttplate"),
+        },
+    },
+    "smg": {
+        "parts": UZI, "extra": uzi_extra, "outlines": "uzi", "tris": 3200, "fp_tris": 9000, "muzzle_px": (1094, 224),
+        "fp_shift": (-0.054, 0.0, -0.045),
+        "fp_groups": {
+            "slide": ("uzi_knob", "uzi_knob_shoe", "uzi_bolt"),
+            "magazine": ("uzi_magazine",),
+        },
+    },
     # The player's models, reduced: same UVs and maps (at 1024), moved so the grip's top is the origin.
     "m32": {"reduce": "assets/weapons/m32/m32.gltf", "offset": (0.06, 0.0, 0.05), "drop": ("lens", "reticle"),
             "tris": 4500, "muzzle": (0.486 + 0.06, 0.05)},
     "magnum44": {"reduce": "assets/weapons/magnum44/magnum44.gltf", "offset": (0.074, 0.0, 0.045),
                  "drop": ("speedloader",), "tris": 3200, "muzzle": (0.1769 + 0.074, 0.0014 + 0.045)},
-    "hatchet": {"build": hatchet, "frame": HATCHET_FRAME, "tris": 1600, "melee": True},
-    "cleaver": {"build": cleaver, "frame": CLEAVER_FRAME, "tris": 1400, "melee": True},
-    "pump": {"build": ithaca, "frame": ITHACA_FRAME, "tris": 3200, "muzzle_px": (1822, 353.5)},
+    "hatchet": {"build": hatchet, "frame": HATCHET_FRAME, "tris": 2200, "melee": True},
+    "cleaver": {"build": cleaver, "frame": CLEAVER_FRAME, "tris": 2000, "melee": True},
+    "pump": {
+        "build": ithaca, "frame": ITHACA_FRAME, "tris": 3200, "fp_tris": 9500, "muzzle_px": (1822, 353.5),
+        "fp_shift": (-0.036, 0.0, -0.0708),
+        "fp_groups": {
+            "pump": ("ithaca_forend", "ithaca_bar_r", "ithaca_bar_l"),
+            "bolt": ("ithaca_bolt",),
+        },
+    },
 }
 
 
@@ -653,6 +737,14 @@ def apply_mods(ob):
         bpy.ops.object.modifier_apply(modifier=m.name)
 
 
+def fix_normals(ob):
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
 def join(obs, name):
     bpy.ops.object.select_all(action="DESELECT")
     for ob in obs:
@@ -665,18 +757,45 @@ def join(obs, name):
 
 
 def make_low(parts, target):
-    """Decimates a copy of every part to share `target` triangles by size."""
-    total = sum(tri(p) for p in parts)
-    ratio = min(1.0, target / max(total, 1))
+    """Decimates a copy of every part to share `target` triangles without crushing forends or complex SDF silhouettes."""
+    counts = [tri(p) for p in parts]
+    is_fp = target > 5000
+    small_cap = 520 if is_fp else 110
+    small_budget = 0
+    big_weights = []
+    small_keep = []
+    for p, n in zip(parts, counts):
+        if "forend" in p.name and n <= 2800:
+            keep = n if is_fp else min(n, 1450)
+            small_keep.append(keep)
+            small_budget += keep
+            big_weights.append(0.0)
+        elif n <= 1600:
+            keep = min(n, small_cap)
+            small_keep.append(keep)
+            small_budget += keep
+            big_weights.append(0.0)
+        else:
+            small_keep.append(0)
+            # Sublinear weighting keeps high-frequency SDF groove meshes (e.g. Uzi handguard)
+            # from starving curved/holed silhouettes like the folded stock.
+            w = math.sqrt(max(n, 1)) * (1.35 if "stock" in p.name else 1.0)
+            big_weights.append(w)
+    big_budget = max(target - small_budget, int(target * 0.42))
+    w_sum = max(sum(big_weights), 1e-6)
     lows = []
-    for p in parts:
+    for p, n, sk, bw in zip(parts, counts, small_keep, big_weights):
         lo = p.copy()
         lo.data = p.data.copy()
         lo.name = p.name + "_low"
         hs.col().objects.link(lo)
-        n = tri(lo)
-        r = max(ratio, min(1.0, 24.0 / max(n, 1)))
-        if r < 0.999:
+        if sk > 0:
+            r = sk / max(n, 1)
+        else:
+            alloc = big_budget * (bw / w_sum)
+            floor = 320.0 if is_fp else (480.0 if "stock" in p.name else (220.0 if n > 25000 else 110.0))
+            r = min(1.0, max(alloc, floor) / max(n, 1))
+        if r < 0.995:
             d = lo.modifiers.new("decimate", "DECIMATE")
             d.ratio = r
         apply_mods(lo)
@@ -689,11 +808,59 @@ def explode(obs, sign):
         ob.data.transform(Matrix.Translation((0, 0, sign * (i + 1) * 1.0)))
 
 
-def bake_and_export(name, parts, out_dir):
+def _fp_part_id(ob_name, groups):
+    for idx, (_gname, members) in enumerate(groups, start=1):
+        if ob_name in members:
+            return idx
+    return 0
+
+
+def _split_by_part_id(low, group_names):
+    """Splits a baked mesh into named objects by its integer face attribute `part_id` (0 = body)."""
+    low.name = low.name + "_src"
+    low.data.name = low.data.name + "_src"
+    out = []
+    for pid, gname in enumerate(["body"] + group_names):
+        sub = low.copy()
+        sub.data = low.data.copy()
+        sub.name = sub.data.name = gname
+        hs.col().objects.link(sub)
+        bm = bmesh.new()
+        bm.from_mesh(sub.data)
+        layer = bm.faces.layers.int.get("part_id")
+        if layer is not None:
+            bmesh.ops.delete(bm, geom=[f for f in bm.faces if f[layer] != pid], context="FACES")
+        if len(bm.faces) == 0:
+            bm.free()
+            bpy.data.objects.remove(sub)
+            continue
+        bm.to_mesh(sub.data)
+        bm.free()
+        if "part_id" in sub.data.attributes:
+            sub.data.attributes.remove(sub.data.attributes["part_id"])
+        sub.data.shade_smooth()
+        sub.modifiers.new("tri", "TRIANGULATE")
+        apply_mods(sub)
+        out.append(sub)
+    bpy.data.objects.remove(low)
+    return out
+
+
+def bake_and_export(name, parts, out_dir, fp=False):
+    w = WEAPONS[name]
+    fp_shift = w.get("fp_shift", (0.0, 0.0, 0.0)) if fp else (0.0, 0.0, 0.0)
+    groups = list(w.get("fp_groups", {}).items()) if fp else []
     for p in parts:
         apply_mods(p)
-    target = WEAPONS[name]["tris"]
+        if fp:
+            p.data.transform(Matrix.Translation(fp_shift))
+    target = w.get("fp_tris", w["tris"]) if fp else w["tris"]
     lows = make_low(parts, target)
+    if fp and groups:
+        for p, lo in zip(parts, lows):
+            pid = _fp_part_id(p.name, groups)
+            attr = lo.data.attributes.get("part_id") or lo.data.attributes.new("part_id", "INT", "FACE")
+            attr.data.foreach_set("value", [pid] * len(lo.data.polygons))
     explode(parts, 1)
     explode(lows, 1)
     high = join(parts, f"{name}_high")
@@ -702,30 +869,38 @@ def bake_and_export(name, parts, out_dir):
     bakeutil.unwrap(low, angle_deg=50.0, margin=0.004)
     tex_dir = os.path.join(out_dir, "textures")
     mats = [m for m in M.values()]
-    tex = bakeutil.bake_textures(high, low, mats, args.tex, tex_dir, name, cage=0.0015, ray=0.006,
-                                 ao_distance=0.02, grime=0.35, log=print)
+    stem = f"{name}_fp" if fp else name
+    # Parts are exploded 1.0 m apart during bake, so a generous cage/ray completely avoids ray-miss black spots.
+    tex = bakeutil.bake_textures(high, low, mats, args.tex, tex_dir, stem, cage=0.0055, ray=0.022,
+                                 ao_distance=0.022, grime=0.32, log=print)
     bpy.data.objects.remove(high)
     for v in low.data.vertices:
         v.co.z -= round(v.co.z)
     em = tex.pop("emission")
     bpy.data.images.remove(em)
     try:
-        os.remove(os.path.join(tex_dir, f"{name}_emission.png"))
+        os.remove(os.path.join(tex_dir, f"{stem}_emission.png"))
     except OSError:
         pass
-    m = bakeutil.apply_baked_material(low, {**tex, "emission": bpy.data.images.new("black", 4, 4)}, name,
+    m = bakeutil.apply_baked_material(low, {**tex, "emission": bpy.data.images.new("black", 4, 4)}, stem,
                                       emission_strength=0.0)
     # No emission: drop the node so the exporter writes none.
     for n in list(m.node_tree.nodes):
         if n.type == "TEX_IMAGE" and n.image and n.image.name == "black":
             m.node_tree.nodes.remove(n)
+    out_name = {"pump": "ithaca37_fp", "smg": "uzi_fp", "type56": "type56_fp"}.get(name, f"{name}_fp") if fp else name
+    path = os.path.join(out_dir, f"{out_name}.gltf")
+    if fp and groups:
+        split_obs = _split_by_part_id(low, [g[0] for g in groups])
+        bakeutil.export_gltf_many(split_obs, path)
+        print(f"{out_name}: FP {sum(tri(o) for o in split_obs)} tris ({[o.name for o in split_obs]}) -> {path}")
+        return split_obs
     low.data.shade_smooth()
     low.modifiers.new("tri", "TRIANGULATE")
     apply_mods(low)
-    path = os.path.join(out_dir, f"{name}.gltf")
     bakeutil.export_gltf(low, path)
     print(f"{name}: LOW {tri(low)} tris -> {path}")
-    return low
+    return [low]
 
 
 def reduce_player_model(name, out_dir):
@@ -781,7 +956,7 @@ def reduce_player_model(name, out_dir):
     return low
 
 
-def setup_render(samples, res=(1600, 700)):
+def setup_render(samples, res=(960, 420)):
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = samples
@@ -831,7 +1006,7 @@ def bbox(obs):
 def render_previews(name, obs, stem):
     lo, hi = bbox(obs)
     tall = (hi.z - lo.z) > (hi.x - lo.x)
-    cam = setup_render(args.samples if not args.fast else 16, (1000, 1300) if tall else (1600, 700))
+    cam = setup_render(args.samples if not args.fast else 16, (720, 920) if tall else (960, 420))
     c = (lo + hi) / 2
     span = max(hi.x - lo.x, hi.z - lo.z) * 1.12
     shoot(cam, f"{stem}_{name}_right.png", (c.x, -2.0, c.z), (c.x, 0, c.z), ortho=span)
@@ -887,13 +1062,13 @@ for name in names:
         render_overlay(name, obs, args.overlay)
         continue
     if args.out:
-        low = bake_and_export(name, obs, os.path.abspath(args.out))
-        obs = [low]
+        obs = bake_and_export(name, obs, os.path.abspath(args.out), fp=args.fp)
         mx = WEAPONS[name].get("muzzle")
         if mx is None and "muzzle_px" in WEAPONS[name]:
             F = Frame(WEAPONS[name].get("frame") or load_outlines(WEAPONS[name].get("outlines", name))["frames"]["main"])
             mx = F.P(*WEAPONS[name]["muzzle_px"])
         if mx is not None:
-            print(f"{name}: muzzle = Vector3({mx[0]:.3f}, {mx[1]:.3f}, 0)")
+            sx, _sy, sz = WEAPONS[name].get("fp_shift", (0.0, 0.0, 0.0)) if args.fp else (0.0, 0.0, 0.0)
+            print(f"{name}: muzzle = Vector3({mx[0] + sx:.4f}, {mx[1] + sz:.4f}, 0)")
     if args.preview:
         render_previews(name, obs, args.preview)

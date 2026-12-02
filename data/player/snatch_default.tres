@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="SnatchConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/weapons/snatch_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+collar_check_pop_chance = 0.72
+stagger_pop_chance = 0.38
+chop_interrupt_pop_chance = 0.7
+melee_strike_pop_chance = 0.6
+launch_pop_chance = 0.55
+close_kill_pop_chance = 0.45
+melee_kill_pop_chance = 0.75
+close_kill_range = 7.5
+pop_up_speed = 5.2
+pop_toward_player = 2.1
+pop_gravity_scale = 0.46
+pop_spin_rad = 11.5
+ground_grace_time = 0.4
+max_air_window = 3.0
+max_dropped_weapons = 12
+snatch_reach = 4.0
+snatch_aim_reach = 5.0
+snatch_cone_deg = 44.0
+snatch_close_range = 1.8
+catch_fly_time = 0.095
+catch_draw_boost = 2.6
+catch_hitstop = Vector2(0.032, 0.14)
+catch_kick_deg = Vector3(1.4, -1.6, 3.2)
+catch_rumble = Vector3(0.45, 0.75, 0.11)
+empty_discard_delay = 0.24
+discard_throw_speed = 5.5
+return_draw_boost = 2.2

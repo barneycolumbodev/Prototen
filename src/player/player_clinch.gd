@@ -550,8 +550,12 @@ func _update_prompt() -> void:
 	prompt_target = null
 	if not player.input_enabled or player.dead:
 		return
+	if player.melee_weapon and (player.melee_weapon.is_embedded() or player.melee_weapon.is_wrenching()):
+		return
 	if boss_execution():
 		return  # the boss bar shows RB EXECUTE
+	if player.snatch and player.snatch.has_target():
+		return  # the HUD shows RB SNATCH <WEAPON> (takes priority over Clinch)
 	var w: Enemy = wrench_target()
 	if w:
 		prompt = &"wrench"
@@ -585,9 +589,14 @@ func _update_prompt() -> void:
 # ------------------------------------------------------------------ RB from empty hands
 
 func _press() -> void:
+	if player.melee_weapon and (player.melee_weapon.is_embedded() or player.melee_weapon.is_wrenching()):
+		return
 	var ex: BossExecution = boss_execution()
 	if ex:
 		ex.begin()
+		return
+	# Midair / pinned enemy weapon snatch takes priority over Clinch on RB.
+	if player.snatch and player.snatch.try_snatch():
 		return
 	var w: Enemy = wrench_target()
 	if w:
@@ -686,8 +695,14 @@ func _start_hold(pull_from: Vector3, mass_kg: float, seconds: float) -> void:
 	player.fov_clinch_deg = -cfg.fov_punch_deg
 	if victim:
 		victim.shield_for = self
-	# The sidearm comes up over his shoulder; the M32 gets ready for X.
+	# Discard any snatched melee blade or two-handed stolen firearm so the sidearm comes up cleanly
+	# (keep a snatched .44 Magnum since it is a sidearm!).
 	var w: PlayerWeapon = player.weapon()
+	if player.snatch and player.snatch.has_snatched_weapon():
+		var keep_snatched_sidearm: bool = w != null and w.is_snatched_active() and w.data != null and w.data.sidearm
+		if not keep_snatched_sidearm:
+			player.snatch.discard_active(true, true)
+	# The sidearm comes up over his shoulder; the M32 gets ready for X.
 	if w:
 		w.clinch_begin(cfg.sidearm_draw_speed)
 		var gi: int = w.grenade_slot()

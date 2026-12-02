@@ -165,6 +165,9 @@ var _thrown_hit: Array[Node] = []
 ## (no thinking, no shooting, out of the "enemies" group), kicking and
 ## clawing; the operative puts him where he hangs every physics tick.
 var clinched: bool = false
+## Pinned with a snatched Fire Axe or Cleaver embedded in shoulder/chest (awaiting LT wrench/rip).
+var melee_embedded: bool = false
+var _embed_thrash: float = 0.0
 ## His wrist was caught in the chop's wind-up (the parry-clinch).
 var parried: bool = false
 var _clinch_thrash: float = 0.0
@@ -424,6 +427,9 @@ func on_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 				EventBus.target_hit.emit(&"kill", hit)
 				EventBus.damage_applied.emit(hit.damage, self)
 				return
+			var p_st: Player = hit.shooter as Player
+			if p_st and p_st.snatch_config:
+				try_pop_weapon(p_st, p_st.snatch_config.stagger_pop_chance)
 		_react(zone, dmg, hit)
 	EventBus.target_hit.emit(kind, hit)
 	EventBus.damage_applied.emit(hit.damage, self)
@@ -508,12 +514,16 @@ func knock_back(push: Vector3, from: Node, damage: float, morale_loss: float) ->
 ## flies through other men instead of landing on them, and bowls them over.
 func launch(v: Vector3, from: Node, morale_loss: float, gravity: float, tumble_deg: float, stun: float,
 		damage: float = 0.0, max_speed: float = 10.0, wall_slam_damage: float = 0.0, domino: DropkickConfig = null) -> void:
-	if not alive or held or clinched or _thrown_speed > 0.0 or boss:
+	if not alive or held or clinched or melee_embedded or _thrown_speed > 0.0 or boss:
 		return
+	var was_winding_up: bool = melee != null and melee.is_winding_up()
 	if melee:
 		melee.reset()
 	if flamer:
 		flamer.reset()
+	var p_launch: Player = from as Player
+	if p_launch and p_launch.snatch_config:
+		try_pop_weapon(p_launch, 1.0 if was_winding_up else p_launch.snatch_config.launch_pop_chance)
 	_launch_burst_speed = 0.0
 	_launch_land_damage = 0.0
 	_launch_spin = 0.0
@@ -782,11 +792,11 @@ func clinch_grab(by: Node) -> bool:
 	_release_token()
 	_stop()
 	if has_gun and flamer == null:
-		has_gun = false
-		var spin: Vector3 = Vector3(_rng.randf_range(-0.8, 0.8), 0.1, _rng.randf_range(-0.8, 0.8))
-		var dropped: RigidBody3D = body.drop_gun(spin + (Vector3(_rng.randf_range(-2.0, 2.0), 2.0, 0.0) if parried else Vector3.ZERO))
-		if dropped and parried:
-			dropped.angular_velocity = Vector3(_rng.randf_range(-14.0, 14.0), _rng.randf_range(-6.0, 6.0), _rng.randf_range(-14.0, 14.0))
+		if parried:
+			pop_weapon(by, true)
+		else:
+			has_gun = false
+			body.drop_gun(Vector3(_rng.randf_range(-0.8, 0.8), 0.1, _rng.randf_range(-0.8, 0.8)), false)
 	(get_node(^"Capsule") as CollisionShape3D).disabled = true
 	# Hauled back by the neck, up on his toes, his hands at his throat.
 	body.set_stance(&"choked")
@@ -984,10 +994,12 @@ func clinch_drop(away: Vector3, by: Node, stun: float) -> void:
 
 ## The Collar Check: a stiff-arm on a man too braced to take. His gun goes
 ## off-line, he staggers back, and his Brace drops for a moment (the next RB
-## may clinch him).
+## may clinch him). Also has a high chance to knock his weapon spinning into
+## the air for an immediate RB Snatch (docs/design.md §5.7d).
 func collar_check(dir: Vector3, by: Node, cfg: ClinchConfig) -> void:
 	if not alive:
 		return
+	var was_staggered: bool = staggered()
 	_aim_off_left = cfg.check_aim_off
 	_brace_cut = cfg.check_brace_cut
 	_brace_cut_left = cfg.check_brace_time
@@ -997,7 +1009,121 @@ func collar_check(dir: Vector3, by: Node, cfg: ClinchConfig) -> void:
 		body.flinch(dir, 1.2, false)
 		Sfx.play_at(&"impact_flesh", body.chest_position(), -2.0, 0.1)
 		return
+	var p_cc: Player = by as Player
+	if p_cc and p_cc.snatch_config:
+		var chance: float = 1.0 if (arm_hurt or was_staggered) else p_cc.snatch_config.collar_check_pop_chance
+		try_pop_weapon(p_cc, chance)
 	knock_back(dir * cfg.check_push + Vector3.UP * 0.4, by, 0.0, 0.12)
+
+
+# ------------------------------------------------------------------ Snatch disarm & melee embed (§5.7d)
+
+## Rolls `chance` (0..1) to knock this enemy's weapon spinning into the air for RB Snatch.
+func try_pop_weapon(by: Node, chance: float) -> SnatchableWeapon:
+	if chance <= 0.0 or not has_gun or body == null or body.gun == null or flamer != null or boss != null:
+		return null
+	if chance < 1.0 and _rng.randf() >= chance:
+		return null
+	return pop_weapon(by, false)
+
+
+## Launches this enemy's weapon spinning upward into a catchable airborne arc.
+## Returns the spawned SnatchableWeapon, or null if he had no snatchable weapon.
+func pop_weapon(by: Node, _force: bool = false) -> SnatchableWeapon:
+	if body == null or body.gun == null or flamer != null or boss != null:
+		return null
+	if not SnatchableWeapon.is_melee_id(body.weapon_id) and not PlayerSnatch.is_supported(body.weapon_id):
+		return null
+	var p: Player = by as Player
+	if p == null and squad:
+		p = squad.player()
+	var s_cfg: SnatchConfig = p.snatch_config if (p and p.snatch_config) else preload("res://data/player/snatch_default.tres")
+	var at: Vector3 = body.gun.global_position
+	var toward: Vector3 = Vector3.ZERO
+	if p:
+		var flat: Vector3 = p.global_position - at
+		flat.y = 0.0
+		if flat.length() > 0.25:
+			toward = flat.normalized() * s_cfg.pop_toward_player
+	var side: Vector3 = Vector3(_rng.randf_range(-0.65, 0.65), 0.0, _rng.randf_range(-0.65, 0.65))
+	var vel: Vector3 = Vector3.UP * s_cfg.pop_up_speed + toward + side
+	has_gun = false
+	var sw: SnatchableWeapon = body.drop_gun(vel, true, s_cfg) as SnatchableWeapon
+	if sw == null:
+		return null
+	Sfx.play_at(&"snatch_pop", at, 1.0, 0.1)
+	if alive and not clinched and not melee_embedded and not launched and not passive:
+		morale -= 0.28
+		if morale < 0.45 and p and global_position.distance_to(p.global_position) < 16.0:
+			_enter(State.SURRENDER)
+		else:
+			_enter(State.FLEE)
+	return sw
+
+
+## True if a Fire Axe / Cleaver power strike can sink into this enemy for the LT wrench/rip finisher.
+func can_be_melee_embedded() -> bool:
+	return alive and not clinched and not held and not engulfed and not melee_embedded and boss == null
+
+
+## Locks the enemy in place with an axe/cleaver sunk into his shoulder or ribcage.
+func melee_embed_lock(by: Node, _hit_at: Vector3, _zone: StringName) -> void:
+	if not can_be_melee_embedded():
+		return
+	melee_embedded = true
+	if launched:
+		launched = false
+		_launch_air = false
+		_launch_tilt = 0.0
+		_launch_domino = null
+		collision_mask = COLLIDE_MASK
+		_apply_tumble()
+	_knock = Vector3.ZERO
+	velocity = Vector3.ZERO
+	if melee:
+		melee.reset()
+	if flamer:
+		flamer.reset()
+	_release_token()
+	_stop()
+	if has_gun and flamer == null:
+		pop_weapon(by, false)
+	(get_node(^"Capsule") as CollisionShape3D).disabled = true
+	body.set_stance(&"gut")
+	body.set_aim(0.0, 0.0, 0.0)
+	_embed_thrash = 0.0
+	_pain_cooldown = 0.0
+	vocal(&"death_choke", 1.5, 0.1)
+
+
+func melee_embed_place(at: Vector3, yaw: float) -> void:
+	global_position = at
+	face(yaw)
+
+
+func melee_embed_release() -> void:
+	if not melee_embedded:
+		return
+	melee_embedded = false
+	(get_node(^"Capsule") as CollisionShape3D).disabled = false
+	velocity = Vector3.ZERO
+
+
+func _update_melee_embedded(delta: float) -> void:
+	_update_bleeders(delta)
+	_update_burn(delta)
+	if not alive:
+		return
+	_embed_thrash -= delta
+	if _embed_thrash <= 0.0:
+		_embed_thrash = _rng.randf_range(0.09, 0.19)
+		var dir: Vector3 = Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-0.3, 0.5), _rng.randf_range(-1, 1)).normalized()
+		body.flinch(dir, _rng.randf_range(1.2, 2.3), _rng.randf() < 0.35)
+	_pain_cooldown -= delta
+	if _pain_cooldown <= 0.0:
+		_pain_cooldown = _rng.randf_range(0.55, 1.0)
+		vocal(&"death_choke" if _rng.randf() < 0.5 else &"enemy_pain", 1.0, 0.14)
+	body.set_motion(Vector3.ZERO)
 
 
 ## Held: kicking and clawing at the hand on his collar. Bleeding, burning and
@@ -1356,10 +1482,13 @@ func _react(zone: StringName, dmg: float, hit: BallisticHit) -> void:
 		arm_hurt = arm_hurt or zone_damage.get(zone, 0.0) > config.limb_cripple * 0.6
 		var drop: float = {&"r_hand": 0.8, &"l_hand": 0.55, &"r_forearm": 0.5, &"l_forearm": 0.35}.get(zone, 0.15)
 		if has_gun and _rng.randf() < drop:
-			has_gun = false
 			if flamer:
+				has_gun = false
 				flamer.on_death()
-			body.drop_gun(hit.direction * 2.0 + Vector3.UP)
+				body.drop_gun(hit.direction * 2.0 + Vector3.UP)
+			elif pop_weapon(hit.shooter, true) == null:
+				has_gun = false
+				body.drop_gun(hit.direction * 2.0 + Vector3.UP)
 			morale -= 0.25
 			if morale < 0.45 and squad and squad.player() and global_position.distance_to(squad.player().global_position) < 18.0:
 				_enter(State.SURRENDER)
@@ -1371,6 +1500,9 @@ func _react(zone: StringName, dmg: float, hit: BallisticHit) -> void:
 		return
 	elif dmg > 35.0 and _rng.randf() < 0.5:
 		body.play_stumble()
+		var p_r: Player = hit.shooter as Player
+		if p_r and p_r.snatch_config:
+			try_pop_weapon(p_r, p_r.snatch_config.stagger_pop_chance)
 	if _pain_cooldown <= 0.0:
 		_pain_cooldown = 2.0
 		vocal(&"enemy_pain", -4.0)
@@ -1662,6 +1794,7 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot") -> vo
 		return
 	alive = false
 	clinched = false
+	melee_embedded = false
 	state_before_death = state
 	_enter(State.DEAD)
 	remove_from_group(&"enemies")
@@ -1672,7 +1805,18 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot") -> vo
 	if flamer:
 		flamer.on_death()
 	if body.gun:
-		body.drop_gun(velocity + (hit.direction if hit else Vector3.ZERO) * 1.5 + Vector3.UP)
+		var p_kill: Player = (hit.shooter as Player) if hit else null
+		if p_kill == null:
+			p_kill = get_tree().get_first_node_in_group(&"player") as Player
+		var popped_on_kill: bool = false
+		if p_kill and p_kill.snatch_config and flamer == null:
+			var dist_p: float = global_position.distance_to(p_kill.global_position)
+			if dist_p <= p_kill.snatch_config.close_kill_range:
+				var chance: float = p_kill.snatch_config.melee_kill_pop_chance if config.melee else p_kill.snatch_config.close_kill_pop_chance
+				if _rng.randf() < chance and pop_weapon(p_kill, true) != null:
+					popped_on_kill = true
+		if not popped_on_kill and body.gun:
+			body.drop_gun(velocity + (hit.direction if hit else Vector3.ZERO) * 1.5 + Vector3.UP)
 	var impulse: Vector3 = Vector3.ZERO
 	var point: Vector3 = body.chest_position()
 	if hit and cause == &"burn":
@@ -1774,6 +1918,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if clinched:
 		_update_clinched(delta)
+		return
+	if melee_embedded:
+		_update_melee_embedded(delta)
 		return
 	if held or _thrown_speed > 0.0:
 		if flamer:
