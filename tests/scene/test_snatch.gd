@@ -135,6 +135,27 @@ func test_snatched_firearm_single_mag_no_wheel_and_auto_discard() -> void:
 	assert_eq(w.data.display_name, owned_name, "Player should return rapidly to their owned gun")
 
 
+func test_every_snatched_firearm_fires_on_first_pull() -> void:
+	# Regression: snatched guns came up with a full magazine but nothing chambered,
+	# so RT only dry-clicked. Each must fire its first round and count down.
+	var w: PlayerWeapon = player.weapon()
+	for id: StringName in [&"type56", &"pump", &"smg", &"magnum44", &"m32"]:
+		var sw: SnatchableWeapon = _spawn_popped(id)
+		await wait_physics_frames(2)
+		assert_true(player.snatch.script_snatch(sw), "Should snatch %s" % id)
+		var full: int = w.mechanism.loaded()
+		assert_eq(full, w.data.magazine_size, "%s starts with a full magazine" % id)
+		await wait_physics_frames(45)  # out of the draw
+		assert_eq(w.mechanism.state, GunMechanism.State.READY, "%s should be ready to fire" % id)
+		w.script_input(true, false)
+		await wait_physics_frames(3)
+		w.end_script_input()
+		assert_true(w.is_snatched_active(), "%s should still be in hand after one shot" % id)
+		assert_eq(w.mechanism.loaded(), full - 1, "%s should fire a round, not dry-click" % id)
+		player.snatch.discard_active(false, true)
+		await wait_physics_frames(30)
+
+
 func test_rapid_weapon_chaining() -> void:
 	var sw1: SnatchableWeapon = _spawn_popped(&"type56")
 	await wait_physics_frames(2)
