@@ -1,36 +1,51 @@
-"""Glock 22 Gen 4: .40 S&W service pistol with a dropped-in auto sear ("switch")
-and a 22-round extended magazine (owner, 2026-11-12). Second version, same day:
-the owner called the first one "a piece of polygon chunk" and asked for a faithful,
-detailed Glock on the Five-seveN's level of realism.
+"""Glock 22 Gen 4: .40 S&W, with a dropped-in auto sear ("switch") and a 22-round magazine,
+traced from a photo of a real Gen 4 Glock (owner, 2026-11-12; rebuilt 2026-12-03).
 
-Real dimensions (Glock's published figures for the G22 Gen 4): slide 186.5 mm
-long and 25.5 mm wide, barrel 114 mm, sight radius 165 mm, height with a flush
-magazine 138 mm. The bore sits ~10 mm under the slide top (Glock's low bore axis),
-front post 6.1 mm and rear sight 6.5 mm tall.
+Third version. The owner (2026-12-03): "meticulously make new 3D models for the Glock pistol
+and the 5.7 pistol using the same methods that you did for the AUG and the SPAS-12 ... an
+actual sample photo of the firearm ... trace it out and make a super accurate detailed
+model". The second version (2026-11-12) was built to Glock's published dimensions; its slide
+came out 8 mm too tall and its grip, guard and sights were drawn by eye.
 
-How it is built:
-- Polymer frame: one signed-distance sculpt (raw_assets/_lib/sdf.py) so the grip,
-  dust cover, beavertail and trigger guard blend into each other like a moulded
-  part: Gen 4 finger grooves, the backstrap "hump", flared magazine well with the
-  side cut-outs, squared trigger guard, single-slot accessory rail, rough-texture
-  (RTF) panels on the grip as a pyramid stipple in the material.
-- Steel: the slide, sights, barrel, controls and switch are hard-surface parts
-  (booleans + bevels) from raw_assets/_lib/hardsurface.py.
+Traced, not guessed: every side outline is in pixels of a left-side photo of a real Gen 4
+Glock 17 (UK MOD, OGL; the G22 is the same frame and, outside, the same 186.5 mm slide),
+read off gridded crops by trace.py into outline.json and turned into metres here by `P()`.
+Scale 7.53 px/mm (the slide); it gives Glock's 202 mm overall and 139 mm height.
+The right side (the ejection port, the extractor, the frame's "MADE IN AUSTRIA" stamp) is
+read from the MOD's right-side photo of the same model, scaled by the slide.
+`--overlay out.png --photo <the photo>` renders an orthographic left view at the photo's
+scale and draws its outline over the photo (docs/previews/glock22_overlay.png). Widths are
+Glock's: a 25.5 mm slide, 32.5 mm over the slide stop.
 
-The grip is on the Five-seveN's grip line (GRIP_TOP/AXIS, 25.5 x 15 mm half sizes)
-so the shared first-person hands (raw_assets/characters/fp_arms/build.py) close on it,
-and the trigger face sits where their index finger is (x ~ -0.005).
+As the photo shows it: the slide, 20.3 mm tall on its flat, with the Gen 4 bevels round the
+nose and the top, seven V-grooves at the back, the rounded rear corner, the low U-notch rear
+sight and the front post, the slide-stop notch with the stop's tip in it, the GLOCK box
+logo, "22 Gen4", "AUSTRIA" and ".40" on the left, the port, the barrel hood and the
+extractor on the right; the frame with the rounded nose of the dust cover and its rail
+grooves and single cross slot, the squared trigger guard with the hooked front, the
+trigger with its safety blade, the recessed slide lock with its ribbed tab, the slide stop
+with its serrated tab, three pins, the Gen 4 magazine catch, the beavertail, the grip with
+its three finger grooves, the backstrap's seam and hump, the RTF stipple, the GLOCK logo low
+on the grip, the flared magazine well.
 
-Moving parts (glTF nodes): body, slide (with sights, extractor and the switch: it
-replaces the slide cover plate), magazine (with the top round, seen on reloads).
+Kept for the game (design §4.5a): the switch (a machined back plate with the sear block and
+a selector lever past the right side, in place of the slide's cover plate), the 22-round
+magazine sticking out 40 mm below the grip, tritium night sights. The grip lies on the
+shared pistol hands' grip line (raw_assets/characters/fp_arms; the photo's grip is raked
+20.9 deg, the hands' 19.9), matched at the middle of the hand.
 
-Axes: +X = muzzle, +Z = up, -Y = the gun's RIGHT side. Origin = bore axis. Metres.
+Moving parts (glTF nodes): body, slide (sights, extractor, the switch), magazine (with the
+top round). Axes: +X = muzzle, +Z = up, -Y = the gun's RIGHT side. Origin = bore axis.
 
-Run:  tools/blender.sh raw_assets/weapons/glock22/build.py \
-        --out assets/weapons/glock22/glock22.gltf --tex 4096 --preview docs/previews/glock22.png
-      Without --out the procedural HIGH model is rendered (fast look; add --fast).
+Run:
+  tools/blender.sh raw_assets/weapons/glock22/build.py --out assets/weapons/glock22/glock22.gltf --tex 4096 \\
+      --preview docs/previews/glock22.png
+  Fast look at the HIGH model (no bake): --preview /tmp/g22.png [--shots side,beauty] [--fast]
+  Photo match: --overlay /tmp/g22_overlay.png --photo "GLOCK_17_Gen_4_Pistol_MOD_45160305.jpg"
+  Numbers for data/weapons/glock22.tres: --print-data
 """
 import argparse
+import json
 import math
 import os
 import sys
@@ -43,6 +58,7 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "_lib"))
 import bakeutil  # noqa: E402
+import field2d as f2  # noqa: E402
 import hardsurface as hs  # noqa: E402
 import sdf  # noqa: E402
 
@@ -55,9 +71,10 @@ ap.add_argument("--preview", default="", help="preview stem; renders <stem>_<sho
 ap.add_argument("--shots", default="side,left,beauty,rear,detail,under", help="which preview shots")
 ap.add_argument("--samples", type=int, default=96)
 ap.add_argument("--res", default="1600x900")
-ap.add_argument("--fast", action="store_true", help="coarse frame sculpt and few samples (shape checks)")
-ap.add_argument("--low-tris", type=int, default=7000, help="target triangles for the LOW frame")
-ap.add_argument("--diagnose", action="store_true", help="check the LOW frame against the HIGH sculpt")
+ap.add_argument("--fast", action="store_true", help="coarse sculpts and few samples (shape checks)")
+ap.add_argument("--overlay", default="", help="render the photo-scale left view to this png")
+ap.add_argument("--photo", default="", help="the reference photo (outline drawn over it)")
+ap.add_argument("--print-data", action="store_true", help="print the WeaponData numbers and quit")
 args = ap.parse_args(argv)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -65,6 +82,7 @@ scene = bpy.context.scene
 V = Vector
 mat = hs.material
 F32 = np.float32
+PI = math.pi
 
 
 # ---------------------------------------------------------------- materials
@@ -172,22 +190,67 @@ M_COPPER = mat("copper_jacket", (0.66, 0.33, 0.20), 0.3, 1.0)
 MATERIALS = [M_SLIDE, M_FRAME, M_GRIP, M_STEEL, M_BARREL, M_BRIGHT, M_BORE, M_SWITCH, M_WHITE, M_TRITIUM,
              M_MARK, M_LOGO, M_MAG, M_BRASS, M_COPPER]
 
+M_STOP = mat("stop_steel", (0.32, 0.32, 0.33), 0.3, 1.0, brushed=0.06)
+MATERIALS.append(M_STOP)
+
+# ---------------------------------------------------------------- the trace
+# outline.json: trace.py's outlines, in pixels of "GLOCK 17 Gen 4 Pistol MOD 45160305.jpg"
+# (UK MOD, OGL v1.0), a left-side photo (muzzle left), 1920 x 1522. X0_PX puts the grip on
+# the shared hands' grip line: the photo's grip centre line at the middle of the hand
+# (z = -94 mm) lands on it.
+TRACE = json.load(open(os.path.join(HERE, "outline.json")))
+S = TRACE["px_per_mm"] * 1000.0      # px per metre
+X0_PX = 913.6                        # gun x = 0
+BORE_PY = 368.5                      # the bore: 9.5 mm under the slide top (the barrel hood is the top of the port)
+
+
+def P(px, py):
+    """Photo pixel -> (x, z) metres, weapon space (left-side photo: +x to the left)."""
+    return ((X0_PX - px) / S, (BORE_PY - py) / S)
+
+
+def PX(px):
+    return (X0_PX - px) / S
+
+
+def PZ(py):
+    return (BORE_PY - py) / S
+
+
+def traced(pts):
+    return [P(*p) for p in pts]
+
+
 # ---------------------------------------------------------------- dimensions
 SH = 0.01275                  # slide half width (25.5 mm)
-X0, X1 = -0.0935, 0.0930      # slide rear / muzzle face (186.5 mm)
-ZT, ZB = 0.0100, -0.0185      # slide top / bottom (28.5 mm tall, bore 10 mm under the top)
-FRAME_TOP = -0.0188
-FRAME_HW = 0.0119             # frame half width under the slide
-DUST_BOT = -0.0325            # dust cover / rail bottom
-FRAME_FRONT = 0.0790
-GT = np.array((-0.054, 0.0, -0.050))          # grip line (shared with the Five-seveN and the hands)
+FHW = 0.0119                  # frame under the slide
+GHW = 0.0150                  # grip
+GUARD_HW = 0.0050
+X0, X1 = PX(1575.0), PX(171.0)            # slide rear / muzzle face (186.5 mm)
+ZT, ZB = PZ(297.0), PZ(TRACE["parting"])  # slide top / bottom
+SIGHT_Z = PZ(275.0)                       # front post top: the sight line
+PORT_X0, PORT_X1 = X0 + 0.0573, X0 + 0.0838   # ejection port (right-side photo, scaled by the slide)
+PORT_Z = ZT - 0.0095
+GT = np.array((-0.054, 0.0, -0.050))          # the hands' grip line
 _ax = np.array((-0.029, 0.0, -0.080))
 AX = _ax / np.linalg.norm(_ax)                # down the grip
 FW = np.array((-AX[2], 0.0, AX[0]))           # toward the front strap
-HB = 0.066                                    # grip bottom (distance down the grip line)
-LOW_SHARP_DEG = 35.0
+GRIP_BOT = PZ(1243.0)                          # the frame's bottom (the magazine well's mouth)
 MAG_DROP = 0.040                              # the 22-round magazine sticks out this far
-SIGHT_Z = ZT + 0.0063                         # sight line (top of the front post / rear blade)
+LOW_SHARP_DEG = 35.0
+
+# Regions and lines read off the photo (pixels).
+GRIP_ZONE = [(1060, 600), (1560, 556), (1640, 500), (1720, 500), (1720, 1300), (1060, 1300)]
+GUARD_LINE = [(1045, 786), (1000, 786), (900, 782), (800, 778), (742, 770), (729, 740), (729, 680), (735, 622)]
+BACKSTRAP_SEAM = [(1433, 667), (1458, 765), (1500, 890), (1542, 1015), (1583, 1140), (1608, 1215)]
+RTF = [(1150, 725), (1300, 700), (1440, 650), (1500, 650), (1720, 1185), (1190, 1185)]
+LOCK_RECESS = [(790, 468), (870, 462), (892, 500), (880, 556), (800, 560), (778, 520)]
+SERRATIONS = [1264, 1302, 1340, 1378, 1416, 1454, 1492]
+SERR_TOP = 310.0
+NOTCH = (798, 871)            # the slide-stop notch in the slide's lower left edge
+PINS = [((969, 479), 0.0015), ((956, 537), 0.0019), ((1433, 661), 0.0015)]
+MAG_CATCH = [(1128, 694), (1200, 666), (1212, 726), (1144, 747)]
+GRIP_LOGO = (1480, 1052)
 
 PART_IDS = {"body": 0, "slide": 1, "magazine": 2}
 CURRENT = ["body"]
@@ -229,24 +292,6 @@ def joined_cutter(name, obs):
     return ob
 
 
-def wedge_xz(name, p1, p2, far, width=0.08, y=0.0):
-    """Cutter for a chamfer: the triangle beyond the line p1-p2 (side view), across Y."""
-    p1, p2 = V((p1[0], 0, p1[1])), V((p2[0], 0, p2[1]))
-    d = p2 - p1
-    a, b = p1 - d * 0.6, p2 + d * 0.6
-    return hs.side_profile(name, [(a.x, a.z), (b.x, b.z), far], width, y=y)
-
-
-def wedge_xy(name, p1, p2, far, height=0.08, z=0.0):
-    """Cutter for a vertical-edge chamfer: the triangle beyond p1-p2 (top view), along Z."""
-    a = V((p1[0], p1[1], 0))
-    b = V((p2[0], p2[1], 0))
-    d = b - a
-    a, b = a - d * 0.6, b + d * 0.6
-    return hs.prism(name, [(a.x, a.y, z - height / 2), (b.x, b.y, z - height / 2), (far[0], far[1], z - height / 2)],
-                    (0, 0, height))
-
-
 def rounded_rect_yz(name, y0, y1, z0, z1, r, x0, x1, seg=6):
     """Rounded rectangle (rear view) extruded along X."""
     pts = []
@@ -257,34 +302,22 @@ def rounded_rect_yz(name, y0, y1, z0, z1, r, x0, x1, seg=6):
     return hs.section(name, pts, x0, x1)
 
 
-# ---------------------------------------------------------------- frame: signed-distance sculpt
-def ss(e0, e1, t):
-    t = np.clip((t - F32(e0)) / F32(e1 - e0), 0.0, 1.0)
-    return t * t * (3.0 - 2.0 * t)
+def profile(name, pts_px, width, y=0.0, smooth=1):
+    xz = f2.chaikin(traced(pts_px), smooth) if smooth else traced(pts_px)
+    # Fewer points on the game model (the bake carries the curve): 0.12 mm off the outline at most.
+    xz = f2.simplify(xz, 0.00003 if hs.D["name"] == "high" else 0.00012)
+    return hs.side_profile(name, [tuple(map(float, p)) for p in xz], width, y=y)
 
 
-def bump(t):
-    t = np.clip(np.abs(t), 0.0, 1.0)
-    return np.cos(t * F32(math.pi / 2)) ** 2
-
-
-def rrect(px, py, ax, ay, r):
-    qx = np.abs(px) - (ax - r)
-    qy = np.abs(py) - (ay - r)
-    return np.sqrt(np.maximum(qx, 0) ** 2 + np.maximum(qy, 0) ** 2) + np.minimum(np.maximum(qx, qy), 0) - r
-
-
-def rinter(a, b, r):
-    """Intersection with a rounded edge of radius r."""
-    a = a + F32(r)
-    b = b + F32(r)
-    return np.sqrt(np.maximum(a, 0) ** 2 + np.maximum(b, 0) ** 2) + np.minimum(np.maximum(a, b), 0) - F32(r)
-
-
-def g_local(x, z):
-    dx = x - F32(GT[0])
-    dz = z - F32(GT[2])
-    return dx * F32(AX[0]) + dz * F32(AX[2]), dx * F32(FW[0]) + dz * F32(FW[2])
+# ---------------------------------------------------------------- 2D fields (built once)
+print("glock22: building the traced outline fields")
+FRAME_F = f2.Field2D(traced(TRACE["parts"]["frame"]), holes=[traced(TRACE["guard_opening"])], res=0.0001)
+SLIDE_F = f2.Field2D(traced(TRACE["parts"]["slide"]), res=0.0001)
+GRIP_F = f2.Field2D(traced(GRIP_ZONE), res=0.0004, pad=0.012)
+GUARD_F = f2.Field2D(traced(GUARD_LINE), res=0.0002, pad=0.008, kind="line")
+SEAM_F = f2.Field2D(f2.chaikin(traced(BACKSTRAP_SEAM), 2, closed=False), res=0.0001, pad=0.002, kind="line")
+LOCK_F = f2.Field2D(f2.chaikin(traced(LOCK_RECESS), 2), res=0.0001, pad=0.003)
+RTF_P = np.asarray(traced(RTF))
 
 
 class FnPrim(sdf.Prim):
@@ -298,101 +331,94 @@ class FnPrim(sdf.Prim):
         return self.f(x, y, z)
 
 
-def grip_front(h):
-    """Front strap offset: three Gen 4 finger grooves (the hands' fingers sit in them)."""
-    g = bump((h - F32(0.0300)) / F32(0.0082)) + bump((h - F32(0.0490)) / F32(0.0082)) \
-        + F32(0.75) * bump((h - F32(0.0672)) / F32(0.0080))
-    return F32(0.0255) - F32(0.0019) * g
+def groove_op(field, width, depth, surface_hw):
+    """A fine groove along a traced line, pressed into both side faces."""
+    def f(F, x, y, z):
+        d = field.sample(x, z)
+        hw = surface_hw(x, z)
+        tube = np.sqrt(d * d + np.maximum(hw - F32(depth) - np.abs(y), 0) ** 2) - F32(width)
+        cut = np.maximum(d - F32(width), hw - F32(depth) - np.abs(y))
+        return np.maximum(F, -np.minimum(tube, cut))
+    return f
 
 
-def grip_back(h):
-    """Backstrap offset with the Glock 'hump' low on the backstrap."""
-    return F32(0.0255) + F32(0.0022) * bump((h - F32(0.046)) / F32(0.026))
+# ---------------------------------------------------------------- frame: the traced outline, sculpted
+def frame_hw(x, z):
+    """Half width: 23.8 mm under the slide, a 30 mm grip, a 10 mm guard bar."""
+    g = f2.ss(0.0040, -0.0040, GRIP_F.sample(x, z))
+    hw = F32(FHW) + F32(GHW - FHW) * g
+    # The magazine well flares 0.6 mm at its mouth.
+    hw = hw + F32(0.0006) * f2.ss(GRIP_BOT + 0.008, GRIP_BOT, z) * g
+    gu = f2.ss(0.0050, 0.0034, GUARD_F.sample(x, z)) * f2.ss(PZ(585), PZ(600), z) * (1 - g)
+    return hw + (F32(GUARD_HW) - hw) * gu, g
 
 
-def grip_width(h):
-    """Half width: the narrow frame at the top widens into the grip, a slight flare at the bottom."""
-    return F32(FRAME_HW) + F32(0.0031) * ss(-0.024, -0.004, h) + F32(0.0006) * ss(0.045, HB, h)
+def frame_f(x, y, z):
+    d2 = FRAME_F.sample(x, z)
+    hw, g = frame_hw(x, z)
+    r = F32(0.0016) + F32(0.0026) * g
+    return f2.rinter(d2, np.abs(y) - hw, r)
 
 
-def grip_f(x, y, z):
-    h, u = g_local(x, z)
-    uf, ub, w = grip_front(h), grip_back(h), grip_width(h)
-    c = (uf - ub) * F32(0.5)
-    a = (uf + ub) * F32(0.5)
-    pu = u - c
-    r = np.where(pu > 0, F32(0.0088), F32(0.0079))
-    d2 = rrect(pu, y, a, w, r)
-    d = rinter(d2, h - F32(HB), 0.0016)
-    return np.maximum(d, F32(-0.050) - h)
+FRAME_LO = (PX(1700), -0.018, PZ(1250))
+FRAME_HI = (PX(165), 0.018, PZ(445))
 
 
-def guard_f(x, y, z):
-    # Squared Glock trigger guard: flat front, straight bottom, a soft corner between.
-    d2 = rrect(x - F32(-0.00025), z - F32(-0.04525), F32(0.03375), F32(0.01525), F32(0.0058))
-    w = F32(0.0057) + F32(0.0045) * ss(-0.0405, -0.0335, z)
-    return rinter(d2, np.abs(y) - w, 0.0021)
+def mag_axis_frame():
+    """The magazine's centre line: along the grip, through the photo's floor plate."""
+    bp = np.asarray(TRACE["parts"]["baseplate"])
+    cx, cz = P(float((bp[:, 0].min() + bp[:, 0].max()) / 2), float(bp[:, 1].min()))
+    d = np.array((cx, 0.0, cz)) - GT
+    return float(d @ AX), float(d @ FW)
 
 
-def opening_f(x, y, z):
-    h, u = g_local(x, z)
-    box = rrect(x - F32(-0.0100), z - F32(-0.0440), F32(0.0375), F32(0.0116), F32(0.0040))
-    strap = F32(0.0255) - u
-    return sdf.smax(box, strap, 0.006) + y * F32(0.0)
+MAG_H_MOUTH, MAG_U = mag_axis_frame()     # h of the well's mouth, u of the magazine's centre
+MAG_U += 0.0055                           # the plate's region runs past its rear lip: the photo's plate centre
+MAG_HD, MAG_HW = 0.0168, 0.0112           # body: 33.6 x 22.4 mm (.40 double stack)
 
 
 def magwell_f(x, y, z):
-    h, u = g_local(x, z)
-    fl = np.maximum(h - F32(HB - 0.0045), 0) * F32(0.7)
-    d2 = rrect(u - F32(-0.0008), y, F32(0.0172) + fl, F32(0.0118) + fl, F32(0.0035))
-    return np.maximum(d2, F32(0.030) - h)
-
-
-def grip_bounds():
-    pts = [GT + AX * h + FW * u for h in (-0.05, HB + 0.004) for u in (-0.031, 0.029)]
-    lo = np.min(pts, 0) - 0.002
-    hi = np.max(pts, 0) + 0.002
-    lo[1], hi[1] = -0.018, 0.018
-    return lo, hi
+    dx, dz = x - F32(GT[0]), z - F32(GT[2])
+    h = dx * F32(AX[0]) + dz * F32(AX[2])
+    u = dx * F32(FW[0]) + dz * F32(FW[2])
+    fl = np.maximum(h - F32(MAG_H_MOUTH - 0.006), 0) * F32(0.6)
+    # The flare opens forward and to the sides; the backstrap's heel stays whole.
+    du = u - F32(MAG_U)
+    q = f2.rinter(np.where(du > 0, du - fl, -du) - F32(MAG_HD + 0.0006), np.abs(y) - F32(MAG_HW + 0.0006) - fl,
+                  F32(0.0030))
+    q = np.maximum(q, F32(MAG_H_MOUTH - 0.062) - h)
+    # Walls at least 2.2 mm thick (the finger grooves' valleys), open only at the mouth.
+    wall = np.minimum(FRAME_F.sample(x, z) + F32(0.0022), z - F32(GRIP_BOT + 0.0010))
+    return np.maximum(q, wall)
 
 
 def frame_model():
     m = sdf.Model()
-    # Dust cover and the frame rails over the grip.
-    m.add(sdf.RoundBox(((-0.068 + FRAME_FRONT) / 2, 0.0, (DUST_BOT - 0.0150) / 2),
-                       ((FRAME_FRONT + 0.068) / 2, FRAME_HW, (-0.0150 - DUST_BOT) / 2), r=0.0017))
-    # Grip.
-    lo, hi = grip_bounds()
-    m.add(FnPrim(lo, hi, grip_f), k=0.0035)
-    # Beavertail: a short tang over the web of the hand, just past the slide.
-    m.add(sdf.RoundBox((-0.0838, 0.0, -0.0214), (0.0142, 0.0116, 0.0043), R=sdf.rot((0, 1, 0), 10.0), r=0.0036),
-          k=0.0055)
-    # Trigger guard ring, then its opening (the rear wall is the front strap).
-    m.add(FnPrim((-0.036, -0.013, -0.062), (0.035, 0.013, -0.028), guard_f), k=0.003)
-    m.sub(FnPrim((-0.050, -0.02, -0.058), (0.030, 0.02, -0.030), opening_f), k=0.0008)
-    # Trigger slot in the underside of the frame.
-    m.sub(sdf.RoundBox((-0.0072, 0.0, -0.0315), (0.0072, 0.0043, 0.0032), r=0.0008), k=0.0005)
-    # Magazine well and the Gen 4 cut-outs on both sides of its front edge.
-    m.sub(FnPrim(np.minimum(lo, 0) - 0.01, hi + 0.01, magwell_f), k=0.0007)
-    for side in (-1, 1):
-        c = gp(HB + 0.0012, 0.0205, side * 0.0162)
-        m.sub(sdf.Sphere(tuple(c), 0.0062), k=0.0012)
-    # Accessory rail: a groove along each side of the dust cover and Glock's single cross slot.
-    for side in (-1, 1):
-        m.sub(sdf.RoundBox((0.0580, side * 0.0139, -0.0292), (0.0255, 0.0040, 0.00105), r=0.0003), k=0.0003)
-    m.sub(sdf.RoundBox((0.0598, 0.0, -0.0338), (0.0020, 0.016, 0.0030), r=0.0004), k=0.0003)
-    # Everything ends at the frame top, under the slide.
-    m.fn((-1, -1, -1), (1, 1, 1), lambda f, x, y, z: rinter(f, z - F32(FRAME_TOP), 0.0006))
+    m.add(FnPrim(FRAME_LO, FRAME_HI, frame_f))
+    hw_only = (lambda x, z: frame_hw(x, z)[0])
+    # The rail grooves along both sides of the dust cover.
+    for s in (-1, 1):
+        m.sub(sdf.RoundBox(((PX(202) + PX(576)) / 2 + 0.003, s * FHW, PZ(508.5)),
+                           ((PX(202) - PX(576)) / 2 + 0.003, 0.0014, 0.0017), r=0.0004))
+    # The slide lock sits in a shallow oval recess on both sides.
+    m.fn((PX(900), -0.02, PZ(570)), (PX(770), 0.02, PZ(455)),
+         lambda F, x, y, z: np.maximum(F, -f2.rinter(LOCK_F.sample(x, z), F32(FHW - 0.0009) - np.abs(y),
+                                                    F32(0.0003))))
+    # Trigger slot.
+    tx, _ = P(1015, 0)
+    m.sub(sdf.RoundBox((tx, 0.0, PZ(600)), (0.0060, 0.0036, 0.0030), r=0.0008))
+    # The channel the slide runs in (keeps the parting line dark), the spring's channel at the nose.
+    m.sub(sdf.RoundBox(((PX(176) + PX(1580)) / 2, 0.0, ZB + 0.0002), ((PX(176) - PX(1580)) / 2, FHW - 0.0016,
+                                                                    0.0012), r=0.0004))
+    m.sub(sdf.RoundBox((PX(171), 0.0, -0.0093), (0.012, 0.0034, 0.0034), r=0.0033))
+    # The magazine well.
+    m.sub(FnPrim((PX(1720), -0.02, PZ(1280)), (PX(1100), 0.02, PZ(760)), magwell_f), k=0.0007)
+    if hs.D["text"]:
+        m.fn((PX(1640), -0.02, PZ(1230)), (PX(1420), 0.02, PZ(650)), groove_op(SEAM_F, 0.00035, 0.0003, hw_only))
     return m
 
 
-FRAME_LO = (-0.1045, -0.0180, -0.1265)
-FRAME_HI = (0.0815, 0.0180, -0.0165)
-
-
 def frame_mesh(name, h):
-    # Offset the lattice by odd fractions of a cell: flat faces that land exactly on grid
-    # planes (the grip sides at +-15.0 mm) make the mesher emit stair-step slivers.
     lo = tuple(v + h * f for v, f in zip(FRAME_LO, (0.371, 0.413, 0.297)))
     grid = sdf.Grid(lo, FRAME_HI, h)
     print(f"glock22: sculpting the frame on {grid.shape} ({grid.size / 1e6:.1f} M cells)")
@@ -400,231 +426,319 @@ def frame_mesh(name, h):
     me = sdf.to_mesh(name, F, grid)
     del F
     ob = hs.link(bpy.data.objects.new(name, me))
-    # Materials: smooth polymer, RTF texture on the grip (sides, front strap and backstrap).
+    # Materials: smooth polymer, RTF texture on the grip's sides, front strap and backstrap.
     me.materials.append(M_FRAME)
     me.materials.append(M_GRIP)
     cen = np.empty(len(me.polygons) * 3, np.float32)
     me.polygons.foreach_get("center", cen)
-    cen = cen.reshape(-1, 3).astype(float)
-    d = cen - GT
-    h, u, y = d @ AX, d @ FW, cen[:, 1]
-    thr = 0.0035 - 0.015 * np.clip((-u - 0.008) / 0.012, 0, 1)
-    tex = (h > thr) & (h < HB - 0.0028)
-    fl = np.maximum(h - (HB - 0.0045), 0) * 0.7
-    inside = (h > 0.028) & (np.abs(u + 0.0008) < 0.0176 + fl) & (np.abs(y) < 0.0122 + fl)
-    tex &= ~inside
+    cen = cen.reshape(-1, 3)
+    x, y, z = cen[:, 0], cen[:, 1], cen[:, 2]
+    hw, g = frame_hw(x, z)
+    side = np.abs(y) > hw - 0.0012
+    in_rtf = f2.poly_sdf(x, z, RTF_P) < 0
+    straps = (~side) & (g > 0.6) & (z < PZ(700)) & (z > PZ(1185))
+    lx, lz = P(*GRIP_LOGO)
+    logo = (np.abs(x - lx) < 0.0062) & (np.abs(z - lz) < 0.0038)
+    tex = ((side & in_rtf) | straps) & ~logo
     me.polygons.foreach_set("material_index", tex.astype(np.int32))
     me.shade_smooth()
     PART_OF[ob.name] = "body"
     return ob
 
 
+_SURF = {}
+
+
 def frame_surface_y(x, z, side=1):
     """|y| of the frame surface at (x, z) (for pins and buttons that sit on it)."""
-    m = frame_model()
-    ys = np.linspace(0.0, 0.02, 401)
-    P = np.stack([np.full_like(ys, x), ys * side, np.full_like(ys, z)], 1)
-    f = m.evaluate_points(P)
-    i = int(np.argmax(f > 0))
-    return float(ys[i])
+    key = (round(x, 5), round(z, 5))
+    if key not in _SURF:
+        m = frame_model()
+        ys = np.linspace(0.02, 0.0, 801)   # from outside in (the grip is hollow: the magazine well)
+        pts = np.stack([np.full_like(ys, x), ys * side, np.full_like(ys, z)], 1)
+        f = m.evaluate_points(pts)
+        _SURF[key] = float(ys[max(0, int(np.argmax(f <= 0)) - 1)])
+    return _SURF[key]
 
 
-# ---------------------------------------------------------------- slide
-def build_slide():
+# ---------------------------------------------------------------- slide: the traced outline, sculpted
+def slide_f(x, y, z):
+    d2 = SLIDE_F.sample(x, z)
+    ay = np.abs(y)
+    f = f2.rinter(d2, ay - F32(SH), F32(0.0007))
+    # Gen 4's top bevel: 45 degrees, 2.6 mm, softly rounded.
+    ch = (ay + z - F32(SH + ZT - 0.0026)) * F32(math.sqrt(0.5))
+    return f2.rinter(f, ch, F32(0.0006))
+
+
+SLIDE_LO = (X0 - 0.003, -0.016, ZB - 0.002)
+SLIDE_HI = (X1 + 0.003, 0.016, ZT + 0.002)
+
+
+def slide_model():
+    m = sdf.Model()
+    m.add(FnPrim(SLIDE_LO, SLIDE_HI, slide_f))
+    # Seven V-grooves at the back, both sides, from 1.7 mm under the top bevel to the bottom edge.
+    hwg, dep = 0.00155, 0.0011
+    ln = math.hypot(hwg, dep)
+
+    def serr(F, x, y, z):
+        ay = np.abs(y)
+        v = None
+        for c in SERRATIONS:
+            xc = PX(c)
+            vv = (np.abs(x - F32(xc)) * F32(dep) - (ay - F32(SH - dep)) * F32(hwg)) / F32(ln)
+            v = vv if v is None else np.minimum(v, vv)
+        g = np.maximum(v, z - F32(PZ(SERR_TOP)))
+        return np.maximum(F, -g)
+    m.fn((PX(1510), -0.02, ZB - 0.002), (PX(1245), 0.02, ZT + 0.002), serr)
+    # Ejection port, right side and top, back to the breech face.
+    m.sub(sdf.RoundBox(((PORT_X0 + PORT_X1) / 2, -0.0082, (PORT_Z + ZT + 0.006) / 2),
+                       ((PORT_X1 - PORT_X0) / 2, 0.0098, (ZT + 0.006 - PORT_Z) / 2), r=0.0012), k=0.0004)
+    # Muzzle and the recoil spring's hole under it.
+    m.sub(sdf.RoundBox((X1, 0.0, 0.0), (0.014, 0.0072, 0.0072), r=0.0071))
+    m.sub(sdf.RoundBox((X1, 0.0, -0.0093), (0.012, 0.0034, 0.0034), r=0.0033))
+    # Slide-stop notch (lower left edge) and the channel underneath.
+    n0, n1 = PX(NOTCH[1]), PX(NOTCH[0])
+    m.sub(sdf.RoundBox(((n0 + n1) / 2, SH, ZB), ((n1 - n0) / 2, 0.0030, 0.0017), r=0.0004))
+    m.sub(sdf.RoundBox(((X0 + X1) / 2, 0.0, ZB), ((X1 - X0) / 2 - 0.004, SH - 0.0020, 0.0022), r=0.0006))
+    return m
+
+
+def slide_mesh(name, h):
+    lo = tuple(v + h * f for v, f in zip(SLIDE_LO, (0.371, 0.413, 0.297)))
+    grid = sdf.Grid(lo, SLIDE_HI, h)
+    print(f"glock22: sculpting the slide on {grid.shape} ({grid.size / 1e6:.1f} M cells)")
+    F = slide_model().evaluate(grid)
+    me = sdf.to_mesh(name, F, grid)
+    del F
+    ob = hs.link(bpy.data.objects.new(name, me))
+    me.materials.append(M_SLIDE)
+    me.shade_smooth()
+    PART_OF[ob.name] = "slide"
+    return ob
+
+
+def low_sculpt(builder, name, h, tris):
+    ob = builder(name, h)
+    dec = ob.modifiers.new("decimate", "DECIMATE")
+    dec.ratio = min(1.0, tris / max(1, 2 * len(ob.data.polygons)))
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.convert(target="MESH")
+    return ob
+
+
+# ---------------------------------------------------------------- slide parts
+def build_slide_parts():
     part("slide")
-    h, c = SH, 0.0032
-    slide = hs.section("slide", [(-h + 0.0008, ZB), (h - 0.0008, ZB), (h, ZB + 0.0008), (h, ZT - c), (h - c, ZT),
-                                 (-h + c, ZT), (-h, ZT - c), (-h, ZB + 0.0008)], X0, X1)
-    # Nose: Gen 4's big lower bevel, small top and side bevels; rear: top and side bevels.
-    hs.cut(slide, wedge_xz("nose_low", (X1, ZB + 0.0062), (X1 - 0.0058, ZB), (X1 + 0.02, ZB - 0.02)))
-    hs.cut(slide, wedge_xz("nose_top", (X1, ZT - 0.0013), (X1 - 0.0013, ZT), (X1 + 0.02, ZT + 0.02)))
-    hs.cut(slide, wedge_xz("rear_top", (X0, ZT - 0.0011), (X0 + 0.0011, ZT), (X0 - 0.02, ZT + 0.02)))
-    for s in (-1, 1):
-        hs.cut(slide, wedge_xy(f"nose_side{s}", (X1, s * (h - 0.0012)), (X1 - 0.0012, s * h), (X1 + 0.02, s * 0.03)))
-        hs.cut(slide, wedge_xy(f"rear_side{s}", (X0, s * (h - 0.0007)), (X0 + 0.0007, s * h), (X0 - 0.02, s * 0.03)))
-    # Muzzle and the recoil-spring hole under it.
-    hs.cut(slide, hs.cyl_x("muzzle_hole", 0.0072, X1 - 0.03, X1 + 0.01, verts=48))
-    hs.cut(slide, hs.cyl_x("rod_hole", 0.0042, X1 - 0.02, X1 + 0.01, verts=32, z=-0.0119))
-    # Ejection port: top right, rear edge = breech face.
-    hs.cut(slide, hs.box("ejection_port", (0.0395, 0.0235, 0.022), (-0.01125, -0.00825, 0.0090)))
-    # Nine vertical V-grooves at the rear, both sides (Gen 4).
-    grooves = []
-    for s in (-1, 1):
-        for i in range(9):
-            g = hs.box(f"serr{s}_{i}", (0.0014, 0.0014, 0.0232), (X0 + 0.0060 + i * 0.0036, s * h, -0.0054),
-                       (0, 0, math.pi / 4))
-            grooves.append(g)
-    hs.cut(slide, joined_cutter("serrations", grooves))
-    # Slide-stop notch on the lower left edge.
-    hs.cut(slide, hs.box("stop_notch", (0.0072, 0.0030, 0.0030), (-0.0300, h, ZB + 0.0006)))
-    finish(slide, M_SLIDE, bevel=0.00035, angle=30)
-
-    # Rear sight: steel night sight, U notch, two tritium dots in white rings.
-    rear = hs.section("rear_sight", [(-0.0090, ZT - 0.0004), (0.0090, ZT - 0.0004), (0.0075, ZT + 0.0065),
-                                     (-0.0075, ZT + 0.0065)], -0.0856, -0.0779)
-    hs.cut(rear, hs.box("rear_notch", (0.02, 0.0036, 0.0030), (-0.0816, 0.0, ZT + 0.0068)))
-    hs.cut(rear, hs.cyl_x("rear_notch_u", 0.0018, -0.10, -0.06, verts=24, z=ZT + 0.0053))
-    hs.cut(rear, wedge_xz("rear_ramp", (-0.0779, ZT + 0.0022), (-0.0803, ZT + 0.0065), (-0.06, ZT + 0.02)))
+    # Rear sight (traced): steel night sight with the U notch and two tritium dots in white rings.
+    rear = profile("rear_sight", TRACE["parts"]["rear_sight"], 0.0170)
+    rtop = PZ(266.0)
+    rx = PX(1503.0)
+    hs.cut(rear, hs.box("rear_notch", (0.03, 0.0034, 0.0040), (rx, 0.0, rtop)))
+    hs.cut(rear, hs.cyl_x("rear_notch_u", 0.0017, rx - 0.02, rx + 0.02, verts=24, z=rtop - 0.0020))
     finish(rear, M_STEEL, bevel=0.0003, angle=30)
+    rface = PX(1468.0)    # the face toward the shooter... the photo's rear sight runs 1468..1536
     for s in (-1, 1):
-        finish(hs.cyl_x(f"rear_ring{s}", 0.0016, -0.0860, -0.0854, verts=24, y=s * 0.0050, z=ZT + 0.0034),
-               M_WHITE, bevel=0.0001)
-        finish(hs.cyl_x(f"rear_vial{s}", 0.00085, -0.0862, -0.0858, verts=16, y=s * 0.0050, z=ZT + 0.0034),
-               M_TRITIUM, bevel=0)
-    # Front sight: 3.4 mm post on a small base, one dot facing the shooter.
-    front = hs.section("front_sight", [(-0.0017, ZT - 0.0004), (0.0017, ZT - 0.0004), (0.0017, SIGHT_Z),
-                                       (-0.0017, SIGHT_Z)], 0.0806, 0.0866)
-    hs.cut(front, wedge_xz("front_ramp", (0.0866, ZT + 0.0018), (0.0838, SIGHT_Z), (0.10, SIGHT_Z + 0.02)))
+        finish(hs.cyl_x(f"rear_ring{s}", 0.0015, PX(1538) - 0.0003, PX(1538) + 0.0003, verts=24, y=s * 0.0048,
+                        z=rtop - 0.0018), M_WHITE, bevel=0.0001)
+        finish(hs.cyl_x(f"rear_vial{s}", 0.00080, PX(1538) - 0.0006, PX(1538) - 0.0001, verts=16, y=s * 0.0048,
+                        z=rtop - 0.0018), M_TRITIUM, bevel=0)
+    del rface
+    # Front post (traced) with its dot facing the shooter.
+    front = profile("front_sight", TRACE["parts"]["front_sight"], 0.0034)
     finish(front, M_STEEL, bevel=0.00025, angle=30)
-    finish(hs.box("front_base", (0.0088, 0.0052, 0.0009), (0.0836, 0.0, ZT + 0.0002)), M_STEEL, bevel=0.0003)
-    finish(hs.cyl_x("front_ring", 0.00135, 0.0802, 0.0808, verts=24, z=ZT + 0.0040), M_WHITE, bevel=0.0001)
-    finish(hs.cyl_x("front_vial", 0.0008, 0.0800, 0.0804, verts=16, z=ZT + 0.0040), M_TRITIUM, bevel=0)
-
-    # Extractor (right side, behind the port) with its loaded-chamber bump.
-    finish(hs.box("extractor", (0.0272, 0.0006, 0.0056), (-0.0449, -h - 0.00005, 0.0026)), M_SLIDE, bevel=0.00025)
-    finish(hs.box("extractor_lci", (0.0042, 0.0006, 0.0020), (-0.0336, -h - 0.0003, 0.0026)), M_SLIDE,
+    fs = np.asarray(TRACE["parts"]["front_sight"])
+    fr = PX(float(fs[fs[:, 1] < 290, 0].max()))   # the post's rear face (the region also holds the slide top)
+    finish(hs.cyl_x("front_ring", 0.00125, fr - 0.0004, fr + 0.0002, verts=24, z=SIGHT_Z - 0.0014), M_WHITE,
+           bevel=0.0001)
+    finish(hs.cyl_x("front_vial", 0.0007, fr - 0.0006, fr - 0.0001, verts=16, z=SIGHT_Z - 0.0014), M_TRITIUM, bevel=0)
+    # Extractor (right side, at the port's rear wall) with its loaded-chamber bump.
+    finish(hs.box("extractor", (0.0240, 0.0006, 0.0050), (PORT_X0 - 0.0105, -SH - 0.00005, ZT - 0.0080)), M_SLIDE,
            bevel=0.00025)
-
+    finish(hs.box("extractor_lci", (0.0040, 0.0006, 0.0018), (PORT_X0 - 0.0010, -SH - 0.0003, ZT - 0.0080)), M_SLIDE,
+           bevel=0.00025)
     # The switch: a machined back plate in place of the slide cover plate, the sear block on it
     # and the selector lever reaching out past the right side of the slide.
-    plate = rounded_rect_yz("switch_plate", -0.0080, 0.0080, -0.0130, 0.0050, 0.0018, X0 - 0.0026, X0 + 0.0002)
+    zc = (ZT + ZB) / 2
+    plate = rounded_rect_yz("switch_plate", -0.0080, 0.0080, zc - 0.0090, zc + 0.0090, 0.0018, X0 - 0.0026,
+                            X0 + 0.0002)
     finish(plate, M_SWITCH, bevel=0.0004)
-    blk = rounded_rect_yz("switch_block", -0.0042, 0.0058, -0.0098, 0.0012, 0.0012, X0 - 0.0046, X0 - 0.0020)
+    blk = rounded_rect_yz("switch_block", -0.0042, 0.0058, zc - 0.0062, zc + 0.0048, 0.0012, X0 - 0.0046,
+                          X0 - 0.0020)
     finish(blk, M_SWITCH, bevel=0.0004)
-    arm = hs.prism("switch_lever", [(X0 - 0.0062, -0.0030, 0.0002), (X0 - 0.0062, -0.0030, 0.0046),
-                                    (X0 - 0.0062, -0.0172, 0.0058), (X0 - 0.0062, -0.0192, 0.0040),
-                                    (X0 - 0.0062, -0.0172, 0.0020)], (0.0024, 0, 0))
+    lz = zc + 0.0040
+    arm = hs.prism("switch_lever", [(X0 - 0.0062, -0.0030, lz - 0.0022), (X0 - 0.0062, -0.0030, lz + 0.0022),
+                                    (X0 - 0.0062, -0.0172, lz + 0.0034), (X0 - 0.0062, -0.0192, lz + 0.0016),
+                                    (X0 - 0.0062, -0.0172, lz - 0.0004)], (0.0024, 0, 0))
     finish(arm, M_SWITCH, bevel=0.0004, angle=25)
     for i in range(3):
-        finish(hs.box(f"lever_rib{i}", (0.0030, 0.0005, 0.0030), (X0 - 0.0050, -0.0160 - i * 0.0011, 0.0040)),
+        finish(hs.box(f"lever_rib{i}", (0.0030, 0.0005, 0.0030), (X0 - 0.0050, -0.0160 - i * 0.0011, lz + 0.0016)),
                M_SWITCH, bevel=0.0001)
-    finish(hs.cyl_x("switch_pivot", 0.0021, X0 - 0.0072, X0 - 0.0060, verts=24, y=-0.0040, z=0.0024), M_STEEL,
+    finish(hs.cyl_x("switch_pivot", 0.0021, X0 - 0.0072, X0 - 0.0060, verts=24, y=-0.0040, z=lz), M_STEEL,
            bevel=0.0003)
-    finish(hs.box("pivot_slot", (0.0002, 0.0030, 0.0005), (X0 - 0.00722, -0.0040, 0.0024)), M_BORE, bevel=0)
-    for (yy, zz) in ((0.0058, 0.0030), (0.0058, -0.0108), (-0.0060, -0.0108)):
+    finish(hs.box("pivot_slot", (0.0002, 0.0030, 0.0005), (X0 - 0.00722, -0.0040, lz)), M_BORE, bevel=0)
+    for (yy, zz) in ((0.0058, zc + 0.0066), (0.0058, zc - 0.0066), (-0.0060, zc - 0.0066)):
         finish(hs.cyl_x(f"plate_screw{yy}{zz}", 0.0010, X0 - 0.0030, X0 - 0.0024, verts=12, y=yy, z=zz), M_STEEL,
                bevel=0.0001)
-
-    # Markings: GLOCK 22 Gen4 / AUSTRIA .40 on the left, the serial number on the right.
+    # Markings as on the photo (left): the GLOCK box, "22 Gen4", "AUSTRIA", ".40"; the serial on the right.
     if hs.D["text"]:
-        text("mark_model", "GLOCK  22 Gen4", 0.0043, (0.006, h + 0.00005, -0.0118), (math.pi / 2, 0, math.pi), M_MARK)
-        text("mark_austria", "AUSTRIA  .40", 0.0031, (0.066, h + 0.00005, -0.0114), (math.pi / 2, 0, math.pi),
-             M_MARK)
-        text("mark_serial", "BXRM417", 0.0030, (0.040, -h - 0.00005, -0.0115), (math.pi / 2, 0, 0), M_MARK)
+        yl = SH + 0.00005
+        rot_l = (PI / 2, 0, PI)
+        bx0, bx1 = PX(270), PX(350)
+        bz0, bz1 = PZ(416), PZ(352)
+        frame_pts = [(bx0, bz0), (bx1, bz0), (bx1, bz1), (bx0, bz1)]
+        for i, ((ax, az), (cx, cz)) in enumerate(zip(frame_pts, frame_pts[1:] + frame_pts[:1])):
+            L = math.hypot(cx - ax, cz - az)
+            bar = hs.box(f"logo_box{i}", (L if ax != cx else 0.0005, 0.0001, L if az != cz else 0.0005),
+                         ((ax + cx) / 2, yl, (az + cz) / 2))
+            finish(bar, M_MARK, bevel=0)
+        text("mark_glock", "GLOCK", 0.0036, (PX(281), yl, PZ(400)), rot_l, M_MARK)
+        text("mark_model", "22", 0.0056, (PX(402), yl, PZ(403)), rot_l, M_MARK)
+        text("mark_gen", "Gen4", 0.0034, (PX(441), yl, PZ(400)), rot_l, M_MARK)
+        text("mark_austria", "AUSTRIA", 0.0034, (PX(552), yl, PZ(398)), rot_l, M_MARK)
+        text("mark_cal", ".40", 0.0046, (PX(820), yl, PZ(401)), rot_l, M_MARK)
+        text("mark_serial", "BXRM417", 0.0030, (PORT_X0 + 0.004, -SH - 0.00005, ZT - 0.0160), (PI / 2, 0, 0), M_MARK)
     part("body")
 
 
 # ---------------------------------------------------------------- barrel and recoil spring
 def build_barrel():
-    hood = hs.box("barrel_hood", (0.0270, 0.0128, 0.0098), (-0.0170, 0.0, 0.0049))
+    part("slide")
+    hood = hs.box("barrel_hood", (PORT_X1 - PORT_X0 + 0.006, 0.0128, ZT - 0.0003 - PORT_Z + 0.004),
+                  ((PORT_X0 + PORT_X1) / 2 + 0.003, 0.0, (ZT - 0.0003 + PORT_Z - 0.004) / 2))
     finish(hood, M_BARREL, bevel=0.0004)
-    finish(hs.cyl_x("chamber", 0.0079, -0.0305, 0.0110, verts=48), M_BARREL, bevel=0.0003)
-    tube = hs.lathe_x("barrel_tube", [(0.0105, 0.0079), (0.0135, 0.0071), (X1 - 0.0016, 0.0069),
-                                      (X1 - 0.0010, 0.0066), (X1 - 0.0008, 0.0060)], verts=48)
-    hs.cut(tube, hs.cyl_x("bore", 0.0051, 0.03, X1 + 0.01, verts=32))
+    part("body")
+    tube = hs.lathe_x("barrel_tube", [(PORT_X1, 0.0069), (X1 - 0.0016, 0.0069), (X1 - 0.0010, 0.0066),
+                                      (X1 - 0.0008, 0.0060)], verts=48)
+    hs.cut(tube, hs.cyl_x("bore", 0.0051, X1 - 0.03, X1 + 0.01, verts=32))
     finish(tube, M_BARREL, bevel=0.0)
     crown = hs.cyl_x("crown", 0.0061, X1 - 0.0011, X1 - 0.0007, verts=48)
     hs.cut(crown, hs.cyl_x("crown_hole", 0.0052, X1 - 0.003, X1 + 0.003, verts=32))
     finish(crown, M_BRIGHT, bevel=0.0001)
-    finish(hs.cyl_x("bore_dark", 0.0050, 0.05, X1 - 0.0040, verts=32), M_BORE, bevel=0)
-    # Guide rod tip and the end cap of the captive spring in the hole under the muzzle.
-    finish(hs.cyl_x("rod_cap", 0.0033, X1 - 0.0100, X1 - 0.0034, verts=32, z=-0.0119), M_STEEL, bevel=0.0003)
-    finish(hs.cyl_x("rod_tip", 0.0019, X1 - 0.0040, X1 - 0.0012, verts=24, z=-0.0119), M_STEEL, bevel=0.0003)
+    finish(hs.cyl_x("bore_dark", 0.0050, X1 - 0.03, X1 - 0.0040, verts=32), M_BORE, bevel=0)
+    finish(hs.cyl_x("rod_cap", 0.0031, X1 - 0.0100, X1 - 0.0034, verts=32, z=-0.0093), M_STEEL, bevel=0.0003)
+    finish(hs.cyl_x("rod_tip", 0.0018, X1 - 0.0040, X1 - 0.0012, verts=24, z=-0.0093), M_STEEL, bevel=0.0003)
     if hs.D["text"]:
-        text("mark_hood", ".40", 0.0030, (-0.0255, -0.0040, 0.00985), (0, 0, 0), M_MARK)
-        text("mark_hood_sn", "BXRM417", 0.0017, (-0.0255, 0.0018, 0.00985), (0, 0, 0), M_MARK)
+        part("slide")
+        text("mark_hood", ".40", 0.0030, (PORT_X0 + 0.002, -0.0040, ZT - 0.00025), (0, 0, 0), M_MARK)
+        text("mark_hood_sn", "BXRM417", 0.0017, (PORT_X0 + 0.002, 0.0018, ZT - 0.00025), (0, 0, 0), M_MARK)
+        part("body")
 
 
 # ---------------------------------------------------------------- controls on the frame
 def build_controls():
-    # Trigger: Gen 4 smooth-faced shoe with the safety blade in its face.
-    shoe = hs.side_profile("trigger", [(-0.0046, -0.0320), (-0.0054, -0.0370), (-0.0056, -0.0430),
-                                       (-0.0042, -0.0480), (-0.0006, -0.0522), (-0.0016, -0.0538),
-                                       (-0.0064, -0.0512), (-0.0098, -0.0450), (-0.0110, -0.0385),
-                                       (-0.0108, -0.0320)], 0.0068)
-    hs.cut(shoe, hs.box("blade_slot", (0.004, 0.0020, 0.0170), (-0.0050, 0.0, -0.0430)))
-    finish(shoe, M_FRAME, bevel=0.0009, angle=25)
-    finish(hs.side_profile("trigger_blade", [(-0.0062, -0.0360), (-0.0040, -0.0365), (-0.0040, -0.0440),
-                                             (-0.0030, -0.0490), (-0.0050, -0.0495), (-0.0064, -0.0440)], 0.0016),
-           M_FRAME, bevel=0.0003, angle=25)
-    # Slide stop lever on the left, its serrated tab under the slide's notch.
-    yl = FRAME_HW + 0.0004
-    finish(hs.box("slide_stop", (0.0300, 0.0010, 0.0020), (-0.0175, yl, -0.0206)), M_STEEL, bevel=0.0003)
-    tab = hs.side_profile("stop_tab", [(-0.0335, -0.0216), (-0.0265, -0.0216), (-0.0268, -0.0186),
-                                       (-0.0330, -0.0186)], 0.0024, y=FRAME_HW + 0.0010)
-    finish(tab, M_STEEL, bevel=0.0003)
-    for i in range(3):
-        finish(hs.box(f"stop_rib{i}", (0.0008, 0.0006, 0.0026), (-0.0322 + i * 0.0021, FRAME_HW + 0.0023, -0.0201)),
-               M_STEEL, bevel=0.0001)
-    # Takedown lever tabs, both sides, just under the slide over the trigger guard.
+    # Trigger (traced) with the safety blade in its face.
+    trig = profile("trigger", TRACE["parts"]["trigger"], 0.0068, smooth=2)
+    t = np.asarray(traced(TRACE["parts"]["trigger"]))
+    tx = float(t[:, 0].max())
+    hs.cut(trig, hs.box("blade_slot", (0.0045, 0.0020, 0.024), (tx - 0.0010, 0.0, PZ(690))))
+    finish(trig, M_FRAME, bevel=0.0008, angle=50)
+    finish(profile("trigger_blade", [(990, 640), (1000, 642), (1000, 700), (995, 735), (985, 737), (986, 700)], 0.0016),
+           M_FRAME, bevel=0.0003, angle=40)
+    # Slide lock (takedown): the ribbed tab in its recess, both sides.
     for s in (-1, 1):
-        finish(hs.box(f"takedown{s}", (0.0078, 0.0010, 0.0022), (0.0160, s * (FRAME_HW + 0.0003), -0.0201)),
+        y = s * (FHW - 0.0006)
+        finish(profile(f"slide_lock{s}", [(811, 481), (843, 481), (843, 542), (811, 542)], 0.0018, y=y, smooth=2),
                M_STEEL, bevel=0.0003)
         for i in range(3):
-            finish(hs.box(f"td_rib{s}{i}", (0.0007, 0.0005, 0.0022), (0.0135 + i * 0.0025, s * (FRAME_HW + 0.0009),
-                                                                     -0.0201)), M_STEEL, bevel=0.0001)
+            finish(hs.box(f"lock_rib{s}{i}", (PX(811) - PX(843) - 0.001, 0.0005, 0.0007),
+                          ((PX(811) + PX(843)) / 2, y + s * 0.0011, PZ(490 + i * 9))), M_STEEL, bevel=0.0001)
+    # Slide stop: the serrated tab over the front of the grip, its lever under it, its tip in the notch.
+    yl = FHW + 0.0005
+    finish(profile("stop_lever", [(1120, 505), (1233, 505), (1233, 537), (1120, 537)], 0.0012, y=yl, smooth=2),
+           M_FRAME, bevel=0.0003)
+    finish(profile("stop_tab", [(1130, 458), (1207, 458), (1207, 503), (1130, 503)], 0.0024, y=yl + 0.0006, smooth=2),
+           M_STOP, bevel=0.0004)
+    for i in range(4):
+        finish(hs.box(f"stop_rib{i}", (PX(1132) - PX(1205), 0.0006, 0.0007), ((PX(1130) + PX(1207)) / 2,
+                                                                             yl + 0.0019, PZ(466 + i * 10))),
+               M_STOP, bevel=0.0001)
+    finish(profile("stop_tip", [(800, 442), (869, 442), (871, 455), (798, 455)], 0.0030, y=SH - 0.0014, smooth=0),
+           M_STOP, bevel=0.0003)
     # Pins: locking block, trigger and trigger-housing pins, flush on both sides.
-    for name, x, z in (("lb_pin", 0.0140, -0.0262), ("trig_pin", -0.0036, -0.0258), ("th_pin", -0.0655, -0.0240)):
+    for i, ((px, py), r) in enumerate(PINS):
+        x, z = P(px, py)
         yw = frame_surface_y(x, z)
-        finish(hs.cyl_y(f"{name}", 0.00155, 2 * yw + 0.0001, (x, 0.0, z), verts=20), M_STEEL, bevel=0.0001)
-    # Magazine catch: a squared button on the left, behind the trigger guard.
-    c = gp(-0.0170, 0.0212)
-    yw = frame_surface_y(c.x, c.z)
-    btn = hs.box("mag_catch", (0.0072, 0.0026, 0.0066), (0, 0, 0))
-    btn.location = (c.x, yw + 0.0005, c.z)
-    btn.rotation_euler = (0, math.atan2(-AX[0], -AX[2]), 0)
-    finish(btn, M_FRAME, bevel=0.0007)
-    for i in range(3):
-        rib = hs.box(f"catch_rib{i}", (0.0060, 0.0005, 0.0006), (0, 0, 0))
-        rib.location = (c.x + (i - 1) * 0.0018 * float(AX[0]), yw + 0.0018, c.z + (i - 1) * 0.0018 * float(AX[2]))
-        rib.rotation_euler = btn.rotation_euler
+        finish(hs.cyl_y(f"pin{i}", r, 2 * yw + 0.0002, (x, 0.0, z), verts=24), M_STEEL, bevel=0.0001)
+    # Magazine catch (left), ribbed.
+    cx, cz = P(1170, 707)
+    yw = frame_surface_y(cx, cz)
+    finish(profile("mag_catch", MAG_CATCH, 0.0026, y=yw + 0.0006, smooth=2), M_FRAME, bevel=0.0006, angle=40)
+    ang = math.atan2(PZ(666) - PZ(694), PX(1200) - PX(1128))
+    for i in range(4):
+        rib = hs.box(f"catch_rib{i}", (0.0006, 0.0005, 0.0068), (0, 0, 0))
+        k = 0.2 + 0.2 * i
+        px = 1128 + (1200 - 1128) * k + (1144 - 1128) * 0.5
+        py = 694 + (666 - 694) * k + (747 - 694) * 0.5
+        rib.location = (PX(px), yw + 0.0020, PZ(py))
+        rib.rotation_euler = (0, -ang, 0)
         finish(rib, M_FRAME, bevel=0.0001)
-    # The Glock emblem moulded on both sides of the grip, above the texture.
+    # The GLOCK logo moulded low on both sides of the grip, in its rounded box.
+    lx, lz = P(*GRIP_LOGO)
     for s in (-1, 1):
-        p = gp(-0.0045, -0.0065)
-        yw = frame_surface_y(p.x, p.z) - 0.00005
-        ring = hs.cyl_y(f"emblem_ring{s}", 0.0046, 0.0006, (p.x, s * yw, p.z), verts=40)
-        hs.cut(ring, hs.cyl_y(f"emblem_hole{s}", 0.0038, 0.004, (p.x, s * yw, p.z), verts=40))
+        yw = frame_surface_y(lx, lz)
+        ring = rounded_rect_yz(f"grip_logo{s}", -0.0053, 0.0053, -0.0030, 0.0030, 0.0012, -0.0003, 0.0003)
+        ring.rotation_euler = (0, 0, PI / 2)
+        ring.location = (lx, s * (yw - 0.0001), lz)
         finish(ring, M_LOGO, bevel=0.0001)
         if hs.D["text"]:
-            rot = (math.pi / 2, 0, math.pi) if s > 0 else (math.pi / 2, 0, 0)
-            g = text(f"emblem_g{s}", "G", 0.0058, (p.x, s * (yw + 0.0001), p.z - 0.0021), rot, M_LOGO, extrude=0.0001)
+            rot = (PI / 2, 0, PI) if s > 0 else (PI / 2, 0, 0)
+            g = text(f"grip_logo_t{s}", "GLOCK", 0.0034, (lx, s * (yw + 0.0003), lz - 0.0012), rot, M_FRAME,
+                     extrude=0.0001)
             if g:
                 g.data.align_x = "CENTER"
+    # "MADE IN AUSTRIA / GLOCK Ges.m.b.H." in its box on the right of the frame.
+    if hs.D["text"]:
+        yr = -FHW - 0.00005
+        x0, x1 = X0 + 0.0081, X0 + 0.0449
+        z0, z1 = ZT - 0.0311, ZT - 0.0246
+        for i, (a, b) in enumerate((((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x1, z1), (x0, z1)),
+                                    ((x0, z1), (x0, z0)))):
+            L = math.hypot(b[0] - a[0], b[1] - a[1])
+            finish(hs.box(f"stamp_box{i}", (L if a[0] != b[0] else 0.0004, 0.0001, L if a[1] != b[1] else 0.0004),
+                          ((a[0] + b[0]) / 2, yr, (a[1] + b[1]) / 2)), M_LOGO, bevel=0)
+        text("mark_made", "MADE IN AUSTRIA", 0.0024, (x0 + 0.0012, yr, z1 - 0.0028), (PI / 2, 0, 0), M_LOGO)
+        text("mark_gmbh", "G L O C K  Ges.m.b.H.", 0.0020, (x0 + 0.0030, yr, z0 + 0.0010), (PI / 2, 0, 0), M_LOGO)
 
 
 # ---------------------------------------------------------------- magazine
 def build_magazine():
     part("magazine")
-    top, bot = -0.0255, HB + MAG_DROP
-    st = [(tuple(gp(hh, -0.0010)), tuple(V(FW)), (0, -1, 0), a, b)
-          for hh, a, b in ((top, 0.0150, 0.0105), (top + 0.004, 0.0165, 0.0113), (bot - 0.002, 0.0165, 0.0113),
-                           (bot, 0.0162, 0.0110))]
+    top, bot = MAG_H_MOUTH - 0.058, MAG_H_MOUTH + MAG_DROP
+    u = MAG_U
+    st = [(tuple(gp(hh, u)), tuple(V(FW)), (0, -1, 0), a, b)
+          for hh, a, b in ((top, MAG_HD - 0.0015, MAG_HW - 0.0008), (top + 0.004, MAG_HD, MAG_HW),
+                           (bot - 0.002, MAG_HD, MAG_HW), (bot, MAG_HD - 0.0003, MAG_HW - 0.0003))]
     body = hs.loft("mag_body", st, power=3.4)
     # Witness holes on the back of the extended part.
-    holes = [hs.cyl_between(f"witness{i}", gp(hh, -0.0215), gp(hh, -0.0120), 0.0011, verts=16)
-             for i, hh in enumerate((HB + 0.006, HB + 0.016, HB + 0.026, HB + 0.034))]
-    w = joined_cutter("witness_holes", holes)
-    hs.cut(body, w)
+    holes = [hs.cyl_between(f"witness{i}", gp(hh, u - MAG_HD - 0.005), gp(hh, u - MAG_HD + 0.004), 0.0011, verts=16)
+             for i, hh in enumerate((MAG_H_MOUTH + 0.006, MAG_H_MOUTH + 0.016, MAG_H_MOUTH + 0.026,
+                                     MAG_H_MOUTH + 0.034))]
+    hs.cut(body, joined_cutter("witness_holes", holes))
     finish(body, M_MAG, bevel=0.0005, angle=40)
-    # Front rib that runs down the extended body, as on Glock's own long magazines.
-    rib0, rib1 = gp(HB - 0.004, 0.0150), gp(bot - 0.002, 0.0150)
+    # Front rib down the extended body, as on Glock's own long magazines.
+    rib0, rib1 = gp(MAG_H_MOUTH - 0.004, u + MAG_HD - 0.0018), gp(bot - 0.002, u + MAG_HD - 0.0018)
     finish(hs.cyl_between("mag_rib", rib0, rib1, 0.0018, verts=16), M_MAG, bevel=0)
-    # Floor plate: a moulded cap, slightly bigger than the body, lips front and back.
-    fp = [(tuple(gp(hh, -0.0005)), tuple(V(FW)), (0, -1, 0), a, b)
-          for hh, a, b in ((bot - 0.0006, 0.0170, 0.0116), (bot + 0.0010, 0.0186, 0.0124),
-                           (bot + 0.0046, 0.0186, 0.0124), (bot + 0.0058, 0.0176, 0.0115))]
-    plate = hs.loft("mag_floor", fp, power=3.6)
-    finish(plate, M_MAG, bevel=0.0004, angle=35)
-    c = gp(bot + 0.0059, -0.002)
-    dimple = hs.cyl_between("floor_dimple", c - V(AX) * 0.0004, c + V(AX) * 0.0006, 0.0017, verts=16)
-    finish(dimple, M_BORE, bevel=0)
+    # Floor plate: the photo's plate (41 mm long, 8 mm deep), lips front and back.
+    bp = np.asarray(TRACE["parts"]["baseplate"])
+    plen = (bp[:, 0].max() - bp[:, 0].min()) / S
+    fp = [(tuple(gp(hh, u - 0.0010)), tuple(V(FW)), (0, -1, 0), a, b)
+          for hh, a, b in ((bot - 0.0006, MAG_HD + 0.0002, MAG_HW + 0.0003),
+                           (bot + 0.0012, plen / 2, MAG_HW + 0.0012),
+                           (bot + 0.0062, plen / 2, MAG_HW + 0.0012), (bot + 0.0076, plen / 2 - 0.0012,
+                                                                       MAG_HW + 0.0002))]
+    finish(hs.loft("mag_floor", fp, power=3.6), M_MAG, bevel=0.0004, angle=35)
+    c = gp(bot + 0.0077, u - 0.002)
+    finish(hs.cyl_between("floor_dimple", c - V(AX) * 0.0004, c + V(AX) * 0.0006, 0.0017, verts=16), M_BORE, bevel=0)
     # Feed lips and the top round (seen when the magazine comes out).
-    lips = hs.box("feed_lips", (0.020, 0.0185, 0.0030), (0, 0, 0))
-    lips.location = gp(top + 0.0010, -0.0055)
+    lips = hs.box("feed_lips", (0.020, 2 * MAG_HW - 0.003, 0.0030), (0, 0, 0))
+    lips.location = gp(top + 0.0010, u - 0.0045)
     lips.rotation_euler = (0, math.atan2(-AX[0], -AX[2]), 0)
     finish(lips, M_MAG, bevel=0.0006)
-    rc = gp(top - 0.0040, -0.0010)
+    rc = gp(top - 0.0040, u)
     finish(hs.cyl_x("round_case", 0.00537, rc.x - 0.0125, rc.x + 0.0090, verts=24, z=rc.z), M_BRASS, bevel=0.0002)
     bullet = hs.lathe_x("round_bullet", [(rc.x + 0.0088, 0.0051), (rc.x + 0.0135, 0.0050), (rc.x + 0.0158, 0.0040),
                                           (rc.x + 0.0170, 0.0022), (rc.x + 0.0173, 0.0006)], verts=24)
@@ -633,7 +747,7 @@ def build_magazine():
     part("body")
 
 
-# ---------------------------------------------------------------- build / split / export
+# ---------------------------------------------------------------- build
 def build(detail, name):
     hs.set_detail(detail)
     PART_OF.clear()
@@ -641,12 +755,13 @@ def build(detail, name):
     fast = args.fast
     if detail is hs.HIGH:
         frame = frame_mesh("frame_high", 0.0005 if fast else 0.00025)
+        slide = slide_mesh("slide_high", 0.0005 if fast else 0.00022)
     else:
-        # 0.9 mm sculpt, one decimation pass, no symmetry option: the combination that leaves
-        # no fold-overs (--diagnose counts them; folds show as z-fighting slivers).
-        frame = low_frame(0.0009, symmetry=False, steps=1)
-    hs.PARTS.append(frame)
-    build_slide()
+        frame = low_sculpt(frame_mesh, "frame_low", 0.0007, 6000)
+        slide = low_sculpt(slide_mesh, "slide_low", 0.0006, 2300)
+    hs.PARTS.extend([frame, slide])
+    PART_OF[slide.name] = "slide"
+    build_slide_parts()
     build_barrel()
     build_controls()
     build_magazine()
@@ -661,15 +776,13 @@ def build(detail, name):
         attr.data.foreach_set("value", [pid] * len(ob.data.polygons))
     joined = hs.join_parts(name)
     if detail is not hs.HIGH:
-        # Flat shading over hard edges so the normal map only carries detail (no long-triangle gradients).
+        # Flat shading over hard edges so the normal map only carries detail.
         bpy.ops.object.select_all(action="DESELECT")
         joined.select_set(True)
         bpy.context.view_layer.objects.active = joined
         bpy.ops.mesh.customdata_custom_splitnormals_clear()
         joined.data.shade_smooth()
         joined.data.set_sharp_from_angle(angle=math.radians(LOW_SHARP_DEG))
-        # Area-weighted normals: big flat faces shade flat, so long decimated triangles next to
-        # rounded edges don't smear gradients across the dust cover and grip.
         wn = joined.modifiers.new("wnormal", "WEIGHTED_NORMAL")
         wn.mode = "FACE_AREA"
         wn.weight = 100
@@ -823,58 +936,67 @@ def render_previews(stem):
         shoot(cam, f"{stem}_{name}.png", loc, target, lens=lens, fstop=fstop)
 
 
-# ---------------------------------------------------------------- diagnosis
-def low_frame(h=0.0006, symmetry=True, steps=1):
-    """The LOW frame: a coarser sculpt, decimated (optionally in several passes) to --low-tris."""
-    lo = frame_mesh("frame_low", h)
-    target = args.low_tris
-    for i in range(steps):
-        cur = 2 * len(lo.data.polygons) if i == 0 else len(lo.data.polygons)
-        goal = target * (2 ** (steps - 1 - i))
-        dec = lo.modifiers.new("decimate", "DECIMATE")
-        dec.ratio = min(1.0, goal / max(1, cur))
-        dec.use_symmetry = symmetry
-        dec.symmetry_axis = "Y"
-        bpy.ops.object.select_all(action="DESELECT")
-        lo.select_set(True)
-        bpy.context.view_layer.objects.active = lo
-        bpy.ops.object.convert(target="MESH")
-    return lo
+def render_overlay(path):
+    """Orthographic left view at the photo's scale; with --photo, its outline drawn over the photo."""
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 2
+    scene.cycles.use_denoising = False
+    scene.render.film_transparent = True
+    Wd, Hd = TRACE["image"]
+    scene.render.resolution_x, scene.render.resolution_y = Wd, Hd
+    scene.view_settings.view_transform = "Standard"
+    cam = hs.link(bpy.data.objects.new("cam", bpy.data.cameras.new("cam")))
+    scene.camera = cam
+    cam.data.type = "ORTHO"
+    cam.data.ortho_scale = Wd / S
+    cx, cz = P(Wd / 2, Hd / 2)
+    cam.location = (cx, 1.0, cz)
+    cam.rotation_euler = (V((cx, 0, cz)) - V((cx, 1.0, cz))).to_track_quat("-Z", "Y").to_euler()
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    print(f"glock22: overlay render {path}")
+    if not args.photo:
+        return
+    img = bpy.data.images.load(path)
+    a = np.array(img.pixels[:], dtype=np.float32).reshape(Hd, Wd, 4)[::-1, :, 3]
+    photo = bpy.data.images.load(os.path.abspath(args.photo))
+    pw, ph = photo.size
+    pp = np.array(photo.pixels[:], dtype=np.float32).reshape(ph, pw, photo.channels)[::-1, :, :3]
+    pp = pp[:Hd, :Wd]
+    m = a > 0.5
+    edge = m & ~(np.roll(m, 1, 0) & np.roll(m, -1, 0) & np.roll(m, 1, 1) & np.roll(m, -1, 1))
+    out = pp.copy()
+    out[m] = out[m] * 0.75 + np.array([0.0, 0.25, 0.35]) * 0.25
+    out[edge] = (1.0, 0.0, 0.0)
+    res = bpy.data.images.new("overlay", Wd, Hd, alpha=True)
+    rgba = np.concatenate([out, np.ones((Hd, Wd, 1), np.float32)], axis=2)[::-1]
+    res.pixels = rgba.ravel().tolist()
+    res.filepath_raw = path
+    res.file_format = "PNG"
+    res.save()
+    print(f"glock22: overlay over the photo {path}")
 
 
-def count_folds(lo, m):
-    """Faces whose normal points into the sculpt (fold-overs from decimation)."""
-    flip = 0
-    for poly in lo.data.polygons:
-        c, n = poly.center, poly.normal
-        f = m.evaluate_points(np.array([c + n * 0.0006, c - n * 0.0006]))
-        if f[0] < f[1]:
-            flip += 1
-    return flip
-
-
-def diagnose():
-    hs.set_detail(hs.HIGH)
-    m = frame_model()
-    for h, sym, steps in ((0.0006, True, 1), (0.0006, False, 1), (0.0006, False, 3), (0.0009, False, 1),
-                          (0.0009, False, 3)):
-        lo = low_frame(h, sym, steps)
-        print(f"diagnose h={h} sym={sym} steps={steps}: {len(lo.data.polygons)} faces, folds {count_folds(lo, m)}")
-        bpy.data.objects.remove(lo)
+def print_data():
+    print(f"sight line z (front post top): {SIGHT_Z:.4f}; rear sight top {PZ(266.0):.4f}")
+    print(f"slide {X0:.4f} .. {X1:.4f}, top {ZT:.4f}, bottom {ZB:.4f}")
+    print(f"ejection port x {PORT_X0:.4f} .. {PORT_X1:.4f}, bottom z {PORT_Z:.4f}")
+    print(f"magazine: mouth h {MAG_H_MOUTH:.4f}, u {MAG_U:.4f}; grip bottom z {GRIP_BOT:.4f}")
 
 
 # ---------------------------------------------------------------- run
-if args.diagnose:
-    diagnose()
-    sys.exit(0)
 if args.fast:
     args.samples = min(args.samples, 24)
-if args.out:
+if args.print_data:
+    print_data()
+elif args.out:
     high = build(hs.HIGH, "glock22_high")
     low = build(hs.LOW, "glock22_low")
     # The slide and sights get the most texels (always in view), then the grip.
     bakeutil.unwrap(low, boost={M_SLIDE.name: 1.8, M_STEEL.name: 1.5, M_SWITCH.name: 1.6, M_MARK.name: 1.6,
-                                M_TRITIUM.name: 1.2, M_WHITE.name: 1.4, M_GRIP.name: 1.15, M_BARREL.name: 1.3},
+                                M_TRITIUM.name: 1.2, M_WHITE.name: 1.4, M_GRIP.name: 1.15, M_BARREL.name: 1.3,
+                                M_STOP.name: 1.4, M_MAG.name: 0.8},
                     angle_deg=LOW_SHARP_DEG)
     tex_dir = os.path.join(os.path.dirname(os.path.abspath(args.out)), "textures")
     explode(high, 1)
@@ -897,6 +1019,9 @@ if args.out:
             bpy.data.node_groups.remove(g)
         bpy.ops.import_scene.gltf(filepath=args.out)
         render_previews(args.preview.rsplit(".", 1)[0])
-elif args.preview:
+elif args.preview or args.overlay:
     build(hs.HIGH, "glock22_high")
-    render_previews(args.preview.rsplit(".", 1)[0])
+    if args.overlay:
+        render_overlay(args.overlay)
+    else:
+        render_previews(args.preview.rsplit(".", 1)[0])

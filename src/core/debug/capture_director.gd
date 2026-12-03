@@ -12,6 +12,8 @@ extends Node
 ##   --capture-pause            open the pause menu before shooting
 ##   --capture-tuning           open the gun tuning menu before shooting
 ##   --capture-strike=<frames>  R3 strike, then the active shot that many frames later
+##   --capture-weapon=<name>    put this gun in the player's hands first (display name, "_" for spaces)
+##   --capture-ads              hold aim down sights for the active shot
 ## Nodes in the "capture_busy" group (e.g. GunplayDemo) delay the first shot.
 
 const GROUP: StringName = &"capture_cameras"
@@ -22,6 +24,8 @@ var _only: String = ""
 var _open_pause: bool = false
 var _open_tuning: bool = false
 var _strike: int = -1
+var _weapon: String = ""
+var _ads: bool = false
 
 
 func _ready() -> void:
@@ -38,6 +42,10 @@ func _ready() -> void:
 			_open_tuning = true
 		elif arg.begins_with("--capture-strike="):
 			_strike = arg.trim_prefix("--capture-strike=").to_int()
+		elif arg.begins_with("--capture-weapon="):
+			_weapon = arg.trim_prefix("--capture-weapon=").replace("_", " ")
+		elif arg == "--capture-ads":
+			_ads = true
 	if _dir.is_empty():
 		set_process(false)
 		return
@@ -74,6 +82,13 @@ func _run() -> void:
 		shots += _save("%s_%s.png" % [scene_name, cam.name])
 	if start_cam and (_only.is_empty() or _only == "active"):
 		start_cam.make_current()
+		var player: Player = get_tree().get_first_node_in_group(&"player") as Player
+		if player and not _weapon.is_empty():
+			var w: PlayerWeapon = player.weapon()
+			w.select_now(w.index_of(_weapon))
+			await _frames(_warmup)
+		if _ads:
+			Input.action_press(&"aim")
 		await _frames(_warmup)
 		if _strike >= 0:
 			var p: Player = get_tree().get_first_node_in_group(&"player") as Player
@@ -84,6 +99,7 @@ func _run() -> void:
 				p.melee.script_strike()
 				await _frames(_strike)
 		shots += _save("%s_active.png" % scene_name)
+		Input.action_release(&"aim")
 	print("capture: %d screenshots in %s (renderer %s)" % [shots, _dir, RenderingServer.get_current_rendering_method()])
 	get_tree().quit(0 if shots > 0 else 1)
 
