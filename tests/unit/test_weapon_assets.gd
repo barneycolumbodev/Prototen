@@ -57,6 +57,8 @@ func test_textures_are_vram_compressed() -> void:
 			"res://assets/weapons/mp5/textures/mp5", "res://assets/weapons/glock22/textures/glock22",
 			"res://assets/weapons/aug/textures/aug", "res://assets/characters/fp_arms_aug/textures/fp_arms_aug",
 			"res://assets/weapons/mp40/textures/mp40", "res://assets/characters/fp_arms_mp40/textures/fp_arms_mp40",
+			"res://assets/weapons/governor/textures/governor",
+			"res://assets/characters/fp_arms_governor/textures/fp_arms_governor",
 			"res://assets/characters/operative/textures/operative", "res://assets/characters/operative/textures/operative_head"]:
 		for name: String in ["basecolor", "orm", "normal", "emission"]:
 			if prefix.ends_with("operative_head") and name == "emission":
@@ -253,13 +255,38 @@ func test_mp40_parts_size_and_budget() -> void:
 ## gun's arms have the left hand and arm as their own node, hidden then.
 func test_every_guns_arms_have_a_separate_support_arm() -> void:
 	for d: String in ["fp_arms", "fp_arms_mg42", "fp_arms_saiga", "fp_arms_rail", "fp_arms_m14p", "fp_arms_mp5", "fp_arms_aug", "fp_arms_spas12",
-			"fp_arms_mp40"]:
+			"fp_arms_mp40", "fp_arms_governor"]:
 		var arms: Node = (load("res://assets/characters/%s/%s.gltf" % [d, d]) as PackedScene).instantiate()
 		var sup: MeshInstance3D = arms.find_child("support_arm", true, false) as MeshInstance3D
 		assert_not_null(sup, "%s has a support_arm" % d)
 		if sup:
 			assert_gt(sup.mesh.get_faces().size(), 3000, "%s: the left hand and arm are in it" % d)
 		arms.free()
+
+
+## The Governor is a Henry Big Boy traced from a photo (docs/design.md §4.9,
+## 2026-12-04): 34 in long, and the lever is a real large loop that hangs
+## well below the receiver (the 2026-11-18 model had none).
+func test_governor_is_a_henry_with_a_large_loop_lever() -> void:
+	var gun: Node = (load("res://assets/weapons/governor/governor.gltf") as PackedScene).instantiate()
+	for part: String in ["body", "lever", "bolt", "hammer", "stock", "load_round"]:
+		assert_true(gun.find_child(part, true, false) != null, "has a %s node" % part)
+	var lo: float = 1e9
+	var hi: float = -1e9
+	for mi: MeshInstance3D in _meshes(gun):
+		if mi.name == "load_round":
+			continue
+		for v: Vector3 in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			lo = minf(lo, v.x)
+			hi = maxf(hi, v.x)
+	var lever: MeshInstance3D = gun.find_child("lever", true, false) as MeshInstance3D
+	var lb: AABB = lever.mesh.get_aabb()
+	var tris: int = _tris(gun)
+	gun.free()
+	assert_almost_eq(hi - lo, 0.864, 0.012, "34 in long (%.3f m)" % (hi - lo))
+	assert_lt(lb.position.y, -0.10, "the loop hangs over 100 mm below the bore (%.3f m)" % lb.position.y)
+	assert_gt(lb.size.x, 0.15, "loop, bow and arm span 150 mm or more (%.3f m)" % lb.size.x)
+	assert_between(tris, 8000, 16000, "first-person Governor (%d tris)" % tris)
 
 
 func test_magnum44_parts_budget_and_baked_material() -> void:

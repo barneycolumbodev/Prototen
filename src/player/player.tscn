@@ -86,7 +86,7 @@ model_paths = PackedStringArray("res://assets/weapons/m32/m32.gltf", "res://asse
 visible = false
 script = ExtResource("2_rig")
 config = ExtResource("43_vmgov")
-model_paths = PackedStringArray("res://assets/weapons/governor/governor.gltf", "res://assets/characters/fp_arms_m14p/fp_arms_m14p.gltf")
+model_paths = PackedStringArray("res://assets/weapons/governor/governor.gltf", "res://assets/characters/fp_arms_governor/fp_arms_governor.gltf")
 
 [node name="ViewmodelSlagger" type="Node3D" parent="Head/Camera3D"]
 visible = false

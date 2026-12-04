@@ -1,9 +1,10 @@
 """First-person arms holding the Saiga-12K: right hand on the AK pistol grip,
-index finger on the trigger; left hand wrapped around the vertical foregrip
-under the handguard. Derived from raw_assets/characters/fp_arms_mg42/build.py:
-the Saiga's pistol grip is built on the same Pistol 57 grip frame and its
-foregrip is the MG42's moved 50 mm forward and 8 mm down
-(raw_assets/weapons/saiga12k/build.py), so the hand poses carry over.
+index finger on the trigger; left hand under the lower handguard, palm and
+thumb on its left, fingers under it and up its right side (the real gun has no
+foregrip). The grip, trigger and handguard positions are the traced ones
+(raw_assets/weapons/saiga12k/build.py, from the photo at 1.885 px/mm:
+x = (px - 716) / 1.885 mm, z = (231.75 - row) / 1.885 mm): the AK grip is
+raked 15.9 degrees, 42 mm deep and 30 mm wide.
 
 Same prosthetic hands (raw_assets/_lib/prosthetic.py, 2026-11-25) as
 raw_assets/characters/fp_arms/build.py; HIGH is baked onto LOW. The difference is
@@ -75,10 +76,12 @@ class Grip:
         return (self.fwd * math.cos(t) + self.right * math.sin(t)).normalized()
 
 
-# The Pistol 57 grip frame (the Saiga's AK pistol grip is built on the same profile).
-PISTOL_GRIP = Grip((-0.054, 0.0, -0.050), (-0.029, 0.0, -0.080), 0.0255, 0.0155)
-# Vertical foregrip: cylinder from (0.253, 0, -0.044) to (0.261, 0, -0.138), r 16.5 mm.
-FORE_GRIP = Grip((0.2539, 0.0, -0.054), (0.008, 0.0, -0.094), 0.0165, 0.0165)
+# The AK pistol grip (traced): top centre under the receiver, raked 15.9 degrees back.
+AK_GRIP = Grip((-0.0445, 0.0, -0.0494), (-0.274, 0.0, -0.962), 0.0210, 0.0150)
+# The lower handguard as a horizontal grip (axis +X, `fwd` up): rows 203-278 at px 1150-1340,
+# z +0.015 to -0.024, 47 mm wide.
+HANDGUARD = Grip((0.236, 0.0, -0.0045), (1.0, 0.0, 0.0), 0.0196, 0.0235)
+REC_HW = 0.0160
 
 
 # ---------------------------------------------------------------- builders (as fp_arms, grip-relative)
@@ -105,43 +108,41 @@ finger, metaball, capsule, palm_shell, arm = _hands.finger, _hands.metaball, _ha
 
 # ---------------------------------------------------------------- the pose
 def build_hands():
-    # ---- Firing (right) hand on the pistol grip: the Pistol 57 hold, thumb down the grip's left side
-    # (the receiver sits where the pistol's thumb rested along the frame).
-    g = PISTOL_GRIP
+    # ---- Firing (right) hand on the pistol grip, thumb along the receiver's lower left side.
+    g = AK_GRIP
     wrap_fingers("R", g, {
         "middle": (0.031, (0.0094, 0.0089, 0.0082), (114, 40, -36, -82)),
         "ring": (0.050, (0.0090, 0.0085, 0.0078), (112, 40, -34, -78)),
         "pinky": (0.068, (0.0080, 0.0075, 0.0069), (108, 42, -28, -68)),
     })
-    idx = [V((-0.054, -0.0265, -0.043)), V((-0.016, -0.0255, -0.043)), V((0.001, -0.0145, -0.045)),
-           V((0.004, -0.0015, -0.047))]
-    idx_r = (0.0088, 0.0082, 0.0076)
-    finger("R_index", idx, idx_r)
-    r_thumb = [g.at(0.016, 172, 0.012), g.at(0.005, -140, 0.0112), V((-0.058, 0.0255, -0.0445)),
-               V((-0.033, 0.0255, -0.0465))]
-    r_thumb_r = (0.0115, 0.0102, 0.0094)
-    finger("R_thumb", r_thumb, r_thumb_r)
+    # Index finger: knuckle on the grip's upper right, forward under the receiver, the pad on the
+    # trigger blade (px 712-729, rows 312-338).
+    idx = [g.at(0.008, 100, 0.0094), V((-0.020, -0.0245, -0.0455)), V((-0.002, -0.0130, -0.0500)),
+           V((0.0070, -0.0012, -0.0530))]
+    finger("R_index", idx, (0.0088, 0.0082, 0.0076))
+    y_th = REC_HW + 0.0105
+    r_thumb = [g.at(0.016, 172, 0.012), g.at(0.004, -140, 0.0112), V((-0.052, y_th, -0.0400)),
+               V((-0.028, y_th, -0.0405))]
+    finger("R_thumb", r_thumb, (0.0115, 0.0102, 0.0094))
     palm_shell("R_palm", g, -0.004, 0.084, 104, 192, 0.018, 0.016)
-    arm("R", V((-0.127, -0.033, -0.097)), V((-0.42, -0.21, -0.27)), g.at(0.05, 160, 0.02))
+    arm("R", V((-0.124, -0.033, -0.097)), V((-0.42, -0.21, -0.27)), g.at(0.05, 160, 0.02))
 
-    # ---- Support (left) hand around the foregrip: the firing hand mirrored, fingers wrapping from
-    # the left side round the front to the right, thumb round the back.
-    f = FORE_GRIP
+    # ---- Support (left) hand under the lower handguard: palm and thumb on the left, fingers under
+    # it and up the right side.
+    f = HANDGUARD
     wrap_fingers("L", f, {
-        "index": (0.012, (0.0090, 0.0085, 0.0078), (-112, -40, 36, 84)),
-        "middle": (0.031, (0.0094, 0.0089, 0.0082), (-114, -40, 36, 82)),
-        "ring": (0.050, (0.0090, 0.0085, 0.0078), (-112, -40, 34, 78)),
-        "pinky": (0.068, (0.0080, 0.0075, 0.0069), (-108, -42, 28, 68)),
+        "pinky": (0.012, (0.0080, 0.0075, 0.0069), (-128, -174, 146, 104)),
+        "ring": (0.031, (0.0090, 0.0085, 0.0078), (-130, -176, 142, 98)),
+        "middle": (0.050, (0.0094, 0.0089, 0.0082), (-132, -178, 140, 94)),
+        "index": (0.069, (0.0090, 0.0085, 0.0078), (-130, -176, 142, 100)),
     })
-    l_thumb = [f.at(0.020, -168, 0.013), f.at(0.002, 172, 0.0112), f.at(-0.001, 130, 0.0102),
-               f.at(0.003, 98, 0.0098)]
-    l_thumb_r = (0.0118, 0.0104, 0.0094)
-    finger("L_thumb", l_thumb, l_thumb_r)
-    palm_shell("L_palm", f, -0.004, 0.082, -104, -192, 0.018, 0.016)
+    l_thumb = [f.at(0.020, -112, 0.012), f.at(0.046, -80, 0.0104), f.at(0.068, -64, 0.0096),
+               f.at(0.088, -56, 0.0092)]
+    finger("L_thumb", l_thumb, (0.0118, 0.0104, 0.0094))
+    palm_shell("L_palm", f, -0.002, 0.082, -96, -150, 0.017, 0.016)
     thenar = metaball("L_thenar")
-    capsule(thenar, f.at(0.03, -140, 0.022), l_thumb[0], 0.0125)
-    l_wrist = f.top + V((-0.068, 0.036, -0.072))
-    arm("L", l_wrist, V((-0.01, 0.20, -0.31)), f.at(0.055, -160, 0.02))
+    capsule(thenar, f.at(0.016, -130, 0.022), l_thumb[0], 0.0125)
+    arm("L", V((f.top.x - 0.026, 0.050, -0.062)), V((-0.03, 0.22, -0.30)), f.at(0.010, -140, 0.02))
 
 
 def build(detail):
