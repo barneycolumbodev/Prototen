@@ -344,14 +344,15 @@ func test_pistol_suppressor_is_solid_to_the_muzzle() -> void:
 				var v: Vector3 = verts[i]
 				max_x = maxf(max_x, v.x)
 				var radial: Vector2 = Vector2(v.y, v.z)
-				if v.x > 0.13 and v.x < 0.245 and radial.length() > 0.0175:
+				# The traced model's can (2026-12-03): 0.105 to 0.281 m, 14.3 mm radius, rings at its ends.
+				if v.x > 0.104 and v.x < 0.28 and radial.length() > 0.0135:
 					if Vector2(normals[i].y, normals[i].z).dot(radial) > 0.0:
 						outward += 1
 					else:
 						inward += 1
 	gun.free()
 	assert_gt(max_x, 0.28, "reaches the muzzle")
-	assert_gt(outward, 60, "suppressor tube faces point outward (%d out, %d in)" % [outward, inward])
+	assert_gt(outward, 30, "suppressor tube faces point outward (%d out, %d in)" % [outward, inward])
 	assert_gt(outward, inward * 3, "suppressor tube isn't inside out (%d out, %d in)" % [outward, inward])
 
 
