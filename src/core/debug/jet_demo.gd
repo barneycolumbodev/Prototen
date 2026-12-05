@@ -188,14 +188,16 @@ func _run_arrival() -> void:
 		hj._kick_wait = 0.0
 	if hj.phase == JetBrain.Phase.KICK and hj._boots().distance_to(p.global_position + Vector3.UP) < 4.5:
 		_aim_view_at(_hornet)
-		_place_cam(p.global_position + _right * 3.5 + Vector3.UP * 1.6 - _fwd * 1.0,
-				(p.global_position + _hornet.global_position) * 0.5 + Vector3.UP * 1.0)
+		# Side-on to his flight: boots first.
+		var across: Vector3 = _flat(hj._kick_dir).cross(Vector3.UP).normalized()
+		var c: Vector3 = _hornet.body.chest_position()
+		_place_cam(c + across * 4.2 + Vector3.UP * 0.3 - hj._kick_dir * 0.8, c)
 		_snap("kick_in", true)
 	if hj.kick_hits > 0 and _hit_frame < 0:
 		_hit_frame = _frame
 	if _hit_frame > 0 and _frame == _hit_frame + 14:
-		_place_cam(p.global_position + _right * 3.5 + Vector3.UP * 1.8 + _fwd * 1.5, p.global_position + Vector3.UP * 1.2)
-		_snap("kicked", true)
+		# His eyes only (the operative has no body for an outside camera).
+		_snap("kicked", false)
 	if (_hit_frame > 0 and _frame > _hit_frame + 40) or _frame > 2400:
 		print("jet demo: kite lands %d lifts %d shots %d | hornet shots %d kicks %d hits %d | player %.0f hp, dive %s" % [
 			kj.landings, kj.lifts, kj.shots, hj.shots, hj.kicks, hj.kick_hits, p.health, str(p.in_dive_stance())])
@@ -341,10 +343,15 @@ func _build_titles() -> void:
 	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_title = Label.new()
 	_title.text = "HORNET"
-	_title.add_theme_font_size_override(&"font_size", 96)
-	_title.add_theme_color_override(&"font_color", Color(1.0, 0.72, 0.22))
-	_title.add_theme_color_override(&"font_outline_color", Color(0.25, 0.02, 0.04))
-	_title.add_theme_constant_override(&"outline_size", 14)
+	var ts: LabelSettings = LabelSettings.new()
+	ts.font_size = 96
+	ts.font_color = Color(1.0, 0.72, 0.22)
+	ts.outline_size = 16
+	ts.outline_color = Color(0.3, 0.02, 0.05)
+	ts.shadow_size = 10
+	ts.shadow_color = Color(0, 0, 0, 0.6)
+	ts.shadow_offset = Vector2(3, 5)
+	_title.label_settings = ts
 	_title.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_title.position = Vector2(-220.0, -230.0)
 	_title.size = Vector2(440.0, 120.0)
@@ -352,10 +359,12 @@ func _build_titles() -> void:
 	_title.modulate.a = 0.0
 	_sub = Label.new()
 	_sub.text = "TRIAD JET TROOPER  ·  TWIN SWITCHED GLOCKS"
-	_sub.add_theme_font_size_override(&"font_size", 26)
-	_sub.add_theme_color_override(&"font_color", Color(0.92, 0.88, 0.8))
-	_sub.add_theme_color_override(&"font_outline_color", Color(0, 0, 0))
-	_sub.add_theme_constant_override(&"outline_size", 8)
+	var ss: LabelSettings = LabelSettings.new()
+	ss.font_size = 26
+	ss.font_color = Color(0.92, 0.88, 0.8)
+	ss.outline_size = 8
+	ss.outline_color = Color(0, 0, 0)
+	_sub.label_settings = ss
 	_sub.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_sub.position = Vector2(-400.0, -115.0)
 	_sub.size = Vector2(800.0, 40.0)

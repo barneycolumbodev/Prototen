@@ -1036,7 +1036,9 @@ What changed (design §8.8f):
 - **The Hornet** (rare) comes in low and close with two switched Glocks, long sprays, poor aim, and dives straight at you every few seconds.
 - **Shoot the pack.** The fuel bottle (middle of his back): he spins out burning and blows up. An engine (either side): the other one runs away with him, a loop and then straight into the ground. The little control box (low on the frame): the engines cut and he drops like a rock.
 - **The dropkick.** Now and then one winds up (the engines roar, the legs come up) and flies at you boots first. Sidestep or slide and he misses; a hit hurts more on a light, weak build and less in armour or with strength, and knocks you into the dive-fire stance for a shot back.
+- **The helmet**: an avian flight helmet bolted to the pack, a polarised visor with a thin-film shimmer; the Hornet's gold with maroon on the trim and undersides, the Kite's brilliant blue with navy.
 - Survival: the Kite from wave 4, the Hornet from wave 8. Sandbox: all three maps, the Kite at 8 % of arrivals and the Hornet at 2.5 %.
+- Every enemy's muzzle flash: it had no texture coordinates and drew as a flat bright rectangle up close; it's a flame petal now.
 
 Cloud evidence: `tests/scene/test_jet.gd` (6 tests: the pack, helmet and guns fitted, the gold and blue paint, compressed textures, the sounds; he drops in, lands, hovers and fires from the air; rounds into the bottle blow him up; into an engine, a loop and a crash; into the control box, straight down with no burn; the dropkick connects, hurts and puts the operative in the dive stance); `test_enemies`, `test_survival_waves`, `test_triad_arms` pass. Captures `docs/previews/jet_*.jpg`; the teaser `docs/previews/jet_teaser.mp4`.
 

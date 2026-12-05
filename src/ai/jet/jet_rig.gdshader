@@ -46,10 +46,16 @@ void fragment() {
 	vec3 sheen = vec3(0.0);
 	if (region > 0.5 && region < 2.5) {
 		// Paint over a light neutral bake: keeps the chips, the grime and the AO.
-		vec3 tint = region < 1.5 ? paint_color : accent_color;
 		float lum = dot(col, vec3(0.299, 0.587, 0.114));
 		float painted = smoothstep(0.32, 0.5, lum);
-		col = mix(col * 0.9, tint * (lum / 0.58), painted);
+		vec3 shade = paint_color * (lum / 0.58);
+		if (region > 1.5) {
+			// The accent goes on the undersides and the trim, whose bake is dark: a
+			// lower gate, and a shade that doesn't follow the bake down to black.
+			painted = smoothstep(0.03, 0.14, lum);
+			shade = accent_color * (0.8 + 0.5 * clamp(lum / 0.58, 0.0, 1.5));
+		}
+		col = mix(col * 0.9, shade, painted);
 		rough = mix(rough, paint_rough, painted);
 		metal = mix(metal, paint_metallic, painted);
 	} else if (region > 2.5) {
