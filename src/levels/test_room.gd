@@ -177,6 +177,10 @@ func _ready() -> void:
 			var fd: FlamerDemo = FlamerDemo.new()
 			fd.room = self
 			add_child(fd)
+		elif arg == "--demo=mg42_team":
+			var mtd: Mg42TeamDemo = Mg42TeamDemo.new()
+			mtd.room = self
+			add_child(mtd)
 		elif arg == "--demo=boss" or arg == "--demo=boss-intro":
 			var bd: BossDemo = BossDemo.new()
 			bd.room = self

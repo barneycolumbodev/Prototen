@@ -1337,6 +1337,21 @@ func drop_gun(velocity: Vector3, popped: bool = false, cfg: SnatchConfig = null)
 	return body
 
 
+## Replaces the model in the weapon socket (e.g. MG42 Loader taking over the mounted MG42).
+func swap_gun(scene: PackedScene) -> void:
+	if gun and is_instance_valid(gun):
+		gun.queue_free()
+		gun = null
+	if scene == null or _gun_socket == null:
+		weapon_id = &""
+		return
+	weapon_id = SnatchableWeapon.id_from_scene_path(scene.resource_path)
+	gun = scene.instantiate() as Node3D
+	gun.transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)), Vector3.ZERO)
+	_gun_socket.add_child(gun)
+	GunFlatten.apply(gun)
+
+
 # ------------------------------------------------------------------ build
 
 func _setup_meshes() -> void:

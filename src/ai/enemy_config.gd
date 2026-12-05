@@ -204,6 +204,39 @@ extends Resource
 @export_range(0.0, 8.0) var flamer_splash_agony: float = 3.8
 @export_range(0.0, 1.0) var flamer_player_splash_scale: float = 0.35
 
+enum MgRole { NONE, GUNNER, LOADER }
+
+@export_group("MG Team")
+## Two-person heavy weapons crew (docs/design.md §8.8f): the Gunner carries
+## the bare MG42 out and the Loader carries the Patronenkasten ammo crate.
+## Neither fires while moving; once set down on the tripod they become a
+## stationary target pouring sustained 7.62×51mm bursts into open areas.
+@export var mg_role: MgRole = MgRole.NONE
+@export var mg_tripod_scene: PackedScene
+@export var mg_ammo_scene: PackedScene
+## Seconds to plant the tripod, set down the MG42 and feed the belt (with Loader / solo).
+@export_range(0.3, 6.0) var mg_setup_time: float = 1.65
+@export_range(0.5, 8.0) var mg_solo_setup_time: float = 3.4
+## Seconds to pack up the gun and tripod when flanked out of arc or target lost.
+@export_range(0.3, 4.0) var mg_pack_time: float = 1.1
+## Distance band (m) where the team prefers to deploy an open-lane firing nest.
+@export_range(4.0, 30.0) var mg_min_setup_range: float = 9.0
+@export_range(12.0, 80.0) var mg_max_setup_range: float = 42.0
+## Half-angle (deg) of the tripod's frontal firing arc (total sector = 2×).
+@export_range(20.0, 90.0) var mg_arc_half_deg: float = 55.0
+## Max horizontal tracking speed (deg/s) while firing on the tripod.
+@export_range(15.0, 240.0) var mg_traverse_deg_s: float = 78.0
+## Brief sighting beat (s) when locking onto the operative before ripping a burst.
+@export_range(0.05, 2.0) var mg_acquire_time: float = 0.45
+## Seconds of continued suppressing fire on cover after losing sight mid-fight.
+@export_range(0.0, 8.0) var mg_suppress_time: float = 2.8
+## Slow solo belt reload (s) when the Loader is down (assisted reload uses `reload_time`).
+@export_range(1.5, 10.0) var mg_solo_reload_time: float = 5.4
+## Seconds without sight before packing up to reposition.
+@export_range(2.0, 15.0) var mg_reposition_after: float = 6.5
+## Seconds the operative stays outside the firing arc before packing up.
+@export_range(0.8, 8.0) var mg_flank_pack_after: float = 2.4
+
 @export_group("Boss")
 ## A boss (docs/design.md §8.7): his attacks, entrance and execution
 ## (BossBrain). He doesn't die at zero health: he goes down on one knee and
