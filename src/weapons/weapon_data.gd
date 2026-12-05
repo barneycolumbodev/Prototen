@@ -75,6 +75,30 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 ## values (PlasmaData.recoil scales them).
 @export var plasma: PlasmaData
 
+@export_group("Bolt")
+## A bolter (docs/design.md §4.15): each shot launches a mass-reactive bolt
+## (BoltRounds) from the muzzle instead of a Ballistics round. A charge throws
+## it out, its rocket motor drives it on, its fuse fires it inside what it
+## hits. Flight, fuse, gore and warhead in the BoltData; `penetration_scale`
+## here is its hard tip (what it can cross before the warhead goes off).
+@export var bolt: BoltData
+
+@export_group("Wield strength")
+## The usable strength (body stat, after the skeleton's cap) the gun is built
+## for (docs/design.md §4.15). Below it the gun fights you: recoil, sway, the
+## time to the sights and to draw, the carry penalty and the hip cone are
+## each × (wield_strength ÷ usable strength) to its `strain_*` power, and the
+## gun shakes when held up (`strain_tremor_deg` per unit of strain). Above it
+## it settles, down to `strain_floor`. 0 = no requirement.
+@export_range(0.0, 4.0) var wield_strength: float = 0.0
+@export_range(0.0, 3.0) var strain_recoil: float = 1.5
+@export_range(0.0, 3.0) var strain_sway: float = 1.5
+@export_range(0.0, 3.0) var strain_aim: float = 1.0
+@export_range(0.0, 3.0) var strain_carry: float = 1.0
+@export_range(0.0, 3.0) var strain_spread: float = 1.0
+@export_range(0.0, 3.0) var strain_tremor_deg: float = 0.6
+@export_range(0.3, 1.0) var strain_floor: float = 0.6
+
 @export_group("Lever action")
 ## A lever action (the Governor): after each shot the lever is thrown down
 ## and back up (`lever_delay` after the shot, over `lever_time`), which runs

@@ -127,13 +127,14 @@ const CHAMBER_SPENT: int = 2
 	preload("res://data/weapons/spas12.tres"),
 	preload("res://data/weapons/magnum44.tres"),
 	preload("res://data/weapons/mp40.tres"),
+	preload("res://data/weapons/bolter.tres"),
 ]
 @export var rig_paths: Array[NodePath] = [^"../Head/Camera3D/Viewmodel", ^"../Head/Camera3D/ViewmodelMG42",
 		^"../Head/Camera3D/ViewmodelSaiga", ^"../Head/Camera3D/ViewmodelRail", ^"../Head/Camera3D/ViewmodelM14",
 		^"../Head/Camera3D/ViewmodelMP5", ^"../Head/Camera3D/ViewmodelGlock", ^"../Head/Camera3D/ViewmodelM32",
 		^"../Head/Camera3D/ViewmodelGovernor", ^"../Head/Camera3D/ViewmodelSlagger",
 		^"../Head/Camera3D/ViewmodelAUG", ^"../Head/Camera3D/ViewmodelSPAS12", ^"../Head/Camera3D/ViewmodelMagnum",
-		^"../Head/Camera3D/ViewmodelMP40"]
+		^"../Head/Camera3D/ViewmodelMP40", ^"../Head/Camera3D/ViewmodelBolter"]
 @export var input_enabled: bool = true
 @export var wheel_config: WeaponWheelConfig = preload("res://data/input/weapon_wheel.tres")
 
@@ -999,13 +1000,15 @@ func proficiency() -> float:
 	return _player.body.proficiency(data.weapon_class) if _player and _player.body else 1.0
 
 
-## Recoil multiplier: recoil stat ÷ proficiency (heavy: also strength, structure).
+## Recoil multiplier: recoil stat ÷ proficiency (heavy: also strength, structure),
+## × how hard the gun fights a body too weak for it (`strain`).
 func recoil_scale() -> float:
-	return _player.body.recoil_scale(data.weapon_class) if _player and _player.body else 1.0
+	var r: float = _player.body.recoil_scale(data.weapon_class) if _player and _player.body else 1.0
+	return r * strained(data.strain_recoil)
 
 
 func aim_rate() -> float:
-	return maxf(_stat(&"aim_speed") * proficiency(), 0.1)
+	return maxf(_stat(&"aim_speed") * proficiency(), 0.1) / strained(data.strain_aim)
 
 
 func reload_rate() -> float:
@@ -1013,7 +1016,28 @@ func reload_rate() -> float:
 
 
 func handling() -> float:
-	return maxf(_stat(&"handling"), 0.1)
+	return maxf(_stat(&"handling"), 0.1) / strained(data.strain_aim)
+
+
+## Usable strength (the skeleton's cap applied; 1 with no body).
+func usable_strength() -> float:
+	return _player.body.usable_strength() if _player and _player.body else 1.0
+
+
+## How hard the current gun fights the body (docs/design.md §4.15): its
+## `wield_strength` ÷ usable strength. 1 = as tuned; above 1 the body is too
+## weak for it (straining); below 1 it's mastered, down to `strain_floor`.
+## Guns with no requirement: always 1.
+func strain() -> float:
+	if data == null or data.wield_strength <= 0.0:
+		return 1.0
+	return clampf(data.wield_strength / maxf(usable_strength(), 0.1), data.strain_floor, 3.0)
+
+
+## `strain()` raised to `power` (each handling value has its own exponent).
+func strained(power: float) -> float:
+	var k: float = strain()
+	return 1.0 if is_equal_approx(k, 1.0) else pow(k, power)
 
 
 ## A heavy gun's handling penalty (1 - scale) shrinks with the body's carry
@@ -1023,7 +1047,7 @@ func carry_scale(scale: float) -> float:
 	if _player == null or _player.body == null or is_equal_approx(scale, 1.0):
 		return scale
 	var k: float = clampf(_player.body.frame.carry_kg / maxf(_player.body.stat(&"carry_kg"), 1.0), 0.0, 2.0)
-	return clampf(1.0 - (1.0 - scale) * k, 0.1, 1.0)
+	return clampf(1.0 - (1.0 - scale) * k * strained(data.strain_carry), 0.1, 1.0)
 
 
 ## Re-reads tuning that springs cache (call after editing `data` live).
@@ -1293,6 +1317,9 @@ func _physics_process(delta: float) -> void:
 		move_f *= _player.dropkick_config.dive_move_spread_scale
 		air_k = _player.dropkick_config.dive_air_spread_scale
 	spread = r.spread_deg(ads, move_f, not _player.is_on_floor(), bloom, walk, _stat(&"stability"), air_k) / sqrt(proficiency())
+	if data.wield_strength > 0.0:
+		# Too heavy for the arms: the cone opens (the hip more than the shoulder).
+		spread *= lerpf(strained(data.strain_spread), strained(data.strain_spread * 0.5), ads)
 	if hold_fire == &"sidearm" and _player.clinch:
 		# The wrist braced on his shoulder.
 		spread *= lerpf(_player.clinch.cfg.shield_hip_spread, 1.0, ads)
@@ -1345,6 +1372,9 @@ func _process(delta: float) -> void:
 		pose = 1
 	var s: Slot = active_slot()
 	_player.view_steady = a
+	# A gun too heavy for the arms swings wider and shakes when held up (docs/design.md §4.15).
+	s.motion.weight = strained(data.strain_sway)
+	s.motion.tremor_deg = data.strain_tremor_deg * clampf(strain() - 0.85, 0.0, 2.0) * lerpf(0.55, 1.0, a)
 	s.motion.update(delta, a, _player.look_velocity, _move_fraction(), _player.is_on_floor(), pose, _player.gait)
 	# The Clinch's over-the-shoulder stance (docs/design.md §5.7c): from the hip
 	# the sidearm is pushed out over his right shoulder, part of the way to the
@@ -1669,6 +1699,12 @@ func _fire() -> void:
 				Ballistics.random_in_cone(to_aim, spread, _rng), plasma_shot_charge, _player)
 	elif r.grenade:
 		_launch(r, muzzle.origin, forward)
+	elif r.bolt:
+		# From the muzzle toward what the sights are on: a rocket, it converges on the aim point.
+		var from_b: Vector3 = _launch_origin(eye.origin, muzzle.origin)
+		var to_b: Vector3 = (_view_point(eye.origin, forward, 600.0) - from_b).normalized()
+		BoltRounds.get_for(self).launch(r, from_b, Ballistics.random_in_cone(to_b, spread, _rng), _player, _player.velocity)
+		Sfx.play_at(&"bolter_ignite", muzzle.origin + muzzle.basis.x.normalized() * 1.2, -2.0, 0.08)
 	else:
 		# Pellets: a pattern around the aim point, all one volley (one shot in the stats).
 		var volley: int = 0
@@ -1716,6 +1752,8 @@ func _fire() -> void:
 	if data.ejects_shells:
 		var eject_vel: Vector3 = gun.basis * data.ejection_velocity + _player.velocity
 		var hull: Color = shell.color if shell and data.shotshell else Color(0, 0, 0, 0)
+		if data.bolt and data.shotshell:
+			hull = data.hull_color  # the bolt's big brass case
 		Fx.eject_shell(gun * data.ejection_point, eject_vel, gun.basis, hull)
 	var loud: float = lerpf(0.35, 1.0, plasma_shot_charge) if r.plasma else lerpf(0.55, 1.0, power)
 	Sfx.play_shot(r, _tail_cooldown <= 0.0, linear_to_db(loud))

@@ -39,6 +39,7 @@ POOL = [
     (W, "magnum44", ["precision", "close"], 1.0, 2, False, "S&W Model 629, .44 Magnum: six rounds that take heads off. It leaps in your hands; a speedloader puts six back at once.", {}, {}),
     (W, "mp40", ["precision", "close"], 1.0, 2, False, "MP40: a slower 9 mm that hits harder. Tight on the irons, loose from the hip; run dry, the bolt rides home and the reload cocks it.", {}, {}),
     (W, "slagger", ["tech", "close"], 0.8, 4, False, "SL-9 plasma pistol. Hold to charge, let go to fire: grazes set men alight, a full charge burns through them.", {}, {}),
+    (W, "bolter", ["heavy", "tech"], 0.6, 6, False, "A .75 bolter: every round a rocket that bursts inside what it hits. Built for stronger arms than yours; it fights a weak body.", {}, {}),
     # ---------------------------------------------------------- actives (mk1, mk2 overrides)
     (P, "rx9_reflex_overclock", ["precision", "mobility"], 1.0, 1, False, "",
      {"charge_max": 4.0, "world_scale": 0.4, "regen_per_s": 0.3},
