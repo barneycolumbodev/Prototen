@@ -4,10 +4,10 @@ extends Node
 ## with `--capture-only=Camera3D`; docs/design.md §4.15). Freezes the game for the shot:
 ##   hip      at the hip, looking down the range
 ##   flight   a bolt in flight toward a man 14 m off: the motor's flare and the smoke it lays
-##   burst    aimed through the scope, a bolt gone off in a man's trunk, a few frames on
+##   burst    aimed down the iron sights, a bolt gone off in a man's trunk, a few frames on
 ##   wall     a bolt into the concrete pillar: the burst on its face
-##   aim      through the scope
-##   reload   the sickle magazine out
+##   aim      down the iron sights (the rear notch and the front fin)
+##   reload   the magazine out
 ## The capture waits (group capture_busy) until it has frozen.
 
 var room: TestRoom
@@ -62,7 +62,7 @@ func _physics_process(_delta: float) -> void:
 			if _hit_at >= 0 and Engine.get_process_frames() >= _hit_at + 2:
 				_freeze()
 		"burst":
-			# Aimed through the scope at a man's trunk, 7 m.
+			# Aimed down the sights at a man's trunk, 7 m.
 			var t: Enemy = room.shooting_range.targets[0]
 			if t == null:
 				return

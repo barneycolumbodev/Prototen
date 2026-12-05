@@ -64,12 +64,17 @@ func test_a_heavy_special_75_bolt_rifle() -> void:
 	assert_eq(d.caliber, ".75 bolt")
 	assert_true(d.automatic and d.progressive_trigger, "a light pull fires one, a full pull is automatic")
 	assert_between(60.0 / d.fire_interval, 280.0, 360.0, "a heavy cadence (%.0f rpm)" % (60.0 / d.fire_interval))
-	assert_eq(weapon.mechanism.loaded(), 21, "20 in the sickle magazine and one chambered")
+	assert_eq(weapon.mechanism.loaded(), 21, "20 in the magazine and one chambered")
 	var mg42: WeaponData = load("res://data/weapons/mg42.tres") as WeaponData
 	assert_lt(d.carry_speed_scale, mg42.carry_speed_scale, "heavier to carry than the MG42")
 	assert_gt(d.wield_strength, 1.2, "built for stronger arms than a stock operative's")
-	for part: StringName in [&"slide", &"magazine", &"charging_handle", &"stock"]:
+	for part: StringName in [&"slide", &"magazine", &"charging_handle"]:
 		assert_true(weapon.rig().has_part(part), "has a %s" % part)
+	# Iron sights, no scope (owner, 2026-12-05): aimed down the sights, the eye is on the line over
+	# the rear notch and the front fin, 0.11 m over the bore.
+	assert_false(d.integral_optic, "iron sights, not a scope")
+	assert_between(d.ads_eye_position.y, 0.10, 0.125, "the sight line over the bore")
+	assert_almost_eq(d.ads_look_target.y, d.ads_eye_position.y, 0.001, "looking straight down the sights")
 
 
 func test_a_bolt_is_a_rocket_that_goes_off_in_the_air_at_the_end_of_its_flight() -> void:
