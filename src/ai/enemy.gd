@@ -2800,7 +2800,8 @@ func _move(delta: float) -> void:
 		if _fall_peak > -INF:
 			var drop: float = _fall_peak - global_position.y
 			_fall_peak = -INF
-			if drop > FALL_SAFE:
+			# A launch with its own landing (a crunch on the floor) settles it there.
+			if drop > FALL_SAFE and not (launched and _launch_land_crunch > 0.0):
 				health -= 50.0 + (drop - FALL_SAFE) * FALL_DAMAGE_PER_M
 				Sfx.play_at(&"body_fall", global_position + Vector3.UP * 0.3, 3.0, 0.1)
 				if health <= 0.0:

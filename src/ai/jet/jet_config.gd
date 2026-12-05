@@ -89,6 +89,11 @@ extends Resource
 @export_range(5.0, 500.0) var tank_health: float = 30.0
 @export_range(5.0, 500.0) var engine_health: float = 45.0
 @export_range(1.0, 500.0) var control_health: float = 14.0
+## Down off a dead control box: landing at `rock_crunch_speed` m/s or more
+## breaks him (from about 1.6 m up); slower costs `rock_land_per_mps` health
+## a m/s.
+@export_range(2.0, 30.0) var rock_crunch_speed: float = 8.0
+@export_range(0.0, 50.0) var rock_land_per_mps: float = 12.0
 @export_range(0.2, 4.0) var spin_time: float = 1.5
 @export_range(90.0, 1440.0) var spin_deg_per_s: float = 560.0
 ## The fuel blast: radius (m) and damage (bare-suit points at its middle).

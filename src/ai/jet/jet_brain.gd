@@ -556,6 +556,9 @@ func _rock_start() -> void:
 		_t = 0.0
 		var v: Vector3 = Vector3(vel.x * 0.4, minf(vel.y, 0.0) - 1.0, vel.z * 0.4)
 		e.launch(v, _last_hitter, 0.3, 20.0, 60.0, 1.6)
+		# The fall does the rest.
+		e._launch_land_crunch = cfg.rock_crunch_speed
+		e._launch_land_per_mps = cfg.rock_land_per_mps
 		e.vocal(&"enemy_pain", 2.0, 0.08)
 	else:
 		_to_ground()

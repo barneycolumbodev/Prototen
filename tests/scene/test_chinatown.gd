@@ -106,7 +106,9 @@ func test_three_more_when_fewer_than_four_fight() -> void:
 		map.wave_mode.dogs.erase(d)
 		d.queue_free()
 		gone += 1
-	await wait_seconds(cfg.spawn_gap * cfg.batch + 1.5)
+	# The batch: a spawn point that's in view or taken is tried again 0.3 s later.
+	await wait_until(func() -> bool: return map.wave_mode.spawned_total >= 11, cfg.spawn_gap * cfg.batch + 5.0)
+	await wait_seconds(0.5)
 	assert_eq(map.wave_mode.spawned_total, 11, "one batch of three")
 	assert_eq(map.wave_mode.fighting(), 6)
 

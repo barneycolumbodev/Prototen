@@ -143,9 +143,14 @@ func test_control_box_hit_drops_him_like_a_rock() -> void:
 	var start_y: float = e.global_position.y
 	await _shoot_piece(e, &"control")
 	assert_eq(e.jet.failure, &"control")
-	var down: bool = await _wait_for(func() -> bool: return e.global_position.y < 1.0, 3.0)
+	var crunches: int = Enemy.crunches
+	# His chest: once he's dead the ragdoll falls on without the root.
+	var down: bool = await _wait_for(func() -> bool: return e.body.chest_position().y < 1.0, 3.0)
 	assert_true(down, "engines cut, straight down (from %.1f m)" % start_y)
 	assert_eq(e.jet.hw.thrust, 0.0, "no burn on the way down")
+	var broken: bool = await _wait_for(func() -> bool: return not e.alive, 1.0)
+	assert_true(broken, "the fall does the rest")
+	assert_eq(Enemy.crunches, crunches + 1, "a crunch where he lands")
 
 
 func test_dropkick_knocks_the_operative_into_the_dive_stance() -> void:
