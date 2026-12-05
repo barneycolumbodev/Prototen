@@ -253,7 +253,7 @@ func launch(weapon: WeaponData, from: Vector3, dir: Vector3, shooter: Node, inhe
 		b.exclude.append((shooter as CollisionObject3D).get_rid())
 	b.trail = _claim_trail(bd)
 	var fm: StandardMaterial3D = (b.flare.mesh as QuadMesh).material as StandardMaterial3D
-	fm.albedo_color = Color(bd.flare_color.r * 3.0, bd.flare_color.g * 3.0, bd.flare_color.b * 3.0, 1.0)
+	fm.albedo_color = Color(bd.flare_color.r * 1.8, bd.flare_color.g * 1.8, bd.flare_color.b * 1.8, 1.0)
 	b.node.visible = false
 	launched += 1
 	# The first tick now: a point-blank bolt lands on the trigger frame.
@@ -345,6 +345,10 @@ func _step(b: Bolt, delta: float, space: PhysicsDirectSpaceState3D) -> void:
 		_near_misses(b, start, b.pos)
 		if b.trail and b.age >= bd.ignition_delay:
 			b.trail.add(b.pos, _clock, bd.burning(b.age - delta))
+		# Placed and shown here too: physics can step twice between drawn frames.
+		_place(b)
+		if not b.node.visible and b.travelled > HIDE_NEAR * 2.0:
+			b.node.visible = true
 
 
 ## One contact. Returns where the bolt carries on from (when it does).

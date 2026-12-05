@@ -37,3 +37,19 @@ func test_plasma_values_live_in_the_plasma_data() -> void:
 			assert_true(prop in TuningMenu.param_target(q, slag), "%s exists on its target" % prop)
 		if TuningMenu.shows(q, gov):
 			assert_true(prop in TuningMenu.param_target(q, gov), "%s exists on the Governor" % prop)
+
+
+## The bolter (docs/design.md §4.15): its Bolt values live in its BoltData
+## (saved under bolt/), its Strength values on the gun, neither on other guns.
+func test_bolter_sections_aim_at_its_bolt_and_strength() -> void:
+	var bolter: WeaponData = load("res://data/weapons/bolter.tres") as WeaponData
+	var bolt: Array = _param("Bolt", "body_damage")
+	var strength: Array = _param("Strength", "wield_strength")
+	assert_true(TuningMenu.shows(bolt, bolter) and TuningMenu.shows(strength, bolter))
+	assert_false(TuningMenu.shows(bolt, m14) or TuningMenu.shows(strength, m14), "not on the M14")
+	assert_eq(TuningMenu.param_target(bolt, bolter), bolter.bolt)
+	assert_eq(TuningMenu.key_prefix(bolt), TuningMenu.BOLT_KEY)
+	for q: Array in TuningMenu.WEAPON_PARAMS:
+		var prop: String = q[1]
+		if TuningMenu.shows(q, bolter):
+			assert_true(prop in TuningMenu.param_target(q, bolter), "%s exists on its target" % prop)
