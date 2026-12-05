@@ -180,6 +180,8 @@ func test_fire_axe_light_and_power_embed_lt_wrench() -> void:
 	var mw: PlayerMeleeWeapon = player.melee_weapon
 	assert_true(mw.is_active())
 	mw.data.power_embed_chance = 1.0
+	# Even at full chance the bite is capped short of certain (92-96 %): a fixed seed.
+	mw._rng.seed = 11
 	# Wait out snappy draw.
 	await wait_physics_frames(18)
 	# 1. Tap RT -> light chop hurts enemy.
@@ -217,6 +219,8 @@ func test_cleaver_power_rip_and_lt_rt_throw() -> void:
 	assert_true(player.snatch.script_snatch(sw))
 	var mw: PlayerMeleeWeapon = player.melee_weapon
 	mw.data.power_embed_chance = 1.0
+	# Even at full chance the bite is capped short of certain (92-96 %): a fixed seed.
+	mw._rng.seed = 11
 	await wait_physics_frames(18)
 	mw.script_input(true, false)
 	await wait_physics_frames(20)
