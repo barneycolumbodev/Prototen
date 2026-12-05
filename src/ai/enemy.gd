@@ -47,6 +47,10 @@ var melee: MeleeBrain
 var flamer: FlamerBrain
 ## A boss (EnemyConfig.boss): his attacks, his knee, his execution.
 var boss: BossBrain
+## A jet trooper (EnemyConfig.jet): his pack, his flying.
+var jet: JetBrain
+## Aim error × this (a jet trooper firing from the air).
+var aim_scale: float = 1.0
 var nav: NavigationAgent3D
 var state: State = State.IDLE
 var tactic: Tactic = Tactic.HOLD
@@ -317,6 +321,9 @@ func _ready() -> void:
 		boss = BossBrain.new(self)
 		boss.setup()
 		morale = 1.0
+	elif config.jet:
+		jet = JetBrain.new(self)
+		jet.setup()
 	if not passive:
 		EventBus.shot_fired.connect(_on_shot_heard)
 
@@ -481,6 +488,17 @@ func knock_back(push: Vector3, from: Node, damage: float, morale_loss: float) ->
 		health -= damage
 		body.flinch(push.normalized(), clampf(push.length() / 2.5, 0.6, 3.0), false)
 		if health <= 0.0:
+			die(null, &"chest", &"impact")
+		return
+	if jet and jet.flying():
+		# In the air the shove goes into his flight; the pack holds him up.
+		jet.vel += push
+		body.flinch(push.normalized(), clampf(push.length() / 2.5, 0.6, 3.5), false)
+		health -= damage
+		morale -= morale_loss
+		_alerted_by(from)
+		if health <= 0.0:
+			velocity = push
 			die(null, &"chest", &"impact")
 		return
 	if melee:
@@ -705,6 +723,21 @@ func _bowl_over(cfg: DropkickConfig) -> void:
 			return
 
 
+## Out of a launch at once, still in the air (a jet trooper relighting his
+## pack): no tumble, no stun, his own collision back.
+func end_launch() -> void:
+	launched = false
+	_launch_air = false
+	_launch_down = false
+	_launch_tilt = 0.0
+	_launch_domino = null
+	_knock = Vector3.ZERO
+	_fall_peak = -INF
+	alley_by = null
+	collision_mask = COLLIDE_MASK
+	_apply_tumble()
+
+
 func _apply_tumble() -> void:
 	if is_zero_approx(_launch_tilt):
 		body.transform = Transform3D.IDENTITY
@@ -772,6 +805,8 @@ func clinch_grab(by: Node) -> bool:
 		return false
 	parried = melee != null and melee.is_winding_up()
 	clinched = true
+	if jet:
+		jet.cut_out()
 	if launched:
 		launched = false
 		_launch_air = false
@@ -1071,6 +1106,8 @@ func melee_embed_lock(by: Node, _hit_at: Vector3, _zone: StringName) -> void:
 	if not can_be_melee_embedded():
 		return
 	melee_embedded = true
+	if jet:
+		jet.cut_out()
 	if launched:
 		launched = false
 		_launch_air = false
@@ -1195,6 +1232,8 @@ func seize(by: Node) -> bool:
 	if not alive or held or boss:
 		return false
 	held = true
+	if jet:
+		jet.cut_out()
 	if melee:
 		melee.reset()
 	if flamer:
@@ -1804,6 +1843,8 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot") -> vo
 	(get_node(^"Capsule") as CollisionShape3D).disabled = true
 	if flamer:
 		flamer.on_death()
+	if jet:
+		jet.on_death()
 	if body.gun:
 		var p_kill: Player = (hit.shooter as Player) if hit else null
 		if p_kill == null:
@@ -1977,6 +2018,9 @@ func _physics_process(delta: float) -> void:
 	if _perceive <= 0.0:
 		_perceive = 0.15
 		_update_perception(0.15)
+	if jet and jet.tick(delta):
+		# The pack has him: flying, landing or spinning out (JetBrain).
+		return
 	if _update_launch(delta):
 		# Up in the air or finding his feet: no thinking, no shooting.
 		if alive:
@@ -2549,6 +2593,7 @@ func _aim_error(p: Player) -> float:
 	var e: float = config.aim_error_deg * settle * (1.0 + 2.2 * suppression) * (1.0 + p.velocity.length() / 6.0)
 	# A bigger silhouette is easier to hit: the same aim error covers less of it.
 	e /= maxf(p.body.stat(&"profile"), 0.3)
+	e *= aim_scale
 	if arm_hurt:
 		e *= 2.2
 	if limping:
@@ -2560,7 +2605,13 @@ func _aim_error(p: Player) -> float:
 
 
 func _fire_at(target: Vector3, error_deg: float) -> void:
-	var m: Transform3D = body.muzzle_transform()
+	_fire_from(body.muzzle_transform(), target, error_deg)
+
+
+## A round (or a shotgun's pellets) from muzzle `m` (a Hornet's left Glock
+## fires from his left hand); `sound` off for every other round of a
+## switched pistol, so its 3D voices aren't all taken.
+func _fire_from(m: Transform3D, target: Vector3, error_deg: float, sound: bool = true) -> void:
 	var dir: Vector3 = (target - m.origin).normalized()
 	var w: WeaponData = config.weapon
 	var volley: int = 0
@@ -2574,7 +2625,8 @@ func _fire_at(target: Vector3, error_deg: float) -> void:
 			volley = id
 	ammo -= 1
 	_rounds_this_engagement += 1
-	Sfx.play_at(_shot_bank(), m.origin, w.shot_volume_db, 0.05)
+	if sound:
+		Sfx.play_at(_shot_bank(), m.origin, w.shot_volume_db, 0.05)
 	_show_flash(m)
 	body.flinch(-global_basis.z, 0.25, false)
 	EventBus.shot_fired.emit(self, m.origin, dir)

@@ -71,6 +71,7 @@ ap.add_argument("--no-anim", action="store_true")
 ap.add_argument("--only", default="", help="comma-separated garment ids (default: the whole wardrobe)")
 ap.add_argument("--split-preview", default="", help="exploded view of the severable parts (PNG path, no .png)")
 ap.add_argument("--tattoo-sheet", default="", help="PNG of the tattoo designs")
+ap.add_argument("--shots", default="", help="comma-separated clip names: preview only these poses")
 args = ap.parse_args(argv)
 
 T0 = time.time()
@@ -1262,6 +1263,128 @@ def ss_f(t):
     return t * t * (3 - 2 * t)
 
 
+# ---------------------------------------------------------------- the jet troopers (docs/design.md §8.8f)
+# Hanging under a jetpack: the legs dangle, knees a little bent, toes down; the upper body is the aim.
+def hover_legs(b, tuck=0.0):
+    sway = 0.012 * b
+    p = feet(V((0.115, -0.02 - 0.06 * tuck, 0.16 + 0.1 * tuck + sway)),
+             V((-0.105, 0.12 + 0.02 * tuck, 0.22 + 0.12 * tuck - sway)), l_yaw=-6, r_yaw=8,
+             l_pitch=-48 - 10 * tuck, r_pitch=-58 - 8 * tuck)
+    p["poles"] = {"foot.L": V((0.14, -1.0, 0.45)), "foot.R": V((-0.14, -1.0, 0.55))}
+    return p
+
+
+# The Kite: the M14 shouldered, hanging square under the pack.
+@clip("jet_hover", 2.4)
+def _jet_hover(t):
+    b = math.sin(2 * math.pi * t / 2.4)
+    p = aim_body(b)
+    p["hips"] = euler(x=8 + 1.5 * b, z=-10)
+    p["hips_loc"] = (0.0, 0.0, 0.0)
+    p.update(hover_legs(b))
+    p["gun_chest"] = GUN_AIM_CHEST
+    return p
+
+
+def pistol_hand(s, origin, fwd, up):
+    """Hand matrix (rig space) holding a pistol whose frame (gun space: +X muzzle, +Z up) is given for the RIGHT
+    hand; for the left (s == "L") the same hold mirrored across X = 0 (the hand's own X flipped too)."""
+    h = gun_frame(origin, fwd, up) @ GRIP_R
+    if s == "R":
+        return h
+    mw = Matrix.Diagonal((-1.0, 1.0, 1.0, 1.0))
+    return mw @ h @ mw
+
+
+# The Hornet: a switched Glock in each hand, arms out straight, the tops canted out.
+AKIMBO_CANT = 18.0
+
+
+@clip("jet_akimbo", 1.6)
+def _jet_akimbo(t):
+    b = math.sin(2 * math.pi * t / 1.6)
+    p = {
+        "hips": euler(x=8 + 2 * b), "hips_loc": (0.0, 0.0, 0.0),
+        "spine": euler(x=4 + 1.5 * b), "chest": euler(x=2 + b),
+        "neck": euler(x=2), "head": euler(x=4),
+    }
+    p.update(hover_legs(b, tuck=0.6))
+    c = math.radians(AKIMBO_CANT)
+    # Rig space (the man faces -Y, his left is +X): the right pistol out at his right at shoulder height. The game's
+    # aim layer turns the chest, and the arms with it, onto the target.
+    o = V((-0.165, -0.49, 1.37 + 0.004 * b))
+    f = V((0.06, -1.0, 0.02))
+    u = V((-math.sin(c), 0.0, math.cos(c)))
+    p["hand.R"] = pistol_hand("R", o, f, u)
+    # The left one: the same hold mirrored (pass the right hand's frame).
+    p["hand.L"] = pistol_hand("L", o, f, u)
+    p["poles"].update({"hand.L": V((0.7, 0.3, 1.0)), "hand.R": V((-0.7, 0.3, 1.0))})
+    return p
+
+
+# The flying dropkick (owner, 2026-12-04): he comes in feet first under the pack, leaning back, both boots out
+# ahead at hip height, soles first, the arms flung back and out for balance with the gun(s) still in hand. The
+# game pitches the whole body a little more so the boots lead along his flight.
+@clip("jet_kick", 0.8)
+def _jet_kick(t):
+    b = math.sin(2 * math.pi * t / 0.8)
+    p = {
+        "hips": euler(x=-52 + 2 * b, z=-6), "hips_loc": (0.0, 0.1, 0.05),
+        "spine": euler(x=22), "chest": euler(x=16 + b),
+        "neck": euler(x=14), "head": euler(x=12),
+    }
+    p.update(feet(V((0.1, -0.78, 1.02 + 0.015 * b)), V((-0.085, -0.82, 0.94 - 0.015 * b)), l_yaw=-4, r_yaw=6,
+                  l_pitch=62, r_pitch=66))
+    p["poles"] = {"foot.L": V((0.15, -0.6, 2.0)), "foot.R": V((-0.15, -0.6, 2.0)),
+                  "hand.L": V((0.6, 0.6, 1.0)), "hand.R": V((-0.6, 0.6, 1.0))}
+    p["hand.R"] = hand_matrix(V((-0.5, 0.12, 1.3 + 0.01 * b)), (-0.75, 0.25, -0.35), (0.0, 0.25, 1.0))
+    p["hand.L"] = hand_matrix(V((0.5, 0.12, 1.3 + 0.01 * b)), (0.75, 0.25, -0.35), (0.0, 0.25, 1.0))
+    return p
+
+
+# The superhero landing: slammed down onto the right knee, the left foot planted ahead, the left fist on the
+# ground, the gun hand down by his right side, head bowed; the head comes up, then he rises into a crouch (the
+# game lights the pack and he lifts out of it).
+JET_LAND_T = 1.4
+LAND_DOWN = {
+    "hips": (30, 0, -8), "hips_loc": (0.0, 0.04, -0.585), "spine": (22, 0, 4), "chest": (16, 0, 2),
+    "neck": (10, 0, 0), "head": (18, 0, 0),
+    "foot_l": (0.17, -0.33, 0.088), "foot_r": (-0.12, 0.38, 0.06), "pitch": (0, -66),
+    "hand_l": (0.15, -0.47, 0.075), "l_along": (0.05, -0.15, -1), "l_back": (0, -1, 0.15),
+    "hand_r": (-0.33, 0.0, 0.6), "r_along": (-0.05, 0.45, -1), "r_back": (-1, 0, 0),
+}
+LAND_LOOK = dict(LAND_DOWN, **{"neck": (-6, 0, 0), "head": (-16, 0, 0), "hips_loc": (0.0, 0.04, -0.57)})
+LAND_RISE = dict(LAND_DOWN, **{
+    "hips": (12, 0, -6), "hips_loc": (0.0, 0.01, -0.2), "spine": (8, 0, 2), "chest": (6, 0, 2),
+    "neck": (0, 0, 0), "head": (2, 0, 0),
+    "foot_l": (0.15, -0.2, 0.088), "foot_r": (-0.14, 0.18, 0.088), "pitch": (0, -10),
+    "hand_l": (0.16, -0.27, 1.08), "l_along": (-0.05, -1, -0.3), "l_back": (1, 0, 0.3),
+    "hand_r": (-0.16, -0.27, 1.08), "r_along": (0.05, -1, -0.3), "r_back": (-1, 0, 0.3),
+})
+LAND_KEYS = [
+    (0.0, dict(LAND_DOWN, **{"hips_loc": (0.0, 0.05, -0.64), "spine": (28, 0, 4), "head": (24, 0, 0)})),
+    (0.16, LAND_DOWN),
+    (0.7, dict(LAND_DOWN, **{"hips_loc": (0.0, 0.04, -0.58)})),
+    (0.95, LAND_LOOK),
+    (JET_LAND_T, LAND_RISE),
+]
+
+
+@clip("jet_land", JET_LAND_T, loop=False)
+def _jet_land(t):
+    k = keyed(t, LAND_KEYS)
+    p = {
+        "hips": euler(*k["hips"]), "hips_loc": k["hips_loc"], "spine": euler(*k["spine"]),
+        "chest": euler(*k["chest"]), "neck": euler(*k["neck"]), "head": euler(*k["head"]),
+    }
+    p.update(feet(V(k["foot_l"]), V(k["foot_r"]), l_yaw=-10, r_yaw=-10, l_pitch=k["pitch"][0], r_pitch=k["pitch"][1]))
+    p["hand.L"] = hand_matrix(V(k["hand_l"]), k["l_along"], k["l_back"])
+    p["hand.R"] = hand_matrix(V(k["hand_r"]), k["r_along"], k["r_back"])
+    p["open.L"] = 0.0
+    p["poles"] = {"foot.R": V((-0.13, -0.6, -0.25)), "hand.L": V((0.7, 0.1, 0.8)), "hand.R": V((-0.8, 0.3, 0.9))}
+    return p
+
+
 def bake_clips():
     global GUN_AIM_CHEST, GUN_LOW_CHEST, GUN_WALK_CHEST, GUN_PORT_CHEST, GUN_COVER_CHEST, AIM_GUN_ARM
     setup_ik()
@@ -1976,7 +2099,7 @@ if args.out:
 # ====================================================================== previews
 def import_guns():
     guns = {}
-    for name in ("type56", "pump", "smg", "hatchet", "cleaver"):
+    for name in ("type56", "pump", "smg", "hatchet", "cleaver", "m14", "glock"):
         path = os.path.join(args.guns, f"{name}.gltf")
         if not os.path.exists(path):
             continue
@@ -2055,7 +2178,8 @@ POSE_SHOTS = [("aim", 0, "type56"), ("idle", 0, "type56"), ("walk_f", 6, "type56
               ("stumble", 12, "type56"), ("gut", 0, "smg"), ("crawl", 18, None), ("surrender", 0, None),
               ("flee", 5, None), ("cower", 0, None), ("choked", 0, None), ("choked", 12, None), ("melee_ready", 0, "hatchet"), ("melee_run", 5, "hatchet"),
               ("chop", 9, "hatchet"), ("chop", 14, "hatchet"), ("chop", 17, "cleaver"), ("vault", 10, "cleaver"),
-              ("melee_crouch", 0, "cleaver")]
+              ("melee_crouch", 0, "cleaver"), ("jet_hover", 0, "m14"), ("jet_akimbo", 0, "glock"),
+              ("jet_land", 3, "m14"), ("jet_land", 26, "m14"), ("jet_land", 42, "glock"), ("jet_kick", 0, "glock"), ("jet_kick", 6, "m14")]
 
 
 PREVIEW_OUTFIT = ("bomber", "cargo", "sneakers", "hair_fade")
@@ -2077,6 +2201,14 @@ def preview_poses(prefix, guns):
             g = guns[gun]
             g.hide_render = False
             g.matrix_world = ARM.matrix_world @ PB["weapon"].matrix @ GUN_TO_BONE
+            if gun == "glock" and "glock_l" in guns:
+                # The left-hand pistol: the right one's place in the hand, mirrored (src/ai/jet/jet_hardware.gd).
+                gl = guns["glock_l"]
+                gl.hide_render = False
+                t = PB["hand.R"].matrix.inverted() @ PB["weapon"].matrix @ GUN_TO_BONE
+                dx = Matrix.Diagonal((-1.0, 1.0, 1.0, 1.0))
+                dy = Matrix.Diagonal((1.0, -1.0, 1.0, 1.0))
+                gl.matrix_world = ARM.matrix_world @ PB["hand.L"].matrix @ dx @ t @ dy
         camera((1.9, -2.6, 1.25), (0, -0.1, 0.8), 50)
         tmp.append(render(f"{prefix}_pose_{name}_{frame_no}.png"))
     sheet(tmp, 7, f"{prefix}_poses.png")
@@ -2105,6 +2237,12 @@ if args.preview:
     GUNS = import_guns()
     setup_render(args.samples, 420, 600)
     VEST.hide_render = True
+    if "glock" in GUNS:
+        GUNS["glock_l"] = GUNS["glock"].copy()
+        COL.objects.link(GUNS["glock_l"])
+        GUNS["glock_l"].hide_render = True
+    if args.shots:
+        POSE_SHOTS[:] = [s for s in POSE_SHOTS if s[0] in args.shots.split(",")]
     if BAKED:
         preview_poses(args.preview, GUNS)
 

@@ -92,6 +92,11 @@ static func composition(n: int) -> Array[String]:
 		out.append("enforcer" if i % 2 == 0 else "bruiser")
 	if n >= 2:
 		out.append("grenadier")
+	# The jet troopers (docs/design.md §8.8f): a Kite from wave 4, a Hornet every third wave from 6.
+	if n >= 4:
+		out.append("kite")
+	if n >= 6 and n % 3 == 0:
+		out.append("hornet")
 	while out.size() < count:
 		out.append("gunman")
 	return out
