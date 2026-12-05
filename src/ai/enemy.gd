@@ -213,6 +213,10 @@ var _hurl_lethal: float = 9.0
 var _hurl_ghost_until: float = -1.0
 var _hurl_speeds: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0])
 var _hurl_vels: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+## His last velocity at crunch speed and when (s of the flight): a stop spread
+## over more ticks than the window above still breaks him if it came from that.
+var _hurl_fast_v: Vector3 = Vector3.ZERO
+var _hurl_fast_at: float = -1.0
 ## Crunches since start (tests, demos).
 static var crunches: int = 0
 ## Held as a shield in the Clinch: rounds that go through him are noted there
@@ -932,6 +936,7 @@ func clinch_hurl(v: Vector3, spin: Vector3, by: Node, cfg: ClinchConfig, burst_s
 	_hurl_speeds.fill(v.length())
 	_hurl_vels.fill(v)
 	_hurl_ghost_until = -1.0
+	_hurl_fast_at = -1.0
 	morale = 0.0
 	if Sfx.claim_death_voice():
 		vocal(&"death_scream", 1.0, 0.08)
@@ -1366,12 +1371,21 @@ func _update_thrown(delta: float) -> void:
 				EventBus.slide_impact.emit(e, v.length())
 	var landed: bool = _thrown_time > 0.2 and v.length() < maxf(_thrown_speed * 0.45, 2.5)
 	if landed or _thrown_time > (3.0 if _hurl else 2.0):
+		var fast: bool = _hurl and _hurl_was_fast()
 		_thrown_speed = 0.0
 		_hurl = false
-		if alive:
+		if alive and fast:
+			# Hurled: he slowed against the wall over a few ticks, not in one.
+			_crunch_on(_hurl_fast_v, _hurl_fast_v.length())
+		elif alive:
 			Gore.spray(at, Vector3.UP, 1.4, 10)
 			Sfx.play_at(&"impact_flesh", at, 3.0, 0.1)
 			die(null, &"chest", &"impact")
+
+
+## He was going at crunch speed within the last quarter second.
+func _hurl_was_fast() -> bool:
+	return _hurl_fast_at >= 0.0 and _thrown_time - _hurl_fast_at < 0.25
 
 
 ## Hurled out of the Clinch: the first hard stop at crunch speed breaks him;
@@ -1386,10 +1400,15 @@ func _update_hurl(at: Vector3, v: Vector3) -> void:
 	_hurl_vels[0] = _hurl_vels[1]
 	_hurl_vels[1] = _hurl_vels[2]
 	_hurl_vels[2] = v
+	if sp >= _hurl_crunch:
+		_hurl_fast_v = v
+		_hurl_fast_at = _thrown_time
 	if alive and _thrown_time > 0.06 and _thrown_time > _hurl_ghost_until and before - sp > maxf(2.2, before * 0.32):
 		# A hard stop over the last few ticks: he hit something.
 		if before >= _hurl_crunch:
 			_crunch_on(before_v, before)
+		elif _hurl_was_fast():
+			_crunch_on(_hurl_fast_v, _hurl_fast_v.length())
 		elif _thrown_time > 0.2:
 			_thrown_speed = 0.0
 			_hurl = false
