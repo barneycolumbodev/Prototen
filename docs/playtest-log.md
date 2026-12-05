@@ -1025,3 +1025,24 @@ Cloud evidence: `tests/scene/test_triad_arms.gd` (6 tests: every weapon one text
 - Measured:
 - Notes from the owner:
 - Follow-ups: the rig's left hand is baked at one place for every gun (cups the Uzi's barrel nut, sits just behind the Ithaca's forend, round the .44's muzzle); a one-handed revolver stance and per-gun hand poses would need new clips. The Grenadier has no "Grenade!" callout yet (needs a new voice line).
+
+
+## The jet troopers: the Kite and the Hornet — 2026-12-04 (waiting for the owner)
+
+Owner (2026-12-04): the first augmented enemy, a triad man with a jetpack and a small leg frame who drops in with a superhero landing and hovers about 10 m up strafing you, with a suppressed tactical M14; a rare variant with two switched Glocks, low, aggressive and inaccurate; grungy, "analog menace". Then: region weak points on the pack that change how he goes down; a flying dropkick that knocks you into the dive-fire stance; an avian flight helmet with a polarised visor, gold with maroon underneath on the Glock man, brilliant blue on the M14 man; and a 5–10 s Movie Maker teaser.
+
+What changed (design §8.8f):
+- **The Kite** drops in from 16 m, lands hard (a shockwave that shoves you and staggers his own men), then hovers 8–10 m up and 15 m out, circling, with a suppressed M14 in short bursts. Every 14–22 s he comes down to fight on foot for a few seconds, then lifts off again.
+- **The Hornet** (rare) comes in low and close with two switched Glocks, long sprays, poor aim, and dives straight at you every few seconds.
+- **Shoot the pack.** The fuel bottle (middle of his back): he spins out burning and blows up. An engine (either side): the other one runs away with him, a loop and then straight into the ground. The little control box (low on the frame): the engines cut and he drops like a rock.
+- **The dropkick.** Now and then one winds up (the engines roar, the legs come up) and flies at you boots first. Sidestep or slide and he misses; a hit hurts more on a light, weak build and less in armour or with strength, and knocks you into the dive-fire stance for a shot back.
+- **The helmet**: an avian flight helmet bolted to the pack, a polarised visor with a thin-film shimmer; the Hornet's gold with maroon on the trim and undersides, the Kite's brilliant blue with navy.
+- Survival: the Kite from wave 4, the Hornet from wave 8. Sandbox: all three maps, the Kite at 8 % of arrivals and the Hornet at 2.5 %.
+- Every enemy's muzzle flash: it had no texture coordinates and drew as a flat bright rectangle up close; it's a flame petal now.
+
+Cloud evidence: `tests/scene/test_jet.gd` (6 tests: the pack, helmet and guns fitted, the gold and blue paint, compressed textures, the sounds; he drops in, lands, hovers and fires from the air; rounds into the bottle blow him up; into an engine, a loop and a crash; into the control box, straight down with no burn; the dropkick connects, hurts and puts the operative in the dive stance); `test_enemies`, `test_survival_waves`, `test_triad_arms` pass. Captures `docs/previews/jet_*.jpg`; the teaser `docs/previews/jet_teaser.mp4`.
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups: their own callouts (they use the triad's); the pack doesn't stay where it falls; the Hornet's arms are bent at the elbows rather than straight out.

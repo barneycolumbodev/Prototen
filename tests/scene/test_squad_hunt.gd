@@ -25,6 +25,11 @@ func _spawn(n: int) -> Array[Enemy]:
 	c.hatchet_man_weight = 0.0
 	c.attack_dog_weight = 0.0  # the men's tactics; dogs aren't in the squad
 	c.flamer_weight = 0.0
+	# Grenadiers lob at where you were whatever their role, and jet men fight
+	# from the air: neither follows the riflemen's pin-and-flank.
+	c.grenadier_weight = 0.0
+	c.kite_weight = 0.0
+	c.hornet_weight = 0.0
 	map.wave_mode.config = c
 	map.wave_mode.start()
 	await wait_until(func() -> bool: return map.wave_mode.spawned_total >= n, c.spawn_gap * n + 4.0)

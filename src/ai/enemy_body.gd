@@ -118,7 +118,9 @@ const BOSS_TREE_STANCES: Array[StringName] = [&"brute_ready", &"brute_walk", &"b
 		&"gut", &"crawl", &"surrender", &"flee", &"cower"]
 const LOOPS: Array[StringName] = [&"aim", &"idle", &"walk_f", &"walk_b", &"walk_l", &"walk_r", &"run", &"cover",
 		&"crouch_aim", &"blind_fire", &"gut", &"crawl", &"surrender", &"flee", &"cower", &"choked", &"melee_ready", &"melee_run", &"melee_crouch",
-		&"brute_ready", &"brute_walk", &"brute_run", &"cannon", &"kneel_down"]
+		&"brute_ready", &"brute_walk", &"brute_run", &"cannon", &"kneel_down", &"jet_hover", &"jet_akimbo", &"jet_kick"]
+## A jet trooper's air stances (EnemyConfig.jet, docs/design.md §8.8f), added to the gun stances.
+const JET_STANCES: Array[StringName] = [&"jet_hover", &"jet_akimbo", &"jet_kick"]
 const UPPER_BONES: Array[StringName] = [&"spine", &"chest", &"neck", &"head", &"clavicle.L", &"clavicle.R",
 		&"upper_arm.L", &"upper_arm.R", &"forearm.L", &"forearm.R", &"hand.L", &"hand.R", &"fingers.L", &"fingers.R", &"weapon"]
 ## Clip speeds (raw_assets/characters/triad/build.py): walk 1.4 m/s, run 4.6 m/s, flee 5.2, crawl 0.45.
@@ -215,6 +217,7 @@ var _has_walk: bool = false
 var _has_reload: bool = false
 var _has_melee_oneshots: bool = false
 var _has_boss_oneshots: bool = false
+var _has_jet_oneshots: bool = false
 var _last_walk_blend: Vector2 = Vector2.INF
 var _last_walk_scale: float = -1.0
 var _last_run_scale: float = -1.0
@@ -423,6 +426,20 @@ func set_intro_speed(scale_now: float) -> void:
 	if not _has_boss_oneshots:
 		return
 	_tree.set(&"parameters/intro_speed/scale", scale_now)
+
+
+## The jet trooper's superhero landing (raw_assets/characters/triad/build.py, jet_land, 1.4 s).
+func play_jet_land() -> void:
+	if not _has_jet_oneshots:
+		return
+	_tree.set(&"parameters/jet_land_speed/scale", 1.0)
+	_tree.set(&"parameters/jet_land/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+
+
+func cancel_jet_land() -> void:
+	if not _has_jet_oneshots:
+		return
+	_tree.set(&"parameters/jet_land/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FADE_OUT)
 
 
 ## A vault lasting `seconds`.
@@ -1485,11 +1502,17 @@ func _setup_animation() -> void:
 			ap.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	var is_boss: bool = config != null and config.boss != null
 	var is_melee: bool = config != null and config.melee and not is_boss
+	var is_jet: bool = config != null and config.jet != null and not is_boss and not is_melee
 	_has_walk = not is_boss and not is_melee
-	_has_reload = _has_walk
+	# Two pistols: no rifle reload clip (he swaps both magazines out of sight).
+	_has_reload = _has_walk and not (is_jet and config.jet.akimbo)
 	_has_melee_oneshots = is_melee
 	_has_boss_oneshots = is_boss
+	_has_jet_oneshots = is_jet
 	var stances: Array[StringName] = BOSS_TREE_STANCES if is_boss else (MELEE_TREE_STANCES if is_melee else GUN_STANCES)
+	if is_jet:
+		stances = stances.duplicate()
+		stances.append_array(JET_STANCES)
 	stance = &"brute_ready" if is_boss else (&"melee_ready" if is_melee else &"idle")
 	var root: AnimationNodeBlendTree = AnimationNodeBlendTree.new()
 	if _has_walk:
@@ -1533,6 +1556,8 @@ func _setup_animation() -> void:
 		head = _add_timed_oneshot(root, head, &"pound", 0.1, 0.18)
 		head = _add_timed_oneshot(root, head, &"swing", 0.1, 0.18)
 		head = _add_timed_oneshot(root, head, &"intro", 0.0, 0.3)
+	elif _has_jet_oneshots:
+		head = _add_timed_oneshot(root, head, &"jet_land", 0.04, 0.3)
 	var react: AnimationNodeOneShot = AnimationNodeOneShot.new()
 	react.fadein_time = 0.08
 	react.fadeout_time = 0.25

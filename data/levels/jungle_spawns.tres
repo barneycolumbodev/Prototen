@@ -21,4 +21,6 @@ attack_dog_weight = 0.12
 flamer_weight = 0.12
 bruiser_weight = 0.08
 grenadier_weight = 0.08
+kite_weight = 0.08
+hornet_weight = 0.025
 arrival_awareness = 0.55

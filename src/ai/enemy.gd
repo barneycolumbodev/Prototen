@@ -47,6 +47,10 @@ var melee: MeleeBrain
 var flamer: FlamerBrain
 ## A boss (EnemyConfig.boss): his attacks, his knee, his execution.
 var boss: BossBrain
+## A jet trooper (EnemyConfig.jet): his pack, his flying.
+var jet: JetBrain
+## Aim error × this (a jet trooper firing from the air).
+var aim_scale: float = 1.0
 var nav: NavigationAgent3D
 var state: State = State.IDLE
 var tactic: Tactic = Tactic.HOLD
@@ -209,6 +213,10 @@ var _hurl_lethal: float = 9.0
 var _hurl_ghost_until: float = -1.0
 var _hurl_speeds: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0])
 var _hurl_vels: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+## His last velocity at crunch speed and when (s of the flight): a stop spread
+## over more ticks than the window above still breaks him if it came from that.
+var _hurl_fast_v: Vector3 = Vector3.ZERO
+var _hurl_fast_at: float = -1.0
 ## Crunches since start (tests, demos).
 static var crunches: int = 0
 ## Held as a shield in the Clinch: rounds that go through him are noted there
@@ -317,6 +325,9 @@ func _ready() -> void:
 		boss = BossBrain.new(self)
 		boss.setup()
 		morale = 1.0
+	elif config.jet:
+		jet = JetBrain.new(self)
+		jet.setup()
 	if not passive:
 		EventBus.shot_fired.connect(_on_shot_heard)
 
@@ -481,6 +492,17 @@ func knock_back(push: Vector3, from: Node, damage: float, morale_loss: float) ->
 		health -= damage
 		body.flinch(push.normalized(), clampf(push.length() / 2.5, 0.6, 3.0), false)
 		if health <= 0.0:
+			die(null, &"chest", &"impact")
+		return
+	if jet and jet.flying():
+		# In the air the shove goes into his flight; the pack holds him up.
+		jet.vel += push
+		body.flinch(push.normalized(), clampf(push.length() / 2.5, 0.6, 3.5), false)
+		health -= damage
+		morale -= morale_loss
+		_alerted_by(from)
+		if health <= 0.0:
+			velocity = push
 			die(null, &"chest", &"impact")
 		return
 	if melee:
@@ -705,6 +727,21 @@ func _bowl_over(cfg: DropkickConfig) -> void:
 			return
 
 
+## Out of a launch at once, still in the air (a jet trooper relighting his
+## pack): no tumble, no stun, his own collision back.
+func end_launch() -> void:
+	launched = false
+	_launch_air = false
+	_launch_down = false
+	_launch_tilt = 0.0
+	_launch_domino = null
+	_knock = Vector3.ZERO
+	_fall_peak = -INF
+	alley_by = null
+	collision_mask = COLLIDE_MASK
+	_apply_tumble()
+
+
 func _apply_tumble() -> void:
 	if is_zero_approx(_launch_tilt):
 		body.transform = Transform3D.IDENTITY
@@ -772,6 +809,8 @@ func clinch_grab(by: Node) -> bool:
 		return false
 	parried = melee != null and melee.is_winding_up()
 	clinched = true
+	if jet:
+		jet.cut_out()
 	if launched:
 		launched = false
 		_launch_air = false
@@ -897,6 +936,7 @@ func clinch_hurl(v: Vector3, spin: Vector3, by: Node, cfg: ClinchConfig, burst_s
 	_hurl_speeds.fill(v.length())
 	_hurl_vels.fill(v)
 	_hurl_ghost_until = -1.0
+	_hurl_fast_at = -1.0
 	morale = 0.0
 	if Sfx.claim_death_voice():
 		vocal(&"death_scream", 1.0, 0.08)
@@ -1071,6 +1111,8 @@ func melee_embed_lock(by: Node, _hit_at: Vector3, _zone: StringName) -> void:
 	if not can_be_melee_embedded():
 		return
 	melee_embedded = true
+	if jet:
+		jet.cut_out()
 	if launched:
 		launched = false
 		_launch_air = false
@@ -1195,6 +1237,8 @@ func seize(by: Node) -> bool:
 	if not alive or held or boss:
 		return false
 	held = true
+	if jet:
+		jet.cut_out()
 	if melee:
 		melee.reset()
 	if flamer:
@@ -1327,12 +1371,21 @@ func _update_thrown(delta: float) -> void:
 				EventBus.slide_impact.emit(e, v.length())
 	var landed: bool = _thrown_time > 0.2 and v.length() < maxf(_thrown_speed * 0.45, 2.5)
 	if landed or _thrown_time > (3.0 if _hurl else 2.0):
+		var fast: bool = _hurl and _hurl_was_fast()
 		_thrown_speed = 0.0
 		_hurl = false
-		if alive:
+		if alive and fast:
+			# Hurled: he slowed against the wall over a few ticks, not in one.
+			_crunch_on(_hurl_fast_v, _hurl_fast_v.length())
+		elif alive:
 			Gore.spray(at, Vector3.UP, 1.4, 10)
 			Sfx.play_at(&"impact_flesh", at, 3.0, 0.1)
 			die(null, &"chest", &"impact")
+
+
+## He was going at crunch speed within the last quarter second.
+func _hurl_was_fast() -> bool:
+	return _hurl_fast_at >= 0.0 and _thrown_time - _hurl_fast_at < 0.25
 
 
 ## Hurled out of the Clinch: the first hard stop at crunch speed breaks him;
@@ -1347,10 +1400,15 @@ func _update_hurl(at: Vector3, v: Vector3) -> void:
 	_hurl_vels[0] = _hurl_vels[1]
 	_hurl_vels[1] = _hurl_vels[2]
 	_hurl_vels[2] = v
+	if sp >= _hurl_crunch:
+		_hurl_fast_v = v
+		_hurl_fast_at = _thrown_time
 	if alive and _thrown_time > 0.06 and _thrown_time > _hurl_ghost_until and before - sp > maxf(2.2, before * 0.32):
 		# A hard stop over the last few ticks: he hit something.
 		if before >= _hurl_crunch:
 			_crunch_on(before_v, before)
+		elif _hurl_was_fast():
+			_crunch_on(_hurl_fast_v, _hurl_fast_v.length())
 		elif _thrown_time > 0.2:
 			_thrown_speed = 0.0
 			_hurl = false
@@ -1804,6 +1862,8 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot") -> vo
 	(get_node(^"Capsule") as CollisionShape3D).disabled = true
 	if flamer:
 		flamer.on_death()
+	if jet:
+		jet.on_death()
 	if body.gun:
 		var p_kill: Player = (hit.shooter as Player) if hit else null
 		if p_kill == null:
@@ -1977,6 +2037,9 @@ func _physics_process(delta: float) -> void:
 	if _perceive <= 0.0:
 		_perceive = 0.15
 		_update_perception(0.15)
+	if jet and jet.tick(delta):
+		# The pack has him: flying, landing or spinning out (JetBrain).
+		return
 	if _update_launch(delta):
 		# Up in the air or finding his feet: no thinking, no shooting.
 		if alive:
@@ -2549,6 +2612,7 @@ func _aim_error(p: Player) -> float:
 	var e: float = config.aim_error_deg * settle * (1.0 + 2.2 * suppression) * (1.0 + p.velocity.length() / 6.0)
 	# A bigger silhouette is easier to hit: the same aim error covers less of it.
 	e /= maxf(p.body.stat(&"profile"), 0.3)
+	e *= aim_scale
 	if arm_hurt:
 		e *= 2.2
 	if limping:
@@ -2560,7 +2624,13 @@ func _aim_error(p: Player) -> float:
 
 
 func _fire_at(target: Vector3, error_deg: float) -> void:
-	var m: Transform3D = body.muzzle_transform()
+	_fire_from(body.muzzle_transform(), target, error_deg)
+
+
+## A round (or a shotgun's pellets) from muzzle `m` (a Hornet's left Glock
+## fires from his left hand); `sound` off for every other round of a
+## switched pistol, so its 3D voices aren't all taken.
+func _fire_from(m: Transform3D, target: Vector3, error_deg: float, sound: bool = true) -> void:
 	var dir: Vector3 = (target - m.origin).normalized()
 	var w: WeaponData = config.weapon
 	var volley: int = 0
@@ -2574,7 +2644,8 @@ func _fire_at(target: Vector3, error_deg: float) -> void:
 			volley = id
 	ammo -= 1
 	_rounds_this_engagement += 1
-	Sfx.play_at(_shot_bank(), m.origin, w.shot_volume_db, 0.05)
+	if sound:
+		Sfx.play_at(_shot_bank(), m.origin, w.shot_volume_db, 0.05)
 	_show_flash(m)
 	body.flinch(-global_basis.z, 0.25, false)
 	EventBus.shot_fired.emit(self, m.origin, dir)
@@ -2729,7 +2800,8 @@ func _move(delta: float) -> void:
 		if _fall_peak > -INF:
 			var drop: float = _fall_peak - global_position.y
 			_fall_peak = -INF
-			if drop > FALL_SAFE:
+			# A launch with its own landing (a crunch on the floor) settles it there.
+			if drop > FALL_SAFE and not (launched and _launch_land_crunch > 0.0):
 				health -= 50.0 + (drop - FALL_SAFE) * FALL_DAMAGE_PER_M
 				Sfx.play_at(&"body_fall", global_position + Vector3.UP * 0.3, 3.0, 0.1)
 				if health <= 0.0:
@@ -2842,23 +2914,24 @@ func _build_flash() -> void:
 	if _flash_mesh == null:
 		var st: SurfaceTool = SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		# Two crossed quads along +X plus a front star.
+		# Two crossed quads along +X, textured with a flame petal (UV.x along the
+		# barrel, UV.y across): without UVs they drew as solid rectangles.
 		for k: int in 2:
 			var a: float = PI * 0.5 * k
 			var u: Vector3 = Vector3(0, cos(a), sin(a)) * 0.07
-			st.add_vertex(-u)
-			st.add_vertex(u)
-			st.add_vertex(u + Vector3(0.22, 0, 0))
-			st.add_vertex(-u)
-			st.add_vertex(u + Vector3(0.22, 0, 0))
-			st.add_vertex(-u + Vector3(0.22, 0, 0))
+			var tip: Vector3 = Vector3(0.22, 0, 0)
+			var corners: Array[Vector3] = [-u, u, u + tip, -u, u + tip, -u + tip]
+			var uvs: Array[Vector2] = [Vector2(0, 0), Vector2(0, 1), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(1, 0)]
+			for i: int in 6:
+				st.set_uv(uvs[i])
+				st.add_vertex(corners[i])
 		_flash_mesh = st.commit()
 		_flash_mat = StandardMaterial3D.new()
 		_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		_flash_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_flash_mat.albedo_color = Color(2.6, 1.7, 0.8)
-		_flash_mat.albedo_texture = preload("res://assets/gore/mist.png")
+		_flash_mat.albedo_texture = _flash_petal()
 	_flash = MeshInstance3D.new()
 	_flash.top_level = true
 	_flash.mesh = _flash_mesh
@@ -2866,6 +2939,23 @@ func _build_flash() -> void:
 	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flash.visible = false
 	add_child(_flash)
+
+
+## The muzzle flash's texture: a flame petal from the muzzle (u = 0) out to a
+## ragged point, white-hot at the root, soft at the edges.
+static func _flash_petal() -> ImageTexture:
+	var img: Image = Image.create_empty(64, 32, false, Image.FORMAT_RGBA8)
+	for y: int in 32:
+		for x: int in 64:
+			var u: float = (x + 0.5) / 64.0
+			var v: float = absf((y + 0.5) / 32.0 - 0.5) * 2.0
+			var half: float = (0.35 + 0.65 * sqrt(u)) * pow(1.0 - u, 0.7)
+			var a: float = clampf(1.0 - v / maxf(half, 0.001), 0.0, 1.0)
+			a = a * a * (1.0 - u * u)
+			var hot: float = clampf(1.0 - u * 1.6, 0.0, 1.0)
+			# Premultiplied: black where it's clear, so the additive blend adds nothing there.
+			img.set_pixel(x, y, Color(a, (0.7 + 0.3 * hot) * a, (0.4 + 0.6 * hot) * a, a))
+	return ImageTexture.create_from_image(img)
 
 
 ## A callout for `situation` (VoiceLines.LINES). Through the squad, which

@@ -152,6 +152,10 @@ ROSTER = [
     # (owner; design §8.8d, §8.8e). The Enforcer is now the .44 Magnum man who rushes cover to cover.
     ("bruiser", 3.0, 2, 0.7, 0.04, 0.05, 0, 0, 10),
     ("grenadier", 3.5, 3, 0.55, 0.03, 0.05, 1, 2, 10),
+    # The jet troopers (owner, 2026-12-04; design §8.8f): the Kite (M14, hovers high) from wave 5, the Hornet
+    # (two switched Glocks, low and close) rare, from wave 8.
+    ("kite", 3.5, 5, 0.6, 0.04, 0.05, 2, 3, 10),
+    ("hornet", 4.0, 8, 0.18, 0.02, 0.02, 1, 2, 12),
 ]
 
 # Boss roles, in order (data/enemies/<role>.tres, each with a BossConfig).

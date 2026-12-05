@@ -204,6 +204,11 @@ extends Resource
 @export_range(0.0, 8.0) var flamer_splash_agony: float = 3.8
 @export_range(0.0, 1.0) var flamer_player_splash_scale: float = 0.35
 
+@export_group("Jet")
+## A jet trooper (docs/design.md §8.8f): a turbojet pack and a leg frame,
+## flying most of the time (JetBrain). Null for everyone else.
+@export var jet: JetConfig
+
 @export_group("Boss")
 ## A boss (docs/design.md §8.7): his attacks, entrance and execution
 ## (BossBrain). He doesn't die at zero health: he goes down on one knee and

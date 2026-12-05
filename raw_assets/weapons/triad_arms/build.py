@@ -703,6 +703,12 @@ WEAPONS = {
             "tris": 4500, "muzzle": (0.486 + 0.06, 0.05)},
     "magnum44": {"reduce": "assets/weapons/magnum44/magnum44.gltf", "offset": (0.074, 0.0, 0.045),
                  "drop": ("speedloader",), "tris": 3200, "muzzle": (0.1769 + 0.074, 0.0014 + 0.045)},
+    # The jet troopers (docs/design.md §8.8f, 2026-12-04): the Kite's suppressed M14 is the operative's
+    # M14/P; the Hornet's two switched Glocks are the operative's Glock 22 (it already has the switch).
+    "m14": {"reduce": "assets/weapons/m14p/m14p.gltf", "offset": (0.08, 0.0, 0.055), "tris": 4200,
+            "muzzle": (0.865 + 0.08, 0.055)},
+    "glock": {"reduce": "assets/weapons/glock22/glock22.gltf", "offset": (0.072, 0.0, 0.036), "tris": 3200,
+              "muzzle": (0.099 + 0.072, 0.036)},
     "hatchet": {"build": hatchet, "frame": HATCHET_FRAME, "tris": 2200, "melee": True},
     "cleaver": {"build": cleaver, "frame": CLEAVER_FRAME, "tris": 2000, "melee": True},
     "pump": {
@@ -952,6 +958,14 @@ def reduce_player_model(name, out_dir):
                 pim.resize((args.tex, args.tex), PImage.LANCZOS).save(img.filepath_raw, optimize=True)
     path = os.path.join(out_dir, f"{name}.gltf")
     bakeutil.export_gltf(low, path)
+    # The exporter writes the images again from memory at their loaded size: downscale on disk last.
+    from PIL import Image as PImage
+    for key in ("basecolor", "normal", "orm"):
+        fp = os.path.join(out_dir, "textures", f"{name}_tp_{key}.png")
+        if os.path.exists(fp):
+            pim = PImage.open(fp)
+            if max(pim.size) > args.tex:
+                pim.resize((args.tex, args.tex), PImage.LANCZOS).save(fp, optimize=True)
     print(f"{name}: reduced {n} -> {tri(low)} tris -> {path}")
     return low
 

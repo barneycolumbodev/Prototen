@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="EnemyConfig" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/ai/enemy_config.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/weapons/enemy/m14.gltf" id="2"]
+[ext_resource type="Resource" path="res://data/enemies/weapons/m14.tres" id="3"]
+[ext_resource type="Script" path="res://src/ai/outfit.gd" id="o0"]
+[ext_resource type="Resource" path="res://data/enemies/outfits/jet.tres" id="o1"]
+[ext_resource type="Resource" path="res://data/enemies/jet/kite.tres" id="4"]
+
+[resource]
+script = ExtResource("1")
+outfits = Array[ExtResource("o0")]([ExtResource("o1")])
+display_name = "Kite"
+callsign = "KITE"
+plate_carrier = false
+rim_color = Color(0.55, 0.75, 1, 1)
+rim_strength = 1.1
+gun_scene = ExtResource("2")
+weapon = ExtResource("3")
+muzzle = Vector3(0.945, 0.055, 0)
+health = 100.0
+clinch_brace = 1.15
+clinch_mass_kg = 96.0
+walk_speed = 1.4
+run_speed = 4.2
+burst_min = 2
+burst_max = 3
+fire_interval = 0.32
+burst_pause = 1.4
+magazine = 20
+reload_time = 2.6
+aim_error_deg = 2.4
+aim_settle_time = 1.2
+reaction_time = 0.6
+preferred_range = 15.0
+max_range = 60.0
+sight_range = 60.0
+courage = 0.7
+jet = ExtResource("4")

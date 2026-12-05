@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="JetConfig" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/ai/jet/jet_config.gd" id="1"]
+[ext_resource type="Resource" path="res://data/enemies/weapons/m32.tres" id="2"]
+[ext_resource type="PackedScene" path="res://assets/weapons/enemy/glock.gltf" id="3"]
+
+[resource]
+script = ExtResource("1")
+drop_height = 14.0
+hover_height = 2.8
+hover_jitter = 0.8
+min_clearance = 1.8
+above_target_min = 1.2
+preferred_range = 5.5
+range_slack = 2.0
+max_speed = 10.0
+accel = 16.0
+climb_speed = 5.0
+orbit_deg_per_s = 45.0
+orbit_flip_time = Vector2(1.2, 2.6)
+bank_deg = 22.0
+bob_m = 0.3
+bob_hz = 0.8
+air_time = Vector2(18, 28)
+ground_time = Vector2(1.2, 2)
+lost_sight_close = 1.5
+dive = true
+dive_every = Vector2(3, 5)
+dive_range = 1.5
+dive_time = 1.1
+dive_speed = 13.0
+akimbo = true
+left_gun_scene = ExtResource("3")
+air_aim_scale = 1.0
+tank_health = 26.0
+engine_health = 38.0
+control_health = 12.0
+blast_weapon = ExtResource("2")
+kick = true
+kick_every = Vector2(6, 10)
+kick_range = Vector2(3, 12)
+kick_speed = 18.0
+kick_damage = 30.0
+helmet_color = Color(1, 0.66, 0.16, 1)
+helmet_accent = Color(0.46, 0.03, 0.07, 1)
+helmet_metallic = 0.85
+helmet_roughness = 0.22
+visor_tint = Color(1, 0.6, 0.22, 1)

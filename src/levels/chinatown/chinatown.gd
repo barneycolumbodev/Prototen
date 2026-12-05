@@ -228,7 +228,7 @@ func wants_menu() -> bool:
 	if not menu_on_load or not LoadoutStore.enabled():
 		return false
 	for a: String in args:
-		for flag: String in ["--bench", "--sweep", "--perf", "--line-up", "--waves", "--nospawn", "--god"]:
+		for flag: String in ["--bench", "--sweep", "--perf", "--line-up", "--waves", "--nospawn", "--god", "--demo"]:
 			if a.begins_with(flag):
 				return false
 	return true
@@ -393,6 +393,12 @@ func _start_game(survival_mode: bool = false) -> void:
 			var dd: DogDemo = DogDemo.new()
 			dd.map = self
 			add_child(dd)
+		if arg in ["--demo=jet", "--demo=jet_fail", "--demo=jet_teaser", "--demo=jet_look"]:
+			spawns_on = false
+			var jd: JetDemo = JetDemo.new()
+			jd.map = self
+			jd.mode = arg.trim_prefix("--demo=")
+			add_child(jd)
 		if arg == "--demo=clinch_glass":
 			spawns_on = false
 			var cg: ClinchDemo = ClinchDemo.new()
