@@ -25,6 +25,13 @@ var bob: Vector3 = Vector3.ZERO
 ## weapon space (deg).
 var gait_pos: Vector3 = Vector3.ZERO
 var gait_rot: Vector3 = Vector3.ZERO
+## Strength strain (docs/design.md §4.15; set by the weapon each frame): the
+## sway is × `weight`, and a slow tremor of `tremor_deg` shakes a gun too
+## heavy for the arms (the aim line follows it as it follows the sway).
+var weight: float = 1.0
+var tremor_deg: float = 0.0
+var tremor: Vector3 = Vector3.ZERO
+var _tremor_t: float = 0.0
 ## 0..1, how far the slide is back.
 var slide: float = 0.0
 var _slide_time: float = 1.0
@@ -136,8 +143,19 @@ func update(delta: float, ads: float, look_rate: Vector2, move_fraction: float,
 			-look_rate.x * data.sway_per_turn * 0.4,
 			look_rate.x * data.sway_per_turn,
 			-look_rate.y * data.sway_per_turn) * still
-	sway.target = sway_target.clamp(-Vector3.ONE * data.sway_max_deg, Vector3.ONE * data.sway_max_deg)
+	var reach: float = data.sway_max_deg * weight
+	sway.target = (sway_target * weight).clamp(-Vector3.ONE * reach, Vector3.ONE * reach)
 	sway.step(delta)
+	_tremor_t += delta
+	if tremor_deg > 0.0:
+		# Muscle shake: slow wander plus a faster tremble, never repeating.
+		var t: float = _tremor_t
+		tremor = Vector3(
+				sin(t * 2.1 + 0.7) * 0.25 + sin(t * 7.3) * 0.08,
+				sin(t * 1.3) * 0.55 + sin(t * 3.7 + 1.9) * 0.3 + sin(t * 9.1) * 0.12,
+				sin(t * 1.7 + 2.3) * 0.6 + sin(t * 4.3) * 0.28 + sin(t * 10.7 + 0.4) * 0.12) * tremor_deg
+	else:
+		tremor = tremor.lerp(Vector3.ZERO, clampf(delta * 6.0, 0.0, 1.0))
 
 	match pose:
 		1:
@@ -214,14 +232,14 @@ func release_slide() -> void:
 ## (sway and poses, degrees, weapon space). Not the recoil kick: that is the
 ## viewmodel's exaggerated flip, the real recoil is the camera kick.
 func aim_rotation_deg() -> Vector3:
-	return sway.value + pose_rot.value
+	return sway.value + pose_rot.value + tremor
 
 
 func compose(hip: Transform3D, ads_xform: Transform3D, ads: float) -> Transform3D:
 	var base: Transform3D = hip.interpolate_with(ads_xform, ads)
 	var f: float = _flip_curve(_flip_t)
 	var flip: Vector3 = Vector3(data.vm_flip_roll_deg, 0.0, data.vm_flip_deg) * f
-	var rot: Vector3 = (recoil_rot.value + sway.value + pose_rot.value + gait_rot + flip) * (PI / 180.0)
+	var rot: Vector3 = (recoil_rot.value + sway.value + pose_rot.value + gait_rot + flip + tremor) * (PI / 180.0)
 	var pivot: Vector3 = data.grip_pivot
 	var local: Transform3D = Transform3D(Basis(), pivot) * Transform3D(Basis.from_euler(rot), Vector3.ZERO) * Transform3D(Basis(), -pivot)
 	var offset: Vector3 = recoil_pos.value + pose_pos.value + land.value + bob + gait_pos + data.vm_flip_offset * maxf(f, 0.0)

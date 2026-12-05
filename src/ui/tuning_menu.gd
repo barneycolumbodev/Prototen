@@ -68,6 +68,17 @@ const WEAPON_PARAMS: Array = [
 	["Pump", "pump_delay", 0.0, 0.4, 0.01, "Pump starts after the shot (s)"],
 	["Pump", "pump_time", 0.25, 1.2, 0.01, "Raise, rack and lower (s)"],
 	["Pump", "pump_travel", 0.03, 0.14, 0.005, "Pump stroke (m)"],
+	["Bolt", "launch_speed", 60.0, 600.0, 10.0, "Leaves the barrel at (m/s)"],
+	["Bolt", "boost_accel", 0.0, 12000.0, 100.0, "Motor push (m/s²)"],
+	["Bolt", "max_speed", 300.0, 2000.0, 10.0, "Top speed (m/s)"],
+	["Bolt", "fuse_delay_m", 0.0, 0.4, 0.01, "Goes off past contact (m)"],
+	["Bolt", "body_damage", 50.0, 800.0, 10.0, "Damage inside a man"],
+	["Bolt", "torso_burst_chance", 0.0, 1.0, 0.05, "Trunk hit bursts him (chance)"],
+	["Bolt", "push", 0.0, 16.0, 0.5, "Throws what's left (m/s)"],
+	["Strength", "wield_strength", 0.0, 3.0, 0.05, "Strength it needs"],
+	["Strength", "strain_recoil", 0.0, 3.0, 0.1, "Recoil strain (power)"],
+	["Strength", "strain_sway", 0.0, 3.0, 0.1, "Sway strain (power)"],
+	["Strength", "strain_tremor_deg", 0.0, 2.0, 0.05, "Tremor when weak (°)"],
 	["Hand cannon", "vm_flip_deg", 0.0, 70.0, 1.0, "Gun leaps up (°)"],
 	["Hand cannon", "vm_flip_fall", 0.08, 0.8, 0.01, "Hauled back down in (s)"],
 	["Hand cannon", "vm_flip_roll_deg", -20.0, 20.0, 0.5, "Rolls outward (°)"],
@@ -414,6 +425,7 @@ static func stale_weapon_keys(section: String, saved_version: int) -> Array[Stri
 ## PlasmaData; saved under these prefixes in the gun's section.
 const GRENADE_KEY: String = "grenade/"
 const PLASMA_KEY: String = "plasma/"
+const BOLT_KEY: String = "bolt/"
 
 
 static func key_prefix(param: Array) -> String:
@@ -421,6 +433,8 @@ static func key_prefix(param: Array) -> String:
 		return GRENADE_KEY
 	if param[0] == "Plasma":
 		return PLASMA_KEY
+	if param[0] == "Bolt":
+		return BOLT_KEY
 	return ""
 
 
@@ -435,6 +449,10 @@ static func shows(param: Array, data: WeaponData) -> bool:
 		return data.grenade != null
 	if param[0] == "Plasma":
 		return data.plasma != null
+	if param[0] == "Bolt":
+		return data.bolt != null
+	if param[0] == "Strength":
+		return data.wield_strength > 0.0
 	if param[0] == "Lever":
 		return data.lever_action
 	if param[0] == "Pump":
@@ -442,7 +460,7 @@ static func shows(param: Array, data: WeaponData) -> bool:
 	if param[0] == "Hand cannon":
 		return data.vm_flip_deg > 0.0 or data.barrel_smoke > 0.0
 	if param[0] == "Ballistics":
-		return data.grenade == null and data.plasma == null
+		return data.grenade == null and data.plasma == null and data.bolt == null
 	return true
 
 
@@ -452,6 +470,8 @@ static func param_target(param: Array, data: WeaponData) -> Resource:
 		return data.grenade
 	if param[0] == "Plasma":
 		return data.plasma
+	if param[0] == "Bolt":
+		return data.bolt
 	return data
 
 
@@ -573,6 +593,10 @@ static func load_saved(data: WeaponData, assist: AimAssistConfig) -> void:
 				var pp: String = prop.trim_prefix(PLASMA_KEY)
 				if data.plasma and pp in data.plasma:
 					data.plasma.set(pp, cfg.get_value(section, prop))
+			elif prop.begins_with(BOLT_KEY):
+				var bp: String = prop.trim_prefix(BOLT_KEY)
+				if data.bolt and bp in data.bolt:
+					data.bolt.set(bp, cfg.get_value(section, prop))
 			elif prop in data:
 				data.set(prop, cfg.get_value(section, prop))
 	if assist and cfg.has_section("aim_assist"):

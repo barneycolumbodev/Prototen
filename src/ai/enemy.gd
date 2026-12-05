@@ -1722,6 +1722,93 @@ func _plasma_sever(zone: StringName, hit: BallisticHit, charge: float, pd: Plasm
 		Fx._emit(&"smoke", at, Vector3.UP, Color(0.18, 0.16, 0.15, 0.4), 4, 0.8)
 
 
+# ------------------------------------------------------------------ bolts (docs/design.md §4.15)
+
+## A mass-reactive bolt went into `part` and its warhead went off inside him
+## (BoltRounds). The zone it burst in is destroyed: at Maximum gore a head is
+## gone, a limb comes off or is turned to pieces, a trunk bursts (or is blown
+## open and thrown). `hit.damage.amount` is the warhead's body damage; the
+## zone's multiplier applies. The blast round it leaves him alone.
+func on_bolt_hit(part: HitboxPart, hit: BallisticHit, bd: BoltData) -> void:
+	var zone: StringName = part.get_meta(&"zone")
+	last_hit = hit
+	zone_hits[zone] = zone_hits.get(zone, 0) + 1
+	var head: bool = zone == &"head" or zone == &"neck"
+	body.add_wound(zone, hit.point, 0.032, false)
+	Gore.flesh_hit(hit, 3.2, head)
+	if not alive:
+		# A corpse is taken apart too.
+		body.push_bone(zone, hit.direction * bd.push * 9.0, hit.point)
+		_bolt_gore(zone, hit, bd)
+		return
+	var mult: float = config.zone_multipliers.get(zone, 1.0)
+	var dmg: float = bd.body_damage * mult
+	if boss:
+		hit.damage.amount = dmg * bd.boss_scale
+		_boss_hit(zone, hit.damage.amount, hit, head)
+		return
+	hit.damage.amount = dmg
+	zone_damage[zone] = zone_damage.get(zone, 0.0) + dmg
+	health -= dmg
+	_alerted_by(hit.shooter)
+	suppression = 1.0
+	morale -= 0.5
+	if melee:
+		melee.on_hurt(dmg)
+	if flamer:
+		flamer.on_hurt(dmg)
+	if mg:
+		mg.on_hurt(dmg)
+	if _bolt_gore(zone, hit, bd) and not alive:
+		# The head went (sever killed him and said so) or the trunk burst.
+		EventBus.damage_applied.emit(hit.damage, self)
+		return
+	if health <= 0.0:
+		die(hit, zone)
+		EventBus.target_hit.emit(&"kill", hit)
+		EventBus.damage_applied.emit(hit.damage, self)
+		return
+	# A limb gone and he's still standing: thrown off his feet, in shock.
+	body.flinch(hit.direction, 3.5, head)
+	if not melee:
+		knock_back(hit.direction * bd.push * 0.6 + Vector3.UP * 1.2, hit.shooter, 0.0, 0.4)
+	if alive:
+		_react(zone, dmg, hit)
+	EventBus.target_hit.emit(&"headshot" if head else &"hit", hit)
+	EventBus.damage_applied.emit(hit.damage, self)
+
+
+## Maximum gore for a bolt that burst in `zone`. Returns whether a piece of
+## him went (or all of him).
+func _bolt_gore(zone: StringName, hit: BallisticHit, bd: BoltData) -> bool:
+	if not Gore.is_maximum() or body.gibbed or (boss and not boss.executed):
+		if not alive or health <= 0.0:
+			Gore.spray(hit.point, hit.direction + Vector3.UP * 0.3, 2.2, 30)
+		return false
+	var throw: Vector3 = hit.direction * bd.push
+	if zone in Dismemberment.TORSO:
+		if alive and health > 0.0:
+			return false
+		if _rng.randf() < bd.torso_burst_chance:
+			burst(throw + Vector3.UP * 2.0, hit, zone)
+			return true
+		# Blown open and thrown: a crater front and back, everything inside out of the back.
+		body.add_wound(zone, hit.point, 0.07, false)
+		body.add_wound(zone, hit.point + hit.direction * 0.22, 0.09, true)
+		Gore.burst_chunks(hit.point + hit.direction * 0.2, hit.direction + Vector3.UP * 0.25, 6, bd.push)
+		Gore.spray(hit.point + hit.direction * 0.2, hit.direction, 2.6, 40)
+		body.push_bone(zone, throw * 10.0, hit.point)
+		return false
+	var pick: Array = Dismemberment.nearest_cut(Gore.config, zone, hit.point, body.cut_points(), body.severed)
+	var seg: StringName = pick[0]
+	if seg == &"":
+		return false
+	var small: bool = seg.begins_with("hand") or seg.begins_with("shin") or seg == &"head"
+	var destroy: bool = small or _rng.randf() < bd.limb_pulp_chance
+	var v_out: Vector3 = throw * 0.8 + Vector3.UP * (2.0 + bd.push * 0.2)
+	return sever(seg, v_out, destroy, hit, zone)
+
+
 ## A burning man sets those he runs into alight (and the panic with it).
 func _spread_fire(delta: float) -> void:
 	if burn_left <= 0.0 or not alive:
