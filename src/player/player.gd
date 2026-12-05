@@ -544,11 +544,17 @@ func ballistic_exclude() -> Array[RID]:
 	return []
 
 
+var _last_whizz_ms: int = -1000
+
+
 func on_near_miss(shooter: Node, _weapon: WeaponData, distance: float, point: Vector3) -> void:
 	if shooter == self or dead:
 		return
 	suppression = minf(suppression + 0.25 * (1.0 - distance / Ballistics.NEAR_MISS_RADIUS), 1.0)
-	Sfx.play_at(&"whizz", point, -2.0, 0.12)
+	var now: int = Time.get_ticks_msec()
+	if now - _last_whizz_ms >= 110:
+		_last_whizz_ms = now
+		Sfx.play_at(&"whizz", point, -2.0, 0.12)
 
 
 func respawn() -> void:

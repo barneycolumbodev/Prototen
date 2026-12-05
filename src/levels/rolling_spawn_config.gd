@@ -31,15 +31,17 @@ extends Resource
 ## Bruisers (the Ithaca pump gun) and Grenadiers (M32), 2026-12-01 (docs/design.md §8.8d, §8.8e).
 @export var bruiser_weight: float = 0.0
 @export var grenadier_weight: float = 0.0
+## Two-person MG42 heavy-weapons team (Gunner + Ammo Bearer), docs/design.md §8.8f.
+@export var mg42_team_weight: float = 0.0
 ## How aware a new arrival is (0..1) and whether it knows where you are.
 @export var arrival_awareness: float = 0.6
 
 
 func pick_role(r: float) -> String:
 	# Red Pole last: what's left over.
-	var names: Array[String] = ["gunman", "enforcer", "hatchet_man", "attack_dog", "flamer", "bruiser", "grenadier"]
+	var names: Array[String] = ["gunman", "enforcer", "hatchet_man", "attack_dog", "flamer", "bruiser", "grenadier", "mg42_gunner"]
 	var weights: Array[float] = [gunman_weight, enforcer_weight, hatchet_man_weight, attack_dog_weight, flamer_weight,
-			bruiser_weight, grenadier_weight]
+			bruiser_weight, grenadier_weight, mg42_team_weight]
 	var total: float = red_pole_weight
 	for w: float in weights:
 		total += w

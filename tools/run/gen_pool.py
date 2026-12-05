@@ -152,6 +152,9 @@ ROSTER = [
     # (owner; design §8.8d, §8.8e). The Enforcer is now the .44 Magnum man who rushes cover to cover.
     ("bruiser", 3.0, 2, 0.7, 0.04, 0.05, 0, 0, 10),
     ("grenadier", 3.5, 3, 0.55, 0.03, 0.05, 1, 2, 10),
+    # Two-person MG42 heavy-weapons team (Gunner + Ammo Bearer; design §8.8f): carries out, sets down,
+    # pins open areas with sustained 7.62x51mm fire. Cost covers both men; spawns paired mg42_loader.
+    ("mg42_gunner", 4.5, 8, 0.35, 0.02, 0.05, 1, 2, 14),
 ]
 
 # Boss roles, in order (data/enemies/<role>.tres, each with a BossConfig).

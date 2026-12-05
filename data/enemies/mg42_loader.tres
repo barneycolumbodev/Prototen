@@ -1,0 +1,58 @@
+[gd_resource type="Resource" script_class="EnemyConfig" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://src/ai/enemy_config.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/weapons/enemy/mg42_ammo_box.gltf" id="2"]
+[ext_resource type="Resource" path="res://data/enemies/weapons/mg42.tres" id="3"]
+[ext_resource type="PackedScene" path="res://assets/weapons/enemy/mg42_tripod.gltf" id="4"]
+[ext_resource type="Script" path="res://src/ai/outfit.gd" id="o0"]
+[ext_resource type="Resource" path="res://data/enemies/outfits/street.tres" id="o1"]
+[ext_resource type="Resource" path="res://data/enemies/outfits/summer.tres" id="o2"]
+
+[resource]
+script = ExtResource("1")
+outfits = Array[ExtResource("o0")]([ExtResource("o1"), ExtResource("o2")])
+display_name = "MG42 Loader"
+callsign = "MG LOADER"
+plate_carrier = false
+rim_color = Color(0.92, 0.72, 0.24, 1)
+rim_strength = 1.1
+gun_scene = ExtResource("2")
+weapon = ExtResource("3")
+muzzle = Vector3(0.81, 0.052, 0)
+health = 95.0
+clinch_brace = 1.0
+clinch_mass_kg = 86.0
+walk_speed = 1.4
+run_speed = 3.8
+turn_speed_deg = 240.0
+burst_min = 14
+burst_max = 26
+fire_interval = 0.058
+burst_pause = 1.25
+magazine = 90
+reload_time = 5.4
+aim_error_deg = 3.3
+aim_settle_time = 1.2
+reaction_time = 0.55
+preferred_range = 22.0
+max_range = 55.0
+sight_range = 55.0
+aggressive = false
+officer = false
+courage = 0.68
+suppression_resist = 0.4
+mg_role = 2
+mg_tripod_scene = ExtResource("4")
+mg_ammo_scene = ExtResource("2")
+mg_setup_time = 1.65
+mg_solo_setup_time = 3.4
+mg_pack_time = 1.1
+mg_min_setup_range = 9.0
+mg_max_setup_range = 42.0
+mg_arc_half_deg = 55.0
+mg_traverse_deg_s = 70.0
+mg_acquire_time = 0.55
+mg_suppress_time = 2.4
+mg_solo_reload_time = 5.4
+mg_reposition_after = 6.5
+mg_flank_pack_after = 2.4

@@ -45,6 +45,8 @@ var body: EnemyBody
 var melee: MeleeBrain
 ## A triad arsonist (EnemyConfig.flamer): aerosol can + lighter flame stream.
 var flamer: FlamerBrain
+## A two-person MG42 heavy-weapons crew member (EnemyConfig.mg_role != NONE).
+var mg: MgBrain
 ## A boss (EnemyConfig.boss): his attacks, his knee, his execution.
 var boss: BossBrain
 var nav: NavigationAgent3D
@@ -313,6 +315,9 @@ func _ready() -> void:
 	if config.flamer:
 		flamer = FlamerBrain.new(self)
 		flamer.setup()
+	if config.mg_role != EnemyConfig.MgRole.NONE:
+		mg = MgBrain.new(self)
+		mg.setup()
 	if config.boss:
 		boss = BossBrain.new(self)
 		boss.setup()
@@ -338,7 +343,7 @@ func ballistic_exclude() -> Array[RID]:
 
 
 func is_threat() -> bool:
-	return alive and has_gun and (state == State.COMBAT or state == State.ALERT or state == State.BLIND)
+	return alive and (has_gun or (mg != null and mg.is_deployed())) and (state == State.COMBAT or state == State.ALERT or state == State.BLIND)
 
 
 func state_name() -> String:
@@ -406,6 +411,8 @@ func on_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 		melee.on_hurt(dmg)
 	if flamer:
 		flamer.on_hurt(dmg)
+	if mg:
+		mg.on_hurt(dmg)
 	_alerted_by(hit.shooter)
 	suppression = minf(suppression + 0.45, 1.0)
 	morale -= 0.08 + clampf(dmg / 300.0, 0.0, 0.2)
@@ -487,6 +494,8 @@ func knock_back(push: Vector3, from: Node, damage: float, morale_loss: float) ->
 		melee.reset()
 	if flamer:
 		flamer.reset()
+	if mg and push.length() > 3.5:
+		mg.on_disrupted()
 	_knock = Vector3(push.x, 0.0, push.z).limit_length(14.0)
 	velocity.y = maxf(velocity.y, minf(push.y, 6.0))
 	body.play_stumble()
@@ -521,6 +530,8 @@ func launch(v: Vector3, from: Node, morale_loss: float, gravity: float, tumble_d
 		melee.reset()
 	if flamer:
 		flamer.reset()
+	if mg:
+		mg.on_disrupted()
 	var p_launch: Player = from as Player
 	if p_launch and p_launch.snatch_config:
 		try_pop_weapon(p_launch, 1.0 if was_winding_up else p_launch.snatch_config.launch_pop_chance)
@@ -786,6 +797,8 @@ func clinch_grab(by: Node) -> bool:
 		melee.reset()
 	if flamer:
 		flamer.reset()
+	if mg:
+		mg.on_disrupted()
 	remove_from_group(&"enemies")
 	remove_from_group(&"aim_assist_targets")
 	remove_from_group(&"suppressible")
@@ -1020,7 +1033,7 @@ func collar_check(dir: Vector3, by: Node, cfg: ClinchConfig) -> void:
 
 ## Rolls `chance` (0..1) to knock this enemy's weapon spinning into the air for RB Snatch.
 func try_pop_weapon(by: Node, chance: float) -> SnatchableWeapon:
-	if chance <= 0.0 or not has_gun or body == null or body.gun == null or flamer != null or boss != null:
+	if chance <= 0.0 or not has_gun or body == null or body.gun == null or flamer != null or mg != null or boss != null:
 		return null
 	if chance < 1.0 and _rng.randf() >= chance:
 		return null
@@ -1030,7 +1043,7 @@ func try_pop_weapon(by: Node, chance: float) -> SnatchableWeapon:
 ## Launches this enemy's weapon spinning upward into a catchable airborne arc.
 ## Returns the spawned SnatchableWeapon, or null if he had no snatchable weapon.
 func pop_weapon(by: Node, _force: bool = false) -> SnatchableWeapon:
-	if body == null or body.gun == null or flamer != null or boss != null:
+	if body == null or body.gun == null or flamer != null or mg != null or boss != null:
 		return null
 	if not SnatchableWeapon.is_melee_id(body.weapon_id) and not PlayerSnatch.is_supported(body.weapon_id):
 		return null
@@ -1084,6 +1097,8 @@ func melee_embed_lock(by: Node, _hit_at: Vector3, _zone: StringName) -> void:
 		melee.reset()
 	if flamer:
 		flamer.reset()
+	if mg:
+		mg.on_disrupted()
 	_release_token()
 	_stop()
 	if has_gun and flamer == null:
@@ -1199,6 +1214,8 @@ func seize(by: Node) -> bool:
 		melee.reset()
 	if flamer:
 		flamer.reset()
+	if mg:
+		mg.on_disrupted()
 	remove_from_group(&"enemies")
 	remove_from_group(&"aim_assist_targets")
 	remove_from_group(&"suppressible")
@@ -1248,6 +1265,8 @@ func engulf(by: Node) -> bool:
 	engulfed = true
 	if melee:
 		melee.reset()
+	if mg:
+		mg.on_disrupted()
 	remove_from_group(&"enemies")
 	remove_from_group(&"aim_assist_targets")
 	remove_from_group(&"suppressible")
@@ -1486,6 +1505,15 @@ func _react(zone: StringName, dmg: float, hit: BallisticHit) -> void:
 				has_gun = false
 				flamer.on_death()
 				body.drop_gun(hit.direction * 2.0 + Vector3.UP)
+			elif mg:
+				if mg.is_gun_on_emplacement():
+					mg.on_disrupted()
+				else:
+					has_gun = false
+					mg.on_disrupted()
+					var dropped_mg: RigidBody3D = body.drop_gun(hit.direction * 2.0 + Vector3.UP)
+					if mg.team and not mg.is_gunner_role and dropped_mg:
+						mg.team.dropped_ammo_body = dropped_mg
 			elif pop_weapon(hit.shooter, true) == null:
 				has_gun = false
 				body.drop_gun(hit.direction * 2.0 + Vector3.UP)
@@ -1550,6 +1578,8 @@ func sever(seg: StringName, velocity_out: Vector3, destroy: bool, hit: Ballistic
 		return false
 	if flamer:
 		flamer.on_sever(group)
+	if mg:
+		mg.on_sever(group)
 	if not cauterize:
 		_bleeders.append(Bleeder.new(seg))
 	set_physics_process(true)
@@ -1804,12 +1834,20 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot") -> vo
 	(get_node(^"Capsule") as CollisionShape3D).disabled = true
 	if flamer:
 		flamer.on_death()
+	if mg:
+		var was_loader_carry: bool = mg.team != null and not mg.is_gunner_role and not mg.team.has_ammo_at_gun
+		var team_ref: MgTeam = mg.team
+		mg.on_death()
+		if was_loader_carry and body.gun:
+			var dropped_box: RigidBody3D = body.drop_gun(velocity + (hit.direction if hit else Vector3.ZERO) * 1.2 + Vector3.UP * 0.8)
+			if team_ref and dropped_box:
+				team_ref.dropped_ammo_body = dropped_box
 	if body.gun:
 		var p_kill: Player = (hit.shooter as Player) if hit else null
 		if p_kill == null:
 			p_kill = get_tree().get_first_node_in_group(&"player") as Player
 		var popped_on_kill: bool = false
-		if p_kill and p_kill.snatch_config and flamer == null:
+		if p_kill and p_kill.snatch_config and flamer == null and mg == null:
 			var dist_p: float = global_position.distance_to(p_kill.global_position)
 			if dist_p <= p_kill.snatch_config.close_kill_range:
 				var chance: float = p_kill.snatch_config.melee_kill_pop_chance if config.melee else p_kill.snatch_config.close_kill_pop_chance
@@ -1953,6 +1991,8 @@ func _physics_process(delta: float) -> void:
 		flamer.tick(delta)
 		if not alive:
 			return
+	if mg:
+		mg.tick(delta)
 	if bleed_dps > 0.0:
 		health -= bleed_dps * delta
 		_drip_dist += global_position.distance_to(_last_pos)
@@ -1990,7 +2030,7 @@ func _physics_process(delta: float) -> void:
 		_decide()
 	_act(delta)
 	_move(delta)
-	if _hunting() and boss == null and squad.hunt.stuck_after > 0.0:
+	if _hunting() and boss == null and (mg == null or not mg.is_stationary()) and squad.hunt.stuck_after > 0.0:
 		_check_stuck(delta)
 
 
@@ -2091,7 +2131,7 @@ func _break() -> void:
 	if not has_gun or (d < 9.0 and r < 0.5):
 		_enter(State.SURRENDER)
 	elif _cover_point != Vector3.INF and global_position.distance_to(_cover_point) < 1.0 and r < 0.6:
-		_enter(State.BLIND if r < 0.35 and melee == null and flamer == null else State.COWER)
+		_enter(State.BLIND if r < 0.35 and melee == null and flamer == null and mg == null else State.COWER)
 	else:
 		_enter(State.FLEE)
 
@@ -2108,9 +2148,19 @@ func _enter(s: State) -> void:
 		melee.reset()
 	if flamer and s != State.COMBAT:
 		flamer.reset()
+	if mg and s in [State.FLEE, State.SURRENDER, State.COWER, State.CRAWL, State.GUT]:
+		mg.on_disrupted()
 	match s:
 		State.COMBAT:
 			_tactic_time = 0.0
+			if mg and mg.team and not passive:
+				var buddy: Enemy = mg.team.loader if self == mg.team.gunner else mg.team.gunner
+				if buddy and is_instance_valid(buddy) and buddy.alive and not buddy.passive \
+						and (buddy.state == State.IDLE or buddy.state == State.ALERT):
+					if last_known != Vector3.INF:
+						buddy.last_known = last_known
+					buddy.awareness = 1.0
+					buddy._enter(State.COMBAT)
 			if prev == State.IDLE or prev == State.ALERT:
 				# A man with a blade or flamer pushes in rather than shouting "shoot him".
 				_callout(&"advance" if (melee or flamer) else &"contact")
@@ -2165,6 +2215,9 @@ func _decide() -> void:
 			if passive:
 				body.set_stance(&"loco")
 				return
+			if mg:
+				mg.decide()
+				return
 			# Hunting (wave modes): run where the squad says he is, never
 			# stand down (docs/design.md §5.6a).
 			var hunting: bool = _hunting()
@@ -2203,6 +2256,8 @@ func _decide() -> void:
 					_enter(State.FLEE)
 				else:
 					flamer.decide()
+			elif mg and not passive:
+				mg.decide()
 			else:
 				_decide_combat()
 		_:
@@ -2376,6 +2431,9 @@ func _act(delta: float) -> void:
 		return
 	if flamer and state == State.COMBAT and not passive:
 		flamer.act(delta)
+		return
+	if mg and (state == State.COMBAT or state == State.ALERT) and not passive:
+		mg.act(delta)
 		return
 	match state:
 		State.COMBAT:
@@ -2641,6 +2699,9 @@ func _move(delta: float) -> void:
 				elif flamer:
 					run = body.stance == &"run"
 					speed = flamer.speed() * (1.0 if state == State.COMBAT else 0.7) if run else config.walk_speed
+				elif mg:
+					run = body.stance == &"run"
+					speed = mg.speed() if run else config.walk_speed
 				else:
 					run = body.stance == &"run"
 					speed = config.run_speed if run else config.walk_speed
@@ -2676,6 +2737,10 @@ func _move(delta: float) -> void:
 		var fv: Vector3 = flamer.want_velocity()
 		if fv != Vector3.INF:
 			want = fv
+	if mg and (state == State.COMBAT or state == State.ALERT) and not passive:
+		var mgv: Vector3 = mg.want_velocity()
+		if mgv != Vector3.INF:
+			want = mgv
 	if boss and state == State.COMBAT and not passive:
 		var bv: Vector3 = boss.want_velocity()
 		if bv != Vector3.INF:
@@ -2749,7 +2814,8 @@ func _move(delta: float) -> void:
 		body.set_motion(Vector3.ZERO)
 		return
 	var flamer_locked: bool = flamer != null and (flamer.is_spraying() or flamer.is_igniting())
-	if horizontal.length() > 0.3 and (run or state == State.FLEE or state == State.CRAWL or not sees_player) and not (boss and boss.is_busy()) and not flamer_locked:
+	var mg_locked: bool = mg != null and mg.is_stationary()
+	if horizontal.length() > 0.3 and (run or state == State.FLEE or state == State.CRAWL or not sees_player) and not (boss and boss.is_busy()) and not flamer_locked and not mg_locked:
 		_turn_toward(atan2(horizontal.x, horizontal.z), delta)
 	var local: Vector3 = global_basis.inverse() * horizontal
 	body.set_motion(local)

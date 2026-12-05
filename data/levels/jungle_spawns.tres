@@ -21,4 +21,5 @@ attack_dog_weight = 0.12
 flamer_weight = 0.12
 bruiser_weight = 0.08
 grenadier_weight = 0.08
+mg42_team_weight = 0.06
 arrival_awareness = 0.55
