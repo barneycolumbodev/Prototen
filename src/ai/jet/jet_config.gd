@@ -29,10 +29,12 @@ extends Resource
 @export_range(0.3, 3.0) var land_hold: float = 1.25
 
 @export_group("Flight")
-## Height (m) over the ground under him, a random amount up to `hover_jitter`
-## added per man, and kept `ceiling_clearance` m under any ceiling.
+## Height (m) over the operative's feet, a random amount up to `hover_jitter`
+## added per man; at least `min_clearance` m over whatever is under him (a
+## roof), and kept `ceiling_clearance` m under any ceiling.
 @export_range(1.0, 20.0) var hover_height: float = 8.0
 @export_range(0.0, 6.0) var hover_jitter: float = 2.0
+@export_range(0.5, 10.0) var min_clearance: float = 2.5
 @export_range(0.5, 4.0) var ceiling_clearance: float = 0.8
 ## Never lower than this (m) over the operative's feet while hovering.
 @export_range(0.0, 15.0) var above_target_min: float = 4.0

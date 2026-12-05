@@ -318,12 +318,16 @@ func _fly(delta: float) -> void:
 	if not _can_fly() and phase != Phase.DESCEND:
 		phase = Phase.DESCEND
 	# Height.
-	var want_y: float = _ground_y + hover_height
+	# Over the operative's feet, so the angle he shoots down at holds over
+	# roofs, streets and pits; never closer than min_clearance over what's under him.
+	var base_y: float = p.global_position.y if p else _ground_y
+	var want_y: float = base_y + hover_height
 	var unseen: bool = not e.sees_player and e._unseen_for > cfg.lost_sight_close
 	if unseen:
-		want_y = _ground_y + hover_height * 0.6
+		want_y = base_y + hover_height * 0.6
 	if p:
 		want_y = maxf(want_y, p.global_position.y + cfg.above_target_min)
+	want_y = maxf(want_y, _ground_y + cfg.min_clearance)
 	want_y += sin(_t * TAU * cfg.bob_hz + _bob_phase) * cfg.bob_m
 	want_y = minf(want_y, _ceiling_y - HEADROOM - cfg.ceiling_clearance)
 	want_y = maxf(want_y, _ground_y + 0.4)
@@ -397,7 +401,9 @@ func _fly(delta: float) -> void:
 			elif cfg.kick and _dive_left <= 0.0:
 				_kick_wait -= delta
 				if _kick_wait <= 0.0 and _kick_ready(p):
+					# The wind-up owns him from here (stance, aim, thrust).
 					_windup_start()
+					return
 	var want_v: Vector3 = Vector3(want_flat.x, vy, want_flat.z)
 	vel = vel.move_toward(want_v, cfg.accel * delta * (2.0 if _dive_left > 0.0 else 1.0))
 	_move()

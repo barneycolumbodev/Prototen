@@ -152,8 +152,18 @@ func test_dropkick_knocks_the_operative_into_the_dive_stance() -> void:
 	var e: Enemy = await _hovering(Vector3(0, 0, 4), hornet_cfg)
 	var hp: float = player.health
 	e.jet._kick_wait = 0.0
-	var hit: bool = await _wait_for(func() -> bool: return e.jet.kick_hits > 0, 5.0)
-	assert_true(hit, "flew in boots first and connected (kicks %d)" % e.jet.kicks)
+	# Boots first: in flight his boots lead his chest along the way he's going.
+	var lead: Array[float] = []
+	var hit: bool = await _wait_for(func() -> bool:
+		if e.jet.phase == JetBrain.Phase.KICK:
+			lead.append((e.jet._boots() - e.body.chest_position()).normalized().dot(e.jet._kick_dir))
+		return e.jet.kick_hits > 0, 5.0)
+	assert_true(hit, "flew in and connected (kicks %d)" % e.jet.kicks)
+	assert_gt(lead.size(), 0)
+	var worst: float = 1.0
+	for d: float in lead:
+		worst = minf(worst, d)
+	assert_gt(worst, 0.5, "boots first (boots-to-chest against the flight: %s)" % str(lead))
 	var dmg: float = hp - player.health
 	assert_gt(dmg, 10.0, "a real blow (%.0f)" % dmg)
 	assert_true(player.in_dive_stance(), "kicked into the dive-fire stance")

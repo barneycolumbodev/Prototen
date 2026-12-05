@@ -9,6 +9,7 @@ script = ExtResource("1")
 drop_height = 14.0
 hover_height = 2.8
 hover_jitter = 0.8
+min_clearance = 1.8
 above_target_min = 1.2
 preferred_range = 5.5
 range_slack = 2.0

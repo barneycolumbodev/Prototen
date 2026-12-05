@@ -228,7 +228,7 @@ func wants_menu() -> bool:
 	if not menu_on_load or not LoadoutStore.enabled():
 		return false
 	for a: String in args:
-		for flag: String in ["--bench", "--sweep", "--perf", "--line-up", "--waves", "--nospawn", "--god"]:
+		for flag: String in ["--bench", "--sweep", "--perf", "--line-up", "--waves", "--nospawn", "--god", "--demo"]:
 			if a.begins_with(flag):
 				return false
 	return true

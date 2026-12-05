@@ -41,11 +41,12 @@ var _log: Array[String] = []
 # jet_teaser
 var _t: float = 0.0
 var _look: Vector3
+var _cam_dist: float = 7.5
 var _title: Label
 var _sub: Label
 var _fade: ColorRect
 
-const TEASER_LEN: float = 9.0
+const TEASER_LEN: float = 8.5
 
 
 func _ready() -> void:
@@ -261,48 +262,73 @@ func _run_fail() -> void:
 func _run_teaser(delta: float) -> void:
 	var p: Player = map.player
 	if _hornet == null:
-		_hornet = _spawn("hornet", p.global_position + _fwd * minf(_lane - 2.0, 8.0))
-		_hornet.jet._kick_wait = 999.0
-		_hornet.jet._dive_wait = 999.0
+		_hornet = _spawn("hornet", p.global_position + _fwd * minf(_lane - 2.0, 7.0))
+		var j0: JetBrain = _hornet.jet
+		j0._kick_wait = 999.0
+		j0._dive_wait = 999.0
+		# For the camera: he strafes to and fro across the open lane rather
+		# than circling into the buildings.
+		j0.cfg = j0.cfg.duplicate() as JetConfig
+		j0.cfg.orbit_deg_per_s = 16.0
+		j0.cfg.orbit_flip_time = Vector2(1.1, 1.8)
+		j0.cfg.kick = false
 		p.invulnerable = true
 		# The operative's gun and arms stay out of the shot.
 		for c: Node in p.camera().get_children():
 			if c is Node3D:
 				(c as Node3D).visible = false
 		_cam.make_current()
-		_cam.fov = 38.0
+		_cam.fov = 46.0
 		_build_titles()
 		return
+	_hide_layers()
 	var j: JetBrain = _hornet.jet
 	if j.phase == JetBrain.Phase.DROP or j.phase == JetBrain.Phase.LAND or (j.phase == JetBrain.Phase.LIFT and j._t < 1.0):
 		# Wait in the dark until he's up: the clip starts on him flying.
 		_fade.color.a = 1.0
 		_look = _hornet.body.chest_position()
+		_cam_dist = 7.5
 		return
+	if _t == 0.0:
+		print("jet teaser: starts at frame %d" % Engine.get_frames_drawn())
 	_t += delta
 	var chest: Vector3 = _hornet.body.chest_position()
 	var head: Vector3 = _hornet.body.bone_position(&"head")
-	# Closing: wide and low, then in to the visor, swinging round his front.
-	var k: float = smoothstep(0.0, TEASER_LEN - 1.6, _t)
-	var dist: float = lerpf(11.0, 1.55, k)
+	# Closing: wide and low, then in to the visor, swinging round to his front.
+	var k: float = smoothstep(0.0, TEASER_LEN - 1.5, _t)
 	var to_p: Vector3 = _flat(p.global_position - chest).normalized()
-	var swing: float = lerpf(-0.95, -0.35, k)
-	var side: Vector3 = to_p.rotated(Vector3.UP, swing)
-	var aim_at: Vector3 = chest.lerp(head, k * 0.85)
-	var cam_pos: Vector3 = aim_at + side * dist + Vector3.UP * lerpf(-1.3, -0.15, k)
-	_look = _look.lerp(aim_at, clampf(delta * 10.0, 0.0, 1.0))
-	_cam.fov = lerpf(46.0, 34.0, k)
+	var side: Vector3 = to_p.rotated(Vector3.UP, lerpf(-0.75, -0.3, k))
+	var aim_at: Vector3 = chest.lerp(head + Vector3.UP * 0.02, k * 0.9)
+	var lift: float = lerpf(-1.5, -0.12, k)
+	var want: float = lerpf(7.5, 1.45, k)
+	# Never through a wall: the distance eases in short of anything between.
+	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	var dir: Vector3 = (side * want + Vector3.UP * lift).normalized()
+	var r: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(aim_at, aim_at + dir * (want + 0.4), Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS))
+	if not r.is_empty():
+		var hit: Vector3 = r["position"]
+		want = minf(want, aim_at.distance_to(hit) - 0.4)
+	_cam_dist = lerpf(_cam_dist, want, clampf(delta * 6.0, 0.0, 1.0))
+	var cam_pos: Vector3 = aim_at + dir * _cam_dist
+	_look = _look.lerp(aim_at, clampf(delta * 12.0, 0.0, 1.0))
+	_cam.fov = lerpf(46.0, 32.0, k)
 	_cam.look_at_from_position(cam_pos, _look)
-	_fade.color.a = maxf(0.0, 1.0 - _t / 0.35)
-	var title_in: float = clampf((_t - (TEASER_LEN - 2.2)) / 0.5, 0.0, 1.0)
-	_title.modulate.a = title_in
-	_sub.modulate.a = clampf((_t - (TEASER_LEN - 1.7)) / 0.5, 0.0, 1.0)
-	if _t > TEASER_LEN - 0.3:
-		_fade.color.a = clampf((_t - (TEASER_LEN - 0.3)) / 0.3, 0.0, 1.0)
+	_fade.color.a = maxf(0.0, 1.0 - _t / 0.4)
+	_title.modulate.a = clampf((_t - (TEASER_LEN - 2.3)) / 0.45, 0.0, 1.0)
+	_sub.modulate.a = clampf((_t - (TEASER_LEN - 1.85)) / 0.45, 0.0, 1.0)
+	if _t > TEASER_LEN - 0.35:
+		_fade.color.a = clampf((_t - (TEASER_LEN - 0.35)) / 0.35, 0.0, 1.0)
 	if _t >= TEASER_LEN:
-		print("jet teaser: hornet shots %d, phase %s" % [j.shots, JetBrain.Phase.keys()[j.phase]])
+		print("jet teaser: hornet shots %d, phase %s, frame %d" % [j.shots, JetBrain.Phase.keys()[j.phase], Engine.get_frames_drawn()])
 		set_physics_process(false)
 		get_tree().quit()
+
+
+## Every 2D layer but the titles stays out of the teaser (the HUD, callouts).
+func _hide_layers() -> void:
+	for n: Node in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		if _title == null or n != _title.get_parent():
+			(n as CanvasLayer).visible = false
 
 
 func _build_titles() -> void:
@@ -338,10 +364,6 @@ func _build_titles() -> void:
 	layer.add_child(_title)
 	layer.add_child(_sub)
 	layer.add_child(_fade)
-	# The HUD (and every other 2D layer but the titles) stays out of the teaser.
-	for n: Node in get_tree().root.find_children("*", "CanvasLayer", true, false):
-		if n != layer:
-			(n as CanvasLayer).visible = false
 
 
 # ------------------------------------------------------------------ helpers
@@ -437,11 +459,19 @@ func _shoot(moment: String, with_cam: bool, with_eye: bool) -> void:
 	if with_eye:
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("jet_%s.png" % moment))
 	if with_cam:
+		# The outside camera without the HUD and the overlay.
+		var shown: Array[CanvasLayer] = []
+		for n: Node in get_tree().root.find_children("*", "CanvasLayer", true, false):
+			if (n as CanvasLayer).visible:
+				shown.append(n as CanvasLayer)
+				(n as CanvasLayer).visible = false
 		_cam.make_current()
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(_dir.path_join("jet_%s_cam.png" % moment))
 		map.player.camera().make_current()
+		for cl: CanvasLayer in shown:
+			cl.visible = true
 	get_tree().paused = false
 	print("capture jet_%s" % moment)
 
