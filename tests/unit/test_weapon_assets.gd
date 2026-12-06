@@ -397,12 +397,14 @@ func test_m32_budget_and_moving_parts() -> void:
 	assert_lt(rt, 800, "the 40 mm round in flight (%d tris)" % rt)
 
 
-## The bolter (docs/design.md §4.15): its moving parts, about a metre long,
-## a first-person budget; the arms; the round seen in flight is small.
+## The bolter (docs/design.md §4.15, traced from the owner's photo 2026-12-05):
+## its moving parts and no stock, 0.64 m long, a first-person budget; the arms;
+## the round seen in flight is small.
 func test_bolter_parts_size_and_budget() -> void:
 	var gun: Node = (load("res://assets/weapons/bolter/bolter.gltf") as PackedScene).instantiate()
-	for part: String in ["body", "slide", "magazine", "charging_handle", "stock"]:
+	for part: String in ["body", "slide", "magazine", "charging_handle"]:
 		assert_true(gun.find_child(part, true, false) != null, "has a %s node" % part)
+	assert_null(gun.find_child("stock", true, false), "stockless, as in the photo")
 	var lo: float = 1e9
 	var hi: float = -1e9
 	for mi: MeshInstance3D in _meshes(gun):
@@ -411,7 +413,7 @@ func test_bolter_parts_size_and_budget() -> void:
 			hi = maxf(hi, v.x)
 	var tris: int = _tris(gun)
 	gun.free()
-	assert_between(hi - lo, 0.95, 1.1, "butt to muzzle (%.3f m)" % (hi - lo))
+	assert_between(hi - lo, 0.6, 0.67, "rear cap to muzzle (%.3f m)" % (hi - lo))
 	assert_between(tris, 10000, 25000, "first-person bolter (%d tris)" % tris)
 	var arms: Node = (load("res://assets/characters/fp_arms_bolter/fp_arms_bolter.gltf") as PackedScene).instantiate()
 	var arm_tris: int = _tris(arms)

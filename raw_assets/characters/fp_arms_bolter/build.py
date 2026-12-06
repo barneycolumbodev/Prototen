@@ -1,9 +1,12 @@
-"""First-person arms holding the bolter (the Primaris-pattern bolt rifle, docs/design.md §4.15):
-right hand on its heavy pistol grip, index finger through the big square guard on the trigger, thumb
-along the receiver's lower left side; left hand under the lower handguard block, palm and thumb on its
-left, fingers under it and up its right side. The grip, trigger and handguard positions are the gun's
-(raw_assets/weapons/bolter/build.py --print-data): the grip is raked 10 degrees, 54 mm deep and 37 mm
-wide, its top 50 mm under the bore; the handguard block is 34 mm deep and 54 mm wide, x 0.152-0.296.
+"""First-person arms holding the bolter (the stockless boltgun traced from the owner's photo,
+docs/design.md §4.15), two hands as the owner asked: the right hand round its heavy raked grip, the
+index finger through the guard on the trigger, the middle, ring and little fingers between the grip's
+two finger ridges, the thumb along the frame's lower left side; the left hand under the slotted
+handguard, palm and thumb on its left, fingers under it (in the notches) and up its right side. The
+positions are the gun's (raw_assets/weapons/bolter/build.py --print-data): the grip is raked 27
+degrees, about 70 mm deep across its axis and 34 mm wide, its top 112 mm under the bore; the trigger
+blade's front face at x 0.025; the handguard 66 mm wide, its bottom 111 mm under the bore,
+x 0.191-0.430.
 
 Same prosthetic hands (raw_assets/_lib/prosthetic.py, 2026-11-25) as
 raw_assets/characters/fp_arms/build.py; HIGH is baked onto LOW. Every hand is posed around a `Grip`
@@ -73,10 +76,11 @@ class Grip:
         return (self.fwd * math.cos(t) + self.right * math.sin(t)).normalized()
 
 
-# The bolter's pistol grip: top centre under the receiver, raked 10 degrees back, 54 x 37 mm.
-AK_GRIP = Grip((-0.0510, 0.0, -0.0560), (-0.170, 0.0, -0.985), 0.0265, 0.0185)
-# The lower handguard block as a horizontal grip (axis +X, `fwd` up): z -0.044 to -0.078, 54 mm wide.
-HANDGUARD = Grip((0.196, 0.0, -0.0610), (1.0, 0.0, 0.0), 0.0175, 0.0275)
+# The bolter's grip: top centre under the frame, raked 27 degrees back, ~70 x 34 mm across its axis.
+AK_GRIP = Grip((-0.0540, 0.0, -0.1120), (-0.454, 0.0, -0.891), 0.0330, 0.0175)
+# The handguard's lower half as a horizontal grip (axis +X, `fwd` up): centre 92 mm under the bore,
+# the bottom at -0.111, 66 mm wide.
+HANDGUARD = Grip((0.248, 0.0, -0.0920), (1.0, 0.0, 0.0), 0.0195, 0.0330)
 REC_HW = 0.0290
 
 
@@ -107,21 +111,21 @@ def build_hands():
     # ---- Firing (right) hand on the pistol grip, thumb along the receiver's lower left side.
     g = AK_GRIP
     wrap_fingers("R", g, {
-        "middle": (0.031, (0.0094, 0.0089, 0.0082), (114, 40, -36, -82)),
-        "ring": (0.050, (0.0090, 0.0085, 0.0078), (112, 40, -34, -78)),
-        "pinky": (0.068, (0.0080, 0.0075, 0.0069), (108, 42, -28, -68)),
+        "middle": (0.016, (0.0094, 0.0089, 0.0082), (116, 42, -34, -80)),
+        "ring": (0.045, (0.0090, 0.0085, 0.0078), (114, 42, -32, -76)),
+        "pinky": (0.073, (0.0080, 0.0075, 0.0069), (110, 44, -26, -66)),
     })
-    # Index finger: knuckle on the grip's upper right, forward under the receiver, the pad on the
-    # trigger blade (px 712-729, rows 312-338).
-    idx = [g.at(0.010, 100, 0.0094), V((-0.026, -0.0270, -0.0640)), V((-0.008, -0.0150, -0.0690)),
-           V((0.0030, -0.0018, -0.0730))]
+    # Index finger: knuckle on the grip's upper right, forward along the guard's right side, then in
+    # through the opening, the pad on the trigger blade's front face (x 0.025, z -0.100).
+    idx = [g.at(-0.004, 96, 0.0094), V((0.000, -0.0205, -0.1010)), V((0.0190, -0.0120, -0.1020)),
+           V((0.0315, -0.0010, -0.1000))]
     finger("R_index", idx, (0.0088, 0.0082, 0.0076))
     y_th = REC_HW + 0.0105
-    r_thumb = [g.at(0.016, 172, 0.012), g.at(0.004, -140, 0.0112), V((-0.064, y_th, -0.0460)),
-               V((-0.040, y_th, -0.0465))]
+    r_thumb = [g.at(0.012, 172, 0.012), g.at(0.000, -140, 0.0112), V((-0.080, y_th, -0.0790)),
+               V((-0.054, y_th, -0.0775))]
     finger("R_thumb", r_thumb, (0.0115, 0.0102, 0.0094))
-    palm_shell("R_palm", g, -0.004, 0.084, 104, 192, 0.018, 0.016)
-    arm("R", V((-0.132, -0.038, -0.112)), V((-0.42, -0.23, -0.30)), g.at(0.05, 160, 0.02))
+    palm_shell("R_palm", g, -0.006, 0.090, 104, 192, 0.018, 0.016)
+    arm("R", V((-0.152, -0.040, -0.172)), V((-0.44, -0.23, -0.37)), g.at(0.055, 160, 0.02))
 
     # ---- Support (left) hand under the lower handguard: palm and thumb on the left, fingers under
     # it and up the right side.
@@ -138,7 +142,7 @@ def build_hands():
     palm_shell("L_palm", f, -0.002, 0.082, -96, -150, 0.017, 0.016)
     thenar = metaball("L_thenar")
     capsule(thenar, f.at(0.016, -130, 0.022), l_thumb[0], 0.0125)
-    arm("L", V((f.top.x - 0.026, 0.058, -0.118)), V((-0.03, 0.25, -0.36)), f.at(0.010, -140, 0.02))
+    arm("L", V((f.top.x - 0.026, 0.062, -0.136)), V((-0.03, 0.27, -0.41)), f.at(0.010, -140, 0.02))
 
 
 def build(detail):
@@ -215,11 +219,11 @@ def shoot(cam, path, loc, target, fov_deg=None, lens=None):
     print(f"fp_arms_bolter: rendered {path}")
 
 
-# The in-game hip hold (data/player/viewmodel_saiga.tres), in Blender axes (glTF z = -Blender y).
-FP_CAM = ((-0.48, 0.13, 0.13), (0.75, 0.04, 0.04))
-SIDE_CAM = ((0.0, -1.1, -0.06), (0.0, 0.0, -0.06))
-LEFT_CAM = ((0.05, 0.9, -0.02), (0.05, 0.0, -0.07))
-UNDER_CAM = ((0.15, -0.45, -0.40), (0.05, 0.0, -0.07))
+# The in-game hip hold (data/player/viewmodel_bolter.tres), in Blender axes (glTF z = -Blender y).
+FP_CAM = ((-0.42, 0.25, 0.18), (0.85, 0.0, 0.0))     # data/player/viewmodel_bolter.tres
+SIDE_CAM = ((0.10, -1.3, -0.09), (0.10, 0.0, -0.09))
+LEFT_CAM = ((0.10, 1.3, -0.07), (0.10, 0.0, -0.09))
+UNDER_CAM = ((0.15, -0.50, -0.48), (0.05, 0.0, -0.11))
 
 
 def import_gun():
