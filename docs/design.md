@@ -909,8 +909,6 @@ Owner: "we have an insanely expressive, fun-to-play, dynamic base... but there's
 
 What exists today stays as a second mode, **Sandbox**: every gun, the full loadout screen, every active at its full strength, rolling spawns or waves (§7.1, §12 M1).
 
-**Being redone** (owner, 2026-12-10: the loot and gear grind and the way upgrades are offered "need to be completely redone"; lock a player into an ideal path; support run-and-gun mobility and stealth; more actives, passives and a better economy). §8.2–§8.5 describe what is built today. The proposed replacement (paths, three-card requisition, scrip and the terminal, firmware) is in [`roadmap.md`](roadmap.md) §3; don't extend the old drop system.
-
 ### 8.1 Why waves (Claude's view, asked for by the owner)
 
 The owner asked whether the mechanics would suit an arena shooter or a campaign with a story better. Claude's answer: **waves are the right base.**
