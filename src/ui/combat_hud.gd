@@ -127,6 +127,7 @@ class HealthBar:
 	extends Control
 	var fraction: float = 1.0
 	var shown: float = 1.0
+	var overshield_fraction: float = 0.0
 	## A heal (the HV-3's harvest): the bar glows from where it was and fades (1 → 0).
 	var heal_glow: float = 0.0
 	var heal_from: float = 1.0
@@ -136,13 +137,16 @@ class HealthBar:
 	var _drawn_frac: float = -1.0
 	var _drawn_shown: float = -1.0
 	var _drawn_glow: float = -1.0
+	var _drawn_shield: float = -1.0
 
 	## Redrawn only when something it shows changed (optimization overhaul U-07).
 	func redraw_if_changed() -> void:
-		if absf(fraction - _drawn_frac) > 0.0005 or absf(shown - _drawn_shown) > 0.0005 or absf(heal_glow - _drawn_glow) > 0.01:
+		if absf(fraction - _drawn_frac) > 0.0005 or absf(shown - _drawn_shown) > 0.0005 \
+				or absf(heal_glow - _drawn_glow) > 0.01 or absf(overshield_fraction - _drawn_shield) > 0.0005:
 			_drawn_frac = fraction
 			_drawn_shown = shown
 			_drawn_glow = heal_glow
+			_drawn_shield = overshield_fraction
 			queue_redraw()
 
 	func healed(from: float) -> void:
@@ -160,6 +164,10 @@ class HealthBar:
 			g.a = heal_glow
 			draw_rect(Rect2(W * heal_from, 0, W * (fraction - heal_from), H), g)
 			draw_rect(Rect2(-2, -2, W + 4, H + 4), Color(heal_color, 0.6 * heal_glow), false, 2.0)
+		if overshield_fraction > 0.001:
+			var sw: float = W * clampf(overshield_fraction, 0.0, 1.0)
+			draw_rect(Rect2(0, 0, sw, 4.0), Color(1.0, 0.84, 0.34, 0.95))
+			draw_rect(Rect2(-1, -1, W + 2, H + 2), Color(1.0, 0.82, 0.36, 0.65), false, 1.5)
 		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, 0.35), false, 1.0)
 
 
@@ -696,6 +704,7 @@ func _process(delta: float) -> void:
 		if not player.healed.is_connected(_on_healed):
 			player.healed.connect(_on_healed)
 		_health.fraction = player.health_fraction()
+		_health.overshield_fraction = clampf(player.overshield / maxf(player.max_health(), 1.0), 0.0, 1.0)
 		_health.heal_glow = maxf(_health.heal_glow - delta * 0.9, 0.0)
 		# The damage trail falls slowly; a heal fills it at once.
 		_health.shown = move_toward(_health.shown, _health.fraction, delta * 0.4) if _health.shown > _health.fraction else _health.fraction

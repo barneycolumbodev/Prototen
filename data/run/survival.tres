@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="SurvivalConfig" load_steps=152 format=3]
+[gd_resource type="Resource" script_class="SurvivalConfig" load_steps=153 format=3]
 
 [ext_resource type="Script" path="res://src/run/survival_config.gd" id="e1"]
 [ext_resource type="Script" path="res://src/run/run_item.gd" id="e2"]
@@ -733,48 +733,75 @@ boss_only = false
 
 [sub_resource type="Resource" id="doctrine_0"]
 script = ExtResource("e3")
-display_name = "Ghost"
-description = "Quiet and quick: the synaptic accelerator, chromatophore skin, respirocytes. Drops lean to stealth and mobility."
-parts = Array[ExtResource("e5")]([ExtResource("e41"), ExtResource("e69"), ExtResource("e72")])
-starter_actives = Array[ExtResource("e6")]([ExtResource("e24"), ExtResource("e28"), ExtResource("e25")])
+display_name = "Phantom"
+description = "Stealth, cloak, and drone recon: cortical uplink, respirocyte cooling, kinetic dampers. Feeds stealth and tech."
+parts = Array[ExtResource("e5")]([ExtResource("e36"), ExtResource("e72"), ExtResource("e63")])
+starter_actives = Array[ExtResource("e6")]([ExtResource("e28"), ExtResource("e31")])
 primary_tag = &"stealth"
-secondary_tag = &"mobility"
+secondary_tag = &"tech"
+core_chain = Array[StringName]([&"tc4_thermoptic_shroud", &"sd3_shrike_drone", &"hp4_hyperoxic_lungs", &"ir3_thermographic_retinas", &"ab1_ablative_shell", &"mr1_mesh_relay", &"fc1_fire_control"])
+recommended_weapons = Array[StringName]([&"pistol_57", &"mp5", &"m14p"])
+badge_color = Color(0.36, 0.86, 0.78, 1.0)
 
 [sub_resource type="Resource" id="doctrine_1"]
 script = ExtResource("e3")
+display_name = "Velocity"
+description = "Run-and-gun hyper-mobility: synaptic accelerator, electroactive myofibrils, vestibular stabilizer. Feeds mobility and close range."
+parts = Array[ExtResource("e5")]([ExtResource("e41"), ExtResource("e47"), ExtResource("e40")])
+starter_actives = Array[ExtResource("e6")]([ExtResource("e24"), ExtResource("e26")])
+primary_tag = &"mobility"
+secondary_tag = &"close"
+core_chain = Array[StringName]([&"rx9_reflex_overclock", &"sp6_sprint_pistons", &"dg3_dexterity_grafts", &"kd2_kinetic_dampers", &"gp1_setal_pads", &"ft1_fast_twitch", &"hp4_hyperoxic_lungs", &"nw4_nanoweave"])
+recommended_weapons = Array[StringName]([&"mp5", &"glock22", &"saiga12k", &"aug"])
+badge_color = Color(0.32, 0.78, 1.0, 1.0)
+
+[sub_resource type="Resource" id="doctrine_2"]
+script = ExtResource("e3")
 display_name = "Reaper"
-description = "Close work: a titanium frame, myofibrils, the accelerator. Drops lean to close quarters and mobility."
+description = "Close work, clinch, and lifesteal: titanium skeleton, myofibrils, synaptic accelerator. Feeds close quarters and mobility."
 parts = Array[ExtResource("e5")]([ExtResource("e44"), ExtResource("e47"), ExtResource("e41")])
 starter_actives = Array[ExtResource("e6")]([ExtResource("e26"), ExtResource("e27"), ExtResource("e30"), ExtResource("e34")])
 primary_tag = &"close"
 secondary_tag = &"mobility"
-
-[sub_resource type="Resource" id="doctrine_2"]
-script = ExtResource("e3")
-display_name = "Juggernaut"
-description = "Takes the hits: carbon sheathing, trauma plating, the leg frame. Drops lean to heavy hardware."
-parts = Array[ExtResource("e5")]([ExtResource("e45"), ExtResource("e55"), ExtResource("e65")])
-starter_actives = Array[ExtResource("e6")]([ExtResource("e29"), ExtResource("e27")])
-primary_tag = &"heavy"
-secondary_tag = &"close"
+core_chain = Array[StringName]([&"hv3_harvester_hive", &"ks2_striker_rams", &"rp2_ram_plating", &"er2_reflex_bypass", &"hm5_hydraulic_myomer", &"hn1_hemostatic_nanites", &"mw7_monofilament_whip"])
+recommended_weapons = Array[StringName]([&"saiga12k", &"spas12", &"magnum44", &"mp40"])
+badge_color = Color(0.95, 0.34, 0.3, 1.0)
 
 [sub_resource type="Resource" id="doctrine_3"]
 script = ExtResource("e3")
+display_name = "Siege"
+description = "Heavy armour and firepower: carbon sheathing, ceramic trauma plating, subdermal heat sinks, leg frame. Feeds heavy hardware."
+parts = Array[ExtResource("e5")]([ExtResource("e45"), ExtResource("e55"), ExtResource("e68"), ExtResource("e65")])
+starter_actives = Array[ExtResource("e6")]([ExtResource("e29"), ExtResource("e27")])
+primary_tag = &"heavy"
+secondary_tag = &"close"
+core_chain = Array[StringName]([&"dl1_dorsal_load_frame", &"tn9_tungsten_cores", &"hm5_hydraulic_myomer", &"sr3_recoil_struts", &"ch2_cardiac_pump", &"lc6_lorentz_catcher", &"bw6_fan_shield"])
+recommended_weapons = Array[StringName]([&"mg42", &"bolter", &"spas12", &"m32"])
+badge_color = Color(1.0, 0.66, 0.24, 1.0)
+
+[sub_resource type="Resource" id="doctrine_4"]
+script = ExtResource("e3")
 display_name = "Marksman"
-description = "Every round placed: the accelerator, ballistic eyes, the threat graph. Drops lean to precision."
+description = "Every round placed: synaptic accelerator, ballistic eyes, threat graph. Feeds precision and tech."
 parts = Array[ExtResource("e5")]([ExtResource("e41"), ExtResource("e38"), ExtResource("e37")])
 starter_actives = Array[ExtResource("e6")]([ExtResource("e24"), ExtResource("e25")])
 primary_tag = &"precision"
 secondary_tag = &"tech"
+core_chain = Array[StringName]([&"sx8_urticating_setae", &"mr1_mesh_relay", &"fc1_fire_control", &"dg3_dexterity_grafts", &"vs1_vestibular_stabilizer", &"sr3_recoil_struts", &"cb1_carbon_sheathing"])
+recommended_weapons = Array[StringName]([&"m14p", &"governor", &"aug", &"rail_carbine"])
+badge_color = Color(0.92, 0.84, 0.42, 1.0)
 
-[sub_resource type="Resource" id="doctrine_4"]
+[sub_resource type="Resource" id="doctrine_5"]
 script = ExtResource("e3")
 display_name = "Handler"
-description = "Fights through machines: the cortical uplink, a power cell, the mesh relay. Drops lean to tech."
+description = "Remote tech and arc chains: cortical uplink, betavoltaic power cell, mesh relay. Feeds tech and precision."
 parts = Array[ExtResource("e5")]([ExtResource("e36"), ExtResource("e52"), ExtResource("e43")])
 starter_actives = Array[ExtResource("e6")]([ExtResource("e31"), ExtResource("e32")])
 primary_tag = &"tech"
 secondary_tag = &"precision"
+core_chain = Array[StringName]([&"fb1_fuel_bladder", &"sa2_synaptic_accelerator", &"sb2_spinal_bus", &"fc1_fire_control", &"sd3_shrike_drone", &"ad2_arc_projector", &"hs5_heat_sinks"])
+recommended_weapons = Array[StringName]([&"aug", &"slagger", &"m32", &"rail_carbine"])
+badge_color = Color(0.66, 0.56, 1.0, 1.0)
 
 [sub_resource type="Resource" id="enemy_0"]
 script = ExtResource("e4")
@@ -899,7 +926,7 @@ late_wave = 14
 [resource]
 script = ExtResource("e1")
 frame = ExtResource("e8")
-doctrines = Array[ExtResource("e3")]([SubResource("doctrine_0"), SubResource("doctrine_1"), SubResource("doctrine_2"), SubResource("doctrine_3"), SubResource("doctrine_4")])
+doctrines = Array[ExtResource("e3")]([SubResource("doctrine_0"), SubResource("doctrine_1"), SubResource("doctrine_2"), SubResource("doctrine_3"), SubResource("doctrine_4"), SubResource("doctrine_5")])
 starter_weapons = Array[ExtResource("e7")]([ExtResource("e9"), ExtResource("e10"), ExtResource("e11")])
 pool = Array[ExtResource("e2")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2"), SubResource("item_3"), SubResource("item_4"), SubResource("item_5"), SubResource("item_6"), SubResource("item_7"), SubResource("item_8"), SubResource("item_9"), SubResource("item_10"), SubResource("item_11"), SubResource("item_12"), SubResource("item_13"), SubResource("item_14"), SubResource("item_15"), SubResource("item_16"), SubResource("item_17"), SubResource("item_18"), SubResource("item_19"), SubResource("item_20"), SubResource("item_21"), SubResource("item_22"), SubResource("item_23"), SubResource("item_24"), SubResource("item_25"), SubResource("item_26"), SubResource("item_27"), SubResource("item_28"), SubResource("item_29"), SubResource("item_30"), SubResource("item_31"), SubResource("item_32"), SubResource("item_33"), SubResource("item_34"), SubResource("item_35"), SubResource("item_36"), SubResource("item_37"), SubResource("item_38"), SubResource("item_39"), SubResource("item_40"), SubResource("item_41"), SubResource("item_42"), SubResource("item_43"), SubResource("item_44"), SubResource("item_45"), SubResource("item_46"), SubResource("item_47"), SubResource("item_48"), SubResource("item_49"), SubResource("item_50"), SubResource("item_51"), SubResource("item_52"), SubResource("item_53"), SubResource("item_54"), SubResource("item_55"), SubResource("item_56"), SubResource("item_57"), SubResource("item_58"), SubResource("item_59"), SubResource("item_60"), SubResource("item_61"), SubResource("item_62"), SubResource("item_63")])
 roster = Array[ExtResource("e4")]([SubResource("enemy_0"), SubResource("enemy_1"), SubResource("enemy_2"), SubResource("enemy_3"), SubResource("enemy_4"), SubResource("enemy_5"), SubResource("enemy_6"), SubResource("enemy_7"), SubResource("enemy_8"), SubResource("enemy_9")])

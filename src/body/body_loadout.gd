@@ -8,6 +8,8 @@ extends Resource
 @export var display_name: String = "Operative"
 @export_multiline var description: String = ""
 @export var parts: Array[PartData] = []
+## Permanent run capacity expansions bought at the Survival Field Terminal (+2 each, up to +8).
+@export var extra_capacity: int = 0
 
 
 ## Most actives a body can carry: one per D-pad direction.
@@ -128,4 +130,5 @@ func copy() -> BodyLoadout:
 	lo.display_name = display_name
 	lo.description = description
 	lo.parts = parts.duplicate()
+	lo.extra_capacity = extra_capacity
 	return lo

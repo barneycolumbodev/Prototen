@@ -58,6 +58,8 @@ signal died
 signal respawned
 
 var health: float = 200.0
+## Temporary wave overshield (Survival Emergency Armor Plates, Plan 2026 W2.4).
+var overshield: float = 0.0
 ## The bare suit's damage per kJ (PlayerBodyConfig): melee damage is given for it.
 const BASE_DAMAGE_PER_KJ: float = 7.0
 var dead: bool = false
@@ -436,10 +438,23 @@ func burn_intensity() -> float:
 	return clampf(_burn_left / 1.5, 0.0, 1.0) if not dead else 0.0
 
 
+func set_overshield(amount: float) -> void:
+	overshield = maxf(amount, 0.0)
+
+
+func add_overshield(amount: float) -> void:
+	overshield = maxf(overshield + amount, 0.0)
+
+
 func take_damage(amount: float, from_dir: Vector3) -> void:
 	if dead or invulnerable:
 		return
-	health -= amount
+	var remaining: float = amount
+	if overshield > 0.0:
+		var absorbed: float = minf(overshield, remaining)
+		overshield -= absorbed
+		remaining -= absorbed
+	health -= remaining
 	_since_hit = 0.0
 	damaged.emit(amount, from_dir)
 	EventBus.player_damaged.emit(amount, from_dir)
@@ -572,6 +587,7 @@ func respawn() -> void:
 	_dk_cd = 0.0
 	_dk_used = false
 	health = max_health()
+	overshield = 0.0
 	input_enabled = true
 	suppression = 0.0
 	global_position = spawn_point

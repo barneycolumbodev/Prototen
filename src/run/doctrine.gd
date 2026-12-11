@@ -5,7 +5,7 @@ extends Resource
 ## can run (the start screen offers only these, at Mk I), and the tags whose
 ## drops it favours.
 
-@export var display_name: String = "Ghost"
+@export var display_name: String = "Phantom"
 @export_multiline var description: String = ""
 ## Passives installed at the start (the suit is always there).
 @export var parts: Array[PartData] = []
@@ -13,9 +13,15 @@ extends Resource
 @export var starter_actives: Array[ActivePartData] = []
 ## Favoured tags: drops with the first are ×primary_bias, the second ×secondary_bias.
 @export var primary_tag: StringName = &"stealth"
-@export var secondary_tag: StringName = &"mobility"
+@export var secondary_tag: StringName = &"tech"
 @export_range(1.0, 10.0) var primary_bias: float = 3.0
 @export_range(1.0, 10.0) var secondary_bias: float = 2.0
+## Ordered build-defining part/active IDs this Requisition Track actively feeds (W2.1).
+@export var core_chain: Array[StringName] = []
+## Weapons that shine on this Track (boosted in Slot 2 Synergy/Arsenal rolls).
+@export var recommended_weapons: Array[StringName] = []
+## Visual identity colour on KitScreen and Field Terminal UI.
+@export var badge_color: Color = Color(0.36, 0.86, 0.78)
 
 
 ## Weight multiplier for an item with these tags (the best matching tag).

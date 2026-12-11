@@ -64,6 +64,8 @@ signal weapon_changed(data: WeaponData)
 class Slot:
 	extends RefCounted
 	var data: WeaponData
+	## Original .tres WeaponData resource (differs from `data` in Survival finite-ammo mode).
+	var source_data: WeaponData
 	var rig: ViewmodelRig
 	var mechanism: GunMechanism
 	var motion: ViewmodelMotion
@@ -81,8 +83,9 @@ class Slot:
 	## Plasma guns: the charge drawn at the emitter.
 	var plasma_fx: PlasmaCharge
 
-	func _init(p_data: WeaponData, p_rig: ViewmodelRig) -> void:
+	func _init(p_data: WeaponData, p_rig: ViewmodelRig, p_source: WeaponData = null) -> void:
 		data = p_data
+		source_data = p_source if p_source else p_data
 		rig = p_rig
 		mechanism = GunMechanism.new(data)
 		motion = ViewmodelMotion.new(data)
@@ -820,10 +823,42 @@ func _check_enemy() -> void:
 		n = n.get_parent()
 
 
+## When true (Survival 2.0), equipped weapons use duplicated WeaponData with finite reserves.
+var survival_finite_ammo: bool = false
+
+
+## Balanced starting reserve ammo for Survival 2.0 (Plan 2026 W2.3):
+## ~4-5 mags for pistols/SMGs/rifles, 28-32 shells for shotguns, 18 grenades for M32, 300 for MG42.
+static func survival_reserve_for(g: WeaponData) -> int:
+	if g == null:
+		return 60
+	if g.grenade != null:
+		return 18
+	if g.magazine_size >= 100:
+		return 300
+	if g.weapon_class == WeaponData.WeaponClass.SHOTGUN:
+		return clampi(g.magazine_size * 4, 24, 32)
+	if g.weapon_class == WeaponData.WeaponClass.HEAVY:
+		return g.magazine_size * 4
+	if g.magazine_size <= 32:
+		return g.magazine_size * 5
+	return g.magazine_size * 4
+
+
+func _slot_data_for(g: WeaponData, finite: bool) -> WeaponData:
+	if not finite or g == null:
+		return g
+	var copy: WeaponData = g.duplicate() as WeaponData
+	copy.infinite_reserve = false
+	copy.reserve_ammo = survival_reserve_for(g)
+	return copy
+
+
 ## Carries only these guns (Survival, docs/design.md §8.2: you start with
 ## one and pick up more). Each keeps its viewmodel rig; the first is drawn.
 ## Guns that aren't in `loadout` are skipped.
-func set_guns(guns: Array[WeaponData]) -> void:
+func set_guns(guns: Array[WeaponData], finite_ammo: bool = false) -> void:
+	survival_finite_ammo = finite_ammo
 	if wheel_open:
 		_close_wheel(false)
 	clear_snatched_silent()
@@ -835,7 +870,7 @@ func set_guns(guns: Array[WeaponData]) -> void:
 	for g: WeaponData in guns:
 		var i: int = loadout.find(g)
 		if i >= 0:
-			slots.append(Slot.new(g, get_node(rig_paths[i]) as ViewmodelRig))
+			slots.append(Slot.new(_slot_data_for(g, finite_ammo), get_node(rig_paths[i]) as ViewmodelRig, g))
 	if slots.is_empty():
 		return
 	current = 0
@@ -843,23 +878,110 @@ func set_guns(guns: Array[WeaponData]) -> void:
 	_activate(0)
 	previous = -1
 	select_now(0)
+	_emit_ammo()
 
 
 ## Adds a gun (a supply drop) and draws it. Returns its slot, or -1.
-func give_gun(g: WeaponData) -> int:
+func give_gun(g: WeaponData, finite_ammo: bool = false) -> int:
 	for i: int in slots.size():
-		if slots[i].data == g:
+		if slots[i].source_data == g or slots[i].data == g:
 			return i
 	var at: int = loadout.find(g)
 	if at < 0:
 		return -1
+	var use_finite: bool = finite_ammo or survival_finite_ammo
 	var rig_node: ViewmodelRig = get_node(rig_paths[at]) as ViewmodelRig
 	rig_node.visible = false
-	slots.append(Slot.new(g, rig_node))
+	slots.append(Slot.new(_slot_data_for(g, use_finite), rig_node, g))
 	var idx: int = slots.size() - 1
 	if not stowed:
 		request_switch(idx)
 	return idx
+
+
+## Drops an owned gun by slot index (Survival Field Terminal). Requires at least 2 guns.
+func drop_gun(slot_index: int) -> WeaponData:
+	if slots.size() <= 1 or slot_index < 0 or slot_index >= slots.size():
+		return null
+	if wheel_open:
+		_close_wheel(false)
+	var removed: Slot = slots[slot_index]
+	if is_instance_valid(removed.rig):
+		removed.rig.visible = false
+	slots.remove_at(slot_index)
+	_category_pick.clear()
+	previous = -1
+	switching_to = -1
+	if current == slot_index:
+		current = mini(slot_index, slots.size() - 1)
+		select_now(current)
+	elif current > slot_index:
+		current -= 1
+	_emit_ammo()
+	return removed.source_data
+
+
+## Drops an owned gun matching `g` (source or active WeaponData).
+func drop_gun_by_data(g: WeaponData) -> bool:
+	for i: int in slots.size():
+		if slots[i].source_data == g or slots[i].data == g:
+			return drop_gun(i) != null
+	return false
+
+
+## Total remaining ammo fraction across finite owned slots (1.0 in infinite-ammo Sandbox).
+func total_ammo_fraction() -> float:
+	var have: int = 0
+	var max_total: int = 0
+	for s: Slot in slots:
+		if s.data.infinite_reserve:
+			continue
+		have += s.mechanism.loaded() + s.mechanism.reserve
+		max_total += s.mechanism.capacity() + s.data.reserve_ammo
+	if max_total <= 0:
+		return 1.0
+	return clampf(float(have) / float(max_total), 0.0, 1.0)
+
+
+## Restores `mags` magazines of reserve ammo to the active finite gun (or most-depleted owned gun).
+## Returns the actual number of rounds added.
+func add_ammo_mags(mags: float = 1.5) -> int:
+	if slots.is_empty():
+		return 0
+	var target: Slot = null
+	var cur: Slot = slots[current]
+	if not cur.data.infinite_reserve and cur.mechanism.reserve < cur.data.reserve_ammo:
+		target = cur
+	else:
+		var lowest_frac: float = 2.0
+		for s: Slot in slots:
+			if s.data.infinite_reserve or s.mechanism.reserve >= s.data.reserve_ammo:
+				continue
+			var frac: float = float(s.mechanism.reserve) / float(maxi(s.data.reserve_ammo, 1))
+			if frac < lowest_frac:
+				lowest_frac = frac
+				target = s
+	if target == null:
+		return 0
+	var before: int = target.mechanism.reserve
+	var add: int = maxi(1, roundi(float(target.data.magazine_size) * mags))
+	target.mechanism.reserve = mini(target.data.reserve_ammo, before + add)
+	var gained: int = target.mechanism.reserve - before
+	if gained > 0 and target == active_slot():
+		_emit_ammo()
+	return gained
+
+
+## Refills magazine and reserve of every owned gun (Survival Terminal Full Ammo Resupply).
+func refill_all_ammo() -> void:
+	for s: Slot in slots:
+		s.mechanism.magazine = s.data.magazine_size if s.data.closed_bolt else s.data.magazine_size - 1
+		s.mechanism.chambered = true
+		s.mechanism.reserve = s.data.reserve_ammo
+		if s.data.cylinder_chambers > 0:
+			s.chambers.fill(CHAMBER_LIVE)
+	if not slots.is_empty():
+		_emit_ammo()
 
 
 ## Switches to gun `index` immediately, already drawn (tests, demos, spawn).
