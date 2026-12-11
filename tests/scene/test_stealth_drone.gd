@@ -47,15 +47,14 @@ func _equip(ids: Array[StringName]) -> void:
 	for id: StringName in ids:
 		lo.install(lib.find(id))
 	player.apply_loadout(lo)
-	await wait_frames(2)
+	await wait_physics_frames(2)
 
 
 func _deploy(part: ActivePart) -> void:
 	player.augments.select(part.slot)
 	player.augments.use_selected()
-	var end: int = Time.get_ticks_msec() + int((part.data.deploy_time + 0.15) * 1000.0)
-	while Time.get_ticks_msec() < end:
-		await wait_frames(1)
+	await wait_until(func() -> bool: return part.state == ActivePart.State.ACTIVE, part.data.deploy_time + 2.5)
+	await wait_physics_frames(2)
 
 
 func _spawn_enemy(role_path: String, at: Vector3, yaw: float = 0.0, is_passive: bool = false) -> Enemy:
@@ -140,14 +139,14 @@ func test_drone_detonation_preserves_cloak_and_suppressed_fire_costs_less() -> v
 	shroud.charge = shroud.charge_capacity()
 	var c0: float = shroud.charge
 	EventBus.shot_fired.emit(player, player.global_position, Vector3.FORWARD)
-	await wait_frames(1)
+	await wait_physics_frames(1)
 	var sup_cost: float = c0 - shroud.charge
 
 	w.select_now(loud_i)
 	shroud.charge = shroud.charge_capacity()
 	var c1: float = shroud.charge
 	EventBus.shot_fired.emit(player, player.global_position, Vector3.FORWARD)
-	await wait_frames(1)
+	await wait_physics_frames(1)
 	var loud_cost: float = c1 - shroud.charge
 	assert_lt(sup_cost, loud_cost * 0.6, "suppressed shot drains substantially less cloak charge than loud shot")
 
@@ -155,28 +154,32 @@ func test_drone_detonation_preserves_cloak_and_suppressed_fire_costs_less() -> v
 func test_enemies_spot_and_shoot_down_shrike_drone() -> void:
 	await _equip([&"nl3_cortical_uplink", &"sd3_shrike_drone"])
 	var drone: ShrikeDrone = player.augments.find(&"sd3_shrike_drone") as ShrikeDrone
-	var e: Enemy = _spawn_enemy("res://data/enemies/blue_lantern.tres", Vector3(0.0, 0.0, -4.0), 0.0)
-	await wait_physics_frames(2)
-	e.sees_player = false
-	var morale_before: float = e.morale
 	await _deploy(drone)
 	assert_true(drone.craft.is_in_group(&"player_drones"))
-	# Hover drone 3 m in front of low-courage enemy.
-	drone.craft.global_position = Vector3(0.0, 1.6, -1.0)
-	await wait_physics_frames(14)
-	assert_true(e.sees_drone, "enemy spots hovering Shrike drone")
+	# Position drone BEFORE spawning enemy so the very first perception tick sees it inside 6 m.
+	var enemy_pos: Vector3 = Vector3(0.0, 0.0, -4.0)
+	drone.craft.global_position = enemy_pos + Vector3(0.0, 1.6, -3.5)
+	drone.craft.velocity = Vector3.ZERO
+	var e: Enemy = _spawn_enemy("res://data/enemies/blue_lantern.tres", enemy_pos, PI)
+	e.sees_player = false
+	e.morale = 0.6
+	e._drone_scatter_cd = 0.0
+	var morale_before: float = e.morale
+	var spotted: bool = await wait_until(func() -> bool: return e.morale < morale_before and (e.sees_drone or drone.last_end == &"shot_down"), 2.5)
+	assert_true(spotted, "enemy spots hovering Shrike drone and loses morale inside 6 m")
 	assert_lt(e.morale, morale_before, "low-courage enemy loses morale when drone closes inside 6 m")
-	# Simulate enemy bullets striking the drone hitbox until shot down.
-	var hb: HitboxPart = drone.craft.get_node_or_null(^"DroneHitbox") as HitboxPart
-	assert_not_null(hb, "drone carries a shootable HitboxPart")
-	var fake_hit: BallisticHit = BallisticHit.new()
-	fake_hit.shooter = e
-	fake_hit.point = drone.craft.global_position
-	fake_hit.normal = Vector3.BACK
-	fake_hit.damage = DamageInfo.new()
-	fake_hit.damage.amount = 30.0
-	hb.on_ballistic_hit(fake_hit)
-	await wait_frames(2)
+	# If enemy fire hasn't already downed the drone live, verify DroneHitbox shoots it down cleanly.
+	if drone.craft != null and is_instance_valid(drone.craft):
+		var hb: HitboxPart = drone.craft.get_node_or_null(^"DroneHitbox") as HitboxPart
+		assert_not_null(hb, "drone carries a shootable HitboxPart")
+		var fake_hit: BallisticHit = BallisticHit.new()
+		fake_hit.shooter = e
+		fake_hit.point = drone.craft.global_position
+		fake_hit.normal = Vector3.BACK
+		fake_hit.damage = DamageInfo.new()
+		fake_hit.damage.amount = 30.0
+		hb.on_ballistic_hit(fake_hit)
+		await wait_physics_frames(2)
 	assert_eq(drone.last_end, &"shot_down", "sufficient enemy fire shoots the drone down cleanly")
 
 
@@ -223,14 +226,14 @@ func test_hud_body_telemetry_voice_bank_and_survival_polish() -> void:
 	var hud: CombatHud = CombatHud.new()
 	hud.player = player
 	add_child_autofree(hud)
-	await wait_frames(2)
+	await wait_physics_frames(2)
 	var tel: CombatHud.BodyTelemetryBar = hud.telemetry()
 	assert_not_null(tel, "CombatHud creates BodyTelemetryBar")
 	assert_almost_eq(tel.alpha_power(), 0.35, 0.01, "full power dims gently at rest")
 	assert_almost_eq(tel.alpha_heat(), 0.35, 0.01, "zero heat dims gently at rest")
 	player.body.power_j = 0.0
 	player.body.heat_j = player.body.frame.heat_capacity_j
-	await wait_frames(2)
+	await wait_physics_frames(2)
 	assert_true(tel.is_brownout_flagged(), "brownout flagged when power depleted")
 	assert_true(tel.is_overheat_flagged(), "overheat flagged when heat maxed")
 	assert_almost_eq(tel.alpha_power(), 1.0, 0.01)

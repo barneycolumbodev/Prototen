@@ -922,17 +922,17 @@ Two things from the other formats are worth taking, both later: **a light frame 
 
 ### 8.2 A run
 
-1. **Main menu → Survival.** Pick the starting kit:
-   - **A doctrine: the baseline character.** Each is the graft suit plus two or three passives, and it tilts what the supply drops bring (§8.5). On the bare suit no active comes online (every one needs a stat a passive supplies; checked 2026-11-15), so the baseline body is what decides which actives you can start with.
-   - **One gun** from three: the Five-seveN, the MP5/SD-L or the Saiga-12K (owner's list).
-   - **One active** at **Mk I** (§8.3), from the two or three that doctrine's body can run (owner: "only some of them will be listed as choices"). Ghost: RX-9, TC-4 or SX-8. Reaper: MW-7, KR-5, NT-5 or HV-3 (2026-11-24). Juggernaut: BW-6 or KR-5. Marksman: RX-9 or SX-8. Handler: SD-3 or AD-2. The GX-4 and the LC-6 are never starters: bosses carry them (§8.7).
-2. **The body grows from there.** More passives come from drops. The loadout screen (View) shows the body and what each part does, but can't install, remove or reorder parts (`BodyStatus.locked`); the colours still work. The actives sit on the D-pad in the order they came.
-3. **Waves** on the Chinatown docks (§8.6). A wave ends when nobody is left fighting.
-4. **A supply drop after every wave** (§8.4): either one item picked for you, or a choice between two.
-5. **A boss every fifth wave** (§8.7). Bosses drop the active they carry, or an upgrade for it if you already have it.
-6. **Death ends the run.** A summary screen: waves survived, kills, what you had. Back to the menu.
+1. **Main menu → Survival.** Pick the starting kit (`KitScreen`, showing the active map banner and per-map/per-Track personal bests from `RunProfile`):
+   - **A Requisition Track (`Doctrine`):** the baseline character plus an ordered `core_chain` of build-defining hardware and recommended weapons (§8.5). On the bare suit no active comes online (every one needs a stat a passive supplies; checked 2026-11-15), so the baseline body decides which actives can run at Wave 1.
+   - **One gun** from three: the Five-seveN, the MP5/SD-L or the Saiga-12K (owner's list). In Survival, guns spawn with **finite reserve ammo** (roughly 4–5 mags; Sandbox `.tres` files stay `infinite_reserve = true`).
+   - **One active** at **Mk I** (§8.3), from the actives that Track's body can run: **Phantom** (TC-4, SD-3), **Velocity** (RX-9, MW-7), **Reaper** (MW-7, KR-5, NT-5, HV-3), **Siege** (BW-6, KR-5), **Marksman** (RX-9, SX-8), **Handler** (SD-3, AD-2). The GX-4 and LC-6 are never starters: bosses carry them (§8.7). *(Additional W3 starter actives slot into these Tracks as they are built.)*
+2. **The body grows from there.** More passives, actives, guns, and upgrades come through the between-wave **Field Terminal** (§8.12). During combat, the loadout screen (View) shows the body and what each part does, locked (`BodyStatus.locked`); body management (uninstalls and free D-pad active reordering) happens in the Terminal's Surgical Bay.
+3. **Waves** on any map (Chinatown docks, Golden Dragon Hotel, Red Teak camp; §8.6). A wave ends when nobody is left fighting. Killed enemies drop magnetic **Ammo Pouches** (`35%` base chance, scaling up to `75%` when total ammo drops below `30%`), and Snatched enemy weapons cost zero player reserve ammo.
+4. **The Field Terminal after every wave** (§8.4, §8.12): awards **Salvage (Creds)** from wave clear + combat style bonuses, offers **3 targeted Requisition cards** (1st pick free, 2nd card buyable, reroll/scrap/pin), an **Upgrade Bench** (direct Mark upgrades, Passive Overclock, Frame Capacity Expansion, Track Pivot), a **Surgical Bay**, and **Field Supplies** (Ammo, Med-Patch, Armor Plates).
+5. **A boss every fifth wave** (§8.7). Bosses drop a gold **Boss Hardware Core** banner above the Terminal: either install the boss's active (with a **Built-In Frame Adapter** so it always runs online regardless of build, or `+1` Mark if owned) or **Salvage Core** for `+1` Free Mark Token + `200` Creds.
+6. **Death ends the run.** `RunOverScreen` saves to `RunProfile` (`user://profile.cfg`), highlights `NEW RECORD!` and newly unlocked cosmetic finishes, and offers **Retry Run** (immediate restart with the same map and kit) or **Main Menu**.
 
-Between waves *(proposal, to tune)*: health and active charges refill. A break of a few seconds plus the drop screen. Pressure inside a wave comes from the enemies, not from attrition between them. An ammunition economy can come later if runs feel too safe.
+Between waves (updated 2026-12-11, Plan 2026 W2): active charges refill to `100%`, temporary overshield resets, passive regen pauses while the Terminal is open, and health restores by **`+45%` of `max_health`** (clamped to `max_health`). Real attrition carries forward unless you buy a **Full Med-Patch** (`55c`) or **Emergency Armor Plates** (`75c`) on the Field Supplies tab, lean on sustain hardware (`HV-3`), or play cleaner.
 
 ### 8.3 Active marks (Mk I, Mk II, Mk III)
 
@@ -940,7 +940,7 @@ Every active has three marks. Owner: "it's not going to be like the full version
 
 - **Mk III is the active as built** (everything in §3.4–§3.4d). It's the ceiling.
 - **Mk I and Mk II change the tuning values only.** They don't add or remove behaviour. Each mark is a list of property overrides on the active's resource (`ActivePartData.marks`, in the part's `.tres`), so marks are tuned like everything else, in data.
-- A new active drops at Mk I. A boss drop or a rare supply-drop upgrade raises it one mark.
+- A new active drops at Mk I. Marks can now be purchased directly on the Field Terminal's **Upgrade Bench** (`Mk I → II` for `160c` from Wave 3+; `Mk II → III` for `280c` from Wave 6+ or after executing a Boss; or free with a Boss Salvage token), in addition to boss duplicate upgrades and rare Requisition offers.
 - Sandbox always uses Mk III.
 
 First pass at the marks *(proposal; values in the part files)*:
@@ -960,34 +960,38 @@ First pass at the marks *(proposal; values in the part files)*:
 | LC-6 Lorentz Catcher | holds 15 rounds, 3 s | 26 rounds, 4.5 s | 40 rounds, 6 s |
 | HV-3 Harvester Hive | 22 % heal, 10 m, a slower swarm and strip, 31 s to rebuild | 30 % heal, 13 m, 26 s | 38 % heal, 16 m, 22 s |
 
-### 8.4 Supply drops (the reward table)
+### 8.4 Field Terminal requisitions (the reward table)
 
-After each wave a supply drop comes in *(Claude's framing: the operative's handler sends it; grounded, no loot falling out of bodies)*. Owner: "after every wave, you either get something just automatically selected by the loot table, or you get a choice between 2 things, like for example, a gun or an active augmentation, and you pick it."
+After each wave the handler opens the **Field Terminal** (`TerminalScreen`, replacing the earlier 1-or-2 card `DropScreen`; grounded delivery, no loot bursting out of bodies).
 
-- **What can drop:** a gun you don't have; an active you don't have (at Mk I); a passive part; rarely, a mark for an active you have.
-- **Choice or pick.** Each drop is either a choice of two (A or B on the drop screen) or one item delivered for you. The first drop of a run is always a choice. The odds are in `data/run/survival.tres`.
-- **The two offers differ:** never the same item, and the second is drawn without the doctrine's bias, so there's always a way to pivot.
-- **Passives and the body's limits.** Passives install into their location; if it's full, the card says what comes out. A part never drops if it would push out an active, knock an active offline (ER-2 replacing the SA-2 that RX-9 needs), or go over the capacity budget. Power and heat (§3.6) still apply, so a run that takes everything runs hot and slow, which is the point of the parts system. A part that wouldn't come online on your body yet drops less often and its card says what it needs.
-- **Actives:** three at most, one per D-pad direction; no new ones drop once you have three (marks still do).
-- **Guns:** the wheel holds what you own. *(proposal)* Guns stop dropping once you carry four.
-- **Ammunition:** reserves are unlimited for now (as in Sandbox).
-- Every entry is a `RewardData` resource in `data/run/rewards/` with a weight, the wave it can first appear on, and tags.
+- **What can appear:** a gun you don't have; an active you don't have (at Mk I); a passive part; or a mark upgrade for an active you own.
+- **Always 3 targeted cards** (`RunState.roll_terminal_offers()`):
+  - **Slot 1 (`TRACK` / `PREREQ` / `PIN`):** Strictly feeds your active **Wishlist Pin** (first its unmet prerequisites, then the pinned item itself once online), else the next unowned item in your Track's `core_chain` (or its prerequisite passive if offline), else the highest-weight Track-matching item.
+  - **Slot 2 (`SYNERGY`):** Weighted by Track + owned-item Affinity across passives, actives, and Track-recommended weapons.
+  - **Slot 3 (`WILDCARD`):** Drawn with reduced Track bias (`0.5×`) so off-Track combos and pivots remain discoverable.
+- **Economy hooks on the rack:** Your **first card each wave is FREE**; you may buy a 2nd card from the same rack for `120–180c`, **Reroll (`X`)** for `50c` (`+35c` per reroll in the same wave), **Scrap Free Drop** for `60 + 10 × wave` Creds, or **Pin (`Y`)** any card to guarantee prerequisite chaining next wave.
+- **Passives, prerequisites & capacity:** `RunState.prerequisites_for(part)` inspects unmet `StatRequirement`s and finds non-colliding passives that satisfy them (e.g., never suggesting `HS-5` in `SKIN` for `TC-4` which also occupies `SKIN`). Items that exceed remaining capacity are **no longer silently hidden** — they appear with an amber `NEEDS +N CAP — EXPAND FRAME OR SWAP PART` badge so you can buy `+2 Capacity` on the Upgrade Bench or uninstall a part in the Surgical Bay right there. Every card previews live stat deltas (e.g., `COOLING 380 → 560 W`). Power and heat (§3.6) still apply.
+- **Actives:** three at most, one per D-pad direction (`LEFT`, `DOWN`, `RIGHT`); no new ones roll once you hold three (marks still do).
+- **Guns:** up to `max_guns = 4` on the wheel; unwanted guns can be dropped on Tab 4 (Field Supplies) for `+40c` (down to a minimum of 1 gun).
+- **Ammunition:** Survival runs finite reserves (`PlayerWeapon.survival_reserve_for()`); Sandbox keeps `infinite_reserve = true`.
+- Every entry is a `RunItem` in `data/run/survival.tres` (generated exclusively by `tools/run/gen_pool.py`).
 
-### 8.5 Steering a build: doctrine and affinity
+### 8.5 Steering a build: Requisition Tracks, Affinity & Pinning
 
 Owner: "There also needs to be a way for you to influence the general likelihood of you getting things... on this playthrough, you're gonna get more stuff that's kitted towards high mobility and stealth... or this is like a juggernaut playthrough."
 
-Every reward has **tags**: `mobility`, `stealth`, `heavy`, `precision`, `close`, `tech`. Three layers bend the odds *(proposal)*:
+Every reward has **tags**: `mobility`, `stealth`, `heavy`, `precision`, `close`, `tech`. Four layers steer a run (upgraded 2026-12-11, Plan 2026 W2):
 
-1. **Doctrine**, picked at the start of a run (it is also the baseline body, §8.2). It multiplies the weight of matching tags (×3 for its main tag, ×2 for its second):
-   - **Ghost** (stealth, mobility): SA-2 synaptic accelerator, CM-1 chromatophore mesh, OC-2 respirocytes.
-   - **Reaper** (close, mobility): TL-3 titanium skeleton, EM-2 myofibrils, SA-2.
-   - **Juggernaut** (heavy, close): CB-1 carbon sheathing, CT-7 trauma plating, LF-8 leg frame.
-   - **Marksman** (precision, tech): SA-2, OB-5 ocular ballistics, TG-6 threat graph.
-   - **Handler** (tech, precision): NL-3 cortical uplink, PC-3 power cell, MR-1 mesh relay.
-   Names reuse the loadout presets. Of the first drops at wave 8, Ghost is offered a stealth item about 4.7 times as often as Juggernaut (`test_doctrine_bends_the_odds`).
-2. **Affinity.** Every item you own adds to the weight of its tags (+35 % per item, capped at ×3), so a build that starts pulling one way keeps going that way, as in Hades or Slay the Spire.
-3. **Later:** drops that change the doctrine mid-run (a "requisition priority" order from the handler), and boss drops that bias the next few drops.
+1. **Requisition Tracks (`Doctrine`)**, picked at the start of a run (each supplies the baseline body, `primary_tag` ×3 / `secondary_tag` ×2 weighting, an ordered `core_chain`, `recommended_weapons`, and a `badge_color`):
+   - **Phantom** (`stealth`, `tech`; replaces Ghost): `NL-3` cortical uplink, `OC-2` respirocyte blood, `KD-2` kinetic dampers. Starters: TC-4, SD-3.
+   - **Velocity** (`mobility`, `close`; new): `SA-2` synaptic accelerator, `EM-2` myofibrils, `VS-1` vestibular stabilizer. Starters: RX-9, MW-7.
+   - **Reaper** (`close`, `mobility`): `TL-3` titanium skeleton, `EM-2` myofibrils, `SA-2` synaptic accelerator. Starters: MW-7, KR-5, NT-5, HV-3.
+   - **Siege** (`heavy`, `close`; evolves Juggernaut): `CB-1` carbon sheathing, `CT-7` trauma plating, `HS-5` heat sinks, `LF-8` leg frame. Starters: BW-6, KR-5.
+   - **Marksman** (`precision`, `tech`): `SA-2` synaptic accelerator, `OB-5` ocular ballistics, `TG-6` threat graph. Starters: RX-9, SX-8.
+   - **Handler** (`tech`, `precision`): `NL-3` cortical uplink, `PC-3` power cell, `MR-1` mesh relay. Starters: SD-3, AD-2.
+2. **Prerequisite Chaining & Wishlist Pin (`RunState.pinned_id`):** Pinning an item forces Slot 1 to chain its missing prerequisites and then deliver the pinned item itself once online.
+3. **Affinity:** Every item you own adds `+35%` to the weight of its tags (capped at `×3.0`).
+4. **Mid-run Track Pivot:** From Wave 4 onward, the Upgrade Bench lets you spend `100` Creds to pivot your active Requisition Track to any of the six Tracks.
 
 ### 8.6 Waves and the difficulty curve
 
@@ -1176,10 +1180,40 @@ A man shot dead before his step is done stands up again. Stuck for 16 s on a ste
 
 **Evidence:** `tests/scene/test_boot_camp.gd` (steps follow the player: the ring, the sprint, real rounds on the plates, R3 on the man; the active checklist only ticks in order; the live wave, the end card, stay), `tests/unit/test_first_time_tips.gd`, `tests/scene/test_survival.gd` (the first tip in a run), `tests/scene/test_main_menu.gd` (boot camp first until done). Captures: `-- --boot-camp --boot-camp-step=<0..9>` on the test range; `-- --survival --capture-tips` on Chinatown (`docs/previews/boot_camp_*.png`, `survival_first_tip.png`).
 
+### 8.12 Survival 2.0 & Core Stealth/HUD Fixes (Plan 2026 W1–W2, built 2026-12-11)
+
+Implements **Workstreams W1 and W2** of `Plan 2026.md`, unblocking stealth/drone playstyles, exposing physical body resources on the combat HUD, and turning Survival into a build-committed roguelite loop while leaving Sandbox completely unchanged.
+
+**Workstream W1 — Stealth, Drone, HUD Telemetry & Voice Buses:**
+- **Stealth vs. wave hunting (`src/ai/squad.gd`, `src/ai/dog/attack_dog.gd`):** `Squad._lookout_tip()` pauses live updates while `body.cloak > 0.6` (unless making loud noise or firing unsuppressed), widens uncloaked scatter inversely with `body.signature_now()`, and exposes a `decoy_pos` / `decoy_until` override hook for W3 acoustic lures. `AttackDog` drops visual lock when cloaked beyond close scent range (`max(cloak_reveal_m × 1.8, 5.5 m)`), trailing `_last_known` with scent drift at a search trot until close enough to catch scent (and investigates active decoys first).
+- **Remote blasts vs. cloak & suppressed fire (`src/core/event_bus.gd`, `src/weapons/explosion.gd`, `src/augments/active/cloak/thermoptic_shroud.gd`, `src/ai/enemy.gd`, `src/augments/active/drone/shrike_drone.gd`):** Added `EventBus.blast_heard`. `ThermopticShroud._on_shot()` ignores events > `2.5 m` from the player so remote Shrike Drone detonations, grenades, and Flamer can ruptures never break cloak; suppressed firearms (`flash_scale < 0.5`) dampen reveal time (`×0.35 × cloak_shot_damp`) and charge cost (`×0.40 × cloak_shot_damp`). Enemies hear remote blasts at full range at the blast origin (not the hidden player). Cloaked `ShrikeDrone` pilots mirror translucent stealth visuals onto `_stand_in` and halve active cloak heat while standing motionless.
+- **Enemy Shrike Drone awareness (`src/augments/active/drone/shrike_drone.gd`, `src/ai/enemy.gd`):** Flying drone craft join group `&"player_drones"` with a 25 HP `HitboxPart` (`_lose(&"shot_down")` on destruction). Enemies spot the drone within `16 m` heard / `26 m` FOV+LOS, fire inaccurate lead bursts when they lack player LOS, and scatter/lose morale (`-0.15`) inside `6 m`.
+- **Stealth Ambush payoffs (`src/ai/enemy.gd`, `src/player/player_melee.gd`, `src/body/stats.gd`, `src/core/damage_info.gd`):** `Enemy.is_unaware()` gates a `1.35× × stealth_damage` ambush shot multiplier (also triggered flanking > 110° while unseen/cloaked) with witness morale loss (`-0.12`), a `2.5×` silent R3 back-takedown (4 m hearing radius), and `0.0` Brace on unaware targets so RB Clinch cleanly grabs even Enforcers/Bruisers from stealth.
+- **Combat HUD body telemetry (`src/ui/combat_hud.gd`, `src/ui/augment_hud.gd`):** Added two `4 px` redraw-on-dirty micro-bars directly beneath `HealthBar` — **Power Reserve** (cyan, flashes red `BROWNOUT` under 15% or brownout) and **Stored Heat** (cool grey → amber → crimson, flashes `OVERHEAT — NO REGEN` above 85% or overheated), dimmed to `0.35` alpha at rest — plus a gold **Overshield** overlay bar on `HealthBar`.
+- **Voice & Radio buses + preloading (`src/audio/sfx.gd`, `src/audio/voice_bank.gd`, `src/core/settings.gd`, `src/ui/pause_menu.gd`):** Added dedicated `&"Voice"` and `&"Radio"` buses with independent Pause menu volume controls (`Settings.voice_level`, `radio_level`). `Enemy.mouth` routes to `&"Voice"`, and `VoiceBank.preload_all()` preloads callout clips on map/wave load so `Enemy.speak()` never triggers synchronous `load()` hitches in combat.
+- **Survival UX polish (`src/ui/survival/kit_screen.gd`, `src/ui/survival/run_over_screen.gd`):** `KitScreen` displays the active map name dynamically; `RunOverScreen` offers **RETRY RUN** (immediate restart with same map/kit) alongside **MAIN MENU**.
+
+**Workstream W2 — Survival 2.0 (Tracks, Economy, Field Terminal & Profile):**
+- **6 Requisition Tracks (`src/run/doctrine.gd`, `tools/run/gen_pool.py` → `data/run/survival.tres`):** `Phantom`, `Velocity`, `Reaper`, `Siege`, `Marksman`, `Handler`, each with `core_chain`, `recommended_weapons`, and `badge_color` (§8.5).
+- **Prerequisite chaining, Wishlist Pin & 3-slot roll (`src/run/run_state.gd`):** `prerequisites_for()` resolves unmet `StatRequirement`s with non-colliding passives; `pinned_id` forces Slot 1 to chain missing prerequisites and then deliver the pinned item; `roll_terminal_offers()` always generates 3 distinct targeted cards (`TRACK`/`PREREQ`/`PIN`, `SYNERGY`, `WILDCARD`) with live stat deltas and amber `NEEDS +N CAP` badges instead of silently dropping over-capacity items.
+- **Salvage (`Creds`) economy & attrition (`src/run/survival_economy.gd`, `src/run/ammo_pouch.gd`, `src/weapons/player_weapon.gd`, `src/player/player.gd`):**
+  - Wave clear pays `80 + 25 × wave` Creds, Boss clear pays `+180 + 30 × wave`, plus itemized combat style bonuses: Headshot `+5c`, Clinch/Snatch `+12c`, Stealth/Ambush `+15c`, Tactical/Weak-point `+20c`, Clean Wave (< 25% max HP damage) `+40c`, Speed Clear (under par) `+30c`.
+  - Survival equips finite-reserve weapon copies (`PlayerWeapon.set_guns(guns, true)`, leaving Sandbox `.tres` files untouched at `infinite_reserve = true`). Killed enemies drop magnetic 3D `AmmoPouch` pickups (`35%` base, `75%` when total ammo < 30%, restoring `1.5` mags); Snatched enemy weapons cost zero player reserve ammo.
+  - Between waves, actives refill `100%`, overshield resets, passive regen pauses (`Player.regen_paused`), and HP restores by `+45%` of `max_health`.
+- **4-tab Between-Wave Field Terminal (`src/ui/survival/terminal_screen.gd`, `src/run/survival_run.gd`):** Replaces `DropScreen` on layer `106` with controller (`LB/RB`, D-pad, `A`/`X`/`Y`/`Start`) and mouse support:
+  1. **Requisition:** 3 targeted cards (1st pick FREE, 2nd card `120–180c`), Reroll (`50c`, `+35c`/reroll), Scrap Free Drop (`60 + 10 × wave`), Wishlist Pin (`Y`).
+  2. **Upgrade Bench:** Direct Active Mark Upgrades (`Mk I → II` `160c` W3+, `Mk II → III` `280c` W6+/Boss, or free Boss Salvage token), Passive Overclock (`140c`, `+20%` positive modifiers & `-25%` mass/heat), Permanent Frame Capacity Expansion (`+2` cap up to 4×: `110 / 170 / 240 / 320c`, max `24` cap), and Requisition Track Pivot (`100c`, W4+).
+  3. **Surgical Bay:** Live body telemetry (mass, power, cooling, capacity), active D-pad slot cycling (free), installed hardware uninstalls (`+45c` starters / `40%` value refund) with amber dependency warnings and two-step confirmation when removing a part would knock an active offline.
+  4. **Field Supplies:** Full Ammo Resupply (`45c`), Full Med-Patch (`55c`), Emergency Armor Plates (`+50` temporary overshield for next wave, `75c`), and Carried Weapon drop (`+40c`, down to 1 gun).
+- **Boss Hardware Core (`src/run/run_state.gd`, `src/ui/survival/terminal_screen.gd`):** Defeating a Boss opens a gold Boss Core banner above Tab 1: **Install Boss Active** with a **Built-In Frame Adapter** (`PartData.adapter_bypass`, runs online even if the build lacks its stat requirement; or `+1` Mark if already owned), OR **Salvage Core** for `+1` Free Mark Token + `200` Creds.
+- **RunProfile & horizontal cosmetics (`src/run/run_profile.gd`):** Persists per-map (`chinatown`, `hotel`, `jungle`) and per-Track best wave/kills/fastest Wave 20 to `user://profile.cfg`, shown on `KitScreen` and flagged with `NEW RECORD!` on `RunOverScreen`, with 4 milestone cosmetic Suit Paint Finishes (`Brushed Titanium`, `Blood-Stained Matte`, `Carbon Weave Gold`, `Red Teak Camo`) — zero raw stat power creep.
+- **Previews:** `docs/previews/survival_terminal_boss_core.png`, `survival_terminal_bench.png`, `survival_terminal_surgical.png`, `survival_terminal_supplies.png`, `survival_hud_finite_ammo.png`.
+- **Evidence:** `tests/unit/test_survival_tracks.gd`, `tests/unit/test_run_state.gd`, `tests/scene/test_stealth_drone.gd`, `tests/scene/test_terminal_flow.gd`, `tests/scene/test_survival.gd`, `tests/scene/test_survival_menu.gd`.
+
 ### 8.10 Open questions
 
-- **Meta-progression.** Does anything carry over between runs (unlocking guns and actives for the pool, starting doctrines, cosmetics)? Most roguelites need some. Claude's suggestion: unlocks that widen the pool, never raw power.
+- **Meta-progression.** `RunProfile` (`user://profile.cfg`) now tracks personal bests and 4 horizontal cosmetic Suit Paint Finishes (no raw stat power creep). Broader unlockable pools or alternate starter kits remain open.
 - **More maps.** One map per enemy theme? What comes after the triad?
-- **Health and ammo between waves.** Full refill (now) or partial?
-- **Run length.** Endless, or a final boss at wave 25 or 30 with an endless mode after?
-- **Passives you didn't choose.** Should auto-picks ever be passives that need a part you don't have yet?
+- **Health and ammo between waves.** Decided in Survival 2.0 (2026-12-11): `+45%` partial HP heal between waves, finite reserve ammo with adaptive magnetic `AmmoPouch` drops + Snatch synergy, and Cred-purchased Field Supplies (Ammo / Med-Patch / Armor Plates).
+- **Run length.** Endless, or a final boss / extract choice at wave 20 with an endless mode after? *(Planned for W5.)*
+- **Passives you didn't choose.** Decided in Survival 2.0 (2026-12-11): auto-picks are retired in favour of the 3-card targeted Field Terminal with prerequisite chaining and Wishlist Pinning.

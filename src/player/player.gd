@@ -60,6 +60,8 @@ signal respawned
 var health: float = 200.0
 ## Temporary wave overshield (Survival Emergency Armor Plates, Plan 2026 W2.4).
 var overshield: float = 0.0
+## Set true during Survival between-wave intermission so partial heal & Med-Patch persist.
+var regen_paused: bool = false
 ## The bare suit's damage per kJ (PlayerBodyConfig): melee damage is given for it.
 const BASE_DAMAGE_PER_KJ: float = 7.0
 var dead: bool = false
@@ -588,6 +590,7 @@ func respawn() -> void:
 	_dk_used = false
 	health = max_health()
 	overshield = 0.0
+	regen_paused = false
 	input_enabled = true
 	suppression = 0.0
 	global_position = spawn_point
@@ -730,7 +733,7 @@ func _physics_body(delta: float) -> void:
 			take_damage(_burn_dps * step_t, _burn_from)
 			if dead:
 				return
-	var can_regen: bool = not (body.frame.overheat_stops_regen and body.overheated()) and _burn_left <= 0.0
+	var can_regen: bool = not regen_paused and not (body.frame.overheat_stops_regen and body.overheated()) and _burn_left <= 0.0
 	if can_regen and _since_hit > body.stat(&"regen_delay") and health < max_health():
 		health = minf(health + body.stat(&"regen_rate") * delta, max_health())
 	var cfg: MovementConfig = movement

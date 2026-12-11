@@ -107,10 +107,21 @@ func save_profile() -> Error:
 	return cfg.save(path)
 
 
+static func normalize_map_id(raw: String) -> String:
+	var s: String = raw.strip_edges().to_lower()
+	if s.is_empty() or s.contains("chinatown"):
+		return "chinatown"
+	if s.contains("hotel") or s.contains("golden dragon"):
+		return "hotel"
+	if s.contains("jungle") or s.contains("red teak"):
+		return "jungle"
+	return s
+
+
 ## Records a finished Survival run, updates personal bests & unlocks, and saves.
 func record_run(map_id: String, track_name: String, wave: int, kills: int,
 		bosses: int = 0, clinch_snatch: int = 0, wave20_sec: float = -1.0) -> RecordOutcome:
-	var mid: String = map_id.strip_edges().to_lower() if not map_id.strip_edges().is_empty() else "chinatown"
+	var mid: String = normalize_map_id(map_id)
 	var tid: String = track_name.strip_edges() if not track_name.strip_edges().is_empty() else "Phantom"
 	total_runs += 1
 	total_kills += maxi(kills, 0)
@@ -159,12 +170,12 @@ func _unlock(id: String, out: Array[String]) -> void:
 
 
 func map_best_wave(map_id: String) -> int:
-	var mr: MapRecord = map_records.get(map_id.strip_edges().to_lower())
+	var mr: MapRecord = map_records.get(normalize_map_id(map_id))
 	return mr.best_wave if mr else 0
 
 
 func map_best_kills(map_id: String) -> int:
-	var mr: MapRecord = map_records.get(map_id.strip_edges().to_lower())
+	var mr: MapRecord = map_records.get(normalize_map_id(map_id))
 	return mr.best_kills if mr else 0
 
 

@@ -1,19 +1,24 @@
 extends GutTest
-## Survival on the Chinatown docks (docs/design.md §8), played through: the
-## kit goes on the player, wave 1 comes in out of sight, clearing it brings
-## a supply drop with a choice of two, taking one changes the run, wave 2
-## follows, and death ends the run.
+## Survival 2.0 on the Chinatown docks (docs/design.md §8; Plan 2026 W2), played
+## through: the Track kit & finite reserve ammo go on the player, wave 1 comes
+## in out of sight, clearing it opens the 3-offer Field Terminal, claiming an
+## offer changes the run, deploying starts wave 2, wave 5 brings the Incense
+## Master and his Boss Core (with Frame Adapter), and death ends the run.
+
+const TEST_PROFILE: String = "user://test_survival_scene_profile.cfg"
 
 var map: ChinatownMap
 var cfg: SurvivalConfig = preload("res://data/run/survival.tres")
 
 
 func before_all() -> void:
-	# The drop screen pauses the tree: GUT's waits must keep running, the map must not.
+	# The Field Terminal pauses the tree: GUT's waits must keep running, the map must not.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
 func before_each() -> void:
+	if FileAccess.file_exists(TEST_PROFILE):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_PROFILE))
 	map = (load("res://src/levels/chinatown/chinatown.tscn") as PackedScene).instantiate() as ChinatownMap
 	map.autostart_spawns = false
 	map.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -23,13 +28,16 @@ func before_each() -> void:
 
 func after_each() -> void:
 	get_tree().paused = false
+	if FileAccess.file_exists(TEST_PROFILE):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(TEST_PROFILE))
 
 
 func _start() -> SurvivalRun:
-	var ghost: Doctrine = cfg.doctrine_named("Ghost")
+	var phantom: Doctrine = cfg.doctrine_named("Phantom")
 	var mp5: WeaponData = cfg.starter_weapons[1]
-	await map.start_survival(ghost, mp5, ghost.starter_actives[0], 42)
+	await map.start_survival(phantom, mp5, phantom.starter_actives[0], 42)
 	await wait_physics_frames(2)
+	map.survival.profile_path = TEST_PROFILE
 	return map.survival
 
 
@@ -46,10 +54,12 @@ func test_kit_goes_on_the_player() -> void:
 	var w: PlayerWeapon = map.player.weapon()
 	assert_eq(w.slots.size(), 1, "one gun")
 	assert_eq(w.data.display_name, cfg.starter_weapons[1].display_name)
+	assert_false(w.data.infinite_reserve, "Survival uses finite reserve ammo")
+	assert_true(cfg.starter_weapons[1].infinite_reserve, "original .tres stays infinite for Sandbox")
 	var acts: Array[ActivePartData] = map.player.loadout.actives()
 	assert_eq(acts.size(), 1)
-	assert_eq(acts[0].charge_max, 4.0, "RX-9 Mk I: 4 s")
-	assert_true(map.player.body.is_online(&"rx9_reflex_overclock"), "the Ghost body runs it")
+	assert_eq(acts[0].charge_max, 4.0, "TC-4 Mk I: 4 s")
+	assert_true(map.player.body.is_online(&"tc4_thermoptic_shroud"), "Phantom body runs TC-4")
 	assert_true(map.player.augments.status.locked, "the loadout screen can't change the body")
 
 
@@ -66,20 +76,21 @@ func test_a_wave_clears_into_a_drop_then_the_next_wave() -> void:
 		assert_gte(e.global_position.distance_to(map.player.global_position), run.spawn_config.min_distance - 1.0)
 	gut.p("wave 1: %d men, camera at %s" % [expected, cam])
 	_kill_all(run)
-	await wait_until(func() -> bool: return run.drop_screen.visible, 6.0)
-	assert_true(run.drop_screen.visible, "the supply drop")
-	assert_eq(run.drop_screen.offers.size(), 2, "the first drop is a choice")
+	await wait_until(func() -> bool: return run.terminal_screen.visible, 6.0)
+	assert_true(run.terminal_screen.visible, "the Field Terminal opens")
+	assert_eq(run.terminal_screen.offers.size(), 3, "always 3 targeted offers")
 	assert_true(get_tree().paused)
-	var o: RunState.Offer = run.drop_screen.offers[0]
-	gut.p("offered: %s | %s" % [o.title(), run.drop_screen.offers[1].title()])
-	run.drop_screen.take()
-	assert_false(get_tree().paused)
+	var o: RunState.Offer = run.terminal_screen.offers[0]
+	gut.p("offered: %s | %s | %s" % [o.title(), run.terminal_screen.offers[1].title(), run.terminal_screen.offers[2].title()])
+	assert_true(run.terminal_screen.pick_offer(0))
 	assert_eq(run.state.drops, 1)
 	assert_true(run.state.owns(o.item), "the run has it")
 	if o.item.kind() == RunItem.Kind.WEAPON:
 		assert_eq(map.player.weapon().slots.size(), 2, "the gun is on the wheel")
 	else:
 		assert_true(map.player.loadout.has_part(o.item.id()), "the part is in the body")
+	run.terminal_screen.deploy_next_wave()
+	assert_false(get_tree().paused)
 	await wait_until(func() -> bool: return run.director.in_wave, 6.0)
 	assert_eq(run.state.wave, 2)
 
@@ -102,7 +113,7 @@ func test_wave_5_brings_the_incense_master_and_his_drop() -> void:
 	run.director.queue.clear()
 	_kill_all(run)
 	run._wait = -1.0
-	run.drop_screen.visible = false
+	run.terminal_screen.visible = false
 	get_tree().paused = false
 	run.state.wave = 4
 	run._next_wave()
@@ -125,14 +136,17 @@ func test_wave_5_brings_the_incense_master_and_his_drop() -> void:
 	await wait_until(func() -> bool: return boss.boss.execution.done, 9.0)
 	assert_false(boss.alive)
 	_kill_all(run)
-	await wait_until(func() -> bool: return run.drop_screen.visible, 8.0)
-	assert_true(run.drop_screen.visible, "the boss drop")
-	var o: RunState.Offer = run.drop_screen.offers[0]
+	await wait_until(func() -> bool: return run.terminal_screen.visible, 8.0)
+	assert_true(run.terminal_screen.visible, "Terminal opens with Boss Core choice")
+	assert_false(run.terminal_screen.boss_resolved)
+	var o: RunState.Offer = run.terminal_screen.boss_offer
+	assert_not_null(o)
 	assert_eq(o.item.id(), &"gx4_gauss_arm", "his Gauss arm")
 	assert_eq(o.mark, 1)
-	gut.p("boss drop: %s (%d offers)" % [o.title(), run.drop_screen.offers.size()])
-	run.drop_screen.take()
+	assert_true(o.adapter_bypass, "Phantom receives Built-In Frame Adapter so GX-4 works online")
+	assert_true(run.terminal_screen.take_boss_core())
 	assert_true(map.player.loadout.has_part(&"gx4_gauss_arm"), "on the body")
+	assert_true(map.player.body.is_online(&"gx4_gauss_arm"), "online via Built-In Frame Adapter")
 
 
 func test_first_run_shows_its_first_tip() -> void:

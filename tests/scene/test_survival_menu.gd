@@ -26,8 +26,8 @@ func test_survival_is_first_and_starts_a_run() -> void:
 	assert_eq(m.kit.active(), cfg.doctrines[0].starter_actives[1])
 	m.kit.move(-2)
 	m.kit.cycle(1)
-	assert_eq(m.kit.doctrine().display_name, "Reaper")
-	assert_eq(m.kit.active(), m.kit.doctrine().starter_actives[0], "a new doctrine starts on its first active")
+	assert_eq(m.kit.doctrine().display_name, "Velocity")
+	assert_eq(m.kit.active(), m.kit.doctrine().starter_actives[0], "a new track starts on its first active")
 	m.kit.confirm()
 	await wait_until(func() -> bool: return map.survival != null and map.survival.state != null, 4.0)
 	assert_not_null(map.survival, "Survival starts on this map")
@@ -35,7 +35,7 @@ func test_survival_is_first_and_starts_a_run() -> void:
 	for e: GutTrackedError in get_errors():
 		if str(e.code).contains("cell_height") or str(e.rationale).contains("cell_height"):
 			e.handled = true
-	assert_eq(map.survival.state.doctrine.display_name, "Reaper")
+	assert_eq(map.survival.state.doctrine.display_name, "Velocity")
 	assert_null(map.menu, "the menu is gone")
 
 

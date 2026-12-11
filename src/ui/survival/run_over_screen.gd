@@ -14,7 +14,7 @@ var _buttons: Array[Button] = []
 
 
 func _init() -> void:
-	layer = 46
+	layer = 107
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 
@@ -24,7 +24,7 @@ func _ready() -> void:
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(root)
-	root.add_child(RunUi.wash(0.8))
+	root.add_child(RunUi.wash(0.90))
 	_box = VBoxContainer.new()
 	_box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_box.alignment = BoxContainer.ALIGNMENT_CENTER
