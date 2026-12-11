@@ -43,6 +43,9 @@ var _pending: Array[PendingDrop] = []
 var over: bool = false
 ## First-time prompts (docs/design.md §8.11); null in cloud captures unless --capture-tips.
 var tips: FirstTimeTips
+var _start_doctrine: Doctrine
+var _start_gun: WeaponData
+var _start_active: ActivePartData
 
 
 func _ready() -> void:
@@ -50,11 +53,15 @@ func _ready() -> void:
 	drop_screen.taken.connect(_on_taken)
 	add_child(drop_screen)
 	over_screen = RunOverScreen.new()
+	over_screen.retry.connect(_retry_run)
 	over_screen.done.connect(_to_menu)
 	add_child(over_screen)
 
 
 func begin(doctrine: Doctrine, gun: WeaponData, active: ActivePartData, seed_value: int = 0) -> void:
+	_start_doctrine = doctrine
+	_start_gun = gun
+	_start_active = active
 	state = RunState.new(config, seed_value)
 	state.start(doctrine, gun, active)
 	_dress_player()
@@ -223,6 +230,13 @@ func _on_died() -> void:
 	_wait = -1.0
 	run_over.emit(state)
 	get_tree().create_timer(2.0).timeout.connect(func() -> void: over_screen.show_run(state))
+
+
+func _retry_run() -> void:
+	var target: String = level.scene_file_path if (level and not level.scene_file_path.is_empty()) else "res://src/levels/chinatown/chinatown.tscn"
+	ChinatownMap.pending_survival = [_start_doctrine, _start_gun, _start_active]
+	ChinatownMap.menu_on_load = false
+	get_tree().change_scene_to_file.call_deferred(target)
 
 
 func _to_menu() -> void:

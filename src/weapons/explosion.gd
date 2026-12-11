@@ -96,6 +96,7 @@ static func detonate(world: Node3D, at: Vector3, radius: float, damage: float, s
 			p.take_damage(damage * self_scale * (1.0 - pd / radius), (at - eye).normalized())
 	if with_effects:
 		effects(world, at, radius)
+	EventBus.blast_heard.emit(shooter, at, radius * 8.0)
 	EventBus.shot_fired.emit(shooter, at, Vector3.UP)
 	return kills
 

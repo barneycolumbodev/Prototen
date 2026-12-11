@@ -75,6 +75,8 @@ static var DEFS: Dictionary[StringName, StatDef] = {
 	&"profile": StatDef.make(Group.SIGNATURE, "Silhouette", MULT, -1, 0.4, 3.0, 1.0, "Your size as a target: enemies hit a bigger body more often and spot it sooner"),
 	&"signature": StatDef.make(Group.SIGNATURE, "Signature", MULT, -1, 0.1, 4.0, 1.0, "Thermal and visual signature: how fast enemies spot you (heat raises it)"),
 	&"noise": StatDef.make(Group.SIGNATURE, "Noise", MULT, -1, 0.0, 4.0, 1.0, "How far enemies hear you move"),
+	&"stealth_damage": StatDef.make(Group.SIGNATURE, "Ambush damage", MULT, 1, 0.5, 3.0, 1.0, "Damage multiplier on unaware or flanked targets"),
+	&"cloak_shot_damp": StatDef.make(Group.SIGNATURE, "Cloak shot damp", MULT, -1, 0.0, 2.0, 1.0, "Suppressed fire cloak reveal and drain scale"),
 	&"processing": StatDef.make(Group.NEURAL, "Processing", MULT, 1, 0.3, 3.0, 1.0, "Neural processing: RX-9 speed and duration, required by reflex hardware"),
 	&"connectivity": StatDef.make(Group.NEURAL, "Connectivity", POINTS, 1, 0.0, 20.0, 0.0, "Neural link bandwidth: gates remote-controlled hardware (drones), sets link range, links smart weapons"),
 	&"perception": StatDef.make(Group.NEURAL, "Perception", MULT, 1, 0.3, 3.0, 1.0, "Target tracking: aim-assist strength"),
@@ -82,6 +84,7 @@ static var DEFS: Dictionary[StringName, StatDef] = {
 	&"power_capacity_j": StatDef.make(Group.SYSTEMS, "Power reserve", JOULES, 1, 1000.0, 1000000.0, 60000.0, "Stored energy for actives and brown-outs"),
 	&"heat_dissipation_w": StatDef.make(Group.SYSTEMS, "Cooling", WATTS, 1, 0.0, 5000.0, 380.0, "Heat the body sheds; more heat in than this builds up"),
 	&"capacity": StatDef.make(Group.SYSTEMS, "Capacity", POINTS, 1, 0.0, 60.0, 16.0, "Loadout budget: parts cost 0-4 each"),
+	&"salvage_yield": StatDef.make(Group.SYSTEMS, "Salvage yield", MULT, 1, 0.5, 3.0, 1.0, "Survival Creds and ammo drop multiplier"),
 }
 
 static func has(stat: StringName) -> bool:

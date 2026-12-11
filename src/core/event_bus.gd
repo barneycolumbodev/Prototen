@@ -6,6 +6,10 @@ extends Node
 signal damage_applied(info: DamageInfo, victim: Node)
 @warning_ignore("unused_signal")
 signal shot_fired(shooter: Node, origin: Vector3, direction: Vector3)
+## A loud explosion or blast (drone warhead, grenade, flamer can rupture): alerts
+## enemies to the blast origin without breaking a remote player's personal cloak.
+@warning_ignore("unused_signal")
+signal blast_heard(source: Node, at: Vector3, loudness: float)
 @warning_ignore("unused_signal")
 signal killed(victim: Node, info: DamageInfo)
 @warning_ignore("unused_signal")

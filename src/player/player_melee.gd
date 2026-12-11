@@ -142,16 +142,30 @@ func _land() -> void:
 		return
 	var dmg: float = damage()
 	var push: float = push_speed()
+	var stealth_takedown: bool = e.is_unaware() or e.is_flanked_by(player.global_position)
+	if stealth_takedown:
+		var stealth_mult: float = player.body.stat(&"stealth_damage") if player.body else 1.0
+		dmg *= 2.5 * stealth_mult
 	var dir: Vector3 = (e.global_position - player.global_position)
 	dir.y = 0.0
 	dir = dir.normalized() if dir.length() > 0.05 else -cam.global_basis.z
 	var lethal: bool = push >= cfg.lethal_push or dmg >= e.health
 	var hit_at: Vector3 = e.global_position + Vector3.UP * 1.3
-	e.knock_back(dir * push + Vector3.UP * push * 0.3, player, 9999.0 if lethal else dmg, cfg.morale_loss)
+	e.knock_back(dir * push + Vector3.UP * push * 0.3, player, 9999.0 if lethal else dmg, cfg.morale_loss, stealth_takedown)
+	if stealth_takedown:
+		# Quiet close-range alert only (4 m): never broadcasts a loud gunfire radius.
+		if e.squad:
+			for other: Enemy in e.squad.members:
+				if is_instance_valid(other) and other.alive and other != e and other.global_position.distance_to(e.global_position) <= 4.0:
+					other.last_known = e.global_position
+					other.awareness = maxf(other.awareness, 0.8)
+					if other.state == Enemy.State.IDLE and not other.passive:
+						other._enter(Enemy.State.ALERT)
+		Sfx.play_ui(&"headshot", -6.0, 0.04)
 	if e.alive and player.snatch_config:
 		e.try_pop_weapon(player, player.snatch_config.melee_strike_pop_chance)
-	Sfx.play_at(&"impact_flesh", hit_at, 2.0, 0.08)
-	Sfx.play_at(&"mw7_cut", hit_at, 0.0, 0.1)
+	Sfx.play_at(&"impact_flesh", hit_at, -3.0 if stealth_takedown else 2.0, 0.08)
+	Sfx.play_at(&"mw7_cut", hit_at, -4.0 if stealth_takedown else 0.0, 0.1)
 	if knife:
 		knife.cut(lethal)
 	# The blood leaves along the slash: right to left across the view, a little down.

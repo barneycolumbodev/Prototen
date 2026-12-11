@@ -58,7 +58,13 @@ var morale: float = 0.7
 var suppression: float = 0.0
 var awareness: float = 0.0
 var sees_player: bool = false
+var sees_drone: bool = false
 var last_known: Vector3 = Vector3.INF
+var last_ambush_hit: bool = false
+var _drone_target: Node3D = null
+var _drone_shouted: bool = false
+var _drone_scatter_cd: float = 0.0
+var _ambush_volley: int = -1
 var zone_damage: Dictionary[StringName, float] = {}
 var bleed_dps: float = 0.0
 var has_gun: bool = true
@@ -324,9 +330,25 @@ func _ready() -> void:
 		morale = 1.0
 	if not passive:
 		EventBus.shot_fired.connect(_on_shot_heard)
+		EventBus.blast_heard.connect(_on_blast_heard)
 
 
 # ------------------------------------------------------------------ queries
+
+## True when this enemy has no live visual lock and is idle, alert, or hasn't
+## seen the operative for at least 3.5 s (Plan 2026 W1.4).
+func is_unaware() -> bool:
+	return alive and not sees_player and (state == State.IDLE or state == State.ALERT or _unseen_for >= 3.5)
+
+
+## True when `from` lies > 110° behind this enemy's forward facing.
+func is_flanked_by(from: Vector3) -> bool:
+	var to: Vector3 = from - global_position
+	to.y = 0.0
+	if to.length_squared() < 0.0025:
+		return false
+	return rad_to_deg(global_basis.z.angle_to(to.normalized())) > 110.0
+
 
 func aim_points() -> PackedVector3Array:
 	if not alive or state == State.SURRENDER:
@@ -399,6 +421,23 @@ func on_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 		return
 	var mult: float = config.zone_multipliers.get(zone, 1.0)
 	var dmg: float = hit.damage.amount * mult
+	# Stealth ambush bonus (Plan 2026 W1.4): hitting an unaware enemy, or flanking
+	# >110° behind while cloaked/unseen, deals 1.35x * stealth_damage and rattles witnesses.
+	last_ambush_hit = false
+	var p_amb: Player = hit.shooter as Player
+	if p_amb and p_amb.body:
+		var same_volley: bool = hit.volley_id != 0 and hit.volley_id == _ambush_volley
+		var cloaked_flank: bool = (p_amb.body.cloak > 0.5 or not sees_player) and is_flanked_by(p_amb.global_position)
+		if is_unaware() or cloaked_flank or same_volley:
+			last_ambush_hit = true
+			dmg *= 1.35 * p_amb.body.stat(&"stealth_damage")
+			if hit.damage:
+				hit.damage.flags |= DamageInfo.Flags.AMBUSH
+			if not same_volley:
+				_ambush_volley = hit.volley_id if hit.volley_id != 0 else -2
+				Sfx.play_ui(&"headshot", -5.0, 0.04)
+				if squad:
+					squad.on_ambush_witness(self)
 	zone_damage[zone] = zone_damage.get(zone, 0.0) + dmg
 	if boss:
 		_boss_hit(zone, dmg, hit, head)
@@ -467,7 +506,7 @@ func _boss_hit(zone: StringName, dmg: float, hit: BallisticHit, head: bool) -> v
 ## Shoved by the operative (a slide into him): flies back along `push`,
 ## staggers, gets hurt a little and badly rattled. Dead men don't get shoved
 ## here (their ragdoll takes hits through push_bone).
-func knock_back(push: Vector3, from: Node, damage: float, morale_loss: float) -> void:
+func knock_back(push: Vector3, from: Node, damage: float, morale_loss: float, silent: bool = false) -> void:
 	if not alive:
 		return
 	if boss:
@@ -504,14 +543,28 @@ func knock_back(push: Vector3, from: Node, damage: float, morale_loss: float) ->
 	morale -= morale_loss
 	_alerted_by(from)
 	health -= damage
-	Sfx.play_at(&"body_fall", body.chest_position(), -6.0, 0.1)
-	if _pain_cooldown <= 0.0:
-		_pain_cooldown = 1.5
-		vocal(&"enemy_pain", -3.0)
+	if not silent:
+		Sfx.play_at(&"body_fall", body.chest_position(), -6.0, 0.1)
+		if _pain_cooldown <= 0.0:
+			_pain_cooldown = 1.5
+			vocal(&"enemy_pain", -3.0)
 	if health <= 0.0:
 		# Broken by the impact: he goes flying the way he was shoved.
 		velocity = Vector3(push.x, maxf(push.y, 2.0), push.z).limit_length(9.0)
-		die(null, &"chest", &"impact")
+		if silent:
+			var amb_hit: BallisticHit = BallisticHit.new()
+			amb_hit.shooter = from
+			amb_hit.direction = push.normalized() if push.length_squared() > 0.001 else Vector3.FORWARD
+			amb_hit.point = body.chest_position()
+			var info: DamageInfo = DamageInfo.new()
+			info.amount = damage
+			info.type = DamageInfo.Type.BLADE
+			info.source = from
+			info.flags = DamageInfo.Flags.AMBUSH
+			amb_hit.damage = info
+			die(amb_hit, &"chest", &"knife")
+		else:
+			die(null, &"chest", &"impact")
 
 
 ## Knocked into the air by a slide (no damage) or a dropkick (blunt impact,
@@ -736,6 +789,8 @@ func brace_against(from: Vector3, cfg: ClinchConfig) -> float:
 		return 0.0
 	if boss:
 		return 0.0 if boss.is_down() else config.clinch_brace
+	if is_unaware():
+		return 0.0
 	if launched and _launch_air:
 		return 0.0
 	if melee and melee.is_winding_up():
@@ -2001,11 +2056,24 @@ func _on_shot_heard(shooter: Node, origin: Vector3, _dir: Vector3) -> void:
 		return
 	var range_m: float = config.hearing_range
 	var p: Player = shooter as Player
-	if p and p.weapon() and p.weapon().data and p.weapon().data.flash_scale < 0.5:
+	# Remote origin (> 2.5 m from operative) is an explosion/blast, never a suppressed shot.
+	var remote_blast: bool = p != null and origin.distance_to(p.global_position) > 2.5
+	if not remote_blast and p and p.weapon() and p.weapon().data and p.weapon().data.flash_scale < 0.5:
 		range_m *= config.suppressed_hearing  # suppressed guns
 	if global_position.distance_to(origin) < range_m:
 		last_known = origin
 		awareness = maxf(awareness, 0.8)
+		if state == State.IDLE:
+			_enter(State.ALERT)
+
+
+func _on_blast_heard(_source: Node, at: Vector3, loudness: float) -> void:
+	if not alive or passive:
+		return
+	var range_m: float = maxf(config.hearing_range, loudness)
+	if global_position.distance_to(at) < range_m:
+		last_known = at
+		awareness = maxf(awareness, 0.85)
 		if state == State.IDLE:
 			_enter(State.ALERT)
 
@@ -2066,6 +2134,7 @@ func _physics_process(delta: float) -> void:
 	_pain_cooldown -= delta
 	_aim_off_left = maxf(0.0, _aim_off_left - delta)
 	_brace_cut_left = maxf(0.0, _brace_cut_left - delta)
+	_drone_scatter_cd = maxf(0.0, _drone_scatter_cd - delta)
 	if state == State.CRAWL and _pain_cooldown <= 0.0:
 		# Crawling wounded moan as they drag themselves away.
 		_pain_cooldown = _rng.randf_range(3.5, 6.5)
@@ -2146,16 +2215,17 @@ func _update_perception(dt: float) -> void:
 	_officer_near = squad != null and squad.officer_near(self)
 	var p: Player = squad.player() if squad else null
 	sees_player = false
+	var eye: Vector3 = body.head_position()
+	var fwd: Vector3 = global_basis.z
+	_update_drone_perception(eye, fwd)
 	if p == null:
 		return
-	var eye: Vector3 = body.head_position()
 	var target: Vector3 = p.camera().global_position - Vector3.UP * 0.35
 	var to: Vector3 = target - eye
 	var dist: float = to.length()
 	if dist > config.sight_range:
 		_unseen_for += dt
 		return
-	var fwd: Vector3 = global_basis.z
 	var flat: Vector3 = Vector3(to.x, 0, to.z).normalized()
 	var in_fov: bool = fwd.angle_to(flat) < deg_to_rad(config.sight_fov_deg) * 0.5 or dist < 4.0 or awareness >= 1.0
 	# A thermoptic shroud (TC-4) hides the operative unless he's on top of you.
@@ -2188,6 +2258,48 @@ func _update_perception(dt: float) -> void:
 				_enter(State.ALERT)
 		elif state == State.IDLE:
 			awareness = maxf(0.0, awareness - dt * 0.1)
+
+
+## Spots or hears a flying player Shrike drone (Plan 2026 W1.3).
+func _update_drone_perception(eye: Vector3, fwd: Vector3) -> void:
+	sees_drone = false
+	_drone_target = null
+	if passive:
+		return
+	var drone: Node3D = get_tree().get_first_node_in_group(&"player_drones") as Node3D
+	if drone == null or not is_instance_valid(drone):
+		_drone_shouted = false
+		return
+	var d_pos: Vector3 = drone.global_position
+	var d_vec: Vector3 = d_pos - eye
+	var d_dist: float = d_vec.length()
+	if d_dist > 26.0:
+		return
+	var heard_rotor: bool = d_dist <= 16.0
+	var flat_d: Vector3 = Vector3(d_vec.x, 0.0, d_vec.z)
+	var in_fov: bool = heard_rotor or (flat_d.length_squared() > 0.001 and fwd.angle_to(flat_d.normalized()) < deg_to_rad(config.sight_fov_deg) * 0.5)
+	if in_fov:
+		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, d_pos, LOS_MASK)
+		if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+			sees_drone = true
+			_drone_target = drone
+	if sees_drone or heard_rotor:
+		awareness = maxf(awareness, 0.85)
+		if state == State.IDLE:
+			_enter(State.COMBAT if sees_drone else State.ALERT)
+		elif sees_drone and state == State.ALERT:
+			_enter(State.COMBAT)
+		if sees_drone and not _drone_shouted:
+			_drone_shouted = true
+			_callout(&"drone_spotted" if VoiceLines.LINES.has(&"drone_spotted") else &"contact")
+		if sees_drone and d_dist < 6.0 and config.courage <= 0.65 and _drone_scatter_cd <= 0.0:
+			_drone_scatter_cd = 2.0
+			morale = maxf(0.0, morale - 0.15)
+			var away: Vector3 = Vector3(-d_vec.x, 0.0, -d_vec.z)
+			away = away.normalized() if away.length_squared() > 0.001 else -fwd
+			var side: Vector3 = Vector3(-away.z, 0.0, away.x) * (1.0 if _rng.randf() < 0.5 else -1.0)
+			tactic = Tactic.MOVE
+			_go(global_position + side * 4.5 + away * 2.5)
 
 
 func _update_morale(delta: float) -> void:
@@ -2546,9 +2658,14 @@ func _act(delta: float) -> void:
 				_blind_burst(p)
 		_:
 			pass
-	# Look/aim at the player (or the last place he was).
+	# Look/aim at the player (or a spotted player drone when player is out of sight).
+	var drone_engaged: bool = not sees_player and sees_drone and _drone_target != null and is_instance_valid(_drone_target)
+	if drone_engaged and state == State.COMBAT and not passive and has_gun and not config.grenadier:
+		aiming = true
 	var look_at_pos: Vector3 = Vector3.INF
-	if p and (sees_player or state == State.COMBAT):
+	if drone_engaged:
+		look_at_pos = _drone_target.global_position
+	elif p and (sees_player or state == State.COMBAT):
 		look_at_pos = p.camera().global_position - Vector3.UP * 0.3 if sees_player else last_known + Vector3.UP * 1.3
 	if passive and p and state == State.IDLE:
 		look_at_pos = p.camera().global_position
@@ -2557,15 +2674,44 @@ func _act(delta: float) -> void:
 		var want_yaw: float = atan2(to.x, to.z)
 		var rel: float = wrapf(want_yaw - _yaw, -PI, PI)
 		var moving: bool = velocity.length() > 0.5
-		if not moving or tactic != Tactic.MOVE:
+		if not moving or tactic != Tactic.MOVE or drone_engaged:
 			_turn_toward(want_yaw, delta)
 			rel = wrapf(want_yaw - _yaw, -PI, PI)
 		var pitch: float = atan2(to.y, Vector2(to.x, to.z).length())
 		body.set_aim(rel, pitch, 1.0 if aiming else 0.35)
 	else:
 		body.set_aim(0.0, 0.0, 0.0)
-	if aiming and p and state == State.COMBAT and not passive and has_gun:
+	if aiming and drone_engaged and state == State.COMBAT and not passive and has_gun and not config.grenadier:
+		_try_fire_at_drone(_drone_target)
+	elif aiming and p and state == State.COMBAT and not passive and has_gun:
 		_try_fire(p, delta)
+
+
+## Fires burst shots at a spotted Shrike drone with wide lead error so weaving
+## pilots dodge easily while careless hovering gets punished (Plan 2026 W1.3).
+func _try_fire_at_drone(drone: Node3D) -> void:
+	if _reloading > 0.0 or _aim_off_left > 0.0:
+		return
+	if ammo <= 0:
+		_start_reload()
+		return
+	if _shot_timer > 0.0:
+		return
+	if _burst_left <= 0:
+		_burst_left = mini(_rng.randi_range(config.burst_min, config.burst_max), 3)
+	var err_deg: float = config.aim_error_deg * 2.4 * (1.0 + suppression)
+	if arm_hurt:
+		err_deg *= 1.8
+	# Slight inaccurate lag behind fast-moving drones rewards evasive flight.
+	var target: Vector3 = drone.global_position
+	if drone is CharacterBody3D:
+		var vel: Vector3 = (drone as CharacterBody3D).velocity
+		target -= vel * 0.14
+	_fire_at(target, err_deg)
+	_burst_left -= 1
+	_shot_timer = config.fire_interval
+	if _burst_left <= 0:
+		_shot_timer = config.burst_pause * _rng.randf_range(0.8, 1.5) * (1.0 + suppression)
 
 
 func _try_fire(p: Player, _delta: float) -> void:
@@ -3039,7 +3185,7 @@ func speak(situation: StringName, index: int = -1) -> String:
 		return ""
 	var i: int = index if index >= 0 and index < lines.size() else _rng.randi() % lines.size()
 	var text: String = lines[i]
-	var stream: AudioStream = load(VoiceLines.path(voice, situation, i)) as AudioStream if voice != &"" else null
+	var stream: AudioStream = VoiceBank.get_clip(voice, situation, i) if voice != &"" else null
 	if stream and mouth:
 		mouth.stream = stream
 		mouth.volume_db = 3.0
@@ -3065,7 +3211,7 @@ func _build_mouth() -> void:
 		voice = VoiceLines.VOICES[_rng.randi() % VoiceLines.VOICES.size()]
 	mouth = AudioStreamPlayer3D.new()
 	mouth.name = "Mouth"
-	mouth.bus = &"SFX"
+	mouth.bus = &"Voice"
 	mouth.unit_size = MOUTH_UNIT_SIZE
 	mouth.max_distance = 90.0
 	mouth.attenuation_filter_cutoff_hz = 12000.0

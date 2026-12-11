@@ -69,6 +69,7 @@ func start() -> void:
 	for role: String in ["gunman", "enforcer", "red_pole", "hatchet_man", "flamer", "bruiser", "grenadier", "mg42_gunner", "mg42_loader"]:
 		_fill_looks(role, LOOKS_AHEAD + (config.start_count if role == "gunman" else 1))
 	AttackDog.prefetch()
+	VoiceBank.preload_all()
 	_timer = 0.5
 	_emit()
 

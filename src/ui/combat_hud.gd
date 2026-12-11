@@ -15,6 +15,7 @@ var player: Player
 var _root: Control
 var _vignette: Vignette
 var _health: HealthBar
+var _telemetry: BodyTelemetryBar
 var _callouts: VBoxContainer
 var _wave: Label
 var _wave_sub: Label
@@ -160,6 +161,93 @@ class HealthBar:
 			draw_rect(Rect2(W * heal_from, 0, W * (fraction - heal_from), H), g)
 			draw_rect(Rect2(-2, -2, W + 4, H + 4), Color(heal_color, 0.6 * heal_glow), false, 2.0)
 		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, 0.35), false, 1.0)
+
+
+## Power Reserve & Stored Heat micro-bars directly beneath HealthBar (Plan 2026 W1.5).
+## Redraw-on-dirty (U-07); dims gently to 0.35 alpha when at rest.
+class BodyTelemetryBar:
+	extends Control
+	const W: float = 240.0
+	const BAR_H: float = 4.0
+	const GAP: float = 3.0
+	const C_POWER: Color = Color(0.298, 0.788, 0.941)  # #4cc9f0
+	const C_HEAT_LOW: Color = Color(0.58, 0.62, 0.66)
+	const C_HEAT_MID: Color = Color(0.98, 0.66, 0.22)
+	const C_HEAT_HIGH: Color = Color(1.0, 0.302, 0.180)  # #ff4d2e
+	const C_WARN: Color = Color(1.0, 0.24, 0.2)
+
+	var power_fraction: float = 1.0
+	var heat_fraction: float = 0.0
+	var brownout: bool = false
+	var overheat: bool = false
+	var pulse_t: float = 0.0
+	var font: Font
+
+	var _drawn_power: float = -1.0
+	var _drawn_heat: float = -1.0
+	var _drawn_brownout: bool = false
+	var _drawn_overheat: bool = false
+	var _drawn_pulse_bucket: int = -1
+
+	func is_brownout_flagged() -> bool:
+		return brownout or power_fraction < 0.15
+
+	func is_overheat_flagged() -> bool:
+		return overheat or heat_fraction > 0.85
+
+	func alpha_power() -> float:
+		return 1.0 if (power_fraction < 0.98 or is_brownout_flagged()) else 0.35
+
+	func alpha_heat() -> float:
+		return 1.0 if (heat_fraction > 0.05 or is_overheat_flagged()) else 0.35
+
+	func update_from_body(body: BodyModel, delta: float) -> void:
+		if body == null:
+			return
+		power_fraction = clampf(body.power_fraction(), 0.0, 1.0)
+		heat_fraction = clampf(body.heat_fraction(), 0.0, 1.0)
+		brownout = body.brownout()
+		overheat = body.overheated()
+		if is_brownout_flagged() or is_overheat_flagged():
+			pulse_t += delta
+
+	func redraw_if_changed() -> void:
+		var bw: bool = is_brownout_flagged()
+		var ow: bool = is_overheat_flagged()
+		var bucket: int = int(pulse_t * 24.0) if (bw or ow) else -1
+		if absf(power_fraction - _drawn_power) > 0.002 or absf(heat_fraction - _drawn_heat) > 0.002 \
+				or bw != _drawn_brownout or ow != _drawn_overheat or bucket != _drawn_pulse_bucket:
+			_drawn_power = power_fraction
+			_drawn_heat = heat_fraction
+			_drawn_brownout = bw
+			_drawn_overheat = ow
+			_drawn_pulse_bucket = bucket
+			queue_redraw()
+
+	func _draw() -> void:
+		var pulse: float = 0.55 + 0.45 * sin(pulse_t * 10.0)
+		# Row 0: Power Reserve
+		var a_p: float = alpha_power()
+		var bw: bool = is_brownout_flagged()
+		draw_rect(Rect2(0, 0, W, BAR_H), Color(0, 0, 0, 0.45 * a_p))
+		var p_col: Color = C_WARN if bw else C_POWER
+		var p_a: float = (0.55 + 0.45 * pulse) if bw else a_p
+		draw_rect(Rect2(0, 0, W * power_fraction, BAR_H), Color(p_col, p_a))
+		draw_rect(Rect2(0, 0, W, BAR_H), Color(1, 1, 1, 0.22 * a_p), false, 1.0)
+		if bw and font:
+			draw_string(font, Vector2(W + 8.0, BAR_H + 2.0), "BROWNOUT", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(C_WARN, pulse))
+		# Row 1: Stored Heat
+		var y1: float = BAR_H + GAP
+		var a_h: float = alpha_heat()
+		var ow: bool = is_overheat_flagged()
+		draw_rect(Rect2(0, y1, W, BAR_H), Color(0, 0, 0, 0.45 * a_h))
+		var h_col: Color = C_HEAT_LOW.lerp(C_HEAT_MID, clampf(heat_fraction * 2.0, 0.0, 1.0)) if heat_fraction < 0.5 \
+				else C_HEAT_MID.lerp(C_HEAT_HIGH, clampf((heat_fraction - 0.5) * 2.0, 0.0, 1.0))
+		var h_a: float = (0.55 + 0.45 * pulse) if ow else a_h
+		draw_rect(Rect2(0, y1, W * heat_fraction, BAR_H), Color(h_col, h_a))
+		draw_rect(Rect2(0, y1, W, BAR_H), Color(1, 1, 1, 0.22 * a_h), false, 1.0)
+		if ow and font:
+			draw_string(font, Vector2(W + 8.0, y1 + BAR_H + 2.0), "OVERHEAT — NO REGEN", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(C_HEAT_HIGH, pulse))
 
 
 ## A boss's name and health across the top (docs/design.md §8.7a), and
@@ -525,6 +613,11 @@ func _ready() -> void:
 	_health.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_health.size = Vector2(HealthBar.W, HealthBar.H)
 	_root.add_child(_health)
+	_telemetry = BodyTelemetryBar.new()
+	_telemetry.font = ThemeDB.fallback_font
+	_telemetry.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_telemetry.size = Vector2(BodyTelemetryBar.W + 220.0, BodyTelemetryBar.BAR_H * 2.0 + BodyTelemetryBar.GAP + 4.0)
+	_root.add_child(_telemetry)
 	_callouts = VBoxContainer.new()
 	_callouts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_callouts.alignment = BoxContainer.ALIGNMENT_END
@@ -558,6 +651,10 @@ func _ready() -> void:
 	EventBus.score_changed.connect(_on_score)
 
 
+func telemetry() -> BodyTelemetryBar:
+	return _telemetry
+
+
 ## A heal (not the slow regen): the bar glows over what came back.
 func _on_healed(amount: float) -> void:
 	_health.healed(player.health_fraction() - amount / maxf(player.max_health(), 1.0))
@@ -583,7 +680,8 @@ func _process(delta: float) -> void:
 	if vp != _last_vp or _boss_bar.visible != _last_boss_vis:
 		_last_vp = vp
 		_last_boss_vis = _boss_bar.visible
-		_health.position = Vector2(26.0, vp.y - 34.0)
+		_health.position = Vector2(26.0, vp.y - 40.0)
+		_telemetry.position = Vector2(26.0, vp.y - 27.0)
 		_callouts.position = Vector2(vp.x * 0.5 - 320.0, vp.y - 170.0)
 		_callouts.size = Vector2(640.0, 120.0)
 		# Under the boss's bar while he's up.
@@ -601,6 +699,7 @@ func _process(delta: float) -> void:
 		_health.heal_glow = maxf(_health.heal_glow - delta * 0.9, 0.0)
 		# The damage trail falls slowly; a heal fills it at once.
 		_health.shown = move_toward(_health.shown, _health.fraction, delta * 0.4) if _health.shown > _health.fraction else _health.fraction
+		_telemetry.update_from_body(player.body, delta)
 		_vignette.hurt = clampf(1.0 - player.health_fraction() * 1.4, 0.0, 1.0)
 		_vignette.suppression = player.suppression
 		_vignette.burn = player.burn_intensity()
@@ -609,6 +708,7 @@ func _process(delta: float) -> void:
 		if not player.dead and _down.visible:
 			_down.visible = false
 	_health.redraw_if_changed()
+	_telemetry.redraw_if_changed()
 	if _banner_time > -999.0:
 		_banner_time -= delta
 		_wave.modulate.a = clampf(_banner_time, 0.25, 1.0)

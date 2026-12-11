@@ -13,6 +13,7 @@ signal preview(body: BodyLoadout)
 const ROWS: Array[String] = ["DOCTRINE", "WEAPON", "ACTIVE"]
 
 var config: SurvivalConfig
+var map_label: String = "Chinatown Docks"
 var row: int = 0
 var doctrine_i: int = 0
 var gun_i: int = 0
@@ -20,6 +21,7 @@ var active_i: int = 0
 
 var _rows: Array[PanelContainer] = []
 var _values: Array[Label] = []
+var _banner: Label
 var _detail: Label
 var _detail_title: Label
 var _root: Control
@@ -29,6 +31,12 @@ func _init(p_config: SurvivalConfig = null) -> void:
 	config = p_config if p_config else preload("res://data/run/survival.tres")
 	layer = 42
 	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
+func set_map_name(name_text: String) -> void:
+	map_label = name_text.strip_edges() if not name_text.strip_edges().is_empty() else "Chinatown Docks"
+	if _banner:
+		_banner.text = "%s  ·  TRIAD  ·  WAVES UNTIL YOU FALL" % map_label.to_upper()
 
 
 func _ready() -> void:
@@ -63,7 +71,8 @@ func _ready() -> void:
 	var title: Label = RunUi.label("SURVIVAL", 48)
 	title.add_theme_font_override("font", RunUi.title_font())
 	col.add_child(title)
-	col.add_child(RunUi.label("CHINATOWN DOCKS  ·  TRIAD  ·  WAVES UNTIL YOU FALL", 14, RunUi.C_ACCENT))
+	_banner = RunUi.label("%s  ·  TRIAD  ·  WAVES UNTIL YOU FALL" % map_label.to_upper(), 14, RunUi.C_ACCENT)
+	col.add_child(_banner)
 	var gap: Control = Control.new()
 	gap.custom_minimum_size = Vector2(0, 14)
 	col.add_child(gap)

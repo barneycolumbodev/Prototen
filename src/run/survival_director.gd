@@ -38,6 +38,7 @@ func start() -> void:
 			_fill_looks(e.role, LOOKS_AHEAD + 2)
 	for b: String in survival.bosses:
 		_fill_looks(b, 1)
+	VoiceBank.preload_all()
 
 
 func begin_wave(n: int) -> void:

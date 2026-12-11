@@ -83,6 +83,8 @@ func _ready() -> void:
 	EventBus.ballistic_hit.connect(_on_hit)
 	EventBus.target_hit.connect(_on_target_hit)
 	get_tree().scene_changed.connect(_on_scene_changed)
+	Settings.changed.connect(_apply_bus_volumes)
+	_apply_bus_volumes()
 
 
 func _on_scene_changed() -> void:
@@ -344,8 +346,24 @@ func _on_target_hit(kind: StringName, hit: BallisticHit) -> void:
 			play_ui(&"hit_marker", -6.0, 0.05)
 
 
+const BUS_LEVEL_DB: Array[float] = [-80.0, -12.0, -6.0, 0.0]
+
+
+func _apply_bus_volumes() -> void:
+	var v_idx: int = AudioServer.get_bus_index(&"Voice")
+	if v_idx >= 0:
+		var vl: int = clampi(Settings.voice_level, 0, 3)
+		AudioServer.set_bus_mute(v_idx, vl == 0)
+		AudioServer.set_bus_volume_db(v_idx, BUS_LEVEL_DB[vl])
+	var r_idx: int = AudioServer.get_bus_index(&"Radio")
+	if r_idx >= 0:
+		var rl: int = clampi(Settings.radio_level, 0, 3)
+		AudioServer.set_bus_mute(r_idx, rl == 0)
+		AudioServer.set_bus_volume_db(r_idx, BUS_LEVEL_DB[rl])
+
+
 func _make_buses() -> void:
-	for bus_name: StringName in [&"SFX", &"Tail"]:
+	for bus_name: StringName in [&"SFX", &"Tail", &"Voice", &"Radio"]:
 		if AudioServer.get_bus_index(bus_name) == -1:
 			AudioServer.add_bus()
 			var idx: int = AudioServer.bus_count - 1
