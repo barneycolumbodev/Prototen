@@ -39,6 +39,7 @@ POOL = [
     (W, "magnum44", ["precision", "close"], 1.0, 2, False, "S&W Model 629, .44 Magnum: six rounds that take heads off. It leaps in your hands; a speedloader puts six back at once.", {}, {}),
     (W, "mp40", ["precision", "close"], 1.0, 2, False, "MP40: a slower 9 mm that hits harder. Tight on the irons, loose from the hip; run dry, the bolt rides home and the reload cocks it.", {}, {}),
     (W, "slagger", ["tech", "close"], 0.8, 4, False, "SL-9 plasma pistol. Hold to charge, let go to fire: grazes set men alight, a full charge burns through them.", {}, {}),
+    (W, "bolter", ["heavy", "tech"], 0.6, 6, False, "A .75 bolter: every round a rocket that bursts inside what it hits. Built for stronger arms than yours; it fights a weak body.", {}, {}),
     # ---------------------------------------------------------- actives (mk1, mk2 overrides)
     (P, "rx9_reflex_overclock", ["precision", "mobility"], 1.0, 1, False, "",
      {"charge_max": 4.0, "world_scale": 0.4, "regen_per_s": 0.3},
@@ -116,23 +117,44 @@ POOL = [
     (P, "oc2_respirocytes", ["mobility", "stealth"], 1.0, 1, False, "", {}, {}),
 ]
 
-# (name, description, parts, starter actives, primary, secondary)
+# (name, description, parts, starter actives, primary, secondary, core_chain, recommended_weapons, badge_color_rgba)
 DOCTRINES = [
-    ("Ghost", "Quiet and quick: the synaptic accelerator, chromatophore skin, respirocytes. Drops lean to stealth and mobility.",
-     ["sa2_synaptic_accelerator", "cm1_chromatophore_mesh", "oc2_respirocytes"],
-     ["rx9_reflex_overclock", "tc4_thermoptic_shroud", "sx8_urticating_setae"], "stealth", "mobility"),
-    ("Reaper", "Close work: a titanium frame, myofibrils, the accelerator. Drops lean to close quarters and mobility.",
+    ("Phantom", "Stealth, cloak, and drone recon: cortical uplink, respirocyte cooling, kinetic dampers. Feeds stealth and tech.",
+     ["nl3_cortical_uplink", "oc2_respirocytes", "kd2_kinetic_dampers"],
+     ["tc4_thermoptic_shroud", "sd3_shrike_drone"], "stealth", "tech",
+     ["tc4_thermoptic_shroud", "sd3_shrike_drone", "hp4_hyperoxic_lungs", "ir3_thermographic_retinas",
+      "ab1_ablative_shell", "mr1_mesh_relay", "fc1_fire_control"],
+     ["pistol_57", "mp5", "m14p"], (0.36, 0.86, 0.78, 1.0)),
+    ("Velocity", "Run-and-gun hyper-mobility: synaptic accelerator, electroactive myofibrils, vestibular stabilizer. Feeds mobility and close range.",
+     ["sa2_synaptic_accelerator", "em2_myofibrils", "vs1_vestibular_stabilizer"],
+     ["rx9_reflex_overclock", "mw7_monofilament_whip"], "mobility", "close",
+     ["rx9_reflex_overclock", "sp6_sprint_pistons", "dg3_dexterity_grafts", "kd2_kinetic_dampers",
+      "gp1_setal_pads", "ft1_fast_twitch", "hp4_hyperoxic_lungs", "nw4_nanoweave"],
+     ["mp5", "glock22", "saiga12k", "aug"], (0.32, 0.78, 1.0, 1.0)),
+    ("Reaper", "Close work, clinch, and lifesteal: titanium skeleton, myofibrils, synaptic accelerator. Feeds close quarters and mobility.",
      ["tl3_titanium_skeleton", "em2_myofibrils", "sa2_synaptic_accelerator"],
-     ["mw7_monofilament_whip", "kr5_ram_thrusters", "nt5_mesh_arm", "hv3_harvester_hive"], "close", "mobility"),
-    ("Juggernaut", "Takes the hits: carbon sheathing, trauma plating, the leg frame. Drops lean to heavy hardware.",
-     ["cb1_carbon_sheathing", "ct7_trauma_plating", "lf8_leg_frame"],
-     ["bw6_fan_shield", "kr5_ram_thrusters"], "heavy", "close"),
-    ("Marksman", "Every round placed: the accelerator, ballistic eyes, the threat graph. Drops lean to precision.",
+     ["mw7_monofilament_whip", "kr5_ram_thrusters", "nt5_mesh_arm", "hv3_harvester_hive"], "close", "mobility",
+     ["hv3_harvester_hive", "ks2_striker_rams", "rp2_ram_plating", "er2_reflex_bypass",
+      "hm5_hydraulic_myomer", "hn1_hemostatic_nanites", "mw7_monofilament_whip"],
+     ["saiga12k", "spas12", "magnum44", "mp40"], (0.95, 0.34, 0.30, 1.0)),
+    ("Siege", "Heavy armour and firepower: carbon sheathing, ceramic trauma plating, subdermal heat sinks, leg frame. Feeds heavy hardware.",
+     ["cb1_carbon_sheathing", "ct7_trauma_plating", "hs5_heat_sinks", "lf8_leg_frame"],
+     ["bw6_fan_shield", "kr5_ram_thrusters"], "heavy", "close",
+     ["dl1_dorsal_load_frame", "tn9_tungsten_cores", "hm5_hydraulic_myomer", "sr3_recoil_struts",
+      "ch2_cardiac_pump", "lc6_lorentz_catcher", "bw6_fan_shield"],
+     ["mg42", "bolter", "spas12", "m32"], (1.0, 0.66, 0.24, 1.0)),
+    ("Marksman", "Every round placed: synaptic accelerator, ballistic eyes, threat graph. Feeds precision and tech.",
      ["sa2_synaptic_accelerator", "ob5_ocular_ballistics", "tg6_threat_graph"],
-     ["rx9_reflex_overclock", "sx8_urticating_setae"], "precision", "tech"),
-    ("Handler", "Fights through machines: the cortical uplink, a power cell, the mesh relay. Drops lean to tech.",
+     ["rx9_reflex_overclock", "sx8_urticating_setae"], "precision", "tech",
+     ["sx8_urticating_setae", "mr1_mesh_relay", "fc1_fire_control", "dg3_dexterity_grafts",
+      "vs1_vestibular_stabilizer", "sr3_recoil_struts", "cb1_carbon_sheathing"],
+     ["m14p", "governor", "aug", "rail_carbine"], (0.92, 0.84, 0.42, 1.0)),
+    ("Handler", "Remote tech and arc chains: cortical uplink, betavoltaic power cell, mesh relay. Feeds tech and precision.",
      ["nl3_cortical_uplink", "pc3_power_cell", "mr1_mesh_relay"],
-     ["sd3_shrike_drone", "ad2_arc_projector"], "tech", "precision"),
+     ["sd3_shrike_drone", "ad2_arc_projector"], "tech", "precision",
+     ["fb1_fuel_bladder", "sa2_synaptic_accelerator", "sb2_spinal_bus", "fc1_fire_control",
+      "sd3_shrike_drone", "ad2_arc_projector", "hs5_heat_sinks"],
+     ["aug", "slagger", "m32", "rail_carbine"], (0.66, 0.56, 1.0, 1.0)),
 ]
 
 STARTER_WEAPONS = ["pistol_57", "mp5", "saiga12k"]
@@ -148,6 +170,13 @@ ROSTER = [
     ("attack_dog", 1.5, 6, 1.0, 0.03, 0.1, 3, 5, 12),
     # Triad Flamer (owner, 2026-11-23; design §8.8c): agile aerosol-and-lighter arsonist; shoot the can.
     ("flamer", 3.0, 7, 0.8, 0.03, 0.05, 2, 3, 12),
+    # Bruiser (the old Enforcer's Ithaca pump gun) and Grenadier (M32 lobs, black bandana), 2026-12-01
+    # (owner; design §8.8d, §8.8e). The Enforcer is now the .44 Magnum man who rushes cover to cover.
+    ("bruiser", 3.0, 2, 0.7, 0.04, 0.05, 0, 0, 10),
+    ("grenadier", 3.5, 3, 0.55, 0.03, 0.05, 1, 2, 10),
+    # Two-person MG42 heavy-weapons team (Gunner + Ammo Bearer; design §8.8f): carries out, sets down,
+    # pins open areas with sustained 7.62x51mm fire. Cost covers both men; spawns paired mg42_loader.
+    ("mg42_gunner", 4.5, 8, 0.35, 0.02, 0.05, 1, 2, 14),
 ]
 
 # Boss roles, in order (data/enemies/<role>.tres, each with a BossConfig).
@@ -221,13 +250,16 @@ def main():
         subs.append("\n".join(lines))
         pool_ids.append(sid)
     doc_ids = []
-    for i, (name, desc, parts, starters, prim, sec) in enumerate(DOCTRINES):
+    for i, (name, desc, parts, starters, prim, sec, chain, rec_guns, col) in enumerate(DOCTRINES):
         sid = "doctrine_%d" % i
         lines = ['[sub_resource type="Resource" id="%s"]' % sid, 'script = ExtResource("%s")' % s_doc,
                  "display_name = " + esc(name), "description = " + esc(desc),
                  'parts = Array[ExtResource("%s")]([' % s_part + ", ".join('ExtResource("%s")' % res(P, p) for p in parts) + "])",
                  'starter_actives = Array[ExtResource("%s")]([' % s_active + ", ".join('ExtResource("%s")' % res(P, p) for p in starters) + "])",
-                 'primary_tag = &"%s"' % prim, 'secondary_tag = &"%s"' % sec]
+                 'primary_tag = &"%s"' % prim, 'secondary_tag = &"%s"' % sec,
+                 "core_chain = " + sn_array(chain),
+                 "recommended_weapons = " + sn_array(rec_guns),
+                 "badge_color = Color(%s, %s, %s, %s)" % (f(col[0]), f(col[1]), f(col[2]), f(col[3]))]
         subs.append("\n".join(lines))
         doc_ids.append(sid)
     for b in BOSSES:

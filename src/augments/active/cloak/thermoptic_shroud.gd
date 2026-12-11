@@ -135,9 +135,37 @@ func _on_blend(a: float) -> void:
 		_overlay.visible = false
 
 
+## Shared glassy cloak material (also applied to ShrikeDrone's operative stand-in).
+func ghost_material() -> ShaderMaterial:
+	return _ghost
+
+
+func _is_piloting_drone() -> bool:
+	if player == null or player.augments == null:
+		return false
+	var drone: ShrikeDrone = player.augments.find(&"sd3_shrike_drone") as ShrikeDrone
+	return drone != null and drone.is_piloting()
+
+
+func _drain(real: float) -> void:
+	# Motionless drone piloting halves cloak drain so recon/strike runs last 12-16+ s.
+	var scale: float = 0.5 if _is_piloting_drone() else 1.0
+	charge = maxf(charge - data.drain_per_s * scale * real, 0.0)
+	if charge <= 0.0:
+		_on_depleted()
+		stop()
+
+
 func _on_active(real: float) -> void:
 	_reveal = maxf(0.0, _reveal - real)
 	_apply(1.0)
+	if body:
+		if _is_piloting_drone():
+			# Standing motionless piloting a drone: pause active cloak heat buildup at 50%.
+			var heat_load: float = 0.0 if body.heat_fraction() >= 0.5 else data.active_heat_w * 0.5
+			body.add_active_load(self, data.active_power_w, heat_load)
+		else:
+			body.add_active_load(self, data.active_power_w, data.active_heat_w)
 	if _hum.stream and not _hum.playing:
 		_hum.play()
 	if body and body.overheated():
@@ -177,10 +205,23 @@ func _set_arms(t: float) -> void:
 		_was.clear()
 
 
-func _on_shot(shooter: Node, _origin: Vector3, _dir: Vector3) -> void:
-	if shooter == player and is_running():
-		_reveal = maxf(_reveal, cfg.shot_reveal_time)
-		charge = maxf(charge - cfg.shot_cost, 0.0)
+func _on_shot(shooter: Node, origin: Vector3, _dir: Vector3) -> void:
+	if shooter != player or not is_running():
+		return
+	# Remote explosions (drone blasts, grenades, flamer cans) never break personal cloak.
+	if origin.distance_to(player.global_position) > 2.5:
+		return
+	var reveal_t: float = cfg.shot_reveal_time
+	var cost: float = cfg.shot_cost
+	var w: PlayerWeapon = player.weapon()
+	if w and w.data and w.data.flash_scale < 0.5:
+		var damp: float = body.stat(&"cloak_shot_damp") if body else 1.0
+		reveal_t *= 0.35 * damp
+		cost *= 0.40 * damp
+	if reveal_t > 0.001:
+		_reveal = maxf(_reveal, reveal_t)
+	if cost > 0.001:
+		charge = maxf(charge - cost, 0.0)
 
 
 func _on_damaged(_amount: float, _from: Vector3) -> void:

@@ -10,9 +10,11 @@ signal cancelled
 ## The pick changed: the body it starts with (the menu dresses the operative in it).
 signal preview(body: BodyLoadout)
 
-const ROWS: Array[String] = ["DOCTRINE", "WEAPON", "ACTIVE"]
+const ROWS: Array[String] = ["TRACK", "WEAPON", "ACTIVE"]
 
 var config: SurvivalConfig
+var map_label: String = "Chinatown Docks"
+var profile: RunProfile
 var row: int = 0
 var doctrine_i: int = 0
 var gun_i: int = 0
@@ -20,6 +22,8 @@ var active_i: int = 0
 
 var _rows: Array[PanelContainer] = []
 var _values: Array[Label] = []
+var _banner: Label
+var _record_lbl: Label
 var _detail: Label
 var _detail_title: Label
 var _root: Control
@@ -31,7 +35,17 @@ func _init(p_config: SurvivalConfig = null) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
+func set_map_name(name_text: String) -> void:
+	map_label = name_text.strip_edges() if not name_text.strip_edges().is_empty() else "Chinatown Docks"
+	profile = RunProfile.new()
+	if _banner:
+		_banner.text = "%s  ·  TRIAD  ·  WAVES UNTIL YOU FALL" % map_label.to_upper()
+	_refresh()
+
+
 func _ready() -> void:
+	if profile == null:
+		profile = RunProfile.new()
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -56,20 +70,24 @@ func _ready() -> void:
 	col.anchor_bottom = 1.0
 	col.offset_left = 64.0
 	col.offset_top = 48.0
-	col.offset_right = 640.0
+	col.offset_right = 660.0
 	col.offset_bottom = -32.0
 	col.add_theme_constant_override("separation", 8)
 	_root.add_child(col)
 	var title: Label = RunUi.label("SURVIVAL", 48)
 	title.add_theme_font_override("font", RunUi.title_font())
 	col.add_child(title)
-	col.add_child(RunUi.label("CHINATOWN DOCKS  ·  TRIAD  ·  WAVES UNTIL YOU FALL", 14, RunUi.C_ACCENT))
+	_banner = RunUi.label("%s  ·  TRIAD  ·  WAVES UNTIL YOU FALL" % map_label.to_upper(), 14, RunUi.C_ACCENT)
+	col.add_child(_banner)
+	_record_lbl = RunUi.label("", 13, RunUi.C_GOLD)
+	_record_lbl.visible = false
+	col.add_child(_record_lbl)
 	var gap: Control = Control.new()
-	gap.custom_minimum_size = Vector2(0, 14)
+	gap.custom_minimum_size = Vector2(0, 10)
 	col.add_child(gap)
 	for i: int in ROWS.size():
 		var pc: PanelContainer = PanelContainer.new()
-		pc.custom_minimum_size = Vector2(560, 0)
+		pc.custom_minimum_size = Vector2(580, 0)
 		var hb: HBoxContainer = HBoxContainer.new()
 		hb.add_child(RunUi.label(ROWS[i], 14, RunUi.C_DIM))
 		var sp: Control = Control.new()
@@ -87,7 +105,7 @@ func _ready() -> void:
 	_detail_title = RunUi.label("", 16, RunUi.C_ACCENT)
 	col.add_child(_detail_title)
 	_detail = RunUi.label("", 15, RunUi.C_TEXT, true)
-	_detail.custom_minimum_size = Vector2(560, 0)
+	_detail.custom_minimum_size = Vector2(580, 0)
 	_detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(_detail)
 	col.add_child(RunUi.label("D-pad ▲▼  row     ◀ ▶  change     A  deploy     B  back", 13, RunUi.C_DIM))
@@ -127,7 +145,7 @@ func move(step: int) -> void:
 	_refresh()
 
 
-## The starting body of the current pick: the doctrine's frame and the active at Mk I.
+## The starting body of the current pick: the Track's frame and the active at Mk I.
 func start_body() -> BodyLoadout:
 	var r: RunState = RunState.new(config, 1)
 	r.start(doctrine(), gun(), active())
@@ -165,13 +183,18 @@ func _refresh() -> void:
 	if _values.is_empty():
 		return
 	var d: Doctrine = doctrine()
+	var accent: Color = d.badge_color
 	_values[0].text = "◀  %s  ▶" % d.display_name.to_upper()
 	_values[1].text = "◀  %s  ▶" % gun().display_name
 	var it: RunItem = config.item_for(active())
 	_values[2].text = "◀  %s  Mk I  ▶" % active().display_name
 	for i: int in _rows.size():
-		_rows[i].add_theme_stylebox_override("panel", RunUi.box(i == row))
+		_rows[i].add_theme_stylebox_override("panel", RunUi.box(i == row, accent if i == 0 else RunUi.C_ACCENT))
 		_values[i].add_theme_color_override("font_color", Color.WHITE if i == row else RunUi.C_TEXT)
+	if _record_lbl and profile:
+		var rec: String = profile.summary_for(map_label, d.display_name)
+		_record_lbl.text = rec
+		_record_lbl.visible = not rec.is_empty()
 	if is_inside_tree():
 		preview.emit(start_body())
 	match row:
@@ -179,16 +202,24 @@ func _refresh() -> void:
 			var parts: PackedStringArray = PackedStringArray()
 			for p: PartData in d.parts:
 				parts.append(p.display_name)
-			var acts: PackedStringArray = PackedStringArray()
-			for a: ActivePartData in d.starter_actives:
-				acts.append(a.display_name)
-			_detail_title.text = "FAVOURS  %s  ·  %s" % [String(d.primary_tag).to_upper(), String(d.secondary_tag).to_upper()]
-			_detail.text = "%s\n\nBody: %s\nCan start with: %s" % [d.description, ", ".join(parts), ", ".join(acts)]
+			var chain: PackedStringArray = PackedStringArray()
+			for cid: StringName in d.core_chain:
+				var cit: RunItem = config.item_by_id(cid)
+				if cit:
+					chain.append(cit.display_name())
+				if chain.size() >= 4:
+					break
+			_detail_title.text = "REQUISITION TRACK  ·  %s / %s" % [String(d.primary_tag).to_upper(), String(d.secondary_tag).to_upper()]
+			_detail_title.add_theme_color_override("font_color", accent)
+			_detail.text = "%s\n\nFrame: %s\nCore chain: %s" % [d.description, ", ".join(parts), " → ".join(chain)]
 		1:
 			var wi: RunItem = config.item_for(gun())
 			_detail_title.text = RunUi.tags_text(wi.tags) if wi else ""
-			_detail.text = wi.description() if wi else ""
+			_detail_title.add_theme_color_override("font_color", RunUi.C_ACCENT)
+			var res_n: int = PlayerWeapon.survival_reserve_for(gun())
+			_detail.text = "%s\n\nSurvival ammo: %d mag / %d reserve" % [wi.description() if wi else "", gun().magazine_size, res_n]
 		2:
 			_detail_title.text = "MK I  ·  " + (RunUi.tags_text(it.tags) if it else "")
+			_detail_title.add_theme_color_override("font_color", RunUi.C_ACCENT)
 			var desc: String = active().description
 			_detail.text = "%s\n\nMk I: %s" % [desc, RunUi.mark_changes(it, 0, 1).replace("\n", ",  ")] if it else desc

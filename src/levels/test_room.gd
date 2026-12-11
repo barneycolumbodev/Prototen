@@ -165,6 +165,10 @@ func _ready() -> void:
 			var gd: GoreDemo = GoreDemo.new()
 			gd.room = self
 			add_child(gd)
+		elif arg == "--demo=grenadier":
+			var gn: GrenadierDemo = GrenadierDemo.new()
+			gn.room = self
+			add_child(gn)
 		elif arg == "--demo=hatchet":
 			var hd: HatchetDemo = HatchetDemo.new()
 			hd.room = self
@@ -173,6 +177,10 @@ func _ready() -> void:
 			var fd: FlamerDemo = FlamerDemo.new()
 			fd.room = self
 			add_child(fd)
+		elif arg == "--demo=mg42_team":
+			var mtd: Mg42TeamDemo = Mg42TeamDemo.new()
+			mtd.room = self
+			add_child(mtd)
 		elif arg == "--demo=boss" or arg == "--demo=boss-intro":
 			var bd: BossDemo = BossDemo.new()
 			bd.room = self
@@ -193,6 +201,11 @@ func _ready() -> void:
 			mg.room = self
 			mg.shot = arg.trim_prefix("--demo=magnum44:")
 			add_child(mg)
+		elif arg.begins_with("--demo=bolter:"):
+			var bd: BolterDemo = BolterDemo.new()
+			bd.room = self
+			bd.shot = arg.trim_prefix("--demo=bolter:")
+			add_child(bd)
 		elif arg.begins_with("--demo=mp40:"):
 			var m40: Mp40Demo = Mp40Demo.new()
 			m40.room = self
@@ -216,6 +229,10 @@ func _ready() -> void:
 			cd.room = self
 			cd.mode = arg.trim_prefix("--demo=")
 			add_child(cd)
+		elif arg == "--demo=snatch":
+			var snd: SnatchDemo = SnatchDemo.new()
+			snd.room = self
+			add_child(snd)
 		elif arg.begins_with("--demo="):
 			var demo: GunplayDemo = GunplayDemo.new()
 			demo.room = self

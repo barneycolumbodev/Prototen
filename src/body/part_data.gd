@@ -50,6 +50,8 @@ const LOCATION_NAMES: Array[String] = ["Cranial", "Eyes", "Nervous system", "Ske
 @export var modifiers: Array[StatModifier] = []
 ## Stats the part needs before it comes online.
 @export var requirements: Array[StatRequirement] = []
+## Built-in frame adapter (Boss Hardware Core drop): bypasses stat requirements so the trophy always works.
+@export var adapter_bypass: bool = false
 ## How other stats change what this part does ("scales with processing:
 ## operative speed in slow motion"). Shown on the loadout screen.
 @export_multiline var synergy: String = ""

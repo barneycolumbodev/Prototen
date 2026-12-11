@@ -1,15 +1,18 @@
 class_name SurvivalRun
 extends Node
-## A Survival run on a map (docs/design.md §8): puts the RunState's body and
-## guns on the player, runs the waves (SurvivalDirector), shows the supply
-## drop after each wave (a boss drop first after a lieutenant wave), and
-## the run-over screen when the operative dies. Named "Survival" in the
-## scene (the pause menu hides the map and enemy toggles for it).
+## A Survival 2.0 run on a map (docs/design.md §8; Plan 2026 W2): puts the
+## RunState's body and finite-reserve guns on the player, runs waves
+## (SurvivalDirector), tracks Creds & style bonuses, drops adaptive AmmoPouches,
+## opens the 4-tab Between-Wave Field Terminal (TerminalScreen) with Boss
+## Hardware Core choices, and persists records to RunProfile on death.
+## Named "Survival" in the scene (the pause menu hides map/enemy toggles).
 ##
 ## The level sets `level`, `player`, `spawn_config`, `spawn_points` and
 ## `cover_regions`, then calls begin(doctrine, gun, active).
 
 signal run_over(state: RunState)
+
+const BETWEEN_WAVE_HEAL_FRAC: float = 0.45
 
 var config: SurvivalConfig = preload("res://data/run/survival.tres")
 var level: Node3D
@@ -20,48 +23,92 @@ var cover_regions: Array = []
 
 var state: RunState
 var director: SurvivalDirector
-var drop_screen: DropScreen
+var terminal_screen: TerminalScreen
 var over_screen: RunOverScreen
-## Seconds until the next step (drop, wave); -1 = waiting on something else.
+## Injectable profile file path (tests redirect this so user://profile.cfg stays clean).
+var profile_path: String = RunProfile.DEFAULT_PATH
+var last_profile_outcome: RunProfile.RecordOutcome = null
+## Seconds until the next step (terminal, wave); -1 = waiting on something else.
 var _wait: float = -1.0
 var _next: Callable
-## Drop screens still to show after this wave (a boss drop, then the supply drop).
-class PendingDrop:
-	extends RefCounted
-	var offers: Array[RunState.Offer] = []
-	var heading: String = ""
-	var sub: String = ""
-	var accent: Color = RunUi.C_ACCENT
-
-	func _init(p_offers: Array[RunState.Offer], p_heading: String, p_sub: String, p_accent: Color) -> void:
-		offers = p_offers
-		heading = p_heading
-		sub = p_sub
-		accent = p_accent
-
-var _pending: Array[PendingDrop] = []
+var _pending_offers: Array[RunState.Offer] = []
+var _pending_boss_offer: RunState.Offer = null
+var _pending_boss_title: String = ""
 var over: bool = false
 ## First-time prompts (docs/design.md §8.11); null in cloud captures unless --capture-tips.
 var tips: FirstTimeTips
+var _start_doctrine: Doctrine
+var _start_gun: WeaponData
+var _start_active: ActivePartData
+var _run_start_sec: float = 0.0
+var _wave20_sec: float = -1.0
+var _last_blast_kill_ms: int = -10000
+var _events_bound: bool = false
 
 
 func _ready() -> void:
-	drop_screen = DropScreen.new()
-	drop_screen.taken.connect(_on_taken)
-	add_child(drop_screen)
+	terminal_screen = TerminalScreen.new()
+	terminal_screen.deployed.connect(_on_terminal_deployed)
+	terminal_screen.state_changed.connect(_on_terminal_state_changed)
+	terminal_screen.gun_acquired.connect(_on_terminal_gun_acquired)
+	terminal_screen.gun_dropped.connect(_on_terminal_gun_dropped)
+	terminal_screen.active_acquired.connect(_on_terminal_active_acquired)
+	terminal_screen.ammo_resupplied.connect(_on_terminal_ammo_resupplied)
+	add_child(terminal_screen)
 	over_screen = RunOverScreen.new()
+	over_screen.retry.connect(_retry_run)
 	over_screen.done.connect(_to_menu)
 	add_child(over_screen)
 
 
+func _exit_tree() -> void:
+	_unbind_events()
+
+
+func _bind_events() -> void:
+	if _events_bound:
+		return
+	_events_bound = true
+	EventBus.killed.connect(_on_killed)
+	EventBus.clinch_kill.connect(_on_clinch_kill)
+	EventBus.player_damaged.connect(_on_player_damaged)
+
+
+func _unbind_events() -> void:
+	if not _events_bound:
+		return
+	_events_bound = false
+	if EventBus.killed.is_connected(_on_killed):
+		EventBus.killed.disconnect(_on_killed)
+	if EventBus.clinch_kill.is_connected(_on_clinch_kill):
+		EventBus.clinch_kill.disconnect(_on_clinch_kill)
+	if EventBus.player_damaged.is_connected(_on_player_damaged):
+		EventBus.player_damaged.disconnect(_on_player_damaged)
+
+
+func _now_sec() -> float:
+	return float(Time.get_ticks_msec()) * 0.001
+
+
 func begin(doctrine: Doctrine, gun: WeaponData, active: ActivePartData, seed_value: int = 0) -> void:
+	_start_doctrine = doctrine
+	_start_gun = gun
+	_start_active = active
+	_run_start_sec = _now_sec()
+	_wave20_sec = -1.0
+	last_profile_outcome = null
 	state = RunState.new(config, seed_value)
 	state.start(doctrine, gun, active)
 	_dress_player()
-	player.weapon().set_guns(state.guns)
-	_refill()
+	# Survival 2.0: finite reserve ammo on duplicated WeaponData (Sandbox stays infinite).
+	player.weapon().set_guns(state.guns, true)
+	player.health = player.max_health()
+	player.set_overshield(0.0)
+	_refill_actives()
 	player.augments.status.locked = true
-	player.died.connect(_on_died)
+	if not player.died.is_connected(_on_died):
+		player.died.connect(_on_died)
+	_bind_events()
 	director = SurvivalDirector.new()
 	director.name = "SurvivalDirector"
 	director.survival = config
@@ -85,36 +132,60 @@ func begin(doctrine: Doctrine, gun: WeaponData, active: ActivePartData, seed_val
 		_capture_setup()
 
 
-## Cloud captures: --capture-drops=N takes N drops first (a run in
-## progress); --capture-drop shows the next supply drop, --capture-boss a
-## boss drop, --capture-over the run-over screen.
+## Cloud captures: --capture-drops=N takes N offers first; --capture-terminal
+## (or --capture-drop) opens the 4-tab Field Terminal (optional --capture-terminal-tab=N);
+## --capture-boss opens the Terminal with the Wave 5 Boss Hardware Core banner;
+## --capture-over shows RunOverScreen.
 func _capture_setup() -> void:
+	var tab_override: int = -1
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--capture-drops="):
 			for i: int in a.get_slice("=", 1).to_int():
 				state.wave = i + 1
-				var d: Array[RunState.Offer] = state.roll_drop()
-				if not d.is_empty():
-					state.take(d[0])
+				var d: Array[RunState.Offer] = state.roll_terminal_offers()
+				if not d.is_empty() and state.can_take_offer(d[0]):
+					state.take_offer(d[0])
 			state.wave += 1
 			_dress_player()
-			player.weapon().set_guns(state.guns)
+			player.weapon().set_guns(state.guns, true)
+		elif a.begins_with("--capture-terminal-tab="):
+			tab_override = a.get_slice("=", 1).to_int()
 	for a: String in OS.get_cmdline_user_args():
-		if a == "--capture-drop":
+		if a == "--capture-terminal" or a == "--capture-drop":
 			_wait = -1.0
-			var d2: Array[RunState.Offer] = state.roll_drop()
-			drop_screen.show_offers(d2, "WAVE %d CLEARED" % maxi(state.wave, 1), "Supply drop  ·  %s" % ("Choose one" if d2.size() > 1 else "Delivered"))
+			state.wave = maxi(state.wave, 3)
+			state.economy.begin_wave(state.wave, player.max_health(), 0.0)
+			state.economy.headshot_kills = 4
+			state.economy.clinch_snatch_kills = 3
+			state.economy.stealth_kills = 2
+			state.economy.settle_wave(state.wave, 25.0, player.body.stat(&"salvage_yield"))
+			player.health = player.max_health() * 0.72
+			var offers: Array[RunState.Offer] = state.roll_terminal_offers()
+			terminal_screen.open_terminal(state, player, offers)
+			if tab_override >= 0:
+				terminal_screen.switch_tab(tab_override)
 		elif a == "--capture-boss":
 			_wait = -1.0
 			state.wave = 5
+			state.bosses_killed = 1
+			state.economy.begin_wave(5, player.max_health(), 0.0)
+			state.economy.boss_killed_this_wave = true
+			state.economy.headshot_kills = 6
+			state.economy.clinch_snatch_kills = 2
+			state.economy.settle_wave(5, 35.0, player.body.stat(&"salvage_yield"))
+			player.health = player.max_health() * 0.65
 			var bc: BossConfig = _boss_config(5)
-			var bd: Array[RunState.Offer] = state.roll_boss_drops(bc.drop)
-			drop_screen.show_offers(bd, "%s IS DEAD" % bc.title, "Boss drop  ·  his %s" % bc.drop.display_name, RunUi.C_GOLD)
+			var boss_o: RunState.Offer = state.make_boss_core_offer(bc.drop if bc else null)
+			var offers2: Array[RunState.Offer] = state.roll_terminal_offers()
+			terminal_screen.open_terminal(state, player, offers2, boss_o, "%s IS DEAD" % (bc.title if bc else "BOSS"))
+			if tab_override >= 0:
+				terminal_screen.switch_tab(tab_override)
 		elif a == "--capture-over":
 			_wait = -1.0
+			state.wave = maxi(state.wave, 5)
 			state.kills = 57
 			over = true
-			over_screen.show_run(state)
+			over_screen.show_run(state, true)
 
 
 func _process(delta: float) -> void:
@@ -137,32 +208,73 @@ func _after(seconds: float, f: Callable) -> void:
 
 func _next_wave() -> void:
 	state.wave += 1
+	state.rerolls_this_wave = 0
+	player.regen_paused = false
+	player.set_overshield(state.pending_overshield)
+	state.pending_overshield = 0.0
+	state.economy.begin_wave(state.wave, player.max_health(), _now_sec())
 	director.begin_wave(state.wave)
+
+
+func _on_killed(victim: Node, info: DamageInfo) -> void:
+	if over or state == null or victim == player:
+		return
+	var w: PlayerWeapon = player.weapon() if player else null
+	var via_snatch: bool = (w != null and w.is_snatched_active()) or (player != null and player.melee_weapon != null and player.melee_weapon.is_active())
+	var via_drone_multi: bool = false
+	if info and info.type == DamageInfo.Type.EXPLOSIVE:
+		var now_ms: int = Time.get_ticks_msec()
+		if now_ms - _last_blast_kill_ms <= 350:
+			via_drone_multi = true
+		_last_blast_kill_ms = now_ms
+	state.economy.record_kill(victim, info, via_snatch, via_drone_multi)
+	var e: Enemy = victim as Enemy
+	if e and e.config and e.config.boss != null:
+		state.bosses_killed += 1
+	# Adaptive in-wave Ammo Pouch drop (W2.3): 35% base, rises up to 75% when ammo < 30%.
+	if level and w and victim is Node3D:
+		var chance: float = state.economy.ammo_drop_chance(w.total_ammo_fraction(), player.body.stat(&"salvage_yield"))
+		if state.rng.randf() < chance:
+			var pouch: AmmoPouch = AmmoPouch.new()
+			pouch.player = player
+			level.add_child(pouch)
+			pouch.global_position = (victim as Node3D).global_position + Vector3(0.0, 0.25, 0.0)
+
+
+func _on_clinch_kill(_victim: Node, _kind: StringName) -> void:
+	if not over and state:
+		state.economy.record_clinch_kill()
+
+
+func _on_player_damaged(amount: float, _from_dir: Vector3) -> void:
+	if not over and state:
+		state.economy.record_player_damage(amount)
 
 
 func _on_wave_cleared(wave: int) -> void:
 	if over:
 		return
-	_refill()
-	_pending.clear()
+	player.regen_paused = true
+	# Auto-clean leftover in-wave ammo pouches on wave clear.
+	if is_inside_tree():
+		get_tree().call_group(&"survival_pickups", &"queue_free")
+	if wave == 20 and _wave20_sec < 0.0:
+		_wave20_sec = _now_sec() - _run_start_sec
+	state.economy.settle_wave(wave, _now_sec(), player.body.stat(&"salvage_yield"))
+	_between_wave_refill()
+	_pending_boss_offer = null
+	_pending_boss_title = ""
 	if config.is_boss_wave(wave):
 		var boss_cfg: BossConfig = _boss_config(wave)
 		if boss_cfg:
-			# His own hardware: the active he carried, or its next mark (§8.7).
-			var bd: Array[RunState.Offer] = state.roll_boss_drops(boss_cfg.drop)
-			if not bd.is_empty():
-				var what: String = "his %s" % boss_cfg.drop.display_name if boss_cfg.drop else "his hardware"
-				_pending.append(PendingDrop.new(bd, "%s IS DEAD" % boss_cfg.title, "Boss drop  ·  %s%s" % [what, "  ·  choose one" if bd.size() > 1 else ""], RunUi.C_GOLD))
+			state.bosses_killed = maxi(state.bosses_killed, 1)
+			_pending_boss_offer = state.make_boss_core_offer(boss_cfg.drop)
+			_pending_boss_title = "%s IS DEAD" % boss_cfg.title
 		else:
-			var b: RunState.Offer = state.roll_boss_drop()
-			if b:
-				var boss_one: Array[RunState.Offer] = [b]
-				_pending.append(PendingDrop.new(boss_one, "LIEUTENANTS DOWN", "Boss drop  ·  wave %d" % wave, RunUi.C_GOLD))
-	var d: Array[RunState.Offer] = state.roll_drop()
-	if not d.is_empty():
-		var sub: String = "Choose one" if d.size() > 1 else "Delivered"
-		_pending.append(PendingDrop.new(d, "WAVE %d CLEARED" % wave, "Supply drop  ·  %s" % sub, RunUi.C_ACCENT))
-	_after(config.drop_delay, _show_next_drop)
+			_pending_boss_offer = state.make_boss_core_offer(null)
+			_pending_boss_title = "LIEUTENANTS DOWN"
+	_pending_offers = state.roll_terminal_offers()
+	_after(config.drop_delay, _open_terminal)
 
 
 ## The BossConfig of wave `wave`'s boss, or null (a lieutenant wave).
@@ -174,44 +286,74 @@ func _boss_config(wave: int) -> BossConfig:
 	return ec.boss if ec else null
 
 
-func _show_next_drop() -> void:
+func _open_terminal() -> void:
 	if over:
 		return
-	if _pending.is_empty():
-		_after(config.next_wave_delay, _next_wave)
-		return
-	var p: PendingDrop = _pending.pop_front()
 	if tips:
 		tips.trigger(&"drop")
 	EventBus.music_cue.emit(&"supply_drop")
-	drop_screen.show_offers(p.offers, p.heading, p.sub, p.accent)
+	terminal_screen.open_terminal(state, player, _pending_offers, _pending_boss_offer, _pending_boss_title)
 
 
-func _on_taken(o: RunState.Offer) -> void:
-	state.take(o)
+func _on_terminal_state_changed() -> void:
 	_dress_player()
-	if o.item.kind() == RunItem.Kind.WEAPON:
-		player.weapon().give_gun(o.item.item as WeaponData)
-		if tips:
-			tips.trigger(&"new_gun")
-	elif o.item.kind() == RunItem.Kind.ACTIVE and not o.upgrade and tips:
+	_refill_actives()
+
+
+func _on_terminal_gun_acquired(g: WeaponData) -> void:
+	player.weapon().give_gun(g, true)
+	if tips:
+		tips.trigger(&"new_gun")
+
+
+func _on_terminal_gun_dropped(g: WeaponData) -> void:
+	player.weapon().drop_gun_by_data(g)
+
+
+func _on_terminal_active_acquired(o: RunState.Offer) -> void:
+	if o == null:
+		return
+	if not o.upgrade and tips:
 		tips.trigger(&"new_active")
-	if o.item.kind() == RunItem.Kind.ACTIVE and o.mark >= RunItem.MAX_MARK:
+	if o.mark >= RunItem.MAX_MARK:
 		EventBus.music_cue.emit(&"mk3")
-	_refill()
-	_show_next_drop()
+
+
+func _on_terminal_ammo_resupplied() -> void:
+	player.weapon().refill_all_ammo()
+
+
+func _on_terminal_deployed() -> void:
+	if over:
+		return
+	_after(config.next_wave_delay, _next_wave)
 
 
 func _dress_player() -> void:
 	player.apply_loadout(state.loadout.copy())
 
 
-## Between waves: health and active charges back to full (§8.2).
-func _refill() -> void:
-	player.health = player.max_health()
-	if player.augments:
+## Survival 2.0 between-wave partial recovery (Plan 2026 W2.3):
+## - Active charges refill to 100%
+## - Health restores by +45% of max_health (clamped to max_health)
+## - Leftover wave overshield clears before next wave shopping
+func _between_wave_refill() -> void:
+	var max_hp: float = player.max_health()
+	player.health = minf(player.health + max_hp * BETWEEN_WAVE_HEAL_FRAC, max_hp)
+	player.set_overshield(0.0)
+	_refill_actives()
+
+
+func _refill_actives() -> void:
+	if player and player.augments:
 		for p: ActivePart in player.augments.parts.values():
 			p.charge = p.charge_capacity()
+
+
+func _map_id() -> String:
+	if level and not level.scene_file_path.is_empty():
+		return RunProfile.normalize_map_id(level.scene_file_path.get_file().get_basename())
+	return "chinatown"
 
 
 func _on_died() -> void:
@@ -221,8 +363,26 @@ func _on_died() -> void:
 	state.kills = director.kills
 	director.halt()
 	_wait = -1.0
+	var prof: RunProfile = RunProfile.new(profile_path)
+	last_profile_outcome = prof.record_run(
+		_map_id(),
+		state.doctrine.display_name,
+		state.wave,
+		state.kills,
+		state.bosses_killed,
+		state.economy.run_clinch_snatch_kills,
+		_wave20_sec
+	)
 	run_over.emit(state)
-	get_tree().create_timer(2.0).timeout.connect(func() -> void: over_screen.show_run(state))
+	var is_new_record: bool = last_profile_outcome.new_record if last_profile_outcome else false
+	get_tree().create_timer(2.0).timeout.connect(func() -> void: over_screen.show_run(state, is_new_record))
+
+
+func _retry_run() -> void:
+	var target: String = level.scene_file_path if (level and not level.scene_file_path.is_empty()) else "res://src/levels/chinatown/chinatown.tscn"
+	ChinatownMap.pending_survival = [_start_doctrine, _start_gun, _start_active]
+	ChinatownMap.menu_on_load = false
+	get_tree().change_scene_to_file.call_deferred(target)
 
 
 func _to_menu() -> void:

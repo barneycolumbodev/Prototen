@@ -50,10 +50,30 @@ var _pack_engaged: Dictionary[int, float] = {}
 var _pack_hunting: Dictionary[int, bool] = {}
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _last_prune_frame: int = -1
+## Active decoy override (PS-2 Acoustic Lure): redirects lookouts, searches, and dogs.
+var decoy_pos: Vector3 = Vector3.INF
+var decoy_until: float = 0.0
+## Last uncloaked operative position so lookouts never track a cloaked player live.
+var _last_uncloaked: Vector3 = Vector3.INF
 
 
 func _ready() -> void:
 	_rng.randomize()
+	add_to_group(&"squads")
+
+
+func set_decoy(pos: Vector3, duration: float) -> void:
+	decoy_pos = pos
+	decoy_until = clock + maxf(duration, 0.0)
+
+
+func clear_decoy() -> void:
+	decoy_pos = Vector3.INF
+	decoy_until = 0.0
+
+
+func has_active_decoy() -> bool:
+	return clock < decoy_until and decoy_pos.is_finite()
 
 
 func set_player(p: Player) -> void:
@@ -103,11 +123,19 @@ func hold_point(e: Enemy) -> Vector3:
 	var p: Player = player()
 	if p == null:
 		return e.global_position
+	var anchor: Vector3 = p.global_position
+	if has_active_decoy():
+		anchor = decoy_pos
+	elif p.body != null and p.body.cloak > 0.6:
+		if intel.is_finite():
+			anchor = intel
+		elif _last_uncloaked.is_finite():
+			anchor = _last_uncloaked
 	if not _pack_bearing.has(e.pack):
-		var off: Vector3 = _flat(e.global_position - p.global_position)
+		var off: Vector3 = _flat(e.global_position - anchor)
 		_pack_bearing[e.pack] = atan2(off.x, off.z) if off.length_squared() > 0.01 else _rng.randf() * TAU
 	var b: float = _pack_bearing[e.pack]
-	return _scatter(p.global_position + Vector3(sin(b), 0.0, cos(b)) * hunt.hold_distance, hunt.hold_scatter)
+	return _scatter(anchor + Vector3(sin(b), 0.0, cos(b)) * hunt.hold_distance, hunt.hold_scatter)
 
 
 ## Picks the packs that hunt: those that saw him lately first, then the
@@ -117,11 +145,13 @@ func update_packs() -> void:
 	var p: Player = player()
 	if p == null or hunt == null:
 		return
+	var hidden: bool = p.body != null and p.body.cloak > 0.6
 	var nearest: Dictionary[int, float] = {}
 	for e: Enemy in members:
 		if not is_instance_valid(e) or not e.alive or e.passive or e.state == Enemy.State.SURRENDER or e.state == Enemy.State.CRAWL:
 			continue
-		var d: float = e.global_position.distance_to(p.global_position)
+		var ref_pos: Vector3 = decoy_pos if has_active_decoy() else (intel if (hidden and intel.is_finite()) else p.global_position)
+		var d: float = e.global_position.distance_to(ref_pos)
 		var cur: float = nearest.get(e.pack, INF)
 		nearest[e.pack] = minf(cur, d)
 	var packs: Array = nearest.keys()
@@ -147,8 +177,15 @@ func update_packs() -> void:
 			if not is_instance_valid(e) or e.pack != k or not e.alive or e.passive or (e.state != Enemy.State.IDLE and e.state != Enemy.State.ALERT):
 				continue
 			if now:
-				var at: Vector3 = intel if intel != Vector3.INF else p.global_position
-				e.last_known = _scatter(at, hunt.tip_scatter + hunt.intel_noise * 0.5)
+				var at: Vector3
+				if has_active_decoy():
+					at = decoy_pos
+				elif hidden:
+					at = intel if intel.is_finite() else _last_uncloaked
+				else:
+					at = intel if intel != Vector3.INF else p.global_position
+				if at.is_finite():
+					e.last_known = _scatter(at, hunt.tip_scatter + hunt.intel_noise * 0.5)
 			else:
 				e.last_known = hold_point(e)
 
@@ -423,6 +460,18 @@ func _nearest_alive(at: Vector3) -> Enemy:
 	return best
 
 
+## Unseen ambush terror: nearby witnesses lose extra morale when an operative
+## strikes out of stealth or from behind.
+func on_ambush_witness(victim: Enemy) -> void:
+	_prune()
+	for e: Enemy in members:
+		if not is_instance_valid(e) or not e.alive or e == victim:
+			continue
+		var d: float = e.global_position.distance_to(victim.global_position)
+		if d < 20.0 and _can_see(e, victim.global_position + Vector3.UP):
+			e.morale = maxf(0.0, e.morale - 0.12)
+
+
 # ------------------------------------------------------------------ the hunt
 
 func _physics_process(delta: float) -> void:
@@ -433,6 +482,9 @@ func _physics_process(delta: float) -> void:
 	if p == null or p.dead:
 		return
 	_prune()
+	var hidden: bool = p.body != null and p.body.cloak > 0.6
+	if not hidden:
+		_last_uncloaked = p.global_position
 	for e: Enemy in members:
 		if is_instance_valid(e) and e.alive and e.sees_player:
 			seen_at = clock
@@ -440,8 +492,19 @@ func _physics_process(delta: float) -> void:
 			_pack_engaged[e.pack] = clock
 	var few: bool = fighting_count() <= hunt.last_count
 	var refresh: float = hunt.last_refresh if few else hunt.intel_refresh
-	if clock - maxf(seen_at, tip_at) > refresh:
-		_lookout_tip(p, hunt.last_noise if few else hunt.intel_noise)
+	var decoy: bool = has_active_decoy()
+	var loud: bool = p.noise_level() > 1.0
+	if decoy:
+		if clock - maxf(seen_at, tip_at) > refresh:
+			_lookout_tip(p, hunt.last_noise if few else hunt.intel_noise)
+	elif hidden and not loud:
+		# Cloaked and quiet: pause lookout tips completely so packs never home in on a ghost.
+		pass
+	else:
+		var sig: float = clampf(p.body.signature_now(), 0.25, 2.5) if p.body else 1.0
+		var effective_refresh: float = refresh / clampf(sig, 0.5, 1.5)
+		if clock - maxf(seen_at, tip_at) > effective_refresh:
+			_lookout_tip(p, hunt.last_noise if few else hunt.intel_noise)
 	_role_timer -= delta
 	if _role_timer <= 0.0:
 		_role_timer = hunt.role_interval
@@ -450,12 +513,29 @@ func _physics_process(delta: float) -> void:
 
 
 ## Nobody has eyes on him: the lookouts phone in where he is, give or take
-## `noise` metres, and every man still fighting heads there.
+## `noise` metres (scaled inversely by body signature), and every man still
+## fighting heads there. While cloaked and quiet, never leaks live position;
+## an active decoy redirects hunting packs to `decoy_pos`.
 func _lookout_tip(p: Player, noise: float) -> void:
+	var decoy: bool = has_active_decoy()
+	var hidden: bool = p.body != null and p.body.cloak > 0.6
+	var loud: bool = p.noise_level() > 1.0
+	if not decoy and hidden and not loud:
+		# Never update intel to a live cloaked position.
+		return
 	tip_at = clock
 	tips += 1
+	var anchor: Vector3
+	var scatter_r: float = noise
+	if decoy:
+		anchor = decoy_pos
+		scatter_r = minf(noise, 3.0)
+	else:
+		anchor = p.global_position
+		var sig: float = clampf(p.body.signature_now(), 0.25, 2.5) if p.body else 1.0
+		scatter_r = noise / clampf(sig, 0.45, 1.5)
 	var a: float = _rng.randf() * TAU
-	intel = p.global_position + Vector3(cos(a), 0.0, sin(a)) * noise * sqrt(_rng.randf())
+	intel = anchor + Vector3(cos(a), 0.0, sin(a)) * scatter_r * sqrt(_rng.randf())
 	var spoke: bool = false
 	for e: Enemy in members:
 		if not is_instance_valid(e) or not e.alive or e.passive or e.state == Enemy.State.SURRENDER or e.state == Enemy.State.CRAWL or e.state == Enemy.State.GUT:
@@ -492,7 +572,7 @@ func unstick(e: Enemy) -> bool:
 func search_point(e: Enemy) -> Vector3:
 	if hunt and not is_hunting(e.pack):
 		return hold_point(e)
-	var base: Vector3 = intel if intel != Vector3.INF else e.global_position
+	var base: Vector3 = decoy_pos if has_active_decoy() else (intel if intel != Vector3.INF else e.global_position)
 	var r: float = hunt.search_radius if hunt else 6.0
 	if e.last_known == Vector3.INF or _flat(e.last_known - base).length() > r:
 		return _scatter(base, 1.5)
@@ -531,7 +611,7 @@ func assign_roles() -> void:
 		return
 	var gunmen: Array[Enemy] = []
 	for e: Enemy in members:
-		if not e.alive or e.passive or e.boss != null or e.melee != null or e.flamer != null or e.state != Enemy.State.COMBAT or not e.has_gun or not is_hunting(e.pack):
+		if not e.alive or e.passive or e.boss != null or e.melee != null or e.flamer != null or e.mg != null or e.state != Enemy.State.COMBAT or not e.has_gun or not is_hunting(e.pack):
 			if e.alive and e.squad_role != Role.NONE and (e.state != Enemy.State.COMBAT or not is_hunting(e.pack)):
 				e.set_squad_role(Role.NONE)
 			continue

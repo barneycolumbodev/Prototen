@@ -66,9 +66,10 @@ func start() -> void:
 	_emitted_left = -1
 	_queue = config.start_count
 	# The first wave: enough of each role in the oven for the opening spawns.
-	for role: String in ["gunman", "enforcer", "red_pole", "hatchet_man", "flamer"]:
+	for role: String in ["gunman", "enforcer", "red_pole", "hatchet_man", "flamer", "bruiser", "grenadier", "mg42_gunner", "mg42_loader"]:
 		_fill_looks(role, LOOKS_AHEAD + (config.start_count if role == "gunman" else 1))
 	AttackDog.prefetch()
+	VoiceBank.preload_all()
 	_timer = 0.5
 	_emit()
 
@@ -102,6 +103,10 @@ func stop() -> void:
 		if is_instance_valid(d):
 			d.queue_free()
 	dogs.clear()
+	if is_inside_tree():
+		for n: Node in get_tree().get_nodes_in_group(&"mg_emplacements"):
+			if is_instance_valid(n):
+				n.queue_free()
 	_queue = 0
 	if squad:
 		squad.queue_free()
@@ -162,8 +167,11 @@ func _process(delta: float) -> void:
 		if _timer <= 0.0 and alive() < config.max_alive:
 			var i: int = pick_spawn()
 			if i >= 0:
-				_spawn_role(config.pick_role(_rng.randf()), spawn_points[i])
-				_queue -= 1
+				var role: String = config.pick_role(_rng.randf())
+				if role == "mg42_gunner" and (_queue < 2 or alive() + 2 > config.max_alive):
+					role = "gunman"
+				_spawn_role(role, spawn_points[i])
+				_queue -= 2 if role == "mg42_gunner" else 1
 				_timer = config.spawn_gap
 			else:
 				_timer = 0.3  # nowhere hidden right now: try again shortly
@@ -250,12 +258,28 @@ func _occupied(p: Vector3) -> bool:
 	return false
 
 
-## A man of `role`, or a dog.
+## A man of `role`, a dog, or a two-person MG42 team (Gunner + Ammo Bearer).
 func _spawn_role(role: String, at: Vector3) -> void:
 	if role == AttackDog.ROLE:
 		_spawn_dog(at)
 		return
 	var size: int = squad.hunt.pack_size if squad and squad.hunt else 3
+	if role == "mg42_gunner":
+		# Keep the 2-man heavy weapons crew together in one pack.
+		if _pack_left < 2:
+			if squad:
+				squad.new_pack()
+			_pack_left = maxi(size, 2)
+			_pack_anchor = at
+		_pack_left -= 2
+		var g: Enemy = _spawn("mg42_gunner", at)
+		var space: PhysicsDirectSpaceState3D = level.get_world_3d().direct_space_state
+		var l_at: Vector3 = MgTeam.partner_offset(space, g.global_position, g._yaw)
+		if sees(space, player.camera().global_position, l_at):
+			l_at = at
+		var l: Enemy = _spawn("mg42_loader", l_at)
+		MgTeam.link(g, l)
+		return
 	if _pack_left <= 0:
 		if squad:
 			squad.new_pack()

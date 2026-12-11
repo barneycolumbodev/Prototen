@@ -64,6 +64,8 @@ signal weapon_changed(data: WeaponData)
 class Slot:
 	extends RefCounted
 	var data: WeaponData
+	## Original .tres WeaponData resource (differs from `data` in Survival finite-ammo mode).
+	var source_data: WeaponData
 	var rig: ViewmodelRig
 	var mechanism: GunMechanism
 	var motion: ViewmodelMotion
@@ -81,8 +83,9 @@ class Slot:
 	## Plasma guns: the charge drawn at the emitter.
 	var plasma_fx: PlasmaCharge
 
-	func _init(p_data: WeaponData, p_rig: ViewmodelRig) -> void:
+	func _init(p_data: WeaponData, p_rig: ViewmodelRig, p_source: WeaponData = null) -> void:
 		data = p_data
+		source_data = p_source if p_source else p_data
 		rig = p_rig
 		mechanism = GunMechanism.new(data)
 		motion = ViewmodelMotion.new(data)
@@ -127,28 +130,38 @@ const CHAMBER_SPENT: int = 2
 	preload("res://data/weapons/spas12.tres"),
 	preload("res://data/weapons/magnum44.tres"),
 	preload("res://data/weapons/mp40.tres"),
+	preload("res://data/weapons/bolter.tres"),
 ]
 @export var rig_paths: Array[NodePath] = [^"../Head/Camera3D/Viewmodel", ^"../Head/Camera3D/ViewmodelMG42",
 		^"../Head/Camera3D/ViewmodelSaiga", ^"../Head/Camera3D/ViewmodelRail", ^"../Head/Camera3D/ViewmodelM14",
 		^"../Head/Camera3D/ViewmodelMP5", ^"../Head/Camera3D/ViewmodelGlock", ^"../Head/Camera3D/ViewmodelM32",
 		^"../Head/Camera3D/ViewmodelGovernor", ^"../Head/Camera3D/ViewmodelSlagger",
 		^"../Head/Camera3D/ViewmodelAUG", ^"../Head/Camera3D/ViewmodelSPAS12", ^"../Head/Camera3D/ViewmodelMagnum",
-		^"../Head/Camera3D/ViewmodelMP40"]
+		^"../Head/Camera3D/ViewmodelMP40", ^"../Head/Camera3D/ViewmodelBolter"]
 @export var input_enabled: bool = true
 @export var wheel_config: WeaponWheelConfig = preload("res://data/input/weapon_wheel.tres")
 
 var slots: Array[Slot] = []
 var current: int = 0
+## Snatched single-magazine enemy firearm override (never added to `slots` / weapon wheel).
+var _snatched: Slot = null
+var _snatched_id: StringName = &""
+var _snatched_rigs: Dictionary[StringName, ViewmodelRig] = {}
+var _snatched_empty_t: float = -1.0
+## True while a snatched first-person melee weapon (Fire Axe / Cleaver) is wielded.
+var _melee_stowed: bool = false
 ## Active gun's data / mechanism / procedural motion.
 var data: WeaponData:
 	get:
+		if _snatched != null:
+			return _snatched.data
 		return slots[current].data if not slots.is_empty() else loadout[0]
 var mechanism: GunMechanism:
 	get:
-		return slots[current].mechanism
+		return _snatched.mechanism if _snatched != null else slots[current].mechanism
 var motion: ViewmodelMotion:
 	get:
-		return slots[current].motion
+		return _snatched.motion if _snatched != null else slots[current].motion
 ## 0..1 aim-down-sights amount (linear in time; `ads_visual()` is eased).
 var ads: float = 0.0
 var aim_held: bool = false
@@ -314,26 +327,42 @@ static func eye_transform(eye_pos: Vector3, look: Vector3) -> Transform3D:
 	return eye.affine_inverse()
 
 
+func active_slot() -> Slot:
+	return _snatched if _snatched != null else slots[current]
+
+
+func is_snatched_active() -> bool:
+	return _snatched != null
+
+
+func snatched_id() -> StringName:
+	return _snatched_id
+
+
+func is_melee_stowed() -> bool:
+	return _melee_stowed
+
+
 func has_shell_types() -> bool:
 	return not data.ammo_types.is_empty()
 
 
 ## The load in the chamber (fires next), in the magazine, and selected (null for guns without shell types).
 func chamber_ammo() -> AmmoData:
-	return slots[current].ammo(mechanism.chamber_ammo)
+	return active_slot().ammo(mechanism.chamber_ammo)
 
 
 func magazine_ammo() -> AmmoData:
-	return slots[current].ammo(mechanism.mag_ammo)
+	return active_slot().ammo(mechanism.mag_ammo)
 
 
 func selected_ammo() -> AmmoData:
-	return slots[current].ammo(mechanism.load_ammo)
+	return active_slot().ammo(mechanism.load_ammo)
 
 
 ## What the next shot fires: the chambered load's round data.
 func round_data() -> WeaponData:
-	return slots[current].round_for(mechanism.chamber_ammo)
+	return active_slot().round_for(mechanism.chamber_ammo)
 
 
 ## A shell-type press is waiting out its delay, or the swap it asked for hasn't finished.
@@ -385,7 +414,7 @@ func _rounds_in_view() -> int:
 func optic_on() -> bool:
 	if data.integral_optic:
 		return true
-	var a: AmmoData = slots[current].ammo(_shown_ammo())
+	var a: AmmoData = active_slot().ammo(_shown_ammo())
 	return a != null and a.use_optic
 
 
@@ -397,7 +426,7 @@ func scope_amount() -> float:
 
 
 func rig() -> ViewmodelRig:
-	return slots[current].rig
+	return active_slot().rig
 
 
 ## Eased ADS amount for visuals, FOV and sensitivity.
@@ -441,11 +470,144 @@ func unstow() -> void:
 	stowed = false
 	stowed_by = null
 	_stow_left = 0.0
-	slots[current].rig.visible = true
+	if _melee_stowed:
+		return
+	active_slot().rig.visible = true
 	motion.start_draw()
 	_bolt_home_if_dry()
 	mechanism.draw()
 	Sfx.play_ui(&"draw", -4.0)
+
+
+## Equips a snatched single-magazine enemy firearm (never added to `slots` / Weapon Wheel).
+func equip_snatched(id: StringName, p_data: WeaponData, model_paths: PackedStringArray, vm_cfg: ViewmodelConfig,
+		boost: float = 2.6) -> void:
+	if p_data == null or _player == null:
+		return
+	if wheel_open:
+		_close_wheel(false)
+	if not slots.is_empty():
+		for ev: StringName in mechanism.holster():
+			_handle(ev)
+	_stop_charge_whine()
+	_finish_lever()
+	_clinch_return = -1
+	switching_to = -1
+	_select_left = -1.0
+	if not slots.is_empty():
+		slots[current].rig.visible = false
+	if _snatched != null and is_instance_valid(_snatched.rig):
+		_snatched.rig.visible = false
+	var rig_node: ViewmodelRig = _snatched_rigs.get(id)
+	if rig_node == null or not is_instance_valid(rig_node):
+		rig_node = ViewmodelRig.new()
+		rig_node.name = "ViewmodelSnatched_" + String(id)
+		rig_node.config = vm_cfg
+		rig_node.model_paths = model_paths
+		rig_node.visible = false
+		if _player.camera():
+			_player.camera().add_child(rig_node)
+		else:
+			add_child(rig_node)
+		_snatched_rigs[id] = rig_node
+	rig_node.visible = true
+	if _player.colors:
+		rig_node.repaint(_player.colors)
+	var slot: Slot = Slot.new(p_data, rig_node)
+	# A full load with the round ready to fire. Snatched guns use open-bolt
+	# bookkeeping (closed_bolt = false), where the next round counts as
+	# `chambered`; leaving it unchambered with no reserve made every pull a dry click.
+	slot.mechanism.magazine = p_data.magazine_size - (0 if p_data.closed_bolt else 1)
+	slot.mechanism.chambered = true
+	slot.mechanism.reserve = 0
+	_snatched = slot
+	_snatched_id = id
+	_snatched_empty_t = -1.0
+	_melee_stowed = false
+	ads = 0.0
+	bloom = 0.0
+	sustained = 0.0
+	motion.start_draw()
+	mechanism.draw()
+	_draw_boost = maxf(boost, 1.0)
+	apply_tuning()
+	if laser:
+		laser.set_data(data)
+	weapon_changed.emit(data)
+	ammo_changed.emit(mechanism.loaded(), mechanism.reserve)
+
+
+## Clears snatched firearm without restoring the owned gun (used when switching straight to a melee weapon).
+func clear_snatched_silent() -> void:
+	if _snatched == null:
+		return
+	_stop_charge_whine()
+	_finish_lever()
+	if is_instance_valid(_snatched.rig):
+		_snatched.rig.visible = false
+	_snatched = null
+	_snatched_id = &""
+	_snatched_empty_t = -1.0
+
+
+## Discards the snatched firearm and snaps rapidly back to the player's owned gun.
+func discard_snatched(boost: float = 2.2) -> void:
+	if _snatched == null:
+		return
+	clear_snatched_silent()
+	if stowed or _melee_stowed or slots.is_empty():
+		return
+	ads = 0.0
+	bloom = 0.0
+	sustained = 0.0
+	slots[current].rig.visible = true
+	_touch_rig(slots[current].rig)
+	motion.start_draw()
+	_bolt_home_if_dry()
+	mechanism.draw()
+	_draw_boost = maxf(boost, 1.0)
+	apply_tuning()
+	if laser:
+		laser.set_data(data)
+	Sfx.play_ui(&"draw", -4.0)
+	weapon_changed.emit(data)
+	ammo_changed.emit(mechanism.loaded(), mechanism.reserve)
+
+
+## Hides or restores the player's gun rig while a snatched first-person melee weapon is wielded.
+func set_melee_stowed(on: bool, boost: float = 2.2, restore_draw: bool = true) -> void:
+	if on == _melee_stowed:
+		return
+	_melee_stowed = on
+	if on:
+		if wheel_open:
+			_close_wheel(false)
+		if not slots.is_empty():
+			for ev: StringName in mechanism.holster():
+				_handle(ev)
+		_stop_charge_whine()
+		_finish_lever()
+		switching_to = -1
+		ads = 0.0
+		if not slots.is_empty():
+			active_slot().rig.visible = false
+	else:
+		if restore_draw and not stowed and _snatched == null and not slots.is_empty():
+			ads = 0.0
+			bloom = 0.0
+			sustained = 0.0
+			slots[current].rig.visible = true
+			_touch_rig(slots[current].rig)
+			motion.start_draw()
+			_bolt_home_if_dry()
+			mechanism.draw()
+			_draw_boost = maxf(boost, 1.0)
+			apply_tuning()
+			if laser:
+				laser.set_data(data)
+			Sfx.play_ui(&"draw", -4.0)
+			weapon_changed.emit(data)
+			ammo_changed.emit(mechanism.loaded(), mechanism.reserve)
 
 
 ## An open bolt without a hold-open (the MP40) run dry stays home on the empty
@@ -548,8 +710,15 @@ static func wheel_slot(stick: Vector2, count: int) -> int:
 	return posmod(roundi(angle / (TAU / count)), count)
 
 
-## A tap on Y: back to the gun you had before (the next one if there isn't one).
+## A tap on Y: discard a snatched weapon/blade and snap back to your gun, else swap to previous gun.
 func quick_switch() -> void:
+	if _snatched != null or _melee_stowed:
+		if _player and _player.snatch:
+			_player.snatch.discard_active(true, true)
+		else:
+			discard_snatched()
+			set_melee_stowed(false)
+		return
 	_clinch_return = -1
 	var target: int = previous if previous >= 0 and previous != current else (current + 1) % slots.size()
 	request_switch(target)
@@ -558,7 +727,7 @@ func quick_switch() -> void:
 func _open_wheel() -> void:
 	wheel_open = true
 	wheel_pick = current
-	wheel_category = data.wheel_category
+	wheel_category = slots[current].data.wheel_category
 	_category_pick[wheel_category] = current
 	_player.look_blocked = true
 	TimeControl.set_slowmo(wheel_config.time_scale)
@@ -572,6 +741,21 @@ func _close_wheel(apply: bool) -> void:
 	TimeControl.set_slowmo(1.0)
 	if apply:
 		_category_pick[wheel_category] = wheel_pick
+	if apply and (_snatched != null or _melee_stowed):
+		if _player and _player.snatch:
+			_player.snatch.discard_active(true, wheel_pick == current)
+		else:
+			clear_snatched_silent()
+			set_melee_stowed(false, 2.2, wheel_pick == current)
+		if wheel_pick != current:
+			_clinch_return = -1
+			_activate(wheel_pick)
+			motion.start_draw()
+			_bolt_home_if_dry()
+			mechanism.draw()
+			_draw_boost = 2.0
+			Sfx.play_ui(&"draw", -4.0)
+		return
 	if apply and wheel_pick != current and wheel_pick != switching_to:
 		_clinch_return = -1
 		request_switch(wheel_pick)
@@ -579,7 +763,8 @@ func _close_wheel(apply: bool) -> void:
 
 ## Y and the wheel, in real time (the wheel slows the game down).
 func _update_wheel() -> void:
-	var active: bool = input_enabled and _player.input_enabled and not stowed
+	var melee_locked: bool = _player.melee_weapon != null and (_player.melee_weapon.is_embedded() or _player.melee_weapon.is_wrenching())
+	var active: bool = input_enabled and _player.input_enabled and not stowed and not melee_locked
 	var held: bool = _script_y if _script_wheel else (active and not _scripted and Input.is_action_pressed(&"switch_weapon"))
 	var now: int = Time.get_ticks_msec()
 	if held and _y_down_ms < 0:
@@ -638,12 +823,46 @@ func _check_enemy() -> void:
 		n = n.get_parent()
 
 
+## When true (Survival 2.0), equipped weapons use duplicated WeaponData with finite reserves.
+var survival_finite_ammo: bool = false
+
+
+## Balanced starting reserve ammo for Survival 2.0 (Plan 2026 W2.3):
+## ~4-5 mags for pistols/SMGs/rifles, 28-32 shells for shotguns, 18 grenades for M32, 300 for MG42.
+static func survival_reserve_for(g: WeaponData) -> int:
+	if g == null:
+		return 60
+	if g.grenade != null:
+		return 18
+	if g.magazine_size >= 100:
+		return 300
+	if g.weapon_class == WeaponData.WeaponClass.SHOTGUN:
+		return clampi(g.magazine_size * 4, 24, 32)
+	if g.weapon_class == WeaponData.WeaponClass.HEAVY:
+		return g.magazine_size * 4
+	if g.magazine_size <= 32:
+		return g.magazine_size * 5
+	return g.magazine_size * 4
+
+
+func _slot_data_for(g: WeaponData, finite: bool) -> WeaponData:
+	if not finite or g == null:
+		return g
+	var copy: WeaponData = g.duplicate() as WeaponData
+	copy.infinite_reserve = false
+	copy.reserve_ammo = survival_reserve_for(g)
+	return copy
+
+
 ## Carries only these guns (Survival, docs/design.md §8.2: you start with
 ## one and pick up more). Each keeps its viewmodel rig; the first is drawn.
 ## Guns that aren't in `loadout` are skipped.
-func set_guns(guns: Array[WeaponData]) -> void:
+func set_guns(guns: Array[WeaponData], finite_ammo: bool = false) -> void:
+	survival_finite_ammo = finite_ammo
 	if wheel_open:
 		_close_wheel(false)
+	clear_snatched_silent()
+	_melee_stowed = false
 	_stop_charge_whine()
 	slots.clear()
 	for i: int in loadout.size():
@@ -651,7 +870,7 @@ func set_guns(guns: Array[WeaponData]) -> void:
 	for g: WeaponData in guns:
 		var i: int = loadout.find(g)
 		if i >= 0:
-			slots.append(Slot.new(g, get_node(rig_paths[i]) as ViewmodelRig))
+			slots.append(Slot.new(_slot_data_for(g, finite_ammo), get_node(rig_paths[i]) as ViewmodelRig, g))
 	if slots.is_empty():
 		return
 	current = 0
@@ -659,29 +878,118 @@ func set_guns(guns: Array[WeaponData]) -> void:
 	_activate(0)
 	previous = -1
 	select_now(0)
+	_emit_ammo()
 
 
 ## Adds a gun (a supply drop) and draws it. Returns its slot, or -1.
-func give_gun(g: WeaponData) -> int:
+func give_gun(g: WeaponData, finite_ammo: bool = false) -> int:
 	for i: int in slots.size():
-		if slots[i].data == g:
+		if slots[i].source_data == g or slots[i].data == g:
 			return i
 	var at: int = loadout.find(g)
 	if at < 0:
 		return -1
+	var use_finite: bool = finite_ammo or survival_finite_ammo
 	var rig_node: ViewmodelRig = get_node(rig_paths[at]) as ViewmodelRig
 	rig_node.visible = false
-	slots.append(Slot.new(g, rig_node))
+	slots.append(Slot.new(_slot_data_for(g, use_finite), rig_node, g))
 	var idx: int = slots.size() - 1
 	if not stowed:
 		request_switch(idx)
 	return idx
 
 
+## Drops an owned gun by slot index (Survival Field Terminal). Requires at least 2 guns.
+func drop_gun(slot_index: int) -> WeaponData:
+	if slots.size() <= 1 or slot_index < 0 or slot_index >= slots.size():
+		return null
+	if wheel_open:
+		_close_wheel(false)
+	var removed: Slot = slots[slot_index]
+	if is_instance_valid(removed.rig):
+		removed.rig.visible = false
+	slots.remove_at(slot_index)
+	_category_pick.clear()
+	previous = -1
+	switching_to = -1
+	if current == slot_index:
+		current = mini(slot_index, slots.size() - 1)
+		select_now(current)
+	elif current > slot_index:
+		current -= 1
+	_emit_ammo()
+	return removed.source_data
+
+
+## Drops an owned gun matching `g` (source or active WeaponData).
+func drop_gun_by_data(g: WeaponData) -> bool:
+	for i: int in slots.size():
+		if slots[i].source_data == g or slots[i].data == g:
+			return drop_gun(i) != null
+	return false
+
+
+## Total remaining ammo fraction across finite owned slots (1.0 in infinite-ammo Sandbox).
+func total_ammo_fraction() -> float:
+	var have: int = 0
+	var max_total: int = 0
+	for s: Slot in slots:
+		if s.data.infinite_reserve:
+			continue
+		have += s.mechanism.loaded() + s.mechanism.reserve
+		max_total += s.mechanism.capacity() + s.data.reserve_ammo
+	if max_total <= 0:
+		return 1.0
+	return clampf(float(have) / float(max_total), 0.0, 1.0)
+
+
+## Restores `mags` magazines of reserve ammo to the active finite gun (or most-depleted owned gun).
+## Returns the actual number of rounds added.
+func add_ammo_mags(mags: float = 1.5) -> int:
+	if slots.is_empty():
+		return 0
+	var target: Slot = null
+	var cur: Slot = slots[current]
+	if not cur.data.infinite_reserve and cur.mechanism.reserve < cur.data.reserve_ammo:
+		target = cur
+	else:
+		var lowest_frac: float = 2.0
+		for s: Slot in slots:
+			if s.data.infinite_reserve or s.mechanism.reserve >= s.data.reserve_ammo:
+				continue
+			var frac: float = float(s.mechanism.reserve) / float(maxi(s.data.reserve_ammo, 1))
+			if frac < lowest_frac:
+				lowest_frac = frac
+				target = s
+	if target == null:
+		return 0
+	var before: int = target.mechanism.reserve
+	var add: int = maxi(1, roundi(float(target.data.magazine_size) * mags))
+	target.mechanism.reserve = mini(target.data.reserve_ammo, before + add)
+	var gained: int = target.mechanism.reserve - before
+	if gained > 0 and target == active_slot():
+		_emit_ammo()
+	return gained
+
+
+## Refills magazine and reserve of every owned gun (Survival Terminal Full Ammo Resupply).
+func refill_all_ammo() -> void:
+	for s: Slot in slots:
+		s.mechanism.magazine = s.data.magazine_size if s.data.closed_bolt else s.data.magazine_size - 1
+		s.mechanism.chambered = true
+		s.mechanism.reserve = s.data.reserve_ammo
+		if s.data.cylinder_chambers > 0:
+			s.chambers.fill(CHAMBER_LIVE)
+	if not slots.is_empty():
+		_emit_ammo()
+
+
 ## Switches to gun `index` immediately, already drawn (tests, demos, spawn).
 func select_now(index: int) -> void:
 	if index < 0 or index >= slots.size():
 		return
+	clear_snatched_silent()
+	_melee_stowed = false
 	_activate(index)
 	motion.pose_pos.reset()
 	motion.pose_rot.reset()
@@ -709,7 +1017,7 @@ func request_switch(index: int = -1, boost: float = 1.0) -> void:
 ## The Clinch's sidearm (docs/design.md §5.7c): the gun in your hand if it's a
 ## sidearm, else the last one you used, else the first you carry (-1: none).
 func sidearm_slot() -> int:
-	if not slots.is_empty() and data.sidearm:
+	if not slots.is_empty() and slots[current].data.sidearm:
 		return current
 	if _last_sidearm >= 0 and _last_sidearm < slots.size() and slots[_last_sidearm].data.sidearm:
 		return _last_sidearm
@@ -724,6 +1032,8 @@ func sidearm_slot() -> int:
 ## With no sidearm the gun goes away (only a sidearm fires over his shoulder).
 func clinch_begin(boost: float) -> void:
 	if slots.is_empty() or stowed:
+		return
+	if _snatched != null and _snatched.data.sidearm:
 		return
 	if wheel_open:
 		_close_wheel(false)
@@ -812,13 +1122,15 @@ func proficiency() -> float:
 	return _player.body.proficiency(data.weapon_class) if _player and _player.body else 1.0
 
 
-## Recoil multiplier: recoil stat ÷ proficiency (heavy: also strength, structure).
+## Recoil multiplier: recoil stat ÷ proficiency (heavy: also strength, structure),
+## × how hard the gun fights a body too weak for it (`strain`).
 func recoil_scale() -> float:
-	return _player.body.recoil_scale(data.weapon_class) if _player and _player.body else 1.0
+	var r: float = _player.body.recoil_scale(data.weapon_class) if _player and _player.body else 1.0
+	return r * strained(data.strain_recoil)
 
 
 func aim_rate() -> float:
-	return maxf(_stat(&"aim_speed") * proficiency(), 0.1)
+	return maxf(_stat(&"aim_speed") * proficiency(), 0.1) / strained(data.strain_aim)
 
 
 func reload_rate() -> float:
@@ -826,7 +1138,28 @@ func reload_rate() -> float:
 
 
 func handling() -> float:
-	return maxf(_stat(&"handling"), 0.1)
+	return maxf(_stat(&"handling"), 0.1) / strained(data.strain_aim)
+
+
+## Usable strength (the skeleton's cap applied; 1 with no body).
+func usable_strength() -> float:
+	return _player.body.usable_strength() if _player and _player.body else 1.0
+
+
+## How hard the current gun fights the body (docs/design.md §4.15): its
+## `wield_strength` ÷ usable strength. 1 = as tuned; above 1 the body is too
+## weak for it (straining); below 1 it's mastered, down to `strain_floor`.
+## Guns with no requirement: always 1.
+func strain() -> float:
+	if data == null or data.wield_strength <= 0.0:
+		return 1.0
+	return clampf(data.wield_strength / maxf(usable_strength(), 0.1), data.strain_floor, 3.0)
+
+
+## `strain()` raised to `power` (each handling value has its own exponent).
+func strained(power: float) -> float:
+	var k: float = strain()
+	return 1.0 if is_equal_approx(k, 1.0) else pow(k, power)
 
 
 ## A heavy gun's handling penalty (1 - scale) shrinks with the body's carry
@@ -836,7 +1169,7 @@ func carry_scale(scale: float) -> float:
 	if _player == null or _player.body == null or is_equal_approx(scale, 1.0):
 		return scale
 	var k: float = clampf(_player.body.frame.carry_kg / maxf(_player.body.stat(&"carry_kg"), 1.0), 0.0, 2.0)
-	return clampf(1.0 - (1.0 - scale) * k, 0.1, 1.0)
+	return clampf(1.0 - (1.0 - scale) * k * strained(data.strain_carry), 0.1, 1.0)
 
 
 ## Re-reads tuning that springs cache (call after editing `data` live).
@@ -846,6 +1179,11 @@ func apply_tuning() -> void:
 		s.ads_xform = ads_transform(s.data)
 		s.optic_xform = eye_transform(s.data.optic_eye_position, s.data.optic_look_target)
 		s.build_rounds()
+	if _snatched != null:
+		_snatched.motion.apply_tuning()
+		_snatched.ads_xform = ads_transform(_snatched.data)
+		_snatched.optic_xform = eye_transform(_snatched.data.optic_eye_position, _snatched.data.optic_look_target)
+		_snatched.build_rounds()
 	cam_recoil.frequency = data.camera_spring_hz
 	cam_recoil.damping = data.camera_spring_damping
 
@@ -862,11 +1200,12 @@ func _touch_rig(r: ViewmodelRig) -> void:
 	var prev_rig: ViewmodelRig = slots[previous].rig if previous >= 0 and previous < slots.size() else null
 	var next_rig: ViewmodelRig = slots[switching_to].rig if switching_to >= 0 and switching_to < slots.size() else null
 	var cur_rig: ViewmodelRig = slots[current].rig if current >= 0 and current < slots.size() else null
+	var sn_rig: ViewmodelRig = _snatched.rig if _snatched != null else null
 	while _loaded_rigs.size() > MAX_RESIDENT_RIGS:
 		var evict: int = -1
 		for i: int in _loaded_rigs.size():
 			var cand: ViewmodelRig = _loaded_rigs[i]
-			if cand != cur_rig and cand != prev_rig and cand != next_rig and not cand.visible:
+			if cand != cur_rig and cand != prev_rig and cand != next_rig and cand != sn_rig and not cand.visible:
 				evict = i
 				break
 		if evict < 0:
@@ -899,6 +1238,15 @@ func _activate(index: int) -> void:
 func _physics_process(delta: float) -> void:
 	# The gun runs in the player's time (faster than the world while dilated).
 	delta *= TimeControl.player_boost()
+	if _melee_stowed:
+		# A snatched melee weapon owns RT & LT; holstered firearms keep idling cleanly.
+		for i: int in slots.size():
+			slots[i].mechanism.idle(delta)
+		trigger_held = false
+		aim_held = false
+		ads = 0.0
+		over_enemy = false
+		return
 	var active: bool = input_enabled and _player.input_enabled
 	var pull: bool = false
 	var held: bool = false
@@ -929,6 +1277,17 @@ func _physics_process(delta: float) -> void:
 			ammo_step -= 1
 	else:
 		aim_held = false
+
+	# Snatched firearms have a single magazine (0 reserve, no reload); toss away when dry!
+	if _snatched != null:
+		if reload:
+			reload = false
+			if mechanism.loaded() == 0:
+				if _player and _player.snatch:
+					_player.snatch.discard_active(true, true)
+				else:
+					discard_snatched()
+				return
 
 	# Shell type: pick now, swap once the presses stop.
 	if ammo_step != 0 and not is_switching() and not stowed and not wheel_open:
@@ -980,7 +1339,7 @@ func _physics_process(delta: float) -> void:
 		if _stow_left > 0.0:
 			_stow_left -= delta
 			if _stow_left <= 0.0:
-				slots[current].rig.visible = false
+				active_slot().rig.visible = false
 	if switch:
 		quick_switch()
 	if is_switching():
@@ -1024,7 +1383,7 @@ func _physics_process(delta: float) -> void:
 
 	# Holstered guns keep recharging and cooling.
 	for i: int in slots.size():
-		if i != current:
+		if _snatched != null or i != current:
 			slots[i].mechanism.idle(delta)
 	var before: int = mechanism.loaded()
 	mechanism.reload_rate = reload_rate()
@@ -1036,6 +1395,28 @@ func _physics_process(delta: float) -> void:
 		_handle(ev)
 	if mechanism.loaded() != before or events.has(GunMechanism.EV_MAG_IN):
 		ammo_changed.emit(mechanism.loaded(), mechanism.reserve)
+
+	# Single-mag snatched firearm ran dry: brief beat after the last shot (waiting out pump stroke), then toss aside!
+	if _snatched != null and mechanism.loaded() == 0:
+		var busy_cycle: bool = (data.pump_action or data.lever_action) and (lever_t >= 0.0 or _lever_wait >= 0.0)
+		if events.has(GunMechanism.EV_DRY_FIRE):
+			if _player and _player.snatch:
+				_player.snatch.discard_active(true, true)
+			else:
+				discard_snatched()
+			return
+		if not busy_cycle:
+			if _snatched_empty_t < 0.0:
+				var delay: float = _player.snatch_config.empty_discard_delay if _player and _player.snatch_config else 0.24
+				_snatched_empty_t = delay
+			else:
+				_snatched_empty_t -= delta
+				if _snatched_empty_t <= 0.0:
+					if _player and _player.snatch:
+						_player.snatch.discard_active(true, true)
+					else:
+						discard_snatched()
+					return
 
 	# ADS: hold LT. Reloading and switching drop the sights.
 	var can_aim: bool = aim_held and not is_reloading() and not _player.is_sprinting() and not is_switching()
@@ -1058,6 +1439,9 @@ func _physics_process(delta: float) -> void:
 		move_f *= _player.dropkick_config.dive_move_spread_scale
 		air_k = _player.dropkick_config.dive_air_spread_scale
 	spread = r.spread_deg(ads, move_f, not _player.is_on_floor(), bloom, walk, _stat(&"stability"), air_k) / sqrt(proficiency())
+	if data.wield_strength > 0.0:
+		# Too heavy for the arms: the cone opens (the hip more than the shoulder).
+		spread *= lerpf(strained(data.strain_spread), strained(data.strain_spread * 0.5), ads)
 	if hold_fire == &"sidearm" and _player.clinch:
 		# The wrist braced on his shoulder.
 		spread *= lerpf(_player.clinch.cfg.shield_hip_spread, 1.0, ads)
@@ -1070,11 +1454,26 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	delta *= TimeControl.player_boost()
 	_update_wheel()
-	enemy_amount = move_toward(enemy_amount, 1.0 if over_enemy else 0.0, TimeControl.real_delta(delta / TimeControl.player_boost()) / 0.06)
-	var a: float = ads_visual()
-	# Camera: recoil springs back; FOV and look speed follow the sights.
+	# Camera recoil always steps so melee strikes & snatch catches kick the view smoothly.
 	cam_recoil.step(delta)
 	_player.set_camera_recoil(cam_recoil.value)
+	if _melee_stowed:
+		enemy_amount = 0.0
+		_player.fov_scale = 1.0
+		_player.look_scale = 1.0
+		_player.move_scale = 1.0
+		_player.sprint_scale = 1.0
+		_player.jump_scale = 1.0
+		_player.view_steady = 0.0
+		if _player.aim_assist:
+			_player.aim_assist.ads = 0.0
+		if laser:
+			laser.hide_laser()
+		if smoke:
+			smoke.follow(Vector3.INF, delta)
+		return
+	enemy_amount = move_toward(enemy_amount, 1.0 if over_enemy else 0.0, TimeControl.real_delta(delta / TimeControl.player_boost()) / 0.06)
+	var a: float = ads_visual()
 	var optic: bool = optic_on()
 	var fov: float = data.optic_fov_scale if optic else data.ads_fov_scale
 	var sens: float = data.optic_sensitivity if optic else data.ads_sensitivity
@@ -1093,8 +1492,11 @@ func _process(delta: float) -> void:
 		pose = 2
 	elif _player.is_sprinting() and not firing_on_the_run():
 		pose = 1
-	var s: Slot = slots[current]
+	var s: Slot = active_slot()
 	_player.view_steady = a
+	# A gun too heavy for the arms swings wider and shakes when held up (docs/design.md §4.15).
+	s.motion.weight = strained(data.strain_sway)
+	s.motion.tremor_deg = data.strain_tremor_deg * clampf(strain() - 0.85, 0.0, 2.0) * lerpf(0.55, 1.0, a)
 	s.motion.update(delta, a, _player.look_velocity, _move_fraction(), _player.is_on_floor(), pose, _player.gait)
 	# The Clinch's over-the-shoulder stance (docs/design.md §5.7c): from the hip
 	# the sidearm is pushed out over his right shoulder, part of the way to the
@@ -1210,9 +1612,9 @@ func aim_forward() -> Vector3:
 		return Vector3.FORWARD
 	var forward: Vector3 = -cam.global_basis.z
 	var k: float = data.aim_follows_gun
-	if k <= 0.0 or slots.is_empty():
+	if k <= 0.0 or (slots.is_empty() and _snatched == null):
 		return forward
-	var s: Slot = slots[current]
+	var s: Slot = active_slot()
 	var rest: Transform3D = s.hip_xform.interpolate_with(s.optic_xform if optic_on() else s.ads_xform, ads_visual())
 	var turn_w: Basis = Basis.from_euler(s.motion.aim_rotation_deg() * (PI / 180.0))
 	var d0: Vector3 = (rest.basis * Vector3.RIGHT).normalized()
@@ -1362,7 +1764,7 @@ func _handle(ev: StringName) -> void:
 				motion.lock_slide()  # hand pulls the charging handle back to rack the old shell out
 		GunMechanism.EV_EJECT_CHAMBERED:
 			var gun: Transform3D = rig().global_transform
-			var spent: AmmoData = slots[current].ammo(mechanism.ejected_ammo)
+			var spent: AmmoData = active_slot().ammo(mechanism.ejected_ammo)
 			var vel: Vector3 = gun.basis * (data.ejection_velocity * 0.6) + _player.velocity
 			Fx.eject_shell(gun * data.ejection_point, vel, gun.basis, spent.color if spent and data.shotshell else Color(0, 0, 0, 0))
 		GunMechanism.EV_SLIDE_RELEASE when data.speedloader:
@@ -1399,8 +1801,8 @@ func _handle(ev: StringName) -> void:
 
 func _fire() -> void:
 	# The round that just left: the load that was in the chamber.
-	var r: WeaponData = slots[current].round_for(mechanism.fired_ammo)
-	var shell: AmmoData = slots[current].ammo(mechanism.fired_ammo)
+	var r: WeaponData = active_slot().round_for(mechanism.fired_ammo)
+	var shell: AmmoData = active_slot().ammo(mechanism.fired_ammo)
 	var cam: Camera3D = _player.camera()
 	var eye: Transform3D = cam.global_transform
 	var forward: Vector3 = aim_forward()
@@ -1419,6 +1821,12 @@ func _fire() -> void:
 				Ballistics.random_in_cone(to_aim, spread, _rng), plasma_shot_charge, _player)
 	elif r.grenade:
 		_launch(r, muzzle.origin, forward)
+	elif r.bolt:
+		# From the muzzle toward what the sights are on: a rocket, it converges on the aim point.
+		var from_b: Vector3 = _launch_origin(eye.origin, muzzle.origin)
+		var to_b: Vector3 = (_view_point(eye.origin, forward, 600.0) - from_b).normalized()
+		BoltRounds.get_for(self).launch(r, from_b, Ballistics.random_in_cone(to_b, spread, _rng), _player, _player.velocity)
+		Sfx.play_at(&"bolter_ignite", muzzle.origin + muzzle.basis.x.normalized() * 1.2, -2.0, 0.08)
 	else:
 		# Pellets: a pattern around the aim point, all one volley (one shot in the stats).
 		var volley: int = 0
@@ -1466,6 +1874,8 @@ func _fire() -> void:
 	if data.ejects_shells:
 		var eject_vel: Vector3 = gun.basis * data.ejection_velocity + _player.velocity
 		var hull: Color = shell.color if shell and data.shotshell else Color(0, 0, 0, 0)
+		if data.bolt and data.shotshell:
+			hull = data.hull_color  # the bolt's big brass case
 		Fx.eject_shell(gun * data.ejection_point, eject_vel, gun.basis, hull)
 	var loud: float = lerpf(0.35, 1.0, plasma_shot_charge) if r.plasma else lerpf(0.55, 1.0, power)
 	Sfx.play_shot(r, _tail_cooldown <= 0.0, linear_to_db(loud))
@@ -1867,7 +2277,7 @@ func _update_fire_control(delta: float) -> void:
 ## Steps a round fired now (no spread) until it hits something, ~2 s at most.
 func _predict_impact(g: GrenadeData, eye: Vector3) -> void:
 	impact_point = Vector3.INF
-	if stowed or is_switching() or not slots[current].rig.visible:
+	if stowed or is_switching() or not active_slot().rig.visible:
 		return
 	var muzzle: Vector3 = rig().global_transform * data.muzzle_point
 	var p: Vector3 = _launch_origin(eye, muzzle)
@@ -1918,7 +2328,7 @@ func _update_cylinder(delta: float, s: Slot) -> void:
 
 
 func _cylinder_fired() -> void:
-	var s: Slot = slots[current]
+	var s: Slot = active_slot()
 	s.chambers[s.bore] = CHAMBER_SPENT
 	s.bore = (s.bore + 1) % data.cylinder_chambers
 	s.cyl_target += 360.0 / float(data.cylinder_chambers)
@@ -1949,7 +2359,7 @@ func reload_turn() -> float:
 ## The speedloader is in: a live round in as many chambers as the gun holds
 ## now, from the one on the bore.
 func _cylinder_speedloaded() -> void:
-	var s: Slot = slots[current]
+	var s: Slot = active_slot()
 	var n: int = data.cylinder_chambers
 	var live: int = mini(mechanism.loaded(), n)
 	for i: int in n:
@@ -1960,7 +2370,7 @@ func _cylinder_speedloaded() -> void:
 ## throws every case, live ones too: they go back in the pouch, the mechanism
 ## counts them back into the reserve).
 func _cylinder_cases_out() -> void:
-	var s: Slot = slots[current]
+	var s: Slot = active_slot()
 	var gun: Transform3D = rig().global_transform
 	var swing: Basis = Basis(Vector3.RIGHT, deg_to_rad(data.crane_swing_deg))
 	var rear: Vector3 = data.crane_hinge + swing * (data.cylinder_axis + Vector3(0.06, 0.0, 0.0) - data.crane_hinge)
@@ -1978,7 +2388,7 @@ func _cylinder_cases_out() -> void:
 
 ## A round goes into the first empty chamber after the bore (firing order).
 func _cylinder_round_in() -> void:
-	var s: Slot = slots[current]
+	var s: Slot = active_slot()
 	var n: int = data.cylinder_chambers
 	for i: int in n:
 		var k: int = (s.bore + i) % n
@@ -1989,7 +2399,7 @@ func _cylinder_round_in() -> void:
 
 ## Closed: the spring turns the next live chamber onto the bore.
 func _cylinder_closed() -> void:
-	var s: Slot = slots[current]
+	var s: Slot = active_slot()
 	var n: int = data.cylinder_chambers
 	if s.chambers[s.bore] == CHAMBER_LIVE:
 		return
@@ -2004,7 +2414,7 @@ func _cylinder_closed() -> void:
 ## Chambers holding a live round (tests).
 func live_chambers() -> int:
 	var n: int = 0
-	for c: int in slots[current].chambers:
+	for c: int in active_slot().chambers:
 		if c == CHAMBER_LIVE:
 			n += 1
 	return n

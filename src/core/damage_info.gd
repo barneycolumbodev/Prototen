@@ -11,6 +11,7 @@ enum Flags {
 	PENETRATED = 2,  ## the round passed through something before this hit
 	PASS_THROUGH = 4,  ## the round exits the victim
 	HEAVY = 8,  ## triggers hit-stop and stronger reactions
+	AMBUSH = 16,  ## hit landed on an unaware or flanked target (stealth ambush)
 }
 
 var amount: float = 0.0

@@ -10,6 +10,7 @@ extends CharacterBody3D
 @export var movement: MovementConfig = preload("res://data/player/movement_default.tres")
 @export var dropkick_config: DropkickConfig = preload("res://data/player/dropkick_default.tres")
 @export var clinch_config: ClinchConfig = preload("res://data/player/clinch_default.tres")
+@export var snatch_config: SnatchConfig = preload("res://data/player/snatch_default.tres")
 @export var body_config: PlayerBodyConfig = preload("res://data/player/body_default.tres")
 ## Installed parts (docs/design.md §3). The loadout screen replaces this in M2.
 @export var loadout: BodyLoadout = preload("res://data/body/loadout_default.tres")
@@ -21,6 +22,10 @@ var augments: Augments
 var melee: PlayerMelee
 ## RB grab (docs/design.md §5.7c, docs/clinch-plan.md).
 var clinch: PlayerClinch
+## RB midair weapon catch & chaining (docs/design.md §5.7d).
+var snatch: PlayerSnatch
+## True first-person melee weapon controller (Fire Axe & Chinese Cleaver, RT/LT).
+var melee_weapon: PlayerMeleeWeapon
 ## First-person legs & boots for the midair dropkick (null in bare tests without a camera).
 var dropkick_view: DropkickViewmodel
 ## Turned off while a benchmark or cutscene drives the camera.
@@ -53,6 +58,10 @@ signal died
 signal respawned
 
 var health: float = 200.0
+## Temporary wave overshield (Survival Emergency Armor Plates, Plan 2026 W2.4).
+var overshield: float = 0.0
+## Set true during Survival between-wave intermission so partial heal & Med-Patch persist.
+var regen_paused: bool = false
 ## The bare suit's damage per kJ (PlayerBodyConfig): melee damage is given for it.
 const BASE_DAMAGE_PER_KJ: float = 7.0
 var dead: bool = false
@@ -233,6 +242,13 @@ func _ready() -> void:
 	clinch.name = "Clinch"
 	clinch.cfg = clinch_config
 	add_child(clinch)
+	snatch = PlayerSnatch.new()
+	snatch.name = "Snatch"
+	snatch.cfg = snatch_config
+	add_child(snatch)
+	melee_weapon = PlayerMeleeWeapon.new()
+	melee_weapon.name = "MeleeWeapon"
+	add_child(melee_weapon)
 	_make_dropkick_view.call_deferred()
 	# Snap down curbs and stairs instead of flying off them; constant speed on slopes.
 	floor_snap_length = movement.step_height + 0.05
@@ -424,10 +440,23 @@ func burn_intensity() -> float:
 	return clampf(_burn_left / 1.5, 0.0, 1.0) if not dead else 0.0
 
 
+func set_overshield(amount: float) -> void:
+	overshield = maxf(amount, 0.0)
+
+
+func add_overshield(amount: float) -> void:
+	overshield = maxf(overshield + amount, 0.0)
+
+
 func take_damage(amount: float, from_dir: Vector3) -> void:
 	if dead or invulnerable:
 		return
-	health -= amount
+	var remaining: float = amount
+	if overshield > 0.0:
+		var absorbed: float = minf(overshield, remaining)
+		overshield -= absorbed
+		remaining -= absorbed
+	health -= remaining
 	_since_hit = 0.0
 	damaged.emit(amount, from_dir)
 	EventBus.player_damaged.emit(amount, from_dir)
@@ -440,6 +469,8 @@ func take_damage(amount: float, from_dir: Vector3) -> void:
 		_end_dropkick_immediate()
 		if clinch:
 			clinch.cancel()
+		if snatch:
+			snatch.discard_active(false, false)
 		died.emit()
 		EventBus.player_died.emit()
 
@@ -477,6 +508,8 @@ func _update_hands() -> void:
 	if hands.is_empty() or one_hand:
 		w.unstow()
 		return
+	if snatch and melee_weapon and melee_weapon.is_active():
+		snatch.discard_active(false, false)
 	w.stow()
 	# The HUD shows the rounds of the part in the right hand, if there is one.
 	var owner_part: Node = hands.get(&"right", hands.values()[0])
@@ -528,11 +561,17 @@ func ballistic_exclude() -> Array[RID]:
 	return []
 
 
+var _last_whizz_ms: int = -1000
+
+
 func on_near_miss(shooter: Node, _weapon: WeaponData, distance: float, point: Vector3) -> void:
 	if shooter == self or dead:
 		return
 	suppression = minf(suppression + 0.25 * (1.0 - distance / Ballistics.NEAR_MISS_RADIUS), 1.0)
-	Sfx.play_at(&"whizz", point, -2.0, 0.12)
+	var now: int = Time.get_ticks_msec()
+	if now - _last_whizz_ms >= 110:
+		_last_whizz_ms = now
+		Sfx.play_at(&"whizz", point, -2.0, 0.12)
 
 
 func respawn() -> void:
@@ -541,6 +580,8 @@ func respawn() -> void:
 	_end_dropkick_immediate()
 	if clinch:
 		clinch.cancel()
+	if snatch:
+		snatch.discard_active(false, true)
 	_burn_left = 0.0
 	_burn_dps = 0.0
 	_burn_tick = 0.0
@@ -548,6 +589,8 @@ func respawn() -> void:
 	_dk_cd = 0.0
 	_dk_used = false
 	health = max_health()
+	overshield = 0.0
+	regen_paused = false
 	input_enabled = true
 	suppression = 0.0
 	global_position = spawn_point
@@ -651,7 +694,8 @@ func _process(delta: float) -> void:
 	_move_fov = lerpf(_move_fov, fov_target * fov_scale, 1.0 - exp(-movement.fov_smooth * real_dt))
 	shot_fov_punch = move_toward(shot_fov_punch, 0.0, (shot_fov_punch * 14.0 + 2.0) * real_dt)
 	fov_clinch_deg = move_toward(fov_clinch_deg, 0.0, (absf(fov_clinch_deg) * 9.0 + 1.0) * real_dt)
-	_camera.fov = Settings.vertical_fov * fov_scale * fov_extra_scale + fov_add_deg + fov_punch_deg + shot_fov_punch + _move_fov + fov_clinch_deg
+	var melee_fov: float = melee_weapon.fov_scale() if melee_weapon else 1.0
+	_camera.fov = Settings.vertical_fov * fov_scale * fov_extra_scale * melee_fov + fov_add_deg + fov_punch_deg + shot_fov_punch + _move_fov + fov_clinch_deg
 	if delta > 0.0:
 		var measured: Vector2 = Vector2(-angle_difference(_last_yaw, yaw), angle_difference(_last_pitch, pitch)) / delta
 		look_velocity = look_velocity.lerp(Vector2(rad_to_deg(measured.x), rad_to_deg(measured.y)), clampf(delta * 20.0, 0.0, 1.0))
@@ -689,7 +733,7 @@ func _physics_body(delta: float) -> void:
 			take_damage(_burn_dps * step_t, _burn_from)
 			if dead:
 				return
-	var can_regen: bool = not (body.frame.overheat_stops_regen and body.overheated()) and _burn_left <= 0.0
+	var can_regen: bool = not regen_paused and not (body.frame.overheat_stops_regen and body.overheated()) and _burn_left <= 0.0
 	if can_regen and _since_hit > body.stat(&"regen_delay") and health < max_health():
 		health = minf(health + body.stat(&"regen_rate") * delta, max_health())
 	var cfg: MovementConfig = movement

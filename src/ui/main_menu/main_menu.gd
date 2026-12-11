@@ -353,6 +353,8 @@ func open_kit() -> void:
 		kit.cancelled.connect(_on_kit_cancelled)
 		kit.preview.connect(_dress)
 		add_child(kit)
+	var active_map: String = map_name() if map_path() in ChinatownMap.SURVIVAL_MAPS else String(MAPS[0][1])
+	kit.set_map_name(active_map)
 	kit.visible = true
 	_dress(kit.start_body())
 	_panel.visible = false

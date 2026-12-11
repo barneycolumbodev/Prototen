@@ -171,6 +171,8 @@ var pose: EnemyPose
 var hitboxes: Dictionary[StringName, HitboxPart] = {}
 var material: ShaderMaterial
 var gun: Node3D
+## Snatchable weapon identifier derived from the equipped weapon glTF path (e.g. &"type56", &"hatchet").
+var weapon_id: StringName = &""
 var stance: StringName = &"idle"
 var ragdolling: bool = false
 var frozen: bool = false
@@ -1303,20 +1305,21 @@ static func _legacy_tex(key: StringName) -> Texture2D:
 
 # ------------------------------------------------------------------ gun
 
-func drop_gun(velocity: Vector3) -> RigidBody3D:
+func drop_gun(velocity: Vector3, popped: bool = false, cfg: SnatchConfig = null) -> RigidBody3D:
 	if gun == null:
 		return null
 	var xform: Transform3D = gun.global_transform
-	var body: RigidBody3D = RigidBody3D.new()
+	var body: SnatchableWeapon = SnatchableWeapon.new()
 	body.collision_layer = Ballistics.LAYER_DEBRIS
 	body.collision_mask = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS | Ballistics.LAYER_DEBRIS
-	body.mass = 3.5
+	var is_blade: bool = SnatchableWeapon.is_melee_id(weapon_id)
+	body.mass = 1.4 if is_blade else 3.5
 	body.set_meta(&"surface", &"sheet_metal")
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	var box: BoxShape3D = BoxShape3D.new()
-	box.size = Vector3(0.75, 0.12, 0.05)
+	box.size = Vector3(0.38, 0.12, 0.04) if is_blade else Vector3(0.75, 0.12, 0.05)
 	cs.shape = box
-	cs.position = Vector3(0.12, 0.0, 0.0)
+	cs.position = Vector3(0.08, 0.0, 0.0) if is_blade else Vector3(0.12, 0.0, 0.0)
 	body.add_child(cs)
 	gun.get_parent().remove_child(gun)
 	body.add_child(gun)
@@ -1326,10 +1329,27 @@ func drop_gun(velocity: Vector3) -> RigidBody3D:
 	level.add_child(body)
 	body.global_transform = xform
 	body.linear_velocity = velocity
-	body.angular_velocity = Vector3(randf_range(-4, 4), randf_range(-4, 4), randf_range(-4, 4))
-	body.add_to_group(&"dropped_guns")
+	var spin_max: float = cfg.pop_spin_rad if (popped and cfg) else 4.0
+	body.angular_velocity = Vector3(randf_range(-spin_max, spin_max), randf_range(-spin_max * 0.5, spin_max * 0.5),
+			randf_range(-spin_max, spin_max))
+	body.configure(weapon_id, cfg, popped, false)
 	gun = null
 	return body
+
+
+## Replaces the model in the weapon socket (e.g. MG42 Loader taking over the mounted MG42).
+func swap_gun(scene: PackedScene) -> void:
+	if gun and is_instance_valid(gun):
+		gun.queue_free()
+		gun = null
+	if scene == null or _gun_socket == null:
+		weapon_id = &""
+		return
+	weapon_id = SnatchableWeapon.id_from_scene_path(scene.resource_path)
+	gun = scene.instantiate() as Node3D
+	gun.transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)), Vector3.ZERO)
+	_gun_socket.add_child(gun)
+	GunFlatten.apply(gun)
 
 
 # ------------------------------------------------------------------ build
@@ -1465,6 +1485,7 @@ func _setup_gun() -> void:
 	if config.melee and not config.melee_scenes.is_empty():
 		scene = config.melee_scenes[randi() % config.melee_scenes.size()]
 	if scene:
+		weapon_id = SnatchableWeapon.id_from_scene_path(scene.resource_path)
 		gun = scene.instantiate() as Node3D
 		# Gun model: +X muzzle, +Y up, +Z its right. Weapon bone: +Y along the barrel, +Z up, +X right.
 		gun.transform = Transform3D(Basis(Vector3(0, 1, 0), Vector3(0, 0, 1), Vector3(1, 0, 0)), Vector3.ZERO)

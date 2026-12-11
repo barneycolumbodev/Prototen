@@ -47,6 +47,10 @@ var look_sensitivity: float = 1.0
 var vertical_fov: float = 60.0
 ## Score volume: 0 off, 1 low, 2 medium, 3 full (MusicDirector.LEVEL_DB).
 var music_level: int = 3
+## Enemy voice callout volume: 0 off, 1 low, 2 medium, 3 full.
+var voice_level: int = 3
+## Friendly handler radio volume: 0 off, 1 low, 2 medium, 3 full.
+var radio_level: int = 3
 ## Last benchmark per renderer: { "mobile": {...}, "gl_compatibility": {...} }
 var bench_results: Dictionary = {}
 
@@ -76,6 +80,10 @@ func load_settings() -> void:
 	gore_level = clampi(gore, 0, 2)
 	var music: int = cfg.get_value("audio", "music_level", music_level)
 	music_level = clampi(music, 0, 3)
+	var voice: int = cfg.get_value("audio", "voice_level", voice_level)
+	voice_level = clampi(voice, 0, 3)
+	var radio: int = cfg.get_value("audio", "radio_level", radio_level)
+	radio_level = clampi(radio, 0, 3)
 	look_preset = cfg.get_value("input", "look_preset", look_preset)
 	var sens: float = cfg.get_value("input", "look_sensitivity", look_sensitivity)
 	look_sensitivity = clampf(sens, 0.2, 3.0)
@@ -96,6 +104,8 @@ func save_settings() -> void:
 	cfg.set_value("video", "bloom_v2", bloom)
 	cfg.set_value("video", "gore_level", gore_level)
 	cfg.set_value("audio", "music_level", music_level)
+	cfg.set_value("audio", "voice_level", voice_level)
+	cfg.set_value("audio", "radio_level", radio_level)
 	cfg.set_value("debug", "bench_results", bench_results)
 	cfg.set_value("input", "look_preset", look_preset)
 	cfg.set_value("input", "look_sensitivity", look_sensitivity)
@@ -183,6 +193,24 @@ func cycle_music_level() -> void:
 
 func music_name() -> String:
 	return ["Off", "Low", "Medium", "Full"][clampi(music_level, 0, 3)]
+
+
+func cycle_voice_level() -> void:
+	voice_level = (voice_level + 3) % 4
+	_commit()
+
+
+func voice_name() -> String:
+	return ["Off", "Low", "Medium", "Full"][clampi(voice_level, 0, 3)]
+
+
+func cycle_radio_level() -> void:
+	radio_level = (radio_level + 3) % 4
+	_commit()
+
+
+func radio_name() -> String:
+	return ["Off", "Low", "Medium", "Full"][clampi(radio_level, 0, 3)]
 
 
 func set_overlay_visible(value: bool) -> void:

@@ -48,14 +48,16 @@ static func rng() -> RandomNumberGenerator:
 
 ## The blast alone. Returns how many it killed. `self_scale`: the share the
 ## operative takes inside the radius. `with_effects`: also the drone's look.
+## `exclude`: a body the blast leaves alone (a bolt that went off inside him
+## has already done its work there, Enemy.on_bolt_hit).
 static func detonate(world: Node3D, at: Vector3, radius: float, damage: float, shooter: Node, weapon: WeaponData,
-		self_scale: float = 0.45, with_effects: bool = true) -> int:
+		self_scale: float = 0.45, with_effects: bool = true, exclude: Node = null) -> int:
 	var tree: SceneTree = world.get_tree()
 	var space: PhysicsDirectSpaceState3D = world.get_world_3d().direct_space_state
 	var kills: int = 0
 	for n: Node in tree.get_nodes_in_group(&"enemies"):
 		var e: Enemy = n as Enemy
-		if e == null or not e.alive:
+		if e == null or not e.alive or e == exclude:
 			continue
 		var chest: Vector3 = e.body.chest_position()
 		var d: float = chest.distance_to(at)
@@ -74,7 +76,7 @@ static func detonate(world: Node3D, at: Vector3, radius: float, damage: float, s
 			_tear(e, at, radius, f, dir)
 	for n: Node in tree.get_nodes_in_group(&"dogs"):
 		var dg: AttackDog = n as AttackDog
-		if dg == null or not dg.alive:
+		if dg == null or not dg.alive or dg == exclude:
 			continue
 		var c: Vector3 = dg.chest_position()
 		var dd: float = c.distance_to(at)
@@ -94,6 +96,7 @@ static func detonate(world: Node3D, at: Vector3, radius: float, damage: float, s
 			p.take_damage(damage * self_scale * (1.0 - pd / radius), (at - eye).normalized())
 	if with_effects:
 		effects(world, at, radius)
+	EventBus.blast_heard.emit(shooter, at, radius * 8.0)
 	EventBus.shot_fired.emit(shooter, at, Vector3.UP)
 	return kills
 

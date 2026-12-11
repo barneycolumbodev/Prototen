@@ -57,6 +57,9 @@ func test_textures_are_vram_compressed() -> void:
 			"res://assets/weapons/mp5/textures/mp5", "res://assets/weapons/glock22/textures/glock22",
 			"res://assets/weapons/aug/textures/aug", "res://assets/characters/fp_arms_aug/textures/fp_arms_aug",
 			"res://assets/weapons/mp40/textures/mp40", "res://assets/characters/fp_arms_mp40/textures/fp_arms_mp40",
+			"res://assets/weapons/bolter/textures/bolter", "res://assets/characters/fp_arms_bolter/textures/fp_arms_bolter",
+			"res://assets/weapons/governor/textures/governor",
+			"res://assets/characters/fp_arms_governor/textures/fp_arms_governor",
 			"res://assets/characters/operative/textures/operative", "res://assets/characters/operative/textures/operative_head"]:
 		for name: String in ["basecolor", "orm", "normal", "emission"]:
 			if prefix.ends_with("operative_head") and name == "emission":
@@ -253,13 +256,38 @@ func test_mp40_parts_size_and_budget() -> void:
 ## gun's arms have the left hand and arm as their own node, hidden then.
 func test_every_guns_arms_have_a_separate_support_arm() -> void:
 	for d: String in ["fp_arms", "fp_arms_mg42", "fp_arms_saiga", "fp_arms_rail", "fp_arms_m14p", "fp_arms_mp5", "fp_arms_aug", "fp_arms_spas12",
-			"fp_arms_mp40"]:
+			"fp_arms_mp40", "fp_arms_governor", "fp_arms_bolter"]:
 		var arms: Node = (load("res://assets/characters/%s/%s.gltf" % [d, d]) as PackedScene).instantiate()
 		var sup: MeshInstance3D = arms.find_child("support_arm", true, false) as MeshInstance3D
 		assert_not_null(sup, "%s has a support_arm" % d)
 		if sup:
 			assert_gt(sup.mesh.get_faces().size(), 3000, "%s: the left hand and arm are in it" % d)
 		arms.free()
+
+
+## The Governor is a Henry Big Boy traced from a photo (docs/design.md §4.9,
+## 2026-12-04): 34 in long, and the lever is a real large loop that hangs
+## well below the receiver (the 2026-11-18 model had none).
+func test_governor_is_a_henry_with_a_large_loop_lever() -> void:
+	var gun: Node = (load("res://assets/weapons/governor/governor.gltf") as PackedScene).instantiate()
+	for part: String in ["body", "lever", "bolt", "hammer", "stock", "load_round"]:
+		assert_true(gun.find_child(part, true, false) != null, "has a %s node" % part)
+	var lo: float = 1e9
+	var hi: float = -1e9
+	for mi: MeshInstance3D in _meshes(gun):
+		if mi.name == "load_round":
+			continue
+		for v: Vector3 in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			lo = minf(lo, v.x)
+			hi = maxf(hi, v.x)
+	var lever: MeshInstance3D = gun.find_child("lever", true, false) as MeshInstance3D
+	var lb: AABB = lever.mesh.get_aabb()
+	var tris: int = _tris(gun)
+	gun.free()
+	assert_almost_eq(hi - lo, 0.864, 0.012, "34 in long (%.3f m)" % (hi - lo))
+	assert_lt(lb.position.y, -0.10, "the loop hangs over 100 mm below the bore (%.3f m)" % lb.position.y)
+	assert_gt(lb.size.x, 0.15, "loop, bow and arm span 150 mm or more (%.3f m)" % lb.size.x)
+	assert_between(tris, 8000, 16000, "first-person Governor (%d tris)" % tris)
 
 
 func test_magnum44_parts_budget_and_baked_material() -> void:
@@ -316,7 +344,7 @@ func test_m14p_arms_budget() -> void:
 
 func test_every_gun_has_a_wheel_icon() -> void:
 	for path: String in ["pistol_57", "mg42", "saiga12k", "rail_carbine", "m14p", "mp5", "glock22", "m32", "governor",
-			"slagger", "aug", "spas12", "magnum44", "mp40"]:
+			"slagger", "aug", "spas12", "magnum44", "mp40", "bolter"]:
 		var d: WeaponData = load("res://data/weapons/%s.tres" % path) as WeaponData
 		assert_not_null(d.icon, "%s has a weapon wheel icon" % path)
 
@@ -344,14 +372,15 @@ func test_pistol_suppressor_is_solid_to_the_muzzle() -> void:
 				var v: Vector3 = verts[i]
 				max_x = maxf(max_x, v.x)
 				var radial: Vector2 = Vector2(v.y, v.z)
-				if v.x > 0.13 and v.x < 0.245 and radial.length() > 0.0175:
+				# The traced model's can (2026-12-03): 0.105 to 0.281 m, 14.3 mm radius, rings at its ends.
+				if v.x > 0.104 and v.x < 0.28 and radial.length() > 0.0135:
 					if Vector2(normals[i].y, normals[i].z).dot(radial) > 0.0:
 						outward += 1
 					else:
 						inward += 1
 	gun.free()
 	assert_gt(max_x, 0.28, "reaches the muzzle")
-	assert_gt(outward, 60, "suppressor tube faces point outward (%d out, %d in)" % [outward, inward])
+	assert_gt(outward, 30, "suppressor tube faces point outward (%d out, %d in)" % [outward, inward])
 	assert_gt(outward, inward * 3, "suppressor tube isn't inside out (%d out, %d in)" % [outward, inward])
 
 
@@ -366,3 +395,31 @@ func test_m32_budget_and_moving_parts() -> void:
 	var rt: int = _tris(round)
 	round.free()
 	assert_lt(rt, 800, "the 40 mm round in flight (%d tris)" % rt)
+
+
+## The bolter (docs/design.md §4.15, traced from the owner's photo 2026-12-05):
+## its moving parts and no stock, 0.64 m long, a first-person budget; the arms;
+## the round seen in flight is small.
+func test_bolter_parts_size_and_budget() -> void:
+	var gun: Node = (load("res://assets/weapons/bolter/bolter.gltf") as PackedScene).instantiate()
+	for part: String in ["body", "slide", "magazine", "charging_handle"]:
+		assert_true(gun.find_child(part, true, false) != null, "has a %s node" % part)
+	assert_null(gun.find_child("stock", true, false), "stockless, as in the photo")
+	var lo: float = 1e9
+	var hi: float = -1e9
+	for mi: MeshInstance3D in _meshes(gun):
+		for v: Vector3 in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			lo = minf(lo, v.x)
+			hi = maxf(hi, v.x)
+	var tris: int = _tris(gun)
+	gun.free()
+	assert_between(hi - lo, 0.6, 0.67, "rear cap to muzzle (%.3f m)" % (hi - lo))
+	assert_between(tris, 10000, 25000, "first-person bolter (%d tris)" % tris)
+	var arms: Node = (load("res://assets/characters/fp_arms_bolter/fp_arms_bolter.gltf") as PackedScene).instantiate()
+	var arm_tris: int = _tris(arms)
+	arms.free()
+	assert_lt(arm_tris, 22000, "first-person arms (bolter hold)")
+	var rnd: Node = (load("res://assets/weapons/bolter/bolt_round.gltf") as PackedScene).instantiate()
+	var rnd_tris: int = _tris(rnd)
+	rnd.free()
+	assert_lt(rnd_tris, 3000, "the bolt in flight (%d tris)" % rnd_tris)

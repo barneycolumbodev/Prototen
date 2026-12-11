@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/weapons/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "MG42"
+caliber = "7.62×51mm"
+muzzle_velocity = 740.0
+bullet_mass_g = 6.8
+drag_per_m = 0.0009
+pellets = 1
+pattern_deg = 0.0
+penetration_scale = 1.25
+max_penetrations = 6
+max_ricochets = 2
+min_damage = 18.0
+damage_per_joule = 0.14
+impulse_scale = 12.0
+sound_prefix = "mg42_"
+flash_scale = 1.45
+shot_volume_db = 0.0
+tracer_every = 3
+max_range = 450.0

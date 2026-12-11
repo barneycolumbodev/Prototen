@@ -501,12 +501,42 @@ func _process(delta: float) -> void:
 		_update_stowed()
 
 
-## While an active part has the hands (the GX-4 arm), the ammo counter shows
-## its rounds instead of the holstered gun's.
+## While an active part or snatched melee weapon has the hands, update ammo & reticle cleanly.
 var _showing_part: bool = false
+var _showing_melee: bool = false
 
 
 func _update_stowed() -> void:
+	var p: Player = weapon.get_parent() as Player if weapon else null
+	var mw: PlayerMeleeWeapon = p.melee_weapon if p else null
+	if mw and mw.is_active() and mw.data:
+		_showing_melee = true
+		_showing_part = false
+		_reticle.shape = Reticle.Shape.DOT
+		_reticle.alpha = 0.85
+		_reticle.aim_offset = Vector2.ZERO
+		_reticle.reload = 0.0
+		_reticle.color = Color(1.0, 0.72, 0.28) if mw.is_throw_cocking() else ReticleStyle.SEAGLASS
+		var ammo_txt: String = "MELEE"
+		if _ammo.text != ammo_txt:
+			_ammo.text = ammo_txt
+			_ammo.add_theme_color_override("font_color", Color(1.0, 0.76, 0.32))
+		var name_txt: String = "%s   %s" % [mw.data.display_name, mw.data.subtitle]
+		if _weapon_name.text != name_txt:
+			_weapon_name.text = name_txt
+			_name_time = 2.8
+		var hint_txt: String = "RT SWING · HOLD POWER · LT+RT THROW"
+		_shell.visible = true
+		if _last_shell_text != hint_txt:
+			_last_shell_text = hint_txt
+			_shell.text = hint_txt
+			_shell.modulate = Color(1.0, 0.82, 0.45, 0.92)
+		return
+	if _showing_melee:
+		_showing_melee = false
+		_last_shell_text = ""
+		_on_ammo_changed(weapon.mechanism.loaded(), weapon.mechanism.reserve)
+		_on_weapon_changed(weapon.data)
 	var arm: GaussArm = weapon.stowed_by as GaussArm if weapon.stowed else null
 	if arm:
 		_showing_part = true
@@ -524,6 +554,17 @@ func _update_stowed() -> void:
 
 ## Loaded shell type; while a swap is pending, the one coming in (blinking).
 func _update_shell(delta: float) -> void:
+	var p: Player = weapon.get_parent() as Player if weapon else null
+	if p and p.melee_weapon and p.melee_weapon.is_active():
+		return
+	if weapon and weapon.is_snatched_active():
+		_shell.visible = true
+		var st_txt: String = "STOLEN · SINGLE MAG"
+		if _last_shell_text != st_txt:
+			_last_shell_text = st_txt
+			_shell.text = st_txt
+			_shell.modulate = Color(1.0, 0.76, 0.30, 0.95)
+		return
 	var loaded: AmmoData = weapon.chamber_ammo()
 	var show_shell: bool = loaded != null
 	if _shell.visible != show_shell:
@@ -636,14 +677,17 @@ func show_bench_done(result: Dictionary) -> void:
 
 
 func _on_ammo_changed(loaded: int, reserve: int) -> void:
+	var stolen: bool = weapon != null and weapon.is_snatched_active()
 	var res: String = "∞" if weapon and weapon.data.infinite_reserve else str(reserve)
 	_ammo.text = "%d  |  %s" % [loaded, res]
 	var low: bool = weapon != null and loaded <= weapon.data.magazine_size / 4
-	_ammo.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35) if low else Color(0.95, 0.95, 0.95))
+	var base_col: Color = Color(1.0, 0.80, 0.34) if stolen else Color(0.95, 0.95, 0.95)
+	_ammo.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35) if low else base_col)
 
 
 func _on_weapon_changed(data: WeaponData) -> void:
-	_weapon_name.text = "%s   %s" % [data.display_name, data.caliber]
+	var tag: String = "  [SNATCHED]" if weapon and weapon.is_snatched_active() else ""
+	_weapon_name.text = "%s   %s%s" % [data.display_name, data.caliber, tag]
 	_name_time = 2.5
 
 

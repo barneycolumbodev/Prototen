@@ -124,6 +124,8 @@ func _compute(parts: Array[PartData]) -> void:
 				continue
 			adds[m.stat] = adds.get(m.stat, 0.0) + m.add
 			muls[m.stat] = muls.get(m.stat, 1.0) * m.mul
+	if loadout and loadout.extra_capacity != 0:
+		adds[&"capacity"] = adds.get(&"capacity", 0.0) + float(loadout.extra_capacity)
 	_stats.clear()
 	for s: StringName in Stats.keys():
 		var v: float = (base(s) + adds.get(s, 0.0)) * muls.get(s, 1.0)
@@ -136,6 +138,8 @@ func stat(s: StringName) -> float:
 
 ## "" if the part's requirements are met by the current stats, else why not.
 func unmet(p: PartData) -> String:
+	if p.adapter_bypass:
+		return ""
 	var missing: PackedStringArray = PackedStringArray()
 	for r: StatRequirement in p.requirements:
 		if r and not r.met(stat(r.stat)):

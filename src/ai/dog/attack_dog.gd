@@ -85,6 +85,10 @@ var _run_len: float = 0.5
 var _trot_len: float = 0.7
 var _clear_cache: bool = false
 var _clear_timer: float = 0.0
+var _last_known: Vector3 = Vector3.INF
+var _scent_target: Vector3 = Vector3.INF
+var _scent_timer: float = 0.0
+var _lost_visual: bool = false
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 static var _blob_mesh: QuadMesh
@@ -491,13 +495,36 @@ func _physics_process(delta: float) -> void:
 	_voice(delta)
 
 
+## True when visual lock was broken by cloak or a decoy and the dog is scent-trailing.
+func is_tracking_scent() -> bool:
+	return _lost_visual
+
+
 func _chase(delta: float) -> Vector3:
 	if player == null or player.dead:
 		_play(&"idle_snarl", 0.25)
 		return Vector3.ZERO
+	var sq: Squad = get_tree().get_first_node_in_group(&"squads") as Squad
+	if sq and sq.has_active_decoy():
+		_lost_visual = true
+		return _steer_to_point(sq.decoy_pos, config.trot_speed, delta)
 	var target: Vector3 = _player_pos()
 	var to: Vector3 = _flat(target - global_position)
 	var d: float = to.length()
+	var reveal_m: float = player.body.cloak_reveal_m if player.body else 3.0
+	var scent_pickup: float = maxf(reveal_m * 1.8, 5.5)
+	if player.body != null and player.body.cloak > 0.6 and d > scent_pickup:
+		_lost_visual = true
+		if _last_known == Vector3.INF:
+			_last_known = global_position + Vector3(_rng.randf_range(-4.0, 4.0), 0.0, _rng.randf_range(-4.0, 4.0))
+		_scent_timer -= delta
+		if _scent_timer <= 0.0 or _scent_target == Vector3.INF or _flat(_scent_target - global_position).length() < 1.5:
+			_scent_timer = _rng.randf_range(1.6, 2.8)
+			_scent_target = _last_known + Vector3(_rng.randf_range(-6.0, 6.0), 0.0, _rng.randf_range(-6.0, 6.0))
+		return _steer_to_point(_scent_target, config.trot_speed, delta)
+	_lost_visual = false
+	_last_known = target
+	_scent_target = Vector3.INF
 	_clear_timer -= delta
 	if _clear_timer <= 0.0 or d < 4.0:
 		_clear_timer = 0.15
@@ -529,6 +556,21 @@ func _chase(delta: float) -> Vector3:
 	var speed: float = config.run_speed if (d > 3.0 or _cooldown <= 0.0) else config.trot_speed
 	if d < 1.0:
 		speed = 0.0
+	return dir * speed
+
+
+func _steer_to_point(point: Vector3, speed: float, delta: float) -> Vector3:
+	var to: Vector3 = _flat(point - global_position)
+	var d: float = to.length()
+	if d < 1.0:
+		return Vector3.ZERO
+	_nav_refresh -= delta
+	if _nav_refresh <= 0.0:
+		_nav_refresh = 0.4
+		nav.target_position = point
+	var next: Vector3 = nav.get_next_path_position() if nav.get_navigation_map().is_valid() and not nav.is_navigation_finished() else point
+	var t2: Vector3 = _flat(next - global_position)
+	var dir: Vector3 = t2.normalized() if t2.length() > 0.05 else to.normalized()
 	return dir * speed
 
 

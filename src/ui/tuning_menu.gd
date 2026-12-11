@@ -68,6 +68,17 @@ const WEAPON_PARAMS: Array = [
 	["Pump", "pump_delay", 0.0, 0.4, 0.01, "Pump starts after the shot (s)"],
 	["Pump", "pump_time", 0.25, 1.2, 0.01, "Raise, rack and lower (s)"],
 	["Pump", "pump_travel", 0.03, 0.14, 0.005, "Pump stroke (m)"],
+	["Bolt", "launch_speed", 60.0, 600.0, 10.0, "Leaves the barrel at (m/s)"],
+	["Bolt", "boost_accel", 0.0, 12000.0, 100.0, "Motor push (m/s²)"],
+	["Bolt", "max_speed", 300.0, 2000.0, 10.0, "Top speed (m/s)"],
+	["Bolt", "fuse_delay_m", 0.0, 0.4, 0.01, "Goes off past contact (m)"],
+	["Bolt", "body_damage", 50.0, 800.0, 10.0, "Damage inside a man"],
+	["Bolt", "torso_burst_chance", 0.0, 1.0, 0.05, "Trunk hit bursts him (chance)"],
+	["Bolt", "push", 0.0, 16.0, 0.5, "Throws what's left (m/s)"],
+	["Strength", "wield_strength", 0.0, 3.0, 0.05, "Strength it needs"],
+	["Strength", "strain_recoil", 0.0, 3.0, 0.1, "Recoil strain (power)"],
+	["Strength", "strain_sway", 0.0, 3.0, 0.1, "Sway strain (power)"],
+	["Strength", "strain_tremor_deg", 0.0, 2.0, 0.05, "Tremor when weak (°)"],
 	["Hand cannon", "vm_flip_deg", 0.0, 70.0, 1.0, "Gun leaps up (°)"],
 	["Hand cannon", "vm_flip_fall", 0.08, 0.8, 0.01, "Hauled back down in (s)"],
 	["Hand cannon", "vm_flip_roll_deg", -20.0, 20.0, 0.5, "Rolls outward (°)"],
@@ -194,6 +205,23 @@ const CLINCH_PARAMS: Array = [
 	["Clinch", "check_brace_cut", 0.0, 0.8, 0.05, "Collar Check Brace cut"],
 ]
 
+## The Snatch mechanic (data/player/snatch_default.tres; docs/design.md §5.7d).
+const SNATCH_PARAMS: Array = [
+	["Snatch", "collar_check_pop_chance", 0.0, 1.0, 0.05, "Collar Check pop chance"],
+	["Snatch", "stagger_pop_chance", 0.0, 1.0, 0.05, "Stagger shot pop chance"],
+	["Snatch", "chop_interrupt_pop_chance", 0.0, 1.0, 0.05, "Chop interrupt pop chance"],
+	["Snatch", "melee_strike_pop_chance", 0.0, 1.0, 0.05, "R3 strike pop chance"],
+	["Snatch", "launch_pop_chance", 0.0, 1.0, 0.05, "Slide/dropkick pop chance"],
+	["Snatch", "close_kill_pop_chance", 0.0, 1.0, 0.05, "Close kill pop chance"],
+	["Snatch", "pop_up_speed", 2.0, 9.0, 0.2, "Pop upward speed (m/s)"],
+	["Snatch", "pop_toward_player", 0.0, 5.0, 0.2, "Pop toward player (m/s)"],
+	["Snatch", "pop_gravity_scale", 0.2, 1.0, 0.04, "Airborne gravity (×)"],
+	["Snatch", "snatch_reach", 2.0, 7.0, 0.2, "Snatch reach (m)"],
+	["Snatch", "snatch_cone_deg", 20.0, 80.0, 2.0, "Snatch cone (°)"],
+	["Snatch", "catch_draw_boost", 1.0, 4.5, 0.1, "Catch draw speed (×)"],
+	["Snatch", "empty_discard_delay", 0.05, 1.0, 0.05, "Auto-toss delay when dry (s)"],
+]
+
 ## Dismemberment and blood (data/gore/gore_default.tres; 2026-11-11).
 const GORE_PARAMS: Array = [
 	["Gore", "toughness", 0.3, 3.0, 0.05, "Body toughness (× cut thresholds)"],
@@ -204,6 +232,7 @@ var _root: Control
 var _move: MovementConfig
 var _dropkick: DropkickConfig
 var _clinch: ClinchConfig
+var _snatch: SnatchConfig
 var _list: VBoxContainer
 var _readout: TextEdit
 var _first_focus: Control
@@ -230,6 +259,7 @@ func _on_scene_changed() -> void:
 	_move = null
 	_dropkick = null
 	_clinch = null
+	_snatch = null
 
 
 func is_open() -> bool:
@@ -245,6 +275,7 @@ func open() -> void:
 	_move = player.movement
 	_dropkick = player.dropkick_config
 	_clinch = player.clinch_config
+	_snatch = player.snatch_config
 	_build()
 	_root.visible = true
 	DebugOverlay.visible = false
@@ -321,6 +352,16 @@ func save() -> void:
 			if def_cl and _same(val, def_cl.get(prop)):
 				continue
 			cfg.set_value(CLINCH_SECTION, prop, val)
+	if _snatch:
+		if cfg.has_section("snatch"):
+			cfg.erase_section("snatch")
+		var def_sn: SnatchConfig = ResourceLoader.load(_snatch.resource_path, "", ResourceLoader.CACHE_MODE_IGNORE) as SnatchConfig
+		for p: Array in SNATCH_PARAMS:
+			var prop: String = p[1]
+			var val: Variant = _snatch.get(prop)
+			if def_sn and _same(val, def_sn.get(prop)):
+				continue
+			cfg.set_value("snatch", prop, val)
 	for p: Array in GORE_PARAMS:
 		var prop: String = p[1]
 		cfg.set_value("gore", prop, Gore.config.get(prop))
@@ -384,6 +425,7 @@ static func stale_weapon_keys(section: String, saved_version: int) -> Array[Stri
 ## PlasmaData; saved under these prefixes in the gun's section.
 const GRENADE_KEY: String = "grenade/"
 const PLASMA_KEY: String = "plasma/"
+const BOLT_KEY: String = "bolt/"
 
 
 static func key_prefix(param: Array) -> String:
@@ -391,6 +433,8 @@ static func key_prefix(param: Array) -> String:
 		return GRENADE_KEY
 	if param[0] == "Plasma":
 		return PLASMA_KEY
+	if param[0] == "Bolt":
+		return BOLT_KEY
 	return ""
 
 
@@ -405,6 +449,10 @@ static func shows(param: Array, data: WeaponData) -> bool:
 		return data.grenade != null
 	if param[0] == "Plasma":
 		return data.plasma != null
+	if param[0] == "Bolt":
+		return data.bolt != null
+	if param[0] == "Strength":
+		return data.wield_strength > 0.0
 	if param[0] == "Lever":
 		return data.lever_action
 	if param[0] == "Pump":
@@ -412,7 +460,7 @@ static func shows(param: Array, data: WeaponData) -> bool:
 	if param[0] == "Hand cannon":
 		return data.vm_flip_deg > 0.0 or data.barrel_smoke > 0.0
 	if param[0] == "Ballistics":
-		return data.grenade == null and data.plasma == null
+		return data.grenade == null and data.plasma == null and data.bolt == null
 	return true
 
 
@@ -422,6 +470,8 @@ static func param_target(param: Array, data: WeaponData) -> Resource:
 		return data.grenade
 	if param[0] == "Plasma":
 		return data.plasma
+	if param[0] == "Bolt":
+		return data.bolt
 	return data
 
 
@@ -440,6 +490,7 @@ static func load_saved_all(weapon: PlayerWeapon, assist: AimAssistConfig) -> voi
 		load_saved_movement(player.movement)
 		load_saved_dropkick(player.dropkick_config)
 		load_saved_clinch(player.clinch_config)
+		load_saved_snatch(player.snatch_config)
 	load_saved_gore()
 
 
@@ -461,6 +512,16 @@ static func load_saved_clinch(cl: ClinchConfig) -> void:
 	for prop: String in cfg.get_section_keys(CLINCH_SECTION):
 		if prop in cl:
 			cl.set(prop, cfg.get_value(CLINCH_SECTION, prop))
+
+
+## Applies saved Snatch tuning (the player's SnatchConfig).
+static func load_saved_snatch(sn: SnatchConfig) -> void:
+	var cfg: ConfigFile = ConfigFile.new()
+	if sn == null or cfg.load(SAVE_PATH) != OK or not cfg.has_section("snatch"):
+		return
+	for prop: String in cfg.get_section_keys("snatch"):
+		if prop in sn:
+			sn.set(prop, cfg.get_value("snatch", prop))
 
 
 ## Applies saved gore tuning (Gore.config).
@@ -532,6 +593,10 @@ static func load_saved(data: WeaponData, assist: AimAssistConfig) -> void:
 				var pp: String = prop.trim_prefix(PLASMA_KEY)
 				if data.plasma and pp in data.plasma:
 					data.plasma.set(pp, cfg.get_value(section, prop))
+			elif prop.begins_with(BOLT_KEY):
+				var bp: String = prop.trim_prefix(BOLT_KEY)
+				if data.bolt and bp in data.bolt:
+					data.bolt.set(bp, cfg.get_value(section, prop))
 			elif prop in data:
 				data.set(prop, cfg.get_value(section, prop))
 	if assist and cfg.has_section("aim_assist"):
@@ -570,6 +635,11 @@ func values_text() -> String:
 		for p: Array in CLINCH_PARAMS:
 			var prop: String = p[1]
 			lines.append("%s = %s" % [prop, var_to_str(_clinch.get(prop))])
+	if _snatch:
+		lines.append("# snatch (data/player/snatch_default.tres)")
+		for p: Array in SNATCH_PARAMS:
+			var prop: String = p[1]
+			lines.append("%s = %s" % [prop, var_to_str(_snatch.get(prop))])
 	lines.append("# gore (data/gore/gore_default.tres)")
 	for p: Array in GORE_PARAMS:
 		var prop: String = p[1]
@@ -619,7 +689,7 @@ func _build() -> void:
 			stats.reset())
 	_button("Restore defaults", _on_defaults)
 	var section: String = ""
-	for p: Array in WEAPON_PARAMS + (ASSIST_PARAMS if _assist else []) + (MOVE_PARAMS if _move else []) + (DROPKICK_PARAMS if _dropkick else []) + (CLINCH_PARAMS if _clinch else []) + GORE_PARAMS:
+	for p: Array in WEAPON_PARAMS + (ASSIST_PARAMS if _assist else []) + (MOVE_PARAMS if _move else []) + (DROPKICK_PARAMS if _dropkick else []) + (CLINCH_PARAMS if _clinch else []) + (SNATCH_PARAMS if _snatch else []) + GORE_PARAMS:
 		if not shows(p, _weapon.data):
 			continue
 		var sec: String = p[0]
@@ -640,6 +710,8 @@ func _build() -> void:
 				target = _dropkick
 			"Clinch":
 				target = _clinch
+			"Snatch":
+				target = _snatch
 			"Gore":
 				target = Gore.config
 		var prop: String = p[1]
@@ -755,6 +827,12 @@ func _on_defaults() -> void:
 			for p: Array in CLINCH_PARAMS:
 				var prop: String = p[1]
 				_clinch.set(prop, fresh_cl.get(prop))
+	if _snatch:
+		var fresh_sn: SnatchConfig = ResourceLoader.load(_snatch.resource_path, "", ResourceLoader.CACHE_MODE_IGNORE) as SnatchConfig
+		if fresh_sn:
+			for p: Array in SNATCH_PARAMS:
+				var prop: String = p[1]
+				_snatch.set(prop, fresh_sn.get(prop))
 	var fresh_gore: GoreConfig = ResourceLoader.load(Gore.config.resource_path, "", ResourceLoader.CACHE_MODE_IGNORE) as GoreConfig
 	if fresh_gore:
 		for p: Array in GORE_PARAMS:

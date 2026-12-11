@@ -103,7 +103,7 @@ func _process(delta: float) -> void:
 	var dirty: bool = false
 	if vp_y != _last_vp_y:
 		_last_vp_y = vp_y
-		_view.position = Vector2(26.0, vp_y - 34.0 - 22.0)
+		_view.position = Vector2(26.0, vp_y - 40.0 - 22.0)
 		dirty = true
 	if absf(_flash - _last_flash) > 0.002:
 		_last_flash = _flash

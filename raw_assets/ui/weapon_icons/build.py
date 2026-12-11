@@ -39,6 +39,7 @@ GUNS = {
     "spas12": "assets/weapons/spas12/spas12.gltf",
     "magnum44": "assets/weapons/magnum44/magnum44.gltf",
     "mp40": "assets/weapons/mp40/mp40.gltf",
+    "bolter": "assets/weapons/bolter/bolter.gltf",
 }
 # Parts left out of the icon (shown only in some states in game).
 HIDE = {"lens", "reticle", "load_round", "plasma_core", "mag_rounds", "speedloader"}

@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="BoltData" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/weapons/bolt_data.gd" id="1"]
+[ext_resource type="Resource" path="res://data/weapons/ammo/bolt_75_warhead.tres" id="2_wh"]
+
+[resource]
+script = ExtResource("1")
+display_name = ".75 mass-reactive bolt"
+mass_kg = 0.062
+launch_speed = 240.0
+ignition_delay = 0.004
+burn_time = 0.16
+boost_accel = 4300.0
+max_speed = 960.0
+drag_per_m = 0.0006
+gravity_scale = 1.0
+max_flight_time = 2.4
+arming_distance = 0.0
+fuse_resistance = 10.0
+fuse_delay_m = 0.12
+body_damage = 320.0
+boss_scale = 0.5
+torso_burst_chance = 0.8
+limb_pulp_chance = 0.55
+push = 7.5
+warhead = ExtResource("2_wh")
+flare_color = Color(1, 0.5, 0.18, 1)
+flare_size = 0.11
+exhaust_color = Color(1, 0.55, 0.2, 1)
+smoke_color = Color(0.66, 0.64, 0.6, 0.62)
+trail_time = 0.55
+trail_width = Vector2(0.035, 0.18)
+light_energy = 3.0

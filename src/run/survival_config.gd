@@ -61,6 +61,11 @@ func doctrine_named(n: String) -> Doctrine:
 	for d: Doctrine in doctrines:
 		if d.display_name == n:
 			return d
+	var alias: String = "Phantom" if n == "Ghost" else ("Siege" if n == "Juggernaut" else "")
+	if alias != "":
+		for d: Doctrine in doctrines:
+			if d.display_name == alias:
+				return d
 	return null
 
 

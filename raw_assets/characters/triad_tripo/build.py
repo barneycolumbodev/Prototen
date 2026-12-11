@@ -1,4 +1,4 @@
-"""A Tripo3D man (tripo_generate.py) made into a triad body: fitted to the triad rig, skinned, cut for
+"""A Tripo3D man (tripo_generate.py) made into a triad body (--bandana: the Grenadier's variant, step 7b): fitted to the triad rig, skinned, cut for
 dismemberment and exported as one whole-body "garment" the game dresses a man in (docs/design.md §5.6b).
 
 No Tripo rig: the skeleton is the triad's own (raw_assets/characters/triad/common.py), so every triad
@@ -56,11 +56,14 @@ ap.add_argument("--preview", default="")
 ap.add_argument("--out", default="")
 ap.add_argument("--make-master", action="store_true",
                 help="write <id>/master.glb (60k triangles, 2K maps) from Tripo's download and stop")
+ap.add_argument("--bandana", action="store_true",
+                help="the Grenadier's variant: a black do-rag fitted to his scalp, written as <id>_bandana")
 args = ap.parse_args(argv)
-CID = args.id
+SRC_ID = args.id
+CID = args.id + ("_bandana" if args.bandana else "")
 # Tripo's download (1.9M triangles, 4K maps, ~65 MB) isn't committed; master.glb (made from it with
 # --make-master) is, and is what the committed game assets were built from.
-SRC = os.path.join(HERE, CID, "tripo", "model.glb") if args.make_master else os.path.join(HERE, CID, "master.glb")
+SRC = os.path.join(HERE, SRC_ID, "tripo", "model.glb") if args.make_master else os.path.join(HERE, SRC_ID, "master.glb")
 OUT_DIR = args.out or os.path.join(ROOT, "assets", "characters", "triad_tripo", CID)
 T0 = time.time()
 
@@ -159,7 +162,7 @@ if args.make_master:
         if im.size[0] > 2048:
             im.scale(2048, 2048)
     select_only(MAN)
-    dst = os.path.join(HERE, CID, "master.glb")
+    dst = os.path.join(HERE, SRC_ID, "master.glb")
     bpy.ops.export_scene.gltf(filepath=dst, export_format="GLB", use_selection=True, export_image_format="AUTO",
                               export_jpeg_quality=90, export_animations=False)
     log("master", dst, f"{os.path.getsize(dst) / 1e6:.1f} MB")
@@ -519,6 +522,125 @@ save(O, os.path.join(OUT_DIR, f"{CID}_orm.png"))
 log("textures saved:", sorted(f for f in os.listdir(OUT_DIR) if f.endswith(".png")))
 
 
+# ====================================================================== 7b. the Grenadier's bandana (--bandana)
+# Owner, 2026-12-01: "a Gears of War style bandana, like a black bandana". A do-rag: the scalp above the
+# brow at the front, above the ears at the sides and down to the nape at the back, lifted 6 mm off him
+# and smoothed like cloth over hair, 2 mm thick, a knot at the back with two short tails. All of it is
+# weighted to the head bone, so it goes with the head when the head comes off (the cut keeps it with
+# the head part). Its texels are a black-cloth patch in the strip u > 0.95, v 0.80-0.95.
+BANDANA_UV = (0.955, 0.80, 0.995, 0.95)
+if args.bandana:
+    me = MAN.data
+    gi = MAN.vertex_groups["head"].index
+    hw = np.zeros(len(me.vertices))
+    for v in me.vertices:
+        for g in v.groups:
+            if g.group == gi:
+                hw[v.index] = g.weight
+    P = np.array([v.co[:] for v in me.vertices])
+    head = hw > 0.6
+    z_lo, z_top = P[head, 2].min(), P[head, 2].max()
+    cx, cy = P[head, 0].mean(), P[head, 1].mean()
+    H = z_top - z_lo
+    d = P[:, :2] - (cx, cy)
+    d /= np.maximum(np.linalg.norm(d, axis=1), 1e-6)[:, None]
+    front = -d[:, 1]                       # 1 at his face (-Y), -1 at the back of his head
+    t = (P[:, 2] - z_lo) / H
+    covered = (hw > 0.5) & (t > 0.49 + 0.17 * front + 0.16 * np.abs(d[:, 0]) ** 4)  # up over the ears
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.verts.ensure_lookup_table()
+    keep = set(np.nonzero(covered)[0].tolist())
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if not all(v.index in keep for v in f.verts)], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    # Out from the skull's centre (Tripo's normals point inward in places), then smoothed like cloth;
+    # faces turned to face out, and 2 mm thick.
+    c3 = V((cx, cy, z_lo + 0.45 * H))
+    # (Smoothing an open dome shrinks it, so each point goes back out to 8 mm over where the scalp was.)
+    r0 = {v.index: (v.co - c3).length for v in bm.verts}
+    for _ in range(7):
+        bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if not v.is_boundary], factor=0.5,
+                              use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    for _ in range(3):  # the hem: along its own line, so it runs straight instead of along his triangles
+        bmesh.ops.smooth_vert(bm, verts=[v for v in bm.verts if v.is_boundary], factor=0.6,
+                              use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    for v in bm.verts:
+        v.co = c3 + (v.co - c3).normalized() * (r0[v.index] + 0.008)
+    bm.normal_update()
+    bmesh.ops.reverse_faces(bm, faces=[f for f in bm.faces if f.normal.dot(f.calc_center_median() - c3) < 0])
+    bm.normal_update()
+    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=0.002)
+    # The knot at the back of the head, at the cloth's lower edge, and its two tails.
+    back = [v for v in bm.verts if v.co.y > cy]
+    knot = max(back, key=lambda v: v.co.y - 3.0 * abs(v.co.z - (z_lo + 0.5 * H))).co.copy()
+    ico = bmesh.ops.create_icosphere(bm, subdivisions=2, radius=0.016)
+    for v in ico["verts"]:
+        v.co = V((v.co.x * 1.35, v.co.y * 0.8, v.co.z)) + knot + V((0, 0.006, 0))
+    for side in (-1, 1):
+        cube = bmesh.ops.create_cube(bm, size=1.0)
+        m = Matrix.Translation(knot + V((side * 0.012, 0.022, -0.04))) @ Matrix.Rotation(math.radians(-28), 4, "X") \
+            @ Matrix.Rotation(math.radians(side * 12), 4, "Y") @ Matrix.Diagonal((0.03, 0.004, 0.09, 1.0))
+        for v in cube["verts"]:
+            v.co = m @ v.co
+    bm.normal_update()
+    uvls = list(bm.loops.layers.uv.values()) or [bm.loops.layers.uv.new()]
+    xs = [v.co.x for v in bm.verts]
+    ys = [v.co.y for v in bm.verts]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    u0, v0, u1, v1 = BANDANA_UV
+    for f in bm.faces:
+        for lp in f.loops:
+            for uvl in uvls:
+                lp[uvl].uv = (u0 + (lp.vert.co.x - x0) / (x1 - x0) * (u1 - u0),
+                              v0 + (lp.vert.co.y - y0) / (y1 - y0) * (v1 - v0))
+    bme = bpy.data.meshes.new("bandana")
+    bm.to_mesh(bme)
+    bm.free()
+    BAND = bpy.data.objects.new("bandana", bme)
+    COL.objects.link(BAND)
+    BAND.matrix_world = MAN.matrix_world
+    vg = BAND.vertex_groups.new(name="head")
+    vg.add(list(range(len(bme.vertices))), 1.0, "REPLACE")
+    bme.shade_smooth()
+    nb = len(bme.polygons)
+    bpy.ops.object.select_all(action="DESELECT")
+    BAND.select_set(True)
+    MAN.select_set(True)
+    bpy.context.view_layer.objects.active = MAN
+    bpy.ops.object.join()
+    MAN.data.calc_loop_triangles()
+    log(f"bandana: {nb} faces over {len(keep)} scalp vertices, {len(uvls)} UV layer(s), knot at {tuple(round(c, 3) for c in knot)}")
+    # Black cotton in the strip patch: a little weave and fold variation.
+    rng = np.random.default_rng(7)
+
+    def patch(arr):
+        hh, ww = arr.shape[:2]
+        return slice(int((1 - v1) * hh), int((1 - v0) * hh) + 1), slice(int(u0 * ww), int(u1 * ww) + 1)
+    rs, cs = patch(B)
+    sh = B[rs, cs].shape[:2]
+    shade = 0.75 + 0.25 * rng.random(sh) + 0.15 * np.sin(np.linspace(0, 9, sh[1]))[None, :]
+    # A bandana's print, faded grey on black (rings and teardrop dots on a grid), so it reads as cloth.
+    from PIL import Image, ImageDraw
+    pr = Image.new("L", (sh[1] * 4, sh[0] * 4), 0)
+    dr = ImageDraw.Draw(pr)
+    for j, yy in enumerate(range(0, sh[0] * 4, 28)):
+        for xx in range((j % 2) * 14, sh[1] * 4, 28):
+            dr.ellipse((xx - 9, yy - 9, xx + 9, yy + 9), outline=255, width=3)
+            dr.ellipse((xx + 10, yy + 8, xx + 16, yy + 18), fill=200)
+    print_ = np.asarray(pr.resize((sh[1], sh[0]), Image.LANCZOS), np.float32) / 255.0
+    base_c = 0.036 * shade + 0.11 * print_
+    B[rs, cs, 0] = base_c
+    B[rs, cs, 1] = base_c
+    B[rs, cs, 2] = base_c * 1.08
+    save(B, os.path.join(OUT_DIR, f"{CID}_basecolor.png"))
+    rs, cs = patch(N)
+    N[rs, cs, 0], N[rs, cs, 1], N[rs, cs, 2] = 0.5, 0.5, 1.0
+    save(N, os.path.join(OUT_DIR, f"{CID}_normal.png"))
+    rs, cs = patch(O)
+    O[rs, cs, 0], O[rs, cs, 1], O[rs, cs, 2] = 1.0, 0.86, 0.0
+    save(O, os.path.join(OUT_DIR, f"{CID}_orm.png"))
+
+
 # ====================================================================== 6. dismemberment cuts
 def cut_specs():
     """triad/build.py cut_specs(), unchanged: every place the body comes apart, deepest parts first."""
@@ -754,7 +876,8 @@ assert joints == ref_joints, f"joint order differs from triad.gltf: {joints} vs 
 log("exported", gltf, "(joint order matches triad.gltf)")
 info = {"id": CID, "tris": len(MAN.data.loop_triangles), "joints_found": {k: [round(x, 4) for x in v] for k, v in JS.items()},
         "parts": sorted(PARTS)}
-json.dump(info, open(os.path.join(HERE, CID, "build_info.json"), "w"), indent=1)
+json.dump(info, open(os.path.join(HERE, SRC_ID, "build_info%s.json" % ("_bandana" if args.bandana else "")), "w"),
+          indent=1)
 
 # ====================================================================== preview
 if args.preview:

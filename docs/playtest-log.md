@@ -1008,3 +1008,62 @@ Cloud evidence (Vulkan Mobile llvmpipe, 0 enemies):
 - Notes from the owner:
 - Follow-ups:
 
+
+## Triad weapons traced from photos, the Grenadier and the revolver Enforcer — 2026-12-01 (waiting for the owner)
+
+Owner (2026-12-01, after the cousins' Thanksgiving playtest): turn the triads' weapons into real models from photos, the way the AUG and the SPAS-12 were made (the Hatchet Man's too); a Grenadier with the grenade launcher and a black Gears-style bandana; an Enforcer, "powerful, sturdy, fast, and aggressive", who uses cover and a revolver. Not in the weapon wheel.
+
+What changed (design §5.6c, §8.8d, §8.8e):
+- Gunmen carry a traced Type 56, the Bruiser (the old pump-gun Enforcer) an Ithaca 37 riot gun, the Red Pole and Blue Lanterns an Uzi, the Hatchet Man a real Plumb half-hatchet or a Chinese cleaver. The Enforcer has the .44 Magnum, the Grenadier the M32.
+- The Grenadier lobs real 40 mm rounds over cover at you or where you were; a red ring shows where each lands. He backs off if you get inside 11 m. His blast hurts his own men.
+- The Enforcer runs cover to cover at you (6.2 m/s, 150 health, plates) and stands and shoots inside 6 m.
+- All three maps spawn Bruisers and Grenadiers; Survival from waves 2 and 3.
+
+Cloud evidence: `tests/scene/test_triad_arms.gd` (6 tests: every weapon one textured draw under 5k triangles with compressed maps; a lob lands where aimed and flattens under a ceiling; the Grenadier lobs at the operative, marks it and it hurts; he doesn't fire inside his arming range and backs off; the Enforcer carries the .44 and closes in; the maps spawn every role); `test_enemies`, `test_clinch`, `test_flamer`, `test_attack_dog`, `test_survival_waves`, `test_wardrobe`, `test_tripo_bodies`, `test_hatchet_man`, `test_rigid_merge` pass. Photo matches `docs/previews/triad_arms_*_overlay.jpg`; in the game `triad_arms_ingame*.jpg`.
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups: the rig's left hand is baked at one place for every gun (cups the Uzi's barrel nut, sits just behind the Ithaca's forend, round the .44's muzzle); a one-handed revolver stance and per-gun hand poses would need new clips. The Grenadier has no "Grenade!" callout yet (needs a new voice line).
+
+
+## Plan 2026 W1–W2: Stealth/Drone Fixes, HUD Telemetry & Survival 2.0 Field Terminal — 2026-12-11 (waiting for the owner)
+
+Plan: `Plan 2026.md` Workstreams **W1** and **W2** (W3+ intentionally untouched for the next session). Design: `docs/design.md` §8.2–§8.5, §8.10, §8.12.
+
+What's in the build:
+- **Stealth & Drone fixes (W1):**
+  - Wave lookouts (`Squad._lookout_tip`) now pause while cloaked (`TC-4`) and widen uncloaked scatter for low-signature builds; `AttackDog` drops visual lock beyond close scent range and slows to a search trot against cloaked operatives.
+  - Remote blasts (`EventBus.blast_heard`: Shrike Drone detonations, grenades, Flamer can ruptures > 2.5 m away) no longer break `TC-4` cloak or drain charge; enemies investigate the blast location rather than the hidden operative. Suppressed fire under `TC-4` costs substantially less charge and reveal time; piloting a Shrike while cloaked halves active cloak heat and cloaks the operative stand-in.
+  - Enemies now spot, react to, scatter from (< 6 m, morale drop), and shoot down flying `SD-3` Shrike drones (25 HP hitbox).
+  - Unaware / cloaked-flank shots deal `1.35×` ambush damage and rattle nearby witnesses; R3 stealth back-takedowns deal `2.5×` quietly; RB Clinch bypasses Brace on unaware targets.
+  - Combat HUD adds low-overdraw **Power Reserve** and **Stored Heat** micro-bars beneath the health bar (dimmed at rest, flagging `BROWNOUT` and `OVERHEAT — NO REGEN`), plus a gold **Overshield** overlay bar.
+  - Added dedicated `Voice` and `Radio` audio buses (with Pause menu volume sliders) and `VoiceBank` preloading so enemy callouts never hitch on synchronous `load()`.
+  - `KitScreen` displays the active map name and personal bests; `RunOverScreen` adds **RETRY RUN** alongside **MAIN MENU**.
+- **Survival 2.0 — Requisition Tracks, Creds Economy & 4-Tab Field Terminal (W2):**
+  - **6 Requisition Tracks** (`Phantom`, `Velocity`, `Reaper`, `Siege`, `Marksman`, `Handler`), each with its baseline frame, ordered `core_chain`, recommended weapons, and UI accent color (`tools/run/gen_pool.py` → `data/run/survival.tres`).
+  - **4-tab Between-Wave Field Terminal** (`TerminalScreen`, replacing `DropScreen`):
+    1. **Requisition:** Always 3 targeted cards (`TRACK`/`PREREQ`/`PIN`, `SYNERGY`, `WILDCARD`) with live stat deltas and amber `NEEDS +N CAP` badges; 1st pick FREE, 2nd card buyable (`120–180c`), Reroll (`50c`, `+35c`/reroll), Scrap Free Drop (`60 + 10×wave`), and Wishlist Pin (`Y`) that chains missing prerequisites automatically.
+    2. **Upgrade Bench:** Direct Active Mark Upgrades (`Mk I → II` `160c` W3+, `Mk II → III` `280c` W6+/Boss, or free Boss Salvage token), Passive Overclock (`140c`, `+20%` stats / `-25%` mass & heat), permanent Frame Capacity Expansion (`+2` up to 4×: `110/170/240/320c`), and Track Pivot (`100c`, W4+).
+    3. **Surgical Bay:** Live body telemetry, free D-pad active reordering, and hardware uninstalls (`+45c` starters / `40%` refund) with amber dependency warnings + confirm when removing an active's prerequisite.
+    4. **Field Supplies:** Full Ammo Resupply (`45c`), Full Med-Patch (`55c`), Emergency Armor Plates (`+50` overshield for next wave, `75c`), and Carried Weapon drop (`+40c`).
+  - **Creds economy & attrition (Survival only; Sandbox untouched):** Base wave clear (`80 + 25×wave`) + Boss bonus (`+180 + 30×wave`) + itemized style bonuses (Headshots `+5c`, Clinch/Snatch `+12c`, Stealth `+15c`, Tactical `+20c`, Clean Wave `+40c`, Speed `+30c`). Guns equip finite reserves in Survival with magnetic `AmmoPouch` drops (`35%` base, `75%` under `30%` ammo; Snatch weapons remain zero-reserve). Between waves, actives refill `100%` and HP heals `+45%` of max HP (regen paused inside Terminal).
+  - **Boss Hardware Core:** Defeating a Boss opens a gold banner above Tab 1 — either install the boss active with a **Built-In Frame Adapter** (runs online regardless of build, or `+1` Mark if owned) or **Salvage Core** for `+1` Free Mark Token + `200c`.
+  - **RunProfile (`user://profile.cfg`):** Persists per-map and per-Track best wave/kills/Wave-20 time and 4 milestone cosmetic Suit Paint Finishes (`Brushed Titanium`, `Blood-Stained Matte`, `Carbon Weave Gold`, `Red Teak Camo`).
+
+Cloud evidence:
+- `validate_scripts.gd`: `318/318` clean (0 failed).
+- Full `tests/unit/` suite: **34 scripts, 240/240 tests, 5,050 asserts** (including `test_survival_tracks` 8/8, `test_run_state` 12/12, `test_run_marks` 5/5, `test_survival_waves` 8/8, `test_stats_system` 19/19).
+- Scene suites (16 suites, **110/110 tests** passing): `test_terminal_flow` (2/2, 40 asserts via `tools/check.sh`), `test_survival` (5/5), `test_survival_menu` (2/2), `test_stealth_drone` (6/6, verified 10/10 consecutive runs), `test_main_menu` (7/7), `test_menus` (2/2), `test_body_status` (5/5), `test_player_weapon` (6/6), `test_actives` (14/14), `test_clinch` (7/7), `test_snatch` (6/6), `test_squad_hunt` (11/11), `test_attack_dog` (7/7), `test_enemies` (16/16), `test_enemy_voice` (5/5), `test_incense_master` (9/9).
+- Previews (cloud, `gl_compatibility` OpenGL3): `docs/previews/survival_terminal_boss_core.png`, `survival_terminal_bench.png`, `survival_terminal_surgical.png`, `survival_terminal_supplies.png`, `survival_hud_finite_ammo.png`.
+
+Please try:
+1. Phantom track (`TC-4` or `SD-3`) on Chinatown or Red Teak: cloak and fly a Shrike Drone into a pack — verify cloak holds through detonation, enemies spot/scatter/shoot at the drone, and ambush shots/takedowns feel rewarding.
+2. Play 5+ waves in Survival 2.0: check the Field Terminal on controller (`LB/RB` tabs, `D-pad`, `A` buy, `X` reroll, `Y` pin, `Start` deploy), test finite ammo + Ammo Pouches + Snatch synergy, partial `+45%` heal vs. Med-Patch/Armor Plates, and the Wave 5 Boss Hardware Core banner.
+3. Check the Power Reserve and Stored Heat micro-bars under the health bar during heavy active use (RX-9 / TC-4 / GX-4) and the Pause menu `Voice` / `Radio` sliders.
+
+- Device / renderer / settings:
+- Measured:
+- Notes from the owner:
+- Follow-ups: W3 will add the 11 new passives and 8 new actives to fill out the Track `core_chain`s (e.g., `vj4_vector_thrusters`, `ps2_acoustic_lure`, `sr1_spotter_drone`, `ad9_adrenal_overdrive`); W4 will wire `RadioDirector`, Handler comms, and reactive enemy callout lines (e.g., `drone_spotted`); cloud software-Vulkan screenshot capture (`tools/screenshot.sh` default `mobile` renderer) timed out in this VM so captures used `gl_compatibility`.
+

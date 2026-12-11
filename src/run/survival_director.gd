@@ -38,6 +38,7 @@ func start() -> void:
 			_fill_looks(e.role, LOOKS_AHEAD + 2)
 	for b: String in survival.bosses:
 		_fill_looks(b, 1)
+	VoiceBank.preload_all()
 
 
 func begin_wave(n: int) -> void:
@@ -52,6 +53,9 @@ func begin_wave(n: int) -> void:
 		if r not in seen:
 			seen.append(r)
 			_fill_looks(r, LOOKS_AHEAD + mini(queue.count(r), 4))
+			if r == "mg42_gunner" and "mg42_loader" not in seen:
+				seen.append("mg42_loader")
+				_fill_looks("mg42_loader", LOOKS_AHEAD + mini(queue.count(r), 4))
 	EventBus.wave_changed.emit(wave, -1)
 	var role: String = survival.boss_for(n)
 	if role != "":
@@ -102,7 +106,10 @@ func _bring_boss(role: String) -> void:
 
 
 func left() -> int:
-	return fighting() + queue.size()
+	var q: int = 0
+	for r: String in queue:
+		q += 2 if r == "mg42_gunner" else 1
+	return fighting() + q
 
 
 func _process(delta: float) -> void:
@@ -110,7 +117,8 @@ func _process(delta: float) -> void:
 		return
 	if not queue.is_empty():
 		_timer -= delta
-		if _timer <= 0.0 and alive() < config.max_alive:
+		var need: int = 2 if queue[0] == "mg42_gunner" else 1
+		if _timer <= 0.0 and alive() + need <= config.max_alive:
 			var i: int = pick_spawn()
 			if i >= 0:
 				var role: String = queue.pop_front()
@@ -136,6 +144,10 @@ func clear_out() -> void:
 		if is_instance_valid(e) and e.alive and e.state in [Enemy.State.SURRENDER, Enemy.State.CRAWL]:
 			enemies.erase(e)
 			e.queue_free()
+	if is_inside_tree():
+		for n: Node in get_tree().get_nodes_in_group(&"mg_emplacements"):
+			if is_instance_valid(n):
+				n.queue_free()
 	_cleanup()
 
 

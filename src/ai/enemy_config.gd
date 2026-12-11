@@ -1,8 +1,9 @@
 class_name EnemyConfig
 extends Resource
 ## One enemy role (data/enemies/*.tres): body, armour, weapon, behaviour.
-## Triad roles for M1 (owner, 2026-11-03): Gunman (rifle), Enforcer
-## (shotgun + plate carrier), Red Pole (lieutenant, SMG).
+## Triad roles (docs/design.md §5.6, §8.8): Gunman (Type 56), Bruiser (Ithaca
+## pump gun), Enforcer (.44 Magnum + plate carrier, cover to cover), Red Pole
+## (lieutenant, Uzi), Grenadier (M32), Hatchet Man, Flamer, Blue Lantern.
 
 @export var display_name: String = "Gunman"
 ## Shown with callouts ("GUNMAN: Augment!").
@@ -71,6 +72,36 @@ extends Resource
 @export var aggressive: bool = false
 ## Officer: holds morale up while alive, the squad wavers when he dies.
 @export var officer: bool = false
+
+## Pushes in cover to cover (the Enforcer, docs/design.md §8.8e): never sits
+## in one spot longer than `rush_hold` s while he can see a nearer cover
+## within `rush_step` m, and when there's none he walks his fire straight in.
+@export var cover_rush: bool = false
+@export_range(0.2, 5.0) var rush_hold: float = 0.9
+@export_range(2.0, 20.0) var rush_step: float = 7.0
+## Inside this range (m) he stops hopping and stands his ground, firing.
+@export_range(0.0, 20.0) var rush_stand: float = 6.0
+
+@export_group("Grenadier")
+## Lobs the weapon's 40 mm rounds (weapon.grenade) in an arc instead of firing
+## straight (docs/design.md §8.8d): at your feet, or over your cover at where
+## he last saw you. GrenadierLob solves the arc.
+@export var grenadier: bool = false
+## Won't fire closer than this (m): the fuze wouldn't arm and it's his own
+## blast. Inside it he backs off to get the range.
+@export_range(0.0, 30.0) var lob_min_range: float = 11.0
+@export_range(5.0, 80.0) var lob_max_range: float = 38.0
+## Flight time (s): he tries the highest arc first, then flatter ones under a
+## ceiling or a canopy.
+@export var lob_flight_time: Vector2 = Vector2(0.9, 1.7)
+## Landing scatter (m, radius) at 20 m when calm; grows with suppression and range.
+@export_range(0.0, 6.0) var lob_scatter: float = 1.3
+## How far ahead of a moving operative he leads the landing point (share of the flight time).
+@export_range(0.0, 1.0) var lob_lead: float = 0.5
+## Seconds after losing sight of him that he still drops rounds where he was.
+@export_range(0.0, 15.0) var lob_last_known_for: float = 6.0
+## The red ring where a round will land (readable danger, Halo-style).
+@export var lob_marker: bool = true
 
 @export_group("Perception")
 @export_range(5.0, 120.0) var sight_range: float = 45.0
@@ -172,6 +203,39 @@ extends Resource
 @export_range(2.0, 40.0) var flamer_splash_burn_dps: float = 14.0
 @export_range(0.0, 8.0) var flamer_splash_agony: float = 3.8
 @export_range(0.0, 1.0) var flamer_player_splash_scale: float = 0.35
+
+enum MgRole { NONE, GUNNER, LOADER }
+
+@export_group("MG Team")
+## Two-person heavy weapons crew (docs/design.md §8.8f): the Gunner carries
+## the bare MG42 out and the Loader carries the Patronenkasten ammo crate.
+## Neither fires while moving; once set down on the tripod they become a
+## stationary target pouring sustained 7.62×51mm bursts into open areas.
+@export var mg_role: MgRole = MgRole.NONE
+@export var mg_tripod_scene: PackedScene
+@export var mg_ammo_scene: PackedScene
+## Seconds to plant the tripod, set down the MG42 and feed the belt (with Loader / solo).
+@export_range(0.3, 6.0) var mg_setup_time: float = 1.65
+@export_range(0.5, 8.0) var mg_solo_setup_time: float = 3.4
+## Seconds to pack up the gun and tripod when flanked out of arc or target lost.
+@export_range(0.3, 4.0) var mg_pack_time: float = 1.1
+## Distance band (m) where the team prefers to deploy an open-lane firing nest.
+@export_range(4.0, 30.0) var mg_min_setup_range: float = 9.0
+@export_range(12.0, 80.0) var mg_max_setup_range: float = 42.0
+## Half-angle (deg) of the tripod's frontal firing arc (total sector = 2×).
+@export_range(20.0, 90.0) var mg_arc_half_deg: float = 55.0
+## Max horizontal tracking speed (deg/s) while firing on the tripod.
+@export_range(15.0, 240.0) var mg_traverse_deg_s: float = 78.0
+## Brief sighting beat (s) when locking onto the operative before ripping a burst.
+@export_range(0.05, 2.0) var mg_acquire_time: float = 0.45
+## Seconds of continued suppressing fire on cover after losing sight mid-fight.
+@export_range(0.0, 8.0) var mg_suppress_time: float = 2.8
+## Slow solo belt reload (s) when the Loader is down (assisted reload uses `reload_time`).
+@export_range(1.5, 10.0) var mg_solo_reload_time: float = 5.4
+## Seconds without sight before packing up to reposition.
+@export_range(2.0, 15.0) var mg_reposition_after: float = 6.5
+## Seconds the operative stays outside the firing arc before packing up.
+@export_range(0.8, 8.0) var mg_flank_pack_after: float = 2.4
 
 @export_group("Boss")
 ## A boss (docs/design.md §8.7): his attacks, entrance and execution

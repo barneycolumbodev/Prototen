@@ -25,7 +25,7 @@ func test_the_pool_covers_every_gun_and_part() -> void:
 
 
 func test_every_doctrine_runs_its_starting_actives_at_mk1() -> void:
-	assert_eq(cfg.doctrines.size(), 5)
+	assert_eq(cfg.doctrines.size(), 6)
 	for d: Doctrine in cfg.doctrines:
 		assert_gte(d.starter_actives.size(), 2, "%s offers a choice" % d.display_name)
 		for a: ActivePartData in d.starter_actives:
@@ -40,16 +40,17 @@ func test_every_doctrine_runs_its_starting_actives_at_mk1() -> void:
 
 
 func test_start_kit() -> void:
-	var r: RunState = _run()
+	var r: RunState = _run("Phantom")
 	assert_eq(r.guns.size(), 1)
 	assert_eq(r.loadout.actives().size(), 1)
 	assert_true(r.loadout.has_part(&"cs1_carapace"), "the suit")
-	assert_true(r.loadout.has_part(&"sa2_synaptic_accelerator"), "Ghost's frame")
+	assert_true(r.loadout.has_part(&"nl3_cortical_uplink"), "Phantom's neural frame")
+	assert_true(r.loadout.has_part(&"oc2_respirocytes"), "Phantom's cooling")
 
 
 func test_first_drop_is_a_choice_of_two_different_kinds() -> void:
 	for s: int in range(1, 30):
-		var r: RunState = _run("Ghost", s)
+		var r: RunState = _run("Phantom", s)
 		r.wave = 1
 		var d: Array[RunState.Offer] = r.roll_drop()
 		assert_eq(d.size(), 2, "seed %d" % s)
@@ -76,8 +77,8 @@ func test_drops_never_bring_what_you_own_or_boss_only_hardware() -> void:
 
 
 func test_doctrine_bends_the_odds() -> void:
-	# Over many first offers, Ghost sees far more stealth items than Juggernaut does.
-	var counts: Dictionary[String, int] = {"Ghost": 0, "Juggernaut": 0}
+	# Over many first offers, Phantom sees far more stealth items than Siege does.
+	var counts: Dictionary[String, int] = {"Phantom": 0, "Siege": 0}
 	for name: String in counts.keys():
 		for s: int in range(1, 400):
 			var r: RunState = _run(name, s)
@@ -86,11 +87,11 @@ func test_doctrine_bends_the_odds() -> void:
 			if not o.is_empty() and o[0].item.has_tag(&"stealth"):
 				counts[name] += 1
 	gut.p("stealth first offers: %s" % counts)
-	assert_gt(counts["Ghost"], counts["Juggernaut"] * 1.6)
+	assert_gt(float(counts["Phantom"]), float(counts["Siege"]) * 1.6)
 
 
 func test_affinity_pulls_more_of_the_same() -> void:
-	var r: RunState = _run("Ghost", 5)
+	var r: RunState = _run("Phantom", 5)
 	var before: float = r.affinity([&"heavy"])
 	r.loadout.install(lib.find(&"tl3_titanium_skeleton"))
 	r.loadout.install(lib.find(&"ct7_trauma_plating"))
@@ -99,7 +100,7 @@ func test_affinity_pulls_more_of_the_same() -> void:
 
 
 func test_taking_an_upgrade_keeps_the_dpad_slot() -> void:
-	var r: RunState = _run("Ghost", 9)
+	var r: RunState = _run("Velocity", 9)
 	var setae: RunItem = cfg.item_by_id(&"sx8_urticating_setae")
 	r.take(r.make_offer(setae))
 	assert_eq(r.loadout.slot_of(&"sx8_urticating_setae"), 2)
@@ -129,10 +130,10 @@ func test_boss_drop_upgrades_or_brings_an_active() -> void:
 
 func test_the_incense_master_drops_his_gauss_arm_or_its_next_mark() -> void:
 	var gx4: ActivePartData = lib.find(&"gx4_gauss_arm") as ActivePartData
-	var r: RunState = _run("Juggernaut", 3)
+	var r: RunState = _run("Siege", 3)
 	r.wave = 5
 	var d: Array[RunState.Offer] = r.roll_boss_drops(gx4)
-	assert_eq(d.size(), 1, "the Juggernaut has a free right arm and room on the D-pad: just the arm")
+	assert_eq(d.size(), 1, "Siege has a free right arm and room on the D-pad: just the arm")
 	assert_eq(d[0].item.id(), &"gx4_gauss_arm")
 	assert_eq(d[0].mark, 1)
 	assert_false(d[0].upgrade)
@@ -166,8 +167,8 @@ func test_when_the_arm_would_cost_an_active_there_is_a_choice() -> void:
 
 
 func test_a_passive_that_would_push_out_an_active_never_drops() -> void:
-	# Ghost: SA-2 and RX-9 fill both nervous-system slots; ER-2 and MR-1 would push one out.
-	var r: RunState = _run("Ghost", 2)
+	# Velocity: SA-2 and RX-9 fill both nervous-system slots; ER-2 and MR-1 would push one out.
+	var r: RunState = _run("Velocity", 2)
 	var ids: Array[StringName] = []
 	for it: RunItem in r.eligible(RunItem.Kind.PASSIVE):
 		ids.append(it.id())

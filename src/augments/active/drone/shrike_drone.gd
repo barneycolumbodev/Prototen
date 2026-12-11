@@ -182,11 +182,19 @@ func is_piloting() -> bool:
 	return state == State.ACTIVE and craft != null
 
 
+const DRONE_MAX_HP: float = 25.0
+
+var drone_hp: float = DRONE_MAX_HP
+var _stand_in_cloaked: bool = false
+var _stand_in_was: Dictionary[GeometryInstance3D, Material] = {}
+
+
 func _on_start() -> void:
 	charge = maxf(charge - 1.0, 0.0)
 	last_kills = 0
 	last_end = &""
 	battery = cfg.battery
+	drone_hp = DRONE_MAX_HP
 	_flight_time = 0.0
 	_alarm = 0.0
 	var pc: Camera3D = player.camera()
@@ -204,6 +212,7 @@ func _build_craft() -> void:
 	craft = CharacterBody3D.new()
 	craft.name = "ShrikeDrone"
 	craft.top_level = true
+	craft.add_to_group(&"player_drones")
 	craft.collision_layer = 0
 	craft.collision_mask = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS | Ballistics.LAYER_ENEMY
 	craft.motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
@@ -212,6 +221,19 @@ func _build_craft() -> void:
 	sphere.radius = 0.17
 	cs.shape = sphere
 	craft.add_child(cs)
+	var hb: HitboxPart = HitboxPart.new()
+	hb.name = "DroneHitbox"
+	hb.target = self
+	hb.collision_layer = Ballistics.LAYER_HITBOX
+	hb.collision_mask = 0
+	hb.set_meta(&"zone", &"chassis")
+	hb.set_meta(&"surface", &"metal")
+	var hb_cs: CollisionShape3D = CollisionShape3D.new()
+	var hb_sp: SphereShape3D = SphereShape3D.new()
+	hb_sp.radius = 0.26
+	hb_cs.shape = hb_sp
+	hb.add_child(hb_cs)
+	craft.add_child(hb)
 	_model = cfg.scene.instantiate() as Node3D
 	craft.add_child(_model)
 	_anim = null
@@ -233,6 +255,20 @@ func _build_craft() -> void:
 	cam.position = Vector3(0.0, 0.085, 0.06)
 	craft.add_child(cam)
 	world().add_child(craft)
+
+
+## Enemy bullets can shoot the flying Shrike down (W1.3).
+func on_part_hit(_part: HitboxPart, hit: BallisticHit) -> void:
+	if craft == null or not is_running():
+		return
+	if hit and hit.shooter == player:
+		return
+	var dmg: float = hit.damage.amount if (hit and hit.damage) else 10.0
+	drone_hp -= dmg
+	if hit:
+		Fx._emit(&"sparks", hit.point, hit.normal, Color(1.0, 0.85, 0.4, 1.0), 6, 1.5)
+	if drone_hp <= 0.0:
+		_lose(&"shot_down")
 
 
 func _on_blend(a: float) -> void:
@@ -275,6 +311,9 @@ func _take_control() -> void:
 		_stand_in.loadout = player.loadout
 		_stand_in.colors = player.colors
 		_stand_in.rebuild()
+	_stand_in_cloaked = false
+	_stand_in_was.clear()
+	_sync_stand_in_cloak()
 	_stand_in.visible = true
 	cam.make_current()
 	_layer.visible = true
@@ -283,11 +322,40 @@ func _take_control() -> void:
 	Sfx.play_ui(&"sd3_link", -4.0, 0.0)
 
 
+func _sync_stand_in_cloak() -> void:
+	if _stand_in == null or not is_instance_valid(_stand_in):
+		return
+	var cloaked: bool = body != null and body.cloak > 0.5
+	if cloaked == _stand_in_cloaked:
+		return
+	_stand_in_cloaked = cloaked
+	if cloaked:
+		var shroud: ThermopticShroud = player.augments.find(&"tc4_thermoptic_shroud") as ThermopticShroud if (player and player.augments) else null
+		var mat: ShaderMaterial = shroud.ghost_material() if shroud else null
+		if mat == null:
+			mat = ShaderMaterial.new()
+			var sh: Shader = Shader.new()
+			sh.code = ThermopticShroud.BODY_SHADER
+			mat.shader = sh
+		_stand_in_was.clear()
+		for n: Node in _stand_in.find_children("*", "GeometryInstance3D", true, false):
+			var g: GeometryInstance3D = n as GeometryInstance3D
+			if g:
+				_stand_in_was[g] = g.material_override
+				g.material_override = mat
+	else:
+		for g: GeometryInstance3D in _stand_in_was:
+			if is_instance_valid(g):
+				g.material_override = _stand_in_was[g]
+		_stand_in_was.clear()
+
+
 func _on_active(real: float) -> void:
 	if craft == null:
 		stop()
 		return
 	_alarm = maxf(0.0, _alarm - real)
+	_sync_stand_in_cloak()
 	# Looking is real time, like the operative's own view.
 	if not get_tree().paused:
 		var look: Vector2 = Input.get_vector(&"look_left", &"look_right", &"look_up", &"look_down", 0.12)
@@ -356,12 +424,17 @@ func detonate() -> void:
 	stop()
 
 
-## The link is gone: the drone drops out of the air, unexploded.
+## The link is gone: the drone drops out of the air, unexploded (or pops non-lethally when shot down).
 func _lose(why: StringName) -> void:
 	last_end = why
 	if craft:
-		Fx._emit(&"sparks", craft.global_position, Vector3.UP, Color(1.0, 0.8, 0.5, 1.0), 4, 1.0)
-		Sfx.play_at(&"sd3_lost", craft.global_position, -4.0, 0.05)
+		var pos: Vector3 = craft.global_position
+		if why == &"shot_down":
+			Fx._emit(&"sparks", pos, Vector3.UP, Color(1.0, 0.72, 0.3, 1.0), 16, 2.2)
+			Sfx.play_at(&"sd3_lost", pos, 1.0, 0.08)
+		else:
+			Fx._emit(&"sparks", pos, Vector3.UP, Color(1.0, 0.8, 0.5, 1.0), 4, 1.0)
+			Sfx.play_at(&"sd3_lost", pos, -4.0, 0.05)
 	Sfx.play_ui(&"sd3_lost", -6.0, 0.0)
 	stop()
 
@@ -375,6 +448,11 @@ func _end_flight(why: StringName, blast: bool) -> void:
 		_layer.visible = false
 	if _stand_in:
 		_stand_in.visible = false
+		for g: GeometryInstance3D in _stand_in_was:
+			if is_instance_valid(g):
+				g.material_override = _stand_in_was[g]
+		_stand_in_was.clear()
+		_stand_in_cloaked = false
 	for n: Node3D in _hidden:
 		if is_instance_valid(n):
 			n.visible = true

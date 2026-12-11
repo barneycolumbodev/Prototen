@@ -67,6 +67,10 @@ func stop() -> void:
 		if is_instance_valid(e):
 			e.queue_free()
 	enemies.clear()
+	if is_inside_tree():
+		for n: Node in get_tree().get_nodes_in_group(&"mg_emplacements"):
+			if is_instance_valid(n):
+				n.queue_free()
 	_queue.clear()
 	if squad:
 		squad.queue_free()
@@ -89,7 +93,11 @@ static func composition(n: int) -> Array[String]:
 	if n >= 3:
 		out.append("red_pole")
 	for i: int in mini(n / 2, 3):
-		out.append("enforcer")
+		out.append("enforcer" if i % 2 == 0 else "bruiser")
+	if n >= 2:
+		out.append("grenadier")
+	if n >= 4:
+		out.append("mg42_gunner")
 	while out.size() < count:
 		out.append("gunman")
 	return out
@@ -116,7 +124,8 @@ func _process(delta: float) -> void:
 		return
 	if not _queue.is_empty():
 		_spawn_timer -= delta
-		if _spawn_timer <= 0.0 and _alive() < MAX_ACTIVE:
+		var need: int = 2 if _queue[0] == "mg42_gunner" else 1
+		if _spawn_timer <= 0.0 and _alive() + need <= MAX_ACTIVE:
 			var role: String = _queue.pop_front()
 			_spawn(role)
 			_spawn_timer = SPAWN_GAP
@@ -149,11 +158,22 @@ func _alive() -> int:
 
 
 func _spawn(role: String) -> Enemy:
+	var at: Vector3 = _pick_spawn()
+	var e: Enemy = _spawn_one(role, at)
+	if role == "mg42_gunner":
+		var space: PhysicsDirectSpaceState3D = room.get_world_3d().direct_space_state
+		var l_at: Vector3 = MgTeam.partner_offset(space, e.global_position, e._yaw)
+		var l: Enemy = _spawn_one("mg42_loader", l_at)
+		MgTeam.link(e, l)
+	return e
+
+
+func _spawn_one(role: String, at: Vector3) -> Enemy:
 	var e: Enemy = Enemy.new()
 	e.config = load("res://data/enemies/%s.tres" % role) as EnemyConfig
 	squad.add(e)
 	room.add_child(e)
-	e.global_position = _pick_spawn()
+	e.global_position = at
 	var to: Vector3 = room.player.global_position - e.global_position
 	e.face(atan2(to.x, to.z))
 	e.awareness = 0.6
