@@ -155,19 +155,41 @@ func interrupt() -> void:
 		_on_blend(0.0)
 
 
+## A kill advances the cooldown and the refill clock, never the active duration.
+func advance_cooldown(seconds: float) -> void:
+	if is_running():
+		return
+	if state == State.COOLDOWN:
+		_t += seconds
+		if _t >= data.cooldown_time:
+			_enter(State.IDLE)
+	_refill(seconds)
+
+
+func _refill(seconds: float) -> void:
+	var elapsed: float = maxf(0.0, seconds - maxf(data.regen_delay - _since_stop, 0.0))
+	_since_stop += seconds
+	if elapsed > 0.0:
+		var boost: float = player.recharge_scale if player else 1.0
+		charge = minf(charge + data.regen_per_s * regen_scale() * elapsed * boost, charge_capacity())
+
+
 func _process(delta: float) -> void:
 	var real: float = TimeControl.real_delta(delta)
 	_t += real
 	match state:
 		State.DEPLOYING:
 			_drain(real)
+			if state != State.DEPLOYING:
+				return
 			blend = clampf(_t / maxf(data.deploy_time, 0.001), 0.0, 1.0)
 			_on_blend(blend)
 			if _t >= data.deploy_time:
 				_enter(State.ACTIVE)
 		State.ACTIVE:
 			_drain(real)
-			_on_active(real)
+			if state == State.ACTIVE:
+				_on_active(real)
 		State.RECOVERING:
 			blend = 1.0 - clampf(_t / maxf(data.recover_time, 0.001), 0.0, 1.0)
 			_on_blend(blend)
@@ -177,9 +199,7 @@ func _process(delta: float) -> void:
 			if _t >= data.cooldown_time:
 				_enter(State.IDLE)
 	if not is_running():
-		_since_stop += real
-		if _since_stop >= data.regen_delay:
-			charge = minf(charge + data.regen_per_s * regen_scale() * real, charge_capacity())
+		_refill(real)
 
 
 func _drain(real: float) -> void:

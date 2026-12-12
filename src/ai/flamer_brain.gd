@@ -542,6 +542,8 @@ func speed() -> float:
 # ------------------------------------------------------------------ ignite & spray
 
 func _start_ignite(p: Player) -> void:
+	if pilot_flame and has_lighter:
+		pilot_flame.show()
 	_enter(Phase.IGNITE, cfg.flamer_ignite_time)
 	_damage_in_burst = 0.0
 	var to: Vector3 = _target_point(p) - nozzle_position()

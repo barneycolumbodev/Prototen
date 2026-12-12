@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="PartData" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://src/body/part_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
+[ext_resource type="Script" path="res://src/body/part_visual.gd" id="3"]
+[ext_resource type="Script" path="res://src/body/stat_requirement.gd" id="4"]
+
+[sub_resource type="Resource" id="mod_0"]
+script = ExtResource("2")
+stat = &"kill_heal"
+add = 18.0
+mul = 1.0
+
+[sub_resource type="Resource" id="mod_1"]
+script = ExtResource("2")
+stat = &"melee_speed"
+add = 0.0
+mul = 1.1
+
+[sub_resource type="Resource" id="mod_2"]
+script = ExtResource("2")
+stat = &"regen_rate"
+add = 0.0
+mul = 0.75
+
+[sub_resource type="Resource" id="vis_0"]
+script = ExtResource("3")
+socket = &"root"
+scene_path = "res://assets/augments/passives/sr7_stim_reservoir/sr7_stim_reservoir.gltf"
+model_space = true
+
+[resource]
+script = ExtResource("1")
+id = &"sr7_stim_reservoir"
+display_name = "SR-7 Combat Stim Reservoir"
+description = "A pulse injector trades resting recovery for immediate relief on a kill."
+location = 11
+mass_kg = 0.3
+power_draw_w = 15.0
+heat_w = 25.0
+capacity = 2
+modifiers = Array[ExtResource("2")]([SubResource("mod_0"), SubResource("mod_1"), SubResource("mod_2")])
+requirements = Array[ExtResource("4")]([])
+synergy = "Restore 18 health per kill, 27 in melee or a Clinch. Each kill cuts one second off cooldowns."
+visuals = Array[ExtResource("3")]([SubResource("vis_0")])

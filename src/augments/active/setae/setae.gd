@@ -600,7 +600,7 @@ func _release() -> void:
 	charge = maxf(charge - 1.0, 0.0)
 	_since_stop = 0.0
 	if body:
-		body.heat_j = minf(body.heat_j + cfg.heat_j, body.frame.heat_capacity_j)
+		body.heat_j = minf(body.heat_j + cfg.heat_j, body.stat(&"heat_capacity_j"))
 	var cam: Camera3D = player.camera()
 	_throw_from = cam.global_position
 	var fwd: Vector3 = -cam.global_basis.z

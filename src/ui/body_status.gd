@@ -533,7 +533,10 @@ func _place_camera() -> void:
 	if _cam == null:
 		return
 	var z: float = zoom * zoom * (3.0 - 2.0 * zoom)
-	var pos: Vector3 = Vector3(0, 1.02, 5.6).lerp(Vector3(0, 1.36, 2.15), z)
+	# Both shoulder hardpoints must fit side by side in the narrow preview.
+	var part: PartData = library.find(selected)
+	var distance: float = 2.92 if part and part.location == PartData.Location.BACK else 2.15
+	var pos: Vector3 = Vector3(0, 1.02, 5.6).lerp(Vector3(0, 1.36, distance), z)
 	var look: Vector3 = Vector3(0, 0.98, 0).lerp(Vector3(0, 1.3, 0), z)
 	_cam.look_at_from_position(pos, look)
 
@@ -844,6 +847,7 @@ func _refresh() -> void:
 		return
 	working_body = BodyModel.new(body_config(), working)
 	preview = _make_preview()
+	_place_camera()
 	preview_body = BodyModel.new(body_config(), preview)
 	preview_body.heat_j = player.body.heat_j if player else 0.0
 	if appearance:

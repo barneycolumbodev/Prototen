@@ -118,6 +118,8 @@ func test_drone_detonation_preserves_cloak_and_suppressed_fire_costs_less() -> v
 	await _deploy(drone)
 	assert_true(drone.is_piloting())
 	var witness: Enemy = _spawn_enemy("res://data/enemies/gunman.tres", Vector3(2.0, 0.0, -6.0), PI)
+	# Give the witness time to hear the blast. Shootdown has a separate test below.
+	witness._shot_timer = 1.0
 	await wait_physics_frames(3)
 	drone.craft.global_position = Vector3(0.0, 1.5, -5.0)
 	var charge_before: float = shroud.charge

@@ -45,6 +45,7 @@ var link: float = 1.0
 var last_kills: int = 0
 var last_end: StringName = &""
 
+var _craft_scene: PackedScene
 var _model: Node3D
 var _anim: AnimationPlayer
 var _clip: StringName = &""
@@ -114,6 +115,7 @@ class DroneView:
 func _ready() -> void:
 	super._ready()
 	cfg = data as ShrikeDroneData
+	_craft_scene = cfg.scene
 	weapon = AugHit.weapon_named("SD-3 Shrike")
 	_layer = CanvasLayer.new()
 	_layer.layer = 5
@@ -150,6 +152,10 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	super._exit_tree()
 	_end_flight(&"gone", false)
+
+
+func regen_scale() -> float:
+	return body.stat(&"drone_perf") if body else 1.0
 
 
 func hud_pips() -> int:
@@ -193,7 +199,7 @@ func _on_start() -> void:
 	charge = maxf(charge - 1.0, 0.0)
 	last_kills = 0
 	last_end = &""
-	battery = cfg.battery
+	battery = cfg.battery * regen_scale()
 	drone_hp = DRONE_MAX_HP
 	_flight_time = 0.0
 	_alarm = 0.0
@@ -234,7 +240,7 @@ func _build_craft() -> void:
 	hb_cs.shape = hb_sp
 	hb.add_child(hb_cs)
 	craft.add_child(hb)
-	_model = cfg.scene.instantiate() as Node3D
+	_model = _craft_scene.instantiate() as Node3D
 	craft.add_child(_model)
 	_anim = null
 	for n: Node in _model.find_children("*", "AnimationPlayer", true, false):
@@ -400,7 +406,7 @@ func _physics_process(delta: float) -> void:
 	if not get_tree().paused:
 		move = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back", 0.15)
 		lift = Input.get_action_strength(&"jump") - Input.get_action_strength(&"slide")
-	var want: Vector3 = craft.global_basis * Vector3(move.x, 0.0, move.y) * cfg.speed + Vector3.UP * lift * cfg.lift_speed
+	var want: Vector3 = (craft.global_basis * Vector3(move.x, 0.0, move.y) * cfg.speed + Vector3.UP * lift * cfg.lift_speed) * regen_scale()
 	craft.velocity = craft.velocity.move_toward(want, cfg.accel * delta)
 	var before: float = craft.velocity.length()
 	craft.move_and_slide()

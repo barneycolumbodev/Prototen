@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="VectorThrustersData" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://src/augments/active/vector_thrusters/vector_thrusters_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
+[ext_resource type="Script" path="res://src/body/part_visual.gd" id="3"]
+[ext_resource type="Script" path="res://src/augments/active/vector_thrusters/vector_thrusters.gd" id="4"]
+[ext_resource type="Script" path="res://src/body/stat_requirement.gd" id="5"]
+
+[sub_resource type="Resource" id="req_0"]
+script = ExtResource("5")
+stat = &"agility"
+at_least = 1.05
+reason = "directional burns dislocate unstabilized joints"
+
+[sub_resource type="Resource" id="vis_0"]
+script = ExtResource("3")
+socket = &"root"
+scene_path = "res://assets/augments/actives_body/vj4_vector_thrusters/vj4_vector_thrusters.gltf"
+model_space = true
+
+[resource]
+script = ExtResource("1")
+id = &"vj4_vector_thrusters"
+display_name = "VJ-4 Vector Thrusters"
+description = "Tap LB to burn along the left stick, or straight ahead at neutral. Dash in the air, out of a slide or into a dropkick. Your gun stays up."
+location = 15
+mass_kg = 4.0
+power_draw_w = 15.0
+heat_w = 5.0
+capacity = 2
+modifiers = Array[ExtResource("2")]([])
+requirements = Array[ExtResource("5")]([SubResource("req_0")])
+synergy = "Lighter loads fly faster. Agility refills the jets. Each burn spends 5 kJ and stores 3 kJ of heat. Mk III grazes incoming rounds."
+visuals = Array[ExtResource("3")]([SubResource("vis_0")])
+behaviour = ExtResource("4")
+short_name = "VJ-4"
+deploy_time = 0.0
+recover_time = 0.06
+cooldown_time = 0.08
+charge_max = 3.0
+drain_per_s = 0.0
+regen_per_s = 0.35
+regen_delay = 1.0
+min_to_start = 1.0
+active_power_w = 0.0
+active_heat_w = 0.0
+dash_speed = 22.0
+dash_time = 0.18
+lift = 2.2
+energy_j = 5000.0
+heat_j = 3000.0
+graze_s = 0.22

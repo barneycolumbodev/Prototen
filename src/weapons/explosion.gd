@@ -84,7 +84,7 @@ static func detonate(world: Node3D, at: Vector3, radius: float, damage: float, s
 			continue
 		var ff: float = 1.0 - pow(dd / radius, 1.5)
 		var ddir: Vector3 = ((c - at).normalized() if dd > 0.05 else Vector3.UP)
-		dg.strike(damage * ff, Vector3(ddir.x, 0.0, ddir.z).normalized() * (3.0 + 9.0 * ff), shooter)
+		dg.strike(damage * ff, Vector3(ddir.x, 0.0, ddir.z).normalized() * (3.0 + 9.0 * ff), shooter, DamageInfo.Type.EXPLOSIVE)
 		Gore.spray(c, (ddir + Vector3.UP * 0.4).normalized(), 1.0 + ff, 6)
 		if not dg.alive:
 			kills += 1

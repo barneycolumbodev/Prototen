@@ -96,7 +96,7 @@ func _on_start() -> void:
 	kills = 0
 	if body:
 		body.power_j = maxf(body.power_j - cfg.energy_j, 0.0)
-		body.heat_j = minf(body.heat_j + cfg.heat_j, body.frame.heat_capacity_j)
+		body.heat_j = minf(body.heat_j + cfg.heat_j, body.stat(&"heat_capacity_j"))
 	var cam: Camera3D = player.camera()
 	var fwd: Vector3 = -cam.global_basis.z
 	var flat: Vector3 = Vector3(fwd.x, 0.0, fwd.z).normalized()

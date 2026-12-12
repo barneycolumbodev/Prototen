@@ -789,7 +789,7 @@ func marker() -> HostileMarker:
 func _on_damaged(amount: float, from_dir: Vector3) -> void:
 	var ind: Indicator = Indicator.new()
 	ind.dir = from_dir.normalized()
-	ind.strength = amount / 20.0
+	ind.strength = amount / 20.0 * (player.flinch_scale if player else 1.0)
 	_hits.append(ind)
 	if _hits.size() > 6:
 		_hits.pop_front()

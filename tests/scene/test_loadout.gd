@@ -218,6 +218,8 @@ func test_the_dpad_walks_the_grid_and_a_installs() -> void:
 	var right_of: StringName = st.selected
 	assert_eq(LoadoutStore.LIBRARY.find(right_of).location, PartData.Location.TORSO, "along the same row")
 	await _press(&"ui_down")
+	assert_eq(st.selected, &"af1_aero_shroud", "the fifth torso option wraps to the next row")
+	await _press(&"ui_down")
 	assert_eq(LoadoutStore.LIBRARY.find(st.selected).location, PartData.Location.ARMS, "down goes to the next location")
 	var id: StringName = st.selected
 	var had: bool = st.working.has_part(id)

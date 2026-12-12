@@ -148,6 +148,13 @@ func on_hurt(damage: float, hit: BallisticHit) -> void:
 		EventBus.callout.emit(e.config.callsign, "Enough!", e.global_position)
 
 
+## Boss hardware interruption point. Later boss rigs can retract their
+## equipment here using the same cancellation path as a stagger.
+func interrupt_hardware() -> void:
+	if phase not in [Phase.INTRO, Phase.DOWN, Phase.DEAD]:
+		stagger()
+
+
 func stagger() -> void:
 	staggers += 1
 	_immune = cfg.stagger_immunity
@@ -329,7 +336,8 @@ func _resolve_swing(p: Player) -> void:
 	var at: Vector3 = p.camera().global_position - Vector3.UP * 0.3
 	if last_damage > 0.0:
 		swing_hits += 1
-		p.velocity.y = maxf(p.velocity.y, cfg.swing_lift)
+		if not p.braced():
+			p.velocity.y = maxf(p.velocity.y, cfg.swing_lift)
 		Sfx.play_at(&"exec_punch", at, 4.0, 0.08)
 		Sfx.play_at(&"kr5_hit", at, 0.0, 0.08)
 		p.add_shake(1.1)
@@ -408,7 +416,8 @@ func shockwave(at: Vector3, n: Vector3, radius: float, near: float, far: float, 
 				last_damage = p.on_melee_hit(e, lerpf(near, far, f), out, push * (1.0 - f * 0.6))
 				if last_damage > 0.0:
 					pound_hits += 1
-					p.velocity.y = maxf(p.velocity.y, lift * (1.0 - f * 0.5))
+					if not p.braced():
+						p.velocity.y = maxf(p.velocity.y, lift * (1.0 - f * 0.5))
 	for node: Node in e.get_tree().get_nodes_in_group(&"enemies"):
 		var o: Enemy = node as Enemy
 		if o == null or o == e or not o.alive:

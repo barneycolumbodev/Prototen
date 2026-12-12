@@ -8,6 +8,9 @@ const PARTS: Array[String] = [
 	"em2_myofibrils", "tl3_titanium_skeleton", "sa2_synaptic_accelerator", "dl1_dorsal_load_frame",
 	"hm5_hydraulic_myomer", "tn9_tungsten_cores", "fc1_fire_control", "vs1_vestibular_stabilizer",
 	"pc3_power_cell", "sp6_sprint_pistons", "ks2_striker_rams", "rp2_ram_plating",
+	"cb4_cryo_baffle", "dt2_dual_band_relay", "sb4_subsonic_baffle", "sv3_salvage_optics",
+	"kd4_gyro_knees", "km1_kinetic_dynamo", "ql2_mag_holsters", "af1_aero_shroud",
+	"sr7_stim_reservoir", "pc5_phase_sink", "fr2_modular_rails",
 	"ob5_ocular_ballistics", "mr1_mesh_relay", "cm1_chromatophore_mesh", "dg3_dexterity_grafts",
 ]
 

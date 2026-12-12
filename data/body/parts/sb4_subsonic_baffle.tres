@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="PartData" load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://src/body/part_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
+[ext_resource type="Script" path="res://src/body/part_visual.gd" id="3"]
+[ext_resource type="Script" path="res://src/body/stat_requirement.gd" id="4"]
+
+[sub_resource type="Resource" id="mod_0"]
+script = ExtResource("2")
+stat = &"cloak_shot_damp"
+add = 0.0
+mul = 0.0
+
+[sub_resource type="Resource" id="mod_1"]
+script = ExtResource("2")
+stat = &"stealth_damage"
+add = 0.0
+mul = 1.35
+
+[sub_resource type="Resource" id="mod_2"]
+script = ExtResource("2")
+stat = &"handgun"
+add = 0.0
+mul = 1.08
+
+[sub_resource type="Resource" id="mod_3"]
+script = ExtResource("2")
+stat = &"recoil"
+add = 0.0
+mul = 1.05
+
+[sub_resource type="Resource" id="vis_0"]
+script = ExtResource("3")
+socket = &"root"
+scene_path = "res://assets/augments/passives/sb4_subsonic_baffle/sb4_subsonic_baffle.gltf"
+model_space = true
+
+[resource]
+script = ExtResource("1")
+id = &"sb4_subsonic_baffle"
+display_name = "SB-4 Subsonic Palm Baffle"
+description = "Compliant palm inserts damp the thermal spike of suppressed fire. The soft grip adds a little kick."
+location = 7
+mass_kg = 0.4
+power_draw_w = 10.0
+heat_w = 5.0
+capacity = 2
+modifiers = Array[ExtResource("2")]([SubResource("mod_0"), SubResource("mod_1"), SubResource("mod_2"), SubResource("mod_3")])
+requirements = Array[ExtResource("4")]([])
+synergy = "Suppressed shots cost no cloak charge and cause no reveal. Ambush hits deal 35% more damage."
+visuals = Array[ExtResource("3")]([SubResource("vis_0")])

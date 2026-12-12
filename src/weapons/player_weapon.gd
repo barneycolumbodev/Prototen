@@ -68,6 +68,7 @@ class Slot:
 	var source_data: WeaponData
 	var rig: ViewmodelRig
 	var mechanism: GunMechanism
+	var feed_progress: float = 0.0
 	var motion: ViewmodelMotion
 	var hip_xform: Transform3D
 	var ads_xform: Transform3D
@@ -1235,9 +1236,46 @@ func _activate(index: int) -> void:
 	ammo_changed.emit(mechanism.loaded(), mechanism.reserve)
 
 
+func motion_reload() -> void:
+	if not _player or not _player.body or _snatched or _melee_stowed:
+		return
+	var rounds: int = roundi(data.magazine_size * _player.body.stat(&"slide_reload"))
+	_powered_feed(active_slot(), rounds)
+
+
+func _powered_feed(s: Slot, rounds: int) -> void:
+	if s.mechanism.feed_from_reserve(rounds) == 0:
+		return
+	if s.motion.slide_locked():
+		s.motion.release_slide()
+	for i: int in s.chambers.size():
+		s.chambers[(s.bore + i) % s.chambers.size()] = CHAMBER_LIVE if i < s.mechanism.loaded() else CHAMBER_EMPTY
+	if s == active_slot():
+		_emit_ammo()
+
+
+func _feed_stowed(delta: float) -> void:
+	if not _player or not _player.body or _player.dead:
+		return
+	var rate: float = _player.body.stat(&"holster_reload")
+	if rate <= 0.0:
+		return
+	for s: Slot in slots:
+		var m: GunMechanism = s.mechanism
+		if (s == active_slot() and not _melee_stowed and not is_stowed_away()) or m.loaded() >= m.capacity():
+			s.feed_progress = 0.0
+			continue
+		s.feed_progress += delta * rate * m.capacity() / 3.5
+		var rounds: int = floori(s.feed_progress + 0.00001)
+		if rounds > 0:
+			s.feed_progress -= rounds
+			_powered_feed(s, rounds)
+
+
 func _physics_process(delta: float) -> void:
 	# The gun runs in the player's time (faster than the world while dilated).
 	delta *= TimeControl.player_boost()
+	_feed_stowed(delta)
 	if _melee_stowed:
 		# A snatched melee weapon owns RT & LT; holstered firearms keep idling cleanly.
 		for i: int in slots.size():
@@ -1358,7 +1396,7 @@ func _physics_process(delta: float) -> void:
 			Sfx.play_ui(&"draw", -4.0)
 
 	# Aiming or shooting beats sprinting (a run-and-gun gun only gives way to aiming).
-	var run_gun: bool = data.sprint_fire
+	var run_gun: bool = data.sprint_fire or _player.fire_rate_scale > 1.0
 	trigger_held = held or pull
 	_player.sprint_blocked = aim_held
 	# Holding the trigger keeps auto-sprint from starting again mid-burst.
@@ -1369,7 +1407,9 @@ func _physics_process(delta: float) -> void:
 		_sprint_out = 0.0
 		if pull or held or aim_held:
 			_player.dropkick_notify_gun_action()
-	elif _player.is_sprinting() and not run_gun:
+	elif run_gun:
+		_sprint_out = 0.0
+	elif _player.is_sprinting():
 		_sprint_out = data.sprint_to_fire / handling()
 	else:
 		_sprint_out = maxf(0.0, _sprint_out - delta)
@@ -1386,6 +1426,7 @@ func _physics_process(delta: float) -> void:
 		if _snatched != null or i != current:
 			slots[i].mechanism.idle(delta)
 	var before: int = mechanism.loaded()
+	mechanism.cycle_rate = _player.fire_rate_scale
 	mechanism.reload_rate = reload_rate()
 	if mechanism.state != GunMechanism.State.DRAWING:
 		_draw_boost = 1.0
@@ -1445,6 +1486,7 @@ func _physics_process(delta: float) -> void:
 	if hold_fire == &"sidearm" and _player.clinch:
 		# The wrist braced on his shoulder.
 		spread *= lerpf(_player.clinch.cfg.shield_hip_spread, 1.0, ads)
+	spread *= _player.spread_scale
 	reticle_spread = spread + (r.pattern_deg if r.pellets > 1 else 0.0)
 	_check_enemy()
 	if data.grenade:
@@ -1627,7 +1669,7 @@ func aim_forward() -> Vector3:
 
 ## Sprinting with the trigger down (or just after a shot) on a run-and-gun gun.
 func firing_on_the_run() -> bool:
-	return data.sprint_fire and _player.is_sprinting() and (trigger_held or _since_shot < 0.35)
+	return (data.sprint_fire or _player.fire_rate_scale > 1.0) and _player.is_sprinting() and (trigger_held or _since_shot < 0.35)
 
 
 ## The laser follows the aim line; it's off while the gun is away.
@@ -1833,7 +1875,7 @@ func _fire() -> void:
 		var phase: float = _rng.randf() * TAU
 		for i: int in r.pellets:
 			var pellet_dir: Vector3 = Ballistics.pattern_dir(dir, r.pattern_deg, i, r.pellets, phase, _rng)
-			var id: int = Ballistics.fire(r, eye.origin, pellet_dir, _player, trail_from, volley, power)
+			var id: int = Ballistics.fire(r, eye.origin, pellet_dir, _player, trail_from, volley, power, Color.TRANSPARENT, _player.penetration_scale)
 			if volley == 0:
 				volley = id
 	if data.cylinder_chambers > 0:

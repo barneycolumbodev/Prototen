@@ -58,6 +58,8 @@ var morale: float = 0.7
 var suppression: float = 0.0
 var awareness: float = 0.0
 var sees_player: bool = false
+var spot_amp: float = 1.0
+var stun_left: float = 0.0
 var sees_drone: bool = false
 var last_known: Vector3 = Vector3.INF
 var last_ambush_hit: bool = false
@@ -421,6 +423,8 @@ func on_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 		return
 	var mult: float = config.zone_multipliers.get(zone, 1.0)
 	var dmg: float = hit.damage.amount * mult
+	if hit.shooter is Player and (head or mult > 1.0):
+		dmg *= spot_amp
 	# Stealth ambush bonus (Plan 2026 W1.4): hitting an unaware enemy, or flanking
 	# >110° behind while cloaked/unseen, deals 1.35x * stealth_damage and rattles witnesses.
 	last_ambush_hit = false
@@ -520,14 +524,14 @@ func knock_back(push: Vector3, from: Node, damage: float, morale_loss: float, si
 		_alerted_by(from)
 		boss.on_hurt(dmg, null)
 		if health <= 0.0:
-			die(null, &"chest", &"impact")
+			die(null, &"chest", &"impact", from)
 		return
 	if clinched:
 		# In the operative's grip: it hurts and he jerks, he goes nowhere.
 		health -= damage
 		body.flinch(push.normalized(), clampf(push.length() / 2.5, 0.6, 3.0), false)
 		if health <= 0.0:
-			die(null, &"chest", &"impact")
+			die(null, &"chest", &"impact", from)
 		return
 	if melee:
 		melee.reset()
@@ -564,7 +568,7 @@ func knock_back(push: Vector3, from: Node, damage: float, morale_loss: float, si
 			amb_hit.damage = info
 			die(amb_hit, &"chest", &"knife")
 		else:
-			die(null, &"chest", &"impact")
+			die(null, &"chest", &"impact", from)
 
 
 ## Knocked into the air by a slide (no damage) or a dropkick (blunt impact,
@@ -603,7 +607,7 @@ func launch(v: Vector3, from: Node, morale_loss: float, gravity: float, tumble_d
 		health -= damage
 		if health <= 0.0:
 			velocity = Vector3(flat.x, maxf(v.y, 2.5), flat.z).limit_length(max_speed)
-			die(null, &"chest", &"impact")
+			die(null, &"chest", &"impact", from)
 			return
 	launched = true
 	_launch_air = true
@@ -789,7 +793,7 @@ func brace_against(from: Vector3, cfg: ClinchConfig) -> float:
 		return 0.0
 	if boss:
 		return 0.0 if boss.is_down() else config.clinch_brace
-	if is_unaware():
+	if is_unaware() or stun_left > 0.0:
 		return 0.0
 	if launched and _launch_air:
 		return 0.0
@@ -810,8 +814,65 @@ func brace_against(from: Vector3, cfg: ClinchConfig) -> float:
 	return maxf(b, 0.0)
 
 
-## Off balance: crippled (limping, crawling, doubled over), getting up from a
-## launch, shoved, or just stiff-armed.
+## Disables perception and actions without pausing burns or movement physics.
+func disorient(seconds: float) -> void:
+	if not alive or (boss and (boss.is_down() or boss.phase == BossBrain.Phase.INTRO)):
+		return
+	stun_left = maxf(stun_left, seconds)
+	_aim_off_left = maxf(_aim_off_left, seconds)
+	sees_player = false
+	sees_drone = false
+	_burst_left = 0
+	_release_token()
+	if mg and mg.team:
+		mg.team._stop_burst()
+	_stop()
+	if melee:
+		melee.reset()
+	if flamer:
+		flamer.reset()
+	body.play_stumble()
+
+
+func interrupt_hardware(seconds: float) -> void:
+	disorient(seconds)
+	if boss:
+		boss.interrupt_hardware()
+	if flamer and flamer.pilot_flame:
+		flamer.pilot_flame.hide()
+
+
+func scald(source: Player, push: Vector3, amount: float, ignite_now: bool) -> void:
+	if not alive or (boss and (boss.phase == BossBrain.Phase.INTRO or boss.is_down())):
+		return
+	var hit: BallisticHit = BallisticHit.new()
+	hit.shooter = source
+	hit.point = body.chest_position()
+	hit.direction = push.normalized()
+	hit.normal = -hit.direction
+	hit.damage = DamageInfo.new()
+	hit.damage.type = DamageInfo.Type.FIRE
+	hit.damage.amount = amount
+	hit.damage.impulse = push.length()
+	hit.damage.source = source
+	hit.damage.point = hit.point
+	hit.damage.zone = &"chest"
+	last_hit = hit
+	health -= amount
+	EventBus.damage_applied.emit(hit.damage, self)
+	if boss:
+		boss.on_hurt(amount, hit)
+	if ignite_now:
+		ignite(parts[&"chest"], hit, 3.0, 12.0, 1.0)
+	if health <= 0.0:
+		velocity = push
+		die(hit, &"chest", &"burn")
+		return
+	knock_back(push, source, 0.0, 0.25)
+	disorient(0.8)
+
+
+## Off balance after a launch, a shove, an interruption or a wound.
 func staggered() -> bool:
 	return limping or state == State.CRAWL or state == State.GUT or (launched and not _launch_air) \
 			or _knock.length() > 1.0 or _aim_off_left > 0.0
@@ -1036,7 +1097,7 @@ func knife_kill(by: Node) -> void:
 	if body.hitboxes.has(&"neck"):
 		body.add_wound(&"neck", body.hitboxes[&"neck"].global_position, 0.022, false)
 	_bleeders.append(Bleeder.new(&"head"))
-	die(null, &"neck", &"knife")
+	die(null, &"neck", &"knife", by)
 	_launch_from = by
 
 
@@ -1957,7 +2018,7 @@ func burst(push: Vector3, hit: BallisticHit = null, zone: StringName = &"chest")
 
 
 ## `cause`: &"shot", &"bleed" (bled out), &"burn" (burned to death) or &"swarm" (flayed, §3.4e).
-func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot") -> void:
+func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot", attacker: Node = null) -> void:
 	if not alive:
 		return
 	if boss and not boss.executed:
@@ -2020,7 +2081,13 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot") -> vo
 		mouth.stop()  # a head shot cuts him off mid-word
 	if squad:
 		squad.on_death(self, hit)
-	EventBus.killed.emit(self, hit.damage if hit else null)
+	var info: DamageInfo = hit.damage if hit else null
+	if info == null and cause in [&"impact", &"knife"]:
+		info = DamageInfo.new()
+		info.type = DamageInfo.Type.BLADE if cause == &"knife" else DamageInfo.Type.BLUNT
+		info.source = attacker
+		info.zone = zone
+	EventBus.killed.emit(self, info)
 	died.emit(self)
 
 
@@ -2168,6 +2235,15 @@ func _physics_process(delta: float) -> void:
 			return
 	_last_pos = global_position
 	suppression = maxf(0.0, suppression - delta * 0.22)
+	if stun_left > 0.0:
+		_shot_timer = maxf(0.0, _shot_timer - delta)
+		stun_left = maxf(0.0, stun_left - delta)
+		_perceive = 0.0
+		_think = 0.0
+		_update_launch(delta)
+		if alive:
+			_move(delta)
+		return
 	_update_morale(delta)
 	_perceive -= delta
 	if _perceive <= 0.0:
@@ -2218,6 +2294,10 @@ func _update_perception(dt: float) -> void:
 	var eye: Vector3 = body.head_position()
 	var fwd: Vector3 = global_basis.z
 	_update_drone_perception(eye, fwd)
+	if squad and squad.has_active_decoy():
+		last_known = squad.decoy_pos
+		_unseen_for += dt
+		return
 	if p == null:
 		return
 	var target: Vector3 = p.camera().global_position - Vector3.UP * 0.35
@@ -2229,7 +2309,7 @@ func _update_perception(dt: float) -> void:
 	var flat: Vector3 = Vector3(to.x, 0, to.z).normalized()
 	var in_fov: bool = fwd.angle_to(flat) < deg_to_rad(config.sight_fov_deg) * 0.5 or dist < 4.0 or awareness >= 1.0
 	# A thermoptic shroud (TC-4) hides the operative unless he's on top of you.
-	if in_fov and not p.body.hidden_at(dist):
+	if in_fov and not p.body.hidden_at(dist) and not SteamCloud.blocks(self, eye, target):
 		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, target, LOS_MASK)
 		sees_player = get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 	if sees_player:
@@ -2260,29 +2340,40 @@ func _update_perception(dt: float) -> void:
 			awareness = maxf(0.0, awareness - dt * 0.1)
 
 
-## Spots or hears a flying player Shrike drone (Plan 2026 W1.3).
+## Spot a drone in the cone of vision, or follow the sound of its rotors.
 func _update_drone_perception(eye: Vector3, fwd: Vector3) -> void:
 	sees_drone = false
 	_drone_target = null
 	if passive:
 		return
-	var drone: Node3D = get_tree().get_first_node_in_group(&"player_drones") as Node3D
-	if drone == null or not is_instance_valid(drone):
+	if not get_tree().has_group(&"player_drones"):
 		_drone_shouted = false
 		return
-	var d_pos: Vector3 = drone.global_position
-	var d_vec: Vector3 = d_pos - eye
-	var d_dist: float = d_vec.length()
-	if d_dist > 26.0:
-		return
-	var heard_rotor: bool = d_dist <= 16.0
-	var flat_d: Vector3 = Vector3(d_vec.x, 0.0, d_vec.z)
-	var in_fov: bool = heard_rotor or (flat_d.length_squared() > 0.001 and fwd.angle_to(flat_d.normalized()) < deg_to_rad(config.sight_fov_deg) * 0.5)
-	if in_fov:
-		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, d_pos, LOS_MASK)
+	# A hidden Argus must not mask a second, visible Shrike (or vice versa).
+	var heard_rotor: bool = false
+	var d_dist: float = 26.0
+	var d_vec: Vector3 = Vector3.ZERO
+	for node: Node in get_tree().get_nodes_in_group(&"player_drones"):
+		var drone: Node3D = node as Node3D
+		if not drone or drone.is_queued_for_deletion():
+			continue
+		var offset: Vector3 = drone.global_position - eye
+		var distance: float = offset.length()
+		if distance > d_dist:
+			continue
+		var audible: bool = distance <= 16.0 and not drone.has_meta(&"quiet")
+		heard_rotor = heard_rotor or audible
+		var flat: Vector3 = Vector3(offset.x, 0.0, offset.z)
+		if not audible and (flat.length_squared() < 0.001 or fwd.angle_to(flat) >= deg_to_rad(config.sight_fov_deg) * 0.5):
+			continue
+		if SteamCloud.blocks(self, eye, drone.global_position):
+			continue
+		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, drone.global_position, LOS_MASK)
 		if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
 			sees_drone = true
 			_drone_target = drone
+			d_dist = distance
+			d_vec = offset
 	if sees_drone or heard_rotor:
 		awareness = maxf(awareness, 0.85)
 		if state == State.IDLE:
@@ -2978,6 +3069,8 @@ func _move(delta: float) -> void:
 		var bv: Vector3 = boss.want_velocity()
 		if bv != Vector3.INF:
 			want = bv
+	if stun_left > 0.0:
+		want = Vector3.ZERO
 	if want == Vector3.ZERO and absf(velocity.x) < 0.001 and absf(velocity.z) < 0.001 \
 			and is_on_floor() and _knock.length_squared() < 0.0001 and not launched \
 			and global_position.distance_squared_to(_settled_pos) < 1e-6:

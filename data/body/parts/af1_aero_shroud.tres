@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="PartData" load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://src/body/part_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
+[ext_resource type="Script" path="res://src/body/part_visual.gd" id="3"]
+[ext_resource type="Script" path="res://src/body/stat_requirement.gd" id="4"]
+
+[sub_resource type="Resource" id="mod_0"]
+script = ExtResource("2")
+stat = &"wallrun"
+add = 0.0
+mul = 1.35
+
+[sub_resource type="Resource" id="mod_1"]
+script = ExtResource("2")
+stat = &"jump"
+add = 0.0
+mul = 1.12
+
+[sub_resource type="Resource" id="mod_2"]
+script = ExtResource("2")
+stat = &"stability"
+add = 0.0
+mul = 1.25
+
+[sub_resource type="Resource" id="mod_3"]
+script = ExtResource("2")
+stat = &"damage_per_kj"
+add = 0.0
+mul = 1.12
+
+[sub_resource type="Resource" id="mod_4"]
+script = ExtResource("2")
+stat = &"profile"
+add = 0.0
+mul = 0.92
+
+[sub_resource type="Resource" id="vis_0"]
+script = ExtResource("3")
+socket = &"root"
+scene_path = "res://assets/augments/passives/af1_aero_shroud/af1_aero_shroud.gltf"
+model_space = true
+
+[resource]
+script = ExtResource("1")
+id = &"af1_aero_shroud"
+display_name = "AF-1 Aero-Composite Shroud"
+description = "Featherweight rib fairings steady your sights in flight. The thin shell takes 12% more damage per kJ."
+location = 5
+mass_kg = 2.0
+power_draw_w = 0.0
+heat_w = 0.0
+capacity = 1
+modifiers = Array[ExtResource("2")]([SubResource("mod_0"), SubResource("mod_1"), SubResource("mod_2"), SubResource("mod_3"), SubResource("mod_4")])
+requirements = Array[ExtResource("4")]([])
+synergy = "Longer wall-runs and higher jumps open new lines for dive-fire."
+visuals = Array[ExtResource("3")]([SubResource("vis_0")])

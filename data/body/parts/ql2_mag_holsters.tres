@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="PartData" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://src/body/part_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
+[ext_resource type="Script" path="res://src/body/part_visual.gd" id="3"]
+[ext_resource type="Script" path="res://src/body/stat_requirement.gd" id="4"]
+
+[sub_resource type="Resource" id="mod_0"]
+script = ExtResource("2")
+stat = &"holster_reload"
+add = 1.0
+mul = 1.0
+
+[sub_resource type="Resource" id="mod_1"]
+script = ExtResource("2")
+stat = &"handling"
+add = 0.0
+mul = 1.28
+
+[sub_resource type="Resource" id="mod_2"]
+script = ExtResource("2")
+stat = &"reload_speed"
+add = 0.0
+mul = 1.1
+
+[sub_resource type="Resource" id="vis_0"]
+script = ExtResource("3")
+socket = &"root"
+scene_path = "res://assets/augments/passives/ql2_mag_holsters/ql2_mag_holsters.gltf"
+model_space = true
+
+[resource]
+script = ExtResource("1")
+id = &"ql2_mag_holsters"
+display_name = "QL-2 Quick-Link Holsters"
+description = "Linked cuffs index the holster feed as soon as a gun leaves your hand."
+location = 7
+mass_kg = 0.8
+power_draw_w = 15.0
+heat_w = 5.0
+capacity = 2
+modifiers = Array[ExtResource("2")]([SubResource("mod_0"), SubResource("mod_1"), SubResource("mod_2")])
+requirements = Array[ExtResource("4")]([])
+synergy = "Draw faster and refill stowed guns from reserve in 3.5 seconds per magazine."
+visuals = Array[ExtResource("3")]([SubResource("vis_0")])

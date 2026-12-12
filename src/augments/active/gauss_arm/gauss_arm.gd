@@ -303,7 +303,7 @@ func _fire() -> void:
 	if pb != Vector3.ZERO:
 		dir = pb
 	var from: Vector3 = muzzle_tip.global_position if muzzle_tip else eye + dir * 0.6
-	Ballistics.fire(cfg.round, eye, dir, player, from)
+	Ballistics.fire(cfg.round, eye, dir, player, from, 0, 1.0, Color.TRANSPARENT, player.penetration_scale)
 	EventBus.shot_fired.emit(player, eye, dir)
 	# The beam: muzzle to where the line of sight meets solid world.
 	var end: Vector3 = eye + dir * minf(cfg.round.max_range, 400.0)

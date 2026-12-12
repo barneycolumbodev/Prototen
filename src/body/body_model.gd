@@ -32,6 +32,9 @@ var heat_j: float = 0.0
 var online: Array[PartData] = []
 var offline: Dictionary[StringName, String] = {}
 
+## Temporary drive multipliers sit above the loadout. They never modify
+## the installed resources or influence prerequisite resolution.
+var _stat_scale: Dictionary[StringName, float] = {}
 var _stats: Dictionary[StringName, float] = {}
 var _active_loads: Dictionary[Object, Vector2] = {}
 ## Mass held, not worn (kg): a man in the Clinch (docs/design.md §5.7c).
@@ -67,6 +70,8 @@ func base(s: StringName) -> float:
 			return frame.power_supply_w
 		&"power_capacity_j":
 			return frame.power_capacity_j
+		&"heat_capacity_j":
+			return frame.heat_capacity_j
 		&"heat_dissipation_w":
 			return frame.heat_dissipation_w
 		&"capacity":
@@ -109,6 +114,7 @@ func rebuild() -> void:
 		power_draw_w += p.power_draw_w
 		heat_w += p.heat_w
 	power_j = minf(power_j, stat(&"power_capacity_j"))
+	heat_j = minf(heat_j, stat(&"heat_capacity_j"))
 	changed.emit()
 
 
@@ -132,8 +138,16 @@ func _compute(parts: Array[PartData]) -> void:
 		_stats[s] = clampf(v, Stats.min_value(s), Stats.max_value(s))
 
 
+func set_stat_scale(s: StringName, scale: float) -> void:
+	if is_equal_approx(scale, 1.0):
+		_stat_scale.erase(s)
+	else:
+		_stat_scale[s] = scale
+
+
 func stat(s: StringName) -> float:
-	return _stats.get(s, base(s))
+	var value: float = _stats[s] if _stats.has(s) else base(s)
+	return value * _stat_scale.get(s, 1.0)
 
 
 ## "" if the part's requirements are met by the current stats, else why not.
@@ -233,7 +247,7 @@ func hidden_at(dist: float) -> bool:
 
 
 func overheated() -> bool:
-	return heat_j >= frame.heat_capacity_j - 0.5
+	return heat_j >= stat(&"heat_capacity_j") - 0.5
 
 
 ## The reserve is empty: powered actives can't start.
@@ -305,7 +319,7 @@ func tick(delta: float) -> void:
 	var net_w: float = stat(&"power_supply_w") - current_draw_w()
 	power_j = clampf(power_j + net_w * delta, 0.0, stat(&"power_capacity_j"))
 	var heat_in: float = heat_w + _active_heat_w
-	heat_j = clampf(heat_j + (heat_in - stat(&"heat_dissipation_w")) * delta, 0.0, frame.heat_capacity_j)
+	heat_j = clampf(heat_j + (heat_in - stat(&"heat_dissipation_w")) * delta, 0.0, stat(&"heat_capacity_j"))
 
 
 func power_fraction() -> float:
@@ -313,4 +327,4 @@ func power_fraction() -> float:
 
 
 func heat_fraction() -> float:
-	return heat_j / maxf(frame.heat_capacity_j, 1.0)
+	return heat_j / maxf(stat(&"heat_capacity_j"), 1.0)

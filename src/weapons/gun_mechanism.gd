@@ -71,6 +71,7 @@ const RELOAD_BUFFER: float = 0.3
 var data: WeaponData
 var state: State = State.DRAWING
 var magazine: int = 0
+var cycle_rate: float = 1.0
 var chambered: bool = false
 var reserve: int = 0
 ## True while the current reload started from an empty gun (or is a swap).
@@ -146,6 +147,26 @@ func capacity() -> int:
 ## Rounds the player can fire before reloading.
 func loaded() -> int:
 	return magazine + (1 if chambered else 0)
+
+
+## A partial powered feed keeps the current ammo type and never cancels
+## a cycle, swaps the selected shell or competes with a manual reload.
+func feed_from_reserve(rounds: int) -> int:
+	if state == State.RELOADING or rounds <= 0:
+		return 0
+	var count: int = mini(rounds, capacity() - loaded())
+	if not data.infinite_reserve:
+		count = mini(count, reserve)
+	if count <= 0:
+		return 0
+	if not data.infinite_reserve:
+		reserve -= count
+	magazine += count
+	if not chambered:
+		chambered = true
+		chamber_ammo = mag_ammo
+		magazine -= 1
+	return count
 
 
 func reload_duration() -> float:
@@ -271,10 +292,11 @@ func update(delta: float, pull: bool, held: bool, reload: bool, blocked: bool, c
 			if _state_time >= data.draw_time / maxf(draw_rate, 0.05):
 				_enter(State.READY)
 		State.CYCLING:
-			if _state_time + 0.00001 >= data.fire_interval:
-				var over: float = _state_time - data.fire_interval
+			var interval: float = data.fire_interval / cycle_rate
+			if _state_time + 0.00001 >= interval:
+				var over: float = _state_time - interval
 				_enter(State.READY)
-				_carry = clampf(over, 0.0, data.fire_interval)
+				_carry = clampf(over, 0.0, interval)
 		State.RELOADING when data.loads_singly():
 			_advance_single(delta, pull, cancel, events)
 		State.RELOADING:

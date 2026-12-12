@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="SurvivalConfig" load_steps=153 format=3]
+[gd_resource type="Resource" script_class="SurvivalConfig" load_steps=191 format=3]
 
 [ext_resource type="Script" path="res://src/run/survival_config.gd" id="e1"]
 [ext_resource type="Script" path="res://src/run/run_item.gd" id="e2"]
@@ -35,43 +35,62 @@
 [ext_resource type="Resource" path="res://data/body/parts/gx4_gauss_arm.tres" id="e33"]
 [ext_resource type="Resource" path="res://data/body/parts/hv3_harvester_hive.tres" id="e34"]
 [ext_resource type="Resource" path="res://data/body/parts/lc6_lorentz_catcher.tres" id="e35"]
-[ext_resource type="Resource" path="res://data/body/parts/nl3_cortical_uplink.tres" id="e36"]
-[ext_resource type="Resource" path="res://data/body/parts/tg6_threat_graph.tres" id="e37"]
-[ext_resource type="Resource" path="res://data/body/parts/ob5_ocular_ballistics.tres" id="e38"]
-[ext_resource type="Resource" path="res://data/body/parts/ir3_thermographic_retinas.tres" id="e39"]
-[ext_resource type="Resource" path="res://data/body/parts/vs1_vestibular_stabilizer.tres" id="e40"]
-[ext_resource type="Resource" path="res://data/body/parts/sa2_synaptic_accelerator.tres" id="e41"]
-[ext_resource type="Resource" path="res://data/body/parts/er2_reflex_bypass.tres" id="e42"]
-[ext_resource type="Resource" path="res://data/body/parts/mr1_mesh_relay.tres" id="e43"]
-[ext_resource type="Resource" path="res://data/body/parts/tl3_titanium_skeleton.tres" id="e44"]
-[ext_resource type="Resource" path="res://data/body/parts/cb1_carbon_sheathing.tres" id="e45"]
-[ext_resource type="Resource" path="res://data/body/parts/tn9_tungsten_cores.tres" id="e46"]
-[ext_resource type="Resource" path="res://data/body/parts/em2_myofibrils.tres" id="e47"]
-[ext_resource type="Resource" path="res://data/body/parts/hm5_hydraulic_myomer.tres" id="e48"]
-[ext_resource type="Resource" path="res://data/body/parts/ft1_fast_twitch.tres" id="e49"]
-[ext_resource type="Resource" path="res://data/body/parts/hp4_hyperoxic_lungs.tres" id="e50"]
-[ext_resource type="Resource" path="res://data/body/parts/ch2_cardiac_pump.tres" id="e51"]
-[ext_resource type="Resource" path="res://data/body/parts/pc3_power_cell.tres" id="e52"]
-[ext_resource type="Resource" path="res://data/body/parts/fb1_fuel_bladder.tres" id="e53"]
-[ext_resource type="Resource" path="res://data/body/parts/nw4_nanoweave.tres" id="e54"]
-[ext_resource type="Resource" path="res://data/body/parts/ct7_trauma_plating.tres" id="e55"]
-[ext_resource type="Resource" path="res://data/body/parts/rp2_ram_plating.tres" id="e56"]
-[ext_resource type="Resource" path="res://data/body/parts/ab1_ablative_shell.tres" id="e57"]
-[ext_resource type="Resource" path="res://data/body/parts/sr3_recoil_struts.tres" id="e58"]
-[ext_resource type="Resource" path="res://data/body/parts/ks2_striker_rams.tres" id="e59"]
-[ext_resource type="Resource" path="res://data/body/parts/fc1_fire_control.tres" id="e60"]
-[ext_resource type="Resource" path="res://data/body/parts/dg3_dexterity_grafts.tres" id="e61"]
-[ext_resource type="Resource" path="res://data/body/parts/gp1_setal_pads.tres" id="e62"]
-[ext_resource type="Resource" path="res://data/body/parts/kd2_kinetic_dampers.tres" id="e63"]
-[ext_resource type="Resource" path="res://data/body/parts/sp6_sprint_pistons.tres" id="e64"]
-[ext_resource type="Resource" path="res://data/body/parts/lf8_leg_frame.tres" id="e65"]
-[ext_resource type="Resource" path="res://data/body/parts/dl1_dorsal_load_frame.tres" id="e66"]
-[ext_resource type="Resource" path="res://data/body/parts/sb2_spinal_bus.tres" id="e67"]
-[ext_resource type="Resource" path="res://data/body/parts/hs5_heat_sinks.tres" id="e68"]
-[ext_resource type="Resource" path="res://data/body/parts/cm1_chromatophore_mesh.tres" id="e69"]
-[ext_resource type="Resource" path="res://data/body/parts/ds2_dermal_lattice.tres" id="e70"]
-[ext_resource type="Resource" path="res://data/body/parts/hn1_hemostatic_nanites.tres" id="e71"]
-[ext_resource type="Resource" path="res://data/body/parts/oc2_respirocytes.tres" id="e72"]
+[ext_resource type="Resource" path="res://data/body/parts/vj4_vector_thrusters.tres" id="e36"]
+[ext_resource type="Resource" path="res://data/body/parts/ps2_acoustic_lure.tres" id="e37"]
+[ext_resource type="Resource" path="res://data/body/parts/sr1_spotter_drone.tres" id="e38"]
+[ext_resource type="Resource" path="res://data/body/parts/ad9_adrenal_overdrive.tres" id="e39"]
+[ext_resource type="Resource" path="res://data/body/parts/tv6_thermal_purge.tres" id="e40"]
+[ext_resource type="Resource" path="res://data/body/parts/gl2_grapple_winch.tres" id="e41"]
+[ext_resource type="Resource" path="res://data/body/parts/ej4_directed_jammer.tres" id="e42"]
+[ext_resource type="Resource" path="res://data/body/parts/ba2_recoil_anchors.tres" id="e43"]
+[ext_resource type="Resource" path="res://data/body/parts/nl3_cortical_uplink.tres" id="e44"]
+[ext_resource type="Resource" path="res://data/body/parts/tg6_threat_graph.tres" id="e45"]
+[ext_resource type="Resource" path="res://data/body/parts/ob5_ocular_ballistics.tres" id="e46"]
+[ext_resource type="Resource" path="res://data/body/parts/ir3_thermographic_retinas.tres" id="e47"]
+[ext_resource type="Resource" path="res://data/body/parts/vs1_vestibular_stabilizer.tres" id="e48"]
+[ext_resource type="Resource" path="res://data/body/parts/sa2_synaptic_accelerator.tres" id="e49"]
+[ext_resource type="Resource" path="res://data/body/parts/er2_reflex_bypass.tres" id="e50"]
+[ext_resource type="Resource" path="res://data/body/parts/mr1_mesh_relay.tres" id="e51"]
+[ext_resource type="Resource" path="res://data/body/parts/tl3_titanium_skeleton.tres" id="e52"]
+[ext_resource type="Resource" path="res://data/body/parts/cb1_carbon_sheathing.tres" id="e53"]
+[ext_resource type="Resource" path="res://data/body/parts/tn9_tungsten_cores.tres" id="e54"]
+[ext_resource type="Resource" path="res://data/body/parts/em2_myofibrils.tres" id="e55"]
+[ext_resource type="Resource" path="res://data/body/parts/hm5_hydraulic_myomer.tres" id="e56"]
+[ext_resource type="Resource" path="res://data/body/parts/ft1_fast_twitch.tres" id="e57"]
+[ext_resource type="Resource" path="res://data/body/parts/hp4_hyperoxic_lungs.tres" id="e58"]
+[ext_resource type="Resource" path="res://data/body/parts/ch2_cardiac_pump.tres" id="e59"]
+[ext_resource type="Resource" path="res://data/body/parts/pc3_power_cell.tres" id="e60"]
+[ext_resource type="Resource" path="res://data/body/parts/fb1_fuel_bladder.tres" id="e61"]
+[ext_resource type="Resource" path="res://data/body/parts/nw4_nanoweave.tres" id="e62"]
+[ext_resource type="Resource" path="res://data/body/parts/ct7_trauma_plating.tres" id="e63"]
+[ext_resource type="Resource" path="res://data/body/parts/rp2_ram_plating.tres" id="e64"]
+[ext_resource type="Resource" path="res://data/body/parts/ab1_ablative_shell.tres" id="e65"]
+[ext_resource type="Resource" path="res://data/body/parts/sr3_recoil_struts.tres" id="e66"]
+[ext_resource type="Resource" path="res://data/body/parts/ks2_striker_rams.tres" id="e67"]
+[ext_resource type="Resource" path="res://data/body/parts/fc1_fire_control.tres" id="e68"]
+[ext_resource type="Resource" path="res://data/body/parts/dg3_dexterity_grafts.tres" id="e69"]
+[ext_resource type="Resource" path="res://data/body/parts/gp1_setal_pads.tres" id="e70"]
+[ext_resource type="Resource" path="res://data/body/parts/kd2_kinetic_dampers.tres" id="e71"]
+[ext_resource type="Resource" path="res://data/body/parts/sp6_sprint_pistons.tres" id="e72"]
+[ext_resource type="Resource" path="res://data/body/parts/lf8_leg_frame.tres" id="e73"]
+[ext_resource type="Resource" path="res://data/body/parts/dl1_dorsal_load_frame.tres" id="e74"]
+[ext_resource type="Resource" path="res://data/body/parts/sb2_spinal_bus.tres" id="e75"]
+[ext_resource type="Resource" path="res://data/body/parts/hs5_heat_sinks.tres" id="e76"]
+[ext_resource type="Resource" path="res://data/body/parts/cm1_chromatophore_mesh.tres" id="e77"]
+[ext_resource type="Resource" path="res://data/body/parts/ds2_dermal_lattice.tres" id="e78"]
+[ext_resource type="Resource" path="res://data/body/parts/hn1_hemostatic_nanites.tres" id="e79"]
+[ext_resource type="Resource" path="res://data/body/parts/oc2_respirocytes.tres" id="e80"]
+[ext_resource type="Resource" path="res://data/body/parts/cb4_cryo_baffle.tres" id="e81"]
+[ext_resource type="Resource" path="res://data/body/parts/dt2_dual_band_relay.tres" id="e82"]
+[ext_resource type="Resource" path="res://data/body/parts/sb4_subsonic_baffle.tres" id="e83"]
+[ext_resource type="Resource" path="res://data/body/parts/sv3_salvage_optics.tres" id="e84"]
+[ext_resource type="Resource" path="res://data/body/parts/kd4_gyro_knees.tres" id="e85"]
+[ext_resource type="Resource" path="res://data/body/parts/km1_kinetic_dynamo.tres" id="e86"]
+[ext_resource type="Resource" path="res://data/body/parts/ql2_mag_holsters.tres" id="e87"]
+[ext_resource type="Resource" path="res://data/body/parts/af1_aero_shroud.tres" id="e88"]
+[ext_resource type="Resource" path="res://data/body/parts/sr7_stim_reservoir.tres" id="e89"]
+[ext_resource type="Resource" path="res://data/body/parts/pc5_phase_sink.tres" id="e90"]
+[ext_resource type="Resource" path="res://data/body/parts/fr2_modular_rails.tres" id="e91"]
 
 [sub_resource type="Resource" id="item_0"]
 script = ExtResource("e2")
@@ -438,71 +457,161 @@ mk2 = Dictionary[StringName, Variant]({
 [sub_resource type="Resource" id="item_27"]
 script = ExtResource("e2")
 item = ExtResource("e36")
-tags = Array[StringName]([&"tech"])
+tags = Array[StringName]([&"mobility", &"close"])
 weight = 1.0
 min_wave = 1
 boss_only = false
+mk1 = Dictionary[StringName, Variant]({
+&"charge_max": 2.0,
+&"dash_speed": 18.0,
+&"regen_per_s": 0.25,
+&"graze_s": 0.0
+})
+mk2 = Dictionary[StringName, Variant]({
+&"charge_max": 3.0,
+&"dash_speed": 20.0,
+&"regen_per_s": 0.3,
+&"graze_s": 0.0
+})
 
 [sub_resource type="Resource" id="item_28"]
 script = ExtResource("e2")
 item = ExtResource("e37")
-tags = Array[StringName]([&"precision", &"tech"])
+tags = Array[StringName]([&"stealth", &"tech"])
 weight = 1.0
-min_wave = 3
+min_wave = 1
 boss_only = false
+mk1 = Dictionary[StringName, Variant]({
+&"charge_max": 1.0,
+&"duration": 6.0,
+&"flash_radius": 0.0
+})
+mk2 = Dictionary[StringName, Variant]({
+&"charge_max": 2.0,
+&"duration": 7.5,
+&"flash_radius": 4.0
+})
 
 [sub_resource type="Resource" id="item_29"]
 script = ExtResource("e2")
 item = ExtResource("e38")
-tags = Array[StringName]([&"precision"])
+tags = Array[StringName]([&"tech", &"stealth", &"precision"])
 weight = 1.0
-min_wave = 1
+min_wave = 2
 boss_only = false
+mk1 = Dictionary[StringName, Variant]({
+&"duration": 10.0,
+&"scan_radius": 20.0,
+&"damage_amp": 1.1,
+&"regen_per_s": 0.04
+})
+mk2 = Dictionary[StringName, Variant]({
+&"duration": 14.0,
+&"scan_radius": 26.0,
+&"damage_amp": 1.16,
+&"regen_per_s": 0.05
+})
 
 [sub_resource type="Resource" id="item_30"]
 script = ExtResource("e2")
 item = ExtResource("e39")
-tags = Array[StringName]([&"precision", &"stealth"])
+tags = Array[StringName]([&"mobility", &"close"])
 weight = 1.0
 min_wave = 1
 boss_only = false
+mk1 = Dictionary[StringName, Variant]({
+&"charge_max": 4.5,
+&"speed_mul": 1.16,
+&"fire_rate_mul": 1.08,
+&"reload_mul": 1.25
+})
+mk2 = Dictionary[StringName, Variant]({
+&"charge_max": 6.2,
+&"speed_mul": 1.22,
+&"fire_rate_mul": 1.13,
+&"reload_mul": 1.35
+})
 
 [sub_resource type="Resource" id="item_31"]
 script = ExtResource("e2")
 item = ExtResource("e40")
-tags = Array[StringName]([&"mobility", &"precision"])
+tags = Array[StringName]([&"tech", &"heavy", &"stealth"])
 weight = 1.0
-min_wave = 1
+min_wave = 3
 boss_only = false
+mk1 = Dictionary[StringName, Variant]({
+&"base_radius": 3.5,
+&"max_damage": 90.0,
+&"regen_per_s": 0.05
+})
+mk2 = Dictionary[StringName, Variant]({
+&"base_radius": 4.0,
+&"max_damage": 125.0,
+&"regen_per_s": 0.065
+})
 
 [sub_resource type="Resource" id="item_32"]
 script = ExtResource("e2")
 item = ExtResource("e41")
-tags = Array[StringName]([&"precision", &"tech"])
+tags = Array[StringName]([&"mobility", &"close"])
 weight = 1.0
-min_wave = 1
+min_wave = 2
 boss_only = false
+mk1 = Dictionary[StringName, Variant]({
+&"reach": 16.0,
+&"pull_speed": 20.0,
+&"charge_max": 1.0,
+&"regen_per_s": 0.11
+})
+mk2 = Dictionary[StringName, Variant]({
+&"reach": 22.0,
+&"pull_speed": 23.0,
+&"charge_max": 2.0,
+&"regen_per_s": 0.13
+})
 
 [sub_resource type="Resource" id="item_33"]
 script = ExtResource("e2")
 item = ExtResource("e42")
-tags = Array[StringName]([&"close", &"mobility"])
+tags = Array[StringName]([&"tech", &"stealth"])
 weight = 1.0
-min_wave = 1
+min_wave = 3
 boss_only = false
+mk1 = Dictionary[StringName, Variant]({
+&"range_m": 11.0,
+&"stun_time": 1.1,
+&"jam_comms_s": 6.0
+})
+mk2 = Dictionary[StringName, Variant]({
+&"range_m": 13.5,
+&"stun_time": 1.45,
+&"jam_comms_s": 9.0
+})
 
 [sub_resource type="Resource" id="item_34"]
 script = ExtResource("e2")
 item = ExtResource("e43")
-tags = Array[StringName]([&"tech"])
+tags = Array[StringName]([&"heavy", &"precision"])
 weight = 1.0
-min_wave = 1
+min_wave = 2
 boss_only = false
+mk1 = Dictionary[StringName, Variant]({
+&"recoil_mul": 0.45,
+&"spread_mul": 0.65,
+&"pen_bonus": 1.1,
+&"charge_max": 6.0
+})
+mk2 = Dictionary[StringName, Variant]({
+&"recoil_mul": 0.32,
+&"spread_mul": 0.55,
+&"pen_bonus": 1.2,
+&"charge_max": 9.0
+})
 
 [sub_resource type="Resource" id="item_35"]
 script = ExtResource("e2")
 item = ExtResource("e44")
-tags = Array[StringName]([&"heavy"])
+tags = Array[StringName]([&"tech"])
 weight = 1.0
 min_wave = 1
 boss_only = false
@@ -510,23 +619,23 @@ boss_only = false
 [sub_resource type="Resource" id="item_36"]
 script = ExtResource("e2")
 item = ExtResource("e45")
-tags = Array[StringName]([&"heavy", &"mobility"])
+tags = Array[StringName]([&"precision", &"tech"])
 weight = 1.0
-min_wave = 1
+min_wave = 3
 boss_only = false
 
 [sub_resource type="Resource" id="item_37"]
 script = ExtResource("e2")
 item = ExtResource("e46")
-tags = Array[StringName]([&"heavy"])
-weight = 0.8
-min_wave = 6
+tags = Array[StringName]([&"precision"])
+weight = 1.0
+min_wave = 1
 boss_only = false
 
 [sub_resource type="Resource" id="item_38"]
 script = ExtResource("e2")
 item = ExtResource("e47")
-tags = Array[StringName]([&"mobility", &"close"])
+tags = Array[StringName]([&"precision", &"stealth"])
 weight = 1.0
 min_wave = 1
 boss_only = false
@@ -534,15 +643,15 @@ boss_only = false
 [sub_resource type="Resource" id="item_39"]
 script = ExtResource("e2")
 item = ExtResource("e48")
-tags = Array[StringName]([&"heavy", &"close"])
-weight = 0.9
-min_wave = 4
+tags = Array[StringName]([&"mobility", &"precision"])
+weight = 1.0
+min_wave = 1
 boss_only = false
 
 [sub_resource type="Resource" id="item_40"]
 script = ExtResource("e2")
 item = ExtResource("e49")
-tags = Array[StringName]([&"mobility", &"close"])
+tags = Array[StringName]([&"precision", &"tech"])
 weight = 1.0
 min_wave = 1
 boss_only = false
@@ -550,7 +659,7 @@ boss_only = false
 [sub_resource type="Resource" id="item_41"]
 script = ExtResource("e2")
 item = ExtResource("e50")
-tags = Array[StringName]([&"mobility"])
+tags = Array[StringName]([&"close", &"mobility"])
 weight = 1.0
 min_wave = 1
 boss_only = false
@@ -558,7 +667,7 @@ boss_only = false
 [sub_resource type="Resource" id="item_42"]
 script = ExtResource("e2")
 item = ExtResource("e51")
-tags = Array[StringName]([&"heavy", &"close"])
+tags = Array[StringName]([&"tech"])
 weight = 1.0
 min_wave = 1
 boss_only = false
@@ -566,7 +675,7 @@ boss_only = false
 [sub_resource type="Resource" id="item_43"]
 script = ExtResource("e2")
 item = ExtResource("e52")
-tags = Array[StringName]([&"tech"])
+tags = Array[StringName]([&"heavy"])
 weight = 1.0
 min_wave = 1
 boss_only = false
@@ -574,47 +683,47 @@ boss_only = false
 [sub_resource type="Resource" id="item_44"]
 script = ExtResource("e2")
 item = ExtResource("e53")
-tags = Array[StringName]([&"tech"])
-weight = 0.8
-min_wave = 3
+tags = Array[StringName]([&"heavy", &"mobility"])
+weight = 1.0
+min_wave = 1
 boss_only = false
 
 [sub_resource type="Resource" id="item_45"]
 script = ExtResource("e2")
 item = ExtResource("e54")
-tags = Array[StringName]([&"stealth", &"close"])
-weight = 1.0
-min_wave = 1
+tags = Array[StringName]([&"heavy"])
+weight = 0.8
+min_wave = 6
 boss_only = false
 
 [sub_resource type="Resource" id="item_46"]
 script = ExtResource("e2")
 item = ExtResource("e55")
-tags = Array[StringName]([&"heavy"])
-weight = 0.9
-min_wave = 3
+tags = Array[StringName]([&"mobility", &"close"])
+weight = 1.0
+min_wave = 1
 boss_only = false
 
 [sub_resource type="Resource" id="item_47"]
 script = ExtResource("e2")
 item = ExtResource("e56")
 tags = Array[StringName]([&"heavy", &"close"])
-weight = 1.0
-min_wave = 2
+weight = 0.9
+min_wave = 4
 boss_only = false
 
 [sub_resource type="Resource" id="item_48"]
 script = ExtResource("e2")
 item = ExtResource("e57")
-tags = Array[StringName]([&"stealth", &"heavy"])
+tags = Array[StringName]([&"mobility", &"close"])
 weight = 1.0
-min_wave = 2
+min_wave = 1
 boss_only = false
 
 [sub_resource type="Resource" id="item_49"]
 script = ExtResource("e2")
 item = ExtResource("e58")
-tags = Array[StringName]([&"heavy", &"precision"])
+tags = Array[StringName]([&"mobility"])
 weight = 1.0
 min_wave = 1
 boss_only = false
@@ -622,7 +731,7 @@ boss_only = false
 [sub_resource type="Resource" id="item_50"]
 script = ExtResource("e2")
 item = ExtResource("e59")
-tags = Array[StringName]([&"close"])
+tags = Array[StringName]([&"heavy", &"close"])
 weight = 1.0
 min_wave = 1
 boss_only = false
@@ -630,7 +739,7 @@ boss_only = false
 [sub_resource type="Resource" id="item_51"]
 script = ExtResource("e2")
 item = ExtResource("e60")
-tags = Array[StringName]([&"precision"])
+tags = Array[StringName]([&"tech"])
 weight = 1.0
 min_wave = 1
 boss_only = false
@@ -638,15 +747,15 @@ boss_only = false
 [sub_resource type="Resource" id="item_52"]
 script = ExtResource("e2")
 item = ExtResource("e61")
-tags = Array[StringName]([&"precision", &"close"])
-weight = 1.0
-min_wave = 1
+tags = Array[StringName]([&"tech"])
+weight = 0.8
+min_wave = 3
 boss_only = false
 
 [sub_resource type="Resource" id="item_53"]
 script = ExtResource("e2")
 item = ExtResource("e62")
-tags = Array[StringName]([&"mobility"])
+tags = Array[StringName]([&"stealth", &"close"])
 weight = 1.0
 min_wave = 1
 boss_only = false
@@ -654,23 +763,23 @@ boss_only = false
 [sub_resource type="Resource" id="item_54"]
 script = ExtResource("e2")
 item = ExtResource("e63")
-tags = Array[StringName]([&"stealth", &"mobility"])
-weight = 1.0
-min_wave = 1
+tags = Array[StringName]([&"heavy"])
+weight = 0.9
+min_wave = 3
 boss_only = false
 
 [sub_resource type="Resource" id="item_55"]
 script = ExtResource("e2")
 item = ExtResource("e64")
-tags = Array[StringName]([&"mobility"])
+tags = Array[StringName]([&"heavy", &"close"])
 weight = 1.0
-min_wave = 1
+min_wave = 2
 boss_only = false
 
 [sub_resource type="Resource" id="item_56"]
 script = ExtResource("e2")
 item = ExtResource("e65")
-tags = Array[StringName]([&"heavy"])
+tags = Array[StringName]([&"stealth", &"heavy"])
 weight = 1.0
 min_wave = 2
 boss_only = false
@@ -678,23 +787,23 @@ boss_only = false
 [sub_resource type="Resource" id="item_57"]
 script = ExtResource("e2")
 item = ExtResource("e66")
-tags = Array[StringName]([&"heavy"])
-weight = 0.8
-min_wave = 4
+tags = Array[StringName]([&"heavy", &"precision"])
+weight = 1.0
+min_wave = 1
 boss_only = false
 
 [sub_resource type="Resource" id="item_58"]
 script = ExtResource("e2")
 item = ExtResource("e67")
-tags = Array[StringName]([&"tech"])
-weight = 0.7
-min_wave = 5
+tags = Array[StringName]([&"close"])
+weight = 1.0
+min_wave = 1
 boss_only = false
 
 [sub_resource type="Resource" id="item_59"]
 script = ExtResource("e2")
 item = ExtResource("e68")
-tags = Array[StringName]([&"tech", &"heavy"])
+tags = Array[StringName]([&"precision"])
 weight = 1.0
 min_wave = 1
 boss_only = false
@@ -702,7 +811,7 @@ boss_only = false
 [sub_resource type="Resource" id="item_60"]
 script = ExtResource("e2")
 item = ExtResource("e69")
-tags = Array[StringName]([&"stealth"])
+tags = Array[StringName]([&"precision", &"close"])
 weight = 1.0
 min_wave = 1
 boss_only = false
@@ -710,7 +819,7 @@ boss_only = false
 [sub_resource type="Resource" id="item_61"]
 script = ExtResource("e2")
 item = ExtResource("e70")
-tags = Array[StringName]([&"heavy"])
+tags = Array[StringName]([&"mobility"])
 weight = 1.0
 min_wave = 1
 boss_only = false
@@ -718,28 +827,180 @@ boss_only = false
 [sub_resource type="Resource" id="item_62"]
 script = ExtResource("e2")
 item = ExtResource("e71")
-tags = Array[StringName]([&"close", &"heavy"])
+tags = Array[StringName]([&"stealth", &"mobility"])
 weight = 1.0
-min_wave = 2
+min_wave = 1
 boss_only = false
 
 [sub_resource type="Resource" id="item_63"]
 script = ExtResource("e2")
 item = ExtResource("e72")
+tags = Array[StringName]([&"mobility"])
+weight = 1.0
+min_wave = 1
+boss_only = false
+
+[sub_resource type="Resource" id="item_64"]
+script = ExtResource("e2")
+item = ExtResource("e73")
+tags = Array[StringName]([&"heavy"])
+weight = 1.0
+min_wave = 2
+boss_only = false
+
+[sub_resource type="Resource" id="item_65"]
+script = ExtResource("e2")
+item = ExtResource("e74")
+tags = Array[StringName]([&"heavy"])
+weight = 0.8
+min_wave = 4
+boss_only = false
+
+[sub_resource type="Resource" id="item_66"]
+script = ExtResource("e2")
+item = ExtResource("e75")
+tags = Array[StringName]([&"tech"])
+weight = 0.7
+min_wave = 5
+boss_only = false
+
+[sub_resource type="Resource" id="item_67"]
+script = ExtResource("e2")
+item = ExtResource("e76")
+tags = Array[StringName]([&"tech", &"heavy"])
+weight = 1.0
+min_wave = 1
+boss_only = false
+
+[sub_resource type="Resource" id="item_68"]
+script = ExtResource("e2")
+item = ExtResource("e77")
+tags = Array[StringName]([&"stealth"])
+weight = 1.0
+min_wave = 1
+boss_only = false
+
+[sub_resource type="Resource" id="item_69"]
+script = ExtResource("e2")
+item = ExtResource("e78")
+tags = Array[StringName]([&"heavy"])
+weight = 1.0
+min_wave = 1
+boss_only = false
+
+[sub_resource type="Resource" id="item_70"]
+script = ExtResource("e2")
+item = ExtResource("e79")
+tags = Array[StringName]([&"close", &"heavy"])
+weight = 1.0
+min_wave = 2
+boss_only = false
+
+[sub_resource type="Resource" id="item_71"]
+script = ExtResource("e2")
+item = ExtResource("e80")
 tags = Array[StringName]([&"mobility", &"stealth"])
 weight = 1.0
 min_wave = 1
+boss_only = false
+
+[sub_resource type="Resource" id="item_72"]
+script = ExtResource("e2")
+item = ExtResource("e81")
+tags = Array[StringName]([&"stealth", &"tech"])
+weight = 1.0
+min_wave = 1
+boss_only = false
+
+[sub_resource type="Resource" id="item_73"]
+script = ExtResource("e2")
+item = ExtResource("e82")
+tags = Array[StringName]([&"tech", &"stealth"])
+weight = 1.0
+min_wave = 1
+boss_only = false
+
+[sub_resource type="Resource" id="item_74"]
+script = ExtResource("e2")
+item = ExtResource("e83")
+tags = Array[StringName]([&"stealth", &"precision"])
+weight = 1.0
+min_wave = 2
+boss_only = false
+
+[sub_resource type="Resource" id="item_75"]
+script = ExtResource("e2")
+item = ExtResource("e84")
+tags = Array[StringName]([&"tech", &"stealth", &"precision"])
+weight = 1.0
+min_wave = 1
+boss_only = false
+
+[sub_resource type="Resource" id="item_76"]
+script = ExtResource("e2")
+item = ExtResource("e85")
+tags = Array[StringName]([&"mobility", &"close"])
+weight = 1.0
+min_wave = 1
+boss_only = false
+
+[sub_resource type="Resource" id="item_77"]
+script = ExtResource("e2")
+item = ExtResource("e86")
+tags = Array[StringName]([&"mobility", &"tech"])
+weight = 1.0
+min_wave = 2
+boss_only = false
+
+[sub_resource type="Resource" id="item_78"]
+script = ExtResource("e2")
+item = ExtResource("e87")
+tags = Array[StringName]([&"mobility", &"precision"])
+weight = 1.0
+min_wave = 2
+boss_only = false
+
+[sub_resource type="Resource" id="item_79"]
+script = ExtResource("e2")
+item = ExtResource("e88")
+tags = Array[StringName]([&"mobility", &"stealth"])
+weight = 1.0
+min_wave = 1
+boss_only = false
+
+[sub_resource type="Resource" id="item_80"]
+script = ExtResource("e2")
+item = ExtResource("e89")
+tags = Array[StringName]([&"close", &"mobility"])
+weight = 1.0
+min_wave = 2
+boss_only = false
+
+[sub_resource type="Resource" id="item_81"]
+script = ExtResource("e2")
+item = ExtResource("e90")
+tags = Array[StringName]([&"heavy", &"tech", &"stealth"])
+weight = 1.0
+min_wave = 3
+boss_only = false
+
+[sub_resource type="Resource" id="item_82"]
+script = ExtResource("e2")
+item = ExtResource("e91")
+tags = Array[StringName]([&"heavy", &"mobility", &"close"])
+weight = 1.0
+min_wave = 2
 boss_only = false
 
 [sub_resource type="Resource" id="doctrine_0"]
 script = ExtResource("e3")
 display_name = "Phantom"
 description = "Stealth, cloak, and drone recon: cortical uplink, respirocyte cooling, kinetic dampers. Feeds stealth and tech."
-parts = Array[ExtResource("e5")]([ExtResource("e36"), ExtResource("e72"), ExtResource("e63")])
-starter_actives = Array[ExtResource("e6")]([ExtResource("e28"), ExtResource("e31")])
+parts = Array[ExtResource("e5")]([ExtResource("e44"), ExtResource("e80"), ExtResource("e71")])
+starter_actives = Array[ExtResource("e6")]([ExtResource("e28"), ExtResource("e31"), ExtResource("e37")])
 primary_tag = &"stealth"
 secondary_tag = &"tech"
-core_chain = Array[StringName]([&"tc4_thermoptic_shroud", &"sd3_shrike_drone", &"hp4_hyperoxic_lungs", &"ir3_thermographic_retinas", &"ab1_ablative_shell", &"mr1_mesh_relay", &"fc1_fire_control"])
+core_chain = Array[StringName]([&"tc4_thermoptic_shroud", &"sd3_shrike_drone", &"cb4_cryo_baffle", &"sb4_subsonic_baffle", &"sr1_spotter_drone", &"ir3_thermographic_retinas", &"cm1_chromatophore_mesh", &"sv3_salvage_optics"])
 recommended_weapons = Array[StringName]([&"pistol_57", &"mp5", &"m14p"])
 badge_color = Color(0.36, 0.86, 0.78, 1.0)
 
@@ -747,11 +1008,11 @@ badge_color = Color(0.36, 0.86, 0.78, 1.0)
 script = ExtResource("e3")
 display_name = "Velocity"
 description = "Run-and-gun hyper-mobility: synaptic accelerator, electroactive myofibrils, vestibular stabilizer. Feeds mobility and close range."
-parts = Array[ExtResource("e5")]([ExtResource("e41"), ExtResource("e47"), ExtResource("e40")])
-starter_actives = Array[ExtResource("e6")]([ExtResource("e24"), ExtResource("e26")])
+parts = Array[ExtResource("e5")]([ExtResource("e49"), ExtResource("e55"), ExtResource("e48")])
+starter_actives = Array[ExtResource("e6")]([ExtResource("e36"), ExtResource("e24"), ExtResource("e39")])
 primary_tag = &"mobility"
 secondary_tag = &"close"
-core_chain = Array[StringName]([&"rx9_reflex_overclock", &"sp6_sprint_pistons", &"dg3_dexterity_grafts", &"kd2_kinetic_dampers", &"gp1_setal_pads", &"ft1_fast_twitch", &"hp4_hyperoxic_lungs", &"nw4_nanoweave"])
+core_chain = Array[StringName]([&"vj4_vector_thrusters", &"kd4_gyro_knees", &"km1_kinetic_dynamo", &"ql2_mag_holsters", &"af1_aero_shroud", &"sp6_sprint_pistons", &"ft1_fast_twitch", &"gl2_grapple_winch", &"sr7_stim_reservoir"])
 recommended_weapons = Array[StringName]([&"mp5", &"glock22", &"saiga12k", &"aug"])
 badge_color = Color(0.32, 0.78, 1.0, 1.0)
 
@@ -759,11 +1020,11 @@ badge_color = Color(0.32, 0.78, 1.0, 1.0)
 script = ExtResource("e3")
 display_name = "Reaper"
 description = "Close work, clinch, and lifesteal: titanium skeleton, myofibrils, synaptic accelerator. Feeds close quarters and mobility."
-parts = Array[ExtResource("e5")]([ExtResource("e44"), ExtResource("e47"), ExtResource("e41")])
+parts = Array[ExtResource("e5")]([ExtResource("e52"), ExtResource("e55"), ExtResource("e49")])
 starter_actives = Array[ExtResource("e6")]([ExtResource("e26"), ExtResource("e27"), ExtResource("e30"), ExtResource("e34")])
 primary_tag = &"close"
 secondary_tag = &"mobility"
-core_chain = Array[StringName]([&"hv3_harvester_hive", &"ks2_striker_rams", &"rp2_ram_plating", &"er2_reflex_bypass", &"hm5_hydraulic_myomer", &"hn1_hemostatic_nanites", &"mw7_monofilament_whip"])
+core_chain = Array[StringName]([&"hv3_harvester_hive", &"ks2_striker_rams", &"rp2_ram_plating", &"er2_reflex_bypass", &"hm5_hydraulic_myomer", &"sr7_stim_reservoir", &"hn1_hemostatic_nanites", &"mw7_monofilament_whip"])
 recommended_weapons = Array[StringName]([&"saiga12k", &"spas12", &"magnum44", &"mp40"])
 badge_color = Color(0.95, 0.34, 0.3, 1.0)
 
@@ -771,11 +1032,11 @@ badge_color = Color(0.95, 0.34, 0.3, 1.0)
 script = ExtResource("e3")
 display_name = "Siege"
 description = "Heavy armour and firepower: carbon sheathing, ceramic trauma plating, subdermal heat sinks, leg frame. Feeds heavy hardware."
-parts = Array[ExtResource("e5")]([ExtResource("e45"), ExtResource("e55"), ExtResource("e68"), ExtResource("e65")])
-starter_actives = Array[ExtResource("e6")]([ExtResource("e29"), ExtResource("e27")])
+parts = Array[ExtResource("e5")]([ExtResource("e53"), ExtResource("e63"), ExtResource("e76"), ExtResource("e73")])
+starter_actives = Array[ExtResource("e6")]([ExtResource("e29"), ExtResource("e27"), ExtResource("e43")])
 primary_tag = &"heavy"
 secondary_tag = &"close"
-core_chain = Array[StringName]([&"dl1_dorsal_load_frame", &"tn9_tungsten_cores", &"hm5_hydraulic_myomer", &"sr3_recoil_struts", &"ch2_cardiac_pump", &"lc6_lorentz_catcher", &"bw6_fan_shield"])
+core_chain = Array[StringName]([&"dl1_dorsal_load_frame", &"tn9_tungsten_cores", &"hm5_hydraulic_myomer", &"sr3_recoil_struts", &"pc5_phase_sink", &"lc6_lorentz_catcher", &"tv6_thermal_purge", &"ch2_cardiac_pump"])
 recommended_weapons = Array[StringName]([&"mg42", &"bolter", &"spas12", &"m32"])
 badge_color = Color(1.0, 0.66, 0.24, 1.0)
 
@@ -783,11 +1044,11 @@ badge_color = Color(1.0, 0.66, 0.24, 1.0)
 script = ExtResource("e3")
 display_name = "Marksman"
 description = "Every round placed: synaptic accelerator, ballistic eyes, threat graph. Feeds precision and tech."
-parts = Array[ExtResource("e5")]([ExtResource("e41"), ExtResource("e38"), ExtResource("e37")])
+parts = Array[ExtResource("e5")]([ExtResource("e49"), ExtResource("e46"), ExtResource("e45")])
 starter_actives = Array[ExtResource("e6")]([ExtResource("e24"), ExtResource("e25")])
 primary_tag = &"precision"
 secondary_tag = &"tech"
-core_chain = Array[StringName]([&"sx8_urticating_setae", &"mr1_mesh_relay", &"fc1_fire_control", &"dg3_dexterity_grafts", &"vs1_vestibular_stabilizer", &"sr3_recoil_struts", &"cb1_carbon_sheathing"])
+core_chain = Array[StringName]([&"sx8_urticating_setae", &"fc1_fire_control", &"dt2_dual_band_relay", &"dg3_dexterity_grafts", &"vs1_vestibular_stabilizer", &"sr3_recoil_struts", &"cb1_carbon_sheathing"])
 recommended_weapons = Array[StringName]([&"m14p", &"governor", &"aug", &"rail_carbine"])
 badge_color = Color(0.92, 0.84, 0.42, 1.0)
 
@@ -795,11 +1056,11 @@ badge_color = Color(0.92, 0.84, 0.42, 1.0)
 script = ExtResource("e3")
 display_name = "Handler"
 description = "Remote tech and arc chains: cortical uplink, betavoltaic power cell, mesh relay. Feeds tech and precision."
-parts = Array[ExtResource("e5")]([ExtResource("e36"), ExtResource("e52"), ExtResource("e43")])
-starter_actives = Array[ExtResource("e6")]([ExtResource("e31"), ExtResource("e32")])
+parts = Array[ExtResource("e5")]([ExtResource("e44"), ExtResource("e60"), ExtResource("e51")])
+starter_actives = Array[ExtResource("e6")]([ExtResource("e31"), ExtResource("e32"), ExtResource("e38"), ExtResource("e42")])
 primary_tag = &"tech"
 secondary_tag = &"precision"
-core_chain = Array[StringName]([&"fb1_fuel_bladder", &"sa2_synaptic_accelerator", &"sb2_spinal_bus", &"fc1_fire_control", &"sd3_shrike_drone", &"ad2_arc_projector", &"hs5_heat_sinks"])
+core_chain = Array[StringName]([&"fb1_fuel_bladder", &"sb2_spinal_bus", &"fc1_fire_control", &"sr1_spotter_drone", &"ej4_directed_jammer", &"cb4_cryo_baffle", &"tv6_thermal_purge", &"sv3_salvage_optics"])
 recommended_weapons = Array[StringName]([&"aug", &"slagger", &"m32", &"rail_carbine"])
 badge_color = Color(0.66, 0.56, 1.0, 1.0)
 
@@ -928,6 +1189,6 @@ script = ExtResource("e1")
 frame = ExtResource("e8")
 doctrines = Array[ExtResource("e3")]([SubResource("doctrine_0"), SubResource("doctrine_1"), SubResource("doctrine_2"), SubResource("doctrine_3"), SubResource("doctrine_4"), SubResource("doctrine_5")])
 starter_weapons = Array[ExtResource("e7")]([ExtResource("e9"), ExtResource("e10"), ExtResource("e11")])
-pool = Array[ExtResource("e2")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2"), SubResource("item_3"), SubResource("item_4"), SubResource("item_5"), SubResource("item_6"), SubResource("item_7"), SubResource("item_8"), SubResource("item_9"), SubResource("item_10"), SubResource("item_11"), SubResource("item_12"), SubResource("item_13"), SubResource("item_14"), SubResource("item_15"), SubResource("item_16"), SubResource("item_17"), SubResource("item_18"), SubResource("item_19"), SubResource("item_20"), SubResource("item_21"), SubResource("item_22"), SubResource("item_23"), SubResource("item_24"), SubResource("item_25"), SubResource("item_26"), SubResource("item_27"), SubResource("item_28"), SubResource("item_29"), SubResource("item_30"), SubResource("item_31"), SubResource("item_32"), SubResource("item_33"), SubResource("item_34"), SubResource("item_35"), SubResource("item_36"), SubResource("item_37"), SubResource("item_38"), SubResource("item_39"), SubResource("item_40"), SubResource("item_41"), SubResource("item_42"), SubResource("item_43"), SubResource("item_44"), SubResource("item_45"), SubResource("item_46"), SubResource("item_47"), SubResource("item_48"), SubResource("item_49"), SubResource("item_50"), SubResource("item_51"), SubResource("item_52"), SubResource("item_53"), SubResource("item_54"), SubResource("item_55"), SubResource("item_56"), SubResource("item_57"), SubResource("item_58"), SubResource("item_59"), SubResource("item_60"), SubResource("item_61"), SubResource("item_62"), SubResource("item_63")])
+pool = Array[ExtResource("e2")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2"), SubResource("item_3"), SubResource("item_4"), SubResource("item_5"), SubResource("item_6"), SubResource("item_7"), SubResource("item_8"), SubResource("item_9"), SubResource("item_10"), SubResource("item_11"), SubResource("item_12"), SubResource("item_13"), SubResource("item_14"), SubResource("item_15"), SubResource("item_16"), SubResource("item_17"), SubResource("item_18"), SubResource("item_19"), SubResource("item_20"), SubResource("item_21"), SubResource("item_22"), SubResource("item_23"), SubResource("item_24"), SubResource("item_25"), SubResource("item_26"), SubResource("item_27"), SubResource("item_28"), SubResource("item_29"), SubResource("item_30"), SubResource("item_31"), SubResource("item_32"), SubResource("item_33"), SubResource("item_34"), SubResource("item_35"), SubResource("item_36"), SubResource("item_37"), SubResource("item_38"), SubResource("item_39"), SubResource("item_40"), SubResource("item_41"), SubResource("item_42"), SubResource("item_43"), SubResource("item_44"), SubResource("item_45"), SubResource("item_46"), SubResource("item_47"), SubResource("item_48"), SubResource("item_49"), SubResource("item_50"), SubResource("item_51"), SubResource("item_52"), SubResource("item_53"), SubResource("item_54"), SubResource("item_55"), SubResource("item_56"), SubResource("item_57"), SubResource("item_58"), SubResource("item_59"), SubResource("item_60"), SubResource("item_61"), SubResource("item_62"), SubResource("item_63"), SubResource("item_64"), SubResource("item_65"), SubResource("item_66"), SubResource("item_67"), SubResource("item_68"), SubResource("item_69"), SubResource("item_70"), SubResource("item_71"), SubResource("item_72"), SubResource("item_73"), SubResource("item_74"), SubResource("item_75"), SubResource("item_76"), SubResource("item_77"), SubResource("item_78"), SubResource("item_79"), SubResource("item_80"), SubResource("item_81"), SubResource("item_82")])
 roster = Array[ExtResource("e4")]([SubResource("enemy_0"), SubResource("enemy_1"), SubResource("enemy_2"), SubResource("enemy_3"), SubResource("enemy_4"), SubResource("enemy_5"), SubResource("enemy_6"), SubResource("enemy_7"), SubResource("enemy_8"), SubResource("enemy_9")])
 bosses = Array[String](["incense_master"])

@@ -42,14 +42,14 @@ func test_all_six_tracks_have_valid_metadata_and_zero_collisions() -> void:
 
 
 func test_phantom_chains_cloak_and_drone_deterministically() -> void:
-	# Start Phantom with TC-4 Cloak -> Wave 1 Slot 1 gives HP-4 cooling, Wave 2 gives SD-3 Shrike Drone!
+	# Start Phantom with TC-4 Cloak -> Wave 1 Slot 1 gives CB-4 cooling, Wave 2 gives SD-3 Shrike Drone!
 	var r: RunState = _start("Phantom", 0, 5)
 	assert_true(r.loadout.has_part(&"tc4_thermoptic_shroud"), "starts with TC-4")
 	assert_true(r.body().is_online(&"tc4_thermoptic_shroud"), "TC-4 online at start")
 	r.wave = 1
 	var w1_offers: Array[RunState.Offer] = r.roll_terminal_offers()
 	assert_eq(w1_offers.size(), 3, "always 3 distinct offers")
-	assert_eq(w1_offers[0].item.id(), &"hp4_hyperoxic_lungs", "Wave 1 Slot 1 feeds Phantom cooling")
+	assert_eq(w1_offers[0].item.id(), &"cb4_cryo_baffle", "Wave 1 Slot 1 feeds Phantom cooling")
 	assert_eq(w1_offers[0].slot_tag, &"TRACK")
 	r.take_offer(w1_offers[0])
 	r.wave = 2
@@ -179,7 +179,7 @@ func test_economy_style_bonuses_salvage_yield_and_reroll_escalation() -> void:
 
 
 func test_upgrade_bench_marks_overclock_pivot_and_surgical_bay() -> void:
-	var r: RunState = _start("Velocity", 0, 3)
+	var r: RunState = _start("Velocity", 1, 3)
 	r.economy.grant(1000)
 
 	# Mark upgrade wave gating: Mk I -> II locked before wave 3 (without token).

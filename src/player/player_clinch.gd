@@ -71,6 +71,7 @@ var last_move: StringName = &""
 
 var _rb_down: float = -1.0
 var _pull_from: Vector3 = Vector3.INF
+var _ambush_scale: float = 1.0
 var _bonus: float = 1.0
 var _lunge_left: float = 0.0
 var _lunge_dir: Vector3 = Vector3.ZERO
@@ -629,11 +630,13 @@ func _grab(e: Enemy, brace: float) -> void:
 	var from: Vector3 = e.global_position
 	_pull_yaw = e.rotation.y
 	var dist: float = Vector3(from.x - player.global_position.x, 0.0, from.z - player.global_position.z).length()
+	var ambush: bool = e.is_unaware() or e.is_flanked_by(player.global_position)
 	if not e.clinch_grab(player):
 		player.release_hand(&"left", self)
 		return
 	victim = e
 	grip_mode = Grip.LIVE
+	_ambush_scale = player.body.stat(&"stealth_damage") if ambush else 1.0
 	_bonus = cfg.parry_bonus if e.parried else 1.0
 	_start_hold(from, e.config.clinch_mass_kg, hold_seconds(brace))
 	if dist > 1.2:
@@ -655,6 +658,7 @@ func _hand_off(mesh: MeshArm) -> void:
 	victim = e
 	grip_mode = Grip.LIMP
 	e.body.hold_awake = true
+	_ambush_scale = 1.0
 	_bonus = 1.0
 	_start_hold(Vector3.INF, e.config.clinch_mass_kg, hold_seconds(0.0))
 	grabbed.emit(e)
@@ -668,6 +672,7 @@ func _grab_dog(d: AttackDog) -> void:
 		return
 	dog = d
 	grip_mode = Grip.DOG
+	_ambush_scale = 1.0
 	_bonus = 1.0
 	_start_hold(Vector3.INF, 34.0, cfg.dog_hold_time)
 	grabbed.emit(d)
@@ -972,7 +977,7 @@ func _throw(over: bool) -> void:
 		fwd = to_aim.normalized()
 	var k: float = (cfg.overcharge_scale if over else 1.0) * _bonus
 	if over:
-		player.body.heat_j = minf(player.body.heat_j + cfg.overcharge_heat_j, player.body.frame.heat_capacity_j)
+		player.body.heat_j = minf(player.body.heat_j + cfg.overcharge_heat_j, player.body.stat(&"heat_capacity_j"))
 		Sfx.play_ui(&"clinch_overcharge", -1.0, 0.04)
 	var own: Vector3 = Vector3(player.velocity.x, maxf(player.velocity.y, 0.0), player.velocity.z) * cfg.inherit
 	var v: Vector3
@@ -1143,7 +1148,7 @@ func _spike_frame() -> void:
 		Gore.spray(head, Vector3.UP + fwd * 0.3, 1.6, 12)
 		Gore.splat(Vector3(head.x, player.global_position.y + 0.02, head.z), Vector3.UP, 0.7)
 		Sfx.play_at(&"clinch_spike", head, 3.0, 0.06)
-		victim.health -= cfg.spike_damage
+		victim.health -= cfg.spike_damage * _ambush_scale
 		throws += 1
 		var e_node: Enemy = victim
 		if victim.health <= 0.0:
@@ -1172,7 +1177,7 @@ func _meteor_frame(dt: float) -> void:
 		var fall: float = maxf(_meteor_y - player.global_position.y, 0.0)
 		var at: Vector3 = victim.body.head_position()
 		var dmg: float = cfg.spike_damage if victim.boss == null else cfg.meteor_damage_per_mps * (cfg.meteor_speed + fall)
-		victim.health -= dmg
+		victim.health -= dmg * _ambush_scale
 		_spike_feel()
 		Gore.spray(at, Vector3.UP, 2.0, 14)
 		Gore.splat(Vector3(at.x, player.global_position.y + 0.02, at.z), Vector3.UP, 0.9)
@@ -1268,7 +1273,7 @@ func _launch_push() -> void:
 	var target_node: Node3D = victim
 	if grip_mode == Grip.LIVE and victim.alive and victim.clinched:
 		victim.body.transform = Transform3D.IDENTITY
-		victim.clinch_knock_down(fwd, player, cfg.launch_push, cfg.launch_damage, cfg.launch_stun)
+		victim.clinch_knock_down(fwd, player, cfg.launch_push, cfg.launch_damage * _ambush_scale, cfg.launch_stun)
 		_watch_thrown(&"launch")
 	elif victim.alive and victim.held:
 		victim.release(Vector3.DOWN * 4.0 + fwd * 2.0, player)
@@ -1412,7 +1417,7 @@ func _surf_frame() -> void:
 	if not player.is_sliding():
 		# The slide's done, and so is he.
 		var e_node: Enemy = victim
-		victim.health -= cfg.surf_damage
+		victim.health -= cfg.surf_damage * _ambush_scale
 		Gore.spray(victim.body.chest_position(), Vector3.UP, 1.2, 8)
 		Sfx.play_at(&"body_fall", at, 0.0, 0.1)
 		if victim.health <= 0.0:

@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="ThermalPurgeData" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://src/augments/active/thermal_purge/thermal_purge_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
+[ext_resource type="Script" path="res://src/body/part_visual.gd" id="3"]
+[ext_resource type="Script" path="res://src/augments/active/thermal_purge/thermal_purge.gd" id="4"]
+[ext_resource type="Script" path="res://src/body/stat_requirement.gd" id="5"]
+
+[sub_resource type="Resource" id="req_0"]
+script = ExtResource("5")
+stat = &"heat_dissipation_w"
+at_least = 420.0
+reason = "manifold needs high-flow thermal plumbing"
+
+[sub_resource type="Resource" id="vis_0"]
+script = ExtResource("3")
+socket = &"root"
+scene_path = "res://assets/augments/actives_body/tv6_thermal_purge/tv6_thermal_purge.gltf"
+model_space = true
+
+[resource]
+script = ExtResource("1")
+id = &"tv6_thermal_purge"
+display_name = "TV-6 Thermal Purge Nova"
+description = "LB vents all stored heat in a scalding wave. Steam obscures sight for three seconds. Vent above 75% to ignite targets."
+location = 15
+mass_kg = 3.5
+power_draw_w = 10.0
+heat_w = 0.0
+capacity = 2
+modifiers = Array[ExtResource("2")]([])
+requirements = Array[ExtResource("5")]([SubResource("req_0")])
+synergy = "The fuller the heat bar, the wider and hotter the blast. Can fire even at thermal cutoff."
+visuals = Array[ExtResource("3")]([SubResource("vis_0")])
+behaviour = ExtResource("4")
+short_name = "TV-6"
+deploy_time = 0.0
+recover_time = 0.25
+cooldown_time = 0.2
+charge_max = 1.0
+drain_per_s = 0.0
+regen_per_s = 0.08
+regen_delay = 0.5
+min_to_start = 1.0
+active_power_w = 0.0
+active_heat_w = 0.0
+base_radius = 4.5
+max_damage = 160.0
+steam_s = 3.0
+bonus_radius = 4.5
+base_damage = 20.0

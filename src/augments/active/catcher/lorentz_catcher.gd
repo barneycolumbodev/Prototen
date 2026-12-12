@@ -487,7 +487,7 @@ func _take(weapon: WeaponData, point: Vector3, velocity: Vector3) -> bool:
 	# Eddy braking: the round's energy comes out as heat in the coils.
 	var energy: float = 0.5 * weapon.bullet_mass_g * 0.001 * h.speed * h.speed
 	if body:
-		body.heat_j = minf(body.heat_j + energy * cfg.heat_share, body.frame.heat_capacity_j)
+		body.heat_j = minf(body.heat_j + energy * cfg.heat_share, body.stat(&"heat_capacity_j"))
 	_flash = minf(_flash + 0.5, 1.0)
 	_pulse_age = 0.0
 	var rel: Vector3 = h.from - _cloud_center()

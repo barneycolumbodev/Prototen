@@ -50,6 +50,9 @@ var _pack_engaged: Dictionary[int, float] = {}
 var _pack_hunting: Dictionary[int, bool] = {}
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _last_prune_frame: int = -1
+## Argus slows reports. The jammer suppresses them entirely until this squad time.
+var scan_jammed: bool = false
+var jam_until: float = 0.0
 ## Active decoy override (PS-2 Acoustic Lure): redirects lookouts, searches, and dogs.
 var decoy_pos: Vector3 = Vector3.INF
 var decoy_until: float = 0.0
@@ -65,6 +68,23 @@ func _ready() -> void:
 func set_decoy(pos: Vector3, duration: float) -> void:
 	decoy_pos = pos
 	decoy_until = clock + maxf(duration, 0.0)
+
+
+## A sound at the puck is local evidence, even with lookout comms down.
+func investigate_decoy() -> void:
+	intel = decoy_pos
+	var spoke: bool = false
+	for e: Enemy in members:
+		if not is_instance_valid(e) or not e.alive or e.passive:
+			continue
+		e.last_known = decoy_pos
+		e.awareness = maxf(e.awareness, 0.9)
+		e.sees_player = false
+		if e.state == Enemy.State.IDLE:
+			e._enter(Enemy.State.ALERT)
+		if not spoke:
+			e._callout(&"lost")
+			spoke = true
 
 
 func clear_decoy() -> void:
@@ -492,6 +512,8 @@ func _physics_process(delta: float) -> void:
 			_pack_engaged[e.pack] = clock
 	var few: bool = fighting_count() <= hunt.last_count
 	var refresh: float = hunt.last_refresh if few else hunt.intel_refresh
+	if scan_jammed:
+		refresh *= 2.0
 	var decoy: bool = has_active_decoy()
 	var loud: bool = p.noise_level() > 1.0
 	if decoy:
@@ -517,6 +539,8 @@ func _physics_process(delta: float) -> void:
 ## fighting heads there. While cloaked and quiet, never leaks live position;
 ## an active decoy redirects hunting packs to `decoy_pos`.
 func _lookout_tip(p: Player, noise: float) -> void:
+	if clock < jam_until:
+		return
 	var decoy: bool = has_active_decoy()
 	var hidden: bool = p.body != null and p.body.cloak > 0.6
 	var loud: bool = p.noise_level() > 1.0
