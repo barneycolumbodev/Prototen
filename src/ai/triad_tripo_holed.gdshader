@@ -1,13 +1,13 @@
 shader_type spatial;
 // Tripo3D enemy shader variant with plasma burn-through holes (EnemyBody.add_hole) and the HV-3 flaying (EnemyBody.set_flay, src/gore/flay.gdshaderinc).
-// Only swapped onto enemies actually pierced by a charged Slagger bolt so the
+// Only swapped onto enemies with through-wounds or flaying so the
 // common triad_tripo.gdshader stays free of `discard` and keeps Early-Z/FPK.
 render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_lambert, specular_schlick_ggx;
 
 uniform sampler2D base_tex : source_color, filter_linear_mipmap;
 uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap;
-// Plasma holes: xyz = rest position, w = radius; dirs: xyz = rest-space axis, w = glow (1 fresh .. 0 cold).
+// Holes: xyz = rest position, w = radius (negative for a tear); dirs: xyz = rest-space axis, w = glow (1 fresh .. 0 cold).
 uniform vec4 holes[4];
 uniform vec4 hole_dirs[4];
 uniform int hole_count = 0;
@@ -56,6 +56,7 @@ void vertex() {
 
 void fragment() {
 	float hole_char = 0.0;
+	float torn_edge = 0.0;
 	float hole_ember = 0.0;
 	for (int i = 0; i < 4; i++) {
 		if (i >= hole_count) {
@@ -69,6 +70,14 @@ void fragment() {
 		}
 		float rad = length(hd - ax * along);
 		float hr = holes[i].w;
+		if (hr < 0.0) {
+			float torn = -hr * (0.70 + 0.58 * vnoise(rest_pos * 44.0));
+			if (rad < torn) {
+				discard;
+			}
+			torn_edge = max(torn_edge, 1.0 - smoothstep(torn, torn * 1.55, rad));
+			continue;
+		}
 		if (rad < hr) {
 			discard;
 		}
@@ -142,6 +151,8 @@ void fragment() {
 		col = mix(col, vec3(0.03, 0.025, 0.02), c);
 	}
 	col = mix(col, vec3(0.025, 0.018, 0.012), hole_char);
+	col = mix(col, blood * (1.6 - torn_edge), torn_edge);
+	wet = max(wet, torn_edge);
 	if (!FRONT_FACING) {
 		col *= 0.35;
 	}

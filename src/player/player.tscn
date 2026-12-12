@@ -1,4 +1,4 @@
-[gd_scene load_steps=19 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="Script" path="res://src/player/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://src/player/viewmodel_rig.gd" id="2_rig"]
@@ -16,6 +16,7 @@
 [ext_resource type="Resource" path="res://data/player/viewmodel_magnum44.tres" id="52_vmmag"]
 [ext_resource type="Resource" path="res://data/player/viewmodel_mp40.tres" id="55_vmmp40"]
 [ext_resource type="Resource" path="res://data/player/viewmodel_bolter.tres" id="58_vmbolt"]
+[ext_resource type="Resource" path="res://data/player/viewmodel_fenrir.tres" id="59_vmfenrir"]
 
 [sub_resource type="CapsuleShape3D" id="capsule"]
 radius = 0.4
@@ -124,6 +125,12 @@ visible = false
 script = ExtResource("2_rig")
 config = ExtResource("58_vmbolt")
 model_paths = PackedStringArray("res://assets/weapons/bolter/bolter.gltf", "res://assets/characters/fp_arms_bolter/fp_arms_bolter.gltf")
+
+[node name="ViewmodelFenrir" type="Node3D" parent="Head/Camera3D"]
+visible = false
+script = ExtResource("2_rig")
+config = ExtResource("59_vmfenrir")
+model_paths = PackedStringArray("res://assets/weapons/fenrir/fenrir.gltf", "res://assets/characters/fp_arms_saiga/fp_arms_saiga.gltf")
 
 [node name="Weapon" type="Node" parent="."]
 script = ExtResource("6_weapon")

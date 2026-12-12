@@ -201,6 +201,11 @@ func _ready() -> void:
 			mg.room = self
 			mg.shot = arg.trim_prefix("--demo=magnum44:")
 			add_child(mg)
+		elif arg in ["--demo=fenrir", "--demo=fenrir:rebound"]:
+			var fenrir: FenrirDemo = FenrirDemo.new()
+			fenrir.room = self
+			fenrir.rebound = arg.ends_with(":rebound")
+			add_child(fenrir)
 		elif arg.begins_with("--demo=bolter:"):
 			var bd: BolterDemo = BolterDemo.new()
 			bd.room = self

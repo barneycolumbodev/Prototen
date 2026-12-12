@@ -3,7 +3,7 @@ extends Node
 ## The player's guns (docs/m1-gunplay-plan.md). Holds a small loadout (the
 ## suppressed pistol, the MG42, the Saiga-12K, the RC-6 rail carbine, the M14/P, the MP5, the switched Glock 22, the M32A1,
 ## the Governor lever action, the SL-9 Slagger plasma pistol, the Steyr AUG, the SPAS-12 pump gun, the
-## .44 Magnum revolver and the MP40), one viewmodel
+## .44 Magnum revolver, MP40, bolter and SCAR-UH Fenrir), one viewmodel
 ## rig per gun. Reads the
 ## controller, runs the active gun's GunMechanism, fires rounds through
 ## Ballistics from the eye (so the round goes exactly where the crosshair or
@@ -18,8 +18,8 @@ extends Node
 ## enemy (reticles turn crimson, ReticleStyle). Firing during a sprint drops the
 ## sprint first. The active gun's "Carry" values slow the player down.
 ##
-## Guns with shell types (WeaponData.ammo_types): D-pad right/left picks the
-## next/previous load; a moment after the last press the gun swaps to a
+## D-pad Up toggles the Fenrir's underbarrel or picks the next load on
+## guns with shell types. A moment after the last press the gun swaps to a
 ## magazine of it and racks the old shell out (GunMechanism). Each shot fires
 ## the load in the chamber (`pellets` projectiles in a pattern). A load with
 ## `use_optic` mounts the optic: aiming goes through it, and near full aim the
@@ -132,13 +132,15 @@ const CHAMBER_SPENT: int = 2
 	preload("res://data/weapons/magnum44.tres"),
 	preload("res://data/weapons/mp40.tres"),
 	preload("res://data/weapons/bolter.tres"),
+	preload("res://data/weapons/fenrir.tres"),
 ]
 @export var rig_paths: Array[NodePath] = [^"../Head/Camera3D/Viewmodel", ^"../Head/Camera3D/ViewmodelMG42",
 		^"../Head/Camera3D/ViewmodelSaiga", ^"../Head/Camera3D/ViewmodelRail", ^"../Head/Camera3D/ViewmodelM14",
 		^"../Head/Camera3D/ViewmodelMP5", ^"../Head/Camera3D/ViewmodelGlock", ^"../Head/Camera3D/ViewmodelM32",
 		^"../Head/Camera3D/ViewmodelGovernor", ^"../Head/Camera3D/ViewmodelSlagger",
 		^"../Head/Camera3D/ViewmodelAUG", ^"../Head/Camera3D/ViewmodelSPAS12", ^"../Head/Camera3D/ViewmodelMagnum",
-		^"../Head/Camera3D/ViewmodelMP40", ^"../Head/Camera3D/ViewmodelBolter"]
+		^"../Head/Camera3D/ViewmodelMP40", ^"../Head/Camera3D/ViewmodelBolter",
+		^"../Head/Camera3D/ViewmodelFenrir"]
 @export var input_enabled: bool = true
 @export var wheel_config: WeaponWheelConfig = preload("res://data/input/weapon_wheel.tres")
 
@@ -363,6 +365,8 @@ func selected_ammo() -> AmmoData:
 
 ## What the next shot fires: the chambered load's round data.
 func round_data() -> WeaponData:
+	if mechanism.under_selected:
+		return data.underbarrel
 	return active_slot().round_for(mechanism.chamber_ammo)
 
 
@@ -373,6 +377,10 @@ func swap_pending() -> bool:
 
 ## Picks the next (+1) or previous (-1) load. The swap starts after `ammo_select_delay`.
 func select_ammo(step: int) -> void:
+	if step != 0 and data.underbarrel:
+		if mechanism.toggle_underbarrel():
+			_play(&"cant", -5.0)
+		return
 	if not has_shell_types() or step == 0:
 		return
 	mechanism.load_ammo = posmod(mechanism.load_ammo + step, data.ammo_types.size())
@@ -614,7 +622,7 @@ func set_melee_stowed(on: bool, boost: float = 2.2, restore_draw: bool = true) -
 ## An open bolt without a hold-open (the MP40) run dry stays home on the empty
 ## chamber until the reload cocks it, also when the gun is drawn again.
 func _bolt_home_if_dry() -> void:
-	if data.recock_when_empty and mechanism.loaded() == 0:
+	if (data.recock_when_empty or data.slide_slam) and mechanism.loaded() == 0:
 		motion.lock_slide()
 
 
@@ -1426,6 +1434,9 @@ func _physics_process(delta: float) -> void:
 		if _snatched != null or i != current:
 			slots[i].mechanism.idle(delta)
 	var before: int = mechanism.loaded()
+	if data.underbarrel:
+		mechanism.under_control = recoil_scale() / sqrt(maxf(usable_strength(), 0.1))
+		blocked = blocked or wheel_open or hold_fire == &"busy"
 	mechanism.reload_rate = reload_rate()
 	if mechanism.state != GunMechanism.State.DRAWING:
 		_draw_boost = 1.0
@@ -1461,6 +1472,8 @@ func _physics_process(delta: float) -> void:
 	# ADS: hold LT. Reloading and switching drop the sights.
 	var can_aim: bool = aim_held and not is_reloading() and not _player.is_sprinting() and not is_switching()
 	var aim_time: float = (data.optic_ads_time if optic_on() else data.ads_time) / aim_rate()
+	if mechanism.under_selected:
+		aim_time = data.underbarrel.ads_time / aim_rate()
 	ads = move_toward(ads, 1.0 if can_aim else 0.0, delta / maxf(aim_time, 0.01))
 	bloom = maxf(0.0, bloom - data.bloom_recovery_deg_s * delta)
 	_since_shot += delta
@@ -1550,7 +1563,24 @@ func _process(delta: float) -> void:
 		hip_x.origin += cc.shield_gun_offset * h_e
 		var g_piv: Vector3 = data.grip_pivot
 		hip_x = hip_x * Transform3D(Basis(), g_piv) * Transform3D(Basis.from_euler(cc.shield_gun_rot_deg * (PI / 180.0) * h_e), Vector3.ZERO) * Transform3D(Basis(), -g_piv)
-	s.rig.transform = s.motion.compose(hip_x, s.optic_xform if optic else s.ads_xform, a)
+	var aim_x: Transform3D = s.optic_xform if optic else s.ads_xform
+	if data.underbarrel and mechanism.under_cant > 0.0:
+		# Roll around the view axis for ADS, around the grip at the hip.
+		var k: float = smoothstep(0.0, 1.0, mechanism.under_cant)
+		var offset: Vector3 = data.underbarrel.ads_eye_position
+		var angle: float = atan2(-offset.z, offset.y)
+		var bead: Transform3D = Transform3D(Basis(Vector3.BACK, -angle), Vector3.ZERO) * ads_transform(data.underbarrel)
+		aim_x = aim_x.interpolate_with(bead, k)
+		var roll: Basis = Basis(Vector3.RIGHT, angle * k)
+		hip_x *= Transform3D(roll, data.grip_pivot - roll * data.grip_pivot)
+	s.rig.transform = s.motion.compose(hip_x, aim_x, a)
+	if mechanism.recovery_left > 0.0:
+		# Pitch in camera space so the canted gun kicks up and unwinds together.
+		var lift: float = mechanism.under_lift()
+		var sub: WeaponData = data.underbarrel
+		var pivot: Vector3 = s.rig.transform * data.grip_pivot
+		var flip: Basis = Basis.from_euler(Vector3(sub.vm_flip_deg, 0.0, sub.vm_flip_roll_deg) * deg_to_rad(lift))
+		s.rig.transform = Transform3D(flip, pivot - flip * pivot + sub.vm_flip_offset * lift) * s.rig.transform
 	var away: float = _player.melee.gun_away() if _player.melee else 0.0
 	if away > 0.0:
 		# Dropped out of the knife's way (PlayerMelee / KnifeViewmodel).
@@ -1605,7 +1635,21 @@ func _process(delta: float) -> void:
 		s.rig.set_charging_handle(data.charging_handle_travel if s.motion.slide_locked() else 0.0)
 	s.rig.set_magazine_out(_mag_offset(), data.magazine_travel)
 	s.rig.set_aimed(a)
-	s.rig.set_reticle_color(ReticleStyle.color(enemy_amount))
+	if data.underbarrel:
+		s.rig.set_reticle_visible(mechanism.under_cant < 0.15 and a > 0.62)
+		s.rig.set_reticle_color(Color(1.0, 0.055, 0.025))
+		var lamp: Color = data.glow_hot_color if mechanism.under_selected else data.glow_color
+		s.rig.set_glow(lamp, data.glow_energy.x if mechanism.under_reload > 0.0 else data.glow_energy.y)
+	else:
+		s.rig.set_reticle_color(ReticleStyle.color(enemy_amount))
+	if data.slide_slam:
+		if s.motion.slide_hit_rear:
+			_play(&"back", -3.0)
+			s.motion.jolt(Vector3(0, 0.001, 0.009), Vector3(-0.4, 0, 0.6))
+		if s.motion.slide_hit_front:
+			_play(&"slam", -2.0)
+			s.motion.jolt(Vector3(0, -0.001, -0.007), Vector3(0.3, 0, -0.55))
+			_rumble(Vector3(0.12, 0.23, 0.03))
 	if data.is_rail():
 		_update_rail_visuals(delta, s)
 	if has_shell_types():
@@ -1772,6 +1816,11 @@ func _handle(ev: StringName) -> void:
 	match ev:
 		GunMechanism.EV_FIRE:
 			_fire()
+		GunMechanism.EV_UNDER_FIRE:
+			_fire(true)
+		GunMechanism.EV_UNDER_READY:
+			if not stowed and not is_switching():
+				_play(&"ready", -5.0)
 		GunMechanism.EV_LAST_ROUND:
 			motion.lock_slide()
 		GunMechanism.EV_DRY_FIRE:
@@ -1839,16 +1888,16 @@ func _handle(ev: StringName) -> void:
 			motion.jolt(Vector3(0, 0.003, 0), Vector3(0, 0, 1.5))
 
 
-func _fire() -> void:
+func _fire(secondary: bool = false) -> void:
 	# The round that just left: the load that was in the chamber.
-	var r: WeaponData = active_slot().round_for(mechanism.fired_ammo)
+	var r: WeaponData = data.underbarrel if secondary else active_slot().round_for(mechanism.fired_ammo)
 	var shell: AmmoData = active_slot().ammo(mechanism.fired_ammo)
 	var cam: Camera3D = _player.camera()
 	var eye: Transform3D = cam.global_transform
 	var forward: Vector3 = aim_forward()
 	var dir: Vector3 = Ballistics.random_in_cone(forward, spread, _rng)
 	var gun: Transform3D = rig().global_transform
-	var muzzle: Transform3D = gun * Transform3D(Basis(), data.muzzle_point)
+	var muzzle: Transform3D = gun * Transform3D(Basis(), r.muzzle_point)
 	_shots += 1
 	var tracer: bool = (r.tracer_every > 0 and _shots % r.tracer_every == 0) or r.beam_trail_time > 0.0
 	var trail_from: Vector3 = muzzle.origin if tracer or r.embers else Vector3.INF
@@ -1884,41 +1933,49 @@ func _fire() -> void:
 	# Recoil is the round's momentum: for a railgun it goes with speed, √power;
 	# for plasma, with the charge that left.
 	var strength: float = sqrt(power) if r.plasma == null else r.plasma.recoil(plasma_shot_charge)
-	var s: float = lerpf(1.0, data.ads_recoil_scale, a) * strength * recoil_scale()
+	var control: float = mechanism.recovery_kick if secondary else recoil_scale()
+	var s: float = lerpf(1.0, r.ads_recoil_scale, a) * strength * control
 	var pitch_kick: float = r.kick_pitch_deg * _rng.randf_range(0.9, 1.1) * s
-	var yaw_kick: float = (_rng.randf_range(-1.0, 1.0) * r.kick_yaw_deg + data.kick_yaw_bias_deg) * s
-	cam_recoil.kick(Vector3(pitch_kick, yaw_kick, _rng.randf_range(-0.4, 0.4) * s) * (1.0 - data.kick_permanent))
+	var yaw_kick: float = (_rng.randf_range(-1.0, 1.0) * r.kick_yaw_deg + r.kick_yaw_bias_deg) * s
+	cam_recoil.kick(Vector3(pitch_kick, yaw_kick, _rng.randf_range(-0.4, 0.4) * s) * (1.0 - r.kick_permanent))
 	# The part that stays: muzzle climb the player pulls down.
-	_player.set_view(_player.yaw - deg_to_rad(yaw_kick * data.kick_permanent),
-			_player.pitch + deg_to_rad(pitch_kick * data.kick_permanent))
+	_player.set_view(_player.yaw - deg_to_rad(yaw_kick * r.kick_permanent),
+			_player.pitch + deg_to_rad(pitch_kick * r.kick_permanent))
 	bloom = minf(bloom + data.bloom_per_shot_deg, data.bloom_max_deg)
 	_since_shot = 0.0
-	motion.fire(a, _rng, (shell.recoil_scale if shell else 1.0) * strength)
+	if secondary:
+		# Independent shot, even with the main slide locked back.
+		motion.jolt(Vector3(0, 0, r.vm_kick_back) * control, Vector3(0, 0, r.vm_kick_rise_deg) * control)
+	else:
+		var scale: float = (shell.recoil_scale if shell else 1.0) * strength
+		if data.slide_slam:
+			scale *= control
+		motion.fire(a, _rng, scale)
 	if data.belt_jiggle > 0.0:
 		_belt_shake.kick(Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf_range(0.2, 1.0), _rng.randf_range(-1.0, 1.0)) * data.belt_jiggle)
 
 	Fx.muzzle_flash(muzzle, r)
-	if data.blast_smoke > 0.0 or data.barrel_smoke > 0.0:
+	if r.blast_smoke > 0.0 or r.barrel_smoke > 0.0:
 		var gap: Vector3 = gun * data.cylinder_gap_point if data.cylinder_gap_point != Vector3.ZERO else Vector3.INF
-		smoke.shot(muzzle, gap, gun.basis.z.normalized(), data, _player.velocity)
-	if data.shot_shake > 0.0:
-		_player.add_shake(data.shot_shake * lerpf(1.0, 0.7, a) * strength)
-	if data.shot_fov_punch_deg > 0.0:
-		_player.shot_fov_punch = maxf(_player.shot_fov_punch, data.shot_fov_punch_deg * lerpf(1.0, 0.5, a))
+		smoke.shot(muzzle, gap, gun.basis.z.normalized(), r, _player.velocity)
+	if r.shot_shake > 0.0:
+		_player.add_shake(r.shot_shake * lerpf(1.0, 0.7, a) * strength)
+	if r.shot_fov_punch_deg > 0.0:
+		_player.shot_fov_punch = maxf(_player.shot_fov_punch, r.shot_fov_punch_deg * lerpf(1.0, 0.5, a))
 	if data.lever_action:
 		hammer_down = true
 		_start_lever(data.lever_delay)
 	elif data.pump_action:
 		hammer_down = true
 		_start_lever(data.pump_delay)
-	if data.ejects_shells:
-		var eject_vel: Vector3 = gun.basis * data.ejection_velocity + _player.velocity
+	if r.ejects_shells:
+		var eject_vel: Vector3 = gun.basis * r.ejection_velocity + _player.velocity
 		var hull: Color = shell.color if shell and data.shotshell else Color(0, 0, 0, 0)
-		if data.bolt and data.shotshell:
-			hull = data.hull_color  # the bolt's big brass case
-		Fx.eject_shell(gun * data.ejection_point, eject_vel, gun.basis, hull)
+		if (secondary or data.bolt) and r.shotshell:
+			hull = r.hull_color
+		Fx.eject_shell(gun * r.ejection_point, eject_vel, gun.basis, hull)
 	var loud: float = lerpf(0.35, 1.0, plasma_shot_charge) if r.plasma else lerpf(0.55, 1.0, power)
-	Sfx.play_shot(r, _tail_cooldown <= 0.0, linear_to_db(loud))
+	Sfx.play_shot(r, secondary or _tail_cooldown <= 0.0, linear_to_db(loud))
 	if r.plasma:
 		_plasma_flash = 1.0
 	if _tail_cooldown <= 0.0:
@@ -1927,7 +1984,7 @@ func _fire() -> void:
 		_stop_charge_whine()
 		if not mechanism.venting:
 			_charge_voice = Sfx.play_ui(Sfx.weapon_bank(data, &"charge"), -10.0, 0.0)
-	_rumble(data.rumble_fire * Vector3(strength, strength, 1.0))
+	_rumble(r.rumble_fire * Vector3(strength, strength, 1.0))
 	fired.emit()
 
 

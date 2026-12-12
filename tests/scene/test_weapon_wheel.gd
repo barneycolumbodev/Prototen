@@ -76,7 +76,7 @@ func test_guns_are_grouped_by_category() -> void:
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.PISTOLS)), PackedStringArray(["Five-seveN SR", "Glock 22 (switch)", "Model 629"]))
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.SMGS)), PackedStringArray(["MP5/SD-L", "MP40"]))
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.SHOTGUNS)), PackedStringArray(["Saiga-12K", "SPAS-12"]))
-	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.RIFLES)), PackedStringArray(["M14/P", "The Governor", "AUG A1"]))
+	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.RIFLES)), PackedStringArray(["M14/P", "The Governor", "AUG A1", "SCAR-UH Fenrir"]))
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.HEAVY)), PackedStringArray(["MG42/A", "M32A1 MGL"]))
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.SPECIAL)), PackedStringArray(["RC-6 Lance", "SL-9 Slagger", "Bolter"]))
 	var total: int = 0
@@ -92,11 +92,11 @@ func test_dpad_scrolls_the_guns_in_a_category() -> void:
 	await _point_at(WeaponData.WheelCategory.RIFLES)
 	assert_eq(weapon.slots[weapon.wheel_pick].data.display_name, "M14/P", "first rifle shown")
 	var order: PackedStringArray = PackedStringArray()
-	for step: int in [1, 1, 1, -1]:
+	for step: int in [1, 1, 1, 1, -1, -1]:
 		weapon.script_wheel_cycle(step)
 		await _frames()
 		order.append(weapon.slots[weapon.wheel_pick].data.display_name)
-	assert_eq(order, PackedStringArray(["The Governor", "AUG A1", "M14/P", "AUG A1"]), "right, right, wraps, left")
+	assert_eq(order, PackedStringArray(["The Governor", "AUG A1", "SCAR-UH Fenrir", "M14/P", "SCAR-UH Fenrir", "AUG A1"]), "wraps in both directions")
 	assert_eq(weapon.wheel_category, WeaponData.WheelCategory.RIFLES, "the D-pad stays in the category")
 	weapon.script_wheel(false)
 	await wait_seconds(weapon.data.holster_time + weapon.loadout[weapon.index_of("AUG A1")].draw_time + 0.3)

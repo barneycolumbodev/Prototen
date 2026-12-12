@@ -154,6 +154,10 @@ func ensure_loaded() -> void:
 		_model_nodes.append(model)
 		if idx > 0:
 			_arm_roots.append(model)
+			if config and (config.firing_hand_offset != Vector3.ZERO or config.support_hand_offset != Vector3.ZERO):
+				for mesh: Node in model.find_children("*", "MeshInstance3D", true, false):
+					var hand: Node3D = mesh as Node3D
+					hand.position += config.support_hand_offset if hand.name == &"support_arm" else config.firing_hand_offset
 		for node: Node in model.find_children("*", "GeometryInstance3D", true, false):
 			var geo: GeometryInstance3D = node as GeometryInstance3D
 			geo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -586,6 +590,11 @@ func set_glow(color: Color, energy: float) -> void:
 func set_reticle_color(color: Color) -> void:
 	if _reticle_mat:
 		_reticle_mat.albedo_color = color
+
+
+func set_reticle_visible(on: bool) -> void:
+	if _reticle:
+		_reticle.visible = on
 
 
 func reticle_color() -> Color:

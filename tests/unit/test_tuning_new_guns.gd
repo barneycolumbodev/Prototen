@@ -27,6 +27,19 @@ func test_sections_show_for_their_gun_only() -> void:
 	assert_false(TuningMenu.shows(_param("Ballistics", "muzzle_velocity"), slag), "no bullet ballistics on a plasma gun")
 
 
+func test_fenrir_shell_tuning_is_separate_from_the_primary() -> void:
+	var rifle: WeaponData = load("res://data/weapons/fenrir.tres") as WeaponData
+	var recovery: Array = _param("Underbarrel", "fire_interval")
+	assert_true(TuningMenu.shows(recovery, rifle))
+	assert_false(TuningMenu.shows(recovery, m14))
+	assert_eq(TuningMenu.param_target(recovery, rifle), rifle.underbarrel)
+	assert_eq(TuningMenu.key_prefix(recovery), TuningMenu.UNDER_KEY)
+	for q: Array in TuningMenu.WEAPON_PARAMS:
+		if TuningMenu.shows(q, rifle):
+			var prop: String = q[1]
+			assert_true(prop in TuningMenu.param_target(q, rifle), "%s exists on its target" % prop)
+
+
 func test_plasma_values_live_in_the_plasma_data() -> void:
 	var p: Array = _param("Plasma", "speed_full")
 	assert_eq(TuningMenu.param_target(p, slag), slag.plasma)

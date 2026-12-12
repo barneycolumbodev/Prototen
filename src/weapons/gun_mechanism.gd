@@ -43,6 +43,8 @@ extends RefCounted
 enum State { DRAWING, READY, CYCLING, RELOADING }
 
 const EV_FIRE: StringName = &"fire"
+const EV_UNDER_FIRE: StringName = &"under_fire"
+const EV_UNDER_READY: StringName = &"under_ready"
 const EV_DRY_FIRE: StringName = &"dry_fire"
 const EV_RELOAD_START: StringName = &"reload_start"
 const EV_MAG_OUT: StringName = &"mag_out"
@@ -97,6 +99,14 @@ var draw_rate: float = 1.0
 var load_phase: LoadPhase = LoadPhase.OPENING
 var rounds_loaded: int = 0
 
+## Both clocks belong to this slot, including while it is off screen.
+var under_selected: bool = false
+var under_reload: float = 0.0
+var under_cant: float = 0.0
+var recovery_left: float = 0.0
+var recovery_duration: float = 0.0
+var recovery_kick: float = 1.0
+var under_control: float = 1.0
 var _state_time: float = 0.0
 var _buffered: float = -1.0
 ## Overshoot from the last completed cycle (only used by a shot on the same tick).
@@ -130,6 +140,8 @@ func draw() -> void:
 
 ## The gun is being put away: drop any buffered trigger pull and reload.
 func holster() -> Array[StringName]:
+	under_selected = false
+	under_cant = 0.0
 	var events: Array[StringName] = []
 	_buffered = -1.0
 	if state == State.RELOADING:
@@ -239,10 +251,55 @@ func vent_progress() -> float:
 	return clampf(1.0 - _vent_left / maxf(data.vent_time, 0.01), 0.0, 1.0)
 
 
-## Holstered gun: the capacitor recharges and the rails cool, nothing else.
+func toggle_underbarrel() -> bool:
+	if not data.underbarrel or under_reload > 0.0 or state == State.RELOADING:
+		return false
+	under_selected = not under_selected
+	_buffered = -1.0
+	return true
+
+
+func _advance_underbarrel(delta: float, events: Array[StringName]) -> void:
+	if not data.underbarrel:
+		return
+	if under_reload > 0.0:
+		under_reload = maxf(under_reload - delta, 0.0)
+		if under_reload == 0.0:
+			events.append(EV_UNDER_READY)
+	recovery_left = maxf(recovery_left - delta, 0.0)
+	# Hold the cant through the initial kick, roll back while coming down.
+	if recovery_left > 0.0:
+		under_cant = smoothstep(0.12, 0.78, recovery_left / recovery_duration)
+	else:
+		under_cant = move_toward(under_cant, 1.0 if under_selected else 0.0, delta / data.cant_time)
+
+
+func _fire_underbarrel(events: Array[StringName]) -> void:
+	under_selected = false
+	recovery_kick = clampf(under_control, 0.50, 1.35)
+	recovery_duration = data.underbarrel.fire_interval * sqrt(recovery_kick)
+	recovery_left = recovery_duration
+	under_reload = maxf(data.underbarrel.reload_empty_time, recovery_duration)
+	_buffered = -1.0
+	_carry = 0.0
+	events.append(EV_UNDER_FIRE)
+
+
+## The animation and fire gate use the same clock, even during hit-stop.
+func under_lift() -> float:
+	if recovery_left <= 0.0:
+		return 0.0
+	var t: float = 1.0 - recovery_left / recovery_duration
+	return recovery_kick * sin(minf(t / 0.18, 1.0) * PI * 0.5) * (1.0 - smoothstep(0.24, 1.0, t))
+
+
+## Holstered guns finish their background cycles silently.
 func idle(delta: float) -> void:
 	var events: Array[StringName] = []
 	_update_rail(delta, events)
+	_advance_underbarrel(delta, events)
+
+
 ## The gun holds something other than the selected load.
 func needs_swap() -> bool:
 	return mag_ammo != load_ammo or (chambered and chamber_ammo != load_ammo)
@@ -275,6 +332,7 @@ func update(delta: float, pull: bool, held: bool, reload: bool, blocked: bool, c
 	var events: Array[StringName] = []
 	_state_time += delta
 	_update_rail(delta, events)
+	_advance_underbarrel(delta, events)
 	if pull:
 		_buffered = data.fire_buffer
 	elif _buffered >= 0.0:
@@ -308,6 +366,13 @@ func update(delta: float, pull: bool, held: bool, reload: bool, blocked: bool, c
 					# Past the point of no return: finish instantly (augmented hands).
 					_finish_reload(events)
 
+	if recovery_left > 0.0:
+		return events
+	if under_selected and state == State.READY and wants_shot and not blocked:
+		# A quick tap during the roll waits for the bead to settle.
+		if under_cant >= 1.0:
+			_fire_underbarrel(events)
+		return events
 	if _swap_wanted and not needs_swap():
 		_swap_wanted = false
 	if state == State.READY and not blocked:
@@ -383,6 +448,7 @@ func _fire(events: Array[StringName]) -> void:
 
 
 func _start_reload(events: Array[StringName], swap: bool = false) -> void:
+	under_selected = false
 	_reload_buffered = -1.0
 	_swap_wanted = false
 	swapping = swap and data.closed_bolt

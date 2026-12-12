@@ -565,6 +565,25 @@ func _update_shell(delta: float) -> void:
 			_shell.text = st_txt
 			_shell.modulate = Color(1.0, 0.76, 0.30, 0.95)
 		return
+	if weapon.data.underbarrel:
+		var m: GunMechanism = weapon.mechanism
+		var label: String = "↑  10 GA  READY"
+		var tint: Color = weapon.data.glow_color
+		if m.under_selected:
+			label = "10 GA  •  1"
+			tint = weapon.data.glow_hot_color
+		elif m.recovery_left > 0.0:
+			label = "RECOVERING"
+			tint = weapon.data.glow_hot_color
+		elif m.under_reload > 0.0:
+			label = "10 GA  %.1fs" % (ceilf(m.under_reload * 10.0) / 10.0)
+			tint = Color(0.75, 0.8, 0.84)
+		_shell.visible = true
+		if label != _last_shell_text:
+			_last_shell_text = label
+			_shell.text = label
+			_shell.modulate = tint
+		return
 	var loaded: AmmoData = weapon.chamber_ammo()
 	var show_shell: bool = loaded != null
 	if _shell.visible != show_shell:

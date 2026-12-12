@@ -542,7 +542,8 @@ func wound_count() -> int:
 ## A plasma bolt burned clean through: a tunnel of `radius` along `dir`
 ## through `hit_point` (on zone `zone`), drawn as nothing (you see through
 ## him), ringed with char and embers that cool over HOLE_COOL_TIME.
-func add_hole(zone: StringName, hit_point: Vector3, dir: Vector3, radius: float) -> void:
+## Negative radii in the shader mark cold, torn edges instead of plasma.
+func add_hole(zone: StringName, hit_point: Vector3, dir: Vector3, radius: float, torn: bool = false) -> void:
 	if not Gore.is_on():
 		return
 	var spec: Array = ZONES.get(zone, [])
@@ -560,7 +561,7 @@ func add_hole(zone: StringName, hit_point: Vector3, dir: Vector3, radius: float)
 		_hole_dirs.remove_at(0)
 		_hole_age.remove_at(0)
 	# Centre the tunnel on the body's middle along the path, not the entry.
-	_holes.append(Vector4(p.x, p.y, p.z, radius))
+	_holes.append(Vector4(p.x, p.y, p.z, -radius if torn else radius))
 	_hole_dirs.append(Vector4(a.x, a.y, a.z, 1.0))
 	_hole_age.append(0.0)
 	_push_holes()
