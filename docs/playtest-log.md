@@ -1089,3 +1089,12 @@ After playing the first pass, the owner found that the dash made it hard to keep
 - **Surgical Bay** keeps RX-9 on Left. Swap Down and Right, check which part a Boss Core would replace and try spending a salvage token on any one of the three.
 - **R3** should show the blade on the way in, through contact and on the left during recovery. Check this at close range with the phone's usual field of view.
 - **Cloud checks** covered all 21 starters and their free Track picks through wave three. The range recording used the Godot mobile renderer with software Vulkan. Godot reported resource cleanup warnings at shutdown. Android performance and controller feel remain unverified on hardware.
+
+## 2026-12-12 — SCAR-UH Fenrir refinish (waiting for the owner)
+
+The owner said the SCAR-UH's gameplay is "literally the best yet". The model was wrong, though: orange accents, wolf symbols, a cartoony look. They want a real SCAR-H's materials, with no wolf and the orange turned to chrome or a suitable synthetic. A flat-dark-earth pass came first. The owner stopped it: "not ... tan ... a more mineral dark tactical mil-sci color ... gunmetal and chrome ... sage or dark worn olive". See design §4.16.
+
+- **Look for:** the gunmetal upper and the olive lower and stock under the map lights. Check that the stainless muzzle collar and the handle's strip read as metal and not as paint. Check the green bead on the 10 gauge.
+- **Cloud checks:** the studio renders ([side](previews/fenrir_side.png) · [beauty](previews/fenrir_beauty.png) · [detail](previews/fenrir_detail.png)) and the test-room captures ([hip](previews/fenrir_ingame_hip.png) · [red dot](previews/fenrir_ingame_ads.png) · [bead](previews/fenrir_ingame_bead.png)) were taken with the compatibility renderer. The mobile renderer failed to start under software Vulkan. `test_weapon_assets.gd` (24) and `test_fenrir.gd` (6, sight alignment included) passed. Nothing has been checked on the phone yet.
+- **Alternative:** gunmetal over sage is one flag away (`--finish=sage`).
+- Notes from the owner:

@@ -1,11 +1,25 @@
-"""FENRIR / SCAR-UH. Original first-person art for GRAFT.
+"""FENRIR / SCAR-UH. First-person art for GRAFT, finished like a service SCAR-H.
 From the project root with bpy 5.2, run python3 raw_assets/weapons/fenrir/build.py --
 Use --preview for a quick studio render, --render for the exported game model.
+--finish=<gunmetal|sage|fde|black> picks the colours (default gunmetal),
+--out <path.gltf> writes or renders another copy, and --shots <dir> chooses
+where the studio renders go (default /tmp).
 
 Hand trace in the supplied photo's 1280 x 412 frame (muzzle left).
 The source pixels stay outside the project. The foregrip and light give
 way to a second shroud. A thin reflex arch replaces the large optic.
 All depths, the alternate sight and the mechanical animation are invented.
+
+Finish (owner, 2026-12-12: the materials of a service SCAR-H, no orange, no
+wolf, nothing cartoony; then "not tan ... a more mineral dark tactical mil-sci
+colour ... gunmetal and chrome ... sage or dark worn olive"): a gunmetal
+ceramic coat on the aluminium upper with its edges worn to bare metal, the
+glass-filled polymer lower and stock in a dark worn olive, phosphated black
+steel for the barrel, muzzle brake, pins and magazine, black rubber on the
+butt, a black-anodized optic and underbarrel.
+The old orange is brushed stainless (the muzzle collar, the shell tube's
+collar, the handle's tab) or black synthetic (the magazine's grip band, the
+handle's grooves). Markings are small laser etches, not paint.
 """
 import math
 import os
@@ -21,11 +35,15 @@ import hardsurface as hs
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
-OUT = os.path.abspath("assets/weapons/fenrir/fenrir.gltf")
+OUT = os.path.abspath(sys.argv[sys.argv.index("--out")+1] if "--out" in sys.argv else "assets/weapons/fenrir/fenrir.gltf")
+SHOTS = sys.argv[sys.argv.index("--shots")+1] if "--shots" in sys.argv else "/tmp"
+FINISH = next((a.split("=",1)[1] for a in sys.argv if a.startswith("--finish=")), "gunmetal")
 P = 0.0009
 X = lambda u: (780-u)*P
 Z = lambda v: (155-v)*P
 PI = math.pi
+# Machined edges: the extrusions and mouldings of a service rifle, not pillows.
+EDGE = .72
 parts = ["body", "stock", "slide", "magazine", "glow"]
 # Silhouettes picked directly in the photo. Use its landmarks for details too.
 traces = {
@@ -45,21 +63,37 @@ traces = {
     "mag": [(625,235),(715,246),(716,358),(624,342)],
     "floor": [(620,341),(720,357),(718,367),(621,367)],
 }
-slate = hs.material("Storm", (.122,.158,.202), .41,.53, wear=(.26,.32,.39), brushed=.055,
-                    bump_scale=1250,bump_strength=.04)
-blue = hs.material("Carbon", (.046,.062,.085), .46,.38, wear=(.115,.15,.20), bump_scale=970,bump_strength=.06)
-blk = hs.material("Rubber", (.012,.016,.021), .66,.04, wear=(.061,.071,.08),bump_scale=1900,bump_strength=.17)
-steel = hs.material("Blued", (.043,.052,.065), .32,.87, wear=(.18,.20,.23),brushed=.09)
-bright = hs.material("Nickel", (.32,.355,.39), .28,.83,wear=(.69,.74,.78),brushed=.09)
-dark = hs.material("Void", (.003,.005,.008), .7,.1)
-gold = hs.material("Ochre", (.94,.235,.019), .36,.28, wear=(.9,.28,.04),bump_scale=700,bump_strength=.05)
-bone = hs.material("Ivory", (.76,.8,.76), .5,.1)
-ice = hs.material("Bead", (1,.38,.024), .3,.08, emission=((1,.23,.018),2.8))
-mats = [slate,blue,blk,steel,bright,dark,gold,bone,ice]
+# Upper coat (colour, roughness, metalness, worn to), polymer (colour, worn to), etch colour.
+FINISHES = {
+    # Gunmetal ceramic over the aluminium; the polymer a dark, mineral olive gone pale where hands go.
+    "gunmetal": ((.043,.046,.053),.42,.6,(.27,.27,.28), (.031,.036,.023),(.062,.066,.05), (.22,.22,.21)),
+    "sage":     ((.043,.046,.053),.42,.6,(.27,.27,.28), (.085,.098,.068),(.13,.14,.11), (.24,.25,.23)),
+    # FN flat dark earth: the anodized upper a touch warmer than the moulded lower.
+    "fde":      ((.196,.150,.088),.54,.2,(.33,.30,.25), (.160,.124,.074),(.208,.161,.096), (.40,.37,.31)),
+    "black":    ((.030,.031,.033),.54,.2,(.16,.16,.17), (.027,.028,.030),(.035,.036,.039), (.26,.26,.26)),
+}
+UPPER,ROUGH,METAL,BARE,LOWER,WORN,ETCH = FINISHES[FINISH]
+anod = hs.material("Anodized", UPPER, ROUGH,METAL, wear=BARE, wear_rough=.3, brushed=.035,
+                   bump_scale=1500,bump_strength=.025)
+# Rail lugs are all edge: worn, every one of them would read bare.
+anod_rail = hs.material("AnodRail", UPPER, ROUGH-.04,METAL, bump_scale=1500,bump_strength=.02)
+poly = hs.material("Polymer", LOWER, .7,0, wear=WORN, wear_rough=.55,
+                   bump_scale=2300,bump_strength=.09)
+phos = hs.material("Phosphate", (.016,.016,.018), .6,.4, wear=(.075,.075,.08), wear_rough=.38, bump_scale=1100,bump_strength=.02)
+blano = hs.material("BlackAnod", (.019,.02,.022), .58,.18, wear=(.1,.1,.105), wear_rough=.34)
+rubber = hs.material("Rubber", (.016,.016,.018), .84,0, bump_scale=900,bump_strength=.18)
+stain = hs.material("Stainless", (.56,.56,.58), .26,1, wear=(.72,.72,.74), wear_rough=.18, brushed=.06)
+dark = hs.material("Void", (.003,.003,.004), .75,.1)
+etch = hs.material("Etch", ETCH, .46,.45)
+etch_dk = hs.material("EtchDark", (.2,.2,.21), .48,.4)
+lamp_m = hs.material("Lamp", (.05,.4,.38), .3,0, emission=((.12,.87,.81),2.8))
+fibre = hs.material("Fibre", (.3,1,.15), .3,0, emission=((.3,1,.12),2.8))
+dot_m = hs.material("Dot", (1,.06,.03), .3,0, emission=((1,.06,.03),2.8))
+mats = [anod,anod_rail,poly,phos,blano,rubber,stain,dark,etch,etch_dk,lamp_m,fibre,dot_m]
 
 
 def finish(o,m,b):
-    return hs.finish(o,m,b*P,smooth=b>0)
+    return hs.finish(o,m,b*P*EDGE,smooth=b>0)
 
 
 def profile(points,w,m,b=1,y=0):
@@ -84,202 +118,189 @@ def boss(u,v,y,r,w,m,b=.5,n=20):
 
 
 def fastener(u,v,y,r=5):
-    boss(u,v,y,r,2.4,steel,.55)
+    boss(u,v,y,r,2.4,phos,.55)
     if high:
-        boss(u,v,y+1,r*.73,1,bright,.25)
+        boss(u,v,y+1,r*.73,1,phos,.25)
         boss(u,v,y+1.6,r*.43,.5,dark,0,6)
 
 
-def mark(u,v,y,msg,size,col=bone):
-    hs.text("print",msg,P*size,(X(u),P*y,Z(v)),(PI/2,0,PI),col,.0001)
+def mark(u,v,y,msg,size,col=None):
+    hs.text("print",msg,P*size,(X(u),P*y,Z(v)),(PI/2,0,PI),col or etch,.00006)
 
 
-def claw(u,v,y,h,w,m):
-    profile([(u,v),(u+w,v),(u+w+h*.34,v+h),(u+h*.34,v+h)],1,m,0,y)
+def rail(u0,u1,v,y,side):
+    """A Picatinny section on a flank: the neck, then the lugs standing off it."""
+    panel((u0+u1)/2,v,u1-u0,17,4,anod_rail,.6,(y+2)*side)
+    n = int((u1-u0-4)/14)
+    lug = panel(u0+7,v,8,24,3.4,anod_rail,.45,(y+5.6)*side)
+    hs.linear_array(lug,n,(-14*P,0,0))
 
 
 def stock():
-    profile("neck",53,blue,3)
-    profile("heel",44,slate,4)
-    profile("pad",51,blk,3)
-    profile("cheek",63,slate,5)
-    panel(913,156,22,109,58,steel,2,c=4)
+    profile("neck",53,poly,2.5)
+    profile("heel",44,poly,3)
+    profile("pad",51,rubber,2.5)
+    profile("cheek",63,poly,3.5)
+    panel(913,156,22,109,58,poly,2,c=4)
     for v in (119,192):
-        panel(913,v,23,34,65,blue,2,c=4)
-    panel(950,135,32,30,4,blue,2,32,5)
-    panel(950,135,24,22,4,steel,2,34,4)
-    panel(1199,187,53,30,4,blk,1.5,22,7)
-    panel(1202,186,34,20,4,blue,2,24,4)
+        panel(913,v,23,34,65,phos,2,c=4)
+    # The fold latch and the length-of-pull button.
+    panel(950,135,32,30,4,poly,2,32,5)
+    panel(950,135,24,22,4,phos,2,34,4)
+    panel(1199,187,53,30,4,poly,1.5,22,7)
+    panel(1202,186,34,20,4,rubber,2,24,4)
     for i in range(9):
-        panel(1158+i*5,214+i*9,25,5,48,blk,.9)
+        panel(1158+i*5,214+i*9,25,5,48,poly,.9)
     for u,v,y in [(1073,154,31),(1220,216,22),(914,118,32),(914,192,32)]:
         fastener(u,v,y)
-    for i in range(5):
-        boss(1099+i*14,169,22,3,2,steel,0)
     if high:
-        mark(983,149,31.7,"UH    //    01",11)
-        mark(957,194,26.7,"GRAFT",12)
         for j in range(13):
-            panel(1240,147+j*12,15,3,52,steel,.4)
-    for i in range(3):
-        claw(1010+i*13,166,26.7,42,8 if i==0 else 4,gold)
+            panel(1240,147+j*12,15,3,52,rubber,.4)
 
 
 def magazine():
-    profile("mag",43,blue,3)
-    profile("floor",50,blk,2)
+    # Stamped steel, phosphated black, with a rubber grip band low on the body.
+    profile("mag",43,phos,2.5)
+    profile("floor",50,phos,2)
     for s in (-1,1):
         for i in range(3):
-            panel(640+i*29,295+i*5,18,85,3,blk,1,21*s,4)
-            panel(642+i*29,296+i*5,14,81,3,slate,1,22*s,3)
-    profile([(622,321),(718,337),(718,347),(622,331)],49,gold,.75)
+            panel(640+i*29,295+i*5,18,85,3,phos,1,21*s,4)
+            panel(642+i*29,296+i*5,14,81,3,phos,1,22*s,3)
+    profile([(622,321),(718,337),(718,347),(622,331)],49,rubber,.75)
     if high:
-        for i in range(7):
-            panel(630,266+i*7,6,2,1,bright,0,22)
-        mark(663,309,24,"50",10)
+        for i in range(4):
+            boss(627.5,268+i*12,22,2,1,dark,0,12)
 
 
 def furniture():
-    profile("lower",45,blue,2.5)
-    profile("grip",36,blk,4)
-    profile([(819,265),(844,256),(853,260),(904,335),(864,346)],39,blue,3)
+    profile("lower",45,poly,2.5)
+    profile("grip",36,poly,3.5)
+    profile([(819,265),(844,256),(853,260),(904,335),(864,346)],39,poly,3)
     for i in range(10):
         u,v = 829+i*4.6,277+i*7
-        profile([(u,v),(u+26,v-11),(u+29,v-7),(u+3,v+4)],40,blk,.4)
+        profile([(u,v),(u+26,v-11),(u+29,v-7),(u+3,v+4)],40,poly,.4)
     profile([(719,212),(737,218),(731,228),(731,254),(737,260),(800,261),
-             (807,253),(811,266),(721,266)],19,steel,1.8)
+             (807,253),(811,266),(721,266)],19,poly,1.8)
     profile([(766,219),(782,218),(788,230),(788,243),(781,258),(775,258),
-             (781,241),(779,231)],10,steel,1)
-    profile([(610,231),(730,250),(730,264),(611,245)],52,slate,2)
-    profile([(617,181),(698,181),(712,205),(709,238),(629,225),(629,199)],2,slate,1,22.6)
-    mark(639,207,23.9,".50",20)
-    mark(639,219,23.9,"BEOWULF",9)
+             (781,241),(779,231)],10,phos,1)
+    profile([(610,231),(730,250),(730,264),(611,245)],52,poly,2)
+    profile([(617,181),(698,181),(712,205),(709,238),(629,225),(629,199)],2,poly,1,22.6)
+    mark(631,204,23.8,"SCAR-UH",10.5)
+    mark(631,216,23.8,"CAL .50 BEOWULF",7)
     for u,v in [(620,180),(780,213),(822,179),(748,198)]:
         fastener(u,v,22.6)
-    boss(804,194,23,11,6,steel)
-    panel(815,194,30,8,6,blk,1,27,3)
-    panel(731,199,28,31,7,steel,1,23,4)
-    panel(736,199,25,13,6,bright,1,28,3)
+    boss(804,194,23,11,6,phos)
+    panel(815,194,30,8,6,phos,1,27,3)
+    panel(731,199,28,31,7,phos,1,23,4)
+    panel(736,199,25,13,6,phos,1,28,3)
     if high:
         for i in range(6):
-            panel(727+3*i,199,1,9,1,blk,.2,31)
-        mark(790,181,22.8,"01   A",7)
+            panel(727+3*i,199,1,9,1,dark,.2,31)
+        mark(788,182,22.8,"S   1   A",7)
 
 
 def jacket():
-    profile("upper",55,slate,3)
-    panel(616,103,567,10,43,steel,1.5)
-    tooth = panel(345,96,10,7,42,blue,.7)
+    profile("upper",55,anod,3)
+    panel(616,103,567,10,43,anod,1.5)
+    tooth = panel(345,96,10,7,42,anod_rail,.7)
     hs.linear_array(tooth, 39, (-14*P,0,0))
     for side in (-1,1):
-        panel(634,121,211,21,4,blue,1,28*side,7)
+        # The charging handle's channel.
+        panel(634,121,211,21,4,anod,1,28*side,7)
         panel(634,121,206,16,3,dark,.6,30*side,6)
-        for i in range(4):
-            panel(373+i*43,119,34,11,2,blk,.5,27.7*side,4)
-        panel(437,154,166,37,7,blue,2,29*side,6)
-        for i in range(6):
-            panel(380+i*23,154,17,22,3,blk,1,32*side,4)
-        for i in range(3):
-            claw(749+i*17,106,27.9*side,59,11 if i==0 else 5,gold if i<2 else bone)
+        # Accessory rails at three and nine o'clock.
+        rail(356,520,154,27.5,side)
         for u,v in [(378,108),(669,149),(844,151),(875,151),(890,151)]:
             fastener(u,v,28*side,5.5)
-    panel(574,151,73,21,6,steel,2,29,8)
+        for v in (124,166):
+            fastener(344,v,32.5*side,4.5)
+    panel(574,151,73,21,6,phos,2,29,8)
     for u in (557,574,591):
         fastener(u,151,32)
-    mark(797,127,27.7,"FENRIR",12)
-    mark(800,139,27.7,"SCAR-UH",8)
-    # Wolf mask and paired fangs on the flat left face.
-    for s in (-1,1):
-        for outline,col in [([(0,8),(9,7),(21,-4),(18,12),(22,22),(13,21),(8,30),(3,25),(0,27)],bone),
-                            ([(2,18),(16,13),(9,20)],blue), ([(1,26),(7,28),(3,38)],gold)]:
-            profile([(865+s*u,115+v) for u,v in outline],.7,col,0,28 if col==bone else 28.7)
     for u in (331,344):
-        panel(u,145,10,63,65,steel,1.5,c=3)
+        panel(u,145,10,63,65,phos,1.5,c=3)
     if high:
-        for u in range(540,735,7):
-            panel(u,108,2,3,1,blue,0,27.7)
-        mark(621,155,27.7,"F / 01",10)
-        for i in range(6):
-            panel(386+i*23,155,1,14,1,bright,0,34)
-    tube(153,331,155,13,steel)
-    for u,r,w,m in [(300,19,19,blue),(265,14,21,blk),(173,16,27,blue),(155,20,14,steel),
-                    (144,21,9,bright),(49,21,95,steel),(33,19,17,blue),(32,14,2,dark)]:
+        mark(845,129,27.7,"UH  0417",7.5)
+    tube(153,331,155,13,phos)
+    for u,r,w,m in [(300,19,19,phos),(265,14,21,phos),(173,16,27,phos),(155,20,14,phos),
+                    (144,21,9,phos),(33,19,17,phos),(32,14,2,dark)]:
         tube(u,u+w,155,r,m,.8)
+    # The brake: four ports cut through each flank.
+    brake = hs.cyl_x("brake",21*P,X(144),X(49),32,Z(155))
     for i in range(4):
-        panel(65+i*20,155,11,19,42,blk,.6,c=3)
-    tube(129,139,155,22,gold,.8)
+        port = hs.box("port",(11*P,50*P,15*P),(X(65+i*20),0,Z(155)))
+        port.data.materials.append(dark)
+        hs.cut(brake,port).material_mode = "TRANSFER"
+    finish(brake,phos,.8)
+    tube(129,139,155,22,stain,.8)
 
 
 def slide():
     # Visible from the hip. The black track stays behind as this whole block moves.
     for side in (1,-1):
-        panel(585,121,100,15,6,bright,1,32*side,4)
-        for i in range(4):
-            claw(597+i*8,115,35.3*side,12,4,steel)
-    boss(551,121,44,10,22,steel,1)
-    panel(548,121,35,24,27,steel,2.5,64,6)
-    panel(548,121,26,17,6,blue,1.5,77,4)
-    for i in range(3):
-        claw(537+i*6,115,80.1,12,3,gold)
-    panel(547,121,4,13,19,gold,.4,66).location.z += 12*P
-    if high:
-        mark(568,125,35.3,"UH",10,blk)
+        panel(585,121,100,15,6,stain,1,32*side,4)
+        for i in range(5):
+            panel(598+i*6,121,2,11,1,dark,0,35.3*side)
+    boss(551,121,44,10,22,phos,1)
+    panel(548,121,35,24,27,rubber,2.5,64,6)
+    panel(548,121,26,17,6,phos,1.5,77,4)
+    for i in range(4):
+        panel(541+i*5,121,2,13,1,dark,0,80.1)
+    panel(547,121,4,13,19,stain,.4,66).location.z += 12*P
 
 
 def under():
-    panel(471,181,221,14,48,steel,2)
+    panel(471,181,221,14,48,phos,2)
     profile([(325,177),(552,177),(584,193),(577,220),(551,233),(321,233),
-             (308,219),(308,194)],52,blue,3)
-    panel(435,205,175,44,55,slate,2,c=8)
+             (308,219),(308,194)],52,blano,3)
+    panel(435,205,175,44,55,blano,2,c=8)
     for side in (-1,1):
-        panel(429,205,137,28,3,steel,1.6,28*side,5)
+        panel(429,205,137,28,3,phos,1.6,28*side,5)
         for i in range(7):
-            claw(368+i*17,195,29.6*side,20,9,blk)
+            u = 368+i*17
+            profile([(u,195),(u+9,195),(u+15.8,215),(u+6.8,215)],1,dark,0,29.6*side)
         for u in (342,538):
             fastener(u,207,26.6)
-    mark(315,213,26.7,"10",16,gold)
-    tube(237,332,205,21,steel)
-    tube(243,261,205,24,blue)
-    tube(238,245,205,23,gold)
+    mark(317,212,26.7,"10 GA",7,etch_dk)
+    tube(237,332,205,21,phos)
+    tube(243,261,205,24,blano)
+    tube(238,245,205,23,stain)
     tube(236,238,205,17,dark,0)
-    tube(286,316,205,24,blk)
-    panel(269,182,24,24,30,steel,2)
+    tube(286,316,205,24,rubber)
+    panel(269,182,24,24,30,phos,2)
     # Offset wing. The bead is at (u=351, v=95, depth=67) in this projection.
     wing = [(23,133),(27,108),(49,108),(58,101),(65,105),(57,119),(42,127)]
-    finish(hs.section("wing",[(y*P,Z(v)) for y,v in wing],X(362),X(340)),blue,1.5)
-    finish(hs.cyl_between("post",(X(351),54*P,Z(107)),(X(351),67*P,Z(95)),4*P,16),steel,.45)
-    tube(343,360,95,4.4,steel,.4,24,67)
-    tube(359,362,95,3.2,ice,.2,24,67)
+    finish(hs.section("wing",[(y*P,Z(v)) for y,v in wing],X(362),X(340)),blano,1.5)
+    finish(hs.cyl_between("post",(X(351),54*P,Z(107)),(X(351),67*P,Z(95)),4*P,16),phos,.45)
+    tube(343,360,95,4.4,phos,.4,24,67)
+    tube(359,362,95,3.2,fibre,.2,24,67)
 
 
 def sight():
-    panel(736,86,119,18,63,steel,2,c=4)
-    panel(739,76,99,14,68,blue,2,c=3)
-    panel(734,68,88,5,58,blk,1)
-    panel(766,67,28,8,27,blue,1.5)
+    panel(736,86,119,18,63,blano,2,c=4)
+    panel(739,76,99,14,68,blano,2,c=3)
+    panel(734,68,88,5,58,rubber,1)
+    panel(766,67,28,8,27,blano,1.5)
     # Long, thin chamfers keep the sky visible through the arch.
     arch = [(-34,74),(-34,28),(-26,16),(-18,12),(18,12),(26,16),(34,28),
             (34,74),(29,74),(29,30),(23,20),(17,17),(-17,17),(-23,20),(-29,30),(-29,74)]
     def hoop(shape,near,far,m,b):
         finish(hs.section("hood",[(y*P,Z(v)) for y,v in shape],X(far),X(near)),m,b)
-    hoop(arch,686,708,blue,1.1)
+    hoop(arch,686,708,blano,1.1)
     for s in (-1,1):
-        panel(705,64,35,17,7,steel,1,32*s,4)
-        boss(704,64,36*s,8,6,steel,1)
+        panel(705,64,35,17,7,blano,1,32*s,4)
+        boss(704,64,36*s,8,6,phos,1)
         fastener(704,64,39*s)
-        panel(738,79,37,12,3,blk,.6,35*s,4)
-        claw(728,74,36.8*s,10,6,gold)
-        claw(738,74,36.8*s,10,3,gold)
-        panel(782,78,9,14,11,steel,.9,23*s)
-        tube(786,788,78,3,bright,.3,12,23*s)
-    mark(743,91,31.7,"VX1",8)
-    hs.text("rear","F   /   5 0",8*P,(X(796),18*P,Z(89)),(PI/2,0,-PI/2),bone)
-    panel(793,85,6,10,14,blk,.5,-20)
+        panel(738,79,37,12,3,rubber,.6,35*s,4)
+        panel(782,78,9,14,11,phos,.9,23*s)
+        tube(786,788,78,3,phos,.3,12,23*s)
+    mark(748,90,31.7,"VX1",5,etch_dk)
+    panel(793,85,6,10,14,rubber,.5,-20)
 
 
 def lamp():
-    panel(797,85,2,4,10,ice,.4,-20)
-    panel(764,78,10,5,2,ice,.3,35)
+    panel(797,85,2,4,10,lamp_m,.4,-20)
+    panel(764,78,10,5,2,lamp_m,.3,35)
 
 
 def build(detail):
@@ -323,8 +344,8 @@ def split(low):
     lens = [(-30,68),(-30,29),(-24,19),(-17,16),(17,16),(24,19),(30,29),(30,68)]
     glass = hs.section("lens",[(y*P,Z(v)) for y,v in lens],X(697),X(696))
     dot = hs.cyl_x("reticle",1.28*P,X(699),X(698),z=Z(43),verts=20,fixed=True)
-    glass.data.materials.append(blue)
-    dot.data.materials.append(ice)
+    glass.data.materials.append(blano)
+    dot.data.materials.append(dot_m)
     out.extend([glass,dot])
     bpy.ops.object.select_all(action="DESELECT")
     for ob in out:
@@ -357,6 +378,7 @@ def studio(quick):
     cam = hs.link(bpy.data.objects.new("studio",bpy.data.cameras.new("studio")))
     scene.camera = cam
     scene.render.resolution_percentage = 65 if quick else 100
+    tag = "fenrir_" if FINISH=="gunmetal" else "fenrir_"+FINISH+"_"
     for key,pos,target,ortho,width,height in [
             ("side",(.126,2,-.0459),(.126,0,-.0459),1280*P,1920,618),
             ("beauty",(1.31,1.55,.44),(.24,0,-.045),0,1920,880),
@@ -368,7 +390,7 @@ def studio(quick):
         cam.location = pos
         cam.rotation_euler = (Vector(target)-Vector(pos)).to_track_quat("-Z","Y").to_euler()
         scene.render.resolution_x,scene.render.resolution_y = width,height
-        scene.render.filepath = "/tmp/fenrir_"+key+".png"
+        scene.render.filepath = os.path.join(SHOTS,tag+key+".png")
         bpy.ops.render.render(write_still=True)
 
 
@@ -381,10 +403,11 @@ elif "--preview" in sys.argv:
 else:
     hi = build(hs.HIGH)
     lo = build(hs.LOW)
-    bake.unwrap(lo,boost={"Blued":1.2,"Storm":1.25,"Void":.45,"Rubber":.8,"Nickel":1.25},
+    bake.unwrap(lo,boost={"Anodized":1.3,"Polymer":1.2,"Phosphate":1.1,"BlackAnod":1.15,"Stainless":1.2,
+                          "Void":.45,"Rubber":.8,"AnodRail":1.1},
                 angle_deg=38,margin=.0016)
     tex = bake.bake_textures(hi,lo,mats,2048,os.path.join(os.path.dirname(OUT),"textures"),
-                             "fenrir",cage=.0012,ray=.004,grime=.36)
+                             "fenrir",cage=.0012,ray=.004,grime=.4)
     bpy.data.objects.remove(hi,do_unlink=True)
     bake.apply_baked_material(lo,tex,"fenrir",emission_strength=2.5)
     meshes = split(lo)
