@@ -73,7 +73,6 @@ const RELOAD_BUFFER: float = 0.3
 var data: WeaponData
 var state: State = State.DRAWING
 var magazine: int = 0
-var cycle_rate: float = 1.0
 var chambered: bool = false
 var reserve: int = 0
 ## True while the current reload started from an empty gun (or is a swap).
@@ -350,7 +349,7 @@ func update(delta: float, pull: bool, held: bool, reload: bool, blocked: bool, c
 			if _state_time >= data.draw_time / maxf(draw_rate, 0.05):
 				_enter(State.READY)
 		State.CYCLING:
-			var interval: float = data.fire_interval / cycle_rate
+			var interval: float = data.fire_interval
 			if _state_time + 0.00001 >= interval:
 				var over: float = _state_time - interval
 				_enter(State.READY)

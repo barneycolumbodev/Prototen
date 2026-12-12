@@ -101,15 +101,24 @@ func _capture_setup() -> void:
 ## that stays keeps its charge.
 func rebuild() -> void:
 	var kept: Dictionary[StringName, float] = {}
+	var pressure: int = 0
+	var prior: ActivePart = selected_part()
+	var previous_id: StringName = prior.data.id if prior else &""
 	for p: ActivePart in parts.values():
 		p.interrupt()
 		kept[p.data.id] = p.charge
+		if p is Piledriver:
+			pressure = (p as Piledriver).pressure
 		remove_child(p)
 		p.queue_free()
 	parts.clear()
 	selected = 0
 	_build_parts()
 	for p: ActivePart in parts.values():
+		if p is Piledriver:
+			(p as Piledriver).pressure = pressure
+		if p.data.id == previous_id:
+			selected = p.slot
 		if kept.has(p.data.id):
 			p.charge = minf(kept[p.data.id], p.charge_capacity())
 	selected_changed.emit(selected)
@@ -148,16 +157,13 @@ func _refresh_recon() -> void:
 		_recon_layer.queue_free()
 		_recon_layer = null
 	var optics: bool = player.body.stat(&"salvage_yield") > 1.0
-	var drone: SpotterDrone = find(&"sr1_spotter_drone") as SpotterDrone
-	if not optics and not drone:
+	if not optics:
 		return
 	_recon_layer = CanvasLayer.new()
 	_recon_layer.layer = 4
 	add_child(_recon_layer)
 	var overlay: ReconOverlay = ReconOverlay.new()
 	overlay.player = player
-	overlay.drone = drone
-	overlay.optics = optics
 	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_recon_layer.add_child(overlay)

@@ -1404,7 +1404,7 @@ func _physics_process(delta: float) -> void:
 			Sfx.play_ui(&"draw", -4.0)
 
 	# Aiming or shooting beats sprinting (a run-and-gun gun only gives way to aiming).
-	var run_gun: bool = data.sprint_fire or _player.fire_rate_scale > 1.0
+	var run_gun: bool = data.sprint_fire
 	trigger_held = held or pull
 	_player.sprint_blocked = aim_held
 	# Holding the trigger keeps auto-sprint from starting again mid-burst.
@@ -1437,7 +1437,6 @@ func _physics_process(delta: float) -> void:
 	if data.underbarrel:
 		mechanism.under_control = recoil_scale() / sqrt(maxf(usable_strength(), 0.1))
 		blocked = blocked or wheel_open or hold_fire == &"busy"
-	mechanism.cycle_rate = _player.fire_rate_scale
 	mechanism.reload_rate = reload_rate()
 	if mechanism.state != GunMechanism.State.DRAWING:
 		_draw_boost = 1.0
@@ -1499,7 +1498,6 @@ func _physics_process(delta: float) -> void:
 	if hold_fire == &"sidearm" and _player.clinch:
 		# The wrist braced on his shoulder.
 		spread *= lerpf(_player.clinch.cfg.shield_hip_spread, 1.0, ads)
-	spread *= _player.spread_scale
 	reticle_spread = spread + (r.pattern_deg if r.pellets > 1 else 0.0)
 	_check_enemy()
 	if data.grenade:
@@ -1713,7 +1711,7 @@ func aim_forward() -> Vector3:
 
 ## Sprinting with the trigger down (or just after a shot) on a run-and-gun gun.
 func firing_on_the_run() -> bool:
-	return (data.sprint_fire or _player.fire_rate_scale > 1.0) and _player.is_sprinting() and (trigger_held or _since_shot < 0.35)
+	return data.sprint_fire and _player.is_sprinting() and (trigger_held or _since_shot < 0.35)
 
 
 ## The laser follows the aim line; it's off while the gun is away.
@@ -1924,7 +1922,7 @@ func _fire(secondary: bool = false) -> void:
 		var phase: float = _rng.randf() * TAU
 		for i: int in r.pellets:
 			var pellet_dir: Vector3 = Ballistics.pattern_dir(dir, r.pattern_deg, i, r.pellets, phase, _rng)
-			var id: int = Ballistics.fire(r, eye.origin, pellet_dir, _player, trail_from, volley, power, Color.TRANSPARENT, _player.penetration_scale)
+			var id: int = Ballistics.fire(r, eye.origin, pellet_dir, _player, trail_from, volley, power)
 			if volley == 0:
 				volley = id
 	if data.cylinder_chambers > 0:
@@ -1952,7 +1950,7 @@ func _fire(secondary: bool = false) -> void:
 		var scale: float = (shell.recoil_scale if shell else 1.0) * strength
 		if data.slide_slam:
 			scale *= control
-		motion.fire(a, _rng, scale, mechanism.cycle_rate if data.slide_slam else 1.0)
+		motion.fire(a, _rng, scale)
 	if data.belt_jiggle > 0.0:
 		_belt_shake.kick(Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf_range(0.2, 1.0), _rng.randf_range(-1.0, 1.0)) * data.belt_jiggle)
 

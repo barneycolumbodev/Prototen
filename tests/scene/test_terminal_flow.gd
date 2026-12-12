@@ -42,6 +42,37 @@ func _start_phantom() -> SurvivalRun:
 	return map.survival
 
 
+func test_controller_can_salvage_a_core_for_rx9_and_swap_only_the_other_slots() -> void:
+	var run: SurvivalRun = await _start_phantom()
+	var r: RunState = run.state
+	r.wave = 5
+	var term: TerminalScreen = run.terminal_screen
+	var rack: Array[RunState.Offer] = [r.make_offer(cfg.item_by_id(&"ps2_acoustic_lure"))]
+	var core: RunState.Offer = r.make_boss_core_offer(cfg.item_by_id(&"gx4_gauss_arm").item as ActivePartData)
+	term.open_terminal(r, map.player, rack, core, "BOSS")
+	assert_true(term.pick_offer(0))
+	assert_eq(map.player.loadout.actives().size(), 3)
+	assert_eq(core.replaces[0].id, &"tc4_thermoptic_shroud")
+	term._nav_actions[-1].call()
+	assert_eq(r.free_mark_tokens, 1)
+	term.switch_tab(1)
+	term._nav_actions[0].call()
+	assert_eq(r.mark_of(RunState.REFLEX), 2)
+	assert_eq(r.free_mark_tokens, 0)
+	term.switch_tab(2)
+	term._nav_actions[0].call()
+	assert_eq(map.player.loadout.slot_of(RunState.REFLEX), 1)
+	assert_eq(map.player.loadout.slot_of(&"ps2_acoustic_lure"), 2)
+	assert_eq(map.player.loadout.slot_of(&"tc4_thermoptic_shroud"), 3)
+	assert_eq(map.player.augments.selected, 3)
+	term._nav_actions[1].call()
+	assert_false(map.player.loadout.has_part(&"ps2_acoustic_lure"))
+	assert_eq(map.player.loadout.slot_of(&"tc4_thermoptic_shroud"), 2)
+	assert_eq(map.player.loadout.slot_of(RunState.REFLEX), 1)
+	term.deploy_next_wave()
+	await wait_physics_frames(2)
+
+
 func test_finite_ammo_and_ammo_pouch_pickup() -> void:
 	var run: SurvivalRun = await _start_phantom()
 	assert_not_null(run)

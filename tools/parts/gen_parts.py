@@ -293,7 +293,7 @@ part("pc5_phase_sink", "PC-5 Phase-Change Heat Sink", ORGANS, 5, 0, 0, 2,
 part("fr2_modular_rails", "FR-2 Modular Frame Rails", SKELETON, 5.5, 0, 0, 0,
      [("capacity", 3, 1), ("structure", 0.25, 1), ("carry_kg", 15, 1)],
      "Slotted rails on the long bones distribute load and add three points of capacity.",
-     synergy="Costs no capacity. Reinforces the frame enough for a grapple or stabilizer anchors.",
+     synergy="Costs no capacity. Reinforces the frame enough for Breakwater or the Piledriver.",
      vis=scene("res://assets/augments/passives/fr2_modular_rails/fr2_modular_rails.gltf"))
 
 # ============================================================== actives (hand-edited files) and presets
@@ -530,11 +530,11 @@ active("hv3_harvester_hive", "HV-3 Harvester Hive", "HV-3", HANDS, "hive/harvest
        vis=[("hand.L", CYL, (0.024, 0.006, 0.024), (0.0, 0.05, -0.02), "glow", (90, 0, 0)), ("forearm.L", BOX, (0.026, 0.18, 0.024), (-0.035, 0.12, 0.0), "hardware")])
 
 active("vj4_vector_thrusters", "VJ-4 Vector Thrusters", "VJ-4", BACK, "vector_thrusters/vector_thrusters.gd", "vector_thrusters/vector_thrusters_data.gd", 4.0, 15, 5, 2,
-       "Tap LB to burn along the left stick, or straight ahead at neutral. Dash in the air, out of a slide or into a dropkick. Your gun stays up.",
+       "Tap LB for a short step along the left stick, or straight ahead at neutral. Dash in the air, out of a slide or into a dropkick. Your gun stays up.",
        [("agility", 1.05, "directional burns dislocate unstabilized joints")],
-       "Lighter loads fly faster. Agility refills the jets. Each burn spends 5 kJ and stores 3 kJ of heat. Mk III grazes incoming rounds.",
-       (0, 0.06, 0.08), (3, 0, 0.35, 1, 1), (0, 0),
-       extra=["dash_speed = 22.0", "dash_time = 0.18", "lift = 2.2", "energy_j = 5000.0", "heat_j = 3000.0", "graze_s = 0.22"])
+       "About 1.4 m per step. Agility refills the jets. Uses 0.5 kJ per dash. Mk III grazes incoming rounds for 80 ms.",
+       (0, 0.04, 0.06), (4, 0, 1.35, 0.12, 1), (0, 0),
+       extra=["dash_speed = 12.0", "dash_time = 0.12", "lift = 1.25", "energy_j = 500.0", "heat_j = 450.0", "graze_s = 0.08", "fov_punch_deg = 0.85"])
 
 active("ps2_acoustic_lure", "PS-2 Acoustic/Thermal Lure", "PS-2", BACK, "acoustic_lure/acoustic_lure.gd", "acoustic_lure/acoustic_lure_data.gd", 2.0, 10, 0, 2,
        "LB launches a sticky echo puck. Its heat and simulated bursts draw nearby hunters, dogs and gun teams. Tap again to end it.",
@@ -544,49 +544,32 @@ active("ps2_acoustic_lure", "PS-2 Acoustic/Thermal Lure", "PS-2", BACK, "acousti
        scene="res://assets/augments/ps2_acoustic_lure/ps2_acoustic_lure.gltf",
        extra=["duration = 9.0", "flash_radius = 5.5", "launch_speed = 18.0", "blind_s = 2.2"])
 
-active("sr1_spotter_drone", "SR-1 Argus Spotter Drone", "SR-1", BACK, "spotter_drone/spotter_drone.gd", "spotter_drone/spotter_drone_data.gd", 3.0, 25, 10, 2,
-       "LB launches Argus overhead. Tap again to hold above the aimed point or resume following. Diamonds track targets through cover and show their aim.",
-       [("connectivity", 2.0, "autonomous target-sharing requires neural bandwidth")],
-       "Tagged weak points take extra damage. Slows lookout reports in range. Drone efficiency improves flight time, speed and reprints.",
-       (0.25, 0.08, 0.3), (1, 0, 0.06, 0, 1), (0, 0),
-       scene="res://assets/augments/sr1_spotter_drone/sr1_spotter_drone.gltf",
-       extra=["duration = 18.0", "scan_radius = 32.0", "damage_amp = 1.22", "hover_height = 6.0", "hp = 40.0", "speed = 8.0"])
+active("pd6_piledriver", "PD-6 Piledriver", "PD-6", ARMS, "piledriver/piledriver.gd", "piledriver/piledriver_data.gd", 5.2, 15, 5, 2,
+       "LB raises the piston fist. RT hits bank 1 pressure, dropkicks 2, Clinch kills 3. LT slams the ground. Dive from a jump or kick rebound for 25% more damage.",
+       [("structure", 1.15, "the piston needs a braced wrist")],
+       "Kicks and Clinch kills charge even while stowed. More pressure widens the slam. Melee speed drives the piston. Strength boosts the impact.",
+       (0.38, 0.18, 0.12), (12, 1, 1.4, 0.6, 0.65), (110, 190), mount="arm_right",
+       scene="res://assets/augments/pd6_piledriver/pd6_piledriver.gltf", view=vm((-0.46, 0.16, -0.235), (1.0, 0.025, 0.01)),
+       extra=["punch_damage = 105.0", "punch_reach = 3.1", "punch_cycle = 0.37", "slam_radius = 6.0",
+              "slam_damage = 245.0", "slam_cost = 1.0", "dive_speed = 18.0"])
 
-active("ad9_adrenal_overdrive", "AD-9 Adrenal Overdrive", "AD-9", BLOOD, "adrenal_overdrive/adrenal_overdrive.gd", "adrenal_overdrive/adrenal_overdrive_data.gd", 0.8, 15, 15, 2,
-       "Toggle LB for a surge of speed. Fire straight out of a sprint, reload and draw faster. Incoming fire shakes you less.",
-       [("processing", 1.10, "unchecked catecholamine surge causes tunnel vision")],
-       "Needs fast neural processing. The pump adds 1.4 kW of heat and cuts out on overheat.",
-       (0.1, 0.16, 0.45), (8, 1, 0.5, 1.5, 1), (160, 1400),
-       extra=["speed_mul = 1.28", "fire_rate_mul = 1.18", "reload_mul = 1.45", "handling_mul = 1.4", "flinch_mul = 0.6"])
+active("cw7_crosswire", "CW-7 Crosswire", "CW-7", BACK, "crosswire/crosswire.gd", "crosswire/crosswire_data.gd", 3.0, 20, 5, 2,
+       "Aim and tap LB twice to pin a live wire between surfaces or moving targets. It shocks anything crossing it. Tap again to blow both ends.",
+       [("processing", 1.05, "tracking both wire ends needs a neural relay")],
+       "Processing accelerates recharge. Link a runner to a doorway or lay the wire across a lure. Cover breaks the circuit.",
+       (0.32, 0.22, 0.2), (1, 0, 0.115, 0.25, 1), (90, 140),
+       scene="res://assets/augments/cw7_crosswire/cw7_crosswire.gltf", view=vm((-0.4, -0.13, 0.285), (1.0, -0.08, -0.04)),
+       extra=["reach = 28.0", "duration = 10.0", "pulse_damage = 65.0", "burst_radius = 4.2", "burst_damage = 160.0",
+              "pulse_interval = 0.72", "stun_time = 0.52"])
 
-active("tv6_thermal_purge", "TV-6 Thermal Purge Nova", "TV-6", BACK, "thermal_purge/thermal_purge.gd", "thermal_purge/thermal_purge_data.gd", 3.5, 10, 0, 2,
-       "LB vents all stored heat in a scalding wave. Steam obscures sight for three seconds. Vent above 75% to ignite targets.",
-       [("heat_dissipation_w", 420.0, "manifold needs high-flow thermal plumbing")],
-       "The fuller the heat bar, the wider and hotter the blast. Can fire even at thermal cutoff.",
-       (0, 0.25, 0.2), (1, 0, 0.08, 0.5, 1), (0, 0),
-       extra=["base_radius = 4.5", "max_damage = 160.0", "steam_s = 3.0", "bonus_radius = 4.5", "base_damage = 20.0"])
+active("bl8_breakwater", "BL-8 Breakwater", "BL-8", BACK, "breakwater/breakwater.gd", "breakwater/breakwater_data.gd", 6.8, 20, 10, 2,
+       "LB plants a one-way screen. Shoot through it while incoming rounds charge the rails. Tap LB again to drive the wall through a crowd before it overloads.",
+       [("structure", 1.2, "deploying the twin rails needs a reinforced chassis")],
+       "Structure raises the shot limit. Each intercepted round increases the shove and damage. Stay behind it as it advances.",
+       (0.46, 0.18, 0.28), (1, 0, 0.10, 0.5, 1), (140, 120),
+       scene="res://assets/augments/bl8_breakwater/bl8_breakwater.gltf",
+       extra=["duration = 10.0", "max_hits = 24", "drive_range = 14.0", "drive_speed = 13.0", "base_damage = 100.0", "bonus_damage = 145.0"])
 
-active("gl2_grapple_winch", "GL-2 Micro-Cable Grapple", "GL-2", ARMS, "grapple_winch/grapple_winch.gd", "grapple_winch/grapple_winch_data.gd", 3.2, 15, 5, 2,
-       "Aim at a surface or an enemy and tap LB to reel yourself in. A releases the cable into a flying dive. A close arrival staggers the target.",
-       [("structure", 1.15, "winch jerk requires reinforced wrist/shoulder")],
-       "Needs a reinforced frame. Frees your left hand on release so you can shoot in mid-air or grab with RB.",
-       (0.25, 0.05, 0.14), (2, 0, 0.16, 1, 1), (0, 0), mount="arm_left",
-       scene="res://assets/augments/gl2_grapple_winch/gl2_grapple_winch.gltf", view=vm((-0.5, 0.16, 0.26), (1.0, 0.02, -0.1)),
-       extra=["reach = 28.0", "pull_speed = 26.0", "enemy_reach = 20.0", "stagger_s = 0.6"])
-
-active("ej4_directed_jammer", "EJ-4 Directed EMP Jammer", "EJ-4", BACK, "directed_jammer/directed_jammer.gd", "directed_jammer/directed_jammer_data.gd", 4.2, 20, 10, 2,
-       "Tap LB to sweep a 65° cone. Interrupts active equipment and cuts squad lookout traffic.",
-       [("power_supply_w", 550.0, "pulse capacitor bank requires elevated supply")],
-       "Requires an upgraded supply. Each pulse takes 15 kJ from reserve. Time it to interrupt a boss charge.",
-       (0, 0.18, 0.25), (1, 0, 0.065, 1, 1), (0, 0),
-       extra=["range_m = 16.0", "stun_time = 1.8", "jam_comms_s = 12.0", "cone_deg = 65.0", "energy_j = 15000.0"])
-
-active("ba2_recoil_anchors", "BA-2 Stabilizer Anchor Pylons", "BA-2", BACK, "recoil_anchors/recoil_anchors.gd", "recoil_anchors/recoil_anchors_data.gd", 9.5, 15, 5, 2,
-       "Toggle LB on solid ground to brace against recoil and knockback. Creep at quarter speed. Jump, sprint or dash to break the lock.",
-       [("structure", 1.25, "recoil lock transmits full impulse into the chassis")],
-       "Needs reinforced bones. Tightens spread, improves penetration and absorbs 20% of incoming damage.",
-       (0.35, 0.15, 0.25), (12, 1, 0.7, 1, 1), (0, 0),
-       extra=["recoil_mul = 0.22", "spread_mul = 0.45", "pen_bonus = 1.3", "creep_mul = 0.25", "armor_mul = 0.8"])
 
 def body_scene(pid):
     """The part's hardware modelled on the operative, if it has been built."""

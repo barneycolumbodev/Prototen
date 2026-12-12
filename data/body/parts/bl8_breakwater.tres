@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="BreakwaterData" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://src/augments/active/breakwater/breakwater_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
+[ext_resource type="Script" path="res://src/body/part_visual.gd" id="3"]
+[ext_resource type="Script" path="res://src/augments/active/breakwater/breakwater.gd" id="4"]
+[ext_resource type="Script" path="res://src/body/stat_requirement.gd" id="5"]
+
+[sub_resource type="Resource" id="req_0"]
+script = ExtResource("5")
+stat = &"structure"
+at_least = 1.2
+reason = "deploying the twin rails needs a reinforced chassis"
+
+[sub_resource type="Resource" id="vis_0"]
+script = ExtResource("3")
+socket = &"root"
+scene_path = "res://assets/augments/actives_body/bl8_breakwater/bl8_breakwater.gltf"
+model_space = true
+
+[resource]
+script = ExtResource("1")
+id = &"bl8_breakwater"
+display_name = "BL-8 Breakwater"
+description = "LB plants a one-way screen. Shoot through it while incoming rounds charge the rails. Tap LB again to drive the wall through a crowd before it overloads."
+location = 15
+mass_kg = 6.8
+power_draw_w = 20.0
+heat_w = 10.0
+capacity = 2
+modifiers = Array[ExtResource("2")]([])
+requirements = Array[ExtResource("5")]([SubResource("req_0")])
+synergy = "Structure raises the shot limit. Each intercepted round increases the shove and damage. Stay behind it as it advances."
+visuals = Array[ExtResource("3")]([SubResource("vis_0")])
+behaviour = ExtResource("4")
+short_name = "BL-8"
+deploy_time = 0.46
+recover_time = 0.18
+cooldown_time = 0.28
+charge_max = 1.0
+drain_per_s = 0.0
+regen_per_s = 0.1
+regen_delay = 0.5
+min_to_start = 1.0
+active_power_w = 140.0
+active_heat_w = 120.0
+scene_path = "res://assets/augments/bl8_breakwater/bl8_breakwater.gltf"
+duration = 10.0
+max_hits = 24
+drive_range = 14.0
+drive_speed = 13.0
+base_damage = 100.0
+bonus_damage = 145.0

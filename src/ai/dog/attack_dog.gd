@@ -326,7 +326,6 @@ func face(yaw: float) -> void:
 
 # ------------------------------------------------------------------ hits
 
-var spot_amp: float = 1.0
 var stun_left: float = 0.0
 
 
@@ -351,8 +350,6 @@ func on_part_hit(p: HitboxPart, hit: BallisticHit) -> void:
 		return
 	var mult: float = config.zone_multipliers.get(zone, 1.0)
 	var dmg: float = hit.damage.amount * mult
-	if hit.shooter is Player and (head or mult > 1.0):
-		dmg *= spot_amp
 	var push: Vector3 = _flat(hit.direction) * clampf(hit.damage.impulse * config.knock_per_impulse * TimeControl.impact_multiplier(), 0.0, 6.0)
 	_hurt(dmg, push, hit.shooter, hit)
 	EventBus.target_hit.emit(&"kill" if not alive else (&"headshot" if head else &"hit"), hit)
@@ -535,8 +532,7 @@ func _chase(delta: float) -> Vector3:
 	var d: float = to.length()
 	var reveal_m: float = player.body.cloak_reveal_m if player.body else 3.0
 	var scent_pickup: float = maxf(reveal_m * 1.8, 5.5)
-	if (player.body != null and player.body.cloak > 0.6 and d > scent_pickup) or \
-			SteamCloud.blocks(self, chest_position(), target + Vector3.UP):
+	if player.body != null and player.body.cloak > 0.6 and d > scent_pickup:
 		_lost_visual = true
 		if _last_known == Vector3.INF:
 			_last_known = global_position + Vector3(_rng.randf_range(-4.0, 4.0), 0.0, _rng.randf_range(-4.0, 4.0))

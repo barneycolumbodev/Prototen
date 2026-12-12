@@ -78,7 +78,7 @@ Owner (2026-11-10): "Based on the system of passive augments we have and how the
 | **KR-5 Ram Thrusters** | back hardpoint | structure ×1.30 | the hit = the slide hit × 1.8 (mass × usable strength × impact); lighter bodies fly faster; 7 kJ and 4.5 kJ of heat per burn |
 | **TC-4 Thermoptic Shroud** | skin | cooling 420 W | traps 2.4 kW while up: cooling decides how long before it overheats and fails; signature scales the distance they see through it |
 
-- **Hands** (`Player.claim_hand`): a part that needs a hand takes it while it runs; two parts can't share a hand; the gun needs both, so it goes away while either is taken. Right hand: GX-4, whip. Left hand: mesh arm, shield. So the whip and the shield run together, or the Gauss arm behind the shield. The arc projector, ram thrusters, shroud, drone and RX-9 need no hand: the gun stays up.
+- **Hands** (`Player.claim_hand`): a part that needs a hand takes it while it runs; two parts can't share a hand; the gun needs both, so it goes away while either is taken. The GX-4, whip and PD-6 each use the right hand. Left hand: mesh arm, shield. So the whip and the shield run together, or the Gauss arm behind the shield. The arc projector, ram thrusters, shroud, drone and RX-9 need no hand: the gun stays up.
 - **One part per arm** (`PartData.mount`): the GX-4 and the whip are both the right forearm; the mesh arm and the shield are both the left. Installing one takes the other out.
 - **A new body location, back hardpoints** (two slots): the drone pod (behind the left shoulder), the arc projector (over the right shoulder), the ram thrusters (shoulder blades).
 
@@ -235,7 +235,7 @@ Owner (2026-11-08): "Each passive augment needs to make sense, have a high effor
 - **Usable strength** = min(strength, structure × 1.3): muscle stronger than the skeleton can take is throttled.
 - **Load** = mass ÷ usable strength. Up to 104 kg nothing changes; above it speed, jump and wall-run fall off, down to −40 % at 174 kg. Below 88 kg a light body gets +6 %. So heavy armour needs muscle, and muscle needs bone.
 - **Slide hit** = 6.5 m/s × mass/100 × usable strength × impact × slide speed. Since 2026-11-14 (owner) it does no damage: it launches the man, up 4.6 m/s and along 4 m/s × √(hit ÷ 6.5), between ×0.75 and ×1.6 (§5.7). The Operator throws a man about 1.2 m up; the Juggernaut a little higher. The ram charge (KR-5) still uses the old rule: damage grows with the square of the hit, 16 m/s or more breaks the body.
-- **R3 strike:** 400 (one cut kills an unaugmented man; owner 2026-11-14) × melee power × usable strength damage; the shove is 7 m/s × mass/100 × usable strength × impact; 17 m/s or more is lethal; recovery 0.5 s ÷ melee speed. A short lunge, hit-stop, rumble, blood. Values in `data/player/melee_default.tres`. Played as a knife slash (2026-11-12): the gun drops away, the right hand comes in from the lower right with the KB-1 combat knife, cocks high right, cuts down-left through the target at the moment of the hit (windup 0.15 s; the whole slash 0.66 s, slowed 2026-11-14 so it reads on the phone) and follows through, with a trail along the edge that runs red after a cut; then the gun comes back. Keyframed in camera space in the same .tres (`knife_*`), model from `raw_assets/weapons/knife/build.py`; preview `docs/previews/knife_slash.png`. Blood builds up on the blade (owner 2026-11-14): each cut adds 0.12 and each kill 0.2 of a full coat, spreading from the tip to the guard; it never comes off, and fresh blood dries dark over 45 s (`blood_*`).
+- **R3 strike:** 400 (one cut kills an unaugmented man; owner 2026-11-14) × melee power × usable strength damage; the shove is 7 m/s × mass/100 × usable strength × impact; 17 m/s or more is lethal; recovery 0.5 s ÷ melee speed. A short lunge, hit-stop, rumble, blood. Values in `data/player/melee_default.tres`. Played as a knife slash (2026-11-12): the gun drops away, the right hand comes in from the lower right with the KB-1 combat knife, cocks high right, cuts down-left through the target at the moment of the hit (windup 0.15 s; the whole slash 0.66 s, slowed 2026-11-14 so it reads on the phone) and follows through, with a trail along the edge that runs red after a cut; then the gun comes back. The blade and its trail sit close to the camera so a nearby target cannot hide them. R3 always shows the contact pose, even if a frame takes longer than the windup. Keyframed in camera space in the same .tres (`knife_*`), model from `raw_assets/weapons/knife/build.py`; preview `docs/previews/knife_slash.png`. Blood builds up on the blade (owner 2026-11-14): each cut adds 0.12 and each kill 0.2 of a full coat, spreading from the tip to the guard; it never comes off, and fresh blood dries dark over 45 s (`blood_*`).
 - **Heavy weapons:** recoil also ÷ √(usable strength × structure); the carry penalty of a heavy gun shrinks with the carry stat (base 40 kg ÷ carry).
 - **Link range** = connectivity × 40 m (for drones, when they exist).
 - **Signature now** = signature × (1 + stored heat fraction); enemies spot you at silhouette × signature.
@@ -309,32 +309,31 @@ Owner (2026-11-10): "I also want a full part by part color customizer for my cha
 
 ### 3.8 Field hardware (Plan 2026 W3, 2026-12-11)
 
-The library now holds 48 passives, 20 actives and the fixed suit. Sandbox uses the built parts at Mk III. Survival offers the same hardware through six Tracks and the Field Terminal, with separate timings for each Mark (§8.3). The first eligible part in the Track chain still has priority after a pin. Boss-only parts keep their existing restrictions.
+The library now holds 48 passives, 17 actives and the fixed suit. Sandbox uses the built parts at Mk III. Survival offers the same hardware through six Tracks and the Field Terminal, with separate timings for each Mark (§8.3). The first eligible part in the Track chain still has priority after a pin. Boss-only parts keep their existing restrictions.
 
 **Controller guide**
 
-Use D-pad left, down or right to select a part. Tap LB to use it. Switching slots leaves running equipment on. Only GL-2 takes a hand among the eight new actives.
+Use D-pad left, down or right to select a part. Tap LB to use it. Switching slots leaves running equipment on. In Survival, Left always selects RX-9. Down starts selected, and Right opens up for the next install. Only PD-6 needs a hand among the five parts below.
 
 | Part | What to try at Mk III |
 |---|---|
-| VJ-4 Vector Thrusters | Tap LB with a direction or leave the stick centred to dash forward. A burn costs 5 kJ and adds 3 kJ of heat. Press B on the ground to enter a slide or A in the air to chain into a dropkick. Each of three burns has a 0.22 s graze window. |
+| VJ-4 Vector Thrusters | Tap LB for a 0.12 s step along the stick, forward at neutral. A step travels 1.30–1.56 m, costs 500 J and adds 450 J heat. No coast at the end. Keep shooting, chain B into a slide, or A in the air into a dropkick. Agility speeds up refill. |
 | PS-2 Acoustic/Thermal Lure | Aim at a wall or floor and launch the puck. Its nine-second clock starts on contact. Hunting squads, dogs and deployed gun teams follow its signal. Tap LB again to flash early. |
-| SR-1 Argus Spotter Drone | Launch, then tap again to hold over the point in your sights. Another tap resumes follow. Teal diamonds and aim lines show contacts through cover. Amber marks vulnerable zones and loaders. Argus slows lookout reports, carries 40 HP and clears tags when it goes down. |
-| AD-9 Adrenal Overdrive | Fire straight from a sprint. The heartbeat and amber edges follow the boost. Overheat, brownout or a second tap ends the boost. |
-| TV-6 Thermal Purge Nova | Vent near full heat. A 30 kJ or 60 kJ buffer scales the blast by the fraction filled. Radius grows from 4.5 to 9 m and damage from 20 to 160. Above 75% it ignites enemies. Steam obscures vision for three seconds. |
-| GL-2 Micro-Cable Grapple | Aim at scenery up to 28 m away or an enemy within 20 m. Press A during the pull to release into a dive. Riding the cable all the way to an enemy opens a 0.6 s Clinch window. |
-| EJ-4 Directed EMP Jammer | A pulse costs 15 kJ. It interrupts equipment in a 65° cone, cancels the Incense Master's charge and silences lookout tips for 12 seconds. The shared boss interruption hook is available to future W5 encounters. |
-| BA-2 Stabilizer Anchor Pylons | Brace on solid ground for 0.35 s. Move at quarter speed with reduced recoil, spread and incoming damage, better armour penetration and resistance to throws. Jump, dash or sprint to release. |
+| PD-6 Piledriver | LB lifts the right fist and locks the clamps around it. RT punches bank one pressure on contact. A landed dropkick banks two and a Clinch kill fills all three, even while stowed. LT releases a slam that grows in damage and radius with pressure. Dive from a jump or a kick rebound for 25% extra damage. The bank empties on impact. |
+| CW-7 Crosswire | LB unfolds the twin shoulder forks. Aim and press once per pin to connect scenery or moving targets. The gun stays up. Each crossing shocks and staggers, including a carrier. Cover interrupts the link. Tap LB a third time to burst both ends, or let the timer run down. A lone pin refunds half its charge on expiry. |
+| BL-8 Breakwater | LB tosses a folded base. Telescoping rails raise a one-way screen. Shoot out through it while intercepted rounds charge the push. Tap LB again to drive it forward before it overloads. Structure determines how many hits it can take. |
 
 **Build ideas**
 
 - **Velocity.** KD-4 knees feed 65% of a magazine on a slide or dropkick. QL-2 holsters refill stowed weapons over 3.5 seconds. Both use available reserve. KM-1 harvests 450 J per metre of fast traversal and boosts active recharge by 35% above 8 m/s. AF-1 extends wall-runs and improves jump and stability at the cost of protection.
-- **Phantom.** CB-4 cools a cloak without occupying the skin slot. SB-4 keeps suppressed fire hidden and improves ambush damage. DT-2 with MR-1 gives 3.5 connectivity and improves both drones' speed, endurance and reprint rate by 30%. SV-3 marks visible weak points and multiplies wave income and ammo drop chances by 1.30, subject to the drop cap.
-- **Reaper and Siege.** SR-7 trades passive regen for 18 HP and a second of cooldown recovery per kill, with 27 HP on melee and Clinch kills. FR-2 adds three capacity, 0.25 structure and 15 kg carry at zero capacity cost. PC-5 doubles stored heat but reduces cooling by 40 W. Check cooling before pairing it with TV-6.
+- **Phantom.** CB-4 cools a cloak without occupying the skin slot. SB-4 keeps suppressed fire hidden and improves ambush damage. DT-2 with MR-1 gives 3.5 connectivity and improves the Shrike’s speed, endurance and reprint rate by 30%. SV-3 marks visible weak points and multiplies wave income and ammo drop chances by 1.30, subject to the drop cap.
+- **Reaper and Siege.** SR-7 trades passive regen for 18 HP and a second of cooldown recovery per kill, with 27 HP on melee and Clinch kills. FR-2 adds three capacity, 0.25 structure and 15 kg carry at zero capacity cost. PC-5 doubles stored heat but reduces cooling by 40 W. Pair PD-6 with the left-arm BW-6 so you can punch from behind the shield.
 
 **Asset sources**
 
-The nineteen folded models mount on the operative's skeleton. The eleven passives use 256² atlases from `raw_assets/augments/passives/field_hardware.py`. The eight actives use 512² atlases from `raw_assets/augments/actives/body_hardware.py`. Both use the passive baking kit. The puck, flying drone and forearm reel come from `raw_assets/augments/actives/field_rigs.py`. Their separate moving pieces use `RigidMerge`. Ten original sounds come from `raw_assets/audio/build_field_sfx.py`.
+The Piledriver uses red housings, copper sleeves and amber pressure lights. Crosswire has pearl ceramic forks, violet collars and violet arcs. Breakwater carries navy projectors with mint trim and a mint screen that shifts to coral as it fills or advances. The deployed and folded models share their finishes in `raw_assets/augments/actives/breach_finishes.py`.
+
+The eleven passives use 256² atlases from `raw_assets/augments/passives/field_hardware.py`. The five folded actives use 512² atlases from `raw_assets/augments/actives/body_hardware.py`. The lure comes from `field_rigs.py`. The three deploy clips come from `breach_rigs.py`, with separate moving pieces and `RigidMerge` for the static detail.
 
 Regenerate the library with `python3 tools/parts/gen_parts.py`, then `python3 tools/run/gen_pool.py`. Scene paths defer model loading until equipment is built or previewed. Check `test_new_passives.gd`, `test_new_actives.gd`, `test_run_marks.gd`, `test_survival_tracks.gd` and `test_passive_assets.gd` after changing the data.
 
@@ -968,9 +967,9 @@ Two things from the other formats are worth taking, both later: **a light frame 
 ### 8.2 A run
 
 1. **Main menu → Survival.** Pick the starting kit (`KitScreen`, showing the active map banner and per-map/per-Track personal bests from `RunProfile`):
-   - **A Requisition Track (`Doctrine`):** the baseline character plus an ordered `core_chain` of build-defining hardware and recommended weapons (§8.5). On the bare suit no active comes online (every one needs a stat a passive supplies; checked 2026-11-15), so the baseline body decides which actives can run at Wave 1.
+   - **A Requisition Track (`Doctrine`):** the baseline character plus an ordered `core_chain` of build-defining hardware and recommended weapons (§8.5). The frame supplies the stats needed for every starter in that Track.
    - **One gun** from three: the Five-seveN, the MP5/SD-L or the Saiga-12K (owner's list). In Survival, guns spawn with **finite reserve ammo** (roughly 4–5 mags; Sandbox `.tres` files stay `infinite_reserve = true`).
-   - **One active** at **Mk I** from the chosen Track (§8.5). GX-4 and LC-6 remain boss hardware.
+   - **Two active slots plus RX-9.** Every Survival suit has a fixed Mk I RX-9 on Left. It has its own socket, costs zero capacity and runs without a processing prerequisite. Processing still improves its speed and charge. Choose a Mk I Track starter on Down and fill Right at the Terminal. The first free Track picks complete the pair by wave three for every starter (§8.5). GX-4 and LC-6 remain boss hardware.
 2. **The body grows from there.** More passives, actives, guns, and upgrades come through the between-wave **Field Terminal** (§8.12). During combat, the loadout screen (View) shows the body and what each part does, locked (`BodyStatus.locked`); body management (uninstalls and free D-pad active reordering) happens in the Terminal's Surgical Bay.
 3. **Waves** on any map (Chinatown docks, Golden Dragon Hotel, Red Teak camp; §8.6). A wave ends when nobody is left fighting. Killed enemies drop magnetic **Ammo Pouches** (`35%` base chance, scaling up to `75%` when total ammo drops below `30%`), and Snatched enemy weapons cost zero player reserve ammo.
 4. **The Field Terminal after every wave** (§8.4, §8.12): awards **Salvage (Creds)** from wave clear + combat style bonuses, offers **3 targeted Requisition cards** (1st pick free, 2nd card buyable, reroll/scrap/pin), an **Upgrade Bench** (direct Mark upgrades, Passive Overclock, Frame Capacity Expansion, Track Pivot), a **Surgical Bay**, and **Field Supplies** (Ammo, Med-Patch, Armor Plates).
@@ -984,7 +983,7 @@ Between waves (updated 2026-12-11, Plan 2026 W2): active charges refill to `100%
 Every active has three marks. Owner: "it's not going to be like the full version of the active ability that we have now. It's going to be tuned down... the needle throwing thing, the first version of it might only have 2 needles... a higher strength requirement for damage. The slowdown time might only last 4 seconds at a full charge when you first get it." And: "most of them right now would work out best as the highest ceiling level of that augmentation in order to maintain tension."
 
 - **Mk III is the active as built** (everything in §3.4–§3.4d). It's the ceiling.
-- **Mk I and Mk II change the tuning values only.** They don't add or remove behaviour. Each mark is a list of property overrides on the active's resource (`ActivePartData.marks`, in the part's `.tres`), so marks are tuned like everything else, in data.
+- **Mk I and Mk II** use property overrides on each `RunItem` in the Survival pool. RX-9 can stay at Mk I indefinitely. It adds no affinity and never takes a random boss upgrade away from the chosen pair.
 - A new active drops at Mk I. Marks can now be purchased directly on the Field Terminal's **Upgrade Bench** (`Mk I → II` for `160c` from Wave 3+; `Mk II → III` for `280c` from Wave 6+ or after executing a Boss; or free with a Boss Salvage token), in addition to boss duplicate upgrades and rare Requisition offers.
 - Sandbox always uses Mk III.
 
@@ -1004,14 +1003,11 @@ First pass at the marks *(proposal; values in the part files)*:
 | AD-2 Arc Projector | no chaining, 1 discharge | 1 chain, 2 discharges | 2 chains (more with power), 2 discharges |
 | LC-6 Lorentz Catcher | holds 15 rounds, 3 s | 26 rounds, 4.5 s | 40 rounds, 6 s |
 | HV-3 Harvester Hive | 22 % heal, 10 m, a slower swarm and strip, 31 s to rebuild | 30 % heal, 13 m, 26 s | 38 % heal, 16 m, 22 s |
-| VJ-4 Vector Thrusters | 2 burns, 18 m/s | 3 burns, 20 m/s | 3 burns, 22 m/s and graze |
+| VJ-4 Vector Thrusters | 3 steps, 0.85/s | 4 steps, 1.1/s | 4 steps, 1.35/s and 80 ms graze |
 | PS-2 Acoustic/Thermal Lure | 1 puck, 6 s, no flash | 2 pucks, 7.5 s, 4 m flash | 2 pucks, 9 s, 5.5 m flash |
-| SR-1 Argus Spotter Drone | 10 s, 20 m, +10% weak-point damage | 14 s, 26 m, +16% | 18 s, 32 m, +22% |
-| AD-9 Adrenal Overdrive | 4.5 s, speed ×1.16 | 6.2 s, speed ×1.22 | 8 s, speed ×1.28 |
-| TV-6 Thermal Purge Nova | 3.5 m base, up to 90 damage | 4 m base, up to 125 | 4.5 m base, up to 160 |
-| GL-2 Micro-Cable Grapple | 1 pull, 16 m, 20 m/s | 2 pulls, 22 m, 23 m/s | 2 pulls, 28 m, 26 m/s |
-| EJ-4 Directed EMP Jammer | 11 m, 1.1 s stun, 6 s jam | 13.5 m, 1.45 s, 9 s | 16 m, 1.8 s, 12 s |
-| BA-2 Stabilizer Anchor Pylons | 6 s, recoil ×0.45 | 9 s, recoil ×0.32 | 12 s, recoil ×0.22 |
+| PD-6 Piledriver | 8 s, 72 punch, 165 full slam over 4 m | 10 s, 88 punch, 205 over 5 m | 12 s, 105 punch, 245 over 6 m |
+| CW-7 Crosswire | 6 s, 42 shock, 105 burst over 2.8 m | 8 s, 54 shock, 130 over 3.5 m | 10 s, 65 shock, 160 over 4.2 m |
+| BL-8 Breakwater | 6 s, 12 hits, 8 m push | 8 s, 18 hits, 11 m push | 10 s, 24 hits, 14 m push |
 
 ### 8.4 Field Terminal requisitions (the reward table)
 
@@ -1020,11 +1016,11 @@ After each wave the handler opens the **Field Terminal** (`TerminalScreen`, repl
 - **What can appear:** a gun you don't have; an active you don't have (at Mk I); a passive part; or a mark upgrade for an active you own.
 - **Always 3 targeted cards** (`RunState.roll_terminal_offers()`):
   - **Slot 1 (`TRACK` / `PREREQ` / `PIN`):** Strictly feeds your active **Wishlist Pin** (first its unmet prerequisites, then the pinned item itself once online), else the next unowned item in your Track's `core_chain` (or its prerequisite passive if offline), else the highest-weight Track-matching item.
-  - **Slot 2 (`SYNERGY`):** Weighted by Track + owned-item Affinity across passives, actives, and Track-recommended weapons.
+  - **Slot 2 (`SYNERGY`):** Weighted by Track and owned items, preferring gear that fits and comes online now.
   - **Slot 3 (`WILDCARD`):** Drawn with reduced Track bias (`0.5×`) so off-Track combos and pivots remain discoverable.
-- **Economy hooks on the rack:** Your **first card each wave is FREE**; you may buy a 2nd card from the same rack for `120–180c`, **Reroll (`X`)** for `50c` (`+35c` per reroll in the same wave), **Scrap Free Drop** for `60 + 10 × wave` Creds, or **Pin (`Y`)** any card to guarantee prerequisite chaining next wave.
+- **Economy hooks on the rack:** Your **first card each wave is FREE**; you may buy a 2nd card from the same rack for `90c` on a prerequisite, `130c` on a Track-matching active, or `120–180c` otherwise, **Reroll (`X`)** for `50c` (`+35c` per reroll in the same wave), **Scrap Free Drop** for `60 + 10 × wave` Creds, or **Pin (`Y`)** any card to guarantee prerequisite chaining next wave.
 - **Passives, prerequisites & capacity:** `RunState.prerequisites_for(part)` inspects unmet `StatRequirement`s and finds non-colliding passives that satisfy them (e.g., never suggesting `HS-5` in `SKIN` for `TC-4` which also occupies `SKIN`). Items that exceed remaining capacity are **no longer silently hidden** — they appear with an amber `NEEDS +N CAP — EXPAND FRAME OR SWAP PART` badge so you can buy `+2 Capacity` on the Upgrade Bench or uninstall a part in the Surgical Bay right there. Every card previews live stat deltas (e.g., `COOLING 380 → 560 W`). Power and heat (§3.6) still apply.
-- **Actives:** three at most, one per D-pad direction (`LEFT`, `DOWN`, `RIGHT`); no new ones roll once you hold three (marks still do).
+- **Actives:** RX-9 stays on Left. The Surgical Bay can swap Down and Right for free. A full pair stops further active rolls. Regular cards are checked again before payment. A Boss Core names the part it would replace.
 - **Guns:** up to `max_guns = 4` on the wheel; unwanted guns can be dropped on Tab 4 (Field Supplies) for `+40c` (down to a minimum of 1 gun).
 - **Ammunition:** Survival runs finite reserves (`PlayerWeapon.survival_reserve_for()`); Sandbox keeps `infinite_reserve = true`.
 - Every entry is a `RunItem` in `data/run/survival.tres` (generated exclusively by `tools/run/gen_pool.py`).
@@ -1037,11 +1033,11 @@ Every reward has **tags**: `mobility`, `stealth`, `heavy`, `precision`, `close`,
 
 1. **Requisition Tracks (`Doctrine`)**, picked at the start of a run (each supplies the baseline body, `primary_tag` ×3 / `secondary_tag` ×2 weighting, an ordered `core_chain`, `recommended_weapons`, and a `badge_color`):
    - **Phantom** (`stealth`, `tech`; replaces Ghost): `NL-3` cortical uplink, `OC-2` respirocyte blood, `KD-2` kinetic dampers. Choose from TC-4, SD-3, PS-2.
-   - **Velocity** (`mobility`, `close`; new): `SA-2` synaptic accelerator, `EM-2` myofibrils, `VS-1` vestibular stabilizer. Choose from VJ-4, RX-9, AD-9.
-   - **Reaper** (`close`, `mobility`): `TL-3` titanium skeleton, `EM-2` myofibrils, `SA-2` synaptic accelerator. Choose from MW-7, KR-5, NT-5, HV-3.
-   - **Siege** (`heavy`, `close`; evolves Juggernaut): `CB-1` carbon sheathing, `CT-7` trauma plating, `HS-5` heat sinks, `LF-8` leg frame. Choose from BW-6, KR-5, BA-2.
-   - **Marksman** (`precision`, `tech`): `SA-2` synaptic accelerator, `OB-5` ocular ballistics, `TG-6` threat graph. Choose from RX-9, SX-8.
-   - **Handler** (`tech`, `precision`): `NL-3` cortical uplink, `PC-3` power cell, `MR-1` mesh relay. Choose from SD-3, AD-2, SR-1, EJ-4.
+   - **Velocity** (`mobility`, `close`; new): `SA-2` synaptic accelerator, `EM-2` myofibrils, `VS-1` vestibular stabilizer. Choose from VJ-4, MW-7, HV-3.
+   - **Reaper** (`close`, `mobility`): `TL-3` titanium skeleton, `EM-2` myofibrils, `SA-2` synaptic accelerator. Choose from MW-7, KR-5, NT-5, HV-3, PD-6.
+   - **Siege** (`heavy`, `close`; evolves Juggernaut): `CB-1` carbon sheathing, `CT-7` trauma plating, `HS-5` heat sinks, `LF-8` leg frame. Choose from BW-6, KR-5, BL-8, PD-6.
+   - **Marksman** (`precision`, `tech`): `SA-2` synaptic accelerator, `OB-5` ocular ballistics, `TG-6` threat graph. Choose from SX-8, CW-7.
+   - **Handler** (`tech`, `precision`): `NL-3` cortical uplink, `PC-3` power cell, `MR-1` mesh relay. Choose from SD-3, AD-2, CW-7, PS-2.
 2. **Prerequisite Chaining & Wishlist Pin (`RunState.pinned_id`):** Pinning an item forces Slot 1 to chain its missing prerequisites and then deliver the pinned item itself once online.
 3. **Affinity:** Every item you own adds `+35%` to the weight of its tags (capped at `×3.0`).
 4. **Mid-run Track Pivot:** From Wave 4 onward, the Upgrade Bench lets you spend `100` Creds to pivot your active Requisition Track to any of the six Tracks.
@@ -1229,7 +1225,7 @@ Asked for: "a guided 3-minute range sequence: move, slide, shoot, knife, dropkic
 
 A man shot dead before his step is done stands up again. Stuck for 16 s on a step: the card adds a hint and "Pause → Skip this step" (the pause menu shows that button only in boot camp). The end card shows the time and any skipped steps, then **Survival** (the main menu opens on the kit screen), **Stay on the range** (the range targets, every gun and the loadout screen come back), or **Main menu**. Finishing is remembered (`user://tutorial.cfg`).
 
-**First-time tips in Survival** (`src/ui/tutorial/first_time_tips.gd`): the same card, headed FIRST TIME, for 7 s, one at a time, each tip once ever. Nothing pauses. The moments: the run starts (what Survival is), Mk I (marks come in drops), the first drop screen, the last hostile of a wave (marked on the HUD), a new gun (tap / hold Y), a new active (the D-pad), the first Hatchet Man (slide out of the chop or strike first), the first dogs (R3 out of the air), the first Flamer (shoot the can), the first boss (one knee, then RB), and health under 30 % (break line of sight). Pause → "First-time tips: show again" brings them all back.
+**First-time tips in Survival** (`src/ui/tutorial/first_time_tips.gd`): the same card, headed FIRST TIME, for 7 s, one at a time, each tip once ever. Nothing pauses. The moments: the run starts (what Survival is), Mk I (built-in RX-9 and optional bench upgrades), the first drop screen, the last hostile of a wave (marked on the HUD), a new gun (tap / hold Y), a new active (the D-pad), the first Hatchet Man (slide out of the chop or strike first), the first dogs (R3 out of the air), the first Flamer (shoot the can), the first boss (one knee, then RB), and health under 30 % (break line of sight). Pause → "First-time tips: show again" brings them all back.
 
 **Evidence:** `tests/scene/test_boot_camp.gd` (steps follow the player: the ring, the sprint, real rounds on the plates, R3 on the man; the active checklist only ticks in order; the live wave, the end card, stay), `tests/unit/test_first_time_tips.gd`, `tests/scene/test_survival.gd` (the first tip in a run), `tests/scene/test_main_menu.gd` (boot camp first until done). Captures: `-- --boot-camp --boot-camp-step=<0..9>` on the test range; `-- --survival --capture-tips` on Chinatown (`docs/previews/boot_camp_*.png`, `survival_first_tip.png`).
 
@@ -1254,7 +1250,7 @@ Implements **Workstreams W1 and W2** of `Plan 2026.md`, unblocking stealth/drone
   - Survival equips finite-reserve weapon copies (`PlayerWeapon.set_guns(guns, true)`, leaving Sandbox `.tres` files untouched at `infinite_reserve = true`). Killed enemies drop magnetic 3D `AmmoPouch` pickups (`35%` base, `75%` when total ammo < 30%, restoring `1.5` mags); Snatched enemy weapons cost zero player reserve ammo.
   - Between waves, actives refill `100%`, overshield resets, passive regen pauses (`Player.regen_paused`), and HP restores by `+45%` of `max_health`.
 - **4-tab Between-Wave Field Terminal (`src/ui/survival/terminal_screen.gd`, `src/run/survival_run.gd`):** Replaces `DropScreen` on layer `106` with controller (`LB/RB`, D-pad, `A`/`X`/`Y`/`Start`) and mouse support:
-  1. **Requisition:** 3 targeted cards (1st pick FREE, 2nd card `120–180c`), Reroll (`50c`, `+35c`/reroll), Scrap Free Drop (`60 + 10 × wave`), Wishlist Pin (`Y`).
+  1. **Requisition:** 3 targeted cards (1st pick FREE, paid cards `90–180c`), Reroll (`50c`, `+35c`/reroll), Scrap Free Drop (`60 + 10 × wave`), Wishlist Pin (`Y`).
   2. **Upgrade Bench:** Direct Active Mark Upgrades (`Mk I → II` `160c` W3+, `Mk II → III` `280c` W6+/Boss, or free Boss Salvage token), Passive Overclock (`140c`, `+20%` positive modifiers & `-25%` mass/heat), Permanent Frame Capacity Expansion (`+2` cap up to 4×: `110 / 170 / 240 / 320c`, max `24` cap), and Requisition Track Pivot (`100c`, W4+).
   3. **Surgical Bay:** Live body telemetry (mass, power, cooling, capacity), active D-pad slot cycling (free), installed hardware uninstalls (`+45c` starters / `40%` value refund) with amber dependency warnings and two-step confirmation when removing a part would knock an active offline.
   4. **Field Supplies:** Full Ammo Resupply (`45c`), Full Med-Patch (`55c`), Emergency Armor Plates (`+50` temporary overshield for next wave, `75c`), and Carried Weapon drop (`+40c`, down to 1 gun).

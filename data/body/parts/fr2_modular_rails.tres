@@ -41,5 +41,5 @@ heat_w = 0.0
 capacity = 0
 modifiers = Array[ExtResource("2")]([SubResource("mod_0"), SubResource("mod_1"), SubResource("mod_2")])
 requirements = Array[ExtResource("4")]([])
-synergy = "Costs no capacity. Reinforces the frame enough for a grapple or stabilizer anchors."
+synergy = "Costs no capacity. Reinforces the frame enough for Breakwater or the Piledriver."
 visuals = Array[ExtResource("3")]([SubResource("vis_0")])

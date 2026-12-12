@@ -80,13 +80,13 @@ func apply_tuning() -> void:
 
 ## `strength`: 1 = the gun's own recoil; scaled by the load fired (AmmoData.recoil_scale) and,
 ## for railguns, by the slug's momentum (√ capacitor power).
-func fire(ads: float, rng: RandomNumberGenerator, strength: float = 1.0, rate: float = 1.0) -> void:
+func fire(ads: float, rng: RandomNumberGenerator, strength: float = 1.0) -> void:
 	var s: float = lerpf(1.0, data.ads_vm_scale, ads) * strength
 	recoil_pos.kick(Vector3(0.0, data.vm_kick_back * 0.12, data.vm_kick_back) * s)
 	recoil_rot.kick(Vector3(rng.randf_range(-1.0, 1.0) * data.vm_kick_roll_deg,
 			rng.randf_range(-0.3, 0.3) * data.vm_kick_roll_deg,
 			data.vm_kick_rise_deg * rng.randf_range(0.85, 1.1)) * s)
-	_cycle_time = data.slide_cycle_time / maxf(rate, 1.0)
+	_cycle_time = data.slide_cycle_time
 	_slide_time = 0.0
 	if data.vm_flip_deg > 0.0:
 		_flip_from = _flip_curve(_flip_t)

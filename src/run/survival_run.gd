@@ -100,6 +100,8 @@ func begin(doctrine: Doctrine, gun: WeaponData, active: ActivePartData, seed_val
 	state = RunState.new(config, seed_value)
 	state.start(doctrine, gun, active)
 	_dress_player()
+	if active:
+		player.augments.select(state.loadout.slot_of(active.id))
 	# Survival 2.0: finite reserve ammo on duplicated WeaponData (Sandbox stays infinite).
 	player.weapon().set_guns(state.guns, true)
 	player.health = player.max_health()

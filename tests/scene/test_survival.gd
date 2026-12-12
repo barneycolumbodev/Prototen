@@ -57,8 +57,11 @@ func test_kit_goes_on_the_player() -> void:
 	assert_false(w.data.infinite_reserve, "Survival uses finite reserve ammo")
 	assert_true(cfg.starter_weapons[1].infinite_reserve, "original .tres stays infinite for Sandbox")
 	var acts: Array[ActivePartData] = map.player.loadout.actives()
-	assert_eq(acts.size(), 1)
-	assert_eq(acts[0].charge_max, 4.0, "TC-4 Mk I: 4 s")
+	assert_eq(acts.size(), 2)
+	assert_eq(acts[0].id, RunState.REFLEX)
+	assert_eq(map.player.augments.selected, 2)
+	assert_true(map.player.augments.part(1).can_start())
+	assert_eq(acts[1].charge_max, 4.0, "TC-4 Mk I: 4 s")
 	assert_true(map.player.body.is_online(&"tc4_thermoptic_shroud"), "Phantom body runs TC-4")
 	assert_true(map.player.augments.status.locked, "the loadout screen can't change the body")
 
@@ -144,7 +147,14 @@ func test_wave_5_brings_the_incense_master_and_his_drop() -> void:
 	assert_eq(o.item.id(), &"gx4_gauss_arm", "his Gauss arm")
 	assert_eq(o.mark, 1)
 	assert_true(o.adapter_bypass, "Phantom receives Built-In Frame Adapter so GX-4 works online")
-	assert_true(run.terminal_screen.take_boss_core())
+	# D-pad up twice from the rack reaches install, once reaches salvage.
+	var term: TerminalScreen = run.terminal_screen
+	assert_eq(term._nav_actions[-1], term.salvage_boss_core)
+	assert_eq(term._nav_actions[-2], term.take_boss_core)
+	term._nav_actions[-2].call()
+	assert_true(term.boss_resolved)
+	assert_eq(map.player.loadout.slot_of(RunState.REFLEX), 1)
+	assert_eq(map.player.loadout.slot_of(o.item.id()), 3)
 	assert_true(map.player.loadout.has_part(&"gx4_gauss_arm"), "on the body")
 	assert_true(map.player.body.is_online(&"gx4_gauss_arm"), "online via Built-In Frame Adapter")
 

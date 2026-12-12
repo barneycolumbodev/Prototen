@@ -10,6 +10,10 @@ const CRED_TACTICAL: int = 20
 const CRED_CLEAN_WAVE: int = 40
 const CRED_SPEED_CLEAR: int = 30
 
+# A matched second active fits the base wave-two payout. Prerequisites
+# are affordable after wave one even without a style bonus.
+const COST_TRACK_ACTIVE: int = 130
+const COST_PREREQ: int = 90
 const COST_REROLL_BASE: int = 50
 const COST_REROLL_STEP: int = 35
 const COST_MARK_2: int = 160
