@@ -1068,12 +1068,24 @@ Please try:
 - Follow-ups: W3 will add the 11 new passives and 8 new actives to fill out the Track `core_chain`s (e.g., `vj4_vector_thrusters`, `ps2_acoustic_lure`, `sr1_spotter_drone`, `ad9_adrenal_overdrive`); W4 will wire `RadioDirector`, Handler comms, and reactive enemy callout lines (e.g., `drone_spotted`); cloud software-Vulkan screenshot capture (`tools/screenshot.sh` default `mobile` renderer) timed out in this VM so captures used `gl_compatibility`.
 
 
-## 2026-12-12 — W3 field hardware
+## 2026-12-12 — W3 field hardware, first pass
 
-The 11 passives and eight actives are available in Sandbox and Survival. See [the controller guide](design.md#38-field-hardware-plan-2026-w3-2026-12-11) for controls and combinations.
+The first pass introduced 11 passives and eight actives. The revision below supersedes this loadout. See [the controller guide](design.md#38-field-hardware-plan-2026-w3-2026-12-11) for controls and combinations.
 
 - **First run.** In Sandbox equip FR-2 rails, KD-4 knees, VJ-4 thrusters and GL-2 grapple. Select VJ-4 and tap LB with a sideways stick, then B to slide. Select GL-2, aim at the mezzanine, tap LB and press A during the pull to dive.
 - **Phantom.** Try a suppressed shot under TC-4 with SB-4 installed. Send Argus to hold over a doorway and pilot a Shrike while the tags stay up.
 - **Heat.** Use AD-9 with SA-2, CB-4 and TV-6. Vent above 75% and check the steam against a bright backdrop.
 - **Cloud checks.** Godot 4.7.2 validated 339 scripts. The final focused check passed 67 tests with 2,206 assertions. The earlier 261-test run reported three failures affecting the drone witness, squad composition and the wrapped torso grid. All three passed on focused reruns. The larger run also logged shutdown resource warnings. No Android device or APK verification yet.
 - **Mobile renderer captures.** [Thrusters](previews/w3_vj4_vector_thrusters.png) · [Argus](previews/w3_argus.png) · [Grapple](previews/w3_reel.png) · [Purge](previews/w3_cloud.png)
+
+## 2026-12-12 — Survival active revision
+
+After playing the first pass, the owner found that the dash made it hard to keep a target in view, the other new parts mostly felt passive and the default R3 swing was hard to see. The revised pool keeps the dash and lure alongside Piledriver, Crosswire and Breakwater. [Controller guide](design.md#38-field-hardware-plan-2026-w3-2026-12-11)
+
+- **Velocity** starts with VJ-4. Strafe out and back while tracking the same target. Repeat under RX-9. Taking the first free Track card each wave brings KD-4, FR-2 and then PD-6.
+- **Reaper** can start with PD-6. Land a dropkick, then press LT with the fist out during the rebound to dive into the slam. A Clinch finisher with the fist stowed should put the pressure readout at 3/3.
+- **Handler** can pair CW-7 with PS-2. Lay a wire across the path to the lure. Try attaching one end to a runner. Tap LB again to burst both ends.
+- **Siege** can start with BL-8. Fire through the screen, let it catch several hits and push it forward before overload.
+- **Surgical Bay** keeps RX-9 on Left. Swap Down and Right, check which part a Boss Core would replace and try spending a salvage token on any one of the three.
+- **R3** should show the blade on the way in, through contact and on the left during recovery. Check this at close range with the phone's usual field of view.
+- **Cloud checks** covered all 21 starters and their free Track picks through wave three. The range recording used the Godot mobile renderer with software Vulkan. Godot reported resource cleanup warnings at shutdown. Android performance and controller feel remain unverified on hardware.

@@ -52,7 +52,7 @@ func _on_start() -> void:
 	var stick: Vector2 = Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back", player.movement.move_inner_deadzone)
 	var axis: Vector2 = stick.normalized() if stick.length_squared() > 0.001 else Vector2.UP
 	var dir: Vector3 = player.global_basis * Vector3(axis.x, 0, axis.y)
-	var v: Vector3 = dir * cfg.dash_speed * sqrt(105.0 / maxf(body.load_kg(), 1.0))
+	var v: Vector3 = dir * cfg.dash_speed * clampf(sqrt(105.0 / maxf(body.load_kg(), 1.0)), 0.9, 1.08)
 	if not player.is_on_floor():
 		v.y = cfg.lift
 	player.start_vector_dash(v, cfg.dash_time)
@@ -64,9 +64,9 @@ func _on_start() -> void:
 	_flash.axis = axis
 	_flash.amount = 1.0
 	_flash.show()
-	player.fov_punch_deg = 6.0
+	player.fov_punch_deg = cfg.fov_punch_deg
 	Sfx.play_ui(&"vj4_burn", -1.0, 0.04)
-	rumble(0.45, 0.24, 0.16)
+	rumble(0.27, 0.11, 0.09)
 
 
 func _graze(_hit: BallisticHit, amount: float) -> float:
@@ -86,8 +86,8 @@ func _process(delta: float) -> void:
 		if _graze_left <= 0.0:
 			player.hit_interceptors.erase(_graze)
 	if _flash.amount > 0.0:
-		_flash.amount = maxf(0.0, _flash.amount - dt * 3.5)
-		player.fov_punch_deg = 6.0 * _flash.amount
+		_flash.amount = maxf(0.0, _flash.amount - dt * 6.5)
+		player.fov_punch_deg = cfg.fov_punch_deg * _flash.amount
 		_flash.visible = _flash.amount > 0.0
 		_flash.queue_redraw()
 

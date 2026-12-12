@@ -1,0 +1,62 @@
+[gd_resource type="Resource" script_class="PiledriverData" load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://src/augments/active/piledriver/piledriver_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
+[ext_resource type="Script" path="res://src/body/part_visual.gd" id="3"]
+[ext_resource type="Script" path="res://src/augments/active/piledriver/piledriver.gd" id="4"]
+[ext_resource type="Script" path="res://src/body/stat_requirement.gd" id="5"]
+[ext_resource type="Script" path="res://src/player/viewmodel_config.gd" id="7"]
+
+[sub_resource type="Resource" id="view"]
+script = ExtResource("7")
+eye_position = Vector3(-0.46, 0.16, -0.235)
+look_target = Vector3(1.0, 0.025, 0.01)
+
+[sub_resource type="Resource" id="req_0"]
+script = ExtResource("5")
+stat = &"structure"
+at_least = 1.15
+reason = "the piston needs a braced wrist"
+
+[sub_resource type="Resource" id="vis_0"]
+script = ExtResource("3")
+socket = &"root"
+scene_path = "res://assets/augments/actives_body/pd6_piledriver/pd6_piledriver.gltf"
+model_space = true
+
+[resource]
+script = ExtResource("1")
+id = &"pd6_piledriver"
+display_name = "PD-6 Piledriver"
+description = "LB raises the piston fist. RT hits bank 1 pressure, dropkicks 2, Clinch kills 3. LT slams the ground. Dive from a jump or kick rebound for 25% more damage."
+location = 6
+mount = &"arm_right"
+mass_kg = 5.2
+power_draw_w = 15.0
+heat_w = 5.0
+capacity = 2
+modifiers = Array[ExtResource("2")]([])
+requirements = Array[ExtResource("5")]([SubResource("req_0")])
+synergy = "Kicks and Clinch kills charge even while stowed. More pressure widens the slam. Melee speed drives the piston. Strength boosts the impact."
+visuals = Array[ExtResource("3")]([SubResource("vis_0")])
+behaviour = ExtResource("4")
+short_name = "PD-6"
+deploy_time = 0.38
+recover_time = 0.18
+cooldown_time = 0.12
+charge_max = 12.0
+drain_per_s = 1.0
+regen_per_s = 1.4
+regen_delay = 0.6
+min_to_start = 0.65
+active_power_w = 110.0
+active_heat_w = 190.0
+scene_path = "res://assets/augments/pd6_piledriver/pd6_piledriver.gltf"
+viewmodel = SubResource("view")
+punch_damage = 105.0
+punch_reach = 3.1
+punch_cycle = 0.37
+slam_radius = 6.0
+slam_damage = 245.0
+slam_cost = 1.0
+dive_speed = 18.0

@@ -34,11 +34,35 @@ func test_all_six_tracks_have_valid_metadata_and_zero_collisions() -> void:
 			var r: RunState = RunState.new(cfg, 1)
 			r.start(d, cfg.starter_weapons[0], a)
 			var m: BodyModel = r.body()
+			assert_ne(a.id, RunState.REFLEX)
+			assert_eq(r.mark_of(RunState.REFLEX), 1)
+			assert_true(m.is_online(RunState.REFLEX))
+			assert_eq(r.loadout.slot_of(a.id), 2)
 			assert_true(m.is_online(a.id), "%s starter %s online" % [name, a.id])
 			assert_true(m.problems().is_empty(), "%s + %s clean: %s" % [name, a.id, m.problems()])
 	# Legacy aliases resolve cleanly.
 	assert_eq(cfg.doctrine_named("Ghost").display_name, "Phantom")
 	assert_eq(cfg.doctrine_named("Juggernaut").display_name, "Siege")
+
+
+func test_every_starter_can_complete_its_active_pair_by_wave_three() -> void:
+	for track: Doctrine in cfg.doctrines:
+		for starter: ActivePartData in track.starter_actives:
+			var r: RunState = RunState.new(cfg, 7)
+			r.start(track, cfg.starter_weapons[0], starter)
+			var label: String = "%s + %s" % [track.display_name, starter.short_name]
+			for wave: int in [1, 2, 3]:
+				r.wave = wave
+				var first: RunState.Offer = r._roll_slot1_track_or_pin()
+				assert_true(r.can_take_offer(first), label)
+				r.take_offer(first)
+				if r.loadout.actives().size() == 3:
+					break
+			assert_eq(r.loadout.actives().size(), 3, label)
+			assert_eq(r.loadout.slot_of(starter.id), 2, label)
+			assert_eq(r.mark_of(RunState.REFLEX), 1, label)
+			for active: ActivePartData in r.loadout.actives():
+				assert_true(r.body().is_online(active.id), label + " → " + active.short_name)
 
 
 func test_phantom_chains_cloak_and_drone_deterministically() -> void:
@@ -84,6 +108,7 @@ func test_prerequisites_exclude_slot_colliding_parts_and_pin_chains_cleanly() ->
 	assert_eq(offers1[0].slot_tag, &"PREREQ")
 	assert_true(offers1[0].item.id() in prereq_ids, "Slot 1 delivers non-colliding prereq")
 	assert_string_contains(offers1[0].prereq_for, "TC-4")
+	assert_eq(offers1[0].buy_price, 90)
 	r.take_offer(offers1[0])
 	assert_eq(r.pinned_id, &"tc4_thermoptic_shroud", "pin stays active until TC-4 itself is taken")
 
@@ -219,7 +244,7 @@ func test_upgrade_bench_marks_overclock_pivot_and_surgical_bay() -> void:
 	# Surgical Bay: blocks uninstalling fixed suit, warns on breaking actives, refunds Creds.
 	assert_eq(r.uninstall_part(&"cs1_carapace"), -1, "cannot uninstall fixed suit")
 	var broken: PackedStringArray = r.uninstall_breaks_actives(&"sa2_synaptic_accelerator")
-	assert_false(broken.is_empty(), "warns that removing SA-2 knocks RX-9 offline")
+	assert_false(broken.is_empty(), "removing SA-2 would knock the whip offline")
 	var creds_before: int = r.economy.creds
 	var refund: int = r.uninstall_part(&"vs1_vestibular_stabilizer")
 	assert_eq(refund, SurvivalEconomy.REFUND_STARTER_PART)
@@ -227,10 +252,11 @@ func test_upgrade_bench_marks_overclock_pivot_and_surgical_bay() -> void:
 	assert_false(r.loadout.has_part(&"vs1_vestibular_stabilizer"))
 
 	# Free D-pad active reorder.
-	r.take(r.make_offer(cfg.item_by_id(&"mw7_monofilament_whip")))
+	r.take(r.make_offer(cfg.item_by_id(&"hv3_harvester_hive")))
 	assert_eq(r.loadout.slot_of(&"rx9_reflex_overclock"), 1)
-	assert_eq(r.reorder_active_slot(&"rx9_reflex_overclock"), 2)
-	assert_eq(r.loadout.slot_of(&"rx9_reflex_overclock"), 2)
+	assert_eq(r.reorder_active_slot(&"mw7_monofilament_whip"), 3)
+	assert_eq(r.reorder_active_slot(&"mw7_monofilament_whip"), 2)
+	assert_eq(r.loadout.slot_of(&"rx9_reflex_overclock"), 1)
 
 	# Weapon drop requires > 1 gun.
 	assert_eq(r.drop_weapon(r.guns[0]), -1, "cannot drop last gun")

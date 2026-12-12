@@ -42,7 +42,7 @@ func test_every_doctrine_runs_its_starting_actives_at_mk1() -> void:
 func test_start_kit() -> void:
 	var r: RunState = _run("Phantom")
 	assert_eq(r.guns.size(), 1)
-	assert_eq(r.loadout.actives().size(), 1)
+	assert_eq(r.loadout.actives().size(), 2)
 	assert_true(r.loadout.has_part(&"cs1_carapace"), "the suit")
 	assert_true(r.loadout.has_part(&"nl3_cortical_uplink"), "Phantom's neural frame")
 	assert_true(r.loadout.has_part(&"oc2_respirocytes"), "Phantom's cooling")
@@ -103,7 +103,7 @@ func test_taking_an_upgrade_keeps_the_dpad_slot() -> void:
 	var r: RunState = _run("Velocity", 9, 1)
 	var setae: RunItem = cfg.item_by_id(&"sx8_urticating_setae")
 	r.take(r.make_offer(setae))
-	assert_eq(r.loadout.slot_of(&"sx8_urticating_setae"), 2)
+	assert_eq(r.loadout.slot_of(&"sx8_urticating_setae"), 3)
 	var rx: RunItem = cfg.item_by_id(&"rx9_reflex_overclock")
 	var up: RunState.Offer = r.make_offer(rx, true)
 	assert_true(up.upgrade)
@@ -122,7 +122,7 @@ func test_boss_drop_upgrades_or_brings_an_active() -> void:
 	assert_true(o.upgrade, "the starting active goes to Mk II")
 	r.take(o)
 	r.take(r.roll_boss_drop())
-	assert_eq(r.mark_of(&"rx9_reflex_overclock"), 3, "Mk III, the ceiling")
+	assert_eq(r.mark_of(&"sx8_urticating_setae"), 3, "Mk III, the ceiling")
 	var o3: RunState.Offer = r.roll_boss_drop()
 	assert_false(o3.upgrade, "nothing left to upgrade: a new active")
 	assert_eq(o3.item.kind(), RunItem.Kind.ACTIVE)
@@ -166,11 +166,49 @@ func test_when_the_arm_would_cost_an_active_there_is_a_choice() -> void:
 	assert_true(&"mw7_monofilament_whip" in ids, "the card says the whip comes off")
 
 
-func test_a_passive_that_would_push_out_an_active_never_drops() -> void:
-	# Velocity: SA-2 and RX-9 fill both nervous-system slots; ER-2 and MR-1 would push one out.
-	var r: RunState = _run("Velocity", 2, 1)
-	var ids: Array[StringName] = []
-	for it: RunItem in r.eligible(RunItem.Kind.PASSIVE):
-		ids.append(it.id())
-	assert_false(&"er2_reflex_bypass" in ids)
-	assert_false(&"mr1_mesh_relay" in ids)
+func test_integrated_rx9_survives_upgrades_reorders_and_a_full_boss_swap() -> void:
+	var r: RunState = _run("Siege")
+	var rx: StringName = RunState.REFLEX
+	var sandbox: PartData = lib.find(rx)
+	for mark: int in [1, 2, 3]:
+		var built_in: PartData = r.loadout.find(rx)
+		assert_eq(r.mark_of(rx), mark)
+		assert_true(r.body().is_online(rx))
+		assert_eq(built_in.capacity, 0)
+		assert_eq(r.uninstall_part(rx), -1)
+		assert_eq(r.reorder_active_slot(rx), 1)
+		assert_false(r.pin(rx))
+		assert_false(r.owned_items().has(cfg.item_by_id(rx)), "no free affinity on every track")
+		if mark < 3:
+			r.free_mark_tokens = 1
+			assert_true(r.upgrade_active_mark(rx))
+	assert_false(sandbox.fixed)
+	assert_false(sandbox.adapter_bypass)
+	assert_eq(sandbox.capacity, 2)
+	r.take(r.make_offer(cfg.item_by_id(&"bl8_breakwater")))
+	assert_true(r.eligible_terminal(RunItem.Kind.ACTIVE).is_empty())
+	var gx: ActivePartData = lib.find(&"gx4_gauss_arm") as ActivePartData
+	var offer: RunState.Offer = r.make_boss_core_offer(gx)
+	assert_eq(offer.replaces.size(), 1)
+	assert_eq(offer.replaces[0].id, &"bw6_fan_shield")
+	r.take_offer(offer)
+	assert_true(offer.taken)
+	assert_eq(r.loadout.actives().size(), 3)
+	assert_eq(r.loadout.slot_of(rx), 1)
+	assert_eq(r.mark_of(rx), 3)
+
+
+func test_second_pick_cannot_silently_evict_an_active_or_spend_creds() -> void:
+	var r: RunState = _run("Velocity")
+	r.wave = 2
+	r.economy.grant(500)
+	var whip: RunState.Offer = r.make_offer(cfg.item_by_id(&"mw7_monofilament_whip"))
+	var hive: RunState.Offer = r.make_offer(cfg.item_by_id(&"hv3_harvester_hive"))
+	assert_eq(whip.buy_price, 130)
+	r.take_offer(whip)
+	assert_true(whip.taken)
+	r.take_offer(hive, true)
+	assert_false(hive.taken)
+	assert_eq(r.economy.creds, 500)
+	assert_eq(r.loadout.slot_of(&"vj4_vector_thrusters"), 2)
+	assert_eq(r.loadout.slot_of(&"mw7_monofilament_whip"), 3)

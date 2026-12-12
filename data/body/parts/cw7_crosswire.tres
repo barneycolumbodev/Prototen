@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="CrosswireData" load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://src/augments/active/crosswire/crosswire_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
+[ext_resource type="Script" path="res://src/body/part_visual.gd" id="3"]
+[ext_resource type="Script" path="res://src/augments/active/crosswire/crosswire.gd" id="4"]
+[ext_resource type="Script" path="res://src/body/stat_requirement.gd" id="5"]
+[ext_resource type="Script" path="res://src/player/viewmodel_config.gd" id="7"]
+
+[sub_resource type="Resource" id="view"]
+script = ExtResource("7")
+eye_position = Vector3(-0.4, -0.13, 0.285)
+look_target = Vector3(1.0, -0.08, -0.04)
+
+[sub_resource type="Resource" id="req_0"]
+script = ExtResource("5")
+stat = &"processing"
+at_least = 1.05
+reason = "tracking both wire ends needs a neural relay"
+
+[sub_resource type="Resource" id="vis_0"]
+script = ExtResource("3")
+socket = &"root"
+scene_path = "res://assets/augments/actives_body/cw7_crosswire/cw7_crosswire.gltf"
+model_space = true
+
+[resource]
+script = ExtResource("1")
+id = &"cw7_crosswire"
+display_name = "CW-7 Crosswire"
+description = "Aim and tap LB twice to pin a live wire between surfaces or moving targets. It shocks anything crossing it. Tap again to blow both ends."
+location = 15
+mass_kg = 3.0
+power_draw_w = 20.0
+heat_w = 5.0
+capacity = 2
+modifiers = Array[ExtResource("2")]([])
+requirements = Array[ExtResource("5")]([SubResource("req_0")])
+synergy = "Processing accelerates recharge. Link a runner to a doorway or lay the wire across a lure. Cover breaks the circuit."
+visuals = Array[ExtResource("3")]([SubResource("vis_0")])
+behaviour = ExtResource("4")
+short_name = "CW-7"
+deploy_time = 0.32
+recover_time = 0.22
+cooldown_time = 0.2
+charge_max = 1.0
+drain_per_s = 0.0
+regen_per_s = 0.115
+regen_delay = 0.25
+min_to_start = 1.0
+active_power_w = 90.0
+active_heat_w = 140.0
+scene_path = "res://assets/augments/cw7_crosswire/cw7_crosswire.gltf"
+viewmodel = SubResource("view")
+reach = 28.0
+duration = 10.0
+pulse_damage = 65.0
+burst_radius = 4.2
+burst_damage = 160.0
+pulse_interval = 0.72
+stun_time = 0.52

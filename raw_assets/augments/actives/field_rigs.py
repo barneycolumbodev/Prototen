@@ -43,51 +43,6 @@ if "ps2_acoustic_lure" in args.out:
     K.capture_rest()
     for ob, x, y in fins:
         K.track(ob, [(0, (0, 0, 0), (0, 0, 0)), (end, (x*0.052, y*0.052, 0.01), (-y*36, x*36, 0))])
-elif "sr1_spotter_drone" in args.out:
-    block((0.24, 0.09, 0.05), (0, 0, 0), "graft")
-    block((0.16, 0.094, 0.012), (0.01, 0, 0.014), "glow")
-    for s in (-1, 1):
-        block((0.33, 0.024, 0.019), (0, 0, 0), "gunmetal", s*0.82)
-    disc(0.04, -0.036, 0.042, "gunmetal", 0.08)
-    disc(0.032, -0.057, 0.008, "copper", 0.08)
-    disc(0.023, -0.065, 0.012, "glow", 0.08)
-    join("fuselage")
-    for i in range(4):
-        a = math.tau*(i+0.5)/4
-        x, y = math.cos(a)*0.165, math.sin(a)*0.165
-        disc(0.074, 0, 0.022, "gunmetal", x, y)
-        disc(0.067, 0, 0.024, "graft", x, y)
-        disc(0.018, 0, 0.036, "copper", x, y, 12)
-        disc(0.007, -0.02, 0.005, "glow", x, y, 8)
-        for k in range(3):
-            block((0.127, 0.012, 0.027), (x, y, 0), "polymer", k*math.pi/3)
-        join("fan" + str(i), (x, y, 0))
-elif "gl2_grapple_winch" in args.out:
-    parts.extend(K.forearm(side=-1, top_gap=True))
-    block((0.225, 0.065, 0.028), (-0.135, 0, 0.052), "gunmetal")
-    for s in (-1, 1):
-        block((0.211, 0.01, 0.013), (-0.125, s*0.031, 0.069), "steel")
-    join("forearm")
-    disc(0.047, 0.077, 0.024, "copper", -0.158)
-    for i in range(5):
-        disc(0.048, 0.068+i*0.004, 0.002, "polymer", -0.158)
-    disc(0.052, 0.092, 0.012, "graft", -0.158, sides=12)
-    disc(0.033, 0.099, 0.006, "steel", -0.158, sides=8)
-    disc(0.024, 0.103, 0.004, "gunmetal", -0.158)
-    for i in range(8):
-        a = i*math.pi/4
-        block((0.011, 0.004, 0.003), (-0.158+0.04*math.cos(a), 0.04*math.sin(a), 0.099), "glow", a)
-    reel = join("reel", (-0.158, 0, 0.077))
-    for a, b, r, mat in [(-0.115, -0.022, 0.02, "graft"), (-0.02, -0.009, 0.021, "steel"),
-                         (-0.025, -0.02, 0.021, "glow"), (-0.01, 0, 0.014, "polymer")]:
-        parts.append(K.piece(hs.cyl_x("fairlead", r, a, b, verts=20, z=0.084), mat))
-    shoe = join("fairlead", (0, 0, 0.084))
-    wrist, palm, fingers, thumb = K.hand(side=-1)
-    K.capture_rest()
-    K.curl(fingers, thumb, 0, 11, end, stagger=1)
-    K.track(wrist, [(0, (0, 0, 0), (0, 0, 0)), (end, (0, 0, 0), (0, 24, -6))])
-    K.track(shoe, [(0, (0, 0, 0), (0, 0, 0)), (end, (0.083, 0, 0), (0, 0, 0))])
-    K.track(reel, [(0, (0, 0, 0), (0, 0, 0)), (end, (0, 0, 0), (0, 0, -150))])
 else:
-    raise SystemExit("Expected PS-2, SR-1 or GL-2 output path")
-K.export(args.out, animated="sr1_spotter_drone" not in args.out)
+    raise SystemExit("Expected PS-2 output path")
+K.export(args.out)
