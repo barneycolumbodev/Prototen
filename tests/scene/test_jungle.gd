@@ -19,7 +19,7 @@ func test_map_builds_in_daylight() -> void:
 	var kinds: Dictionary = {}
 	for n: Node in map.map_root.find_children("*", "MeshInstance3D", true, false):
 		kinds[String(n.name).rsplit("_", true, 1)[1]] = true
-	for k: String in ["main", "terrain", "foliage", "water", "far"]:
+	for k: String in ["main", "terrain", "foliage", "grass", "water", "far"]:
 		assert_true(kinds.has(k), "has %s meshes" % k)
 	assert_true(map.atmos.config.daylight, "a day map")
 	assert_not_null(map.atmos.sun, "the sun lights the characters")
@@ -35,7 +35,12 @@ func test_player_starts_standing_on_the_verandah() -> void:
 
 func test_the_ground_is_solid() -> void:
 	var space: PhysicsDirectSpaceState3D = map.get_world_3d().direct_space_state
-	for probe: Array in [[[2.0, -2.0], 0.0, 0.3], [[-30.0, -22.0], -3.8, 0.7], [[0.0, 38.0], 4.0, 1.5]]:
+	for probe: Array in [
+		[[2.0, -2.0], 0.0, 0.3],
+		[[-8.0, -5.0], 0.22, 0.06],  # raised verge west of the fire path
+		[[-30.0, -22.0], -3.8, 0.7],
+		[[0.0, 38.0], 4.0, 1.5],
+	]:
 		var xy: Array = probe[0]
 		var want: float = probe[1]
 		var tol: float = probe[2]
@@ -47,11 +52,15 @@ func test_the_ground_is_solid() -> void:
 			assert_almost_eq(hit.y, want, tol, "ground height at %s" % [xy])
 
 
-func test_paths_reach_the_woods_paddies_and_pit() -> void:
+func test_paths_reach_the_ramp_yard_woods_paddies_and_pit() -> void:
 	await wait_seconds(2.0)
 	var m: RID = map.get_world_3d().navigation_map
 	var from: Vector3 = NavigationServer3D.map_get_closest_point(m, ChinatownMap.b2g([2.0, -2.0, 0.0]))
-	for target: Array in [[-10.0, 32.0, 3.0], [-38.0, 6.0, 1.0], [10.0, -24.0, -1.0], [-26.5, -19.4, -3.8]]:
+	for target: Array in [
+		[-6.0, 1.0, 0.0], [23.0, 1.0, 0.0],
+		[-10.0, 32.0, 3.0], [-38.0, 6.0, 1.0],
+		[10.0, -24.0, -1.0], [-26.5, -19.4, -3.8],
+	]:
 		var to: Vector3 = ChinatownMap.b2g(target)
 		var path: PackedVector3Array = NavigationServer3D.map_get_path(m, from, to, true)
 		assert_false(path.is_empty(), "a path to %s" % [target])

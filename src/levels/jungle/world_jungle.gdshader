@@ -19,17 +19,25 @@ uniform int debug_view = 0;
 
 varying flat float v_layer;
 varying float v_emit;
+varying float v_clearance;
 
 void vertex() {
 	v_layer = floor(COLOR.a * 255.0 + 0.5);
 	v_emit = CUSTOM0.x;
+	v_clearance = CUSTOM0.y;
 }
 
 void fragment() {
 	vec3 uvw = vec3(UV, v_layer);
 	vec4 a = texture(albedo_arr, uvw);
-	float ao = texture(orm_arr, uvw).r;
+	vec2 orm = texture(orm_arr, uvw).rg;
+	float ao = orm.r;
 	vec3 alb = a.rgb * COLOR.rgb * 2.0;
+
+	// The same clay washes onto the bottom of every stilt, tyre, rock and
+	// trunk. Use the existing roughness and cavities to break the tide line.
+	float grime = 1.0 - smoothstep(0.035, 0.43, v_clearance + 0.32 * (ao - orm.g));
+	alb = mix(alb, alb * vec3(0.56, 0.44, 0.32) + vec3(0.022, 0.009, 0.004), grime);
 
 	vec3 lm = texture(lightmap, UV2).rgb;
 	lm = lm * lm * lm_max * lm_gain;

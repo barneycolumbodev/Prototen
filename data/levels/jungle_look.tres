@@ -4,3 +4,8 @@
 
 [resource]
 script = ExtResource("1")
+terrain_shadow_lift = 0.13
+world_shadow_lift = 0.28
+foliage_shadow_lift = 0.24
+foliage_gain = 1.48
+puddle_reflect = 0.68

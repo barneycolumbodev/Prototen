@@ -142,6 +142,10 @@ func _build_map_meshes() -> void:
 	terrain_material.set_shader_parameter(&"tiles", ti)
 	terrain_material.set_shader_parameter(&"lm_gain", look.terrain_gain)
 	terrain_material.set_shader_parameter(&"shadow_lift", look.terrain_shadow_lift)
+	terrain_material.set_shader_parameter(&"sun_dir", sun_dir)
+	terrain_material.set_shader_parameter(&"sky_horizon", look.water_sky_horizon)
+	terrain_material.set_shader_parameter(&"sky_zenith", look.water_sky_zenith)
+	terrain_material.set_shader_parameter(&"puddle_reflect", look.puddle_reflect)
 	_terrain_far_material = terrain_material.duplicate() as ShaderMaterial
 	_terrain_far_material.render_priority = WORLD_PRIORITY + WORLD_BUCKETS - 1
 	foliage_material = _foliage(albedo_arr, sun_dir, look.foliage_fade_start, look.foliage_fade_end)
@@ -175,7 +179,11 @@ func _build_map_meshes() -> void:
 		var mi: MeshInstance3D = n as MeshInstance3D
 		var nm: String = String(mi.name)
 		if nm.ends_with("grass"):
-			mi.visibility_range_end = look.grass_fade_end + 4.0
+			# Godot tests distance to the batch centre. A merged quadrant
+			# can reach the player's feet even with its centre 40 m away.
+			# Let the shader finish fading the nearest card before culling.
+			var radius: float = mi.get_aabb().size.length() * 0.5
+			mi.visibility_range_end = look.grass_fade_end + radius
 			mi.visibility_range_end_margin = 2.0
 			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		elif nm.ends_with("terrain"):

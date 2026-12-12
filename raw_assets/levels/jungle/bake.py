@@ -2,10 +2,10 @@
 
 The hotel and Chinatown bake night scenes lit by lamps; this one is lit by the
 sun and the sky. Run after build.py:
-    tools/blender.sh raw_assets/levels/jungle/bake.py -- [--size 4096] [--samples 64] [--nobake]
+    tools/blender.sh raw_assets/levels/jungle/bake.py --size 2048 --samples 16
 
 1. Opens _build/jungle.blend.
-2. Lightmap UVs (UV2) for the lit kinds (main, detail, terrain): one atlas.
+2. Lightmap UVs (UV2) for the props and a separate top-down terrain map.
 3. The bake scene: a physical sky (Blender's multiple-scattering sky, sun at
    the layout's azimuth and elevation, no disc) normalised so open ground
    gets SKY_IRRADIANCE from the sky, plus a sun lamp. Every surface carries
@@ -17,7 +17,7 @@ sun and the sky. Run after build.py:
    stored as sqrt(light / LM_MAX) like the other maps.
 5. Foliage (cards) is baked to its vertices instead, both faces, and the
    light goes in the Data channel (the foliage shader reads it).
-6. Exports assets/levels/jungle/jungle.gltf and re-cuts it into 12 m cells.
+6. Exports assets/levels/jungle/jungle.gltf and re-cuts it into mobile cells.
 """
 import json
 import math
@@ -35,8 +35,8 @@ BLEND = os.path.join(HERE, "_build", "jungle.blend")
 MATS = os.path.join(ROOT, "assets", "env", "jungle", "materials.json")
 ALBEDO = os.path.join(ROOT, "assets", "env", "jungle", "jungle_albedo.webp")
 LM_MAX = 8.0
-SUN_IRRADIANCE = 3.4     # W/m² on a surface facing the sun (Cycles units)
-SKY_IRRADIANCE = 1.45    # on open, level ground from the sky alone
+SUN_IRRADIANCE = 3.8     # W/m² on a surface facing the sun (Cycles units)
+SKY_IRRADIANCE = 1.35    # on open, level ground from the sky alone
 TERRAIN_LAYERS = ("laterite", "grass", "litter", "mud")
 # Cell size (m) per mesh kind for split_cells: outdoors the map is big, so cells are bigger
 # than Chinatown's 12 m (fewer draw calls); the vista is cut into a few big sectors.
@@ -280,7 +280,7 @@ def make_sun(layout):
     ld = bpy.data.lights.new("Sun", "SUN")
     ld.energy = SUN_IRRADIANCE
     ld.angle = math.radians(1.8)
-    ld.color = (1.0, 0.93, 0.82)
+    ld.color = (1.0, 0.91, 0.76)
     ob = bpy.data.objects.new("Sun", ld)
     from mathutils import Vector
     ob.rotation_euler = Vector((-d[0], -d[1], -d[2])).to_track_quat("-Z", "Y").to_euler()
@@ -428,6 +428,10 @@ def main():
     terrain_uv2(ter)
     log("unwrapped")
     if not NOBAKE:
+        sys.path.insert(0, os.path.join(HERE, "..", "..", "_lib"))
+        sys.path.insert(0, HERE)
+        import ground_bake
+        from PIL import Image
         sc = bpy.context.scene
         irr = calibrate_sky(layout)
         allm = objs("main", "detail", "terrain", "foliage", "grass", "water", "far")
@@ -473,8 +477,10 @@ def main():
             px = denoise(raw, cover, 1.1 * sz / 4096)
             rgb = dilate(px[..., :3], cover | (px[..., :3].sum(-1) > 0))
             enc = np.sqrt(np.clip(rgb / LM_MAX, 0, 1))
-            from PIL import Image
-            Image.fromarray((enc[::-1] * 255 + 0.5).astype(np.uint8), "RGB").save(os.path.join(OUT_DIR, name), optimize=True)
+            pixels = (enc[::-1] * 255 + 0.5).astype(np.uint8)
+            if im == timg:
+                pixels = ground_bake.finish(pixels, lit, layout, TERRAIN_BREAKS)
+            Image.fromarray(pixels).save(os.path.join(OUT_DIR, name), optimize=True)
             log("%s written, mean %.3f, p50 %.3f, p99 %.3f" % (name, float(rgb[cover].mean()), float(np.percentile(rgb[cover], 50)),
                                                               float(np.percentile(rgb[cover], 99))))
         fol = objs("foliage", "grass")
