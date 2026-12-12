@@ -21,6 +21,7 @@ var player: Player
 var parts: Dictionary[int, ActivePart] = {}
 ## The slot LB fires (0 = no actives installed).
 var selected: int = 0
+var _recon_layer: CanvasLayer
 var hud: AugmentHud
 ## The body-status screen (View button).
 var status: BodyStatus
@@ -139,6 +140,27 @@ func _build_parts() -> void:
 		if parts.has(slot):
 			selected = slot
 			break
+	_refresh_recon()
+
+
+func _refresh_recon() -> void:
+	if _recon_layer:
+		_recon_layer.queue_free()
+		_recon_layer = null
+	var optics: bool = player.body.stat(&"salvage_yield") > 1.0
+	var drone: SpotterDrone = find(&"sr1_spotter_drone") as SpotterDrone
+	if not optics and not drone:
+		return
+	_recon_layer = CanvasLayer.new()
+	_recon_layer.layer = 4
+	add_child(_recon_layer)
+	var overlay: ReconOverlay = ReconOverlay.new()
+	overlay.player = player
+	overlay.drone = drone
+	overlay.optics = optics
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_recon_layer.add_child(overlay)
 
 
 func part(slot: int) -> ActivePart:

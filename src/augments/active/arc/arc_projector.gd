@@ -160,7 +160,7 @@ func _fire() -> void:
 	_since_stop = 0.0
 	if body:
 		body.power_j = maxf(body.power_j - cfg.discharge_j, 0.0)
-		body.heat_j = minf(body.heat_j + cfg.heat_j, body.frame.heat_capacity_j)
+		body.heat_j = minf(body.heat_j + cfg.heat_j, body.stat(&"heat_capacity_j"))
 	var cam: Camera3D = player.camera()
 	var from: Vector3 = muzzle.global_position if muzzle else cam.global_position + cam.global_basis * Vector3(0.25, 0.2, -0.4)
 	var pts: PackedVector3Array = PackedVector3Array([from])

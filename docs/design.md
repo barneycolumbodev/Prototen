@@ -239,13 +239,13 @@ Owner (2026-11-08): "Each passive augment needs to make sense, have a high effor
 - **Heavy weapons:** recoil also ÷ √(usable strength × structure); the carry penalty of a heavy gun shrinks with the carry stat (base 40 kg ÷ carry).
 - **Link range** = connectivity × 40 m (for drones, when they exist).
 - **Signature now** = signature × (1 + stored heat fraction); enemies spot you at silhouette × signature.
-- **Power:** constant draw above supply drains the reserve; an empty reserve (brown-out) stops actives that draw power from starting. **Heat:** stored heat (30 kJ) fills when heat made exceeds cooling; full = overheated: no regen, a hot signature.
+- **Power:** constant draw above supply drains the reserve; an empty reserve (brown-out) stops actives that draw power from starting. **Heat:** stored heat (30 kJ by default, 60 kJ with PC-5) fills when heat made exceeds cooling; full = overheated: no regen, a hot signature.
 - **Requirements:** a part can need stats (`StatRequirement`). If they're not met it stays installed (mass and capacity count) but is **offline**: no stats, power or heat; an offline active shows OFFLINE and the reason on the HUD and can't start. Requirements chain (taking one part offline can take others with it).
 - **Actives read stats** (the seven of 2026-11-10 are in §3.4b): RX-9 needs processing ×1.15; processing sets the operative's speed in slow motion (×0.65 of real time at ×1.20, faster above) and the charge (8 s at ×1.20). GX-4 needs structure ×1.25; bracing (structure × usable strength) scales its kick (×1 for the Operator, about half for the Juggernaut); power headroom sets how fast rounds recharge. FC-1 needs connectivity 1. Future drones: connectivity gates them and sets their range.
 
 **Body locations** (each holds one part unless noted): suit (fixed: the GS-2), cranial, eyes, inner ear, nervous system (2), skeleton, musculature, organs (2), torso armour, arms (2; one part per arm among the GX-4, whip, mesh arm and shield), hands, legs, spine, back hardpoints (2; 2026-11-10), skin, blood.
 
-**Passive library** (37 passives; generated from the table in `tools/parts/gen_parts.py` into `data/body/parts/`, listed in `data/body/part_library.tres`). Each improves something and costs something (mass, power, heat, capacity, a requirement or a stat):
+**Passive library** (48 passives, including the eleven in §3.8, generated from the table in `tools/parts/gen_parts.py` into `data/body/parts/`, listed in `data/body/part_library.tres`). Each improves something and costs something (mass, power, heat, capacity, a requirement or a stat):
 
 | Location | Parts |
 |---|---|
@@ -266,7 +266,7 @@ Owner (2026-11-08): "Each passive augment needs to make sense, have a high effor
 
 **Presets** (`data/body/presets/`, on the loadout screen; 2026-11-10: three more built round the new actives: **Reaper** (whip + fan shield + ram thrusters + ram plating), **Handler** (Shrike drone + arc projector + RX-9 on the uplink, power cell and fuel bladder), **Wraith** (thermoptic shroud + mesh arm, quiet dampers, extra cooling)): **Operator** (the default: TL-3, SA-2, EM-2, HS-5, RX-9, GX-4), **Ghost** (silent and quick; no Gauss arm), **Juggernaut** (CT-7, TN-9, HM-5, DL-1, GX-4: heavy hip fire, slides that throw men high; no slow motion, no wall-running), **Marksman** (NL-3 + MR-1 feed the FC-1 and OB-5; light carbon frame, GX-4).
 
-**Finished hardware** (Blender, baked 1024² texture sets; generators in `raw_assets/augments/passives/<id>/build.py`, sharing `_common.py`; each piece modelled on the operative's real surface and mounted on its bone). 20 of the 37 passives, every passive with hardware in the four presets, and the RX-9 active (2026-11-09: owner, "replace the placeholder assets, at least a decent amount of them"). Overview: `docs/previews/passives_overview.png`; per part: `docs/previews/<id>.png`. Parts that share a preset were built around each other (DL-1 clears CT-7's back plate and anchors through its spine channel; HM-5 leaves the back to them; RX-9 sits between NL-3's blades; the forearm is shared out: HS-5 outside, EM-2 front, TN-9 ulna edge, KS-2 inside, FC-1 inner wrist, TL-3 back of the wrist).
+**Finished hardware** (Blender, baked 1024² texture sets; generators in `raw_assets/augments/passives/<id>/build.py`, sharing `_common.py`; each piece modelled on the operative's real surface and mounted on its bone). The first 20 modelled passives and RX-9 (2026-11-09: owner, "replace the placeholder assets, at least a decent amount of them"). Overview: `docs/previews/passives_overview.png`; per part: `docs/previews/<id>.png`. Parts that share a preset were built around each other (DL-1 clears CT-7's back plate and anchors through its spine channel; HM-5 leaves the back to them; RX-9 sits between NL-3's blades; the forearm is shared out: HS-5 outside, EM-2 front, TN-9 ulna edge, KS-2 inside, FC-1 inner wrist, TL-3 back of the wrist).
 
 | Part | Hardware |
 |---|---|
@@ -306,6 +306,37 @@ Owner (2026-11-10): "I also want a full part by part color customizer for my cha
 - Not yet: separate colours for left and right, patterns or decals, the guns.
 
 ---
+
+### 3.8 Field hardware (Plan 2026 W3, 2026-12-11)
+
+The library now holds 48 passives, 20 actives and the fixed suit. Sandbox uses the built parts at Mk III. Survival offers the same hardware through six Tracks and the Field Terminal, with separate timings for each Mark (§8.3). The first eligible part in the Track chain still has priority after a pin. Boss-only parts keep their existing restrictions.
+
+**Controller guide**
+
+Use D-pad left, down or right to select a part. Tap LB to use it. Switching slots leaves running equipment on. Only GL-2 takes a hand among the eight new actives.
+
+| Part | What to try at Mk III |
+|---|---|
+| VJ-4 Vector Thrusters | Tap LB with a direction or leave the stick centred to dash forward. A burn costs 5 kJ and adds 3 kJ of heat. Press B on the ground to enter a slide or A in the air to chain into a dropkick. Each of three burns has a 0.22 s graze window. |
+| PS-2 Acoustic/Thermal Lure | Aim at a wall or floor and launch the puck. Its nine-second clock starts on contact. Hunting squads, dogs and deployed gun teams follow its signal. Tap LB again to flash early. |
+| SR-1 Argus Spotter Drone | Launch, then tap again to hold over the point in your sights. Another tap resumes follow. Teal diamonds and aim lines show contacts through cover. Amber marks vulnerable zones and loaders. Argus slows lookout reports, carries 40 HP and clears tags when it goes down. |
+| AD-9 Adrenal Overdrive | Fire straight from a sprint. The heartbeat and amber edges follow the boost. Overheat, brownout or a second tap ends the boost. |
+| TV-6 Thermal Purge Nova | Vent near full heat. A 30 kJ or 60 kJ buffer scales the blast by the fraction filled. Radius grows from 4.5 to 9 m and damage from 20 to 160. Above 75% it ignites enemies. Steam obscures vision for three seconds. |
+| GL-2 Micro-Cable Grapple | Aim at scenery up to 28 m away or an enemy within 20 m. Press A during the pull to release into a dive. Riding the cable all the way to an enemy opens a 0.6 s Clinch window. |
+| EJ-4 Directed EMP Jammer | A pulse costs 15 kJ. It interrupts equipment in a 65° cone, cancels the Incense Master's charge and silences lookout tips for 12 seconds. The shared boss interruption hook is available to future W5 encounters. |
+| BA-2 Stabilizer Anchor Pylons | Brace on solid ground for 0.35 s. Move at quarter speed with reduced recoil, spread and incoming damage, better armour penetration and resistance to throws. Jump, dash or sprint to release. |
+
+**Build ideas**
+
+- **Velocity.** KD-4 knees feed 65% of a magazine on a slide or dropkick. QL-2 holsters refill stowed weapons over 3.5 seconds. Both use available reserve. KM-1 harvests 450 J per metre of fast traversal and boosts active recharge by 35% above 8 m/s. AF-1 extends wall-runs and improves jump and stability at the cost of protection.
+- **Phantom.** CB-4 cools a cloak without occupying the skin slot. SB-4 keeps suppressed fire hidden and improves ambush damage. DT-2 with MR-1 gives 3.5 connectivity and improves both drones' speed, endurance and reprint rate by 30%. SV-3 marks visible weak points and multiplies wave income and ammo drop chances by 1.30, subject to the drop cap.
+- **Reaper and Siege.** SR-7 trades passive regen for 18 HP and a second of cooldown recovery per kill, with 27 HP on melee and Clinch kills. FR-2 adds three capacity, 0.25 structure and 15 kg carry at zero capacity cost. PC-5 doubles stored heat but reduces cooling by 40 W. Check cooling before pairing it with TV-6.
+
+**Asset sources**
+
+The nineteen folded models mount on the operative's skeleton. The eleven passives use 256² atlases from `raw_assets/augments/passives/field_hardware.py`. The eight actives use 512² atlases from `raw_assets/augments/actives/body_hardware.py`. Both use the passive baking kit. The puck, flying drone and forearm reel come from `raw_assets/augments/actives/field_rigs.py`. Their separate moving pieces use `RigidMerge`. Ten original sounds come from `raw_assets/audio/build_field_sfx.py`.
+
+Regenerate the library with `python3 tools/parts/gen_parts.py`, then `python3 tools/run/gen_pool.py`. Scene paths defer model loading until equipment is built or previewed. Check `test_new_passives.gd`, `test_new_actives.gd`, `test_run_marks.gd`, `test_survival_tracks.gd` and `test_passive_assets.gd` after changing the data.
 
 ## 4. Test loadouts
 
@@ -925,7 +956,7 @@ Two things from the other formats are worth taking, both later: **a light frame 
 1. **Main menu → Survival.** Pick the starting kit (`KitScreen`, showing the active map banner and per-map/per-Track personal bests from `RunProfile`):
    - **A Requisition Track (`Doctrine`):** the baseline character plus an ordered `core_chain` of build-defining hardware and recommended weapons (§8.5). On the bare suit no active comes online (every one needs a stat a passive supplies; checked 2026-11-15), so the baseline body decides which actives can run at Wave 1.
    - **One gun** from three: the Five-seveN, the MP5/SD-L or the Saiga-12K (owner's list). In Survival, guns spawn with **finite reserve ammo** (roughly 4–5 mags; Sandbox `.tres` files stay `infinite_reserve = true`).
-   - **One active** at **Mk I** (§8.3), from the actives that Track's body can run: **Phantom** (TC-4, SD-3), **Velocity** (RX-9, MW-7), **Reaper** (MW-7, KR-5, NT-5, HV-3), **Siege** (BW-6, KR-5), **Marksman** (RX-9, SX-8), **Handler** (SD-3, AD-2). The GX-4 and LC-6 are never starters: bosses carry them (§8.7). *(Additional W3 starter actives slot into these Tracks as they are built.)*
+   - **One active** at **Mk I** from the chosen Track (§8.5). GX-4 and LC-6 remain boss hardware.
 2. **The body grows from there.** More passives, actives, guns, and upgrades come through the between-wave **Field Terminal** (§8.12). During combat, the loadout screen (View) shows the body and what each part does, locked (`BodyStatus.locked`); body management (uninstalls and free D-pad active reordering) happens in the Terminal's Surgical Bay.
 3. **Waves** on any map (Chinatown docks, Golden Dragon Hotel, Red Teak camp; §8.6). A wave ends when nobody is left fighting. Killed enemies drop magnetic **Ammo Pouches** (`35%` base chance, scaling up to `75%` when total ammo drops below `30%`), and Snatched enemy weapons cost zero player reserve ammo.
 4. **The Field Terminal after every wave** (§8.4, §8.12): awards **Salvage (Creds)** from wave clear + combat style bonuses, offers **3 targeted Requisition cards** (1st pick free, 2nd card buyable, reroll/scrap/pin), an **Upgrade Bench** (direct Mark upgrades, Passive Overclock, Frame Capacity Expansion, Track Pivot), a **Surgical Bay**, and **Field Supplies** (Ammo, Med-Patch, Armor Plates).
@@ -959,6 +990,14 @@ First pass at the marks *(proposal; values in the part files)*:
 | AD-2 Arc Projector | no chaining, 1 discharge | 1 chain, 2 discharges | 2 chains (more with power), 2 discharges |
 | LC-6 Lorentz Catcher | holds 15 rounds, 3 s | 26 rounds, 4.5 s | 40 rounds, 6 s |
 | HV-3 Harvester Hive | 22 % heal, 10 m, a slower swarm and strip, 31 s to rebuild | 30 % heal, 13 m, 26 s | 38 % heal, 16 m, 22 s |
+| VJ-4 Vector Thrusters | 2 burns, 18 m/s | 3 burns, 20 m/s | 3 burns, 22 m/s and graze |
+| PS-2 Acoustic/Thermal Lure | 1 puck, 6 s, no flash | 2 pucks, 7.5 s, 4 m flash | 2 pucks, 9 s, 5.5 m flash |
+| SR-1 Argus Spotter Drone | 10 s, 20 m, +10% weak-point damage | 14 s, 26 m, +16% | 18 s, 32 m, +22% |
+| AD-9 Adrenal Overdrive | 4.5 s, speed ×1.16 | 6.2 s, speed ×1.22 | 8 s, speed ×1.28 |
+| TV-6 Thermal Purge Nova | 3.5 m base, up to 90 damage | 4 m base, up to 125 | 4.5 m base, up to 160 |
+| GL-2 Micro-Cable Grapple | 1 pull, 16 m, 20 m/s | 2 pulls, 22 m, 23 m/s | 2 pulls, 28 m, 26 m/s |
+| EJ-4 Directed EMP Jammer | 11 m, 1.1 s stun, 6 s jam | 13.5 m, 1.45 s, 9 s | 16 m, 1.8 s, 12 s |
+| BA-2 Stabilizer Anchor Pylons | 6 s, recoil ×0.45 | 9 s, recoil ×0.32 | 12 s, recoil ×0.22 |
 
 ### 8.4 Field Terminal requisitions (the reward table)
 
@@ -983,12 +1022,12 @@ Owner: "There also needs to be a way for you to influence the general likelihood
 Every reward has **tags**: `mobility`, `stealth`, `heavy`, `precision`, `close`, `tech`. Four layers steer a run (upgraded 2026-12-11, Plan 2026 W2):
 
 1. **Requisition Tracks (`Doctrine`)**, picked at the start of a run (each supplies the baseline body, `primary_tag` ×3 / `secondary_tag` ×2 weighting, an ordered `core_chain`, `recommended_weapons`, and a `badge_color`):
-   - **Phantom** (`stealth`, `tech`; replaces Ghost): `NL-3` cortical uplink, `OC-2` respirocyte blood, `KD-2` kinetic dampers. Starters: TC-4, SD-3.
-   - **Velocity** (`mobility`, `close`; new): `SA-2` synaptic accelerator, `EM-2` myofibrils, `VS-1` vestibular stabilizer. Starters: RX-9, MW-7.
-   - **Reaper** (`close`, `mobility`): `TL-3` titanium skeleton, `EM-2` myofibrils, `SA-2` synaptic accelerator. Starters: MW-7, KR-5, NT-5, HV-3.
-   - **Siege** (`heavy`, `close`; evolves Juggernaut): `CB-1` carbon sheathing, `CT-7` trauma plating, `HS-5` heat sinks, `LF-8` leg frame. Starters: BW-6, KR-5.
-   - **Marksman** (`precision`, `tech`): `SA-2` synaptic accelerator, `OB-5` ocular ballistics, `TG-6` threat graph. Starters: RX-9, SX-8.
-   - **Handler** (`tech`, `precision`): `NL-3` cortical uplink, `PC-3` power cell, `MR-1` mesh relay. Starters: SD-3, AD-2.
+   - **Phantom** (`stealth`, `tech`; replaces Ghost): `NL-3` cortical uplink, `OC-2` respirocyte blood, `KD-2` kinetic dampers. Choose from TC-4, SD-3, PS-2.
+   - **Velocity** (`mobility`, `close`; new): `SA-2` synaptic accelerator, `EM-2` myofibrils, `VS-1` vestibular stabilizer. Choose from VJ-4, RX-9, AD-9.
+   - **Reaper** (`close`, `mobility`): `TL-3` titanium skeleton, `EM-2` myofibrils, `SA-2` synaptic accelerator. Choose from MW-7, KR-5, NT-5, HV-3.
+   - **Siege** (`heavy`, `close`; evolves Juggernaut): `CB-1` carbon sheathing, `CT-7` trauma plating, `HS-5` heat sinks, `LF-8` leg frame. Choose from BW-6, KR-5, BA-2.
+   - **Marksman** (`precision`, `tech`): `SA-2` synaptic accelerator, `OB-5` ocular ballistics, `TG-6` threat graph. Choose from RX-9, SX-8.
+   - **Handler** (`tech`, `precision`): `NL-3` cortical uplink, `PC-3` power cell, `MR-1` mesh relay. Choose from SD-3, AD-2, SR-1, EJ-4.
 2. **Prerequisite Chaining & Wishlist Pin (`RunState.pinned_id`):** Pinning an item forces Slot 1 to chain its missing prerequisites and then deliver the pinned item itself once online.
 3. **Affinity:** Every item you own adds `+35%` to the weight of its tags (capped at `×3.0`).
 4. **Mid-run Track Pivot:** From Wave 4 onward, the Upgrade Bench lets you spend `100` Creds to pivot your active Requisition Track to any of the six Tracks.

@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="AcousticLureData" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://src/augments/active/acoustic_lure/acoustic_lure_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
+[ext_resource type="Script" path="res://src/body/part_visual.gd" id="3"]
+[ext_resource type="Script" path="res://src/augments/active/acoustic_lure/acoustic_lure.gd" id="4"]
+[ext_resource type="Script" path="res://src/body/stat_requirement.gd" id="5"]
+
+[sub_resource type="Resource" id="req_0"]
+script = ExtResource("5")
+stat = &"connectivity"
+at_least = 1.5
+reason = "programmable emitter needs a neural relay"
+
+[sub_resource type="Resource" id="vis_0"]
+script = ExtResource("3")
+socket = &"root"
+scene_path = "res://assets/augments/actives_body/ps2_acoustic_lure/ps2_acoustic_lure.gltf"
+model_space = true
+
+[resource]
+script = ExtResource("1")
+id = &"ps2_acoustic_lure"
+display_name = "PS-2 Acoustic/Thermal Lure"
+description = "LB launches a sticky echo puck. Its heat and simulated bursts draw nearby hunters, dogs and gun teams. Tap again to end it."
+location = 15
+mass_kg = 2.0
+power_draw_w = 10.0
+heat_w = 0.0
+capacity = 2
+modifiers = Array[ExtResource("2")]([])
+requirements = Array[ExtResource("5")]([SubResource("req_0")])
+synergy = "Needs a relay. From Mk II the puck blinds and staggers on expiry or a second tap."
+visuals = Array[ExtResource("3")]([SubResource("vis_0")])
+behaviour = ExtResource("4")
+short_name = "PS-2"
+deploy_time = 0.35
+recover_time = 0.08
+cooldown_time = 0.2
+charge_max = 2.0
+drain_per_s = 0.0
+regen_per_s = 0.06
+regen_delay = 0.0
+min_to_start = 1.0
+active_power_w = 0.0
+active_heat_w = 0.0
+scene_path = "res://assets/augments/ps2_acoustic_lure/ps2_acoustic_lure.gltf"
+duration = 9.0
+flash_radius = 5.5
+launch_speed = 18.0
+blind_s = 2.2

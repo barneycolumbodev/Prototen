@@ -1,0 +1,39 @@
+[gd_resource type="Resource" script_class="PartData" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://src/body/part_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
+[ext_resource type="Script" path="res://src/body/part_visual.gd" id="3"]
+[ext_resource type="Script" path="res://src/body/stat_requirement.gd" id="4"]
+
+[sub_resource type="Resource" id="mod_0"]
+script = ExtResource("2")
+stat = &"heat_capacity_j"
+add = 30000.0
+mul = 1.0
+
+[sub_resource type="Resource" id="mod_1"]
+script = ExtResource("2")
+stat = &"heat_dissipation_w"
+add = -40.0
+mul = 1.0
+
+[sub_resource type="Resource" id="vis_0"]
+script = ExtResource("3")
+socket = &"root"
+scene_path = "res://assets/augments/passives/pc5_phase_sink/pc5_phase_sink.gltf"
+model_space = true
+
+[resource]
+script = ExtResource("1")
+id = &"pc5_phase_sink"
+display_name = "PC-5 Phase-Change Heat Sink"
+description = "Wax cells absorb heat as they melt, doubling the stock thermal buffer. They cool slowly."
+location = 13
+mass_kg = 5.0
+power_draw_w = 0.0
+heat_w = 0.0
+capacity = 2
+modifiers = Array[ExtResource("2")]([SubResource("mod_0"), SubResource("mod_1")])
+requirements = Array[ExtResource("4")]([])
+synergy = "Bank up to 60 kJ for a longer burn. Check cooling requirements before installing."
+visuals = Array[ExtResource("3")]([SubResource("vis_0")])

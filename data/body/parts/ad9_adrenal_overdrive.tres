@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="AdrenalOverdriveData" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://src/augments/active/adrenal_overdrive/adrenal_overdrive_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
+[ext_resource type="Script" path="res://src/body/part_visual.gd" id="3"]
+[ext_resource type="Script" path="res://src/augments/active/adrenal_overdrive/adrenal_overdrive.gd" id="4"]
+[ext_resource type="Script" path="res://src/body/stat_requirement.gd" id="5"]
+
+[sub_resource type="Resource" id="req_0"]
+script = ExtResource("5")
+stat = &"processing"
+at_least = 1.1
+reason = "unchecked catecholamine surge causes tunnel vision"
+
+[sub_resource type="Resource" id="vis_0"]
+script = ExtResource("3")
+socket = &"root"
+scene_path = "res://assets/augments/actives_body/ad9_adrenal_overdrive/ad9_adrenal_overdrive.gltf"
+model_space = true
+
+[resource]
+script = ExtResource("1")
+id = &"ad9_adrenal_overdrive"
+display_name = "AD-9 Adrenal Overdrive"
+description = "Toggle LB for a surge of speed. Fire straight out of a sprint, reload and draw faster. Incoming fire shakes you less."
+location = 11
+mass_kg = 0.8
+power_draw_w = 15.0
+heat_w = 15.0
+capacity = 2
+modifiers = Array[ExtResource("2")]([])
+requirements = Array[ExtResource("5")]([SubResource("req_0")])
+synergy = "Needs fast neural processing. The pump adds 1.4 kW of heat and cuts out on overheat."
+visuals = Array[ExtResource("3")]([SubResource("vis_0")])
+behaviour = ExtResource("4")
+short_name = "AD-9"
+deploy_time = 0.1
+recover_time = 0.16
+cooldown_time = 0.45
+charge_max = 8.0
+drain_per_s = 1.0
+regen_per_s = 0.5
+regen_delay = 1.5
+min_to_start = 1.0
+active_power_w = 160.0
+active_heat_w = 1400.0
+speed_mul = 1.28
+fire_rate_mul = 1.18
+reload_mul = 1.45
+handling_mul = 1.4
+flinch_mul = 0.6

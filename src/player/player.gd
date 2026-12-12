@@ -210,8 +210,44 @@ var _floor_collider_id: int = 0
 @onready var _collision: CollisionShape3D = $CollisionShape3D
 
 
+var winch: GrappleWinch
+var anchors: RecoilAnchors
+var creep_scale: float = 1.0
+var spread_scale: float = 1.0
+var penetration_scale: float = 1.0
+var fire_rate_scale: float = 1.0
+var flinch_scale: float = 1.0
+var _vector_dash: bool = false
+var recharge_scale: float = 1.0
+
+
+func _on_killed(victim: Node, info: DamageInfo) -> void:
+	if dead or not body or body.stat(&"kill_heal") <= 0.0:
+		return
+	if not (victim is Enemy or victim is AttackDog) or (info and info.source and info.source != self):
+		return
+	var close: bool = info != null and info.type in [DamageInfo.Type.BLADE, DamageInfo.Type.BLUNT]
+	if clinch and (clinch.victim == victim or clinch.dog == victim):
+		close = true
+	heal(body.stat(&"kill_heal") * (1.5 if close else 1.0))
+	for part: ActivePart in augments.parts.values():
+		part.advance_cooldown(1.0)
+
+
+func _harvest_motion(distance: float, delta: float) -> void:
+	recharge_scale = 1.0
+	var rate: float = body.stat(&"kinetic_power")
+	if dead or rate <= 0.0:
+		return
+	if distance > 8.0 * delta:
+		recharge_scale = 1.35
+	if is_sprinting() or is_sliding() or is_wallrunning() or is_dropkicking():
+		body.power_j = minf(body.power_j + distance * rate, body.stat(&"power_capacity_j"))
+
+
 func _ready() -> void:
 	add_to_group(&"player")
+	EventBus.killed.connect(_on_killed)
 	add_to_group(&"suppressible")
 	set_meta(&"surface", &"flesh")
 	set_meta(&"stops_rounds", true)
@@ -385,7 +421,8 @@ func on_melee_hit(attacker: Node, amount: float, direction: Vector3, push: float
 		dmg = f.call(attacker, dmg, direction)
 	var flat: Vector3 = Vector3(direction.x, 0.0, direction.z).normalized()
 	if dmg > 0.0:
-		velocity += flat * push
+		if not braced():
+			velocity += flat * push
 		take_damage(dmg, -direction)
 	return dmg
 
@@ -516,16 +553,54 @@ func _update_hands() -> void:
 	w.stowed_by = owner_part as ActivePart
 
 
+func braced() -> bool:
+	return anchors != null and anchors.locked
+
+
+func begin_zip(part: GrappleWinch) -> void:
+	if anchors:
+		anchors.stop()
+	_end_dropkick_immediate()
+	_dash_left = 0.0
+	move_state = MoveState.NORMAL
+	_sprinting = false
+	_crouching = false
+	winch = part
+
+
 ## Thrown forward by a part (the ram thrusters): `velocity` for `seconds`,
 ## no steering, no gravity; `on_hit` is called for each living enemy struck.
 func start_dash(dash_velocity: Vector3, seconds: float, on_hit: Callable = Callable()) -> void:
 	_end_dropkick_immediate()
+	if anchors:
+		anchors.stop()
+	if winch:
+		winch.stop()
 	_dash_vel = dash_velocity
+	_vector_dash = false
 	_dash_left = seconds
 	_dash_on_hit = on_hit
 	_dash_struck.clear()
 	move_state = MoveState.NORMAL
 	_crouching = false
+
+
+func start_vector_dash(v: Vector3, seconds: float) -> void:
+	start_dash(v, seconds)
+	velocity = v
+	_vector_dash = true
+	_wall_cd = 0.0
+	_last_wall_normal = Vector3.ZERO
+	_dk_used = false
+	_dk_cd = 0.0
+	_coyote = movement.coyote_time
+	_slide_cd = 0.0
+
+
+func cancel_vector_dash() -> void:
+	if _vector_dash:
+		_dash_left = 0.0
+		_vector_dash = false
 
 
 func is_dashing() -> bool:
@@ -567,7 +642,7 @@ var _last_whizz_ms: int = -1000
 func on_near_miss(shooter: Node, _weapon: WeaponData, distance: float, point: Vector3) -> void:
 	if shooter == self or dead:
 		return
-	suppression = minf(suppression + 0.25 * (1.0 - distance / Ballistics.NEAR_MISS_RADIUS), 1.0)
+	suppression = minf(suppression + flinch_scale * 0.25 * (1.0 - distance / Ballistics.NEAR_MISS_RADIUS), 1.0)
 	var now: int = Time.get_ticks_msec()
 	if now - _last_whizz_ms >= 110:
 		_last_whizz_ms = now
@@ -623,6 +698,7 @@ func set_camera_recoil(deg: Vector3) -> void:
 ## Shakes the view (a blast close by): `amount` 1 is a grenade at arm's
 ## length. Decays over about a second of real time.
 func add_shake(amount: float) -> void:
+	amount *= flinch_scale
 	_shake = clampf(maxf(_shake, amount) + amount * 0.25, 0.0, 2.0)
 
 
@@ -712,6 +788,7 @@ func _physics_process(delta: float) -> void:
 	_tick_prev = _tick_now if global_position.is_equal_approx(_tick_now) else global_position
 	_physics_body(delta)
 	_tick_now = global_position
+	_harvest_motion(_tick_prev.distance_to(_tick_now), delta)
 
 
 func _physics_body(delta: float) -> void:
@@ -763,9 +840,23 @@ func _physics_body(delta: float) -> void:
 	wish.y = 0.0
 	var forward_push: float = -stick.y
 
-	if _dash_left > 0.0:
-		_dash(delta)
+	if winch:
+		_jump_buffer = 0.0
+		winch.step_zip(delta, jump_pressed)
+		_slide_move()
 		return
+	if anchors and (jump_pressed or (input_enabled and Input.is_action_just_pressed(&"sprint"))):
+		anchors.stop()
+	if _dash_left > 0.0:
+		if _vector_dash and ((b_pressed and is_on_floor()) or (jump_pressed and not is_on_floor() and dropkick_config != null)):
+			_dash_left = 0.0
+			if jump_pressed:
+				_jump_buffer = 0.0
+				_start_dropkick(Vector3(velocity.x, 0, velocity.z), wish, stick)
+				return
+		else:
+			_dash(delta)
+			return
 	match move_state:
 		MoveState.MANTLE:
 			_mantle(delta)
@@ -807,6 +898,9 @@ func _physics_body(delta: float) -> void:
 	elif _crouching:
 		speed = cfg.crouch_speed
 	speed *= move_scale * aug_move_scale * speed_factor()
+	if braced():
+		speed *= creep_scale
+		horizontal = horizontal.limit_length(speed)
 	var agility: float = body.stat(&"agility")
 	if is_on_floor():
 		# Momentum above a full sprint carries; anything slower (aiming,
@@ -917,7 +1011,7 @@ func _update_gait(delta: float) -> void:
 	var footed: bool = not dead and _dash_left <= 0.0 and (move_state == MoveState.WALLRUN or (is_on_floor() and move_state == MoveState.NORMAL))
 	if move_state == MoveState.WALLRUN:
 		local_vel.y = 0.0
-	gait.update(dt, local_vel, footed, _crouching)
+	gait.update(dt * sqrt(fire_rate_scale), local_vel, footed, _crouching)
 	if not movement.footsteps:
 		return
 	for f: Vector2 in gait.footfalls:
@@ -954,6 +1048,10 @@ func _dash(delta: float) -> void:
 	if moved < _dash_vel.length() * delta * 0.25 * TimeControl.player_boost():
 		_dash_left = 0.0
 	if _dash_left <= 0.0:
+		if _vector_dash:
+			_coyote = movement.coyote_time
+			_slide_cd = 0.0
+			return
 		# Come out of it running, not flying.
 		var h: Vector3 = Vector3(_dash_vel.x, 0.0, _dash_vel.z)
 		velocity = h.normalized() * minf(h.length(), movement.sprint_speed * 1.2) + Vector3.UP * minf(velocity.y, 2.0)
@@ -1023,6 +1121,8 @@ func _slide_move() -> void:
 
 
 func _start_slide(horizontal: Vector3) -> void:
+	if weapon():
+		weapon().motion_reload()
 	var cfg: MovementConfig = movement
 	move_state = MoveState.SLIDE
 	_sprinting = false
@@ -1304,6 +1404,8 @@ static func dropkick_damage(cfg: DropkickConfig, push: float, dilated: bool = fa
 
 
 func _start_dropkick(horizontal: Vector3, wish: Vector3, stick: Vector2) -> void:
+	if weapon():
+		weapon().motion_reload()
 	var cfg: DropkickConfig = dropkick_config
 	var cam_fwd: Vector3 = -global_basis.z
 	cam_fwd.y = 0.0

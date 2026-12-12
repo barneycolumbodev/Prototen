@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="PartData" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://src/body/part_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
+[ext_resource type="Script" path="res://src/body/part_visual.gd" id="3"]
+[ext_resource type="Script" path="res://src/body/stat_requirement.gd" id="4"]
+
+[sub_resource type="Resource" id="mod_0"]
+script = ExtResource("2")
+stat = &"connectivity"
+add = 2.0
+mul = 1.0
+
+[sub_resource type="Resource" id="mod_1"]
+script = ExtResource("2")
+stat = &"drone_perf"
+add = 0.0
+mul = 1.3
+
+[sub_resource type="Resource" id="mod_2"]
+script = ExtResource("2")
+stat = &"signature"
+add = 0.0
+mul = 1.08
+
+[sub_resource type="Resource" id="vis_0"]
+script = ExtResource("3")
+socket = &"root"
+scene_path = "res://assets/augments/passives/dt2_dual_band_relay/dt2_dual_band_relay.gltf"
+model_space = true
+
+[resource]
+script = ExtResource("1")
+id = &"dt2_dual_band_relay"
+display_name = "DT-2 Dual-Band Transceiver"
+description = "Two narrow transmitters split the flight and sensor feeds. The second carrier is easier to detect."
+location = 2
+mass_kg = 0.2
+power_draw_w = 35.0
+heat_w = 20.0
+capacity = 2
+modifiers = Array[ExtResource("2")]([SubResource("mod_0"), SubResource("mod_1"), SubResource("mod_2")])
+requirements = Array[ExtResource("4")]([])
+synergy = "30% faster drones, longer flights and faster reprints. Add MR-1 for 3.5 connectivity with a free cranial socket."
+visuals = Array[ExtResource("3")]([SubResource("vis_0")])

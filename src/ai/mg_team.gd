@@ -591,7 +591,12 @@ func _act_deployed(p: Player, delta: float) -> void:
 		return
 	var target_pos: Vector3 = Vector3.INF
 	var direct: bool = false
-	if gunner.sees_player:
+	var decoy: bool = gunner.squad != null and gunner.squad.has_active_decoy()
+	if decoy:
+		direct = true
+		unseen_deployed_for = 0.0
+		target_pos = gunner.squad.decoy_pos + Vector3.UP * 0.45
+	elif gunner.sees_player:
 		direct = true
 		unseen_deployed_for = 0.0
 		suppress_left = c.mg_suppress_time
@@ -606,6 +611,8 @@ func _act_deployed(p: Player, delta: float) -> void:
 	var target_yaw: float = aim_yaw
 	var target_pitch: float = 0.0
 	var ref_pos: Vector3 = p.global_position if gunner.sees_player else (gunner.last_known if gunner.last_known != Vector3.INF else p.global_position)
+	if decoy:
+		ref_pos = target_pos
 	var to_ref: Vector3 = _flat(ref_pos - gunner.global_position)
 	var dist_ref: float = to_ref.length()
 	var arc_rad: float = deg_to_rad(c.mg_arc_half_deg)

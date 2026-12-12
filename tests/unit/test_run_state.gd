@@ -6,10 +6,10 @@ var cfg: SurvivalConfig = preload("res://data/run/survival.tres")
 var lib: PartLibrary = preload("res://data/body/part_library.tres")
 
 
-func _run(doctrine: String = "Ghost", seed_value: int = 7) -> RunState:
+func _run(doctrine: String = "Ghost", seed_value: int = 7, active_index: int = 0) -> RunState:
 	var r: RunState = RunState.new(cfg, seed_value)
 	var d: Doctrine = cfg.doctrine_named(doctrine)
-	r.start(d, cfg.starter_weapons[0], d.starter_actives[0])
+	r.start(d, cfg.starter_weapons[0], d.starter_actives[active_index])
 	return r
 
 
@@ -100,7 +100,7 @@ func test_affinity_pulls_more_of_the_same() -> void:
 
 
 func test_taking_an_upgrade_keeps_the_dpad_slot() -> void:
-	var r: RunState = _run("Velocity", 9)
+	var r: RunState = _run("Velocity", 9, 1)
 	var setae: RunItem = cfg.item_by_id(&"sx8_urticating_setae")
 	r.take(r.make_offer(setae))
 	assert_eq(r.loadout.slot_of(&"sx8_urticating_setae"), 2)
@@ -168,7 +168,7 @@ func test_when_the_arm_would_cost_an_active_there_is_a_choice() -> void:
 
 func test_a_passive_that_would_push_out_an_active_never_drops() -> void:
 	# Velocity: SA-2 and RX-9 fill both nervous-system slots; ER-2 and MR-1 would push one out.
-	var r: RunState = _run("Velocity", 2)
+	var r: RunState = _run("Velocity", 2, 1)
 	var ids: Array[StringName] = []
 	for it: RunItem in r.eligible(RunItem.Kind.PASSIVE):
 		ids.append(it.id())

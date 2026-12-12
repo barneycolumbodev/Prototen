@@ -622,7 +622,7 @@ func _done() -> void:
 	swarm_t = -1.0
 	_buzz.stop()
 	if body and _goal_heal > 0.0:
-		body.heat_j = minf(body.heat_j + cfg.heat_j, body.frame.heat_capacity_j)
+		body.heat_j = minf(body.heat_j + cfg.heat_j, body.stat(&"heat_capacity_j"))
 	target = null
 	stop()
 

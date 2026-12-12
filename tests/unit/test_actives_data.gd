@@ -16,9 +16,9 @@ func _operator_with(ids: Array[StringName]) -> BodyLoadout:
 	return lo
 
 
-func test_the_library_has_twelve_actives_with_behaviours() -> void:
+func test_the_library_has_all_actives_with_behaviours() -> void:
 	var acts: Array[ActivePartData] = lib.actives()
-	assert_eq(acts.size(), 12, "RX-9, GX-4, the seven of 2026-11-10, the SX-8, the LC-6 and the HV-3")
+	assert_eq(acts.size(), 20, "Original twelve and both W3 tiers")
 	for a: ActivePartData in acts:
 		assert_not_null(a.behaviour, String(a.id))
 		assert_ne(a.short_name, "", String(a.id))

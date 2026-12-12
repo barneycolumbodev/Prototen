@@ -420,6 +420,148 @@ elif PART == "hv3_harvester_hive":
     C.add_piece("canister", "forearm.L", hi, lo)
     views = (("side", (1.3, -1.3, 1.25), (0.45, 0.0, 1.1), 60), ("hand", (0.95, -0.55, 0.95), (0.5, 0.0, 0.92), 40))
 
+# Plan 2026. Body-space coordinates in metres, +Y aft. Keep the two
+# shoulder launches on opposite sides and the steam bank below both.
+elif PART == "vj4_vector_thrusters":
+    def build(det, out):
+        for sign in (-1, 1):
+            p = V((0.122 * sign, 0.145, 1.40))
+            d = (Z - X * sign * 0.23 - Y * 0.25).normalized()
+            out.append(C.slab("yoke", p - Y * 0.034, (X, Y, Z), (0.082, 0.057, 0.144), METAL, det, 0.006))
+            out.append(C.cyl("vessel", p - d * 0.055, p + d * 0.108, 0.045, GRAFT, det, 12, 0.004, 0.032))
+            for i in range(5):
+                q = p + d * (0.09 - i * 0.012)
+                out.append(C.cyl("rib", q, q + d * 0.006, 0.037 + i * 0.001, METAL, det, 12))
+            out.append(C.cyl("valve", p - d * 0.057, p - d * 0.07, 0.038, HAZARD, det, 16))
+            out.append(C.cyl("gimbal", p - d * 0.068, p - d * 0.093, 0.028, STEEL, det, 16))
+            q = p - d * 0.089
+            axis = (d - Y * 0.39).normalized()
+            out.append(C.cyl("bell", q, q - axis * 0.05, 0.03, METAL, det, 16, 0.002, 0.044))
+            out.append(C.cyl("lip", q - axis * 0.046, q - axis * 0.055, 0.045, COPPER, det, 16))
+            out.append(C.cyl("throat", q - axis * 0.055, q - axis * 0.056, 0.039, RUBBER, False, 16))
+            out.append(C.cyl("jet", q - axis * 0.056, q - axis * 0.057, 0.024, GLOW, False, 16))
+            for j in range(3):
+                out.append(C.slab("fuel", p + Y * 0.04 - d * (0.008 + 0.013 * j), (X, Y, Z), (0.032, 0.011, 0.005), GLOW, False))
+    C.add_piece("jets", "chest", *both(build))
+
+elif PART == "ps2_acoustic_lure":
+    def build(det, out):
+        p = V((0.189, 0.125, 1.493))
+        d = (Z - Y * 0.24).normalized()
+        out.append(C.slab("lock", p - Y * 0.032, (X, Y, Z), (0.082, 0.085, 0.09), GRAFT, det, 0.005))
+        out.append(C.cyl("cassette", p - d * 0.058, p + d * 0.086, 0.057, METAL, det, 8, 0.003))
+        for i in range(2):
+            q = p + d * (0.016 + i * 0.063)
+            out.append(C.cyl("puck", q, q + d * 0.042, 0.06, GRAFT, det, 16))
+            out.append(C.cyl("rim", q + d * 0.022, q + d * 0.03, 0.061, HAZARD, det, 16))
+            out.append(C.cyl("band", q + d * 0.01, q + d * 0.014, 0.061, GLOW, False, 16))
+        out.append(C.cyl("grille", q + d * 0.042, q + d * 0.046, 0.039, STEEL, det, 16))
+        for i in range(-2, 3):
+            a = q + d * 0.046 + (Y + Z * 0.24) * 0.011 * i
+            out.append(C.slab("vent", a, (X, d.cross(X), d), (0.056 - abs(i) * 0.008, 0.006, 0.002), RUBBER, False))
+    C.add_piece("cassette", "chest", *both(build))
+
+elif PART == "sr1_spotter_drone":
+    def build(det, out):
+        p = V((-0.148, 0.154, 1.493))
+        out.append(C.slab("dock", p - Y * 0.051, (X, Y, Z), (0.118, 0.065, 0.163), METAL, det, 0.005))
+        out.append(C.prism("keel", C.chamfer_rect(0.047, 0.092, 0.02), (p, X, -Z, Y), 0.06, GRAFT, det, 0.003))
+        for sign in (-1, 1):
+            for i in (-1, 1):
+                q = p + X * sign * 0.073 + Z * i * 0.052
+                out.append(C.cyl("fan", q, q + Y * 0.039, 0.05, METAL, det, 24))
+                out.append(C.cyl("duct", q + Y * 0.039, q + Y * 0.04, 0.042, RUBBER, False, 24))
+                for j in range(4):
+                    a = math.pi * j / 4
+                    u = X * math.sin(a) + Z * math.cos(a)
+                    out.append(C.slab("blade", q + Y * 0.041, (u, Y.cross(u), Y), (0.081, 0.009, 0.003), GRAFT, det))
+                out.append(C.cyl("hub", q + Y * 0.041, q + Y * 0.049, 0.014, COPPER, det, 12))
+        for k, (r, mat) in enumerate([(0.032, STEEL), (0.027, RUBBER), (0.019, GLOW)]):
+            out.append(C.cyl("optic", p + Y * (0.059 + 0.006*k), p + Y * (0.065 + 0.006*k), r, mat, det, 24))
+    C.add_piece("argus", "chest", *both(build))
+
+elif PART == "ad9_adrenal_overdrive":
+    p = V((0.09, -0.13, 1.408))
+    def build(det, out):
+        out.append(C.prism("socket", C.chamfer_rect(0.046, 0.058, 0.014), (p + Y * 0.04, X, Z, -Y), 0.045, GRAFT, det, 0.003))
+        for i in range(-1, 2):
+            q = p + X * i * 0.027 - Y * 0.011
+            out.append(C.cyl("cartridge", q - Z * 0.036, q + Z * 0.036, 0.011, COPPER, det, 12))
+            for s in (-1, 1):
+                out.append(C.cyl("cap", q + Z * s * 0.026, q + Z * s * 0.042, 0.013, METAL, det, 12))
+            out.append(C.slab("sight", q - Y * 0.011, (X, Y, Z), (0.005, 0.003, 0.043), GLOW, False))
+        out.append(C.slab("release", p - Y * 0.014 - Z * 0.047, (X, Y, Z), (0.069, 0.017, 0.009), HAZARD, det))
+    C.add_piece("injector", "chest", *both(build))
+
+elif PART == "tv6_thermal_purge":
+    def build(det, out):
+        p = V((0, 0.14, 1.219))
+        out.append(C.prism("sink", C.chamfer_rect(0.144, 0.064, 0.021), (p - Y * 0.045, X, -Z, Y), 0.061, METAL, det, 0.004))
+        for s in (-1, 1):
+            a = p + X * s * 0.067 + Y * 0.02
+            out.append(C.slab("intake", a, (X, Y, Z), (0.118, 0.015, 0.094), RUBBER, det))
+            for i in range(-3, 4):
+                q = a + Z * i * 0.014 + Y * 0.011
+                out.append(C.slab("fin", q, (X, Y*0.87-Z*0.5, Y*0.5+Z*0.87), (0.112, 0.028, 0.006), COPPER if i == 3 else STEEL, det))
+            q = a + X * s * 0.062
+            out.append(C.cyl("duct", q - Z * 0.049, q + Z * 0.049, 0.012, GRAFT, det, 12))
+        out.append(C.slab("spine", p + Y * 0.034, (X, Y, Z), (0.021, 0.025, 0.13), GRAFT, det))
+        out.append(C.slab("gauge", p + Y * 0.047, (X, Y, Z), (0.007, 0.002, 0.086), GLOW, False))
+    C.add_piece("louvers", "spine", *both(build))
+
+elif PART == "gl2_grapple_winch":
+    p, d, u, n = arm_frame("L", 0.53)
+    def build(det, out):
+        out.append(C.prism("slide", C.chamfer_rect(0.103, 0.033, 0.013), (p - n * 0.011, d, -u, n), 0.03, GRAFT, det))
+        for i in (-1, 1):
+            q = p + n * 0.022 + u * 0.023 * i
+            out.append(C.cyl("guide", q - d * 0.044, q + d * 0.106, 0.006, STEEL, det, 12))
+        q = p - d * 0.026 + n * 0.017
+        for k, (r, mat) in enumerate([(0.041, METAL), (0.036, COPPER), (0.036, COPPER), (0.041, METAL), (0.025, GRAFT), (0.012, GLOW)]):
+            out.append(C.cyl("reel", q + n * k * 0.006, q + n * (k+1) * 0.006, r, mat, det, 24))
+        a = p + d * 0.089 + n * 0.034
+        out.append(C.cyl("shoe", a - d * 0.033, a + d * 0.021, 0.018, HAZARD, det, 8))
+        out.append(C.cyl("sleeve", a, a + d * 0.025, 0.019, METAL, det, 8))
+    C.add_piece("winch", "forearm.L", *both(build))
+
+elif PART == "ej4_directed_jammer":
+    def build(det, out):
+        p = V((-0.207, 0.107, 1.497))
+        out.append(C.slab("housing", p, (X, Y, Z), (0.095, 0.072, 0.177), GRAFT, det, 0.006))
+        for i in (-1, 0, 1):
+            q = p + X * 0.032 * i
+            out.append(C.cyl("cell", q - Z * 0.058 + Y * 0.042, q + Z * 0.06 + Y * 0.042, 0.015, COPPER, det, 12))
+            d = (Z + X * i * 0.32).normalized()
+            a = q + Z * 0.075
+            out.append(C.cyl("pivot", a - Y * 0.027, a + Y * 0.04, 0.016, STEEL, det, 12))
+            out.append(C.slab("aerial", a + d * 0.076, (Y.cross(d), Y, d), (0.025, 0.021, 0.15), METAL, det, 0.002))
+            out.append(C.slab("signal", a + d * 0.105 + Y * 0.011, (Y.cross(d), Y, d), (0.009, 0.002, 0.064), GLOW, False))
+        for i in (-1, 1):
+            out.append(C.slab("clamp", p + Z * i * 0.042 + Y * 0.058, (X, Y, Z), (0.109, 0.013, 0.014), METAL, det))
+    C.add_piece("antenna", "chest", *both(build))
+
+elif PART == "ba2_recoil_anchors":
+    def build(det, out):
+        for s in (-1, 1):
+            p = V((0.159 * s, 0.144, 1.25))
+            d = (Z - X * 0.13 * s).normalized()
+            u = Y.cross(d)
+            out.append(C.slab("brace", p + d * 0.077 - Y * 0.036, (u, Y, d), (0.097, 0.083, 0.179), GRAFT, det, 0.006))
+            out.append(C.cyl("pylon", p - d * 0.054, p + d * 0.174, 0.037, METAL, det, 8, 0.003))
+            for i in (-1, 1):
+                q = p + u * 0.039 * i + Y * 0.023
+                out.append(C.cyl("piston", q - d * 0.13, q + d * 0.167, 0.011, STEEL, det, 12))
+            for t in (-0.046, 0.097, 0.164):
+                a = p + d * t
+                out.append(C.cyl("band", a, a + d * 0.019, 0.054, GRAFT, det, 8))
+                out.append(C.cyl("trim", a, a + d * 0.005, 0.055, HAZARD, det, 8))
+            out.append(C.cyl("shaft", p - d * 0.148, p - d * 0.048, 0.026, STEEL, det, 12))
+            out.append(C.slab("foot", p - d * 0.146, (u, Y, d), (0.115, 0.106, 0.035), METAL, det, 0.006))
+            for i in (-1, 0, 1):
+                a = p - d * 0.156 + u * i * 0.038
+                out.append(C.slab("tread", a, (u, Y, d), (0.022, 0.111, 0.034), RUBBER, det, 0.003))
+    C.add_piece("stays", "spine", *both(build))
+
 else:
     raise SystemExit("unknown part " + PART)
 

@@ -131,6 +131,7 @@ class Projectile:
 	var mass_kg: float = 0.002
 	var age: float = 0.0
 	var travelled: float = 0.0
+	var armor_penetration: float = 1.0
 	var penetrations: int = 0
 	var ricochets: int = 0
 	var alive: bool = true
@@ -256,7 +257,8 @@ func _build_embers() -> void:
 ## `glow`: drawn as a hot streak of this colour (alpha > 0), like an ember round
 ## but without setting anything alight.
 func fire(weapon: WeaponData, origin: Vector3, direction: Vector3, shooter: Node = null,
-		tracer_from: Vector3 = Vector3.INF, volley: int = 0, power: float = 1.0, glow: Color = Color(0, 0, 0, 0)) -> int:
+		tracer_from: Vector3 = Vector3.INF, volley: int = 0, power: float = 1.0, glow: Color = Color(0, 0, 0, 0),
+		armor_penetration: float = 1.0) -> int:
 	var p: Projectile = Projectile.new()
 	p.id = _next_id
 	p.volley = volley if volley != 0 else p.id
@@ -264,6 +266,7 @@ func fire(weapon: WeaponData, origin: Vector3, direction: Vector3, shooter: Node
 	rounds_fired += 1
 	p.weapon = weapon
 	p.shooter = shooter
+	p.armor_penetration = armor_penetration
 	p.position = origin
 	var speed: float = weapon.muzzle_velocity * sqrt(clampf(power, 0.01, 4.0))
 	p.velocity = direction.normalized() * speed
@@ -658,6 +661,7 @@ func _contact(p: Projectile, res: Dictionary, space: PhysicsDirectSpaceState3D) 
 	var w: WeaponData = p.weapon
 	var collider: Object = res["collider"]
 	var surface: SurfaceMaterial = SurfaceLibrary.shared().for_collider(collider)
+	var armor_scale: float = p.armor_penetration if surface.id == &"armor_plate" else 1.0
 	var normal: Vector3 = res["normal"]
 	var point: Vector3 = res["position"]
 	var dir: Vector3 = p.velocity.normalized()
@@ -700,7 +704,7 @@ func _contact(p: Projectile, res: Dictionary, space: PhysicsDirectSpaceState3D) 
 		if stops:
 			pass
 		elif p.penetrations < w.max_penetrations and surface.resistance_j_per_cm > 0.0:
-			exit = _find_exit(space, collider, point, dir, hit.energy_in, w, surface, hit.speed_in)
+			exit = _find_exit(space, collider, point, dir, hit.energy_in * armor_scale, w, surface, hit.speed_in)
 		elif surface.resistance_j_per_cm <= 0.0:
 			exit = {"position": point + dir * 0.001, "normal": -normal}
 		if stops:
@@ -716,7 +720,7 @@ func _contact(p: Projectile, res: Dictionary, space: PhysicsDirectSpaceState3D) 
 			hit.exit_point = exit_point
 			hit.exit_normal = exit["normal"]
 			hit.thickness = point.distance_to(exit_point)
-			hit.energy_out = maxf(0.0, hit.energy_in - w.penetration_cost(surface, hit.thickness, hit.speed_in))
+			hit.energy_out = maxf(0.0, hit.energy_in - w.penetration_cost(surface, hit.thickness, hit.speed_in) / armor_scale)
 			var out_dir: Vector3 = _scatter(dir, surface.exit_deflection_deg * (1.0 - hit.energy_out / hit.energy_in))
 			p.velocity = out_dir * sqrt(2.0 * hit.energy_out / p.mass_kg)
 			p.penetrations += 1

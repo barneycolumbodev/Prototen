@@ -1,0 +1,53 @@
+[gd_resource type="Resource" script_class="SpotterDroneData" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://src/augments/active/spotter_drone/spotter_drone_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
+[ext_resource type="Script" path="res://src/body/part_visual.gd" id="3"]
+[ext_resource type="Script" path="res://src/augments/active/spotter_drone/spotter_drone.gd" id="4"]
+[ext_resource type="Script" path="res://src/body/stat_requirement.gd" id="5"]
+
+[sub_resource type="Resource" id="req_0"]
+script = ExtResource("5")
+stat = &"connectivity"
+at_least = 2.0
+reason = "autonomous target-sharing requires neural bandwidth"
+
+[sub_resource type="Resource" id="vis_0"]
+script = ExtResource("3")
+socket = &"root"
+scene_path = "res://assets/augments/actives_body/sr1_spotter_drone/sr1_spotter_drone.gltf"
+model_space = true
+
+[resource]
+script = ExtResource("1")
+id = &"sr1_spotter_drone"
+display_name = "SR-1 Argus Spotter Drone"
+description = "LB launches Argus overhead. Tap again to hold above the aimed point or resume following. Diamonds track targets through cover and show their aim."
+location = 15
+mass_kg = 3.0
+power_draw_w = 25.0
+heat_w = 10.0
+capacity = 2
+modifiers = Array[ExtResource("2")]([])
+requirements = Array[ExtResource("5")]([SubResource("req_0")])
+synergy = "Tagged weak points take extra damage. Slows lookout reports in range. Drone efficiency improves flight time, speed and reprints."
+visuals = Array[ExtResource("3")]([SubResource("vis_0")])
+behaviour = ExtResource("4")
+short_name = "SR-1"
+deploy_time = 0.25
+recover_time = 0.08
+cooldown_time = 0.3
+charge_max = 1.0
+drain_per_s = 0.0
+regen_per_s = 0.06
+regen_delay = 0.0
+min_to_start = 1.0
+active_power_w = 0.0
+active_heat_w = 0.0
+scene_path = "res://assets/augments/sr1_spotter_drone/sr1_spotter_drone.gltf"
+duration = 18.0
+scan_radius = 32.0
+damage_amp = 1.22
+hover_height = 6.0
+hp = 40.0
+speed = 8.0

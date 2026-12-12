@@ -1067,3 +1067,13 @@ Please try:
 - Notes from the owner:
 - Follow-ups: W3 will add the 11 new passives and 8 new actives to fill out the Track `core_chain`s (e.g., `vj4_vector_thrusters`, `ps2_acoustic_lure`, `sr1_spotter_drone`, `ad9_adrenal_overdrive`); W4 will wire `RadioDirector`, Handler comms, and reactive enemy callout lines (e.g., `drone_spotted`); cloud software-Vulkan screenshot capture (`tools/screenshot.sh` default `mobile` renderer) timed out in this VM so captures used `gl_compatibility`.
 
+
+## 2026-12-12 — W3 field hardware
+
+The 11 passives and eight actives are available in Sandbox and Survival. See [the controller guide](design.md#38-field-hardware-plan-2026-w3-2026-12-11) for controls and combinations.
+
+- **First run.** In Sandbox equip FR-2 rails, KD-4 knees, VJ-4 thrusters and GL-2 grapple. Select VJ-4 and tap LB with a sideways stick, then B to slide. Select GL-2, aim at the mezzanine, tap LB and press A during the pull to dive.
+- **Phantom.** Try a suppressed shot under TC-4 with SB-4 installed. Send Argus to hold over a doorway and pilot a Shrike while the tags stay up.
+- **Heat.** Use AD-9 with SA-2, CB-4 and TV-6. Vent above 75% and check the steam against a bright backdrop.
+- **Cloud checks.** Godot 4.7.2 validated 339 scripts. The final focused check passed 67 tests with 2,206 assertions. The earlier 261-test run reported three failures affecting the drone witness, squad composition and the wrapped torso grid. All three passed on focused reruns. The larger run also logged shutdown resource warnings. No Android device or APK verification yet.
+- **Mobile renderer captures.** [Thrusters](previews/w3_vj4_vector_thrusters.png) · [Argus](previews/w3_argus.png) · [Grapple](previews/w3_reel.png) · [Purge](previews/w3_cloud.png)

@@ -1,0 +1,51 @@
+[gd_resource type="Resource" script_class="PartData" load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://src/body/part_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
+[ext_resource type="Script" path="res://src/body/part_visual.gd" id="3"]
+[ext_resource type="Script" path="res://src/body/stat_requirement.gd" id="4"]
+
+[sub_resource type="Resource" id="mod_0"]
+script = ExtResource("2")
+stat = &"slide_reload"
+add = 0.65
+mul = 1.0
+
+[sub_resource type="Resource" id="mod_1"]
+script = ExtResource("2")
+stat = &"slide"
+add = 0.0
+mul = 1.18
+
+[sub_resource type="Resource" id="mod_2"]
+script = ExtResource("2")
+stat = &"agility"
+add = 0.0
+mul = 1.1
+
+[sub_resource type="Resource" id="mod_3"]
+script = ExtResource("2")
+stat = &"noise"
+add = 0.0
+mul = 1.15
+
+[sub_resource type="Resource" id="vis_0"]
+script = ExtResource("3")
+socket = &"root"
+scene_path = "res://assets/augments/passives/kd4_gyro_knees/kd4_gyro_knees.gltf"
+model_space = true
+
+[resource]
+script = ExtResource("1")
+id = &"kd4_gyro_knees"
+display_name = "KD-4 Gyro-Knee Servos"
+description = "Gyros under the kneecaps steady a sliding reload. The drives whine at speed."
+location = 8
+mass_kg = 4.5
+power_draw_w = 25.0
+heat_w = 15.0
+capacity = 2
+modifiers = Array[ExtResource("2")]([SubResource("mod_0"), SubResource("mod_1"), SubResource("mod_2"), SubResource("mod_3")])
+requirements = Array[ExtResource("4")]([])
+synergy = "Each slide or dropkick feeds up to 65% of your current magazine from reserve."
+visuals = Array[ExtResource("3")]([SubResource("vis_0")])

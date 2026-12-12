@@ -37,12 +37,14 @@ func test_mk3_is_the_part_as_built_and_lower_marks_are_copies() -> void:
 	for it: RunItem in _active_items():
 		var part: ActivePartData = it.item as ActivePartData
 		assert_same(it.active_at(3), part, "%s Mk III is the Sandbox part" % it.id())
-		var mk1: ActivePartData = it.active_at(1)
-		assert_ne(mk1, part)
-		assert_eq(mk1.id, part.id, "same id: the loadout and D-pad still know it")
-		assert_string_contains(mk1.display_name, "Mk I")
-		for k: StringName in it.mk1:
-			assert_eq(str(mk1.get(k)), str(it.mk1[k]), "%s Mk I %s applied" % [it.id(), k])
+		for mark: int in [1, 2]:
+			var copy: ActivePartData = it.active_at(mark)
+			assert_ne(copy, part)
+			assert_eq(copy.id, part.id, "the loadout and D-pad still know it")
+			assert_string_contains(copy.display_name, "Mk I" if mark == 1 else "Mk II")
+			var overrides: Dictionary[StringName, Variant] = it.overrides(mark)
+			for k: StringName in overrides:
+				assert_eq(str(copy.get(k)), str(overrides[k]), "%s Mk %d %s applied" % [it.id(), mark, k])
 	# The resource on disk is untouched.
 	var rx9: ActivePartData = lib.find(&"rx9_reflex_overclock") as ActivePartData
 	assert_eq(rx9.charge_max, 8.0)

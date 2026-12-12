@@ -52,6 +52,10 @@ var _last_casing: float = -10.0
 func _ready() -> void:
 	_rng.randomize()
 	_make_buses()
+	# Small, single-variant graft cues. Resolve them before the first activation.
+	for cue: StringName in [&"vj4_burn", &"ps2_pop", &"ps2_echo", &"ps2_flash", &"sr1_scan",
+			&"ad9_beat", &"tv6_vent", &"gl2_reel", &"ej4_pulse", &"ba2_clamp", &"kr5_denied"]:
+		bank(cue)
 	for i: int in VOICES_3D:
 		var p: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
 		p.bus = &"SFX"

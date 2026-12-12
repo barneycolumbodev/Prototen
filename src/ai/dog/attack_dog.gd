@@ -326,6 +326,17 @@ func face(yaw: float) -> void:
 
 # ------------------------------------------------------------------ hits
 
+var spot_amp: float = 1.0
+var stun_left: float = 0.0
+
+
+func disorient(seconds: float) -> void:
+	if alive and not thrown and not clinched:
+		stun_left = maxf(stun_left, seconds)
+		_enter(State.FLINCH)
+		_play(&"flinch", 0.04)
+
+
 func on_part_hit(p: HitboxPart, hit: BallisticHit) -> void:
 	var zone: StringName = p.get_meta(&"zone")
 	last_hit = hit
@@ -340,6 +351,8 @@ func on_part_hit(p: HitboxPart, hit: BallisticHit) -> void:
 		return
 	var mult: float = config.zone_multipliers.get(zone, 1.0)
 	var dmg: float = hit.damage.amount * mult
+	if hit.shooter is Player and (head or mult > 1.0):
+		dmg *= spot_amp
 	var push: Vector3 = _flat(hit.direction) * clampf(hit.damage.impulse * config.knock_per_impulse * TimeControl.impact_multiplier(), 0.0, 6.0)
 	_hurt(dmg, push, hit.shooter, hit)
 	EventBus.target_hit.emit(&"kill" if not alive else (&"headshot" if head else &"hit"), hit)
@@ -353,19 +366,19 @@ func on_part_burn(_p: HitboxPart, hit: BallisticHit) -> void:
 
 
 ## A blast (Explosion.detonate) or a blow (the R3 strike). `push` in m/s.
-func strike(damage: float, push: Vector3, from: Node) -> void:
+func strike(damage: float, push: Vector3, from: Node, kind: DamageInfo.Type = DamageInfo.Type.BLUNT) -> void:
 	if not alive:
 		_knock += push * 0.5
 		set_physics_process(true)
 		return
-	_hurt(damage, push, from, null)
+	_hurt(damage, push, from, null, kind)
 
 
-func _hurt(dmg: float, push: Vector3, _from: Node, hit: BallisticHit) -> void:
+func _hurt(dmg: float, push: Vector3, from: Node, hit: BallisticHit, kind: DamageInfo.Type = DamageInfo.Type.BLUNT) -> void:
 	health -= dmg
 	_knock += push
 	if health <= 0.0:
-		die(hit)
+		die(hit, from, kind)
 		return
 	if dmg >= config.flinch_damage and state != State.LUNGE:
 		_enter(State.FLINCH)
@@ -373,7 +386,7 @@ func _hurt(dmg: float, push: Vector3, _from: Node, hit: BallisticHit) -> void:
 		Sfx.play_at(&"dog_yelp", head_position(), 0.0, 0.1)
 
 
-func die(hit: BallisticHit = null) -> void:
+func die(hit: BallisticHit = null, struck_by: Node = null, kind: DamageInfo.Type = DamageInfo.Type.BLUNT) -> void:
 	if not alive:
 		return
 	alive = false
@@ -389,7 +402,12 @@ func die(hit: BallisticHit = null) -> void:
 		create_tween().tween_method(_set_rim, 1.0, 0.0, 0.8)
 	_run_vel = Vector3(velocity.x, 0.0, velocity.z) * 0.5
 	Sfx.play_at(&"dog_death", head_position(), -1.0, 0.08)
-	EventBus.killed.emit(self, hit.damage if hit else null)
+	var info: DamageInfo = hit.damage if hit else null
+	if info == null and struck_by:
+		info = DamageInfo.new()
+		info.type = kind
+		info.source = struck_by
+	EventBus.killed.emit(self, info)
 	died.emit(self)
 
 
@@ -454,6 +472,10 @@ func _physics_process(delta: float) -> void:
 			Sfx.play_at(&"dog_yelp", head_position(), 2.0, 0.15)
 		_move(Vector3.ZERO, delta)
 		return
+	if stun_left > 0.0 and alive:
+		stun_left = maxf(stun_left - delta, 0.0)
+		_move(Vector3.ZERO, delta)
+		return
 	match state:
 		State.CHASE:
 			want = _chase(delta)
@@ -513,7 +535,8 @@ func _chase(delta: float) -> Vector3:
 	var d: float = to.length()
 	var reveal_m: float = player.body.cloak_reveal_m if player.body else 3.0
 	var scent_pickup: float = maxf(reveal_m * 1.8, 5.5)
-	if player.body != null and player.body.cloak > 0.6 and d > scent_pickup:
+	if (player.body != null and player.body.cloak > 0.6 and d > scent_pickup) or \
+			SteamCloud.blocks(self, chest_position(), target + Vector3.UP):
 		_lost_visual = true
 		if _last_known == Vector3.INF:
 			_last_known = global_position + Vector3(_rng.randf_range(-4.0, 4.0), 0.0, _rng.randf_range(-4.0, 4.0))

@@ -153,7 +153,7 @@ part("ct7_trauma_plating", "CT-7 Ceramic Trauma Plating", TORSO, 18.0, 0, 0, 3,
 part("rp2_ram_plating", "RP-2 Reactive Ram Plating", TORSO, 11.0, 0, 0, 2,
      [("impact", 0, 1.7), ("damage_per_kj", 0, 0.88), ("melee_power", 0, 1.15), ("profile", 0, 1.1), ("agility", 0, 0.95)],
      "Wedge plates on the shoulders and a prow down the sternum, faced with reactive tiles that fire on contact. Built for going through people.",
-     synergy="Impact multiplies slide and melee knockback: with mass and strength, slides break bodies.",
+     synergy="Impact multiplies slide and melee knockback: with mass and strength, slides throw men higher and the ram charge breaks bodies.",
      vis=scene("res://assets/augments/passives/rp2_ram_plating/rp2_ram_plating.gltf", *pair("clavicle", BOX, (0.12, 0.03, 0.12), (0.0, 0.12, 0.0), "plate")))
 part("ab1_ablative_shell", "AB-1 Ablative Polymer Shell", TORSO, 7.0, 0, 0, 2,
      [("damage_per_kj", 0, 0.75), ("signature", 0, 0.85), ("regen_rate", 0, 0.85), ("heat_dissipation_w", -60, 1)],
@@ -239,15 +239,66 @@ part("oc2_respirocytes", "OC-2 Respirocyte Blood", BLOOD, 0.1, 10, 0, 2,
      [("move_speed", 0, 1.04), ("regen_delay", 0, 0.85), ("heat_dissipation_w", 80, 1)],
      "Synthetic oxygen-carrier cells and a coolant fraction in the blood. More endurance, and the blood itself carries heat away.")
 
+# ============================================================== Plan 2026 W3
+part("cb4_cryo_baffle", "CB-4 Cryo-Baffle Core", ORGANS, 2.8, 20, 0, 2,
+     [("heat_dissipation_w", 180, 1), ("signature", 0, 0.85), ("max_health", -10, 1)],
+     "A coolant loop runs beneath the ribs. The extra plumbing costs 10 health.",
+     synergy="Cools the TC-4 without taking its skin slot. Leaves the other organ socket free.",
+     vis=scene("res://assets/augments/passives/cb4_cryo_baffle/cb4_cryo_baffle.gltf"))
+part("dt2_dual_band_relay", "DT-2 Dual-Band Transceiver", NERVOUS, 0.2, 35, 20, 2,
+     [("connectivity", 2, 1), ("drone_perf", 0, 1.30), ("signature", 0, 1.08)],
+     "Two narrow transmitters split the flight and sensor feeds. The second carrier is easier to detect.",
+     synergy="30% faster drones, longer flights and faster reprints. Add MR-1 for 3.5 connectivity with a free cranial socket.",
+     vis=scene("res://assets/augments/passives/dt2_dual_band_relay/dt2_dual_band_relay.gltf"))
+part("sb4_subsonic_baffle", "SB-4 Subsonic Palm Baffle", HANDS, 0.4, 10, 5, 2,
+     [("cloak_shot_damp", 0, 0), ("stealth_damage", 0, 1.35), ("handgun", 0, 1.08), ("recoil", 0, 1.05)],
+     "Compliant palm inserts damp the thermal spike of suppressed fire. The soft grip adds a little kick.",
+     synergy="Suppressed shots cost no cloak charge and cause no reveal. Ambush hits deal 35% more damage.",
+     vis=scene("res://assets/augments/passives/sb4_subsonic_baffle/sb4_subsonic_baffle.gltf"))
+part("sv3_salvage_optics", "SV-3 Salvage Scanner Optics", EYES, 0.1, 25, 15, 1,
+     [("salvage_yield", 0, 1.30), ("perception", 0, 1.12), ("profile", 0, 1.04)],
+     "A protruding visor scanner picks out weak points and recoverable supplies.",
+     synergy="Marks vulnerable zones. Earn 30% more wave Creds and improve ammo drop odds in Survival.",
+     vis=scene("res://assets/augments/passives/sv3_salvage_optics/sv3_salvage_optics.gltf"))
+part("kd4_gyro_knees", "KD-4 Gyro-Knee Servos", LEGS, 4.5, 25, 15, 2,
+     [("slide_reload", 0.65, 1), ("slide", 0, 1.18), ("agility", 0, 1.10), ("noise", 0, 1.15)],
+     "Gyros under the kneecaps steady a sliding reload. The drives whine at speed.",
+     synergy="Each slide or dropkick feeds up to 65% of your current magazine from reserve.",
+     vis=scene("res://assets/augments/passives/kd4_gyro_knees/kd4_gyro_knees.gltf"))
+part("km1_kinetic_dynamo", "KM-1 Kinetic Dynamo", ORGANS, 3.2, 0, 30, 2,
+     [("kinetic_power", 450, 1), ("move_speed", 0, 1.04), ("power_supply_w", 60, 1)],
+     "A flywheel at the hip harvests 450 J per metre of sprint, slide, wall-run or dropkick. The bearings run hot.",
+     synergy="Move faster than 8 m/s for 35% faster active recharge.",
+     vis=scene("res://assets/augments/passives/km1_kinetic_dynamo/km1_kinetic_dynamo.gltf"))
+part("ql2_mag_holsters", "QL-2 Quick-Link Holsters", HANDS, 0.8, 15, 5, 2,
+     [("holster_reload", 1, 1), ("handling", 0, 1.28), ("reload_speed", 0, 1.10)],
+     "Linked cuffs index the holster feed as soon as a gun leaves your hand.",
+     synergy="Draw faster and refill stowed guns from reserve in 3.5 seconds per magazine.",
+     vis=scene("res://assets/augments/passives/ql2_mag_holsters/ql2_mag_holsters.gltf"))
+part("af1_aero_shroud", "AF-1 Aero-Composite Shroud", TORSO, 2, 0, 0, 1,
+     [("wallrun", 0, 1.35), ("jump", 0, 1.12), ("stability", 0, 1.25), ("damage_per_kj", 0, 1.12), ("profile", 0, 0.92)],
+     "Featherweight rib fairings steady your sights in flight. The thin shell takes 12% more damage per kJ.",
+     synergy="Longer wall-runs and higher jumps open new lines for dive-fire.",
+     vis=scene("res://assets/augments/passives/af1_aero_shroud/af1_aero_shroud.gltf"))
+part("sr7_stim_reservoir", "SR-7 Combat Stim Reservoir", BLOOD, 0.3, 15, 25, 2,
+     [("kill_heal", 18, 1), ("melee_speed", 0, 1.10), ("regen_rate", 0, 0.75)],
+     "A pulse injector trades resting recovery for immediate relief on a kill.",
+     synergy="Restore 18 health per kill, 27 in melee or a Clinch. Each kill cuts one second off cooldowns.",
+     vis=scene("res://assets/augments/passives/sr7_stim_reservoir/sr7_stim_reservoir.gltf"))
+part("pc5_phase_sink", "PC-5 Phase-Change Heat Sink", ORGANS, 5, 0, 0, 2,
+     [("heat_capacity_j", 30000, 1), ("heat_dissipation_w", -40, 1)],
+     "Wax cells absorb heat as they melt, doubling the stock thermal buffer. They cool slowly.",
+     synergy="Bank up to 60 kJ for a longer burn. Check cooling requirements before installing.",
+     vis=scene("res://assets/augments/passives/pc5_phase_sink/pc5_phase_sink.gltf"))
+part("fr2_modular_rails", "FR-2 Modular Frame Rails", SKELETON, 5.5, 0, 0, 0,
+     [("capacity", 3, 1), ("structure", 0.25, 1), ("carry_kg", 15, 1)],
+     "Slotted rails on the long bones distribute load and add three points of capacity.",
+     synergy="Costs no capacity. Reinforces the frame enough for a grapple or stabilizer anchors.",
+     vis=scene("res://assets/augments/passives/fr2_modular_rails/fr2_modular_rails.gltf"))
+
 # ============================================================== actives (hand-edited files) and presets
-ACTIVES = ["rx9_reflex_overclock", "gx4_gauss_arm", "mw7_monofilament_whip", "nt5_mesh_arm", "bw6_fan_shield", "sd3_shrike_drone",
-           "ad2_arc_projector", "kr5_ram_thrusters", "tc4_thermoptic_shroud", "sx8_urticating_setae",
-           "lc6_lorentz_catcher", "hv3_harvester_hive"]
+ACTIVE_LOC = {"rx9_reflex_overclock": NERVOUS, "gx4_gauss_arm": ARMS}
 ORDER = [SUIT, HEAD, EYES, EARS, NERVOUS, SKELETON, MUSCLE, ORGANS, TORSO, ARMS, HANDS, LEGS, SPINE, BACK, SKIN, BLOOD]
-ACTIVE_LOC = {"rx9_reflex_overclock": NERVOUS, "gx4_gauss_arm": ARMS, "mw7_monofilament_whip": ARMS, "nt5_mesh_arm": ARMS,
-              "bw6_fan_shield": ARMS, "sd3_shrike_drone": BACK, "ad2_arc_projector": BACK, "kr5_ram_thrusters": BACK,
-              "tc4_thermoptic_shroud": SKIN, "sx8_urticating_setae": ARMS,
-              "lc6_lorentz_catcher": ARMS, "hv3_harvester_hive": HANDS}
 
 PRESETS = {
     "loadout_default": ("Operator", "The all-rounder: titanium frame, fast muscle, cooling, the synaptic accelerator; RX-9 and the GX-4 arm.",
@@ -256,7 +307,7 @@ PRESETS = {
     "presets/ghost": ("Ghost", "Silent and quick: chromatophore skin, dampers, fast-twitch muscle, stabilised aim. Pistol and slow motion; no Gauss arm (structure too low).",
                       ["cs1_carapace", "sa2_synaptic_accelerator", "rx9_reflex_overclock", "cm1_chromatophore_mesh", "kd2_kinetic_dampers",
                        "ft1_fast_twitch", "vs1_vestibular_stabilizer", "dg3_dexterity_grafts", "ob5_ocular_ballistics", "hp4_hyperoxic_lungs"]),
-    "presets/juggernaut": ("Juggernaut", "Tungsten bones, hydraulic muscle, trauma plating and the dorsal frame: the MG42 from the hip, slides that break bodies. No slow motion, no wall-running.",
+    "presets/juggernaut": ("Juggernaut", "Tungsten bones, hydraulic muscle, trauma plating and the dorsal frame: the MG42 from the hip, slides that throw men high. No slow motion, no wall-running.",
                            ["cs1_carapace", "ct7_trauma_plating", "tn9_tungsten_cores", "hm5_hydraulic_myomer", "dl1_dorsal_load_frame",
                             "gx4_gauss_arm", "ch2_cardiac_pump"]),
     "presets/reaper": ("Reaper", "Close work: the monofilament whip in the right hand, the fan shield on the left arm, ram plating and the ram "
@@ -297,7 +348,8 @@ def write_part(p):
     for i, (stat, least, why) in enumerate(p["reqs"]):
         subs.append(f'[sub_resource type="Resource" id="req_{i}"]\nscript = ExtResource("4")\nstat = &"{stat}"\nat_least = {f(least)}\nreason = "{esc(why)}"\n')
         reqs.append(f'SubResource("req_{i}")')
-    n_ext = 5
+    # Count scene dependencies in the progress budget even when loaded on equip.
+    models = 0
     pieces = []
     for v in p["vis"]:
         if v[0] is None and not os.path.exists(os.path.join(ROOT, v[1].replace("res://", ""))):
@@ -306,9 +358,8 @@ def write_part(p):
             pieces.append(v)
     for i, v in enumerate(pieces):
         if v[0] is None:
-            ext.append(f'[ext_resource type="PackedScene" path="{v[1]}" id="{n_ext}"]')
-            subs.append(f'[sub_resource type="Resource" id="vis_{i}"]\nscript = ExtResource("3")\nsocket = &"root"\nscene = ExtResource("{n_ext}")\nmodel_space = true\n')
-            n_ext += 1
+            subs.append(f'[sub_resource type="Resource" id="vis_{i}"]\nscript = ExtResource("3")\nsocket = &"root"\nscene_path = "{v[1]}"\nmodel_space = true\n')
+            models += 1
         else:
             sock, shape, size, off, finish = v[:5]
             rot = v[5] if len(v) > 5 else (0, 0, 0)
@@ -316,7 +367,7 @@ def write_part(p):
                         f'size = Vector3({f(size[0])}, {f(size[1])}, {f(size[2])})\noffset = Vector3({f(off[0])}, {f(off[1])}, {f(off[2])})\n'
                         f'rotation_deg = Vector3({f(rot[0])}, {f(rot[1])}, {f(rot[2])})\nfinish = "{finish}"\n')
         vis.append(f'SubResource("vis_{i}")')
-    out = [f'[gd_resource type="Resource" script_class="PartData" load_steps={len(ext) + len(subs) + 1} format=3]', ""]
+    out = [f'[gd_resource type="Resource" script_class="PartData" load_steps={len(ext) + len(subs) + 1 + models} format=3]', ""]
     out += ext + [""]
     for s in subs:
         out += [s]
@@ -478,6 +529,65 @@ active("hv3_harvester_hive", "HV-3 Harvester Hive", "HV-3", HANDS, "hive/harvest
        scene="res://assets/augments/hv3_harvester_hive/hv3_harvester_hive.gltf", view=vm((-0.5, 0.28, 0.3), (1.0, -0.3, -0.15)),
        vis=[("hand.L", CYL, (0.024, 0.006, 0.024), (0.0, 0.05, -0.02), "glow", (90, 0, 0)), ("forearm.L", BOX, (0.026, 0.18, 0.024), (-0.035, 0.12, 0.0), "hardware")])
 
+active("vj4_vector_thrusters", "VJ-4 Vector Thrusters", "VJ-4", BACK, "vector_thrusters/vector_thrusters.gd", "vector_thrusters/vector_thrusters_data.gd", 4.0, 15, 5, 2,
+       "Tap LB to burn along the left stick, or straight ahead at neutral. Dash in the air, out of a slide or into a dropkick. Your gun stays up.",
+       [("agility", 1.05, "directional burns dislocate unstabilized joints")],
+       "Lighter loads fly faster. Agility refills the jets. Each burn spends 5 kJ and stores 3 kJ of heat. Mk III grazes incoming rounds.",
+       (0, 0.06, 0.08), (3, 0, 0.35, 1, 1), (0, 0),
+       extra=["dash_speed = 22.0", "dash_time = 0.18", "lift = 2.2", "energy_j = 5000.0", "heat_j = 3000.0", "graze_s = 0.22"])
+
+active("ps2_acoustic_lure", "PS-2 Acoustic/Thermal Lure", "PS-2", BACK, "acoustic_lure/acoustic_lure.gd", "acoustic_lure/acoustic_lure_data.gd", 2.0, 10, 0, 2,
+       "LB launches a sticky echo puck. Its heat and simulated bursts draw nearby hunters, dogs and gun teams. Tap again to end it.",
+       [("connectivity", 1.5, "programmable emitter needs a neural relay")],
+       "Needs a relay. From Mk II the puck blinds and staggers on expiry or a second tap.",
+       (0.35, 0.08, 0.2), (2, 0, 0.06, 0, 1), (0, 0),
+       scene="res://assets/augments/ps2_acoustic_lure/ps2_acoustic_lure.gltf",
+       extra=["duration = 9.0", "flash_radius = 5.5", "launch_speed = 18.0", "blind_s = 2.2"])
+
+active("sr1_spotter_drone", "SR-1 Argus Spotter Drone", "SR-1", BACK, "spotter_drone/spotter_drone.gd", "spotter_drone/spotter_drone_data.gd", 3.0, 25, 10, 2,
+       "LB launches Argus overhead. Tap again to hold above the aimed point or resume following. Diamonds track targets through cover and show their aim.",
+       [("connectivity", 2.0, "autonomous target-sharing requires neural bandwidth")],
+       "Tagged weak points take extra damage. Slows lookout reports in range. Drone efficiency improves flight time, speed and reprints.",
+       (0.25, 0.08, 0.3), (1, 0, 0.06, 0, 1), (0, 0),
+       scene="res://assets/augments/sr1_spotter_drone/sr1_spotter_drone.gltf",
+       extra=["duration = 18.0", "scan_radius = 32.0", "damage_amp = 1.22", "hover_height = 6.0", "hp = 40.0", "speed = 8.0"])
+
+active("ad9_adrenal_overdrive", "AD-9 Adrenal Overdrive", "AD-9", BLOOD, "adrenal_overdrive/adrenal_overdrive.gd", "adrenal_overdrive/adrenal_overdrive_data.gd", 0.8, 15, 15, 2,
+       "Toggle LB for a surge of speed. Fire straight out of a sprint, reload and draw faster. Incoming fire shakes you less.",
+       [("processing", 1.10, "unchecked catecholamine surge causes tunnel vision")],
+       "Needs fast neural processing. The pump adds 1.4 kW of heat and cuts out on overheat.",
+       (0.1, 0.16, 0.45), (8, 1, 0.5, 1.5, 1), (160, 1400),
+       extra=["speed_mul = 1.28", "fire_rate_mul = 1.18", "reload_mul = 1.45", "handling_mul = 1.4", "flinch_mul = 0.6"])
+
+active("tv6_thermal_purge", "TV-6 Thermal Purge Nova", "TV-6", BACK, "thermal_purge/thermal_purge.gd", "thermal_purge/thermal_purge_data.gd", 3.5, 10, 0, 2,
+       "LB vents all stored heat in a scalding wave. Steam obscures sight for three seconds. Vent above 75% to ignite targets.",
+       [("heat_dissipation_w", 420.0, "manifold needs high-flow thermal plumbing")],
+       "The fuller the heat bar, the wider and hotter the blast. Can fire even at thermal cutoff.",
+       (0, 0.25, 0.2), (1, 0, 0.08, 0.5, 1), (0, 0),
+       extra=["base_radius = 4.5", "max_damage = 160.0", "steam_s = 3.0", "bonus_radius = 4.5", "base_damage = 20.0"])
+
+active("gl2_grapple_winch", "GL-2 Micro-Cable Grapple", "GL-2", ARMS, "grapple_winch/grapple_winch.gd", "grapple_winch/grapple_winch_data.gd", 3.2, 15, 5, 2,
+       "Aim at a surface or an enemy and tap LB to reel yourself in. A releases the cable into a flying dive. A close arrival staggers the target.",
+       [("structure", 1.15, "winch jerk requires reinforced wrist/shoulder")],
+       "Needs a reinforced frame. Frees your left hand on release so you can shoot in mid-air or grab with RB.",
+       (0.25, 0.05, 0.14), (2, 0, 0.16, 1, 1), (0, 0), mount="arm_left",
+       scene="res://assets/augments/gl2_grapple_winch/gl2_grapple_winch.gltf", view=vm((-0.5, 0.16, 0.26), (1.0, 0.02, -0.1)),
+       extra=["reach = 28.0", "pull_speed = 26.0", "enemy_reach = 20.0", "stagger_s = 0.6"])
+
+active("ej4_directed_jammer", "EJ-4 Directed EMP Jammer", "EJ-4", BACK, "directed_jammer/directed_jammer.gd", "directed_jammer/directed_jammer_data.gd", 4.2, 20, 10, 2,
+       "Tap LB to sweep a 65° cone. Interrupts active equipment and cuts squad lookout traffic.",
+       [("power_supply_w", 550.0, "pulse capacitor bank requires elevated supply")],
+       "Requires an upgraded supply. Each pulse takes 15 kJ from reserve. Time it to interrupt a boss charge.",
+       (0, 0.18, 0.25), (1, 0, 0.065, 1, 1), (0, 0),
+       extra=["range_m = 16.0", "stun_time = 1.8", "jam_comms_s = 12.0", "cone_deg = 65.0", "energy_j = 15000.0"])
+
+active("ba2_recoil_anchors", "BA-2 Stabilizer Anchor Pylons", "BA-2", BACK, "recoil_anchors/recoil_anchors.gd", "recoil_anchors/recoil_anchors_data.gd", 9.5, 15, 5, 2,
+       "Toggle LB on solid ground to brace against recoil and knockback. Creep at quarter speed. Jump, sprint or dash to break the lock.",
+       [("structure", 1.25, "recoil lock transmits full impulse into the chassis")],
+       "Needs reinforced bones. Tightens spread, improves penetration and absorbs 20% of incoming damage.",
+       (0.35, 0.15, 0.25), (12, 1, 0.7, 1, 1), (0, 0),
+       extra=["recoil_mul = 0.22", "spread_mul = 0.45", "pen_bonus = 1.3", "creep_mul = 0.25", "armor_mul = 0.8"])
+
 def body_scene(pid):
     """The part's hardware modelled on the operative, if it has been built."""
     rel = f"assets/augments/actives_body/{pid}/{pid}.gltf"
@@ -493,8 +603,7 @@ def write_active(p):
            '[ext_resource type="Script" path="res://src/body/stat_requirement.gd" id="5"]']
     subs, reqs, vis, tail = [], [], [], []
     if p["scene"]:
-        ext.append(f'[ext_resource type="PackedScene" path="{p["scene"]}" id="6"]')
-        tail.append('scene = ExtResource("6")')
+        tail.append(f'scene_path = "{p["scene"]}"')
     if p["view"]:
         ext.append('[ext_resource type="Script" path="res://src/player/viewmodel_config.gd" id="7"]')
         e, l = p["view"]["eye"], p["view"]["look"]
@@ -506,8 +615,7 @@ def write_active(p):
         reqs.append(f'SubResource("req_{i}")')
     modelled = body_scene(p["id"])
     if modelled:
-        ext.append(f'[ext_resource type="PackedScene" path="{modelled}" id="8"]')
-        subs.append('[sub_resource type="Resource" id="vis_0"]\nscript = ExtResource("3")\nsocket = &"root"\nscene = ExtResource("8")\nmodel_space = true\n')
+        subs.append(f'[sub_resource type="Resource" id="vis_0"]\nscript = ExtResource("3")\nsocket = &"root"\nscene_path = "{modelled}"\nmodel_space = true\n')
         vis.append('SubResource("vis_0")')
     else:
         for i, v in enumerate(p["vis"]):
@@ -517,12 +625,11 @@ def write_active(p):
                         f'size = Vector3({f(size[0])}, {f(size[1])}, {f(size[2])})\noffset = Vector3({f(off[0])}, {f(off[1])}, {f(off[2])})\n'
                         f'rotation_deg = Vector3({f(rot[0])}, {f(rot[1])}, {f(rot[2])})\nfinish = "{finish}"\n')
             vis.append(f'SubResource("vis_{i}")')
-    cls = {"whip/whip_data.gd": "WhipData", "mesh_arm/mesh_arm_data.gd": "MeshArmData", "shield/fan_shield_data.gd": "FanShieldData",
-           "drone/shrike_drone_data.gd": "ShrikeDroneData", "arc/arc_projector_data.gd": "ArcProjectorData",
-           "ram/ram_thrusters_data.gd": "RamThrustersData", "cloak/thermoptic_shroud_data.gd": "ThermopticShroudData",
-           "setae/setae_data.gd": "SetaeData", "catcher/lorentz_catcher_data.gd": "LorentzCatcherData",
-           "hive/harvester_hive_data.gd": "HarvesterHiveData"}[p["data_script"]]
-    out = [f'[gd_resource type="Resource" script_class="{cls}" load_steps={len(ext) + len(subs) + 1} format=3]', ""] + ext + [""] + subs
+    # All active data scripts declare their Resource type on line one.
+    with open(os.path.join(ROOT, base[6:], p["data_script"])) as data_file:
+        cls = data_file.readline().strip().removeprefix("class_name ")
+    assert cls.isidentifier(), p["data_script"]
+    out = [f'[gd_resource type="Resource" script_class="{cls}" load_steps={len(ext) + len(subs) + 1 + bool(modelled) + bool(p["scene"])} format=3]', ""] + ext + [""] + subs
     dep, rec, cd = p["timing"]
     cmax, drain, regen, delay, least = p["charge"]
     out += ["[resource]", 'script = ExtResource("1")', f'id = &"{p["id"]}"', f'display_name = "{esc(p["name"])}"',
@@ -547,8 +654,9 @@ def main():
     for p in A:
         write_active(p)
     locs = {p["id"]: p["loc"] for p in P}
-    locs.update(ACTIVE_LOC)
-    ordered = sorted(list(locs), key=lambda i: (ORDER.index(locs[i]), i in ACTIVES))
+    active_locs = {**ACTIVE_LOC, **{p["id"]: p["loc"] for p in A}}
+    locs.update(active_locs)
+    ordered = sorted(list(locs), key=lambda i: (ORDER.index(locs[i]), i in active_locs))
     write_list(os.path.join(ROOT, "data", "body", "part_library.tres"), "res://src/body/part_library.gd", "PartLibrary", [], ordered)
     for key, (name, desc, ids) in PRESETS.items():
         for pid in ids:
