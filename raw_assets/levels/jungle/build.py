@@ -12,7 +12,7 @@ shoot, disengage, come back, hunt another pack."
 
 Run (Blender 5.2 / bpy):
     tools/blender.sh raw_assets/levels/jungle/build.py
-    tools/blender.sh raw_assets/levels/jungle/bake.py -- [--size 4096] [--samples 64]
+    tools/blender.sh raw_assets/levels/jungle/bake.py --size 2048 --samples 16
 
 Writes raw_assets/levels/jungle/_build/jungle.blend (for the bake),
 assets/levels/jungle/layout.json (colliders, the ground heightmap, spawns,
@@ -44,7 +44,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "_lib"))
 sys.path.insert(0, HERE)
-from jkit import JKit, Noise2, smoothstep  # noqa: E402
+import clearing  # noqa: E402
+from jkit import JKit, Noise2, sample, smoothstep  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 MATS = os.path.join(ROOT, "assets", "env", "jungle", "materials.json")
@@ -60,6 +61,7 @@ TO_SUN = np.array([math.sin(math.radians(SUN_AZ)) * math.cos(math.radians(SUN_EL
 # Play area (inside the clip walls) and the heightmap collider (1 m grid).
 PLAY = (-46.0, -40.0, 48.0, 44.0)
 HM_HALF = 60
+RELIEF = clearing.relief(HM_HALF)
 
 k = JKit(MATS, (-60, -60, 60, 60), chunks=(5, 5))
 RNG = np.random.default_rng(1207)
@@ -88,20 +90,8 @@ PIT_R = np.array([12.5, 9.5])
 PIT_FLOOR = -3.8
 POND_C = np.array([-33.0, -25.0])
 RAMP = (np.array([-15.5, -11.0]), np.array([-25.0, -17.5]))  # top (z 0) -> floor
+# Wide forest cut. The truck takes a narrower line inside the cut (clearing.ROAD).
 ROAD = [(70.0, 6.0), (52.0, 4.5), (40.0, 3.0), (28.0, 1.0), (16.0, -1.5), (8.0, -4.0)]
-
-
-def seg_dist(px, py, pts):
-    """Distance from points to a polyline, and the position along it (0..1)."""
-    px = np.asarray(px, np.float64)
-    py = np.asarray(py, np.float64)
-    best = np.full(np.broadcast(px, py).shape, 1e9)
-    for (ax, ay), (bx, by) in zip(pts[:-1], pts[1:]):
-        dx, dy = bx - ax, by - ay
-        t = np.clip(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy), 0, 1)
-        d = np.hypot(px - (ax + t * dx), py - (ay + t * dy))
-        best = np.minimum(best, d)
-    return best
 
 
 def pit_rr(x, y):
@@ -115,7 +105,7 @@ def pit_rr(x, y):
 def masks(x, y):
     camp = 1 - smoothstep(0.8, 1.08, np.hypot((x - 2.0) / 26.0, (y - 3.0) / 18.0))
     yard = smoothstep(11.0, 15.0, x) * (1 - smoothstep(42.0, 47.0, x)) * smoothstep(-13.0, -9.0, y) * (1 - smoothstep(16.0, 20.0, y))
-    road = 1 - smoothstep(2.6, 4.2, seg_dist(x, y, ROAD))
+    road = 1 - smoothstep(2.6, 4.2, clearing.distance(x, y, ROAD))
     rr = pit_rr(x, y)
     pit = 1 - smoothstep(1.0, 1.18, rr)
     yt = terrace_coord(x, y)
@@ -146,6 +136,7 @@ def H(x, y):
     flat = np.maximum(m["camp"], m["yard"])
     h = h * (1 - flat) + (N_HI(x, y) * 0.06 + 0.02 * N_LO(x, y)) * flat
     h = h * (1 - m["road"]) + (np.minimum(h, 0.05) - 0.08) * m["road"] * (x < 50) + h * m["road"] * (x >= 50)
+    h += sample(RELIEF, x, y)
     # paddies: terraces with dikes along their edges
     yt = m["yt"]
     inside = smoothstep(PADDY_X[0] - 4, PADDY_X[0] - 1, x) * (1 - smoothstep(PADDY_X[1] + 1, PADDY_X[1] + 4, x))
@@ -212,6 +203,19 @@ def splat(x, y, z):
     grass = np.clip(m["paddy"] * 0.85 + (m["camp"] * (1 - m["camp"]) * 2.4) * (0.5 + pn) + jungle * smoothstep(0.2, 0.7, pn) * 0.35, 0, 1)
     litter = np.clip(jungle * (0.9 - 0.4 * smoothstep(0.2, 0.7, pn)), 0, 1)
     mud = np.clip(m["road"] * 1.2 + m["yard"] * (0.35 + 0.4 * hi) + m["pit"] * 0.8 + m["camp"] * smoothstep(0.35, 0.8, -pn) * 0.7, 0, 1.5)
+    # Broken turf with pockets of wind-blown litter. Walking strips show
+    # compacted clay, and the two damp furrows expose dark soil.
+    foot, wheels, lane = clearing.traffic(x, y)
+    bed = clearing.verge(x, y)
+    use = np.maximum(foot, wheels)
+    patch = np.clip(.32 + pn + .65 * hi + bed * .88, 0, 1)
+    flat = np.maximum(m["camp"], m["yard"]) * (1 - m["paddy"])
+    edge = flat * (1 - use)
+    grass += edge * np.maximum(patch, bed) * 1.35
+    litter += edge * (.26 + .65 * bed + .48 * (1 - patch))
+    lat *= 1 - .8 * edge
+    lat += foot * 1.4 + .68 * wheels
+    mud += wheels * (1.1 - smoothstep(.16, .82, abs(lane - 1)))
     # under paddy water: mud; dike crowns: grass
     yt = m["yt"]
     for i, (top, bot, fz) in enumerate(TERRACES):
@@ -337,16 +341,19 @@ def main():
     import vista
     ctx = dict(k=k, H=H, gz=gz, rnd=rnd, RNG=RNG, cyl_col=cyl_col, light=light, masks=masks,
                terrace_coord=terrace_coord, TERRACES=TERRACES, PADDY_X=PADDY_X, PIT_C=PIT_C, PIT_FLOOR=PIT_FLOOR,
-               POND_C=POND_C, ROAD=ROAD, seg_dist=seg_dist, water_level=water_level, pit_rr=pit_rr, PLAY=PLAY)
+               POND_C=POND_C, water_level=water_level, pit_rr=pit_rr, PLAY=PLAY)
     props.build(ctx)
     print("props", k.stats(), flush=True)
     flora.build(ctx)
     print("flora", k.stats(), flush=True)
+    ground = np.array(hm["data"]).reshape(hm["d"], hm["w"])[::-1]
+    clearing.dress(ctx, ground)
+    print("clearing", k.stats(), flush=True)
     vista.build(ctx)
     print("vista", k.stats(), flush=True)
     bounds()
     markers()
-    objs = k.build_objects("jg")
+    objs = k.build_objects("jg", ground)
     tris = {}
     for key, ob in objs.items():
         kind = key.rsplit("_", 1)[1]

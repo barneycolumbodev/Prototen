@@ -39,6 +39,8 @@ extends Resource
 @export var water_sky_horizon: Color = Color(0.62, 0.7, 0.76)
 @export var water_sky_zenith: Color = Color(0.2, 0.36, 0.66)
 @export var water_reflect: float = 0.75
+## Shallow, silty pools in the road and footpaths.
+@export var puddle_reflect: float = 0.65
 
 @export_group("Vista")
 ## Sun and sky light on the hills, the valley and the karst towers.

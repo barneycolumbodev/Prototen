@@ -16,6 +16,7 @@ Adds what an outdoor jungle map needs on top of the shared kit:
 import math
 
 import numpy as np
+from scipy.ndimage import map_coordinates
 
 from envkit import Kit, basis_from_dir, rot_z  # noqa: F401
 
@@ -76,7 +77,7 @@ class JKit(Kit):
         self.kind = keep_kind
 
     # ------------------------------------------------------------------ output
-    def build_objects(self, name, groups=None):
+    def build_objects(self, name, ground):
         import bpy
         V = np.concatenate(self.V)
         VT = np.concatenate(self.VT)
@@ -115,6 +116,11 @@ class JKit(Kit):
                     uv2[k:k + n] = VW[vv]
                 smooth[fi] = attrs[6]
                 k += n
+            if key.endswith("_main"):
+                # glTF flips V: the world shader receives clearance in metres
+                # in CUSTOM0.y. Interpolate clearance before shading tall posts.
+                xyz = V[np.concatenate([f[0] for f in faces])]
+                dat[:, 1] = 1 - (xyz[:, 2] - sample(ground, xyz[:, 0], xyz[:, 1]))
             uvl = me.uv_layers.new(name="UVMap")
             uvl.data.foreach_set("uv", uvs.ravel())
             lm = me.uv_layers.new(name="UV2")
@@ -135,6 +141,13 @@ def frame(pos, yaw):
     R = rot_z(yaw)
     P = np.asarray(pos, np.float64)
     return R, (lambda local: P + R @ np.asarray(local, np.float64))
+
+
+def sample(grid, x, y):
+    """Bilinear interpolation of the one-metre ground grid (north last)."""
+    half_y, half_x = (np.array(grid.shape) - 1) * .5
+    coords = np.stack(np.broadcast_arrays(y + half_y, x + half_x))
+    return map_coordinates(grid, coords.reshape(2, -1), order=1, mode="nearest").reshape(coords.shape[1:])
 
 
 def smoothstep(a, b, x):

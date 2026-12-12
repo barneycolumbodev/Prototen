@@ -753,8 +753,10 @@ def field_hut(x, y):
     eave = [(x - e, y - e, zf + 1.85), (x + e, y - e, zf + 1.85), (x + e, y + e, zf + 1.85), (x - e, y + e, zf + 1.85)]
     for i in range(4):
         p0, p1 = eave[i], eave[(i + 1) % 4]
-        K.quad(p0, p1, apex, apex, "thatch", (0.5, 0.5, 0.5))
-        K.quad(apex, apex, p1, p0, "thatch", (0.3, 0.3, 0.3))
+        # A triangular hip. Duplicating the apex in a quad gave the
+        # underside a zero-length UV basis (NaNs in the exported thatch).
+        for face, value in (([0, 1, 2], .5), ([2, 1, 0], .3)):
+            K.mesh([p0, p1, apex], [face], np.eye(3), np.zeros(3), "thatch", (value,) * 3)
     with K.atlas("camp_atlas", "cloth"):
         K.quad((x - 1.2, y - 1.42, zf + 1.55), (x + 1.2, y - 1.42, zf + 1.55), (x + 1.2, y - 1.42, zf + 1.85), (x - 1.2, y - 1.42, zf + 1.85),
                "camp_atlas", None, uv=K.rect("camp_atlas", "cloth"), double=True)

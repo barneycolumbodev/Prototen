@@ -315,6 +315,7 @@ def build(ctx):
     for x, y in mid:
         trunks.append((x, y))
         mid_tree(x, y)
+    ctx["edge_trees"] = [(x, y) for x, y in big if abs(x) < 26 and -15 < y < 22]
     print("  trees: big", len(big), "mid", len(mid), flush=True)
     # ---- outside the clip walls: the jungle closes up into a wall
     def border(x, y):
