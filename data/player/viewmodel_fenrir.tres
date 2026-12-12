@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="ViewmodelConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/player/viewmodel_config.gd" id="1_vm"]
+
+[resource]
+script = ExtResource("1_vm")
+eye_position = Vector3(-0.424, 0.197, -0.218)
+look_target = Vector3(0.88, 0.032, -0.024)
+firing_hand_offset = Vector3(-0.002, -0.024, 0.003)
+support_hand_offset = Vector3(0.0, -0.046, -0.001)

@@ -39,6 +39,18 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 ## Range/testing: reserve never runs out.
 @export var infinite_reserve: bool = true
 
+@export_group("Underbarrel")
+## Independent, self-loading single shot. Its fire interval sets the base
+## righting time and its empty reload sets the separate refill timer.
+@export var underbarrel: WeaponData
+## The offset of the eye from the centreline sets the roll onto the bead.
+@export_range(0.03, 0.3) var cant_time: float = 0.09
+## Use a two-stop reciprocating animation with separate impact sounds.
+@export var slide_slam: bool = false
+## A tight volley can leave one ragged through-wound at maximum gore.
+@export_range(0.0, 0.15) var tear_radius: float = 0.0
+@export_range(0.0, 20.0) var tear_range: float = 0.0
+
 @export_group("Launcher")
 ## A grenade launcher: each shot launches this round (Grenades) from the
 ## muzzle instead of firing a Ballistics round. Aimed, the fire control lases

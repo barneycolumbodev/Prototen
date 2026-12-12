@@ -11,6 +11,11 @@ extends Resource
 @export var look_target: Vector3 = Vector3(0.35, -0.07, -0.004)
 
 
+## Per-hand offsets let another grip share the same prosthetic arm meshes.
+@export var firing_hand_offset: Vector3 = Vector3.ZERO
+@export var support_hand_offset: Vector3 = Vector3.ZERO
+
+
 ## Transform of the weapon relative to the camera.
 func weapon_transform() -> Transform3D:
 	var eye_in_weapon: Transform3D = Transform3D(Basis.looking_at(look_target - eye_position, Vector3.UP), eye_position)

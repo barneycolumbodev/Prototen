@@ -122,6 +122,8 @@ var _cut_left: Dictionary[StringName, float] = {}
 var _cut_total: Dictionary[StringName, float] = {}
 var _torso_volley: float = 0.0
 var _torso_total: float = 0.0
+var _tear_hits: int = 0
+var _tear_last_shot: int = -1
 var _bleeders: Array[Bleeder] = []
 var _drip_dist: float = 0.0
 var _last_drip: Vector3
@@ -399,6 +401,8 @@ func on_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 		_cut_volley.clear()
 		_cut_left.clear()
 		_torso_volley = 0.0
+		_tear_hits = 0
+		_tear_last_shot = -1
 	var dep: float = hit.deposited()
 	_volley_dep[zone] = _volley_dep.get(zone, 0.0) + dep
 	var head: bool = zone == &"head" or zone == &"neck"
@@ -1995,6 +1999,16 @@ func _try_burst(zone: StringName, hit: BallisticHit) -> bool:
 	var cfg: GoreConfig = Gore.config
 	var type: DamageInfo.Type = hit.damage.type if hit.damage else DamageInfo.Type.BALLISTIC
 	var v: float = Dismemberment.violence(cfg, hit.deposited(), hit.energy_in, type)
+	# A concentrated volley opens one irregular wound. Keep the ragdoll
+	# intact so the airborne reaction remains visible.
+	var gun: WeaponData = hit.weapon
+	if gun and gun.tear_radius > 0.0 and hit.distance <= gun.tear_range and hit.shot_id != _tear_last_shot:
+		_tear_last_shot = hit.shot_id
+		_tear_hits += 1
+		if _tear_hits == ceili(gun.pellets * 0.25):
+			var size: float = gun.tear_radius * lerpf(1.0, 0.6, hit.distance / maxf(gun.tear_range, 0.01))
+			body.add_hole(zone, hit.point, hit.direction, size, true)
+			Gore.burst_chunks(hit.point, hit.direction, 4, cfg.gib_speed)
 	_torso_volley += v
 	_torso_total += v
 	if _torso_volley < cfg.gib_volley_j * cfg.toughness and (alive or _torso_total < cfg.gib_corpse_j * cfg.toughness):

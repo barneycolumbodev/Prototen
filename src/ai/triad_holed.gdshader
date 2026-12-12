@@ -136,6 +136,7 @@ int region(vec3 p) {
 
 void fragment() {
 	float hole_char = 0.0;
+	float torn_edge = 0.0;
 	float hole_ember = 0.0;
 	for (int i = 0; i < 4; i++) {
 		if (i >= hole_count) {
@@ -149,6 +150,14 @@ void fragment() {
 		}
 		float rad = length(hd - ax * along);
 		float hr = holes[i].w;
+		if (hr < 0.0) {
+			float torn = -hr * (0.70 + 0.58 * vnoise(rest_pos * 44.0));
+			if (rad < torn) {
+				discard;
+			}
+			torn_edge = max(torn_edge, 1.0 - smoothstep(torn, torn * 1.55, rad));
+			continue;
+		}
 		if (rad < hr) {
 			discard;
 		}
@@ -243,6 +252,8 @@ void fragment() {
 	float c = char_amount * smoothstep(0.25, 0.75, n1 + 0.35 * char_amount);
 	col = mix(col, vec3(0.03, 0.025, 0.02), c);
 	col = mix(col, vec3(0.025, 0.018, 0.012), hole_char);
+	col = mix(col, blood * (1.6 - torn_edge), torn_edge);
+	wet = max(wet, torn_edge);
 	if (!FRONT_FACING) {
 		col *= 0.35;
 	}

@@ -68,6 +68,12 @@ const WEAPON_PARAMS: Array = [
 	["Pump", "pump_delay", 0.0, 0.4, 0.01, "Pump starts after the shot (s)"],
 	["Pump", "pump_time", 0.25, 1.2, 0.01, "Raise, rack and lower (s)"],
 	["Pump", "pump_travel", 0.03, 0.14, 0.005, "Pump stroke (m)"],
+	["Underbarrel", "ads_time", 0.06, 0.3, 0.005, "Time to the bead (s)"],
+	["Underbarrel", "fire_interval", 0.2, 0.55, 0.01, "Base recovery (s)"],
+	["Underbarrel", "reload_empty_time", 1.0, 5.0, 0.1, "Background reload (s)"],
+	["Underbarrel", "vm_flip_deg", 5.0, 40.0, 1.0, "Muzzle lift (°)"],
+	["Underbarrel", "kick_pitch_deg", 1.0, 12.0, 0.2, "Camera kick (°)"],
+	["Underbarrel", "ragdoll_push", 0.5, 4.0, 0.1, "Ragdoll push (×)"],
 	["Bolt", "launch_speed", 60.0, 600.0, 10.0, "Leaves the barrel at (m/s)"],
 	["Bolt", "boost_accel", 0.0, 12000.0, 100.0, "Motor push (m/s²)"],
 	["Bolt", "max_speed", 300.0, 2000.0, 10.0, "Top speed (m/s)"],
@@ -426,6 +432,7 @@ static func stale_weapon_keys(section: String, saved_version: int) -> Array[Stri
 const GRENADE_KEY: String = "grenade/"
 const PLASMA_KEY: String = "plasma/"
 const BOLT_KEY: String = "bolt/"
+const UNDER_KEY: String = "underbarrel/"
 
 
 static func key_prefix(param: Array) -> String:
@@ -435,6 +442,8 @@ static func key_prefix(param: Array) -> String:
 		return PLASMA_KEY
 	if param[0] == "Bolt":
 		return BOLT_KEY
+	if param[0] == "Underbarrel":
+		return UNDER_KEY
 	return ""
 
 
@@ -451,6 +460,8 @@ static func shows(param: Array, data: WeaponData) -> bool:
 		return data.plasma != null
 	if param[0] == "Bolt":
 		return data.bolt != null
+	if param[0] == "Underbarrel":
+		return data.underbarrel != null
 	if param[0] == "Strength":
 		return data.wield_strength > 0.0
 	if param[0] == "Lever":
@@ -472,6 +483,8 @@ static func param_target(param: Array, data: WeaponData) -> Resource:
 		return data.plasma
 	if param[0] == "Bolt":
 		return data.bolt
+	if param[0] == "Underbarrel":
+		return data.underbarrel
 	return data
 
 
@@ -593,6 +606,10 @@ static func load_saved(data: WeaponData, assist: AimAssistConfig) -> void:
 				var pp: String = prop.trim_prefix(PLASMA_KEY)
 				if data.plasma and pp in data.plasma:
 					data.plasma.set(pp, cfg.get_value(section, prop))
+			elif prop.begins_with(UNDER_KEY):
+				var up: String = prop.trim_prefix(UNDER_KEY)
+				if data.underbarrel and up in data.underbarrel:
+					data.underbarrel.set(up, cfg.get_value(section, prop))
 			elif prop.begins_with(BOLT_KEY):
 				var bp: String = prop.trim_prefix(BOLT_KEY)
 				if data.bolt and bp in data.bolt:

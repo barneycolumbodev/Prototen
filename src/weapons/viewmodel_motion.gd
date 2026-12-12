@@ -36,6 +36,9 @@ var _tremor_t: float = 0.0
 var slide: float = 0.0
 var _slide_time: float = 1.0
 var _slide_locked: bool = false
+var slide_hit_rear: bool = false
+var slide_hit_front: bool = false
+var _cycle_time: float = 0.0
 
 
 func _init(p_data: WeaponData) -> void:
@@ -77,12 +80,13 @@ func apply_tuning() -> void:
 
 ## `strength`: 1 = the gun's own recoil; scaled by the load fired (AmmoData.recoil_scale) and,
 ## for railguns, by the slug's momentum (√ capacitor power).
-func fire(ads: float, rng: RandomNumberGenerator, strength: float = 1.0) -> void:
+func fire(ads: float, rng: RandomNumberGenerator, strength: float = 1.0, rate: float = 1.0) -> void:
 	var s: float = lerpf(1.0, data.ads_vm_scale, ads) * strength
 	recoil_pos.kick(Vector3(0.0, data.vm_kick_back * 0.12, data.vm_kick_back) * s)
 	recoil_rot.kick(Vector3(rng.randf_range(-1.0, 1.0) * data.vm_kick_roll_deg,
 			rng.randf_range(-0.3, 0.3) * data.vm_kick_roll_deg,
 			data.vm_kick_rise_deg * rng.randf_range(0.85, 1.1)) * s)
+	_cycle_time = data.slide_cycle_time / maxf(rate, 1.0)
 	_slide_time = 0.0
 	if data.vm_flip_deg > 0.0:
 		_flip_from = _flip_curve(_flip_t)
@@ -201,8 +205,22 @@ func update(delta: float, ads: float, look_rate: Vector2, move_fraction: float,
 		gait_pos = Vector3.ZERO
 		gait_rot = Vector3.ZERO
 
+	var old: float = _slide_time
 	_slide_time += delta
-	var cycle: float = data.slide_cycle_time
+	var cycle: float = _cycle_time if _cycle_time > 0.0 else data.slide_cycle_time
+	if data.slide_slam:
+		# Fast recoil, a visible stop, then accelerate into battery.
+		var back: float = cycle * 0.27
+		slide_hit_rear = old < back and _slide_time >= back
+		slide_hit_front = not _slide_locked and old < cycle and _slide_time >= cycle
+		if _slide_time < back:
+			slide = _slide_time / back
+		elif _slide_locked:
+			slide = 1.0
+		else:
+			var t: float = clampf((_slide_time / cycle - 0.40) / 0.60, 0.0, 1.0)
+			slide = 1.0 - t * t
+		return
 	# Slide slams back fast (25 % of the cycle) and returns on its spring.
 	if _slide_locked and _slide_time >= cycle * 0.25:
 		slide = 1.0
@@ -225,7 +243,8 @@ func slide_locked() -> bool:
 
 func release_slide() -> void:
 	_slide_locked = false
-	_slide_time = data.slide_cycle_time * 0.25
+	_cycle_time = data.slide_cycle_time
+	_slide_time = _cycle_time * (0.4 if data.slide_slam else 0.25)
 
 
 ## The gun's turn away from its rest placement that the aim line follows

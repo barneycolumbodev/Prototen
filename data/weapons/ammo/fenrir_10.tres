@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/weapons/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Fenrir 10"
+weapon_class = 1
+caliber = "10 ga"
+magazine_size = 1
+closed_bolt = false
+fire_interval = 0.34
+reload_empty_time = 2.8
+ads_time = 0.115
+ads_eye_position = Vector3(-0.265, 0.054, -0.0603)
+ads_look_target = Vector3(1, 0.054, -0.0603)
+muzzle_velocity = 440.0
+bullet_mass_g = 4.5
+drag_per_m = 0.006
+max_range = 115.0
+max_penetrations = 2
+max_ricochets = 0
+penetration_scale = 0.45
+pellets = 14
+pattern_deg = 2.95
+damage_per_joule = 0.28
+min_damage = 23.0
+impulse_scale = 9.5
+ragdoll_push = 2.1
+stagger_push = 3.25
+tear_radius = 0.106
+tear_range = 8.5
+mechanical_moa = 6.0
+hip_spread_deg = 1.25
+move_spread_deg = 1.1
+air_spread_deg = 1.9
+ads_spread_scale = 0.15
+kick_pitch_deg = 8.4
+kick_yaw_deg = 1.4
+ads_recoil_scale = 0.88
+kick_permanent = 0.08
+vm_kick_back = 0.08
+vm_kick_rise_deg = 5.5
+vm_flip_deg = 27.0
+vm_flip_roll_deg = -12.0
+vm_flip_offset = Vector3(0.006, -0.038, 0.05)
+muzzle_point = Vector3(0.4896, -0.045, 0)
+ejection_point = Vector3(0.239, -0.043, 0.033)
+ejection_velocity = Vector3(0.4, 1.4, 3.0)
+shotshell = true
+hull_color = Color(0.95, 0.29, 0.04, 1)
+flash_scale = 1.75
+flash_light_energy = 5.8
+flash_color = Color(1, 0.59, 0.29, 1)
+flash_light_time = 0.075
+smoke_per_shot = 5
+blast_smoke = 0.65
+shot_shake = 0.52
+shot_fov_punch_deg = 4.75
+sound_prefix = "fenrir10_"
+rumble_fire = Vector3(0.85, 1, 0.15)
