@@ -102,6 +102,7 @@ func _ready() -> void:
 	var gap2: Control = Control.new()
 	gap2.custom_minimum_size = Vector2(0, 8)
 	col.add_child(gap2)
+	col.add_child(RunUi.label("D-LEFT   RX-9 Mk I  ·  BUILT IN       D-DOWN   STARTER       D-RIGHT   OPEN", 13, RunUi.C_GOLD))
 	_detail_title = RunUi.label("", 16, RunUi.C_ACCENT)
 	col.add_child(_detail_title)
 	_detail = RunUi.label("", 15, RunUi.C_TEXT, true)

@@ -9,7 +9,7 @@ extends Resource
 
 ## Where it goes. Each location holds SLOTS[location] parts (default 1).
 ## New values go at the end: .tres files store the number.
-enum Location { HEAD, EYES, NERVOUS, SKELETON, MUSCLE, TORSO, ARMS, HANDS, LEGS, SPINE, SKIN, BLOOD, EARS, ORGANS, SUIT, BACK }
+enum Location { HEAD, EYES, NERVOUS, SKELETON, MUSCLE, TORSO, ARMS, HANDS, LEGS, SPINE, SKIN, BLOOD, EARS, ORGANS, SUIT, BACK, INTEGRATED }
 
 ## How many parts each location holds (others: 1). Two nervous-system
 ## co-processors, two organ grafts, two arm prosthetics.
@@ -22,7 +22,7 @@ const SLOTS: Dictionary[int, int] = {
 
 ## Short names for the loadout screen, in Location order.
 const LOCATION_NAMES: Array[String] = ["Cranial", "Eyes", "Nervous system", "Skeleton", "Musculature", "Torso armour", "Arms",
-	"Hands", "Legs", "Spine", "Skin", "Blood", "Inner ear", "Organs", "Suit", "Back hardpoints"]
+	"Hands", "Legs", "Spine", "Skin", "Blood", "Inner ear", "Organs", "Suit", "Back hardpoints", "Integrated"]
 
 @export var id: StringName = &""
 ## Technical hardware name, e.g. "NW-4 Nanoweave Fiber Vest".

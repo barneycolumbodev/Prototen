@@ -61,9 +61,11 @@ func slot_of(id: StringName) -> int:
 func cycle_slot(id: StringName) -> int:
 	var acts: Array[ActivePartData] = actives()
 	var from: int = slot_of(id) - 1
-	if from < 0 or acts.size() < 2:
+	if from < 0 or acts.size() < 2 or acts[from].fixed:
 		return from + 1
 	var to: int = (from + 1) % acts.size()
+	while acts[to].fixed:
+		to = (to + 1) % acts.size()
 	var a: int = parts.find(acts[from])
 	var b: int = parts.find(acts[to])
 	parts[a] = acts[to]
@@ -73,7 +75,7 @@ func cycle_slot(id: StringName) -> int:
 
 ## Installs `part`. If its location is full, the part installed there first
 ## comes out to make room; a part on the same mount (the right forearm)
-## comes out; a fourth active pushes out the one installed first. Returns
+## comes out; a fourth active pushes out the first swappable active. Returns
 ## what was removed.
 func install(part: PartData) -> Array[PartData]:
 	var removed: Array[PartData] = []
@@ -100,9 +102,14 @@ func install(part: PartData) -> Array[PartData]:
 	if part.is_active():
 		var acts: Array[ActivePartData] = actives()
 		while acts.size() >= MAX_ACTIVES:
-			parts.erase(acts[0])
-			removed.append(acts[0])
-			acts.remove_at(0)
+			var index: int = 0
+			while index < acts.size() and acts[index].fixed:
+				index += 1
+			if index == acts.size():
+				return removed
+			parts.erase(acts[index])
+			removed.append(acts[index])
+			acts.remove_at(index)
 	parts.append(part)
 	return removed
 

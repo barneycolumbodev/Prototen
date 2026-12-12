@@ -67,7 +67,11 @@ const NAMES: Dictionary[StringName, String] = {
 	&"bash_bonus": "Bash", &"reach": "Reach (m)", &"max_throw": "Throw (m/s)", &"battery": "Battery (s)",
 	&"blast_radius": "Blast radius (m)", &"blast_damage": "Blast damage", &"chains": "Chains",
 	&"max_chains": "Most chains", &"base_capacity": "Rounds held", &"min_capacity": "Fewest rounds held",
-	&"max_capacity": "Most rounds held",
+	&"max_capacity": "Most rounds held", &"graze_s": "Graze window (s)", &"drive_range": "Push distance (m)",
+	&"max_hits": "Shot limit", &"duration": "Duration (s)", &"slam_radius": "Full slam radius (m)",
+	&"slam_damage": "Full slam damage", &"burst_radius": "Burst radius (m)",
+	&"punch_damage": "Punch damage", &"pulse_damage": "Wire damage", &"burst_damage": "Detonation damage",
+	&"base_damage": "Push damage", &"flash_radius": "Flash radius (m)",
 }
 
 
@@ -95,6 +99,8 @@ static func mark_changes(it: RunItem, from_mark: int, to_mark: int) -> String:
 	for k: StringName in keys:
 		var name: String = NAMES[k] if NAMES.has(k) else String(k).replace("_", " ").capitalize()
 		if a:
+			if a.get(k) == b.get(k):
+				continue
 			lines.append("%s  %s → %s" % [name, _num(a.get(k)), _num(b.get(k))])
 		else:
 			lines.append("%s  %s" % [name, _num(b.get(k))])

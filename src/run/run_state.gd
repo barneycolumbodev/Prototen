@@ -65,6 +65,7 @@ class Offer:
 
 
 const CAPACITY_STEP: int = 2
+const REFLEX: StringName = &"rx9_reflex_overclock"
 
 var config: SurvivalConfig
 var doctrine: Doctrine
@@ -100,7 +101,25 @@ func _init(p_config: SurvivalConfig, seed_value: int = 0) -> void:
 		rng.randomize()
 
 
-## The starting kit: a Track (its frame), one gun, one active at Mk I.
+## The integrated RX-9 has its own socket. Make a run-local copy even at
+## Mk III, where active_at normally returns the shared Sandbox resource.
+func _active_for_run(it: RunItem, mark: int, adapter: bool = false) -> ActivePartData:
+	var part: ActivePartData = it.active_at(mark)
+	if mark == RunItem.MAX_MARK and (adapter or it.id() == REFLEX):
+		part = part.duplicate() as ActivePartData
+	if it.id() == REFLEX:
+		part.fixed = true
+		part.capacity = 0
+		part.location = PartData.Location.INTEGRATED
+		part.requirements = []
+		part.synergy = "Built into every Survival suit. Upgrade at the bench or keep Mk I. Processing increases your speed and charge."
+		part.adapter_bypass = true
+	elif adapter:
+		part.adapter_bypass = true
+	return part
+
+
+## One gun, the built-in RX-9 and a Track active. One D-pad slot left.
 func start(p_doctrine: Doctrine, gun: WeaponData, active: ActivePartData) -> void:
 	doctrine = p_doctrine
 	loadout = LoadoutStore.LIBRARY.loadout_from_ids(PackedStringArray(), p_doctrine.display_name)
@@ -122,9 +141,12 @@ func start(p_doctrine: Doctrine, gun: WeaponData, active: ActivePartData) -> voi
 	bosses_killed = 0
 	rerolls_this_wave = 0
 	pending_overshield = 0.0
-	if active:
-		var it: RunItem = config.item_for(active)
-		loadout.install(it.active_at(1) if it else active)
+	loadout.install(_active_for_run(config.item_by_id(REFLEX), 1))
+	marks[REFLEX] = 1
+	starter_part_ids.append(REFLEX)
+	if active and active.id != REFLEX:
+		var it: RunItem = config.item_by_id(active.id)
+		loadout.install(_active_for_run(it, 1) if it else active)
 		marks[active.id] = 1
 		starter_part_ids.append(active.id)
 
@@ -280,9 +302,13 @@ func make_offer(it: RunItem, upgrade: bool = false, slot_tag: StringName = &"") 
 	o.item = it
 	o.slot_tag = slot_tag
 	o.buy_price = economy.second_card_cost(it)
+	if slot_tag == &"PREREQ":
+		o.buy_price = SurvivalEconomy.COST_PREREQ
+	elif it.kind() == RunItem.Kind.ACTIVE and doctrine and doctrine.bias(it.tags) > 1.0:
+		o.buy_price = SurvivalEconomy.COST_TRACK_ACTIVE
 	if it.kind() == RunItem.Kind.ACTIVE:
 		o.upgrade = upgrade or owns(it)
-		o.mark = mark_of(it.id()) + 1 if o.upgrade else 1
+		o.mark = mini(mark_of(it.id()) + 1, RunItem.MAX_MARK) if o.upgrade else 1
 	refresh_offer(o)
 	return o
 
@@ -587,8 +613,11 @@ func _terminal_weight(it: RunItem, doctrine_scale: float, boost_recommended: boo
 			w *= 1.0 + (b - 1.0) * doctrine_scale
 		if boost_recommended and it.kind() == RunItem.Kind.WEAPON and it.id() in doctrine.recommended_weapons:
 			w *= 1.5
-	if _offline_reason(it, 1) != "":
-		w *= 0.45
+	if it.kind() != RunItem.Kind.WEAPON:
+		if _offline_reason(it, 1) != "":
+			w *= 0.25
+		if _over_capacity_for_part(it.item as PartData) > 0:
+			w *= 0.35
 	return maxf(w, 0.05)
 
 
@@ -627,6 +656,15 @@ func _roll_terminal_weighted(prefer_other_kind: bool, doctrine_scale: float, use
 			break
 	var items: Array[RunItem] = []
 	items.assign(lists[kind])
+	# Synergy is for gear that works now. Wildcard can still suggest a
+	# different build to pin, including parts that require more capacity.
+	if slot_tag == &"SYNERGY" and kind != RunItem.Kind.WEAPON:
+		var ready: Array[RunItem] = []
+		for candidate: RunItem in items:
+			if _offline_reason(candidate, 1) == "" and _over_capacity_for_part(candidate.item as PartData) == 0:
+				ready.append(candidate)
+		if not ready.is_empty():
+			items = ready
 	var pick: RunItem = _weighted_terminal(items, doctrine_scale, boost_recommended)
 	return make_offer(pick, false, slot_tag) if pick else null
 
@@ -654,9 +692,17 @@ func can_take_offer(o: Offer) -> bool:
 	refresh_offer(o)
 	if o.over_capacity_by > 0:
 		return false
-	if o.item.kind() == RunItem.Kind.WEAPON and guns.size() >= config.max_guns:
+	# The first purchase, a Boss Core or the bench may have changed this
+	# second card since it was rolled. Never pay to lose an active silently.
+	if o.upgrade:
+		return owns(o.item) and o.mark == mark_of(o.item.id()) + 1 and o.mark <= RunItem.MAX_MARK
+	if owns(o.item):
 		return false
-	return true
+	if o.item.kind() == RunItem.Kind.WEAPON:
+		return guns.size() < config.max_guns
+	if o.slot_tag == &"BOSS":
+		return true
+	return _fits(o.item)
 
 
 ## Claims a Terminal offer (free first pick or paid 2nd pick). Returns parts
@@ -752,10 +798,7 @@ func upgrade_active_mark(id: StringName, use_free_token: bool = true) -> bool:
 	var next_mark: int = cur_mark + 1
 	var existing: PartData = loadout.find(id)
 	var keep_adapter: bool = existing != null and existing.adapter_bypass
-	var part: ActivePartData = it.active_at(next_mark)
-	if keep_adapter:
-		part = part.duplicate() as ActivePartData
-		part.adapter_bypass = true
+	var part: ActivePartData = _active_for_run(it, next_mark, keep_adapter)
 	var idx: int = loadout.parts.find(existing)
 	if idx >= 0:
 		loadout.parts[idx] = part
@@ -948,6 +991,9 @@ func roll_drop() -> Array[Offer]:
 ## active you don't have (boss-only ones included).
 func roll_boss_drop() -> Offer:
 	var ups: Array[RunItem] = upgradable()
+	# The integrated part upgrades by choice on the bench. A random boss
+	# fallback should reward the player's specialization first.
+	ups.erase(config.item_by_id(REFLEX))
 	if not ups.is_empty():
 		return make_offer(ups[rng.randi() % ups.size()], true)
 	if loadout.actives().size() < BodyLoadout.MAX_ACTIVES:
@@ -1061,10 +1107,7 @@ func _apply_offer(o: Offer) -> Array[PartData]:
 			var id: StringName = o.item.id()
 			var existing: PartData = loadout.find(id)
 			var keep_adapter: bool = o.adapter_bypass or (existing != null and existing.adapter_bypass)
-			var part: ActivePartData = o.item.active_at(o.mark)
-			if keep_adapter:
-				part = part.duplicate() as ActivePartData
-				part.adapter_bypass = true
+			var part: ActivePartData = _active_for_run(o.item, o.mark, keep_adapter)
 			if existing != null:
 				# Same D-pad slot: replace in place.
 				var i: int = loadout.parts.find(existing)

@@ -10,6 +10,9 @@ extends Node3D
 ## past times, so it's smooth however fast the swing and the frame rate).
 
 const TRAIL_SAMPLES: int = 22
+## Compress the whole rig toward the eye, preserving its projected size.
+## A point-blank target should never swallow the blade during hitstop.
+const VIEW_SCALE: float = 0.4
 ## Blood on the blade (owner 2026-11-14): every cut adds to it and it stays,
 ## creeping from the tip back toward the guard, fresh red over darker dried
 ## blood. Drawn as a second pass over the blade's own materials.
@@ -62,7 +65,8 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 void fragment() {
 	// UV.y: 0 at the hilt, 1 at the tip. Brightest just inside the edge line.
 	float across = smoothstep(0.45, 0.9, UV.y) * (1.0 - smoothstep(0.96, 1.0, UV.y));
-	ALBEDO = COLOR.rgb * across * COLOR.a;
+	ALBEDO = COLOR.rgb;
+	ALPHA = across * COLOR.a;
 }
 """
 
@@ -77,6 +81,7 @@ var _quats: Array[Quaternion] = []
 var _trail: MeshInstance3D
 var _im: ImmediateMesh = ImmediateMesh.new()
 var _blood: float = 0.0
+var _contact_pending: bool = false
 ## How much blood the blade carries (0..1); grows with each cut, never resets.
 var blood_coat: float = 0.0
 ## How fresh the newest blood is (1 just after a cut, fades over a minute).
@@ -103,6 +108,7 @@ static func make(player: Player, p_cfg: MeleeConfig) -> KnifeViewmodel:
 	k._trail = MeshInstance3D.new()
 	k._trail.name = "KnifeTrail"
 	k._trail.mesh = k._im
+	k._trail.scale = Vector3.ONE * VIEW_SCALE
 	k._trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	var sh: Shader = Shader.new()
@@ -200,11 +206,17 @@ func play(p_speed: float) -> void:
 	t = 0.0
 	speed = maxf(p_speed, 0.1)
 	_blood = 0.0
+	_contact_pending = false
+	_show_pose()
 	rig.visible = true
 
 
 ## The blade went through someone: the trail and the swing after it run red.
 func cut(lethal: bool) -> void:
+	if playing():
+		t = cfg.windup
+		_contact_pending = true
+		_show_pose()
 	_blood = 1.0 if lethal else 0.75
 	blood_coat = minf(blood_coat + (cfg.blood_per_kill if lethal else cfg.blood_per_cut), 1.0)
 	blood_fresh = 1.0
@@ -247,13 +259,22 @@ func tick(delta: float) -> void:
 			_apply_blood()
 	if t < 0.0:
 		return
-	t += delta * speed
+	# Guarantee a frame at contact even on a miss or a slow render frame.
+	if _contact_pending:
+		_contact_pending = false
+	else:
+		var next: float = t + delta * speed
+		t = minf(next, cfg.windup) if t < cfg.windup else next
 	if t >= length():
 		t = -1.0
 		rig.visible = false
 		return
-	rig.transform = pose(t)
+	_show_pose()
 	_draw_trail()
+
+
+func _show_pose() -> void:
+	rig.transform = pose(t).scaled(Vector3.ONE * VIEW_SCALE)
 
 
 func _draw_trail() -> void:

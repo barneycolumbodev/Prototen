@@ -58,7 +58,6 @@ var morale: float = 0.7
 var suppression: float = 0.0
 var awareness: float = 0.0
 var sees_player: bool = false
-var spot_amp: float = 1.0
 var stun_left: float = 0.0
 var sees_drone: bool = false
 var last_known: Vector3 = Vector3.INF
@@ -423,8 +422,6 @@ func on_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 		return
 	var mult: float = config.zone_multipliers.get(zone, 1.0)
 	var dmg: float = hit.damage.amount * mult
-	if hit.shooter is Player and (head or mult > 1.0):
-		dmg *= spot_amp
 	# Stealth ambush bonus (Plan 2026 W1.4): hitting an unaware enemy, or flanking
 	# >110° behind while cloaked/unseen, deals 1.35x * stealth_damage and rattles witnesses.
 	last_ambush_hit = false
@@ -2309,7 +2306,7 @@ func _update_perception(dt: float) -> void:
 	var flat: Vector3 = Vector3(to.x, 0, to.z).normalized()
 	var in_fov: bool = fwd.angle_to(flat) < deg_to_rad(config.sight_fov_deg) * 0.5 or dist < 4.0 or awareness >= 1.0
 	# A thermoptic shroud (TC-4) hides the operative unless he's on top of you.
-	if in_fov and not p.body.hidden_at(dist) and not SteamCloud.blocks(self, eye, target):
+	if in_fov and not p.body.hidden_at(dist):
 		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, target, LOS_MASK)
 		sees_player = get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 	if sees_player:
@@ -2349,7 +2346,6 @@ func _update_drone_perception(eye: Vector3, fwd: Vector3) -> void:
 	if not get_tree().has_group(&"player_drones"):
 		_drone_shouted = false
 		return
-	# A hidden Argus must not mask a second, visible Shrike (or vice versa).
 	var heard_rotor: bool = false
 	var d_dist: float = 26.0
 	var d_vec: Vector3 = Vector3.ZERO
@@ -2365,8 +2361,6 @@ func _update_drone_perception(eye: Vector3, fwd: Vector3) -> void:
 		heard_rotor = heard_rotor or audible
 		var flat: Vector3 = Vector3(offset.x, 0.0, offset.z)
 		if not audible and (flat.length_squared() < 0.001 or fwd.angle_to(flat) >= deg_to_rad(config.sight_fov_deg) * 0.5):
-			continue
-		if SteamCloud.blocks(self, eye, drone.global_position):
 			continue
 		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, drone.global_position, LOS_MASK)
 		if get_world_3d().direct_space_state.intersect_ray(q).is_empty():

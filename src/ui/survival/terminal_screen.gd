@@ -51,6 +51,7 @@ var _breakdown_lbl: Label
 var _tab_buttons: Array[Button] = []
 var _boss_panel: PanelContainer
 var _boss_box: VBoxContainer
+var _scroll: ScrollContainer
 var _content_box: VBoxContainer
 var _status_lbl: Label
 var _deploy_btn: Button
@@ -133,15 +134,15 @@ func _ready() -> void:
 	_boss_panel.add_child(_boss_box)
 
 	# --- Main Scrollable Content Area ---
-	var scroll: ScrollContainer = ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	main_col.add_child(scroll)
+	_scroll = ScrollContainer.new()
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	main_col.add_child(_scroll)
 	_content_box = VBoxContainer.new()
 	_content_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_content_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_content_box.add_theme_constant_override("separation", 10)
-	scroll.add_child(_content_box)
+	_scroll.add_child(_content_box)
 
 	# --- Bottom Footer Bar ---
 	var foot: HBoxContainer = HBoxContainer.new()
@@ -227,6 +228,10 @@ func pick_offer(idx: int) -> bool:
 		_set_status("NEED %d CREDS FOR 2ND CARD (HAVE %d)" % [o.buy_price, state.economy.creds], RunUi.C_WARN)
 		rebuild()
 		return false
+	if not state.can_take_offer(o):
+		_set_status("KIT CHANGED — FREE A SLOT IN THE SURGICAL BAY OR PICK ANOTHER CARD", RunUi.C_WARN)
+		rebuild()
+		return false
 	state.take_offer(o, pay)
 	if not pay:
 		free_pick_used = true
@@ -299,6 +304,10 @@ func take_boss_core() -> bool:
 	state.refresh_offer(boss_offer)
 	if boss_offer.over_capacity_by > 0:
 		_set_status("BOSS CORE NEEDS +%d CAP — EXPAND FRAME (TAB 2) OR SALVAGE IT" % boss_offer.over_capacity_by, RunUi.C_WARN)
+		rebuild()
+		return false
+	if not state.can_take_offer(boss_offer):
+		_set_status("KIT CHANGED — SALVAGE THIS CORE FOR A FREE MARK AND CREDS", RunUi.C_WARN)
 		rebuild()
 		return false
 	state.take_offer(boss_offer, false)
@@ -565,9 +574,6 @@ func rebuild() -> void:
 	# Boss Core Banner
 	_clear_children(_boss_box)
 	_boss_panel.visible = not boss_resolved
-	if not boss_resolved:
-		_boss_panel.add_theme_stylebox_override("panel", _compact_box(true, RunUi.C_GOLD, 12))
-		_build_boss_banner()
 
 	# Content
 	_clear_children(_content_box)
@@ -582,6 +588,12 @@ func rebuild() -> void:
 			_build_surgical_bay_tab(accent, m)
 		3:
 			_build_supplies_tab(accent)
+
+	# Keep card indices stable for Y to pin. Up from the first card
+	# wraps to the core actions above the rack.
+	if not boss_resolved:
+		_boss_panel.add_theme_stylebox_override("panel", _compact_box(true, RunUi.C_GOLD, 12))
+		_build_boss_banner()
 
 	# Footer
 	_status_lbl.text = _status_msg
@@ -609,13 +621,17 @@ func _build_boss_banner() -> void:
 		if boss_offer.over_capacity_by > 0:
 			note = "  [NEEDS +%d CAP]" % boss_offer.over_capacity_by
 		elif boss_offer.adapter_bypass:
-			note = "  [BUILT-IN FRAME ADAPTER — RUNS ONLINE]"
+			note = "  [ADAPTED]"
 		elif boss_offer.upgrade:
 			note = "  [FREE MARK UPGRADE]"
+		for p: PartData in boss_offer.replaces:
+			if p.is_active():
+				note += "  [REPLACES %s]" % (p as ActivePartData).short_name
 		b1.text = "INSTALL: %s%s" % [boss_offer.title().to_upper(), note]
 		b1.pressed.connect(take_boss_core)
 		_style_button(b1, true, RunUi.C_GOLD if boss_offer.over_capacity_by == 0 else RunUi.C_WARN)
 		row.add_child(b1)
+		_register_nav(b1, take_boss_core)
 	var b2: Button = Button.new()
 	b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b2.custom_minimum_size = Vector2(0, 46)
@@ -624,6 +640,7 @@ func _build_boss_banner() -> void:
 	b2.pressed.connect(salvage_boss_core)
 	_style_button(b2, false, RunUi.C_GOLD)
 	row.add_child(b2)
+	_register_nav(b2, salvage_boss_core)
 
 
 func _build_requisition_tab(accent: Color) -> void:
@@ -658,7 +675,7 @@ func _build_requisition_tab(accent: Color) -> void:
 		if o.taken:
 			cost_lbl = "CLAIMED"
 		elif not free_pick_used and not drop_scrapped:
-			cost_lbl = "FREE"
+			cost_lbl = "FREE / %dc" % o.buy_price
 		else:
 			cost_lbl = "%dc" % o.buy_price
 		if o.item.kind() != RunItem.Kind.WEAPON and not o.upgrade:
@@ -711,8 +728,11 @@ func _build_requisition_tab(accent: Color) -> void:
 			take_b.disabled = true
 		elif o.over_capacity_by > 0:
 			take_b.text = "OVER CAP (+%d)" % o.over_capacity_by
+		elif not state.can_take_offer(o):
+			take_b.text = "KIT CONFLICT"
+			take_b.disabled = true
 		elif paid:
-			take_b.text = "BUY 2ND CARD (%dc)" % o.buy_price
+			take_b.text = "BUY CARD (%dc)" % o.buy_price
 		else:
 			take_b.text = "TAKE (FREE)"
 		take_b.pressed.connect(func() -> void: pick_offer(idx))
@@ -753,6 +773,8 @@ func _build_requisition_tab(accent: Color) -> void:
 	scrap_b.pressed.connect(scrap_offers)
 	_style_button(scrap_b, false, RunUi.C_GOLD if not scrap_b.disabled else RunUi.C_DIM)
 	bar.add_child(scrap_b)
+	if not scrap_b.disabled:
+		_register_nav(scrap_b, scrap_offers)
 
 	if state.pinned_id != &"":
 		var pit: RunItem = state.config.item_by_id(state.pinned_id)
@@ -893,6 +915,8 @@ func _build_upgrade_bench_tab(accent: Color) -> void:
 		pb.pressed.connect(func() -> void: buy_track_pivot(doc))
 		_style_button(pb, is_cur, doc.badge_color)
 		pivot_row.add_child(pb)
+		if not pb.disabled:
+			_register_nav(pb, func() -> void: buy_track_pivot(doc))
 
 
 func _build_surgical_bay_tab(accent: Color, m: BodyModel) -> void:
@@ -922,11 +946,14 @@ func _build_surgical_bay_tab(accent: Color, m: BodyModel) -> void:
 		var sp: Control = Control.new()
 		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(sp)
+		if a.fixed:
+			row.add_child(RunUi.label("BUILT IN  ·  0 CAP  ·  BENCH UPGRADES", 12, RunUi.C_GOLD))
+			continue
 		var rb: Button = Button.new()
 		rb.custom_minimum_size = Vector2(150, 28)
 		rb.add_theme_font_size_override("font_size", 12)
 		rb.text = "CYCLE D-PAD (FREE)"
-		rb.disabled = state.loadout.actives().size() < 2
+		rb.disabled = state.loadout.actives().size() < 3
 		rb.pressed.connect(func() -> void: surgical_reorder(aid))
 		_style_button(rb, false, RunUi.C_ACCENT)
 		row.add_child(rb)
@@ -937,7 +964,9 @@ func _build_surgical_bay_tab(accent: Color, m: BodyModel) -> void:
 		ub.pressed.connect(func() -> void: surgical_uninstall(aid))
 		_style_button(ub, false, RunUi.C_WARN)
 		row.add_child(ub)
-		_register_nav(pc, func() -> void: surgical_reorder(aid))
+		if not rb.disabled:
+			_register_nav(rb, func() -> void: surgical_reorder(aid))
+		_register_nav(ub, func() -> void: surgical_uninstall(aid))
 
 	_content_box.add_child(RunUi.label("INSTALLED HARDWARE BY LOCATION", 14, accent))
 	for p: PartData in state.loadout.parts:
@@ -1072,7 +1101,13 @@ func _register_nav(node: Control, action: Callable) -> void:
 
 
 func _highlight_focus(accent: Color) -> void:
+	if focus_idx < _nav_nodes.size() and _content_box.is_ancestor_of(_nav_nodes[focus_idx]):
+		_scroll.ensure_control_visible(_nav_nodes[focus_idx])
 	for i: int in _nav_nodes.size():
+		var button: Button = _nav_nodes[i] as Button
+		if button:
+			_style_button(button, i == focus_idx, RunUi.C_GOLD)
+			continue
 		var pc: PanelContainer = _nav_nodes[i] as PanelContainer
 		if pc == null:
 			continue
