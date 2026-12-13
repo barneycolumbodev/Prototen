@@ -171,6 +171,9 @@ var _dash_on_hit: Callable = Callable()
 var _dash_struck: Array[Node] = []
 
 var _tilt_time: float = 0.0
+var _return_stick: Vector2
+var _return_left: float
+var _return_time: float
 var _sprinting: bool = false
 var _crouching: bool = false
 var _crouch_blend: float = 0.0
@@ -715,6 +718,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var motion: InputEventMouseMotion = event as InputEventMouseMotion
 	if motion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var whip: Whip = hands[&"right"] as Whip if hands.has(&"right") else null
+		if whip and whip.wants_steer():
+			whip.mouse_steer(motion.relative)
+			return
 		var k: float = deg_to_rad(Settings.look_config().mouse_deg_per_pixel) * look_scale
 		set_view(yaw - motion.relative.x * k, pitch - motion.relative.y * k)
 	var click: InputEventMouseButton = event as InputEventMouseButton
@@ -728,11 +735,29 @@ func _process(delta: float) -> void:
 	if _shake > 0.0:
 		_shake_time += look_dt
 		_shake = maxf(0.0, _shake - look_dt * (0.6 + _shake * 1.6))
+	# Read LT here before applying camera motion, even on the first frame.
+	var whip: Whip = hands[&"right"] as Whip if hands.has(&"right") else null
+	if whip:
+		var frozen: bool = whip.wants_steer()
+		if frozen:
+			_tilt_time = 0.0
+			_return_left = 0.0
+		elif look_frozen:
+			_return_stick = Input.get_vector(&"look_left", &"look_right", &"look_up", &"look_down", 0.0)
+			_return_time = whip.cfg.look_return_s
+			_return_left = _return_time if _return_stick.length() > 0.5 else 0.0
+		look_frozen = frozen
 	if input_enabled and not look_blocked and not look_frozen:
 		var look: LookConfig = Settings.look_config()
 		var raw: Vector2 = Input.get_vector(&"look_left", &"look_right", &"look_up", &"look_down", 0.0)
 		_tilt_time = _tilt_time + look_dt if look.is_full_tilt(raw) else 0.0
 		var rate: Vector2 = look.look_rate(raw, _tilt_time) * look_scale * Settings.look_sensitivity
+		if _return_left > 0.0:
+			if raw.length() < 0.2 or raw.normalized().dot(_return_stick.normalized()) < 0.85:
+				_return_left = 0.0
+			else:
+				rate *= lerpf(1.0, 0.15, _return_left / _return_time)
+				_return_left = maxf(0.0, _return_left - look_dt)
 		if aim_assist:
 			rate = aim_assist.apply(self, rate, look_dt)
 		set_view(yaw - deg_to_rad(rate.x) * look_dt, pitch - deg_to_rad(rate.y) * look_dt)

@@ -82,6 +82,7 @@ var shooting_range: ShootingRange
 ## The guided sequence (docs/design.md §8.11), or null.
 var boot_camp: BootCamp
 var wave_mode: WaveMode
+var whip_practice: WhipPractice
 var combat_hud: CombatHud
 var _bench: FrameBench
 var _hud: Node
@@ -130,6 +131,10 @@ func _ready() -> void:
 	EventBus.benchmark_requested.connect(start_benchmark)
 	if camp:
 		start_boot_camp.call_deferred()
+	elif not CaptureDirector.is_capturing() or "--act=practice" in OS.get_cmdline_user_args():
+		whip_practice = WhipPractice.new()
+		whip_practice.room = self
+		add_child(whip_practice)
 	# `-- --bench=<seconds>`: run the benchmark at startup and quit (cloud/CI use).
 	for arg: String in OS.get_cmdline_user_args():
 		if arg == "--waves":

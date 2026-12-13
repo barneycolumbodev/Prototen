@@ -21,6 +21,10 @@ const TIPS: Dictionary[StringName, Array] = {
 	&"dog": ["ATTACK DOGS", "They run straight at you and leap. R3 knocks a dog out of the air."],
 	&"flamer": ["FLAMER", "Shoot the can in his hand. It goes up and takes the men near him with it."],
 	&"boss": ["BOSS", "Wear him down. When he drops to one knee, walk up to him and press RB."],
+	&"whip": ["MONOFILAMENT WHIP", "Tap RT to lash through the centre. Hold RT for repeated sweeps."],
+	&"whip_steer": ["FREE STEERING", "Hold LT and move the right stick. Sweep quickly to build momentum."],
+	&"whip_angle": ["DIRECTIONAL LASH", "Hold LT. Point the stick to a starting side, then tap RT to lash across the centre."],
+	&"whip_curve": ["FOLLOW THROUGH", "Move the stick with LT held as the lash crosses the centre. Try curving the return."],
 	&"low_health": ["HURT", "Get out of sight. Health comes back once you stop taking hits."],
 }
 
@@ -34,6 +38,7 @@ var showing: StringName = &""
 var _left: float = 0.0
 var _gap: float = 0.0
 var _director: SurvivalDirector
+var _whip: Whip
 
 
 func _ready() -> void:
@@ -79,7 +84,30 @@ func _on_wave(wave: int, left: int) -> void:
 		trigger(&"last_man")
 
 
+func _watch_whip() -> void:
+	var right: Node = player.hands.get(&"right")
+	var whip: Whip = right as Whip
+	if not whip or whip.state != ActivePart.State.ACTIVE:
+		return
+	if _whip != whip:
+		_whip = whip
+		whip.contacted.connect(_on_wire_contact)
+		whip.lash_started.connect(_on_lash)
+	trigger(&"whip")
+
+
+func _on_lash(_direction: Vector2, directional: bool) -> void:
+	if directional:
+		trigger(&"whip_curve")
+
+
+func _on_wire_contact(_target: Node, _at: Vector3, manual: bool, _precision: bool) -> void:
+	trigger(&"whip_angle" if manual else &"whip_steer")
+
+
 func _process(delta: float) -> void:
+	if player and player.hands.has(&"right"):
+		_watch_whip()
 	if player and not player.dead and player.health_fraction() < config.low_health:
 		trigger(&"low_health")
 	if showing != &"":

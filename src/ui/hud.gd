@@ -33,6 +33,7 @@ var _name_time: float = 0.0
 var _blink: float = 0.0
 var _reload_view := ActiveReloadView.new()
 var _reticle: Reticle
+var _whip_hud := WhipHUD.new()
 var _wheel: WeaponWheelView
 var _gauge: RailGauge
 var _last_gauge_vp: Vector2 = Vector2(-1.0, -1.0)
@@ -434,6 +435,7 @@ func _ready() -> void:
 	_reticle = Reticle.new()
 	_reticle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_reticle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_whip_hud)
 	add_child(_reticle)
 	add_child(_reload_view)
 	_wheel = WeaponWheelView.new()
@@ -517,6 +519,19 @@ func _process(delta: float) -> void:
 		_scope.eyepiece = weapon.data.scope_eyepiece
 		_update_shell(delta)
 		_update_stowed()
+		var whip: Whip = weapon.stowed_by as Whip if weapon.stowed else null
+		_whip_hud.refresh(whip, delta)
+		_ammo.visible = whip == null
+		_weapon_name.visible = whip == null
+		if whip:
+			_reticle.alpha = 0.0
+			_reticle.aim_offset = Vector2.ZERO
+			_reticle.sweep_radius = 0.0
+			_reticle.impact_px = Vector2.INF
+			_reticle.fcs_alpha = 0.0
+			_scope.amount = 0.0
+			_shell.hide()
+			_gauge.hide()
 
 
 ## While an active part or snatched melee weapon has the hands, update ammo & reticle cleanly.

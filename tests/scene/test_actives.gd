@@ -95,11 +95,12 @@ func test_a_lash_cuts_a_man_in_reach() -> void:
 	await _deploy(whip)
 	await _real_wait(0.4)
 	var health: float = e.health
-	for i: int in 4:
-		whip.script_lash()
-		await _real_wait(0.6)
-		if whip.cuts > 0:
-			break
+	assert_eq(whip.cuts, 0, "payout alone is harmless")
+	Input.action_press(&"fire")
+	await wait_process_frames(2)
+	Input.action_release(&"fire")
+	await _real_wait(0.5)
+	assert_eq(whip.controller.attack_count, 1, "one press, no retries")
 	assert_gt(whip.cuts, 0, "the filament crossed him")
 	assert_gt(whip.peak_tip_speed, whip.cfg.min_cut_speed, "fast enough to cut")
 	assert_true(not e.alive or e.health < health, "and it hurt")
