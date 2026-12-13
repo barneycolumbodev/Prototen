@@ -26,6 +26,10 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 @export var icon: Texture2D
 
 @export_group("Nanite Overdrive")
+## Scale both timing bands together, including their short-reload caps.
+@export_range(0.1, 1.0) var active_window_scale: float = 1.0
+## Plasma only. A nonzero value sets the capacity of a fully charged cell.
+@export_range(0, 500) var overdrive_plasma_shots: int = 0
 ## One magazine after a perfect reload. Neutral scales let guns opt in individually.
 @export var overdrive_name: String = ""
 @export var overdrive_followup_damage: float = 1.0

@@ -1428,7 +1428,7 @@ func _physics_process(delta: float) -> void:
 	var sprint_block: bool = _player.is_sprinting() and not run_gun
 	var blocked: bool = sprint_block or _sprint_out > 0.0 or is_switching() or _player.is_mantling() or _player.dropkick_fire_blocked() or stowed
 	if data.plasma:
-		# Charge while held, fire on letting go (the mechanism sees one pull).
+		# Normal cells fire on release. Solar Flare fires on a fresh press.
 		pull = _plasma_trigger(delta, held, pull, blocked or wheel_open)
 		held = false
 		_player.sprint_blocked = aim_held or plasma_charging
@@ -1892,6 +1892,9 @@ func _handle(ev: StringName) -> void:
 			motion.release_slide()
 			motion.jolt(Vector3(0, 0, 0.008), Vector3(-2, 0, 3))
 			_rumble(Vector3(0.15, 0.1, 0.04))
+		GunMechanism.EV_RELOAD_DONE when mechanism.has_charged_cell():
+			_plasma_lock = 0.0
+			_plasma_need_release = false
 		GunMechanism.EV_RELOAD_CANCEL:
 			_play(&"reload_cancel", -8.0)
 			if data.cylinder_chambers > 0:
@@ -1930,6 +1933,9 @@ func _fire(secondary: bool = false) -> void:
 	# Railguns: the capacitor's charge sets this shot's energy (1 for other guns).
 	var power: float = mechanism.last_power
 	if r.plasma:
+		# Use the shot snapshot so the last bolt still gets full power.
+		if powered and data.overdrive_plasma_shots > 0:
+			plasma_shot_charge = 1.0
 		# From the emitter toward what the sights are on (plus the spread).
 		var to_aim: Vector3 = (_view_point(eye.origin, forward, 400.0) - muzzle.origin).normalized()
 		PlasmaBolts.get_for(self).launch(r, _launch_origin(eye.origin, muzzle.origin),
@@ -2074,6 +2080,8 @@ func plasma_locked() -> bool:
 
 ## 0..1 charge built at the emitter right now.
 func plasma_charge() -> float:
+	if mechanism.has_charged_cell():
+		return 1.0
 	return data.plasma.charge_fraction(plasma_held) if data.plasma and plasma_charging else 0.0
 
 
@@ -2081,6 +2089,9 @@ func plasma_charge() -> float:
 ## pull for the mechanism if the charge is enough (else it fizzles). Held
 ## past full for `overload_time`, the field fails.
 func _plasma_trigger(delta: float, held_now: bool, pull_now: bool, blocked: bool) -> bool:
+	if mechanism.has_charged_cell():
+		# The field is stable even at rest. No hold timer, overload or repeat fire.
+		return pull_now and not blocked
 	var pd: PlasmaData = data.plasma
 	if _plasma_lock > 0.0:
 		_plasma_lock -= delta
@@ -2159,7 +2170,7 @@ func _update_plasma(delta: float, s: Slot) -> void:
 		s.rig.add_child(s.plasma_fx)
 		s.plasma_fx.position = data.muzzle_point
 	var c: float = plasma_charge()
-	var strain: float = clampf((plasma_held - pd.full_charge_time) / maxf(pd.overload_time, 0.1), 0.0, 1.0) if plasma_charging else 0.0
+	var strain: float = plasma_strain()
 	s.plasma_fx.set_state(c, strain, delta)
 	_plasma_flash = maxf(0.0, _plasma_flash - delta * 4.0)
 	# The coils and vents glow with the charge, white-hot near full, and flare on the shot.

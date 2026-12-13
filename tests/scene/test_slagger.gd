@@ -119,3 +119,54 @@ func test_fire_spreads_to_a_man_close_by() -> void:
 	assert_true(a.is_burning(), "the first man is alight")
 	await wait_seconds(4.0)
 	assert_true(b.is_burning() or not b.alive, "and it spread to the man beside him")
+
+
+func test_solar_flare_holds_full_charge_for_six_separate_presses() -> void:
+	var m: GunMechanism = weapon.mechanism
+	m.magazine = 0
+	m.chambered = false
+	weapon.script_input(false, false, true)
+	await wait_physics_frames(3)
+	m.update(m.reload_duration() * (0.5 - m.reload_progress()), false, false, false, false)
+	weapon.script_input(false, false, true)
+	await wait_physics_frames(24)
+	assert_eq(m.loaded(), 6)
+	assert_eq(weapon.plasma_charge(), 1.0)
+	var fx: PlasmaCharge = weapon.active_slot().plasma_fx
+	assert_true(fx.is_visible_in_tree())
+	var bolts: PlasmaBolts = PlasmaBolts.get_for(self)
+	var before: int = bolts.launched
+	# A held press fires once and stays stable beyond the normal overload time.
+	player.set_view(PI, 0.0)
+	weapon.script_input(true, false)
+	weapon.script_hold(true)
+	await wait_physics_frames(2)
+	assert_eq(bolts.launched, before + 1, "fires on press")
+	var pd: PlasmaData = weapon.data.plasma
+	await wait_seconds(pd.full_charge_time + pd.overload_time + 0.1)
+	assert_eq(bolts.launched, before + 1)
+	assert_false(weapon.plasma_locked())
+	assert_false(weapon.plasma_charging)
+	assert_eq(weapon.plasma_strain(), 0.0)
+	assert_eq(fx.charge, 1.0)
+	weapon.script_hold(false)
+	await wait_physics_frames(3)
+	weapon.select_now(0)
+	assert_false(fx.is_visible_in_tree())
+	weapon.select_now(weapon.index_of("SL-9 Slagger"))
+	await wait_physics_frames(3)
+	for i: int in range(2, 7):
+		assert_true(fx.is_visible_in_tree())
+		assert_eq(fx.charge, 1.0)
+		weapon.script_input(true, false)
+		await wait_physics_frames(20)
+		assert_eq(bolts.launched, before + i)
+		assert_eq(weapon.plasma_shot_charge, 1.0)
+	assert_eq(m.loaded(), 0)
+	assert_false(fx.is_visible_in_tree())
+	assert_eq(weapon.plasma_charge(), 0.0)
+	weapon.script_input(false, false, true)
+	await wait_seconds(m.data.reload_empty_time + 0.2)
+	assert_eq(m.loaded(), 8)
+	await _hold(0.05)
+	assert_eq(bolts.launched, before + 6, "normal cell needs a charge again")

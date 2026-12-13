@@ -32,7 +32,10 @@ func test_perfect_across_loadout_including_single_loaders() -> void:
 		for tick: int in ceili(duration * 0.24 / DT):
 			events.append_array(m.update(DT, false, false, false, false))
 		assert_has(events, GunMechanism.EV_RELOAD_DONE, d.display_name)
-		assert_eq(m.loaded(), m.capacity() if d.loads_singly() else d.magazine_size, d.display_name)
+		var expected: int = m.capacity() if d.loads_singly() else d.magazine_size
+		if d.overdrive_plasma_shots > 0:
+			expected = d.overdrive_plasma_shots
+		assert_eq(m.loaded(), expected, d.display_name)
 		assert_eq(m.overdrive_rounds, m.loaded(), d.display_name)
 	controller.free()
 
@@ -111,3 +114,32 @@ func test_rail_heat_bonus_ends_on_normal_reload() -> void:
 	assert_eq(m.overdrive_rounds, 0)
 	m.update(DT, true, true, false, false)
 	assert_almost_eq(m.heat, rail.heat_per_shot, 0.0001)
+
+
+func test_slagger_half_windows_and_finite_cell_accounting() -> void:
+	var d := (load("res://data/weapons/slagger.tres") as WeaponData).duplicate() as WeaponData
+	d.infinite_reserve = false
+	d.reserve_ammo = 8
+	var m: GunMechanism = _start(d)
+	assert_almost_eq(m.perfect_window() * 2.0 * m.reload_duration(), 0.08, 0.001)
+	assert_almost_eq(m.fast_window() * 2.0 * m.reload_duration(), 0.22, 0.001)
+	# 60 ms off centre would be perfect on a normal gun.
+	m.update(0.69, false, false, false, false)
+	m.update(DT, false, false, true, false)
+	assert_eq(m.timing, GunMechanism.Timing.FAST)
+	m.update(0.5, false, false, false, false)
+	assert_eq(m.loaded(), 8)
+	assert_false(m.has_charged_cell())
+	m = _start(d)
+	_at(m, 0.5)
+	m.update(DT, false, false, true, false)
+	m.update(0.5, false, false, false, false)
+	assert_eq(m.loaded(), 6)
+	assert_eq(m.reserve, 2)
+	assert_false(m.can_reload())
+	m.update(DT, true, true, false, false)
+	assert_eq(m.feed_from_reserve(2), 0)
+	m.update(d.fire_interval, false, false, true, false)
+	m.update(m.reload_duration() + DT, false, false, false, false)
+	assert_false(m.has_charged_cell())
+	assert_eq(m.loaded(), 7, "unspent charges return to reserve on a regular reload")

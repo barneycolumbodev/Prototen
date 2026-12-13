@@ -161,9 +161,15 @@ func holster() -> Array[StringName]:
 	return events
 
 
+func has_charged_cell() -> bool:
+	return data.overdrive_plasma_shots > 0 and overdrive_rounds > 0
+
+
 ## Most rounds the gun holds: the magazine (or tube, or cylinder), plus one
 ## in the chamber for a closed bolt.
 func capacity() -> int:
+	if has_charged_cell():
+		return data.overdrive_plasma_shots
 	return data.magazine_size + (1 if data.closed_bolt else 0)
 
 
@@ -175,7 +181,8 @@ func loaded() -> int:
 ## A partial powered feed keeps the current ammo type and never cancels
 ## a cycle, swaps the selected shell or competes with a manual reload.
 func feed_from_reserve(rounds: int) -> int:
-	if state == State.RELOADING or rounds <= 0:
+	# Precharged cells cannot mix with ordinary rounds from passive feeds.
+	if state == State.RELOADING or rounds <= 0 or has_charged_cell():
 		return 0
 	var count: int = mini(rounds, capacity() - loaded())
 	if not data.infinite_reserve:
@@ -202,11 +209,15 @@ func reload_duration() -> float:
 
 ## Half widths in normalized progress, centred on the halfway mark.
 func perfect_window() -> float:
-	return minf(ACTIVE.perfect_max_fraction * 0.5, ACTIVE.perfect_seconds * 0.5 / maxf(reload_duration(), 0.01))
+	return _half_window(ACTIVE.perfect_max_fraction, ACTIVE.perfect_seconds)
 
 
 func fast_window() -> float:
-	return minf(ACTIVE.fast_max_fraction * 0.5, ACTIVE.fast_seconds * 0.5 / maxf(reload_duration(), 0.01))
+	return _half_window(ACTIVE.fast_max_fraction, ACTIVE.fast_seconds)
+
+
+func _half_window(max_fraction: float, seconds: float) -> float:
+	return 0.5 * data.active_window_scale * minf(max_fraction, seconds / maxf(reload_duration(), 0.01))
 
 
 func _attempt_reload(events: Array[StringName]) -> void:
@@ -360,8 +371,7 @@ func can_swap() -> bool:
 func can_reload() -> bool:
 	if state == State.RELOADING or state == State.DRAWING:
 		return false
-	var full: bool = loaded() >= data.magazine_size + (1 if data.closed_bolt else 0)
-	return not full and (data.infinite_reserve or reserve > 0)
+	return loaded() < capacity() and (data.infinite_reserve or reserve > 0)
 
 
 ## Advances the mechanism.
@@ -424,6 +434,11 @@ func update(delta: float, pull: bool, held: bool, reload: bool, blocked: bool, c
 				if interrupt and state == State.RELOADING:
 					# Past the point of no return: finish instantly (augmented hands).
 					_finish_reload(events)
+			# An interrupt can fire a precharged bolt, but a regular cell
+			# must charge again instead of recycling the previous shot.
+			if interrupt and data.plasma and not has_charged_cell():
+				_buffered = -1.0
+				wants_shot = false
 
 	if recovery_left > 0.0:
 		return events
@@ -635,8 +650,11 @@ func _seat_magazine() -> void:
 		magazine = 0
 	elif not data.infinite_reserve:
 		reserve += magazine
-	var take: int = data.magazine_size if data.infinite_reserve else mini(data.magazine_size, reserve)
+	var take: int = data.magazine_size
+	if timing == Timing.PERFECT and data.overdrive_plasma_shots > 0:
+		take = data.overdrive_plasma_shots
 	if not data.infinite_reserve:
+		take = mini(take, reserve)
 		reserve -= take
 	magazine = take
 	mag_ammo = load_ammo
