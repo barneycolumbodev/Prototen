@@ -7,6 +7,12 @@
 script = ExtResource("1")
 icon = ExtResource("wheel_icon")
 display_name = "The Governor"
+overdrive_name = "Roll Call"
+overdrive_marks = 4
+overdrive_mark_deg = 2.0
+overdrive_mark_range = 35.0
+overdrive_cycle_rate = 2.5
+overdrive_ads_recoil = 0.45
 weapon_class = 2
 wheel_category = 3
 caliber = ".45-70 Govt"

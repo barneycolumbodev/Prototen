@@ -25,6 +25,8 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	for action: StringName in [&"jump", &"move_left", &"move_right", &"move_back"]:
+		Input.action_release(action)
 	weapon.end_script_input()
 	Fx.enabled = true
 	Settings.gore_level = _gore
@@ -127,3 +129,82 @@ func test_a_head_shot_takes_the_head_apart_and_a_chest_shot_kills() -> void:
 	for z: StringName in e2.zone_damage:
 		hp += e2.zone_damage[z]
 	assert_gt(hp, 120.0, "enough for the toughest triad (%.0f)" % hp)
+
+
+func _jump() -> void:
+	Input.action_press(&"jump")
+	await wait_physics_frames(9)
+	Input.action_release(&"jump")
+
+
+func test_perfect_reload_buys_one_kickback_per_flight() -> void:
+	var m: GunMechanism = weapon.mechanism
+	m.magazine -= 1
+	weapon.script_input(false, false, true)
+	await _wait_until(func() -> bool: return m.reload_progress() >= 0.48, 1.6)
+	weapon.script_input(false, false, true)
+	await _wait_until(func() -> bool: return not weapon.is_reloading(), 1.0)
+	assert_eq(m.overdrive_rounds, 6)
+	await _jump()
+	var start: float = player.global_position.x
+	Input.action_press(&"move_right")
+	weapon.script_input(true, false)
+	await wait_physics_frames(3)
+	assert_eq(player.dive_source(), &"kickback")
+	assert_gt(player.velocity.x, player.movement.walk_speed)
+	assert_lt(player.dive_roll_sign(), 0.0)
+	assert_eq(m.loaded(), 5)
+	Input.action_release(&"move_right")
+	await wait_seconds(weapon.data.fire_interval)
+	Input.action_press(&"move_left")
+	weapon.script_input(true, false)
+	await wait_physics_frames(3)
+	assert_eq(m.loaded(), 4, "a second shot still fires")
+	assert_gt(player.velocity.x, 0.0, "no second impulse before landing")
+	assert_gt(player.global_position.x - start, 2.5, "crossed a real gap")
+	Input.action_release(&"move_left")
+	await _wait_until(func() -> bool: return player.is_on_floor() and not player.in_dive_stance(), 2.0)
+	await _jump()
+	Input.action_press(&"move_left")
+	weapon.script_input(true, false)
+	await wait_physics_frames(3)
+	assert_lt(player.velocity.x, -player.movement.walk_speed, "landing rearmed the dive")
+	assert_eq(m.overdrive_rounds, 3)
+
+
+func test_kickback_is_optional_and_the_final_powered_shot_can_chain_into_a_dropkick() -> void:
+	# Leave room for both the backward jump and the dive before the range wall.
+	player.global_position = Vector3(0, 0, 7)
+	player.reset_camera_smoothing()
+	var m: GunMechanism = weapon.mechanism
+	m.overdrive_rounds = 2
+	Input.action_press(&"move_back")
+	weapon.script_input(true, false)
+	await wait_physics_frames(3)
+	assert_true(player.is_on_floor(), "grounded shots stay grounded")
+	Input.action_release(&"move_back")
+	await wait_seconds(weapon.data.fire_interval)
+	await _jump()
+	Input.action_press(&"move_back")
+	weapon.script_input(true, true)
+	await wait_physics_frames(3)
+	assert_false(player.in_dive_stance(), "LT braces the shot")
+	assert_eq(m.overdrive_rounds, 0)
+	await wait_seconds(weapon.data.fire_interval)
+	weapon.script_input(true, false)
+	await wait_physics_frames(3)
+	assert_false(player.in_dive_stance(), "ordinary rounds cannot launch")
+	Input.action_release(&"move_back")
+	await _wait_until(func() -> bool: return player.is_on_floor(), 1.0)
+	await wait_seconds(weapon.data.fire_interval)
+	m.overdrive_rounds = 1
+	await _jump()
+	Input.action_press(&"move_back")
+	weapon.script_input(true, false)
+	await wait_physics_frames(8)
+	assert_eq(m.overdrive_rounds, 0)
+	assert_gt(player.velocity.z, player.movement.walk_speed, "last powered shot dives backwards")
+	Input.action_release(&"move_back")
+	Input.action_press(&"jump")
+	await wait_physics_frames(2)
+	assert_eq(player.dropkick_phase_now(), Player.DropkickPhase.KICK, "still has the midair kick")

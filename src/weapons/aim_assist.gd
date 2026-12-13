@@ -53,7 +53,7 @@ func apply(player: Player, rate: Vector2, delta: float) -> Vector2:
 					continue
 				var angle: float = rad_to_deg(forward.angle_to(to))
 				var radius: float = config.slowdown_radius_deg * clampf(10.0 / dist, 0.35, 2.5)
-				if angle < radius and angle < best_angle and _visible(player, eye, p, node):
+				if angle < radius and angle < best_angle and has_line_of_sight(player, eye, p, node):
 					best_angle = angle
 					best = p
 					best_radius = radius
@@ -70,7 +70,7 @@ func apply(player: Player, rate: Vector2, delta: float) -> Vector2:
 					continue
 				var angle: float = rad_to_deg(forward.angle_to(to))
 				var radius: float = config.slowdown_radius_deg * clampf(10.0 / dist, 0.35, 2.5)
-				if angle < radius and angle < best_angle and _visible(player, eye, p, node):
+				if angle < radius and angle < best_angle and has_line_of_sight(player, eye, p, node):
 					best_angle = angle
 					best = p
 					best_radius = radius
@@ -85,7 +85,7 @@ func apply(player: Player, rate: Vector2, delta: float) -> Vector2:
 				continue
 			var angle: float = rad_to_deg(forward.angle_to(to))
 			var radius: float = config.slowdown_radius_deg * clampf(10.0 / dist, 0.35, 2.5)
-			if angle < radius and angle < best_angle and _visible(player, eye, p, node):
+			if angle < radius and angle < best_angle and has_line_of_sight(player, eye, p, node):
 				best_angle = angle
 				best = p
 				best_radius = radius
@@ -106,7 +106,7 @@ func apply(player: Player, rate: Vector2, delta: float) -> Vector2:
 	return out
 
 
-func _visible(player: Player, eye: Vector3, point: Vector3, target: Node) -> bool:
+static func has_line_of_sight(player: Player, eye: Vector3, point: Vector3, target: Node) -> bool:
 	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, point, Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS)
 	var res: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
 	if res.is_empty():

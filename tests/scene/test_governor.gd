@@ -91,3 +91,84 @@ func test_a_leg_hit_takes_the_leg_off_at_maximum_gore() -> void:
 	Ballistics.fire(weapon.data, from, (at - from).normalized(), player)
 	await wait_physics_frames(6)
 	assert_true(e.body.severed.has(&"thigh_L") or e.body.severed.has(&"shin_L"), "the leg comes off")
+
+
+func _perfect_reload() -> void:
+	weapon.mechanism.magazine = 2
+	weapon.script_input(false, false, true)
+	await wait_physics_frames(2)
+	for tick: int in 120:
+		if weapon.mechanism.reload_progress() >= 0.48:
+			break
+		await wait_physics_frames(1)
+	weapon.script_input(false, false, true)
+	await wait_physics_frames(30)
+	assert_eq(weapon.mechanism.overdrive_rounds, 7)
+
+
+func _aim_at(point: Vector3) -> void:
+	var dir: Vector3 = player.camera().global_position.direction_to(point)
+	player.set_view(atan2(-dir.x, -dir.z), asin(dir.y))
+	weapon.script_input(false, true)
+	await wait_physics_frames(18)
+
+
+func test_roll_call_sweeps_once_per_plate_in_order_on_one_pull() -> void:
+	await _perfect_reload()
+	var plates: Array[SteelPlate] = room.shooting_range.plates
+	for i: int in [2, 3, 4]:
+		await _aim_at(plates[i].aim_points()[0])
+	assert_eq(weapon.roll_call.marks.size(), 3)
+	assert_eq(weapon.mechanism.loaded(), 7)
+	weapon.script_input(true, true)
+	await wait_physics_frames(6)
+	assert_true(plates[2].down, "the first mark fires first, away from the sights")
+	assert_false(plates[3].down)
+	# Plate hits briefly slow game time. Measure the volley on the same clock as the lever.
+	await wait_seconds(0.55)
+	assert_true(plates[3].down)
+	assert_true(plates[4].down, "all three land before a normal second shot could land")
+	assert_eq(weapon.mechanism.loaded(), 4)
+	assert_eq(weapon.mechanism.overdrive_rounds, 4)
+	await wait_seconds(0.45)
+	assert_eq(weapon.mechanism.loaded(), 4, "no repeats")
+	assert_lt(weapon.lever_t, 0.0)
+
+
+func test_roll_call_drops_obscured_marks_and_releasing_aim_stops_the_volley() -> void:
+	await _perfect_reload()
+	var plates: Array[SteelPlate] = room.shooting_range.plates
+	for i: int in [2, 3, 4]:
+		await _aim_at(plates[i].aim_points()[0])
+	assert_eq(weapon.roll_call.marks.size(), 3)
+	plates[2].global_position = Vector3(5.5, 0, -7.2) # behind the drywall
+	await wait_physics_frames(3)
+	assert_eq(weapon.roll_call.marks.size(), 2)
+	weapon.script_input(true, true)
+	await wait_physics_frames(4)
+	weapon.script_input(false, false)
+	await wait_physics_frames(40)
+	assert_true(plates[3].down)
+	assert_false(plates[4].down)
+	assert_eq(weapon.mechanism.loaded(), 6)
+	assert_true(weapon.roll_call.marks.is_empty())
+
+
+func test_roll_call_follows_a_moving_target_and_stops_at_the_last_powered_round() -> void:
+	var m: GunMechanism = weapon.mechanism
+	# One powered round remains when a feed adds an ordinary round.
+	m.magazine = 0
+	m.chambered = true
+	m.overdrive_rounds = 1
+	assert_eq(m.feed_from_reserve(1), 1)
+	var target: Enemy = _target()
+	await _aim_at(target.body.chest_position())
+	target.global_position.x += 1.5
+	await _aim_at(room.shooting_range.plates[4].aim_points()[0])
+	assert_eq(weapon.roll_call.marks.size(), 1)
+	weapon.script_input(true, true)
+	await wait_seconds(0.5)
+	assert_false(target.alive, "the rifle followed the marked chest")
+	assert_eq(m.overdrive_rounds, 0)
+	assert_eq(m.loaded(), 1, "the powered feed cannot buy an extra mark")
+	assert_true(weapon.roll_call.marks.is_empty())
