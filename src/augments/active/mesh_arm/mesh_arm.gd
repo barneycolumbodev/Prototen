@@ -205,7 +205,7 @@ func target() -> Enemy:
 
 func _on_active(real: float) -> void:
 	var dt: float = real * TimeControl.player_scale_now()
-	var fire: bool = _script_fire or (can_input() and Input.is_action_just_pressed(&"fire"))
+	var fire: bool = _script_fire or (can_input() and player.augments.owns_trigger(self, &"fire") and Input.is_action_just_pressed(&"fire"))
 	_script_fire = false
 	_pulse = maxf(0.0, _pulse - real * 3.0)
 	match mode:

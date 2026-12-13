@@ -13,6 +13,12 @@ static var _next_id: int = 1 << 24
 ## body (an exit wound, blood behind).
 static func strike(part: HitboxPart, weapon: WeaponData, shooter: Node, point: Vector3, dir: Vector3, amount: float,
 		impulse: float, energy_j: float, type: DamageInfo.Type = DamageInfo.Type.BLADE, through: bool = true) -> BallisticHit:
+	return strike_surface(part, weapon, shooter, point, dir, amount, impulse, energy_j, type, through)
+
+
+## Includes the special hitboxes which forward a BallisticHit to their owner.
+static func strike_surface(part: StaticBody3D, weapon: WeaponData, shooter: Node, point: Vector3, dir: Vector3,
+		amount: float, impulse: float, energy_j: float, type: DamageInfo.Type, through: bool) -> BallisticHit:
 	_next_id += 1
 	var hit: BallisticHit = BallisticHit.new()
 	hit.shot_id = _next_id
@@ -40,7 +46,7 @@ static func strike(part: HitboxPart, weapon: WeaponData, shooter: Node, point: V
 	if d.zone == &"head":
 		d.flags |= DamageInfo.Flags.HEADSHOT
 	hit.damage = d
-	part.on_ballistic_hit(hit)
+	part.call(&"on_ballistic_hit", hit)
 	return hit
 
 

@@ -1,52 +1,48 @@
 class_name Whip
 extends ActivePart
-## MW-7 Monofilament Whip (WhipData). The filament is a chain of points
-## simulated in the world: the reel on the wrist is its root, the handle
-## direction drags it (strongly near the hand, weakly at the bead, so the
-## tip lags and cracks), and each link keeps its length. Anything a fast
-## link passes through is cut: living bodies and corpses take an AugHit on
-## the hitbox it crossed (so limbs and heads come off at Maximum gore); the
-## world throws sparks.
-##
-## Steering: with LT held the view is frozen and the right stick places the
-## handle (full stick = max_yaw/pitch off centre). RT sweeps it across the
-## crosshair, alternating sides. Without either it hangs low on the right.
-## Speed comes from the melee speed stat, bite from melee power.
+## MW-7 coordinator. Shot axis and script inputs use screen coordinates.
+## The simulation is authoritative for both damage and presentation.
 
-## One sample of the swoosh behind the bead.
-class TrailPoint:
-	extends RefCounted
-	var tip: Vector3
-	var mid: Vector3
-	var age: float = 0.0
-
+signal lash_started(direction: Vector2, directional: bool)
+signal contacted(target: Node, point: Vector3, manual: bool, precision: bool)
+signal takeover
+signal reversal
 
 var cfg: WhipData
 var rig: ArmRig
 var weapon: WeaponData
-## Points of the filament, root first (world space).
-var pts: PackedVector3Array = PackedVector3Array()
-## Cuts landed since it was drawn (tests, HUD).
-var cuts: int = 0
-## Fastest the bead has gone since it was drawn (m/s).
-var peak_tip_speed: float = 0.0
-
-var _prev: PackedVector3Array = PackedVector3Array()
-var _aim: Vector2 = Vector2.ZERO  # radians: x = right, y = up
-var _lash_t: float = -1.0
-var _lash_dir: float = 1.0
-var _lash_cd: float = 0.0
-var _script_lash: bool = false
-var _recut: Dictionary[int, float] = {}
+var controller: WhipController
+var sim: WhipSimulation
+var _contact: WhipContact
+var _feedback: WhipFeedback
+var pts: PackedVector3Array:
+	get:
+		return sim.points if sim else PackedVector3Array()
+var cuts: int
+var peak_tip_speed: float
+var attack_targets: Dictionary[int, bool] = {}
+var _script_stick: Vector2 = Vector2.INF
+var _mouse: Vector2
+var _live: bool
+var _accumulator: float
+var _last_view: Transform3D
+var _last_root: Vector3
+var _last_fire: bool
 var _line: MeshInstance3D
-var _im: ImmediateMesh = ImmediateMesh.new()
+var _im := ImmediateMesh.new()
 var _bead: MeshInstance3D
-var _trail: Array[TrailPoint] = []
 var _emitter: Node3D
-var _swish_cd: float = 0.0
-var _crack_cd: float = 0.0
-var _spark_cd: float = 0.0
-var _live: bool = false
+var _render := PackedVector3Array()
+const HISTORY: int = 12
+var _tips := PackedVector3Array()
+var _mids := PackedVector3Array()
+var _ages := PackedFloat32Array()
+var _head: int
+var _samples: int
+var _debug: bool
+var _profile: bool
+var sim_us: int
+var draw_us: int
 
 
 func _ready() -> void:
@@ -64,7 +60,7 @@ func _ready() -> void:
 	_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var m: StandardMaterial3D = StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.vertex_color_use_as_albedo = true
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_line.material_override = m
@@ -89,6 +85,12 @@ func _ready() -> void:
 	_bead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_bead.visible = false
 	add_child(_bead)
+	_render.resize(cfg.segments + 1)
+	_tips.resize(HISTORY)
+	_mids.resize(HISTORY)
+	_ages.resize(HISTORY)
+	_debug = OS.is_debug_build() and "--whip-debug" in OS.get_cmdline_user_args()
+	_profile = "--whip-bench" in OS.get_cmdline_user_args()
 	state_changed.connect(_on_state_changed)
 
 
@@ -118,30 +120,107 @@ func swing_rate() -> float:
 	return deg_to_rad(cfg.swing_rate_deg) * (body.stat(&"melee_speed") if body else 1.0)
 
 
-## A lash as if RT was pressed (tests, demos).
 func script_lash() -> void:
-	_script_lash = true
+	script_directional_lash(Vector2.ZERO)
 
 
-## Points the handle (radians right, up), as the stick would.
+func script_directional_lash(direction: Vector2) -> void:
+	if state == State.ACTIVE:
+		controller.request(direction)
+
+
+func set_script_steering(direction: Vector2) -> void:
+	_script_stick = direction.limit_length()
+
+
+func clear_script_steering() -> void:
+	_script_stick = Vector2.INF
+
+
 func set_aim(yaw: float, pitch: float) -> void:
-	_aim = Vector2(yaw, pitch)
+	if controller:
+		controller.aim = Vector2(yaw, pitch)
+
+
+func lash_ready() -> bool:
+	return state == State.ACTIVE and controller.ready() and owns_fire()
+
+
+func lash_progress() -> float:
+	return controller.progress() if state == State.ACTIVE else blend
+
+
+func is_steering() -> bool:
+	return state == State.ACTIVE and controller.steering
+
+
+func tension() -> float:
+	return sim.extension if _live else 0.0
+
+
+func tip_speed() -> float:
+	return sim.speed if _live else 0.0
+
+
+func attack_direction() -> Vector2:
+	if controller.steering and controller.stick.length() >= cfg.direction_threshold and controller.manual:
+		return controller.stick.normalized()
+	return Vector2.RIGHT if controller.ready() else controller.axis
+
+
+func owns_fire() -> bool:
+	return player.augments.owns_trigger(self, &"fire")
+
+
+func wants_steer() -> bool:
+	return state == State.ACTIVE and can_input() and player.augments.owns_trigger(self, &"aim") \
+			and (_script_stick.is_finite() or Input.is_action_pressed(&"aim"))
+
+
+func mouse_steer(motion: Vector2) -> void:
+	var limits := Vector2(cfg.max_yaw_deg, cfg.max_pitch_deg)
+	_mouse = (_mouse + motion * Settings.look_config().mouse_deg_per_pixel / limits).limit_length()
 
 
 func _on_start() -> void:
 	cuts = 0
 	peak_tip_speed = 0.0
-	_lash_t = -1.0
-	_aim = Vector2(deg_to_rad(cfg.rest_aim_deg.x), deg_to_rad(cfg.rest_aim_deg.y))
+	controller = WhipController.new(cfg)
+	sim = WhipSimulation.new(cfg)
+	_contact = WhipContact.new(cfg)
+	_contact.landed.connect(_land_cut)
+	_feedback = WhipFeedback.new(cfg)
+	_last_fire = true
+	_accumulator = 0.0
+	_samples = 0
+	_mouse = Vector2.ZERO
+	attack_targets.clear()
+	rig.extra = Transform3D.IDENTITY
 	rig.visible = true
 	_live = false
 	Sfx.play_ui(&"mw7_deploy", -2.0, 0.0)
-	rumble(0.2, 0.2, 0.2)
+	_feedback.pulse(cfg.rumble_draw)
+	_feedback.flush(self)
 
 
 func _on_stop() -> void:
 	Sfx.play_ui(&"mw7_stow", -4.0, 0.0)
-	if player:
+	_feedback.pulse(cfg.rumble_stow)
+	_feedback.flush(self)
+	_suspend()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED and controller:
+		_suspend()
+
+
+func _suspend() -> void:
+	controller.cancel()
+	clear_script_steering()
+	_mouse = Vector2.ZERO
+	_accumulator = 0.0
+	if is_instance_valid(player):
 		player.look_frozen = false
 
 
@@ -150,24 +229,23 @@ func _on_denied() -> void:
 
 
 func _on_state_changed(s: State) -> void:
-	match s:
-		State.ACTIVE:
-			_spawn_filament()
-		State.RECOVERING:
-			pass
-		State.COOLDOWN:
-			rig.visible = false
-			_live = false
-			_line.visible = false
-			_bead.visible = false
-			_trail.clear()
+	if s == State.ACTIVE:
+		_reset_wire()
+		_live = true
+		_line.show()
+		_bead.show()
+	elif s == State.COOLDOWN:
+		rig.hide()
+		_live = false
+		_line.hide()
+		_bead.hide()
+		_samples = 0
 
 
 func _on_blend(a: float) -> void:
 	rig.seek(a)
 
 
-## Root of the filament: the reel's nozzle.
 func root() -> Vector3:
 	if _emitter and _emitter.is_inside_tree():
 		return _emitter.global_position
@@ -175,240 +253,220 @@ func root() -> Vector3:
 	return cam.global_position + cam.global_basis * Vector3(0.22, -0.2, -0.45)
 
 
-## Where the handle points (world).
+func _direction(b: Basis) -> Vector3:
+	var a: Vector2 = controller.aim
+	return -(b * Basis(Vector3.UP, -a.x) * Basis(Vector3.RIGHT, a.y)).z
+
+
 func aim_dir() -> Vector3:
+	return _direction(player.camera().global_basis)
+
+
+func _reset_wire() -> void:
+	_last_root = root()
+	_last_view = player.camera().global_transform
+	sim.reset(_last_root, aim_dir())
+	_samples = 0
+	_accumulator = 0.0
+
+
+func _stick(held: bool) -> Vector2:
+	if not held:
+		_mouse = Vector2.ZERO
+		return Vector2.ZERO
+	if _script_stick.is_finite():
+		return _script_stick
+	var look: LookConfig = Settings.look_config()
+	var raw: Vector2 = Input.get_vector(&"look_left", &"look_right", &"look_up", &"look_down", 0.0)
+	var analog: Vector2 = Stick.shape(raw, look.inner_deadzone, look.outer_deadzone, 1.0)
+	if not analog.is_zero_approx():
+		_mouse = Vector2.ZERO
+		return analog
+	return _mouse
+
+
+func _read_controls() -> void:
+	if not can_input():
+		_suspend()
+		return
+	var held: bool = wants_steer()
+	var fire: bool = owns_fire()
+	if _last_fire and not fire:
+		controller.cancel_trigger()
+	_last_fire = fire
 	var cam: Camera3D = player.camera()
-	var b: Basis = cam.global_basis * Basis(Vector3.UP, -_aim.x) * Basis(Vector3.RIGHT, _aim.y)
-	return -b.z
+	var vp: Vector2 = cam.get_viewport().get_visible_rect().size
+	var vertical: float = deg_to_rad(cam.fov * 0.5)
+	var view := Vector2(atan(tan(vertical) * vp.aspect()), vertical)
+	var curve: float = cfg.steer_exponents.y
+	if Settings.look_preset == "linear":
+		curve = cfg.steer_exponents.x
+	elif Settings.look_preset == "precise":
+		curve = cfg.steer_exponents.z
+	controller.sample(held, _stick(held), view, curve, fire and Input.is_action_just_pressed(&"fire"),
+			fire and Input.is_action_pressed(&"fire"))
 
 
-func _spawn_filament() -> void:
-	pts.resize(cfg.segments + 1)
-	_prev.resize(cfg.segments + 1)
-	var r: Vector3 = root()
-	var d: Vector3 = aim_dir()
-	var seg: float = cfg.length / cfg.segments
-	for i: int in cfg.segments + 1:
-		# Starts bunched at the reel and pays out as the links pull apart.
-		pts[i] = r + d * seg * i * 0.15
-		_prev[i] = pts[i]
-	_live = true
-	_line.visible = true
-	_bead.visible = true
-	_trail.clear()
+func _pose(dt: float) -> void:
+	var a: Vector2 = controller.aim
+	var reach: float = clampf(a.length(), 0.0, 1.0)
+	var rotation := Vector3(a.y * 0.40, -a.x * 0.40, -a.x * 0.14 + a.y * 0.1)
+	var pos := Vector3(-a.x * 0.06, a.y * 0.03, -reach * 0.023)
+	if controller.phase == WhipController.Phase.PREPARE:
+		pos.z += 0.045
+	rig.extra = Transform3D(Basis.from_euler(rotation), pos)
+	rig.tick(dt, blend, player)
 
 
 func _on_active(real: float) -> void:
-	var dt: float = minf(real * TimeControl.player_scale_now(), 1.0 / 30.0)
-	if dt <= 0.0:
+	var start_us: int = Time.get_ticks_usec() if _profile else 0
+	_read_controls()
+	var scale: float = TimeControl.player_scale_now()
+	var view: Transform3D = player.camera().global_transform
+	if view.origin.distance_squared_to(_last_view.origin) > 4.0:
+		_suspend()
+		_reset_wire()
 		return
-	_steer(dt)
-	_simulate(dt)
-	_cut(dt)
-	_sounds(dt)
-
-
-func _steer(dt: float) -> void:
-	var ok: bool = can_input()
-	var held: bool = ok and Input.is_action_pressed(&"aim")
-	player.look_frozen = held
-	_lash_cd -= dt
-	var want_lash: bool = _script_lash or (ok and Input.is_action_just_pressed(&"fire"))
-	_script_lash = false
-	if want_lash and _lash_t < 0.0 and _lash_cd <= 0.0:
-		_lash_t = 0.0
-		_lash_dir = -_lash_dir
-		_lash_cd = (cfg.lash_time + cfg.lash_recover) / maxf(body.stat(&"melee_speed") if body else 1.0, 0.1)
-		Sfx.play_ui(&"mw7_swish", -2.0, 0.08)
-		rig.kick_rot.kick(Vector3(0.0, deg_to_rad(14.0) * _lash_dir, deg_to_rad(8.0) * _lash_dir))
-	var target: Vector2 = Vector2(deg_to_rad(cfg.rest_aim_deg.x), deg_to_rad(cfg.rest_aim_deg.y))
-	var rate: float = swing_rate()
-	if _lash_t >= 0.0:
-		var span: float = cfg.lash_time / maxf(body.stat(&"melee_speed") if body else 1.0, 0.1)
-		_lash_t += dt
-		var k: float = clampf(_lash_t / span, 0.0, 1.0)
-		var half: float = deg_to_rad(cfg.lash_sweep_deg) * 0.5
-		# Wind back to one side, then through the crosshair to the other.
-		target = Vector2(lerpf(half, -half, k) * _lash_dir, deg_to_rad(4.0) * sin(k * PI))
-		rate = deg_to_rad(cfg.lash_sweep_deg) / span * 1.6
-		if _lash_t > span + 0.06:
-			_lash_t = -1.0
-	elif held:
-		var stick: Vector2 = Input.get_vector(&"look_left", &"look_right", &"look_up", &"look_down", 0.12)
-		target = Vector2(stick.x * deg_to_rad(cfg.max_yaw_deg), -stick.y * deg_to_rad(cfg.max_pitch_deg))
-	_aim = _aim.move_toward(target, rate * dt)
-	# The forearm follows the handle part of the way.
-	rig.extra = Transform3D(Basis.from_euler(Vector3(_aim.y * 0.4, -_aim.x * 0.4, 0.0)), Vector3(-_aim.x * 0.06, _aim.y * 0.03, 0.0))
-
-
-func _simulate(dt: float) -> void:
-	var n: int = cfg.segments
-	var seg: float = cfg.length / n
-	var r: Vector3 = root()
-	var d: Vector3 = aim_dir()
-	var keep: float = pow(cfg.damping, dt * 60.0)
+	_accumulator = minf(_accumulator + real * scale, WhipSimulation.STEP * WhipSimulation.MAX_STEPS)
+	var steps: int = floori((_accumulator + 0.000001) / WhipSimulation.STEP)
+	var speed_scale: float = maxf(body.stat(&"melee_speed") if body else 1.0, 0.1)
 	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
-	var before: PackedVector3Array = pts.duplicate()
-	for i: int in range(1, n + 1):
-		var t: float = float(i) / n
-		var v: Vector3 = (pts[i] - _prev[i]) * keep
-		var p: Vector3 = pts[i] + v + Vector3.DOWN * cfg.gravity * dt * dt
-		# The handle drags each link toward the straight line it points along.
-		var follow: float = lerpf(cfg.root_follow, cfg.tip_follow, t)
-		p += (r + d * seg * i - p) * clampf(follow * dt, 0.0, 1.0)
-		pts[i] = p
-	_prev = before
-	pts[0] = r
-	_prev[0] = r
-	# The world stops the outer half (floors, walls): sparks where the bead drags.
-	_spark_cd -= dt
-	for i: int in range(n / 2, n + 1, 2 if n > 8 else 1):
-		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(_prev[i], pts[i], Ballistics.LAYER_WORLD)
-		var res: Dictionary = space.intersect_ray(q)
-		if res.is_empty():
-			continue
-		var nrm: Vector3 = res["normal"]
-		var speed: float = pts[i].distance_to(_prev[i]) / dt
-		var where: Vector3 = res["position"]
-		pts[i] = where + nrm * 0.03
-		if speed > cfg.min_cut_speed and _spark_cd <= 0.0:
-			_spark_cd = 0.06
-			Fx._emit(&"sparks", pts[i], nrm, Color(1.0, 0.85, 0.6, 1.0), 3, 1.0)
-			Sfx.play_at(&"mw7_scrape", pts[i], -8.0, 0.2)
-	# Every link keeps its length (after the world has had its say).
-	for _pass: int in 2:
-		for i: int in range(1, n + 1):
-			var link: Vector3 = pts[i] - pts[i - 1]
-			var l: float = link.length()
-			if l > seg:
-				pts[i] = pts[i - 1] + link * (seg / l)
-	var tip_speed: float = pts[n].distance_to(_prev[n]) / dt
-	peak_tip_speed = maxf(peak_tip_speed, tip_speed)
+	var last_offset: Vector3 = _last_view.affine_inverse() * _last_root
+	for i: int in steps:
+		_accumulator = maxf(_accumulator - WhipSimulation.STEP, 0.0)
+		controller.step(WhipSimulation.STEP, speed_scale, sim.extension, sim.speed)
+		if controller.started:
+			attack_targets.clear()
+			var axis: Vector2 = controller.axis
+			rig.kick_rot.kick(Vector3(-axis.y, axis.x, axis.x * 0.6) * deg_to_rad(14.0))
+			lash_started.emit(axis, controller.directional)
+		if controller.took_over:
+			takeover.emit()
+		if controller.reversed:
+			rig.kick_pos.kick(Vector3(0, 0, 0.08))
+			reversal.emit()
+		_pose(WhipSimulation.STEP / maxf(scale, 0.001))
+		var k: float = float(i + 1) / steps
+		var frame: Transform3D = _last_view.interpolate_with(view, k)
+		var offset: Vector3 = view.affine_inverse() * root()
+		var r: Vector3 = frame * last_offset.lerp(offset, k)
+		var correction: Vector3 = (frame.origin - r).slide(frame.basis.z)
+		var plane := Vector3.ZERO
+		if controller.phase >= WhipController.Phase.PREPARE and controller.phase <= WhipController.Phase.CROSSING:
+			plane = frame.basis * Vector3(controller.axis.y, controller.axis.x, 0.0)
+		sim.step(space, r, _direction(frame.basis), correction, controller.reversal_left > 0.0, plane)
+		peak_tip_speed = maxf(peak_tip_speed, sim.speed)
+		_contact.advance()
+		_feedback.motion(controller, sim)
+		if controller.damaging():
+			var radius: float = cfg.directional_contact_radius if controller.directional else cfg.quick_contact_radius
+			_contact.sweep(sim, player, frame.origin, cfg.manual_contact_radius if controller.manual else radius)
+	if steps > 0:
+		_last_view = view
+		_last_root = sim.points[0]
+	if _profile:
+		sim_us = Time.get_ticks_usec() - start_us
 
 
-## Hitboxes crossed by fast links: along each link's path this frame and
-## along the link itself.
-func _cut(dt: float) -> void:
-	var n: int = cfg.segments
-	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
-	for k: int in _recut.keys():
-		_recut[k] -= dt
-		if _recut[k] <= 0.0:
-			_recut.erase(k)
-	var done: int = 0
-	for i: int in range(maxi(n / 3, 1), n + 1):
-		var motion: Vector3 = pts[i] - _prev[i]
-		var speed: float = motion.length() / dt
-		if speed < cfg.min_cut_speed:
-			continue
-		for ray: Array in [[_prev[i], pts[i]], [pts[i - 1], pts[i]]]:
-			var a: Vector3 = ray[0]
-			var b: Vector3 = ray[1]
-			if a.distance_squared_to(b) < 0.0004:
-				continue
-			var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(a, b, Ballistics.LAYER_HITBOX)
-			var res: Dictionary = space.intersect_ray(q)
-			if res.is_empty():
-				continue
-			var collider: Object = res["collider"]
-			var part: HitboxPart = collider as HitboxPart
-			if part == null or part.target == player:
-				continue
-			var key: int = part.get_instance_id()
-			if _recut.has(key):
-				continue
-			_recut[key] = cfg.recut_time
-			var at: Vector3 = res["position"]
-			_land_cut(part, at, motion.normalized(), speed)
-			done += 1
-			break
-		if done >= cfg.max_cuts_per_frame:
-			return
-
-
-func _land_cut(part: HitboxPart, at: Vector3, dir: Vector3, speed: float) -> void:
+func _land_cut(part: StaticBody3D, at: Vector3, velocity: Vector3, outer: bool) -> void:
+	var target: Node = part.get(&"target")
+	if not is_instance_valid(target):
+		return
 	cuts += 1
+	attack_targets[target.get_instance_id()] = true
+	var speed: float = velocity.length()
 	var k: float = clampf(speed / (cfg.min_cut_speed * 2.5), 0.6, 1.5)
-	AugHit.strike(part, weapon, player, at, dir, cut_damage() * k, cfg.impulse, cfg.energy_j * k, DamageInfo.Type.BLADE, true)
-	Sfx.play_at(&"mw7_cut", at, 1.0, 0.1)
-	rumble(cfg.rumble_cut.x, cfg.rumble_cut.y, cfg.rumble_cut.z)
-	TimeControl.hitstop(0.025, 0.25)
-
-
-func _sounds(dt: float) -> void:
-	var n: int = cfg.segments
-	var tip_speed: float = pts[n].distance_to(_prev[n]) / dt
-	_swish_cd -= dt
-	_crack_cd -= dt
-	if tip_speed > 26.0 and _swish_cd <= 0.0:
-		_swish_cd = 0.22
-		Sfx.play_ui(&"mw7_swish", linear_to_db(clampf(tip_speed / 70.0, 0.25, 1.0)), 0.12)
-	if tip_speed > 75.0 and _crack_cd <= 0.0:
-		_crack_cd = 0.45
-		Sfx.play_at(&"mw7_crack", pts[n], 0.0, 0.08)
-		Fx._emit(&"sparks", pts[n], Vector3.UP, Color(0.8, 0.95, 1.0, 1.0), 2, 0.6)
+	var metal: bool = part.get_meta(&"armor", false)
+	var precision: bool = outer and sim.extension >= cfg.crack_min_extension and sim.speed >= cfg.crack_speed
+	AugHit.strike_surface(part, weapon, player, at, velocity.normalized(), cut_damage() * k, cfg.impulse,
+			cfg.energy_j * k, DamageInfo.Type.BLADE, not metal)
+	_feedback.contact(at, speed, precision, metal)
+	contacted.emit(target, at, controller.manual, precision)
 
 
 func _process(delta: float) -> void:
-	super._process(delta)
 	var real: float = TimeControl.real_delta(delta)
+	if state == State.DEPLOYING and can_input() and owns_fire() and Input.is_action_just_pressed(&"fire") \
+			and data.deploy_time - _t <= cfg.deploy_buffer_s:
+		controller.request(_stick(Input.is_action_pressed(&"aim") and player.augments.owns_trigger(self, &"aim")))
+	if rig.visible:
+		_feedback.tick(real)
+	var was_active: bool = state == State.ACTIVE
+	super._process(delta)
 	if not rig.visible:
 		return
-	rig.tick(real, blend, player)
+	if not was_active:
+		rig.tick(real, blend, player)
 	if state == State.RECOVERING and _live:
-		# Reeling in: the filament shortens into the nozzle.
 		var r: Vector3 = root()
-		for i: int in pts.size():
-			pts[i] = pts[i].lerp(r, clampf(real * 14.0, 0.0, 1.0))
-		_prev = pts.duplicate()
+		for i: int in sim.points.size():
+			sim.points[i] = sim.points[i].lerp(r, minf(1.0, real * 14.0))
+			sim.previous[i] = sim.points[i]
+		_samples = 0
 	if _live:
+		var start_us: int = Time.get_ticks_usec() if _profile else 0
 		_draw(real)
+		if _profile:
+			draw_us = Time.get_ticks_usec() - start_us
+	_feedback.flush(self)
+
+
+func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color) -> void:
+	_im.surface_set_color(tint)
+	_im.surface_add_vertex(a)
+	_im.surface_add_vertex(b)
+	_im.surface_add_vertex(c)
+	_im.surface_add_vertex(a)
+	_im.surface_add_vertex(c)
+	_im.surface_add_vertex(d)
 
 
 func _draw(real: float) -> void:
-	var n: int = pts.size() - 1
 	var cam: Camera3D = player.camera()
 	var eye: Vector3 = cam.global_position
-	_bead.global_position = pts[n]
-	# The swoosh behind the outer third.
-	var sample: TrailPoint = TrailPoint.new()
-	sample.tip = pts[n]
-	sample.mid = pts[maxi(n - n / 3, 0)]
-	_trail.push_front(sample)
-	for t: TrailPoint in _trail:
-		t.age += real
-	while _trail.size() > 12 or (not _trail.is_empty() and _trail[_trail.size() - 1].age > 0.16):
-		_trail.pop_back()
+	var n: int = cfg.segments
+	var px: float = 2.0 * tan(deg_to_rad(cam.fov * 0.5)) / 720.0
+	var alpha: float = clampf(_accumulator / WhipSimulation.STEP, 0.0, 1.0)
+	for i: int in _render.size():
+		_render[i] = sim.previous[i].lerp(sim.points[i], alpha)
+	_render[0] = root()
+	_bead.global_position = _render[n]
+	var mat: StandardMaterial3D = _bead.material_override as StandardMaterial3D
+	mat.emission_energy_multiplier = 0.65 + 1.8 * sim.extension + 3.0 * _feedback.flash
+	_bead.scale = Vector3.ONE * maxf(1.0, eye.distance_to(_render[n]) * px * 2.3 / 0.014)
+	var intensity: float = clampf(sim.speed / cfg.crack_speed, 0.0, 1.0)
+	var duration: float = lerpf(cfg.trail_duration_s.x, cfg.trail_duration_s.y, intensity)
+	for i: int in _samples:
+		_ages[(_head + i) % HISTORY] += real
+	while _samples > 0 and _ages[(_head + _samples - 1) % HISTORY] > duration:
+		_samples -= 1
+	if controller.damaging() and state == State.ACTIVE:
+		_head = (_head + HISTORY - 1) % HISTORY
+		_tips[_head] = _render[n]
+		_mids[_head] = _render[n * 2 / 3]
+		_ages[_head] = 0.0
+		_samples = mini(_samples + 1, HISTORY)
 	_im.clear_surfaces()
 	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	var core: Color = cfg.filament_color
+	for i: int in _samples - 1:
+		var j: int = (_head + i) % HISTORY
+		var k: int = (j + 1) % HISTORY
+		var color: Color = cfg.trail_color
+		color.a *= intensity * (1.0 - _ages[j] / duration)
+		_quad(_tips[j], _tips[k], _mids[k], _mids[j], color)
 	for i: int in n:
-		var a: Vector3 = pts[i]
-		var b: Vector3 = pts[i + 1]
-		var side: Vector3 = (b - a).cross(eye - a).normalized()
-		if side.length_squared() < 0.0001:
-			continue
-		# Wider with distance so it stays about a pixel or two across.
-		var w: float = cfg.filament_width * (0.5 + 0.08 * eye.distance_to(a))
-		for layer: int in 2:
-			var s: Vector3 = side * (w * 3.5 if layer == 0 else w) * 0.5
-			var col: Color = core * (0.16 if layer == 0 else 0.95)
-			for v: Vector3 in [a - s, a + s, b + s, a - s, b + s, b - s]:
-				_im.surface_set_color(col)
-				_im.surface_add_vertex(v)
-	for i: int in _trail.size() - 1:
-		var t0: TrailPoint = _trail[i]
-		var t1: TrailPoint = _trail[i + 1]
-		var tip0: Vector3 = t0.tip
-		var tip1: Vector3 = t1.tip
-		var speed: float = tip0.distance_to(tip1) / maxf(real, 0.001)
-		var alpha: float = clampf(speed / 60.0, 0.0, 1.0) * (1.0 - t0.age / 0.16) * cfg.trail_color.a
-		if alpha < 0.01:
-			continue
-		var col: Color = Color(cfg.trail_color.r, cfg.trail_color.g, cfg.trail_color.b) * alpha
-		var m0: Vector3 = t0.mid
-		var m1: Vector3 = t1.mid
-		for v: Vector3 in [tip0, tip1, m1, tip0, m1, m0]:
-			_im.surface_set_color(col)
-			_im.surface_add_vertex(v)
+		var a: Vector3 = _render[i]
+		var b: Vector3 = _render[i + 1]
+		var side: Vector3 = (b - a).cross(eye - a).normalized() * px * eye.distance_to(b) * 0.5
+		var hot: float = minf(1.0, sim.points[i + 1].distance_to(sim.previous[i + 1]) / (WhipSimulation.STEP * cfg.crack_speed))
+		var w: float = lerpf(cfg.core_width_px.x, cfg.core_width_px.y, hot)
+		var tint: Color = cfg.filament_color.lerp(Color.WHITE, _feedback.flash if i * 3 >= n * 2 else 0.0)
+		if _debug:
+			tint = Color.LIME_GREEN if controller.damaging() and b.distance_to(_render[0]) >= cfg.inner_safe_length else Color.ORANGE
+		var edge: Vector3 = side * (w + 1.3)
+		_quad(a - edge, a + edge, b + edge, b - edge, Color(0.02, 0.07, 0.10, 0.55))
+		var glow: Vector3 = side * cfg.glow_width_px
+		_quad(a - glow, a + glow, b + glow, b - glow, Color(tint, hot * 0.38))
+		var core: Vector3 = side * w
+		_quad(a - core, a + core, b + core, b - core, tint)
 	_im.surface_end()

@@ -71,6 +71,9 @@ func _ready() -> void:
 				add_child(cam)
 				cam.look_at_from_position(Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5]))
 				_cam = cam
+	if part_id == "mw7_monofilament_whip" and CaptureDirector.is_capturing():
+		Settings.overlay_visible = false
+		Settings.changed.emit()
 	var p: Player = room.player
 	p.invulnerable = true
 	p.global_position = Vector3(0.5, 0.0, 6.0)
@@ -147,7 +150,7 @@ func _place_targets() -> void:
 			_b.face(0.0)
 			GunplayDemo.aim_at(room.player, _a.body.chest_position() + Vector3.RIGHT * 0.36)
 			return
-		"lash":
+		"lash", "diagonal", "curve", "orbit", "whip-ready":
 			_a.global_position = Vector3(0.2, 0.0, 2.6)
 			_b.global_position = Vector3(1.4, 0.0, 2.2)
 		"grab", "throw":
@@ -204,8 +207,12 @@ func _act() -> void:
 			Input.action_press(&"aim")
 		"windup", "chain":
 			Input.action_press(&"fire")
-		"lash":
+		"lash", "curve":
 			(part as Whip).script_lash()
+		"diagonal":
+			(part as Whip).script_directional_lash(Vector2(-0.9, -0.55))
+		"orbit":
+			(part as Whip).set_script_steering(Vector2.LEFT)
 		"grab", "throw":
 			(part as MeshArm).script_fire()
 		"boom":
@@ -231,6 +238,11 @@ func _acted() -> bool:
 				return false
 			if act == "chain":
 				Input.action_release(&"fire")
+		"orbit":
+			(part as Whip).set_script_steering(Vector2.LEFT.rotated(_frames * 0.18) * 0.7)
+		"curve":
+			if _frames >= 7:
+				(part as Whip).set_script_steering(Vector2(0.64, -0.5))
 		"grab":
 			if (part as MeshArm).mode != MeshArm.Mode.HOLDING:
 				_frames = 0
@@ -331,6 +343,10 @@ func _shoot_at_player() -> void:
 
 func _freeze() -> void:
 	_phase = 9
+	if part is Whip:
+		var whip: Whip = part as Whip
+		var display: WhipHUD = room._hud.get("_whip_hud")
+		print("capture: MW-7 ", whip.controller.phase, " cuts ", whip.cuts, " HUD ", display.visible, " ", display.size)
 	var hv: HarvesterHive = part as HarvesterHive
 	if hv:
 		print("capture: hive phase %d swarm_t %.2f flay %.2f healed %.1f health %.0f / %.0f" % [hv.phase, hv.swarm_t, hv.flay_now, hv.healed,

@@ -21,6 +21,8 @@ var player: Player
 var parts: Dictionary[int, ActivePart] = {}
 ## The slot LB fires (0 = no actives installed).
 var selected: int = 0
+## Last selected trigger-using hand. Selecting RX-9, a dash, etc. leaves it alone.
+var _prefer_left: bool = false
 var _recon_layer: CanvasLayer
 var hud: AugmentHud
 ## The body-status screen (View button).
@@ -186,9 +188,29 @@ func find(id: StringName) -> ActivePart:
 
 
 ## Makes `slot` the one LB fires. Returns false if nothing is installed there.
+func owns_trigger(part_node: ActivePart, action: StringName) -> bool:
+	var right: Whip = player.hands[&"right"] as Whip if player.hands.has(&"right") else null
+	var left: ActivePart = player.hands[&"left"] as ActivePart if player.hands.has(&"left") else null
+	if right == null or not right.is_running() or left == null or not left.is_running():
+		return true
+	if not (left is MeshArm or left is Setae) or (part_node != left and part_node != right):
+		return true
+	if action == &"aim" and left is MeshArm:
+		return part_node == right
+	return (part_node == left) == _prefer_left
+
+
+func _prefer(part_node: ActivePart) -> void:
+	if part_node is MeshArm or part_node is Setae:
+		_prefer_left = true
+	elif part_node is Whip:
+		_prefer_left = false
+
+
 func select(slot: int) -> bool:
 	if not parts.has(slot):
 		return false
+	_prefer(parts[slot])
 	if slot != selected:
 		selected = slot
 		Sfx.play_ui(&"wheel_tick", -8.0, 0.02)
@@ -206,6 +228,7 @@ func use_selected() -> void:
 		return
 	if player.clinch and player.clinch.on_lb(p):
 		return
+	_prefer(p)
 	p.toggle()
 
 

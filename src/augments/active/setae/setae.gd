@@ -459,8 +459,8 @@ func _mark_frame(real: float) -> void:
 	if TimeControl.dilation_scale > cfg.world_scale + 0.001:
 		_apply_deadeye(1.0)
 	hover = _probe()
-	var mark_pressed: bool = can_input() and Input.is_action_just_pressed(&"aim")
-	var throw_pressed: bool = _script_throw or (can_input() and Input.is_action_just_pressed(&"fire"))
+	var mark_pressed: bool = can_input() and player.augments.owns_trigger(self, &"aim") and Input.is_action_just_pressed(&"aim")
+	var throw_pressed: bool = _script_throw or (can_input() and player.augments.owns_trigger(self, &"fire") and Input.is_action_just_pressed(&"fire"))
 	_script_throw = false
 	if mark_pressed:
 		if hover and _add_mark(hover):
