@@ -9,3 +9,6 @@ extends ActivePartData
 @export var burst_damage: float = 160.0
 @export var pulse_interval: float = 0.72
 @export var stun_time: float = 0.52
+@export var shock_radius: float = 0.95
+@export var chain_range: float = 7.0
+@export var quick_span: float = 3.0

@@ -268,11 +268,18 @@ func test_crosswire_attaches_tracks_a_target_and_bursts_once_per_victim() -> voi
 	wire.toggle()
 	await wait_until(func() -> bool: return wire.deployed == 1, 1.0)
 	assert_same(wire.carriers[0], a)
+	assert_eq(a.health, 335.0, "the first pin shocks immediately")
+	assert_gt(a.stun_left, 0.0)
+	await wait_physics_frames(2)
+	assert_true(wire._guide.visible)
+	assert_same(wire.carriers[1], center, "the guide offers the closest exposed target")
 	assert_false(player.weapon().stowed)
 	GunplayDemo.aim_at(player, b.body.chest_position())
 	wire.toggle()
 	await wait_physics_frames(3)
 	assert_true(wire._link.visible)
+	assert_false(wire._guide.visible)
+	assert_eq(a.health, 335.0, "placing B does not double shock A")
 	assert_eq(center.health, 335.0)
 	var runner: Enemy = _enemy(Vector3(0.7, 0, 1))
 	runner.health = 400.0
@@ -286,6 +293,61 @@ func test_crosswire_attaches_tracks_a_target_and_bursts_once_per_victim() -> voi
 	assert_eq(center.health, 175.0)
 	assert_false(wire._link.visible)
 	assert_false(wire.pins[0].visible)
+
+
+func test_crosswire_double_tap_chains_from_a_target_or_spans_open_ground() -> void:
+	var wire: Crosswire = _equip([&"sa2_synaptic_accelerator", &"cw7_crosswire"], 1) as Crosswire
+	var a: Enemy = _enemy(Vector3(0, 0, 2))
+	var b: Enemy = _enemy(Vector3(2, 0, 2))
+	await wait_physics_frames(4)
+	GunplayDemo.aim_at(player, a.body.chest_position())
+	player.augments.use_selected()
+	player.augments.use_selected()
+	await wait_until(func() -> bool: return wire.deployed == 2, 1.0)
+	assert_same(wire.carriers[1], b)
+	assert_eq(a.health, 58.0)
+	assert_eq(b.health, 58.0)
+	assert_true(wire._link.visible)
+	wire.interrupt()
+	a.queue_free()
+	b.queue_free()
+	await wait_physics_frames(2)
+	wire.charge = 1.0
+	await wait_until(func() -> bool: return wire.can_start(), 1.0)
+	GunplayDemo.aim_at(player, Vector3(-1, 0, 3))
+	wire.toggle()
+	wire.toggle()
+	await wait_until(func() -> bool: return wire.deployed == 2, 1.0)
+	assert_true(wire._link.visible)
+	assert_almost_eq(wire.pins[0].global_position.distance_to(wire.pins[1].global_position), wire.cfg.quick_span, 0.05)
+	var runner: Enemy = _enemy(Vector3(0, 0, 3.7))
+	await wait_physics_frames(4)
+	assert_eq(runner.health, 58.0)
+
+
+func test_cover_blocks_both_the_wire_and_the_wall() -> void:
+	# The range crate sits between two floor points visible from spawn.
+	var wire: Crosswire = _equip([&"sa2_synaptic_accelerator", &"cw7_crosswire"]) as Crosswire
+	GunplayDemo.aim_at(player, Vector3(-1.5, 0, 2))
+	wire.toggle()
+	await wait_until(func() -> bool: return wire.deployed == 1, 1.0)
+	GunplayDemo.aim_at(player, Vector3(-4.5, 0, 2))
+	await wait_physics_frames(2)
+	assert_false(wire._guide.visible)
+	wire.toggle()
+	assert_eq(wire.deployed, 1, "a blocked path leaves the second pin available")
+	assert_string_contains(wire.hud_name(), "BLOCKED")
+	wire.interrupt()
+	player.global_position.x = -3.0
+	player.set_view(0, 0)
+	var behind: Enemy = _enemy(Vector3(-3, 0, 0))
+	var wall: Breakwater = _equip([&"fr2_modular_rails", &"bl8_breakwater"]) as Breakwater
+	wall.toggle()
+	wall.toggle()
+	assert_true(wall.is_running())
+	await wait_until(func() -> bool: return not wall.is_running(), 1.5)
+	assert_eq(behind.health, 100.0)
+	assert_gt(wall.wall.global_position.z, 2.0)
 
 
 func test_breakwater_blocks_only_its_front_and_drives_once_through_a_target() -> void:
@@ -309,9 +371,38 @@ func test_breakwater_blocks_only_its_front_and_drives_once_through_a_target() ->
 	wall.toggle()
 	await wait_until(func() -> bool: return not wall.is_running(), 2.0)
 	assert_between(hp - enemy.health, 101.0, 110.0)
+	assert_lt(enemy.global_position.z, -4.0, "the shove carries a survivor several metres")
 	assert_eq(Ballistics.catcher_count(), before)
 	wall.interrupt()
 	assert_false(wall.wall.visible)
+
+
+func test_breakwater_sweeps_close_range_and_smoke_follows_only_a_wall_kill() -> void:
+	var wall: Breakwater = _equip([&"fr2_modular_rails", &"bl8_breakwater"], 1) as Breakwater
+	var close: Enemy = _enemy(Vector3(-0.9, 0, 5.7))
+	var victim: Enemy = _enemy(Vector3(1.45, 0, 2))
+	var outside: Enemy = _enemy(Vector3(2.5, 0, 2))
+	victim.health = 55.0
+	player.augments.use_selected()
+	player.augments.use_selected()
+	await wait_until(func() -> bool: return not victim.alive, 1.5)
+	assert_true(close.launched)
+	assert_gt(close.global_position.y, 0.1)
+	assert_eq(close.health, 30.0)
+	assert_eq(outside.health, 100.0)
+	assert_false(victim.alive)
+	assert_true(victim.body.ragdolling)
+	var smoke: CPUParticles3D = victim.get_node_or_null("WallSmoke") as CPUParticles3D
+	assert_not_null(smoke)
+	assert_false(close.has_node("WallSmoke"))
+	if smoke:
+		await wait_until(func() -> bool: return not wall.is_running(), 1.0)
+		await wait_physics_frames(50)
+		assert_true(smoke.emitting)
+		assert_lt(victim.body.chest_position().z, 0.0)
+		assert_lt(smoke.global_position.distance_to(victim.body.chest_position()), 0.25)
+		await wait_until(func() -> bool: return not victim.has_node("WallSmoke"), wall.cfg.smoke_duration + smoke.lifetime)
+		assert_false(is_instance_valid(smoke), "the smoke cleans up while the body remains")
 
 
 func test_field_hardware_expires_or_cleans_up_on_interrupt() -> void:

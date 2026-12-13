@@ -5,6 +5,9 @@ extends PulsePart
 
 const HALF_WIDTH: float = 1.4
 const HEIGHT: float = 2.0
+const PLANT_DISTANCE: float = 2.25
+const SPARK: Color = Color(1.0, 0.72, 0.39)
+const Smolder = preload("res://src/augments/active/breakwater/smolder.gd")
 
 class ScreenCatcher:
 	extends BulletCatcher
@@ -83,7 +86,7 @@ func hud_name() -> String:
 func _plant() -> bool:
 	var fwd: Vector3 = -player.global_basis.z
 	var from: Vector3 = player.global_position + Vector3.UP
-	var to: Vector3 = from + fwd * 2.25
+	var to: Vector3 = from + fwd * PLANT_DISTANCE
 	if not FieldImpact.clear_path(player, from, to):
 		return false
 	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(to, to + Vector3.DOWN * 3.4, FieldImpact.SOLID)
@@ -105,7 +108,10 @@ func toggle() -> void:
 			driving = true
 			_screen.set_shader_parameter(&"advancing", 1.0)
 			Sfx.play_at(&"kr5_fire", wall.global_position, 0.0, 0.04)
+			player.add_shake(0.28)
 			rumble(0.4, 0.65, 0.18)
+			for side: float in [-1.0, 1.0]:
+				Fx._emit(&"dust", _foot + wall.global_basis.x * side * HALF_WIDTH, -_catcher.facing, Color(0.54, 0.49, 0.4, 0.42), 9, 0.85)
 	elif can_start() and _plant():
 		super.toggle()
 	else:
@@ -143,7 +149,7 @@ func _on_state(next: State) -> void:
 	if next == State.ACTIVE:
 		Ballistics.add_catcher(_catcher)
 		Sfx.play_at(&"ba2_clamp", _foot, 2.0)
-		Fx._emit(&"sparks", _foot, Vector3.UP, Color(0.18, 1.0, 0.72), 16, 3.0)
+		Fx._emit(&"sparks", _foot, Vector3.UP, SPARK, 16, 3.0)
 		rumble(0.24, 0.45, 0.1)
 		if _push_queued:
 			toggle()
@@ -157,7 +163,7 @@ func _intercept(_weapon: WeaponData, point: Vector3, _v: Vector3, _shooter: Node
 	var local: Vector3 = wall.to_local(point)
 	_screen.set_shader_parameter(&"contact", Vector2(local.x, 1.0 - local.y))
 	_screen.set_shader_parameter(&"power", float(caught) / shot_limit())
-	Fx._emit(&"sparks", point, _catcher.facing, Color(0.18, 1.0, 0.72), 5, 2.0)
+	Fx._emit(&"sparks", point, _catcher.facing, SPARK, 5, 2.0)
 	Sfx.play_at(&"bw6_hit", point, -4.0, 0.08)
 	if caught >= shot_limit():
 		Sfx.play_at(&"bw6_break", point, 0.0)
@@ -187,9 +193,19 @@ func _physics_process(delta: float) -> void:
 		if not FieldImpact.clear_path(player, check, check + fwd * step):
 			stop()
 			return
+	# The first sweep reaches back to the original toss point. Otherwise
+	# a melee attacker already between the player and the screen is safe.
+	var sweep: float = step + (PLANT_DISTANCE if _distance == 0.0 else 0.0)
+	var motion: Vector3 = fwd * step
+	var ahead: Vector3 = _catcher.center + motion
+	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(ahead, ahead + Vector3.DOWN * 1.4, FieldImpact.SOLID)
+	var ground: Dictionary = player.get_world_3d().direct_space_state.intersect_ray(q)
+	if not ground.is_empty() and ground.normal.y > 0.75:
+		var floor_at: Vector3 = ground.position
+		motion.y = clampf(floor_at.y - wall.global_position.y, -step, step)
 	_distance += step
-	wall.global_position += fwd * step
-	_catcher.center += fwd * step
+	wall.global_position += motion
+	_catcher.center += motion
 	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
 		if n in _struck:
 			continue
@@ -198,17 +214,46 @@ func _physics_process(delta: float) -> void:
 			continue
 		var off: Vector3 = at - _catcher.center
 		var depth: float = off.dot(fwd)
-		if absf(off.y) > 1.0 or absf(off.dot(wall.global_basis.x)) > HALF_WIDTH or depth < -step - 0.4 or depth > 0.4:
+		if depth < -sweep or depth > 0.4 or absf(off.y) > HEIGHT * 0.5 + 0.25:
+			continue
+		if absf(off.dot(wall.global_basis.x)) > HALF_WIDTH + 0.28:
 			continue
 		if not FieldImpact.clear_path(player, _catcher.center, at):
 			continue
 		_struck.append(n)
-		var bank: float = float(caught) / shot_limit()
-		var push: Vector3 = fwd * (8.0 + 6.0 * bank) + Vector3.UP * (2.0 + bank * 4.0)
-		FieldImpact.hit(n, player, cfg.base_damage + cfg.bonus_damage * bank, push, 1.0)
-		Sfx.play_at(&"kr5_hit", at, 0.0, 0.06)
+		_slam(n, at, fwd)
 	if _distance >= cfg.drive_range:
 		stop()
+
+
+func _slam(n: Node, at: Vector3, fwd: Vector3) -> void:
+	var bank: float = float(caught) / shot_limit()
+	var push: Vector3 = (fwd * cfg.launch_speed + Vector3.UP * cfg.launch_lift) * (1.0 + 0.35 * bank)
+	var damage: float = cfg.base_damage + cfg.bonus_damage * bank
+	var killed: bool = false
+	if n is Enemy and not (n as Enemy).boss:
+		var e: Enemy = n as Enemy
+		e.launch(push, player, 0.4, cfg.launch_gravity, 72.0, 0.85, damage, push.length())
+		killed = not e.alive
+		if killed:
+			e.body.fling_spin(push * 0.68, Vector3.UP.cross(fwd) * 3.6)
+	else:
+		# Bosses retain their existing stagger rules. Dogs have their own physics.
+		FieldImpact.hit(n, player, damage, push, 1.0)
+		killed = n is AttackDog and not (n as AttackDog).alive
+	if killed:
+		var smoke := Smolder.new()
+		smoke.name = "WallSmoke"
+		n.add_child(smoke)
+		smoke.ignite(cfg.smoke_duration)
+	var local: Vector3 = wall.to_local(at)
+	_screen.set_shader_parameter(&"contact", Vector2(local.x, 1.0 - local.y))
+	_impact = 1.0
+	Fx._emit(&"sparks", at, -fwd, SPARK, 14, 0.85)
+	Fx._emit(&"dust", at, fwd, Color(0.52, 0.48, 0.41, 0.5), 10, 0.9)
+	Sfx.play_at(&"kr5_hit", at, 0.0, 0.06)
+	player.add_shake(0.32)
+	rumble(0.52, 0.8, 0.13)
 
 
 func _on_stop() -> void:
