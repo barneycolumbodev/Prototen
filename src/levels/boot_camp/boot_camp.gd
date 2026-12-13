@@ -22,7 +22,7 @@ const TEXT: Dictionary[Step, Array] = {
 	Step.MOVE: ["MOVE", "Left stick moves, right stick looks. Walk to the marker.", "The marker is the green ring ahead of you."],
 	Step.SPRINT: ["SPRINT", "Press the left stick in (L3) to sprint. Run to the next marker.", "Push the left stick forward and click it down."],
 	Step.SLIDE: ["SLIDE", "Sprint, then press B to slide.", "Get up to a sprint first: a slide from a walk is just a crouch."],
-	Step.SHOOT: ["SHOOT", "Hold LT to aim down the sights, RT to fire. Knock down the steel plates on the north wall. X reloads.", "The plates stand in a row by the far wall, past the crates."],
+	Step.SHOOT: ["SHOOT", "Aim with LT and fire with RT. Knock down the steel plates. X reloads. Tap X again on teal for speed or on white for Nanite Overdrive. Miss and the reload stalls.", "The plates stand in a row by the far wall, past the crates."],
 	Step.KNIFE: ["KNIFE", "Walk up to him and press the right stick in (R3).", "Get within a couple of metres, him in the middle of the view."],
 	Step.DROPKICK: ["DROPKICK", "Run at him, jump with A, then press A again in midair.", "Jump from a few metres away. The kick pulls you onto him."],
 	Step.GAUSS: ["ACTIVE PARTS", "The D-pad picks which part LB fires. Try the GX-4 Gauss arm.", "D-pad down selects it; the HUD above your health shows which part is picked."],

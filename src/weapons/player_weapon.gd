@@ -56,6 +56,7 @@ extends Node
 ## cylinder gap, and the barrel keeps smoking after (BarrelSmoke).
 
 signal fired
+signal nanite_overdrive
 signal ammo_changed(loaded: int, reserve: int)
 signal weapon_changed(data: WeaponData)
 
@@ -984,6 +985,7 @@ func add_ammo_mags(mags: float = 1.5) -> int:
 ## Refills magazine and reserve of every owned gun (Survival Terminal Full Ammo Resupply).
 func refill_all_ammo() -> void:
 	for s: Slot in slots:
+		s.mechanism.clear_overdrive()
 		s.mechanism.magazine = s.data.magazine_size if s.data.closed_bolt else s.data.magazine_size - 1
 		s.mechanism.chambered = true
 		s.mechanism.reserve = s.data.reserve_ammo
@@ -1113,6 +1115,7 @@ func take_round(index: int) -> bool:
 		m.reserve -= 1
 	else:
 		return false
+	m.overdrive_rounds = mini(m.overdrive_rounds, m.loaded())
 	if index == current:
 		if data.cylinder_chambers > 0:
 			_cylinder_fired()
@@ -1373,6 +1376,7 @@ func _physics_process(delta: float) -> void:
 				request_switch(back)
 	if wheel_open:
 		# Picking a gun: no shooting, aiming or shell swaps until the wheel closes.
+		reload = false
 		pull = false
 		held = false
 		aim_held = false
@@ -1424,7 +1428,7 @@ func _physics_process(delta: float) -> void:
 	var sprint_block: bool = _player.is_sprinting() and not run_gun
 	var blocked: bool = sprint_block or _sprint_out > 0.0 or is_switching() or _player.is_mantling() or _player.dropkick_fire_blocked() or stowed
 	if data.plasma:
-		# Charge while held, fire on letting go (the mechanism sees one pull).
+		# Normal cells fire on release. Solar Flare fires on a fresh press.
 		pull = _plasma_trigger(delta, held, pull, blocked or wheel_open)
 		held = false
 		_player.sprint_blocked = aim_held or plasma_charging
@@ -1491,6 +1495,10 @@ func _physics_process(delta: float) -> void:
 	if _player.in_dive_stance() and _player.dropkick_config:
 		move_f *= _player.dropkick_config.dive_move_spread_scale
 		air_k = _player.dropkick_config.dive_air_spread_scale
+	var powered: bool = mechanism.overdrive_rounds > 0 and not mechanism.under_selected
+	if powered:
+		move_f *= data.overdrive_move_spread
+		walk *= data.overdrive_hip_walk
 	spread = r.spread_deg(ads, move_f, not _player.is_on_floor(), bloom, walk, _stat(&"stability"), air_k) / sqrt(proficiency())
 	if data.wield_strength > 0.0:
 		# Too heavy for the arms: the cone opens (the hip more than the shoulder).
@@ -1498,7 +1506,7 @@ func _physics_process(delta: float) -> void:
 	if hold_fire == &"sidearm" and _player.clinch:
 		# The wrist braced on his shoulder.
 		spread *= lerpf(_player.clinch.cfg.shield_hip_spread, 1.0, ads)
-	reticle_spread = spread + (r.pattern_deg if r.pellets > 1 else 0.0)
+	reticle_spread = spread + (_pattern(r, powered) if r.pellets > 1 else 0.0)
 	_check_enemy()
 	if data.grenade:
 		_update_fire_control(delta)
@@ -1829,6 +1837,19 @@ func _handle(ev: StringName) -> void:
 			motion.jolt(Vector3(0, 0, 0.003), Vector3(0, 0, 0.6))
 		GunMechanism.EV_RELOAD_START:
 			_play(&"reload_start", -6.0)
+		GunMechanism.EV_ACTIVE_RELOAD:
+			match mechanism.timing:
+				GunMechanism.Timing.PERFECT:
+					rig().flash_overdrive(GunMechanism.ACTIVE.rim_seconds)
+					nanite_overdrive.emit()
+					Sfx.play_ui(&"rail_ready", -7.0)
+					_rumble(Vector3(0.22, 0.12, 0.06))
+				GunMechanism.Timing.FAST:
+					Sfx.play_ui(&"ammo_select", -5.0)
+				GunMechanism.Timing.MISSED:
+					Sfx.play_ui(&"td_denied", -6.0)
+					motion.jolt(Vector3(0, -0.014, 0.01), Vector3(-5, 0, 6))
+					_rumble(Vector3(0.1, 0.42, 0.14))
 		GunMechanism.EV_MAG_OUT:
 			_play(&"mag_out")
 			motion.jolt(Vector3(0, -0.004, 0), Vector3(-3, 0, 2))
@@ -1871,6 +1892,9 @@ func _handle(ev: StringName) -> void:
 			motion.release_slide()
 			motion.jolt(Vector3(0, 0, 0.008), Vector3(-2, 0, 3))
 			_rumble(Vector3(0.15, 0.1, 0.04))
+		GunMechanism.EV_RELOAD_DONE when mechanism.has_charged_cell():
+			_plasma_lock = 0.0
+			_plasma_need_release = false
 		GunMechanism.EV_RELOAD_CANCEL:
 			_play(&"reload_cancel", -8.0)
 			if data.cylinder_chambers > 0:
@@ -1888,7 +1912,12 @@ func _handle(ev: StringName) -> void:
 			motion.jolt(Vector3(0, 0.003, 0), Vector3(0, 0, 1.5))
 
 
+func _pattern(r: WeaponData, powered: bool) -> float:
+	return r.pattern_deg * (data.overdrive_pattern if powered else 1.0)
+
+
 func _fire(secondary: bool = false) -> void:
+	var powered: bool = not secondary and mechanism.last_shot_overdrive
 	# The round that just left: the load that was in the chamber.
 	var r: WeaponData = data.underbarrel if secondary else active_slot().round_for(mechanism.fired_ammo)
 	var shell: AmmoData = active_slot().ammo(mechanism.fired_ammo)
@@ -1904,6 +1933,9 @@ func _fire(secondary: bool = false) -> void:
 	# Railguns: the capacitor's charge sets this shot's energy (1 for other guns).
 	var power: float = mechanism.last_power
 	if r.plasma:
+		# Use the shot snapshot so the last bolt still gets full power.
+		if powered and data.overdrive_plasma_shots > 0:
+			plasma_shot_charge = 1.0
 		# From the emitter toward what the sights are on (plus the spread).
 		var to_aim: Vector3 = (_view_point(eye.origin, forward, 400.0) - muzzle.origin).normalized()
 		PlasmaBolts.get_for(self).launch(r, _launch_origin(eye.origin, muzzle.origin),
@@ -1920,9 +1952,18 @@ func _fire(secondary: bool = false) -> void:
 		# Pellets: a pattern around the aim point, all one volley (one shot in the stats).
 		var volley: int = 0
 		var phase: float = _rng.randf() * TAU
+		var pattern: float = _pattern(r, powered)
+		var damage_scale: float = 1.0
+		if powered and data.overdrive_followup_damage > 1.0:
+			# Consume even on a miss. A close hit can prime the next shot inside fire().
+			if mechanism.followup_ready:
+				damage_scale = data.overdrive_followup_damage
+			mechanism.followup_ready = false
+			mechanism.followup_shot_id = Ballistics.next_shot_id() if mechanism.overdrive_rounds > 0 else -1
 		for i: int in r.pellets:
-			var pellet_dir: Vector3 = Ballistics.pattern_dir(dir, r.pattern_deg, i, r.pellets, phase, _rng)
-			var id: int = Ballistics.fire(r, eye.origin, pellet_dir, _player, trail_from, volley, power)
+			var pellet_dir: Vector3 = Ballistics.pattern_dir(dir, pattern, i, r.pellets, phase, _rng)
+			var id: int = Ballistics.fire(r, eye.origin, pellet_dir, _player, trail_from, volley, power,
+					Color.TRANSPARENT, 1.0, damage_scale)
 			if volley == 0:
 				volley = id
 	if data.cylinder_chambers > 0:
@@ -1935,13 +1976,17 @@ func _fire(secondary: bool = false) -> void:
 	var strength: float = sqrt(power) if r.plasma == null else r.plasma.recoil(plasma_shot_charge)
 	var control: float = mechanism.recovery_kick if secondary else recoil_scale()
 	var s: float = lerpf(1.0, r.ads_recoil_scale, a) * strength * control
+	if powered:
+		s *= lerpf(1.0, data.overdrive_ads_recoil, a)
 	var pitch_kick: float = r.kick_pitch_deg * _rng.randf_range(0.9, 1.1) * s
 	var yaw_kick: float = (_rng.randf_range(-1.0, 1.0) * r.kick_yaw_deg + r.kick_yaw_bias_deg) * s
+	if powered:
+		yaw_kick *= data.overdrive_yaw
 	cam_recoil.kick(Vector3(pitch_kick, yaw_kick, _rng.randf_range(-0.4, 0.4) * s) * (1.0 - r.kick_permanent))
 	# The part that stays: muzzle climb the player pulls down.
 	_player.set_view(_player.yaw - deg_to_rad(yaw_kick * r.kick_permanent),
 			_player.pitch + deg_to_rad(pitch_kick * r.kick_permanent))
-	bloom = minf(bloom + data.bloom_per_shot_deg, data.bloom_max_deg)
+	bloom = minf(bloom + data.bloom_per_shot_deg * (data.overdrive_bloom if powered else 1.0), data.bloom_max_deg)
 	_since_shot = 0.0
 	if secondary:
 		# Independent shot, even with the main slide locked back.
@@ -1991,6 +2036,14 @@ func _fire(secondary: bool = false) -> void:
 func _on_target_hit(kind: StringName, hit: BallisticHit) -> void:
 	if hit.shooter != _player:
 		return
+	if hit.shot_id == mechanism.followup_shot_id and hit.weapon == data:
+		# Targets also include steel plates and props. Only enemies prime Double Punch.
+		var target: Node = hit.collider as Node
+		while target:
+			if target is Enemy or target is AttackDog:
+				mechanism.followup_ready = true
+				break
+			target = target.get_parent()
 	match kind:
 		&"headshot":
 			TimeControl.hitstop(data.hitstop_headshot, data.hitstop_time_scale)
@@ -2027,6 +2080,8 @@ func plasma_locked() -> bool:
 
 ## 0..1 charge built at the emitter right now.
 func plasma_charge() -> float:
+	if mechanism.has_charged_cell():
+		return 1.0
 	return data.plasma.charge_fraction(plasma_held) if data.plasma and plasma_charging else 0.0
 
 
@@ -2034,6 +2089,9 @@ func plasma_charge() -> float:
 ## pull for the mechanism if the charge is enough (else it fizzles). Held
 ## past full for `overload_time`, the field fails.
 func _plasma_trigger(delta: float, held_now: bool, pull_now: bool, blocked: bool) -> bool:
+	if mechanism.has_charged_cell():
+		# The field is stable even at rest. No hold timer, overload or repeat fire.
+		return pull_now and not blocked
 	var pd: PlasmaData = data.plasma
 	if _plasma_lock > 0.0:
 		_plasma_lock -= delta
@@ -2112,7 +2170,7 @@ func _update_plasma(delta: float, s: Slot) -> void:
 		s.rig.add_child(s.plasma_fx)
 		s.plasma_fx.position = data.muzzle_point
 	var c: float = plasma_charge()
-	var strain: float = clampf((plasma_held - pd.full_charge_time) / maxf(pd.overload_time, 0.1), 0.0, 1.0) if plasma_charging else 0.0
+	var strain: float = plasma_strain()
 	s.plasma_fx.set_state(c, strain, delta)
 	_plasma_flash = maxf(0.0, _plasma_flash - delta * 4.0)
 	# The coils and vents glow with the charge, white-hot near full, and flare on the shot.

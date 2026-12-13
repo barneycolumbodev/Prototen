@@ -6,6 +6,8 @@
 [resource]
 script = ExtResource("1")
 icon = ExtResource("wheel_icon")
+overdrive_name = "Anchor"
+overdrive_ads_recoil = 0.72
 display_name = "M14/P"
 weapon_class = 2
 wheel_category = 3

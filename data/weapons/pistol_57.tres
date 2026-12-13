@@ -6,6 +6,8 @@
 [resource]
 script = ExtResource("1")
 icon = ExtResource("wheel_icon")
+overdrive_name = "Double Punch"
+overdrive_followup_damage = 1.35
 display_name = "Five-seveN SR"
 sidearm = true
 caliber = "5.7×28mm"

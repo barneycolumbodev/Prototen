@@ -446,6 +446,7 @@ Two guns that came with map 2 (§7.2).
 
 - **The gun:** a polymer pistol frame on the Five-seveN's grip line (the shared pistol hands hold it) with the slide gone; bolted on top, the guts of a plasma cutter in a chipped safety-yellow housing: welded seams, cooling fins with vent slits, a capacitor can, a pressure gauge, "HIGH VOLTAGE" stencilled on it, a braided feed hose looping to the front. Out front, a scorched torch nozzle inside three copper containment coils on standoff rods and an open emitter cup. The grip is wrapped in friction tape; the power cell is the magazine (8 shots).
 - **Charge** (`PlasmaData`, `data/weapons/ammo/plasma_bolt.tres`). Hold RT: a ball of plasma gathers in front of the cup (`src/vfx/plasma_charge.gd`, `plasma.gdshader`): white-yellow at the core, angry red-orange at the limb, churning like the face of a star, with broken bands of the magnetic field crawling round it (`plasma_field.gdshader`). It grows with the charge (slow to start, surging toward the end), lights your hands, spits sparks, and the coils and vents glow brighter and whiter. The gun trembles harder and the controller rumbles harder as it fills. 2.75 s is a full charge. Let go to fire. Let go before 12 % and the field collapses with a pop (no shot). Hold at full for 3 s more and the field strains (the bands break up and race, the throb gets louder) then fails: no shot, steam and sparks in your hands, 1.4 s before it charges again. Charging stops a sprint.
+- **Solar Flare** (§5.3a). The Slagger’s fast and perfect bands are half the standard width, up to 220 ms and 80 ms respectively. A perfect reload seats a six-shot cell, limited by available ammo. Its sphere stays at full charge between shots. Each press fires one full-power bolt immediately at the usual 0.3 s cadence. Holding the trigger never repeats or overloads. Switching preserves the cell, and passive feeds cannot top it up. The next ordinary reload restores the eight-shot cell and hold-to-charge trigger.
 - **The bolt** (`src/weapons/plasma_bolts.gd`): a glowing mass that you can watch fly (34 m/s small, 58 m/s full), trailing sparks and lighting the room it passes through, with a slight droop. Size, damage and burn all scale with the charge.
   - **A graze** (it passes within 0.2–0.55 m of a man): he catches fire and goes mad with it: he drops his gun (often), runs blind, lurching one way then another, clawing at himself, screaming, for 6 s. The fire burns 9–24 damage a second for about 5 s.
   - **A square hit to the trunk** at 50 % charge or more **burns a hole clean through him**: you can see through the hole (the enemy shader draws nothing in a tunnel along the bolt's path), its rim charred, embers glowing and cooling over 7 s, cooked pieces and a thin half-boiled spray blown out of his back. The bolt goes on with 60 % of its charge, into the man behind. Below 50 % it stops in him, burning.
@@ -603,6 +604,30 @@ Soldier of Fortune's GHOUL engine split bodies into 26 damage zones that each re
 - A few frames of hit-stop on heavy hits and headshots
 - Controller rumble where Android allows it
 - Cancelable reloads; separate tactical and empty reloads
+
+### 5.3a Active reload and Nanite Overdrive
+
+Every player reload uses the same top-right meter, including dry-trigger reloads, shell swaps and single-round loads. Press reload (X or R by default) once during the animation to try. Leaving it alone keeps the normal timing. The white cursor crosses the centre halfway through. The meter follows player time, reload speed, proficiency and available reserve. Boot camp and Survival tips move below it.
+
+- **Teal** doubles the remaining animation speed. This zone spans up to 440 ms or 40% of the reload.
+- **White core** runs the remainder at 3.5× speed. The perfect window spans up to 160 ms or 18% of the reload. A white-violet rim lights the gun for 140 ms and the HUD flashes **NANITE OVERDRIVE** with the perk name.
+- **Outside both** stalls the action for 55% of normal reload time, clamped to 0.7–1.6 s. The red meter counts down the stall. Extra presses cannot retry. Switching away leaves the penalty ticking on that slot.
+
+A perfect reload grants the following bonuses when it completes. Other guns still get the faster reload and flash. The bonus belongs to the loaded rounds in that slot, including the last shot. Switching preserves it, powered feeds cannot extend it, and replacing the magazine clears it. The Clinch keeps its automatic sidearm reload and X grenade. Stolen guns have no reserve and the Fenrir's secondary cycles independently.
+
+| Weapon | Perk | Effect |
+| --- | --- | --- |
+| Five-seveN SR | Double Punch | Each enemy hit marker adds 35% damage to the next shot. A miss breaks the chain. |
+| MP5/SD-L | Glide | 65% less movement spread |
+| MG42/A | Belt Lock | 45% less spread from sustained fire |
+| RC-6 Lance | Cold Rails | 25% less heat per shot |
+| SPAS-12 | Tight Bore | 20% tighter pellet pattern, also shown on the reticle |
+| M14/P | Anchor | 28% less camera recoil when fully aimed |
+| Glock 22 | Burst Control | 35% less spread growth per shot |
+| AUG A1 | Straight Pull | 40% less horizontal recoil |
+| SL-9 Slagger | Solar Flare | Half-width timing bands reward a perfect reload with six instant full-power shots and a stable plasma sphere. |
+
+Shared timing lives in `data/input/active_reload.tres`. Each perk uses the weapon's own `data/weapons/*.tres` multipliers.
 
 ### 5.4 First-person animation
 

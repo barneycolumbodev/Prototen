@@ -6,6 +6,8 @@
 [resource]
 script = ExtResource("1")
 icon = ExtResource("wheel_icon")
+overdrive_name = "Burst Control"
+overdrive_bloom = 0.65
 display_name = "Glock 22 (switch)"
 sidearm = true
 caliber = ".40 S&W"

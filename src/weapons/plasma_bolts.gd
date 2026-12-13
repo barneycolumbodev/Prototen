@@ -16,7 +16,8 @@ extends Node3D
 ## - grazes (a sphere of `graze` radius round it, every other tick): men it
 ##   passes close to catch fire and run screaming (Enemy.on_plasma_graze).
 
-const MAX_BOLTS: int = 5
+# All six Solar Flare shots can still be in flight when firing into open space.
+const MAX_BOLTS: int = 6
 const LIGHTS: int = 2
 
 class Bolt:

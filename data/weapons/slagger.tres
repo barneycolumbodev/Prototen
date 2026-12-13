@@ -8,6 +8,9 @@
 script = ExtResource("1")
 icon = ExtResource("wheel_icon")
 display_name = "SL-9 Slagger"
+active_window_scale = 0.5
+overdrive_name = "Solar Flare"
+overdrive_plasma_shots = 6
 sidearm = true
 weapon_class = 0
 wheel_category = 5

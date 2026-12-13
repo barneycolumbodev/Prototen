@@ -46,6 +46,7 @@ const EV_FIRE: StringName = &"fire"
 const EV_UNDER_FIRE: StringName = &"under_fire"
 const EV_UNDER_READY: StringName = &"under_ready"
 const EV_DRY_FIRE: StringName = &"dry_fire"
+const EV_ACTIVE_RELOAD: StringName = &"active_reload"
 const EV_RELOAD_START: StringName = &"reload_start"
 const EV_MAG_OUT: StringName = &"mag_out"
 const EV_MAG_IN: StringName = &"mag_in"
@@ -69,6 +70,17 @@ enum LoadPhase { OPENING, LOADING, CLOSING }
 const SLIDE_RELEASE_POINT: float = 0.86
 ## A reload press while the gun is busy (cycling, mid-burst) still counts this long.
 const RELOAD_BUFFER: float = 0.3
+
+enum Timing { WAITING, FAST, PERFECT, MISSED }
+const ACTIVE: ActiveReloadConfig = preload("res://data/input/active_reload.tres")
+
+var timing: Timing = Timing.WAITING
+var stall_left: float = 0.0
+## A powered feed can top up this slot, but can't extend its original bonus.
+var overdrive_rounds: int = 0
+var last_shot_overdrive: bool = false
+var followup_shot_id: int = -1
+var followup_ready: bool = false
 
 var data: WeaponData
 var state: State = State.DRAWING
@@ -149,9 +161,15 @@ func holster() -> Array[StringName]:
 	return events
 
 
+func has_charged_cell() -> bool:
+	return data.overdrive_plasma_shots > 0 and overdrive_rounds > 0
+
+
 ## Most rounds the gun holds: the magazine (or tube, or cylinder), plus one
 ## in the chamber for a closed bolt.
 func capacity() -> int:
+	if has_charged_cell():
+		return data.overdrive_plasma_shots
 	return data.magazine_size + (1 if data.closed_bolt else 0)
 
 
@@ -163,7 +181,8 @@ func loaded() -> int:
 ## A partial powered feed keeps the current ammo type and never cancels
 ## a cycle, swaps the selected shell or competes with a manual reload.
 func feed_from_reserve(rounds: int) -> int:
-	if state == State.RELOADING or rounds <= 0:
+	# Precharged cells cannot mix with ordinary rounds from passive feeds.
+	if state == State.RELOADING or rounds <= 0 or has_charged_cell():
 		return 0
 	var count: int = mini(rounds, capacity() - loaded())
 	if not data.infinite_reserve:
@@ -186,6 +205,37 @@ func reload_duration() -> float:
 		return (data.reload_open_time + data.round_load_time * rounds + data.reload_close_time) / maxf(reload_rate, 0.05)
 	var t: float = data.reload_empty_time if empty_reload else data.reload_tactical_time
 	return t / maxf(reload_rate, 0.05)
+
+
+## Half widths in normalized progress, centred on the halfway mark.
+func perfect_window() -> float:
+	return _half_window(ACTIVE.perfect_max_fraction, ACTIVE.perfect_seconds)
+
+
+func fast_window() -> float:
+	return _half_window(ACTIVE.fast_max_fraction, ACTIVE.fast_seconds)
+
+
+func _half_window(max_fraction: float, seconds: float) -> float:
+	return 0.5 * data.active_window_scale * minf(max_fraction, seconds / maxf(reload_duration(), 0.01))
+
+
+func _attempt_reload(events: Array[StringName]) -> void:
+	var distance: float = absf(reload_progress() - 0.5)
+	if distance <= perfect_window():
+		timing = Timing.PERFECT
+	elif distance <= fast_window():
+		timing = Timing.FAST
+	else:
+		timing = Timing.MISSED
+		stall_left = clampf(reload_duration() * ACTIVE.stall_fraction, ACTIVE.stall_limits.x, ACTIVE.stall_limits.y)
+	events.append(EV_ACTIVE_RELOAD)
+
+
+func clear_overdrive() -> void:
+	overdrive_rounds = 0
+	followup_ready = false
+	followup_shot_id = -1
 
 
 ## 0..1 progress through the current reload (0 when not reloading).
@@ -295,6 +345,7 @@ func under_lift() -> float:
 
 ## Holstered guns finish their background cycles silently.
 func idle(delta: float) -> void:
+	stall_left = maxf(stall_left - delta, 0.0)
 	var events: Array[StringName] = []
 	_update_rail(delta, events)
 	_advance_underbarrel(delta, events)
@@ -320,8 +371,7 @@ func can_swap() -> bool:
 func can_reload() -> bool:
 	if state == State.RELOADING or state == State.DRAWING:
 		return false
-	var full: bool = loaded() >= data.magazine_size + (1 if data.closed_bolt else 0)
-	return not full and (data.infinite_reserve or reserve > 0)
+	return loaded() < capacity() and (data.infinite_reserve or reserve > 0)
 
 
 ## Advances the mechanism.
@@ -330,9 +380,28 @@ func can_reload() -> bool:
 ## `cancel`: interrupt a reload (sprint, switch, or a trigger pull with a round ready).
 func update(delta: float, pull: bool, held: bool, reload: bool, blocked: bool, cancel: bool = false) -> Array[StringName]:
 	var events: Array[StringName] = []
-	_state_time += delta
 	_update_rail(delta, events)
 	_advance_underbarrel(delta, events)
+	var action_delta: float = delta
+	# Judge the displayed position, before this tick moves it. Only a fresh
+	# press can try, and subsequent taps must never queue another reload.
+	if state == State.RELOADING:
+		if reload and timing == Timing.WAITING and not cancel and not _fire_after_close:
+			_attempt_reload(events)
+		reload = false
+		if timing == Timing.PERFECT:
+			action_delta *= ACTIVE.perfect_rate
+		elif timing == Timing.FAST:
+			action_delta *= ACTIVE.fast_rate
+	if stall_left > 0.0:
+		# Freeze the actual action, even on late misses after the mag seats.
+		# Holstering still works and runs down the penalty on this slot.
+		stall_left = maxf(stall_left - delta, 0.0)
+		_buffered = -1.0
+		if cancel and state == State.RELOADING:
+			_cancel_reload(events)
+		return events
+	_state_time += action_delta
 	if pull:
 		_buffered = data.fire_buffer
 	elif _buffered >= 0.0:
@@ -355,7 +424,7 @@ func update(delta: float, pull: bool, held: bool, reload: bool, blocked: bool, c
 				_enter(State.READY)
 				_carry = clampf(over, 0.0, interval)
 		State.RELOADING when data.loads_singly():
-			_advance_single(delta, pull, cancel, events)
+			_advance_single(action_delta, pull, cancel, events)
 		State.RELOADING:
 			var interrupt: bool = cancel or (pull and (chambered or _mag_in_done))
 			if interrupt and not _mag_in_done:
@@ -365,6 +434,11 @@ func update(delta: float, pull: bool, held: bool, reload: bool, blocked: bool, c
 				if interrupt and state == State.RELOADING:
 					# Past the point of no return: finish instantly (augmented hands).
 					_finish_reload(events)
+			# An interrupt can fire a precharged bolt, but a regular cell
+			# must charge again instead of recycling the previous shot.
+			if interrupt and data.plasma and not has_charged_cell():
+				_buffered = -1.0
+				wants_shot = false
 
 	if recovery_left > 0.0:
 		return events
@@ -422,12 +496,15 @@ func _update_rail(delta: float, events: Array[StringName]) -> void:
 
 
 func _fire(events: Array[StringName]) -> void:
+	last_shot_overdrive = overdrive_rounds > 0
+	if last_shot_overdrive:
+		overdrive_rounds -= 1
 	last_power = data.charge_power(_since_shot)
 	_since_shot = 0.0
 	_charged_sent = not data.is_rail()
 	events.append(EV_FIRE)
 	if data.heat_per_shot > 0.0 and not venting:
-		heat += data.heat_per_shot * last_power
+		heat += data.heat_per_shot * last_power * (data.overdrive_heat if last_shot_overdrive else 1.0)
 		if heat >= 1.0:
 			heat = 1.0
 			venting = true
@@ -459,7 +536,10 @@ func _start_reload(events: Array[StringName], swap: bool = false) -> void:
 	load_phase = LoadPhase.OPENING
 	_phase_time = 0.0
 	rounds_loaded = 0
+	timing = Timing.WAITING
 	_single_need = capacity() - loaded()
+	if not data.infinite_reserve:
+		_single_need = mini(_single_need, reserve)
 	_fire_after_close = false
 	_enter(State.RELOADING)
 	events.append(EV_RELOAD_START)
@@ -497,14 +577,15 @@ func _advance_single(delta: float, pull: bool, cancel: bool, events: Array[Strin
 		LoadPhase.CLOSING:
 			if _phase_time >= data.reload_close_time:
 				events.append(EV_SLIDE_RELEASE)
-				events.append(EV_RELOAD_DONE)
-				_enter(State.READY)
+				_complete_reload(events)
 				if _fire_after_close:
 					_buffered = data.fire_buffer
 				_fire_after_close = false
 
 
 func _insert_round(events: Array[StringName]) -> void:
+	if rounds_loaded == 0:
+		clear_overdrive()
 	if not data.infinite_reserve:
 		if reserve <= 0:
 			return
@@ -541,6 +622,13 @@ func _finish_reload(events: Array[StringName]) -> void:
 		events.append(EV_MAG_IN)
 	if empty_reload and not _slide_done:
 		_release_slide(events)
+	_complete_reload(events)
+
+
+func _complete_reload(events: Array[StringName]) -> void:
+	# Closing a single-loader before inserting anything isn't a new magazine.
+	if timing == Timing.PERFECT and (_mag_in_done or rounds_loaded > 0):
+		overdrive_rounds = loaded()
 	events.append(EV_RELOAD_DONE)
 	_enter(State.READY)
 
@@ -552,6 +640,7 @@ func _cancel_reload(events: Array[StringName]) -> void:
 
 
 func _seat_magazine() -> void:
+	clear_overdrive()
 	# The old magazine's rounds go back into reserve; a fresh one comes out.
 	if not data.closed_bolt:
 		# Open bolt: the old belt (including the round the bolt would strip) comes out with the box.
@@ -561,8 +650,11 @@ func _seat_magazine() -> void:
 		magazine = 0
 	elif not data.infinite_reserve:
 		reserve += magazine
-	var take: int = data.magazine_size if data.infinite_reserve else mini(data.magazine_size, reserve)
+	var take: int = data.magazine_size
+	if timing == Timing.PERFECT and data.overdrive_plasma_shots > 0:
+		take = data.overdrive_plasma_shots
 	if not data.infinite_reserve:
+		take = mini(take, reserve)
 		reserve -= take
 	magazine = take
 	mag_ammo = load_ammo

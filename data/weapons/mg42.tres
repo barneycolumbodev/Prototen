@@ -6,6 +6,8 @@
 [resource]
 script = ExtResource("1")
 icon = ExtResource("wheel_icon")
+overdrive_name = "Belt Lock"
+overdrive_hip_walk = 0.55
 display_name = "MG42/A"
 weapon_class = 3
 wheel_category = 4

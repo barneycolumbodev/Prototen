@@ -45,6 +45,9 @@ extends Node3D
 
 var _loaded: bool = false
 var _model_nodes: Array[Node] = []
+var _rim: ShaderMaterial
+var _rim_meshes: Array[GeometryInstance3D] = []
+var _rim_tween: Tween
 var _pending_colors: BodyColors
 var _slide: Node3D
 var _slide_rest: Vector3
@@ -295,11 +298,40 @@ func ensure_loaded() -> void:
 				n3.visible = false
 
 
+## One transient overlay on the gun model only. No extra passes between flashes.
+func flash_overdrive(seconds: float) -> void:
+	if _model_nodes.is_empty():
+		return
+	_clear_rim()
+	if _rim == null:
+		_rim = ShaderMaterial.new()
+		_rim.shader = preload("res://src/vfx/nanite_rim.gdshader")
+	for n: Node in _model_nodes[0].find_children("*", "MeshInstance3D", true, false):
+		var mesh: GeometryInstance3D = n as GeometryInstance3D
+		if not mesh.material_overlay and mesh.is_visible_in_tree():
+			mesh.material_overlay = _rim
+			_rim_meshes.append(mesh)
+	_rim.set_shader_parameter(&"strength", 1.0)
+	_rim_tween = create_tween().set_ignore_time_scale(true)
+	_rim_tween.tween_property(_rim, "shader_parameter/strength", 0.0, seconds)
+	_rim_tween.finished.connect(_clear_rim)
+
+
+func _clear_rim() -> void:
+	if _rim_tween and _rim_tween.is_valid():
+		_rim_tween.kill()
+	for mesh: GeometryInstance3D in _rim_meshes:
+		if is_instance_valid(mesh) and mesh.material_overlay == _rim:
+			mesh.material_overlay = null
+	_rim_meshes.clear()
+
+
 ## Frees the instantiated weapon and arm models when this rig hasn't been used
 ## recently (keeps weapon VRAM bounded on 4 GB phones). Only runs while hidden.
 func unload_models() -> void:
 	if not _loaded or visible or not models.is_empty():
 		return
+	_clear_rim()
 	for n: Node in _model_nodes:
 		if is_instance_valid(n):
 			n.queue_free()

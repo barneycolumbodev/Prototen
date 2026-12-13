@@ -6,6 +6,8 @@
 [resource]
 script = ExtResource("1")
 icon = ExtResource("wheel_icon")
+overdrive_name = "Straight Pull"
+overdrive_yaw = 0.6
 display_name = "AUG A1"
 weapon_class = 2
 wheel_category = 3

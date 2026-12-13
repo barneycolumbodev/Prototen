@@ -117,3 +117,47 @@ func test_aiming_blocks_sprint() -> void:
 	Input.action_press(&"sprint")
 	await wait_physics_frames(10)
 	assert_false(player.is_sprinting())
+
+
+func test_perfect_reload_flashes_then_double_punch_buffs_only_the_followup() -> void:
+	var meter := get_tree().get_first_node_in_group(&"reload_meter") as ActiveReloadView
+	var m: GunMechanism = weapon.mechanism
+	assert_false(meter.visible)
+	m.magazine -= 2
+	weapon.script_input(false, false, true)
+	await wait_physics_frames(3)
+	assert_true(meter.visible)
+	m.update(m.reload_duration() * (0.50 - m.reload_progress()), false, false, false, false)
+	weapon.script_input(false, false, true)
+	await wait_physics_frames(2)
+	assert_eq(m.timing, GunMechanism.Timing.PERFECT)
+	assert_false(weapon.rig()._rim_meshes.is_empty())
+	weapon.script_input(false, true)
+	await wait_seconds(0.85)
+	assert_false(meter.visible)
+	assert_true(weapon.rig()._rim_meshes.is_empty())
+	assert_eq(m.overdrive_rounds, m.loaded())
+	# A real marker primes the next shot. Fire it into a wall so it can't re-prime.
+	var dummy: Enemy = room.shooting_range.targets[0]
+	GunplayDemo.aim_at(player, dummy.parts[&"chest"].global_position)
+	weapon.cam_recoil.reset()
+	weapon.script_input(true, true)
+	await wait_physics_frames(10)
+	assert_true(m.followup_ready)
+	var hits: Array[BallisticHit] = []
+	var record: Callable = func(h: BallisticHit) -> void:
+		if h.shooter == player and h.weapon == weapon.data:
+			hits.append(h)
+	EventBus.ballistic_hit.connect(record)
+	for scale: float in [1.35, 1.0]:
+		hits.clear()
+		player.set_view(PI, 0.0)
+		weapon.cam_recoil.reset()
+		weapon.script_input(true, true)
+		await wait_physics_frames(10)
+		assert_false(m.followup_ready)
+		assert_false(hits.is_empty())
+		if not hits.is_empty():
+			var hit: BallisticHit = hits[0]
+			assert_almost_eq(hit.damage.amount, weapon.data.damage_for(hit.deposited()) * scale, 0.01)
+	EventBus.ballistic_hit.disconnect(record)
