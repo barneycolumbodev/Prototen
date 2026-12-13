@@ -161,6 +161,11 @@ func holster() -> Array[StringName]:
 	return events
 
 
+## The last powered round gets its entire lever stroke, even on an empty tube.
+func cycle_rate() -> float:
+	return data.overdrive_cycle_rate if last_shot_overdrive else 1.0
+
+
 func has_charged_cell() -> bool:
 	return data.overdrive_plasma_shots > 0 and overdrive_rounds > 0
 
@@ -418,7 +423,7 @@ func update(delta: float, pull: bool, held: bool, reload: bool, blocked: bool, c
 			if _state_time >= data.draw_time / maxf(draw_rate, 0.05):
 				_enter(State.READY)
 		State.CYCLING:
-			var interval: float = data.fire_interval
+			var interval: float = data.fire_interval / cycle_rate()
 			if _state_time + 0.00001 >= interval:
 				var over: float = _state_time - interval
 				_enter(State.READY)

@@ -40,6 +40,15 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 @export var overdrive_ads_recoil: float = 1.0
 @export var overdrive_bloom: float = 1.0
 @export var overdrive_yaw: float = 1.0
+## Roll Call. Maximum distinct locks, acquisition half-angle and reach in metres.
+@export_range(0, 7) var overdrive_marks: int = 0
+@export var overdrive_mark_deg: float = 0.0
+@export var overdrive_mark_range: float = 0.0
+@export_range(1.0, 4.0) var overdrive_cycle_rate: float = 1.0
+
+## Kickback. Horizontal dive speed in m/s and minimum sideways or back stick input.
+@export_range(0.0, 20.0) var overdrive_kickback_speed: float = 0.0
+@export_range(0.0, 1.0) var overdrive_kickback_tilt: float = 0.65
 
 @export_group("Magazine")
 @export_range(1, 500) var magazine_size: int = 20

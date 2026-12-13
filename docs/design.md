@@ -625,7 +625,21 @@ A perfect reload grants the following bonuses when it completes. Other guns stil
 | M14/P | Anchor | 28% less camera recoil when fully aimed |
 | Glock 22 | Burst Control | 35% less spread growth per shot |
 | AUG A1 | Straight Pull | 40% less horizontal recoil |
+| Model 629 | Kickback | Hip-fire in the air with the stick left, right or back to dive in that direction once per flight. |
+| The Governor | Roll Call | Sweep the sights over up to four targets. One trigger press runs the lever through the list in order. |
 | SL-9 Slagger | Solar Flare | Half-width timing bands reward a perfect reload with six instant full-power shots and a stable plasma sphere. |
+
+The [Glock Akimbo implementation brief](glock-nanite-overdrive.md) describes the proposed successor to Burst Control. The current Glock still uses Burst Control.
+
+**Kickback** ties the Model 629's recoil to a dive from the suit. After a perfect reload, jump, push the movement stick left, right or back and tap RT from the hip. The shot and the dive happen together. The camera banks, the revolver cants and the tighter dive spread applies from that first shot. Hold LT, leave the stick centred or push straight forward to shoot without changing course. Each shot spends one powered round at the usual cadence.
+
+The suit can redirect once before landing. You can fire into a sideways dive and follow it with a dropkick, or save the redirect for the rebound after a kick. Changing direction during a rebound or Clinch Launch keeps the existing dropkick allowance. Grounded shots, wall runs, mantles, dashes and the kick itself keep their usual movement. The stick threshold (65%) and lateral speed (9.5 m/s before movement modifiers) live in `data/weapons/magnum44.tres`. Lift, air control and landing use the existing rebound tuning.
+
+**Roll Call** gives the Governor a way to take on a group during the long interval it normally takes to line up a second shot. After a perfect reload, hold LT and sweep the violet sight across targets within 35 m. A tick and a numbered diamond confirm each mark. The sight remembers the head or chest you crossed first, with one mark per target. Tap RT and keep LT held. The augmented arms swing the rifle between marks while you keep control of the camera. Each shot spends one powered round and retains normal travel time, spread and damage. A target that dies, takes cover or leaves the view or range drops out without spending a round. Release LT to cancel the rest.
+
+All powered rounds cycle the lever at 2.5× speed, with 55% less camera kick at full aim. Unmarked shots and hip shots still take one press each. You can split the seven rounds across several sweeps. The sight limits each sweep to the smaller of four marks or the powered rounds left.
+
+Range previews include a [Roll Call screenshot](previews/governor_roll_call.png) and a [Kickback gameplay clip](previews/magnum_kickback.mp4).
 
 Shared timing lives in `data/input/active_reload.tres`. Each perk uses the weapon's own `data/weapons/*.tres` multipliers.
 

@@ -270,6 +270,8 @@ class Reticle:
 	var fcs_sub: String = ""
 	var fcs_color: Color = Color.WHITE
 	var fcs_alpha: float = 0.0
+	var locks := PackedVector2Array()
+	var sweep_radius: float = 0.0
 	const MARKER_SEC: float = 0.28
 
 	var _d_shape: int = -1
@@ -316,8 +318,28 @@ class Reticle:
 			_d_falpha = fcs_alpha
 			queue_redraw()
 
+	func _draw_marks(c: Vector2) -> void:
+		var violet: Color = ActiveReloadView.VIOLET
+		for i: int in 4:
+			var angle: float = i * PI * 0.5
+			draw_arc(c, sweep_radius, angle - 0.24, angle + 0.24, 8, Color.BLACK, 4, true)
+			draw_arc(c, sweep_radius, angle - 0.24, angle + 0.24, 8, violet, 2, true)
+		for i: int in locks.size():
+			var at: Vector2 = locks[i]
+			var tint: Color = Color.WHITE if i == 0 else violet
+			var diamond := PackedVector2Array([at + Vector2.UP * 13, at + Vector2.RIGHT * 11,
+					at + Vector2.DOWN * 13, at + Vector2.LEFT * 11, at + Vector2.UP * 13])
+			draw_polyline(diamond, Color.BLACK, 4, true)
+			draw_polyline(diamond, tint, 2, true)
+			var badge: Vector2 = at + Vector2(14, -15)
+			draw_circle(badge, 10, RunUi.C_GLASS)
+			draw_string(ThemeDB.fallback_font, badge + Vector2(-10, 5), str(i + 1),
+					HORIZONTAL_ALIGNMENT_CENTER, 20, 14, tint)
+
 	func _draw() -> void:
 		var c: Vector2 = size * 0.5 + aim_offset
+		if sweep_radius > 0.0:
+			_draw_marks(c)
 		var col: Color = Color(color.r, color.g, color.b, 0.92 * alpha)
 		var shadow: Color = Color(0, 0, 0, 0.5 * alpha)
 		if alpha > 0.01:
@@ -464,6 +486,8 @@ func _process(delta: float) -> void:
 				else clampf(1.0 - weapon.ads_visual() * 2.0, 0.0, 1.0))
 		_reticle.aim_offset = aim_offset_px(weapon, cam, _reticle.size)
 		_reload_view.refresh(weapon, delta)
+		if weapon.roll_call.active or _reticle.sweep_radius > 0.0:
+			_update_marks(cam)
 		_reticle.shape = reticle_shape(weapon)
 		_reticle.color = ReticleStyle.color(weapon.enemy_amount)
 		_update_launcher(cam)
@@ -558,6 +582,27 @@ func _update_shell(delta: float) -> void:
 			_shell.text = st_txt
 			_shell.modulate = Color(1.0, 0.76, 0.30, 0.95)
 		return
+	if weapon.data.overdrive_kickback_speed > 0.0 and weapon.mechanism.overdrive_rounds > 0 and not weapon.is_reloading():
+		var cue: String = "KICKBACK  ·  AIR HIP FIRE"
+		if p and not p.is_on_floor():
+			cue = "KICKBACK  ·  LAND TO RESET" if p.kickback_used else "KICKBACK  ·  LEFT / RIGHT / BACK"
+		if _last_shell_text != cue:
+			_shell.text = cue
+			_last_shell_text = cue
+			_shell.modulate = ActiveReloadView.VIOLET
+		_shell.visible = true
+		return
+	if weapon.data.overdrive_marks > 0 and weapon.mechanism.overdrive_rounds > 0 and not weapon.is_reloading():
+		var hint: String = "AIM TO MARK"
+		if weapon.roll_call.firing:
+			hint = "RELEASE AIM TO CANCEL"
+		elif not weapon.roll_call.marks.is_empty():
+			hint = "FIRE  ×%d" % weapon.roll_call.marks.size()
+		_shell.visible = true
+		_shell.text = "ROLL CALL  ·  " + hint
+		_last_shell_text = _shell.text
+		_shell.modulate = ActiveReloadView.VIOLET
+		return
 	if weapon.data.underbarrel:
 		var m: GunMechanism = weapon.mechanism
 		var label: String = "↑  10 GA  READY"
@@ -597,6 +642,19 @@ func _update_shell(delta: float) -> void:
 			_last_shell_text = loaded.short_name
 			_shell.text = loaded.short_name
 			_shell.modulate = loaded.color.lerp(Color.WHITE, 0.35)
+
+
+func _update_marks(cam: Camera3D) -> void:
+	_reticle.locks.clear()
+	_reticle.sweep_radius = 0.0
+	_reticle.queue_redraw()
+	if not cam or not weapon.roll_call.active:
+		return
+	_reticle.sweep_radius = spread_to_pixels(weapon.data.overdrive_mark_deg * 2.0, cam.fov, _reticle.size.y)
+	var vp: Vector2 = cam.get_viewport().get_visible_rect().size
+	for mark: RollCall.Mark in weapon.roll_call.marks:
+		if not cam.is_position_behind(mark.point):
+			_reticle.locks.append(cam.unproject_position(mark.point) * _reticle.size / vp)
 
 
 ## Launchers: the landing marker at the hip, the fire control's readout aimed.

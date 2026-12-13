@@ -169,6 +169,9 @@ var motion: ViewmodelMotion:
 ## 0..1 aim-down-sights amount (linear in time; `ads_visual()` is eased).
 var ads: float = 0.0
 var aim_held: bool = false
+var roll_call := RollCall.new()
+var _sweep_turn: Quaternion = Quaternion.IDENTITY
+var _sweep_start: Quaternion = Quaternion.IDENTITY
 ## Extra spread from rapid fire, degrees.
 var bloom: float = 0.0
 ## Seconds of sustained fire (drives the hip walk of heavy guns).
@@ -1228,6 +1231,8 @@ func _touch_rig(r: ViewmodelRig) -> void:
 
 
 func _activate(index: int) -> void:
+	roll_call.clear()
+	_sweep_turn = Quaternion.IDENTITY
 	if index != current:
 		previous = current
 	current = index
@@ -1433,6 +1438,13 @@ func _physics_process(delta: float) -> void:
 		held = false
 		_player.sprint_blocked = aim_held or plasma_charging
 
+	if data.overdrive_marks > 0:
+		if mechanism.overdrive_rounds > 0 and aim_held and ads >= 0.5 and not blocked \
+				and not reload and not is_reloading() and hold_fire == &"none":
+			pull = roll_call.trigger(_player, mechanism, pull)
+		else:
+			roll_call.clear()
+
 	# Holstered guns keep recharging and cooling.
 	for i: int in slots.size():
 		if _snatched != null or i != current:
@@ -1486,8 +1498,16 @@ func _physics_process(delta: float) -> void:
 		sustained += delta
 	else:
 		sustained = maxf(0.0, sustained - delta * 3.0)
-	var walk: float = minf(sustained * data.hip_walk_deg_s, data.hip_walk_max_deg)
 	var r: WeaponData = round_data()
+	var powered: bool = mechanism.overdrive_rounds > 0 and not mechanism.under_selected
+	_update_spread(r, powered)
+	_check_enemy()
+	if data.grenade:
+		_update_fire_control(delta)
+
+
+func _update_spread(r: WeaponData, powered: bool) -> void:
+	var walk: float = minf(sustained * data.hip_walk_deg_s, data.hip_walk_max_deg)
 	# Stability divides the movement and air penalties; proficiency tightens the whole cone (÷ √).
 	# Diving in a dropkick locks the wrists for crisp Max Payne / John Woo aerial gunplay.
 	var move_f: float = _move_fraction()
@@ -1495,7 +1515,6 @@ func _physics_process(delta: float) -> void:
 	if _player.in_dive_stance() and _player.dropkick_config:
 		move_f *= _player.dropkick_config.dive_move_spread_scale
 		air_k = _player.dropkick_config.dive_air_spread_scale
-	var powered: bool = mechanism.overdrive_rounds > 0 and not mechanism.under_selected
 	if powered:
 		move_f *= data.overdrive_move_spread
 		walk *= data.overdrive_hip_walk
@@ -1507,9 +1526,6 @@ func _physics_process(delta: float) -> void:
 		# The wrist braced on his shoulder.
 		spread *= lerpf(_player.clinch.cfg.shield_hip_spread, 1.0, ads)
 	reticle_spread = spread + (_pattern(r, powered) if r.pellets > 1 else 0.0)
-	_check_enemy()
-	if data.grenade:
-		_update_fire_control(delta)
 
 
 func _process(delta: float) -> void:
@@ -1924,11 +1940,23 @@ func _fire(secondary: bool = false) -> void:
 	var cam: Camera3D = _player.camera()
 	var eye: Transform3D = cam.global_transform
 	var forward: Vector3 = aim_forward()
+	# Commit on EV_FIRE so a dry or blocked trigger never moves the player.
+	# The shot that starts the dive gets its steadier aim, including the last chamber.
+	if powered and data.overdrive_kickback_speed > 0.0 and not aim_held and _player.try_kickback(data):
+		_update_spread(r, powered)
+	var marked: bool = powered and roll_call.firing
+	if marked:
+		forward = eye.origin.direction_to(roll_call.take_point())
+		# The augmented arms snap onto the mark, leaving the camera under stick control.
+		var turn := Quaternion(Vector3.FORWARD, eye.basis.inverse() * forward)
+		_turn_rifle(rig(), turn * _sweep_turn.inverse())
+		_sweep_turn = turn
+		_sweep_start = turn
 	var dir: Vector3 = Ballistics.random_in_cone(forward, spread, _rng)
 	var gun: Transform3D = rig().global_transform
 	var muzzle: Transform3D = gun * Transform3D(Basis(), r.muzzle_point)
 	_shots += 1
-	var tracer: bool = (r.tracer_every > 0 and _shots % r.tracer_every == 0) or r.beam_trail_time > 0.0
+	var tracer: bool = marked or (r.tracer_every > 0 and _shots % r.tracer_every == 0) or r.beam_trail_time > 0.0
 	var trail_from: Vector3 = muzzle.origin if tracer or r.embers else Vector3.INF
 	# Railguns: the capacitor's charge sets this shot's energy (1 for other guns).
 	var power: float = mechanism.last_power
@@ -2009,7 +2037,7 @@ func _fire(secondary: bool = false) -> void:
 		_player.shot_fov_punch = maxf(_player.shot_fov_punch, r.shot_fov_punch_deg * lerpf(1.0, 0.5, a))
 	if data.lever_action:
 		hammer_down = true
-		_start_lever(data.lever_delay)
+		_start_lever(data.lever_delay / mechanism.cycle_rate())
 	elif data.pump_action:
 		hammer_down = true
 		_start_lever(data.pump_delay)
@@ -2213,6 +2241,8 @@ func _start_lever(wait: float) -> void:
 
 ## Put away mid-stroke: the hands finish it (no sounds, no case).
 func _finish_lever() -> void:
+	roll_call.clear()
+	_sweep_turn = Quaternion.IDENTITY
 	if lever_t >= 0.0 or _lever_wait >= 0.0:
 		hammer_down = false
 	_lever_wait = -1.0
@@ -2233,13 +2263,30 @@ static func lever_open(t: float) -> float:
 	return 1.0 - c * c
 
 
+func _turn_rifle(model: ViewmodelRig, turn: Quaternion) -> void:
+	var pivot: Vector3 = model.transform * data.grip_pivot
+	var basis := Basis(turn)
+	model.transform = Transform3D(basis, pivot - basis * pivot) * model.transform
+
+
 func _update_lever(delta: float, s: Slot) -> void:
+	if roll_call.firing or not _sweep_turn.is_equal_approx(Quaternion.IDENTITY):
+		# Swing to the next mark on the return stroke, or settle back on the sights.
+		var goal := Quaternion.IDENTITY
+		if roll_call.firing:
+			var local: Vector3 = _player.camera().to_local(roll_call.marks[0].point)
+			goal = Quaternion(Vector3.FORWARD, local.normalized())
+		_sweep_turn = _sweep_start.slerp(goal, smoothstep(0.0, 1.0, lever_t))
+		if lever_t < 0.0 and _lever_wait < 0.0:
+			_sweep_turn = goal
+			_sweep_start = goal
+		_turn_rifle(s.rig, _sweep_turn)
 	if _lever_wait >= 0.0:
 		_lever_wait -= delta
 		if _lever_wait < 0.0:
 			lever_t = 0.0
 	if lever_t >= 0.0:
-		lever_t += delta / maxf(data.lever_time / handling(), 0.05)
+		lever_t += delta * mechanism.cycle_rate() / maxf(data.lever_time / handling(), 0.05)
 		# Bottom of the stroke: the case flies, the hammer is cocked, clunk.
 		if _lever_beats == 0 and lever_t >= 0.36:
 			_lever_beats = 1

@@ -150,9 +150,10 @@ var _dk_dive: float = 0.0
 var _dk_draw_started: bool = false
 var _dk_slowmo_delay: float = -1.0
 var _dk_eye_blend: float = 0.0
-## Who put the operative in the air stance: &"dropkick", or &"launch" (the
-## Clinch's Launch off a man's back, docs/design.md §5.7c). A Launch still has
-## the dropkick in it.
+## Kickback belongs to the flight, so holstering or reloading cannot reset it.
+var kickback_used: bool = false
+var _move_stick: Vector2 = Vector2.ZERO
+## A Clinch Launch or Kickback dive still has the dropkick in it.
 var _dk_source: StringName = &"dropkick"
 ## The slow beat after the hit-stop: real seconds and world scale (the
 ## dropkick's own values, or the Clinch's).
@@ -350,7 +351,7 @@ func in_dive_stance() -> bool:
 	return move_state == MoveState.DROPKICK
 
 
-## &"dropkick" or &"launch": what put the operative in the air stance.
+## What started the air stance (dropkick, launch or kickback).
 func dive_source() -> StringName:
 	return _dk_source
 
@@ -638,6 +639,7 @@ func respawn() -> void:
 	_burn_sfx_cd = 0.0
 	_dk_cd = 0.0
 	_dk_used = false
+	kickback_used = false
 	health = max_health()
 	overshield = 0.0
 	regen_paused = false
@@ -761,6 +763,8 @@ func _physics_process(delta: float) -> void:
 	# camera goes straight there instead of gliding.
 	_tick_prev = _tick_now if global_position.is_equal_approx(_tick_now) else global_position
 	_physics_body(delta)
+	if is_on_floor():
+		kickback_used = false
 	_tick_now = global_position
 	_harvest_motion(_tick_prev.distance_to(_tick_now), delta)
 
@@ -804,6 +808,7 @@ func _physics_body(delta: float) -> void:
 		_sprinting = false
 	if move_lock:
 		stick = Vector2.ZERO
+	_move_stick = stick
 	_jump_buffer = cfg.jump_buffer if jump_pressed else (0.0 if holding else _jump_buffer - delta)
 	_jump_held = input_enabled and Input.is_action_pressed(&"jump")
 	_slide_buffer = cfg.slide_buffer if b_pressed and not is_on_floor() else _slide_buffer - delta
@@ -1490,7 +1495,7 @@ func _dropkick(delta: float, wish: Vector3, b_held: bool, jump_pressed: bool, st
 				_dropkick_enter_recover(absf(vy))
 		DropkickPhase.REBOUND:
 			var h: Vector3 = Vector3(velocity.x, 0.0, velocity.z)
-			# The Clinch's Launch is airtime: A is the dropkick (one per airtime).
+			# Launch and Kickback leave A available for one dropkick.
 			if _dk_source != &"dropkick" and jump_pressed and not _dk_used and _dk_cd <= 0.0 \
 					and _dk_phase_time >= cfg.min_air_time and not _near_floor(cfg.land_grace_height):
 				_jump_buffer = 0.0
@@ -1642,6 +1647,35 @@ func _dive_beat(hitstop_time: float, hitstop_scale: float, slowmo_time: float, s
 	else:
 		TimeControl.hitstop(hitstop_time, hitstop_scale)
 		_dk_slowmo_delay = hitstop_time + 0.01
+
+
+## The 629's powered hip shot triggers the suit's lateral or backward dive.
+## A rebound can change course, but keeps its original dropkick and gravity rules.
+func try_kickback(gun: WeaponData) -> bool:
+	if kickback_used or is_on_floor() or is_dashing() or dead or move_lock or not input_enabled:
+		return false
+	if not dropkick_config or (clinch and clinch.blocks_moves()):
+		return false
+	var rebound: bool = in_dive_stance() and _dk_phase == DropkickPhase.REBOUND
+	if move_state != MoveState.NORMAL and not rebound:
+		return false
+	var tilt: float = gun.overdrive_kickback_tilt
+	var side: float = _move_stick.x
+	var back: float = _move_stick.y
+	if gun.overdrive_kickback_speed <= 0.0 or maxf(absf(side), back) < tilt:
+		return false
+	var dir: Vector3 = global_basis * Vector3(side, 0.0, maxf(back, 0.0)).normalized()
+	var launch: Vector3 = dir * gun.overdrive_kickback_speed * speed_factor()
+	launch.y = dropkick_config.rebound_up
+	var roll: float = -signf(side) if absf(side) >= tilt else 1.0
+	kickback_used = true
+	if rebound:
+		velocity = launch
+		_dk_roll_sign = roll
+	else:
+		enter_dive_stance(&"kickback", roll, launch)
+	Sfx.play_ui(&"dropkick_launch", -5.0, 0.06)
+	return true
 
 
 ## Into the air stance from outside a dropkick (docs/design.md §5.7c: the

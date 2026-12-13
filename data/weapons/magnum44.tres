@@ -7,6 +7,9 @@
 script = ExtResource("1")
 icon = ExtResource("wheel_icon")
 display_name = "Model 629"
+overdrive_name = "Kickback"
+overdrive_kickback_speed = 9.5
+overdrive_kickback_tilt = 0.65
 sidearm = true
 weapon_class = 0
 wheel_category = 0
