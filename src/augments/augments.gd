@@ -187,7 +187,7 @@ func find(id: StringName) -> ActivePart:
 	return null
 
 
-## Makes `slot` the one LB fires. Returns false if nothing is installed there.
+## Resolve LT and RT independently for the left arm and MW-7.
 func owns_trigger(part_node: ActivePart, action: StringName) -> bool:
 	var right: Whip = player.hands[&"right"] as Whip if player.hands.has(&"right") else null
 	var left: ActivePart = player.hands[&"left"] as ActivePart if player.hands.has(&"left") else null
@@ -207,6 +207,7 @@ func _prefer(part_node: ActivePart) -> void:
 		_prefer_left = false
 
 
+## Makes `slot` the one LB fires. Returns false if nothing is installed there.
 func select(slot: int) -> bool:
 	if not parts.has(slot):
 		return false

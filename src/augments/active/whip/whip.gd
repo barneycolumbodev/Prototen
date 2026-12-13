@@ -27,6 +27,7 @@ var _live: bool
 var _accumulator: float
 var _last_view: Transform3D
 var _last_root: Vector3
+var _suspended: bool
 var _last_fire: bool
 var _line: MeshInstance3D
 var _im := ImmediateMesh.new()
@@ -143,7 +144,7 @@ func set_aim(yaw: float, pitch: float) -> void:
 
 
 func lash_ready() -> bool:
-	return state == State.ACTIVE and controller.ready() and owns_fire()
+	return state == State.ACTIVE and can_input() and controller.ready() and owns_fire()
 
 
 func lash_progress() -> float:
@@ -190,6 +191,7 @@ func _on_start() -> void:
 	_contact = WhipContact.new(cfg)
 	_contact.landed.connect(_land_cut)
 	_feedback = WhipFeedback.new(cfg)
+	_suspended = false
 	_last_fire = true
 	_accumulator = 0.0
 	_samples = 0
@@ -287,8 +289,11 @@ func _stick(held: bool) -> Vector2:
 
 func _read_controls() -> void:
 	if not can_input():
-		_suspend()
+		if not _suspended:
+			_suspend()
+			_suspended = true
 		return
+	_suspended = false
 	var held: bool = wants_steer()
 	var fire: bool = owns_fire()
 	if _last_fire and not fire:
@@ -388,7 +393,10 @@ func _process(delta: float) -> void:
 	var real: float = TimeControl.real_delta(delta)
 	if state == State.DEPLOYING and can_input() and owns_fire() and Input.is_action_just_pressed(&"fire") \
 			and data.deploy_time - _t <= cfg.deploy_buffer_s:
-		controller.request(_stick(Input.is_action_pressed(&"aim") and player.augments.owns_trigger(self, &"aim")))
+		var held: bool = Input.is_action_pressed(&"aim") and player.augments.owns_trigger(self, &"aim")
+		controller.sample(held, _stick(held), Vector2.ZERO, 1.0, true, true)
+	if state == State.DEPLOYING and (not can_input() or not owns_fire()):
+		controller.cancel()
 	if rig.visible:
 		_feedback.tick(real)
 	var was_active: bool = state == State.ACTIVE

@@ -58,15 +58,6 @@ func _offer(part: StaticBody3D, at: Vector3, v: Vector3, time: float, outer: boo
 	var d: float = _root.distance_to(at)
 	if d < cfg.inner_safe_length or d > cfg.length + 0.001:
 		return
-	var slot: int = _count
-	for i: int in _count:
-		if _hits[i].part == part:
-			if _hits[i].time <= time:
-				return
-			slot = i
-			break
-	if slot == _hits.size() and time >= _hits[slot - 1].time:
-		return
 	if _blocked(_root, at, WhipSimulation.SOLID) or _blocked(_eye, at, WhipSimulation.SOLID):
 		return
 	# A plate in front of a body zone must not become transparent to the
@@ -77,11 +68,20 @@ func _offer(part: StaticBody3D, at: Vector3, v: Vector3, time: float, outer: boo
 		_ray.collision_mask = Ballistics.LAYER_HITBOX
 		var front: Dictionary = _space.intersect_ray(_ray)
 		var ahead: Object = front.get("collider")
-		if ahead and ahead.get_meta(&"armor", false):
+		if ahead is StaticBody3D and ahead.get_meta(&"armor", false) and ahead.get(&"target") == part.get(&"target"):
 			part = ahead as StaticBody3D
 			at = front.position
-			if _ids.has(part.get_instance_id()):
+			if _root.distance_to(at) < cfg.inner_safe_length or _ids.has(part.get_instance_id()):
 				return
+	var slot: int = _count
+	for i: int in _count:
+		if _hits[i].part == part:
+			if _hits[i].time <= time:
+				return
+			slot = i
+			break
+	if slot == _hits.size() and time >= _hits[slot - 1].time:
+		return
 	slot = mini(slot, _hits.size() - 1)
 	var entry: Touch = _hits[slot]
 	if slot == _count:

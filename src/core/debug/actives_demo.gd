@@ -4,6 +4,7 @@ extends Node
 ## tools/screenshot.sh with `--capture-only=active`). Installs the part (and
 ## whatever it needs) on the operative in the test room, deploys it and
 ## freezes the game so the capture sees one moment:
+##   MW-7 also supports --act=diagonal, curve, orbit, whip-ready or practice.
 ##   --stage=<0..1>   freeze part-way through the deploy
 ##   --act=<name>     after deploying, do the part's thing: lash (whip),
 ##                    grab / throw (mesh arm), fly / boom (drone), arc,
@@ -45,6 +46,9 @@ const CATCH_ACTS: Array[String] = ["catch", "full", "release"]
 const HIVE_ACTS: Array[String] = ["out", "feed", "flayed", "home"]
 var _shots: int = 0
 var _cam: Camera3D
+var _bench: bool
+var _sim_us := PackedFloat32Array()
+var _draw_us := PackedFloat32Array()
 
 
 func _ready() -> void:
@@ -71,12 +75,14 @@ func _ready() -> void:
 				add_child(cam)
 				cam.look_at_from_position(Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5]))
 				_cam = cam
+	_bench = part_id == "mw7_monofilament_whip" and "--whip-bench" in OS.get_cmdline_user_args() and not CaptureDirector.is_capturing()
+	if _bench:
+		act = "practice"
 	if part_id == "mw7_monofilament_whip" and CaptureDirector.is_capturing():
-		Settings.overlay_visible = false
-		Settings.changed.emit()
+		DebugOverlay.hide()
 	var p: Player = room.player
 	p.invulnerable = true
-	p.global_position = Vector3(0.5, 0.0, 6.0)
+	p.global_position = TestRoom.SPAWN if act == "practice" else Vector3(0.5, 0.0, 6.0)
 	p.set_view(0.0, deg_to_rad(-2.0))
 	var lo: BodyLoadout = p.loadout.copy()
 	var ids: Array = NEEDS.get(part_id, []) + [part_id]
@@ -88,14 +94,14 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if not act in SETAE_ACTS:
+	if not _bench and not act in SETAE_ACTS:
 		_step()
 
 
 ## The setae's acts run per drawn frame: physics frames barely tick in their
 ## slowed time. Their --hold is milliseconds of the part's real time after the release.
 func _process(_delta: float) -> void:
-	if act in SETAE_ACTS:
+	if _bench or act in SETAE_ACTS:
 		_step()
 
 
@@ -134,8 +140,25 @@ func _step() -> void:
 			_phase = 2
 			_frames = 0
 		2:
-			if _acted() and _frames >= hold:
+			if _bench:
+				_bench_whip(part as Whip)
+			elif _acted() and _frames >= hold:
 				_freeze()
+
+
+## Run with --fixed-fps 60. Warm up, then measure five seconds each of
+## ordinary lashes and free steering against the same three practice pads.
+func _bench_whip(w: Whip) -> void:
+	if _frames > 60:
+		_sim_us.append(w.sim_us)
+		_draw_us.append(w.draw_us)
+	if _frames == 660:
+		print("MW-7 CPU us/frame   sim ", PerfProbe._stats(_sim_us), "   draw ", PerfProbe._stats(_draw_us), "   contacts ", w.cuts)
+		get_tree().quit()
+	elif _frames >= 360:
+		w.set_script_steering(Vector2(sin(_frames * 0.16) * 0.8, cos(_frames * 0.32) * 0.3))
+	elif _frames % 60 == 0:
+		w.script_lash()
 
 
 func _place_targets() -> void:
@@ -207,6 +230,8 @@ func _act() -> void:
 			Input.action_press(&"aim")
 		"windup", "chain":
 			Input.action_press(&"fire")
+		"practice":
+			room.whip_practice.start(part as Whip)
 		"lash", "curve":
 			(part as Whip).script_lash()
 		"diagonal":
@@ -345,8 +370,7 @@ func _freeze() -> void:
 	_phase = 9
 	if part is Whip:
 		var whip: Whip = part as Whip
-		var display: WhipHUD = room._hud.get("_whip_hud")
-		print("capture: MW-7 ", whip.controller.phase, " cuts ", whip.cuts, " HUD ", display.visible, " ", display.size)
+		print("capture: MW-7 ", whip.controller.phase, " cuts ", whip.cuts, " extension ", whip.tension())
 	var hv: HarvesterHive = part as HarvesterHive
 	if hv:
 		print("capture: hive phase %d swarm_t %.2f flay %.2f healed %.1f health %.0f / %.0f" % [hv.phase, hv.swarm_t, hv.flay_now, hv.healed,

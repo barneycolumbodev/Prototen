@@ -29,12 +29,13 @@ var _at_press: Vector2
 var _target: Vector2
 var _entry: float
 var _entry_time: float
+var _manual_motion: bool
 var _last_stick: Vector2
 var _last_extreme: Vector2
 var _extreme_age: float
 var _rest_from: Vector2
 var _idle: float
-var _release_required: bool
+var _repeat_armed: bool
 
 
 func _init(data: WhipData) -> void:
@@ -69,10 +70,10 @@ func cancel() -> void:
 
 func cancel_trigger() -> void:
 	buffered = false
-	_release_required = true
+	_repeat_armed = false
 	grace = 0.0
 	reversal_left = 0.0
-	if _driving:
+	if _driving or manual:
 		_rest()
 	_driving = false
 	phase = Phase.MANUAL if manual else Phase.READY
@@ -96,11 +97,12 @@ func sample(held: bool, value: Vector2, half_view: Vector2, curve: float, presse
 			_last_extreme = Vector2.ZERO
 		elif not _driving:
 			_enter_manual(cfg.steer_enter_s)
-	if not repeat:
-		_release_required = false
+	if not repeat or held:
+		_repeat_armed = false
 	if pressed:
 		request(stick)
-	elif repeat and not held and not _release_required and _elapsed >= cfg.auto_lash_interval - 0.00001:
+		_repeat_armed = repeat and not held
+	elif _repeat_armed and _elapsed >= cfg.auto_lash_interval - 0.00001:
 		request()
 	if held and not stick.is_zero_approx():
 		var unit: Vector2 = stick.normalized()
@@ -134,6 +136,7 @@ func _start() -> void:
 func _enter_manual(duration: float) -> void:
 	manual = true
 	_driving = false
+	_manual_motion = false
 	_entry = 0.0
 	_entry_time = duration
 	_target = aim
@@ -174,9 +177,8 @@ func _steer(dt: float, rate: float, extension: float, speed: float) -> void:
 	_entry += dt
 	_extreme_age += dt
 	if stick.distance_to(_last_stick) > 0.012:
-		if not stick.is_zero_approx():
-			grace = cfg.momentum_grace_s
-		else:
+		_manual_motion = not stick.is_zero_approx()
+		if not _manual_motion:
 			_target = Vector2.ZERO
 		_last_stick = stick
 	if stick.length() >= cfg.reversal_min_stick:
@@ -187,8 +189,14 @@ func _steer(dt: float, rate: float, extension: float, speed: float) -> void:
 			grace = cfg.momentum_grace_s
 		_last_extreme = stick.normalized()
 		_extreme_age = 0.0
+	# A fast flick may take longer than the grace period to traverse the screen.
+	# Only deliberate input arms this travel, never the return after a lash.
+	if _manual_motion:
+		grace = cfg.momentum_grace_s
 	var blend: float = smoothstep(0.0, _entry_time, _entry)
 	aim = aim.move_toward(_target, rate * dt * blend)
+	if aim.is_equal_approx(_target):
+		_manual_motion = false
 
 
 func step(dt: float, speed_scale: float, extension: float, speed: float) -> void:
@@ -215,4 +223,3 @@ func step(dt: float, speed_scale: float, extension: float, speed: float) -> void
 		_idle += dt
 		var rest: Vector2 = cfg.rest_aim_deg * (PI / 180.0)
 		aim = _rest_from.lerp(rest, smoothstep(cfg.ready_hold_s, cfg.ready_hold_s + cfg.relax_s, _idle))
-	_last_stick = stick if not manual else _last_stick

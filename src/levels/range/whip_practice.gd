@@ -100,7 +100,9 @@ var _flow: float
 var _longest: float
 
 
-func _ready() -> void:
+func _ensure_card() -> void:
+	if card:
+		return
 	card = PromptCard.new()
 	add_child(card)
 
@@ -109,17 +111,23 @@ func _process(delta: float) -> void:
 	var p: Player = room.player
 	var right: Node = p.hands.get(&"right")
 	var w: Whip = right as Whip
-	if room.wave_mode.running or room.boot_camp or not w or w.state != ActivePart.State.ACTIVE or not w.can_input():
+	if room.wave_mode.running or room.boot_camp or not w or w.state != ActivePart.State.ACTIVE or p.dead or (stage >= 0 and w != whip):
 		if stage >= 0:
 			stop()
 		_hold = 0.0
-		card.dismiss()
+		if card:
+			card.dismiss()
+		return
+	if not w.can_input():
+		_hold = 0.0
 		return
 	var real: float = TimeControl.real_delta(delta)
 	if stage < 0 and p.global_position.distance_to(BASE) > 2.25:
-		card.dismiss()
+		if card:
+			card.dismiss()
 		_hold = 0.0
 		return
+	_ensure_card()
 	if stage < 0 and not card.is_presented():
 		card.heading = "SANDBOX   /   MW-7"
 		card.title = "Whip practice"
@@ -149,6 +157,9 @@ func _process(delta: float) -> void:
 
 
 func start(w: Whip) -> void:
+	if stage >= 0:
+		return
+	_ensure_card()
 	whip = w
 	_total = 0
 	_cracks = 0
@@ -172,6 +183,8 @@ func start(w: Whip) -> void:
 
 
 func stop() -> void:
+	if stage < 0:
+		return
 	if is_instance_valid(whip):
 		whip.contacted.disconnect(_contact)
 		whip.lash_started.disconnect(_lash)
@@ -206,7 +219,7 @@ func _next() -> void:
 		return
 	card.title = DRILLS[stage]
 	card.body = GUIDES[stage]
-	if stage == 8 and room.player.augments.parts.size() == 1:
+	if stage == 8 and not _has_partner():
 		card.body = "No second system installed. Connect once to continue."
 	_score(0)
 
@@ -270,16 +283,23 @@ func _contact(target: Node, _at: Vector3, manual: bool, precision: bool) -> void
 		6:
 			if _clock - _last_lash <= 0.65:
 				_targets[key] = true
-				_score(_targets.size() if _curving else 1)
+				_score(_targets.size() if _curving and manual else 1)
 		7:
 			var p: Player = room.player
 			if p.is_sliding() or absf(p.global_basis.x.dot(p.velocity)) >= 1.0:
 				_next()
 		8:
-			if room.player.augments.parts.size() == 1:
+			if not _has_partner():
 				_next()
 				return
 			for other: ActivePart in room.player.augments.parts.values():
 				if other != whip and other.is_running():
 					_next()
 					return
+
+
+func _has_partner() -> bool:
+	for part: ActivePart in room.player.augments.parts.values():
+		if part != whip and not part.is_offline() and part.hand() != &"right":
+			return true
+	return false

@@ -1098,3 +1098,11 @@ The owner said the SCAR-UH's gameplay is "literally the best yet". The model was
 - **Cloud checks:** the studio renders ([side](previews/fenrir_side.png) · [beauty](previews/fenrir_beauty.png) · [detail](previews/fenrir_detail.png)) and the test-room captures ([hip](previews/fenrir_ingame_hip.png) · [red dot](previews/fenrir_ingame_ads.png) · [bead](previews/fenrir_ingame_bead.png)) were taken with the compatibility renderer. The mobile renderer failed to start under software Vulkan. `test_weapon_assets.gd` (24) and `test_fenrir.gd` (6, sight alignment included) passed. Nothing has been checked on the phone yet.
 - **Alternative:** gunmetal over sage is one flag away (`--finish=sage`).
 - Notes from the owner:
+
+## 2026-12-13 — MW-7 Monofilament Whip
+
+- Equip Reaper in Sandbox. Deploy MW-7 at the starting line and hold X for [practice](previews/mw7_practice.png). Compare taps with held RT. Check whether you can time the next press from the ticks alone.
+- Hold LT and draw a figure eight. Start a [diagonal lash](previews/mw7_diagonal.png) with RT, then redirect it through a second pad. Release LT at full tilt and check the camera handoff. Raise BW-6 and switch between arms during a drill.
+- The cloud regression covers 54 centred lashes across three marks, three distances, both sides and 30, 40 and 60 fps. It also checks reach, cover, free steering, buffering and trigger ownership.
+- Reproduce the CPU sample with `godot --headless --fixed-fps 60 res://src/levels/test_room.tscn -- --demo=active:mw7_monofilament_whip --whip-bench`. After 60 warmup frames, 600 frames of lashes and free steering produced 29 contacts. Simulation averaged 139 µs per frame with p95 of 416 µs. Draw preparation averaged 65 µs with p95 of 121 µs. These headless timings exclude GPU work. For a visual check, use `--whip-debug` in a debug build.
+- The practice capture used the mobile renderer under software Vulkan. The diagonal used Compatibility. Android frame pacing, controller feel, rumble and the full drill sequence still need a hands-on pass.
