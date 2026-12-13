@@ -132,6 +132,7 @@ class Projectile:
 	var age: float = 0.0
 	var travelled: float = 0.0
 	var armor_penetration: float = 1.0
+	var damage_scale: float = 1.0
 	var penetrations: int = 0
 	var ricochets: int = 0
 	var alive: bool = true
@@ -248,6 +249,11 @@ func _build_embers() -> void:
 	_embers.custom_aabb = AABB(Vector3(-500, -500, -500), Vector3(1000, 1000, 1000))
 	add_child(_embers)
 
+## For matching hit markers that can fire synchronously inside the next fire() call.
+func next_shot_id() -> int:
+	return _next_id
+
+
 ## Fires one round. `direction` is normalised. Returns the shot id.
 ## `tracer_from`: a finite point (the muzzle) makes this round a visible tracer
 ## (for guns with `beam_trail_time`, starts its ionized trail there; for
@@ -258,7 +264,7 @@ func _build_embers() -> void:
 ## but without setting anything alight.
 func fire(weapon: WeaponData, origin: Vector3, direction: Vector3, shooter: Node = null,
 		tracer_from: Vector3 = Vector3.INF, volley: int = 0, power: float = 1.0, glow: Color = Color(0, 0, 0, 0),
-		armor_penetration: float = 1.0) -> int:
+		armor_penetration: float = 1.0, damage_scale: float = 1.0) -> int:
 	var p: Projectile = Projectile.new()
 	p.id = _next_id
 	p.volley = volley if volley != 0 else p.id
@@ -267,6 +273,7 @@ func fire(weapon: WeaponData, origin: Vector3, direction: Vector3, shooter: Node
 	p.weapon = weapon
 	p.shooter = shooter
 	p.armor_penetration = armor_penetration
+	p.damage_scale = damage_scale
 	p.position = origin
 	var speed: float = weapon.muzzle_velocity * sqrt(clampf(power, 0.01, 4.0))
 	p.velocity = direction.normalized() * speed
@@ -728,6 +735,7 @@ func _contact(p: Projectile, res: Dictionary, space: PhysicsDirectSpaceState3D) 
 			p.record(exit_point)
 	hit.speed_out = p.velocity.length()
 	hit.damage = _make_damage(hit, collider)
+	hit.damage.amount *= p.damage_scale
 	_push(collider, hit, p.mass_kg)
 	if collider.has_method(&"on_ballistic_hit"):
 		collider.call(&"on_ballistic_hit", hit)

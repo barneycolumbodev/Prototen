@@ -6,6 +6,8 @@
 [resource]
 script = ExtResource("1")
 icon = ExtResource("wheel_icon")
+overdrive_name = "Cold Rails"
+overdrive_heat = 0.75
 display_name = "RC-6 Lance"
 weapon_class = 2
 wheel_category = 5

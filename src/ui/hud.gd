@@ -22,6 +22,7 @@ var weapon: PlayerWeapon:
 		if w:
 			w.ammo_changed.connect(_on_ammo_changed)
 			w.weapon_changed.connect(_on_weapon_changed)
+			w.nanite_overdrive.connect(_reload_view.flash)
 
 var _status: Label
 var _pad_notice: Label
@@ -30,6 +31,7 @@ var _weapon_name: Label
 var _shell: Label
 var _name_time: float = 0.0
 var _blink: float = 0.0
+var _reload_view := ActiveReloadView.new()
 var _reticle: Reticle
 var _wheel: WeaponWheelView
 var _gauge: RailGauge
@@ -256,7 +258,6 @@ class Reticle:
 	var marker_time: float = 0.0
 	var marker_color: Color = Color.WHITE
 	var marker_scale: float = 1.0
-	var reload: float = 0.0
 	## Aim point relative to the screen centre, pixels (guns whose rounds follow the gun).
 	var aim_offset: Vector2 = Vector2.ZERO
 	## Launchers: where the round would land (screen pixels; INF = none), its
@@ -278,7 +279,6 @@ class Reticle:
 	var _d_mtime: float = -1.0
 	var _d_mcolor: Color = Color(-1, -1, -1, -1)
 	var _d_mscale: float = -1.0
-	var _d_reload: float = -1.0
 	var _d_offset: Vector2 = Vector2.INF
 	var _d_size: Vector2 = Vector2(-1.0, -1.0)
 	var _d_impact: Vector2 = Vector2.ZERO
@@ -295,7 +295,7 @@ class Reticle:
 		if int(shape) != _d_shape or color != _d_color or absf(gap_px - _d_gap) > 0.05 \
 				or absf(alpha - _d_alpha) > 0.002 or marker_time != _d_mtime \
 				or marker_color != _d_mcolor or marker_scale != _d_mscale \
-				or absf(reload - _d_reload) > 0.002 or aim_offset != _d_offset \
+				or aim_offset != _d_offset \
 				or size != _d_size or impact_px != _d_impact or impact_text != _d_itext \
 				or impact_safe != _d_isafe or fcs_text != _d_ftext or fcs_sub != _d_fsub \
 				or absf(fcs_alpha - _d_falpha) > 0.002:
@@ -306,7 +306,6 @@ class Reticle:
 			_d_mtime = marker_time
 			_d_mcolor = marker_color
 			_d_mscale = marker_scale
-			_d_reload = reload
 			_d_offset = aim_offset
 			_d_size = size
 			_d_impact = impact_px
@@ -386,12 +385,6 @@ class Reticle:
 				var n: Vector2 = d.normalized()
 				draw_line(c + n * r0, c + n * r1, Color(0, 0, 0, m.a * 0.6), 4.0)
 				draw_line(c + n * r0, c + n * r1, m, 2.5)
-		if reload > 0.0:
-			c = size * 0.5
-			var w: float = 70.0
-			var y: float = c.y + 34.0
-			draw_rect(Rect2(c.x - w * 0.5, y, w, 4), Color(0, 0, 0, 0.5))
-			draw_rect(Rect2(c.x - w * 0.5, y, w * reload, 4), Color(1, 1, 1, 0.85))
 
 	func show_marker(kind: StringName) -> void:
 		marker_time = MARKER_SEC
@@ -420,6 +413,7 @@ func _ready() -> void:
 	_reticle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_reticle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_reticle)
+	add_child(_reload_view)
 	_wheel = WeaponWheelView.new()
 	_wheel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_wheel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -469,7 +463,7 @@ func _process(delta: float) -> void:
 		_reticle.alpha = 0.0 if weapon.laser_on() else (1.0 if weapon.data.reticle_when_aimed
 				else clampf(1.0 - weapon.ads_visual() * 2.0, 0.0, 1.0))
 		_reticle.aim_offset = aim_offset_px(weapon, cam, _reticle.size)
-		_reticle.reload = weapon.mechanism.reload_progress()
+		_reload_view.refresh(weapon, delta)
 		_reticle.shape = reticle_shape(weapon)
 		_reticle.color = ReticleStyle.color(weapon.enemy_amount)
 		_update_launcher(cam)
@@ -515,7 +509,6 @@ func _update_stowed() -> void:
 		_reticle.shape = Reticle.Shape.DOT
 		_reticle.alpha = 0.85
 		_reticle.aim_offset = Vector2.ZERO
-		_reticle.reload = 0.0
 		_reticle.color = Color(1.0, 0.72, 0.28) if mw.is_throw_cocking() else ReticleStyle.SEAGLASS
 		var ammo_txt: String = "MELEE"
 		if _ammo.text != ammo_txt:

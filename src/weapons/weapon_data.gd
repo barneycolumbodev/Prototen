@@ -25,6 +25,18 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 ## Weapon wheel icon (raw_assets/ui/weapon_icons/build.py renders one per gun).
 @export var icon: Texture2D
 
+@export_group("Nanite Overdrive")
+## One magazine after a perfect reload. Neutral scales let guns opt in individually.
+@export var overdrive_name: String = ""
+@export var overdrive_followup_damage: float = 1.0
+@export var overdrive_move_spread: float = 1.0
+@export var overdrive_hip_walk: float = 1.0
+@export var overdrive_heat: float = 1.0
+@export var overdrive_pattern: float = 1.0
+@export var overdrive_ads_recoil: float = 1.0
+@export var overdrive_bloom: float = 1.0
+@export var overdrive_yaw: float = 1.0
+
 @export_group("Magazine")
 @export_range(1, 500) var magazine_size: int = 20
 ## A tactical reload keeps the round in the chamber (20 + 1). False = open

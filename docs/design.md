@@ -604,6 +604,29 @@ Soldier of Fortune's GHOUL engine split bodies into 26 damage zones that each re
 - Controller rumble where Android allows it
 - Cancelable reloads; separate tactical and empty reloads
 
+### 5.3a Active reload and Nanite Overdrive
+
+Every player reload uses the same top-right meter, including dry-trigger reloads, shell swaps and single-round loads. Press reload (X or R by default) once during the animation to try. Leaving it alone keeps the normal timing. The white cursor crosses the centre halfway through. The meter follows player time, reload speed, proficiency and available reserve. Boot camp and Survival tips move below it.
+
+- **Teal** doubles the remaining animation speed. This zone spans up to 440 ms or 40% of the reload.
+- **White core** runs the remainder at 3.5× speed. The perfect window spans up to 160 ms or 18% of the reload. A white-violet rim lights the gun for 140 ms and the HUD flashes **NANITE OVERDRIVE** with the perk name.
+- **Outside both** stalls the action for 55% of normal reload time, clamped to 0.7–1.6 s. The red meter counts down the stall. Extra presses cannot retry. Switching away leaves the penalty ticking on that slot.
+
+A perfect reload grants the following bonuses when it completes. Other guns still get the faster reload and flash. The bonus belongs to the loaded rounds in that slot, including the last shot. Switching preserves it, powered feeds cannot extend it, and replacing the magazine clears it. The Clinch keeps its automatic sidearm reload and X grenade. Stolen guns have no reserve and the Fenrir's secondary cycles independently.
+
+| Weapon | Perk | Effect |
+| --- | --- | --- |
+| Five-seveN SR | Double Punch | Each enemy hit marker adds 35% damage to the next shot. A miss breaks the chain. |
+| MP5/SD-L | Glide | 65% less movement spread |
+| MG42/A | Belt Lock | 45% less spread from sustained fire |
+| RC-6 Lance | Cold Rails | 25% less heat per shot |
+| SPAS-12 | Tight Bore | 20% tighter pellet pattern, also shown on the reticle |
+| M14/P | Anchor | 28% less camera recoil when fully aimed |
+| Glock 22 | Burst Control | 35% less spread growth per shot |
+| AUG A1 | Straight Pull | 40% less horizontal recoil |
+
+Shared timing lives in `data/input/active_reload.tres`. Each perk uses the weapon's own `data/weapons/*.tres` multipliers.
+
 ### 5.4 First-person animation
 
 Weapon and arm motion is procedural: springs for sway, bob, recoil, landing, turning inertia, sprint, and slide and wall-run tilt, blended with a few authored poses. Spring values live in weapon resources and in an on-device tuning menu, so the owner can tune by feel and send the numbers back.

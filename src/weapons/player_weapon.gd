@@ -56,6 +56,7 @@ extends Node
 ## cylinder gap, and the barrel keeps smoking after (BarrelSmoke).
 
 signal fired
+signal nanite_overdrive
 signal ammo_changed(loaded: int, reserve: int)
 signal weapon_changed(data: WeaponData)
 
@@ -984,6 +985,7 @@ func add_ammo_mags(mags: float = 1.5) -> int:
 ## Refills magazine and reserve of every owned gun (Survival Terminal Full Ammo Resupply).
 func refill_all_ammo() -> void:
 	for s: Slot in slots:
+		s.mechanism.clear_overdrive()
 		s.mechanism.magazine = s.data.magazine_size if s.data.closed_bolt else s.data.magazine_size - 1
 		s.mechanism.chambered = true
 		s.mechanism.reserve = s.data.reserve_ammo
@@ -1113,6 +1115,7 @@ func take_round(index: int) -> bool:
 		m.reserve -= 1
 	else:
 		return false
+	m.overdrive_rounds = mini(m.overdrive_rounds, m.loaded())
 	if index == current:
 		if data.cylinder_chambers > 0:
 			_cylinder_fired()
@@ -1373,6 +1376,7 @@ func _physics_process(delta: float) -> void:
 				request_switch(back)
 	if wheel_open:
 		# Picking a gun: no shooting, aiming or shell swaps until the wheel closes.
+		reload = false
 		pull = false
 		held = false
 		aim_held = false
@@ -1491,6 +1495,10 @@ func _physics_process(delta: float) -> void:
 	if _player.in_dive_stance() and _player.dropkick_config:
 		move_f *= _player.dropkick_config.dive_move_spread_scale
 		air_k = _player.dropkick_config.dive_air_spread_scale
+	var powered: bool = mechanism.overdrive_rounds > 0 and not mechanism.under_selected
+	if powered:
+		move_f *= data.overdrive_move_spread
+		walk *= data.overdrive_hip_walk
 	spread = r.spread_deg(ads, move_f, not _player.is_on_floor(), bloom, walk, _stat(&"stability"), air_k) / sqrt(proficiency())
 	if data.wield_strength > 0.0:
 		# Too heavy for the arms: the cone opens (the hip more than the shoulder).
@@ -1498,7 +1506,7 @@ func _physics_process(delta: float) -> void:
 	if hold_fire == &"sidearm" and _player.clinch:
 		# The wrist braced on his shoulder.
 		spread *= lerpf(_player.clinch.cfg.shield_hip_spread, 1.0, ads)
-	reticle_spread = spread + (r.pattern_deg if r.pellets > 1 else 0.0)
+	reticle_spread = spread + (_pattern(r, powered) if r.pellets > 1 else 0.0)
 	_check_enemy()
 	if data.grenade:
 		_update_fire_control(delta)
@@ -1829,6 +1837,19 @@ func _handle(ev: StringName) -> void:
 			motion.jolt(Vector3(0, 0, 0.003), Vector3(0, 0, 0.6))
 		GunMechanism.EV_RELOAD_START:
 			_play(&"reload_start", -6.0)
+		GunMechanism.EV_ACTIVE_RELOAD:
+			match mechanism.timing:
+				GunMechanism.Timing.PERFECT:
+					rig().flash_overdrive(GunMechanism.ACTIVE.rim_seconds)
+					nanite_overdrive.emit()
+					Sfx.play_ui(&"rail_ready", -7.0)
+					_rumble(Vector3(0.22, 0.12, 0.06))
+				GunMechanism.Timing.FAST:
+					Sfx.play_ui(&"ammo_select", -5.0)
+				GunMechanism.Timing.MISSED:
+					Sfx.play_ui(&"td_denied", -6.0)
+					motion.jolt(Vector3(0, -0.014, 0.01), Vector3(-5, 0, 6))
+					_rumble(Vector3(0.1, 0.42, 0.14))
 		GunMechanism.EV_MAG_OUT:
 			_play(&"mag_out")
 			motion.jolt(Vector3(0, -0.004, 0), Vector3(-3, 0, 2))
@@ -1888,7 +1909,12 @@ func _handle(ev: StringName) -> void:
 			motion.jolt(Vector3(0, 0.003, 0), Vector3(0, 0, 1.5))
 
 
+func _pattern(r: WeaponData, powered: bool) -> float:
+	return r.pattern_deg * (data.overdrive_pattern if powered else 1.0)
+
+
 func _fire(secondary: bool = false) -> void:
+	var powered: bool = not secondary and mechanism.last_shot_overdrive
 	# The round that just left: the load that was in the chamber.
 	var r: WeaponData = data.underbarrel if secondary else active_slot().round_for(mechanism.fired_ammo)
 	var shell: AmmoData = active_slot().ammo(mechanism.fired_ammo)
@@ -1920,9 +1946,18 @@ func _fire(secondary: bool = false) -> void:
 		# Pellets: a pattern around the aim point, all one volley (one shot in the stats).
 		var volley: int = 0
 		var phase: float = _rng.randf() * TAU
+		var pattern: float = _pattern(r, powered)
+		var damage_scale: float = 1.0
+		if powered and data.overdrive_followup_damage > 1.0:
+			# Consume even on a miss. A close hit can prime the next shot inside fire().
+			if mechanism.followup_ready:
+				damage_scale = data.overdrive_followup_damage
+			mechanism.followup_ready = false
+			mechanism.followup_shot_id = Ballistics.next_shot_id() if mechanism.overdrive_rounds > 0 else -1
 		for i: int in r.pellets:
-			var pellet_dir: Vector3 = Ballistics.pattern_dir(dir, r.pattern_deg, i, r.pellets, phase, _rng)
-			var id: int = Ballistics.fire(r, eye.origin, pellet_dir, _player, trail_from, volley, power)
+			var pellet_dir: Vector3 = Ballistics.pattern_dir(dir, pattern, i, r.pellets, phase, _rng)
+			var id: int = Ballistics.fire(r, eye.origin, pellet_dir, _player, trail_from, volley, power,
+					Color.TRANSPARENT, 1.0, damage_scale)
 			if volley == 0:
 				volley = id
 	if data.cylinder_chambers > 0:
@@ -1935,13 +1970,17 @@ func _fire(secondary: bool = false) -> void:
 	var strength: float = sqrt(power) if r.plasma == null else r.plasma.recoil(plasma_shot_charge)
 	var control: float = mechanism.recovery_kick if secondary else recoil_scale()
 	var s: float = lerpf(1.0, r.ads_recoil_scale, a) * strength * control
+	if powered:
+		s *= lerpf(1.0, data.overdrive_ads_recoil, a)
 	var pitch_kick: float = r.kick_pitch_deg * _rng.randf_range(0.9, 1.1) * s
 	var yaw_kick: float = (_rng.randf_range(-1.0, 1.0) * r.kick_yaw_deg + r.kick_yaw_bias_deg) * s
+	if powered:
+		yaw_kick *= data.overdrive_yaw
 	cam_recoil.kick(Vector3(pitch_kick, yaw_kick, _rng.randf_range(-0.4, 0.4) * s) * (1.0 - r.kick_permanent))
 	# The part that stays: muzzle climb the player pulls down.
 	_player.set_view(_player.yaw - deg_to_rad(yaw_kick * r.kick_permanent),
 			_player.pitch + deg_to_rad(pitch_kick * r.kick_permanent))
-	bloom = minf(bloom + data.bloom_per_shot_deg, data.bloom_max_deg)
+	bloom = minf(bloom + data.bloom_per_shot_deg * (data.overdrive_bloom if powered else 1.0), data.bloom_max_deg)
 	_since_shot = 0.0
 	if secondary:
 		# Independent shot, even with the main slide locked back.
@@ -1991,6 +2030,14 @@ func _fire(secondary: bool = false) -> void:
 func _on_target_hit(kind: StringName, hit: BallisticHit) -> void:
 	if hit.shooter != _player:
 		return
+	if hit.shot_id == mechanism.followup_shot_id and hit.weapon == data:
+		# Targets also include steel plates and props. Only enemies prime Double Punch.
+		var target: Node = hit.collider as Node
+		while target:
+			if target is Enemy or target is AttackDog:
+				mechanism.followup_ready = true
+				break
+			target = target.get_parent()
 	match kind:
 		&"headshot":
 			TimeControl.hitstop(data.hitstop_headshot, data.hitstop_time_scale)

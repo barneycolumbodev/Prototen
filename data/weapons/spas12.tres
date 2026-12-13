@@ -6,6 +6,8 @@
 [resource]
 script = ExtResource("1")
 icon = ExtResource("wheel_icon")
+overdrive_name = "Tight Bore"
+overdrive_pattern = 0.8
 display_name = "SPAS-12"
 weapon_class = 1
 wheel_category = 2

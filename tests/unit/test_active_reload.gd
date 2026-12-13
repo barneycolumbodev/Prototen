@@ -1,0 +1,113 @@
+extends GutTest
+
+const DT: float = 1.0 / 60.0
+const PISTOL: WeaponData = preload("res://data/weapons/pistol_57.tres")
+
+
+func _start(d: WeaponData, rate: float = 1.0) -> GunMechanism:
+	var m := GunMechanism.new(d)
+	m.state = GunMechanism.State.READY
+	m.magazine = 0
+	m.chambered = false
+	m.reload_rate = rate
+	m.update(DT, false, false, true, false)
+	return m
+
+
+func _at(m: GunMechanism, fraction: float) -> void:
+	for tick: int in 600:
+		if m.reload_progress() >= fraction:
+			break
+		m.update(DT, false, false, false, false)
+
+
+func test_perfect_across_loadout_including_single_loaders() -> void:
+	var controller := PlayerWeapon.new()
+	for d: WeaponData in controller.loadout:
+		var m: GunMechanism = _start(d, 1.25)
+		var duration: float = m.reload_duration()
+		_at(m, 0.49)
+		var events: Array[StringName] = m.update(DT, false, false, true, false)
+		assert_has(events, GunMechanism.EV_ACTIVE_RELOAD, d.display_name)
+		for tick: int in ceili(duration * 0.24 / DT):
+			events.append_array(m.update(DT, false, false, false, false))
+		assert_has(events, GunMechanism.EV_RELOAD_DONE, d.display_name)
+		assert_eq(m.loaded(), m.capacity() if d.loads_singly() else d.magazine_size, d.display_name)
+		assert_eq(m.overdrive_rounds, m.loaded(), d.display_name)
+	controller.free()
+
+
+func test_fast_has_no_perk_and_extra_taps_cannot_upgrade_or_restart() -> void:
+	var m: GunMechanism = _start(PISTOL)
+	_at(m, 0.41)
+	m.update(DT, false, false, true, false)
+	assert_eq(m.timing, GunMechanism.Timing.FAST)
+	for tick: int in 35:
+		m.update(DT, false, false, m.state == GunMechanism.State.RELOADING, false)
+	assert_eq(m.state, GunMechanism.State.READY)
+	assert_eq(m.overdrive_rounds, 0)
+
+
+func test_early_and_late_misses_freeze_even_if_trigger_is_pulled() -> void:
+	for t: float in [0.12, 0.90]:
+		var m: GunMechanism = _start(PISTOL)
+		_at(m, t)
+		var start: float = m.reload_progress()
+		m.update(DT, false, false, true, false)
+		for tick: int in 40:
+			m.update(DT, true, true, true, false)
+		assert_eq(m.timing, GunMechanism.Timing.MISSED)
+		assert_eq(m.reload_progress(), start)
+		for tick: int in 180:
+			m.update(DT, false, false, false, false)
+		assert_eq(m.state, GunMechanism.State.READY)
+		assert_eq(m.loaded(), PISTOL.magazine_size)
+		assert_eq(m.overdrive_rounds, 0)
+
+
+func test_bonus_requires_a_new_mag_and_never_extends_to_powered_feeds() -> void:
+	var m: GunMechanism = _start(PISTOL)
+	_at(m, 0.5)
+	m.update(DT, false, false, true, false)
+	m.holster()
+	assert_eq(m.overdrive_rounds, 0)
+	m.update(DT, false, false, true, false)
+	_at(m, 0.5)
+	m.update(DT, false, false, true, false)
+	m.update(0.5, false, false, false, false)
+	m.holster()
+	for shot: int in PISTOL.magazine_size:
+		m.update(0.2, true, true, false, false)
+		assert_true(m.last_shot_overdrive)
+		m.feed_from_reserve(1)
+	m.update(0.2, true, true, false, false)
+	assert_false(m.last_shot_overdrive)
+
+
+func test_last_two_shells_in_reserve_determine_the_window() -> void:
+	var d := (load("res://data/weapons/spas12.tres") as WeaponData).duplicate() as WeaponData
+	d.infinite_reserve = false
+	d.reserve_ammo = 2
+	var m: GunMechanism = _start(d)
+	assert_almost_eq(m.reload_duration(), d.reload_open_time + 2 * d.round_load_time + d.reload_close_time, 0.001)
+	_at(m, 0.49)
+	m.update(DT, false, false, true, false)
+	for tick: int in 18:
+		m.update(DT, false, false, false, false)
+	assert_eq(m.overdrive_rounds, 2)
+	assert_eq(m.reserve, 0)
+
+
+func test_rail_heat_bonus_ends_on_normal_reload() -> void:
+	var rail := load("res://data/weapons/rail_carbine.tres") as WeaponData
+	var m: GunMechanism = _start(rail)
+	_at(m, 0.50)
+	m.update(DT, false, false, true, false)
+	m.update(0.5, false, false, false, false)
+	m.update(DT, true, true, false, false)
+	assert_almost_eq(m.heat, rail.heat_per_shot * 0.75, 0.0001)
+	m.update(rail.fire_interval, false, false, true, false)
+	m.update(m.reload_duration() + DT, false, false, false, false)
+	assert_eq(m.overdrive_rounds, 0)
+	m.update(DT, true, true, false, false)
+	assert_almost_eq(m.heat, rail.heat_per_shot, 0.0001)

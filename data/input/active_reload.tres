@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ActiveReloadConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/weapons/active_reload_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+perfect_seconds = 0.16
+fast_seconds = 0.44
+perfect_max_fraction = 0.18
+fast_max_fraction = 0.40
+perfect_rate = 3.5
+fast_rate = 2.0
+stall_fraction = 0.55
+stall_limits = Vector2(0.7, 1.6)
+rim_seconds = 0.14
+banner_seconds = 0.68

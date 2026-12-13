@@ -6,6 +6,8 @@
 [resource]
 script = ExtResource("1")
 icon = ExtResource("wheel_icon")
+overdrive_name = "Glide"
+overdrive_move_spread = 0.35
 display_name = "MP5/SD-L"
 weapon_class = 0
 wheel_category = 1
