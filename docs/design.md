@@ -324,8 +324,8 @@ Use D-pad left, down or right to select a part. Tap LB to use it. Switching slot
 | VJ-4 Vector Thrusters | Tap LB for a 0.12 s step along the stick, forward at neutral. A step travels 1.30–1.56 m, costs 500 J and adds 450 J heat. No coast at the end. Keep shooting, chain B into a slide, or A in the air into a dropkick. Agility speeds up refill. |
 | PS-2 Acoustic/Thermal Lure | Aim at a wall or floor and launch the puck. Its nine-second clock starts on contact. Hunting squads, dogs and deployed gun teams follow its signal. Tap LB again to flash early. |
 | PD-6 Piledriver | LB lifts the right fist and locks the clamps around it. RT punches bank one pressure on contact. A landed dropkick banks two and a Clinch kill fills all three, even while stowed. LT releases a slam that grows in damage and radius with pressure. Dive from a jump or a kick rebound for 25% extra damage. The bank empties on impact. |
-| CW-7 Crosswire | LB unfolds the twin shoulder forks. Aim and press once per pin to connect scenery or moving targets. The gun stays up. Each crossing shocks and staggers, including a carrier. Cover interrupts the link. Tap LB a third time to burst both ends, or let the timer run down. A lone pin refunds half its charge on expiry. |
-| BL-8 Breakwater | LB tosses a folded base. Telescoping rails raise a one-way screen. Shoot out through it while intercepted rounds charge the push. Tap LB again to drive it forward before it overloads. Structure determines how many hits it can take. |
+| CW-7 Crosswire | LB fires the first shoulder pin and shocks on contact. A dashed amber guide previews the second pin. Tap LB on the same spot to chain to the nearest exposed enemy within 7 m or span 3 m of open ground. Aim elsewhere to place the second pin manually. The gun stays up. The live wire shocks and staggers carriers and anyone within 0.95 m of the line. Cover interrupts the link. Tap LB a third time to burst both ends, or let the timer run down. A lone pin refunds half its charge on expiry. |
+| BL-8 Breakwater | LB tosses a folded base. Telescoping rails raise a one-way screen. Shoot out through it while intercepted rounds charge the push. Tap LB again to drive it forward before it overloads, or double-tap to charge immediately. The sweep starts at the original throw position, launches ordinary enemies and leaves smoke rising from wall kills for five seconds. Structure determines how many hits it can take. |
 
 **Build ideas**
 
@@ -335,7 +335,7 @@ Use D-pad left, down or right to select a part. Tap LB to use it. Switching slot
 
 **Asset sources**
 
-The Piledriver uses red housings, copper sleeves and amber pressure lights. Crosswire has pearl ceramic forks, violet collars and violet arcs. Breakwater carries navy projectors with mint trim and a mint screen that shifts to coral as it fills or advances. The deployed and folded models share their finishes in `raw_assets/augments/actives/breach_finishes.py`.
+The Piledriver uses red housings, copper sleeves and amber pressure lights. Crosswire has olive housings, graphite collars, amber indicators and blue-white discharges. Breakwater has graphite projectors, steel tracks and a smoked screen with amber charge gauges. The deployed and folded models share their finishes in `raw_assets/augments/actives/breach_finishes.py`.
 
 The eleven passives use 256² atlases from `raw_assets/augments/passives/field_hardware.py`. The five folded actives use 512² atlases from `raw_assets/augments/actives/body_hardware.py`. The lure comes from `field_rigs.py`. The three deploy clips come from `breach_rigs.py`, with separate moving pieces and `RigidMerge` for the static detail.
 
