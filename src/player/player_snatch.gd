@@ -174,6 +174,14 @@ func try_snatch(forced: SnatchableWeapon = null) -> bool:
 	if not is_supported(id):
 		return false
 
+	# Catching a popped weapon commits both hands to the new weapon.
+	# Release the guard before drawing so the gun doesn't stay stowed.
+	var left: Node = player.hands.get(&"left")
+	if left is ActivePart and (left as ActivePart).data.id == &"bw6_fan_shield":
+		for arm: Node in player.hands.values():
+			if arm is ActivePart:
+				(arm as ActivePart).interrupt()
+
 	var chaining: bool = has_snatched_weapon()
 	if chaining:
 		# Rapid badass chain: toss the previous snatched weapon aside as we grab the new one!

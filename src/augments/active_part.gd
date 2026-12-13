@@ -63,7 +63,17 @@ func hud_name() -> String:
 ## The player can act (alive, not paused, input on): parts read their own
 ## buttons (RT, LT, sticks) only while this is true.
 func can_input() -> bool:
-	return player != null and player.input_enabled and not player.look_blocked and not player.dead and not get_tree().paused
+	if player == null or not player.input_enabled or player.look_blocked or player.dead or get_tree().paused:
+		return false
+	var left: Node = player.hands.get(&"left")
+	if hand() == &"right" and left is ActivePart:
+		return not (left as ActivePart).claims_triggers()
+	return true
+
+
+## A selected left-arm attack can temporarily take LT and RT from the right.
+func claims_triggers() -> bool:
+	return false
 
 
 ## The level the operative is in: where a part puts things that live in the

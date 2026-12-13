@@ -434,14 +434,34 @@ active("nt5_mesh_arm", "NT-5 Prehensile Mesh Arm", "NT-5", ARMS, "mesh_arm/mesh_
        scene="res://assets/augments/nt5_mesh_arm/nt5_mesh_arm.gltf", view=vm((-0.42, 0.27, 0.3), (1.0, -0.06, 0.08)),
        vis=[("forearm.L", CAPSULE, (0.048, 0.26, 0.048), (0.0, 0.13, 0.0), "hardware"), ("forearm.L", CYL, (0.052, 0.012, 0.052), (0.0, 0.02, 0.0), "glow")])
 active("bw6_fan_shield", "BW-6 Bulwark Fan Shield", "BW-6", ARMS, "shield/fan_shield.gd", "shield/fan_shield_data.gd", 8.0, 5, 0, 2,
-       "Seven boron-carbide leaves on a hub on the left forearm. They fan out into half a disc of shield in half a second. Rounds from the "
-       "front are stopped and their energy comes out of the shield's integrity; at zero it breaks and needs five seconds. Select it on the "
-       "D-pad, LB to raise or fold it. The R3 strike becomes a shield bash.",
+       "LB opens or folds the guard. LT dash-bashes. Hold RT to wind up, release to throw. Tap RT again to recall. "
+       "Clip a shoulder to steer or bank off walls. Bashes, banks and full throws pop weapons for RB Snatch. "
+       "Guard drops from windup to catch.",
        [("structure", 1.15, "every round it stops goes through the forearm into the skeleton")],
-       "Needs structure ×1.15. Integrity = 14 kJ × structure ÷ 1.45. Takes the left arm: two-handed guns go away, so pair it with the GX-4 "
-       "or the whip in the right arm, or bash (R3: shove ×1.6, so mass, strength and impact).",
+       "Needs structure ×1.15. Frontal hits drain integrity. Strength and impact add shove. "
+       "With both arms out, select BW-6 on the D-pad for shield attacks or select the other arm to fight behind it.",
        (0.5, 0.35, 0.3), (14.0, 0.0, 1.2, 3.0, 3.0), (0, 0), mount="arm_left",
        scene="res://assets/augments/bw6_fan_shield/bw6_fan_shield.gltf", view=vm((0.03, 0.42, 0.44), (0.03, 0.42, -1.0)),
+       extra=(
+           "bash_speed = 18.0",
+           "bash_time = 0.18",
+           "bash_recovery = 0.65",
+           "bash_damage = 85.0",
+           "bash_push = 11.0",
+           "windup_time = 0.62",
+           "throw_speed = Vector2(23.0, 38.0)",
+           "throw_range = Vector2(15.0, 39.0)",
+           "throw_damage = Vector2(46.0, 92.0)",
+           "throw_push = Vector2(4.0, 9.0)",
+           "throw_bounces = Vector2i(1, 4)",
+           "bank_bonus = 1.25",
+           "return_speed = 51.0",
+           "contact_radius = 0.56",
+           "deflection_deg = 88.0",
+           "assist_range = 11.0",
+           "enemy_assist_deg = 34.0",
+           "wall_assist_deg = 10.0",
+       ),
        vis=[("forearm.L", BOX, (0.1, 0.38, 0.03), (-0.05, 0.2, 0.0), "plate"), ("forearm.L", CYL, (0.034, 0.05, 0.034), (-0.06, 0.14, 0.0), "hardware", (0, 0, 90))])
 active("sd3_shrike_drone", "SD-3 Shrike Drone Pod", "SD-3", BACK, "drone/shrike_drone.gd", "drone/shrike_drone_data.gd", 4.5, 20, 5, 3,
        "A three-tube pod behind the left shoulder. Each tube holds a Shrike: a folding quadcopter with a shaped charge in its nose. Select it "

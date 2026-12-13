@@ -72,7 +72,7 @@ Owner (2026-11-10): "Based on the system of passive augments we have and how the
 |---|---|---|---|
 | **MW-7 Monofilament Whip** | right arm | processing ×1.10 | melee speed: how fast it swings and lashes; melee power: how deep it cuts |
 | **NT-5 Prehensile Mesh Arm** | left arm | strength ×1.15, structure ×1.20 | throw speed = 17 m/s × usable strength ÷ 1.15 × √impact (9–34 m/s) |
-| **BW-6 Bulwark Fan Shield** | left arm | structure ×1.15 | integrity = 14 kJ × structure ÷ 1.45; the R3 bash uses mass, strength and impact |
+| **BW-6 Bulwark Fan Shield** | left arm | structure ×1.15 | integrity = 14 kJ × structure ÷ 1.45; LT bash scales with strength, melee power, mass and impact |
 | **SD-3 Shrike Drone Pod** | back hardpoint | connectivity 3 | link range = connectivity × 40 m; processing sharpens its turning |
 | **AD-2 Arc Projector** | back hardpoint | power supply 600 W | each arc takes 18 kJ of reserve; +1 chain link per 30 kJ of extra reserve; spare power refills charges faster |
 | **KR-5 Ram Thrusters** | back hardpoint | structure ×1.30 | the hit = the slide hit × 1.8 (mass × usable strength × impact); lighter bodies fly faster; 7 kJ and 4.5 kJ of heat per burn |
@@ -97,7 +97,11 @@ Owner (2026-11-10): "Based on the system of passive augments we have and how the
 **BW-6 Bulwark Fan Shield**
 - Seven boron-carbide leaves on a hub on the left forearm fan out into half a disc 0.4 m in radius (0.5 s; each leaf overshoots and latches). You hold it across your chest and look over the top edge.
 - Rounds from within 75° of the view are stopped (`Player.hit_interceptors`): no damage, sparks, a clank, the arm jolts; the round's energy in kJ comes out of the integrity (the charge). At zero it breaks: it folds and can't come up for 5 s. Integrity refills at 1.2 kJ/s after 3 s.
-- While it's up you move at 85 % and the R3 strike shoves ×1.6 (a shield bash). The rim seam goes from amber to red as it wears.
+- **LB** deploys or folds the guard. You move at 85% and R3 shoves ×1.6 while guarding. The rim changes from amber to red as integrity falls. When both arms are out, select the BW-6 on the D-pad to use its triggers. Select another slot to use the right arm behind the guard.
+- **LT** drives a guarded dash about 3.2 m forward. Each target takes one hit for 85 base damage scaled by melee power and usable strength. Mass, strength and impact scale the shove. Melee speed shortens recovery.
+- **Hold RT** to pull back the fan. Release to throw along the crosshair. The ring fills in 0.62 s. From tap to full, damage rises from 46 to 92, speed from 23 to 38 m/s, range from 15 to 39 m and rebounds from one to four. The guard and R3 bonus drop from windup until the catch. Tap RT in flight to recall early. The automatic return is harmless.
+- **Aim the rebound.** A centre hit carries on forward. Hit farther to either side to turn harder that way. The sight shows the first rebound, with a white arrow for an assisted angle. An enemy within 11 m can pull the next leg up to 34° toward them on a body hit or 10° off a wall reflection. The fan flies straight between contacts and can hit each target once. Wall banks boost subsequent damage by 25%.
+- Bashes, fully wound throws and bank shots knock supported weapons into the air, even on a kill. **RB Snatch** puts away the deployed arms to draw the catch.
 - Model: `bw6_fan_shield/build.py` (24.7k triangles).
 
 **SD-3 Shrike** (owner, §3.4: "A pod on your shoulder opens and launches the drone. You fly it from its camera and detonate it.")

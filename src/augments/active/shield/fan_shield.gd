@@ -1,10 +1,25 @@
 class_name FanShield
 extends ActivePart
-## BW-6 Bulwark Fan Shield (FanShieldData). The left forearm's leaves fan
+## BW-6 Bulwark Fan Shield. The left forearm's leaves fan
 ## out (the deploy clip, scrubbed from the blend). While it's up, hits from
 ## the front go to Player.hit_interceptors -> _intercept(): the round is
 ## stopped, sparks fly, the arm jolts, and the shield's integrity (the
 ## charge) pays for it. Integrity scales with the skeleton (structure).
+
+enum Mode { GUARD, BASH, WINDUP, OUTBOUND, RETURN }
+
+var mode: Mode = Mode.GUARD
+var wind: float = 0.0
+var banks: int = 0
+var path: ShieldPath
+var view: ShieldView
+var _bash_cd: float = 0.0
+var _dir: Vector3
+var _at: Vector3
+var _range_left: float
+var _bounces: int
+var _corners: Array[Vector3] = []
+var _swing: float = 0.0
 
 var cfg: FanShieldData
 var rig: ArmRig
@@ -28,6 +43,10 @@ func _ready() -> void:
 	if _glow:
 		_glow.emission = cfg.glow_color
 		_glow.emission_energy_multiplier = cfg.glow_idle
+	path = ShieldPath.new(player, cfg)
+	view = ShieldView.new()
+	add_child(view)
+	view.setup(rig, cfg, _glow, player.colors if player else null)
 	state_changed.connect(_on_state_changed)
 
 
@@ -40,6 +59,14 @@ func _exit_tree() -> void:
 
 func hand() -> StringName:
 	return &"left"
+
+
+func claims_triggers() -> bool:
+	return is_running() and player.augments.selected_part() == self
+
+
+func can_input() -> bool:
+	return super.can_input() and (not player.hands.has(&"right") or claims_triggers())
 
 
 func charge_capacity() -> float:
@@ -83,7 +110,15 @@ func _on_stop() -> void:
 
 
 func _release() -> void:
+	mode = Mode.GUARD
+	wind = 0.0
+	_swing = 0.0
+	if is_instance_valid(view):
+		view.dock()
+	if is_instance_valid(rig):
+		rig.extra = Transform3D.IDENTITY
 	if player and is_instance_valid(player):
+		player.cancel_dash(_bash_hit)
 		player.hit_interceptors.erase(_intercept)
 		player.melee_interceptors.erase(_intercept_melee)
 		player.aug_move_scale = 1.0
@@ -106,6 +141,8 @@ func _on_blend(a: float) -> void:
 
 ## Whether a round travelling along `direction` would meet the shield.
 func covers(direction: Vector3) -> bool:
+	if mode != Mode.GUARD and mode != Mode.BASH:
+		return false
 	if state != State.ACTIVE and not (state == State.DEPLOYING and blend > 0.6):
 		return false
 	var fwd: Vector3 = -player.camera().global_basis.z
@@ -163,10 +200,200 @@ func _process(delta: float) -> void:
 	super._process(delta)
 	var real: float = TimeControl.real_delta(delta)
 	_break_left = maxf(0.0, _break_left - real)
+	var dt: float = real * TimeControl.player_scale_now()
+	_bash_cd = maxf(0.0, _bash_cd - dt)
+	_swing = maxf(0.0, _swing - dt * 4.5)
 	if rig.visible:
+		_pose()
 		rig.tick(real, blend, player)
 		_flash = maxf(0.0, _flash - real * 5.0)
 		if _glow:
 			var k: float = clampf(charge_fraction(), 0.0, 1.0)
-			_glow.emission_energy_multiplier = lerpf(0.3, cfg.glow_idle, k) * blend + cfg.glow_hit * _flash * _flash
+			_glow.emission_energy_multiplier = lerpf(0.3, cfg.glow_idle, k) * blend + cfg.glow_hit * (_flash * _flash + wind * 0.55)
 			_glow.emission = cfg.glow_color.lerp(Color(1.0, 0.2, 0.1), 1.0 - k)
+
+
+func _on_active(real: float) -> void:
+	if not player or mode == Mode.RETURN:
+		return
+	if mode == Mode.OUTBOUND:
+		if can_input() and Input.is_action_just_pressed(&"fire"):
+			mode = Mode.RETURN
+		return
+	if mode == Mode.BASH:
+		if not player.is_dashing():
+			_guard()
+		return
+	var blocked: bool = player.is_mantling() or player.is_dropkicking() or player.is_dashing()
+	if not can_input() or blocked or (player.melee_weapon and player.melee_weapon.is_active()):
+		if mode == Mode.WINDUP:
+			_guard()
+		return
+	if mode == Mode.GUARD:
+		if Input.is_action_just_pressed(&"aim") and _bash_cd <= 0.0:
+			_bash()
+			return
+		if not Input.is_action_pressed(&"fire") and not Input.is_action_just_pressed(&"fire"):
+			return
+		mode = Mode.WINDUP
+		path.struck.clear()
+		player.stop_sprint()
+		player.melee.push_bonus = 1.0
+		Sfx.play_ui(&"clinch_spring", -5.0)
+	if not Input.is_action_pressed(&"fire"):
+		_throw()
+		return
+	if wind < 1.0:
+		wind = minf(1.0, wind + real * TimeControl.player_scale_now() / cfg.windup_time)
+		if wind >= 1.0:
+			Sfx.play_ui(&"ba2_clamp", -5.0)
+			rumble(0.3, 0.4, 0.08)
+
+
+func _guard() -> void:
+	mode = Mode.GUARD
+	wind = 0.0
+	view.dock()
+	player.melee.push_bonus = cfg.bash_bonus
+	player.aug_move_scale = cfg.move_scale
+
+
+func _bash() -> void:
+	mode = Mode.BASH
+	_dir = -player.global_basis.z
+	_dir.y = 0.0
+	_dir = _dir.normalized()
+	_bash_cd = cfg.bash_time + cfg.bash_recovery / maxf(body.stat(&"melee_speed"), 0.1)
+	player.start_dash(_dir * cfg.bash_speed, cfg.bash_time, _bash_hit)
+	_swing = 1.0
+	Sfx.play_ui(&"mw7_swish", -1.0)
+	rumble(0.3, 0.55, cfg.bash_time)
+
+
+func _bash_hit(target: Node) -> void:
+	var at: Vector3 = FieldImpact.center(target)
+	if mode != Mode.BASH or not FieldImpact.clear_path(player, player.camera().global_position, at):
+		return
+	var damage: float = cfg.bash_damage * body.stat(&"melee_power") * body.usable_strength()
+	var push: float = cfg.bash_push * (body.mass_kg / 100.0) * body.usable_strength() * body.stat(&"impact")
+	_slam(target, damage, push, true)
+	player.add_shake(0.35)
+	rig.kick_pos.kick(Vector3(0.0, 0.0, 0.08))
+	TimeControl.hitstop(0.055, 0.15)
+	EventBus.slide_impact.emit(target, push)
+
+
+func _slam(target: Node, damage: float, push: float, disarm: bool) -> void:
+	var at: Vector3 = FieldImpact.center(target)
+	# Pop before damage so a lethal bank still leaves a catchable weapon.
+	if disarm and target is Enemy:
+		(target as Enemy).try_pop_weapon(player, 1.0)
+	FieldImpact.hit(target, player, damage, (_dir + Vector3.UP * 0.32) * push, 0.55)
+	Fx._emit(&"sparks", at, -_dir, cfg.glow_color, 8, 1.5)
+	Sfx.play_at(&"impact_flesh", at, 2.0)
+	Sfx.play_at(&"bw6_hit", at, 1.0, 0.12)
+	_flash = 1.0
+	rumble(0.55, 0.8, 0.12)
+
+
+func _throw() -> void:
+	mode = Mode.OUTBOUND
+	var cam: Camera3D = player.camera()
+	_at = cam.global_position
+	_dir = -cam.global_basis.z
+	_range_left = lerpf(cfg.throw_range.x, cfg.throw_range.y, wind)
+	_bounces = roundi(lerpf(cfg.throw_bounces.x, cfg.throw_bounces.y, wind))
+	_corners = [_at]
+	banks = 0
+	view.launch(_dir)
+	view.fly(rig.part("hub").global_position, _dir, 0.0)
+	player.aug_move_scale = 1.0
+	_swing = 1.0
+	Sfx.play_ui(&"snatch_toss", 0.0)
+	rumble(0.35, 0.5, 0.12)
+
+
+func _physics_process(delta: float) -> void:
+	if state != State.ACTIVE:
+		return
+	var dt: float = delta * TimeControl.player_boost()
+	match mode:
+		Mode.WINDUP:
+			var cam: Camera3D = player.camera()
+			var reach: float = lerpf(cfg.throw_range.x, cfg.throw_range.y, wind)
+			view.sight(cam, wind, path.trace(cam.global_position, -cam.global_basis.z, reach))
+		Mode.OUTBOUND:
+			_fly(dt)
+		Mode.RETURN:
+			_return_to_arm(dt)
+
+
+func _fly(dt: float) -> void:
+	var step: float = minf(lerpf(cfg.throw_speed.x, cfg.throw_speed.y, wind) * dt, _range_left)
+	# Spend the remaining distance after a contact in this same tick.
+	while step > 0.0001:
+		var hit: ShieldPath.Contact = path.trace(_at, _dir, step)
+		if not hit:
+			_at += _dir * step
+			_range_left -= step
+			break
+		_at = hit.point
+		_range_left -= hit.distance
+		step -= hit.distance
+		if hit.target:
+			path.struck.append(hit.target)
+			var damage: float = lerpf(cfg.throw_damage.x, cfg.throw_damage.y, wind)
+			if banks > 0:
+				damage *= cfg.bank_bonus
+			_slam(hit.target, damage, lerpf(cfg.throw_push.x, cfg.throw_push.y, wind), wind >= 1.0 or banks > 0)
+		else:
+			banks += 1
+			Fx._emit(&"sparks", _at, hit.normal, cfg.glow_color, 10, 1.5)
+			Sfx.play_at(&"ricochet", _at, -3.0, 0.1)
+			Sfx.play_at(&"bw6_hit", _at, -2.0, 0.12)
+			rumble(0.3, 0.2, 0.07)
+		if _bounces <= 0 or hit.outgoing.is_zero_approx():
+			mode = Mode.RETURN
+			break
+		_bounces -= 1
+		_corners.append(_at)
+		_dir = hit.outgoing
+		view.fly(_at, _dir, 0.0)
+	if _range_left <= 0.0001:
+		mode = Mode.RETURN
+	view.fly(_at, _dir, dt)
+
+
+## Reel back harmlessly. Cut across open space, retrace bends around cover.
+func _return_to_arm(dt: float) -> void:
+	var home: Vector3 = rig.part("hub").global_position
+	var goal: Vector3 = home
+	if not _corners.is_empty() and not FieldImpact.clear_path(player, _at, home):
+		goal = _corners.back()
+	_dir = _at.direction_to(goal)
+	_at = _at.move_toward(goal, cfg.return_speed * dt)
+	if _at.is_equal_approx(home):
+		_guard()
+		_flash = 1.0
+		rig.kick_pos.kick(Vector3(0.0, -0.025, 0.055))
+		Sfx.play_ui(&"snatch_catch", -2.0)
+		rumble(0.3, 0.55, 0.12)
+	elif _at.is_equal_approx(goal):
+		_corners.pop_back()
+	else:
+		view.fly(_at, _dir, dt)
+
+
+func _pose() -> void:
+	var draw: float = smoothstep(0.0, 0.85, wind)
+	if view.visible:
+		draw *= smoothstep(0.62, 1.0, _swing)
+	var thrust: float = sin(_swing * PI)
+	var away: float = 1.0 - _swing if view.visible else 0.0
+	var shift: Vector3 = Vector3(-0.22, -0.04, 0.13) * draw + Vector3(0.12, 0.1, -0.23) * thrust
+	shift += Vector3(-0.09, 0.07, 0.0) * away
+	var turn: Vector3 = Vector3(-0.15, 0.26, 0.46) * draw + Vector3(0.1, -0.12, -0.25) * thrust
+	# Rotate at the wrist, not around the eye.
+	var pivot: Vector3 = cfg.viewmodel.weapon_transform() * rig.part("hub").position
+	var basis: Basis = Basis.from_euler(turn)
+	rig.extra = Transform3D(basis, pivot + shift - basis * pivot)

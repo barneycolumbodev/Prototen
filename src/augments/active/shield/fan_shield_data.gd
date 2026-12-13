@@ -1,12 +1,7 @@
 class_name FanShieldData
 extends ActivePartData
-## BW-6 Bulwark Fan Shield (2026-11-10): seven boron-carbide leaves folded
-## along the left forearm that fan out into a shield. LB (with it selected)
-## raises it, LB again folds it. Rounds that come from the front are stopped
-## and their energy is taken from the shield's integrity (the charge, in
-## kJ); at zero it breaks and needs a long cooldown. It takes the left hand,
-## so two-handed guns go away: use it with the Gauss arm, the whip, or the
-## R3 strike (a shield bash). Tuning in data/body/parts/bw6_fan_shield.tres.
+## Left forearm guard, dash and returning fan. The integrity bar is
+## independent of the throw's windup. See data/body/parts/bw6_fan_shield.tres.
 
 @export var viewmodel: ViewmodelConfig
 
@@ -29,6 +24,31 @@ extends ActivePartData
 @export_range(0.3, 1.0) var move_scale: float = 0.85
 ## R3 strike shove multiplier while it's up (a shield bash).
 @export var bash_bonus: float = 1.6
+
+@export_group("Bash")
+@export var bash_speed: float = 18.0
+@export var bash_time: float = 0.18
+@export var bash_recovery: float = 0.65
+@export var bash_damage: float = 85.0
+@export var bash_push: float = 11.0
+
+@export_group("Throw")
+@export var windup_time: float = 0.62
+## Tap and full windup values.
+@export var throw_speed: Vector2 = Vector2(23.0, 38.0)
+@export var throw_range: Vector2 = Vector2(15.0, 39.0)
+@export var throw_damage: Vector2 = Vector2(46.0, 92.0)
+@export var throw_push: Vector2 = Vector2(4.0, 9.0)
+@export var throw_bounces: Vector2i = Vector2i(1, 4)
+@export var bank_bonus: float = 1.25
+@export var return_speed: float = 51.0
+## Horizontal contact radius including the rim. A glancing hit at
+## this distance sends the shield sideways by the full deflection.
+@export var contact_radius: float = 0.56
+@export var deflection_deg: float = 88.0
+@export var assist_range: float = 11.0
+@export var enemy_assist_deg: float = 34.0
+@export var wall_assist_deg: float = 10.0
 
 @export_group("Look")
 @export var glow_color: Color = Color(1.0, 0.62, 0.25)
