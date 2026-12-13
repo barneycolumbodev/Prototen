@@ -559,6 +559,14 @@ func start_dash(dash_velocity: Vector3, seconds: float, on_hit: Callable = Calla
 	_crouching = false
 
 
+## Only cancel the requesting part's burn. Another dash can replace it.
+func cancel_dash(on_hit: Callable) -> void:
+	if _dash_left > 0.0 and _dash_on_hit == on_hit:
+		_dash_left = 0.0
+		_dash_on_hit = Callable()
+		velocity = Vector3.ZERO
+
+
 func start_vector_dash(v: Vector3, seconds: float) -> void:
 	start_dash(v, seconds)
 	velocity = v
@@ -1010,13 +1018,12 @@ func _dash(delta: float) -> void:
 	var dir: Vector3 = _dash_vel.normalized()
 	if _dash_on_hit.is_valid():
 		for n: Node in get_tree().get_nodes_in_group(&"enemies"):
-			var e: Enemy = n as Enemy
-			if e == null or not e.alive or n in _dash_struck:
+			if n in _dash_struck or not FieldImpact.center(n).is_finite():
 				continue
-			var to: Vector3 = e.global_position + Vector3.UP * 0.9 - (global_position + Vector3.UP * 0.9)
+			var to: Vector3 = (n as Node3D).global_position - global_position
 			if to.length() < 1.5 and (to.length() < 0.6 or to.normalized().dot(dir) > 0.1):
 				_dash_struck.append(n)
-				_dash_on_hit.call(e)
+				_dash_on_hit.call(n)
 	# Delta already includes the time dilation multiplier.
 	if moved < _dash_vel.length() * step * 0.25:
 		_dash_left = 0.0

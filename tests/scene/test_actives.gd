@@ -215,6 +215,106 @@ func test_the_shield_breaks_and_needs_time() -> void:
 	assert_almost_eq(player.melee.push_bonus, 1.0, 0.001, "no bash without it")
 
 
+func test_shield_lt_dashes_shoves_and_pops_a_snatchable_weapon() -> void:
+	var shield: FanShield = await _equip([&"bw6_fan_shield"]) as FanShield
+	var e: Enemy = _target(1, Vector3(0.5, 0, 3.4))
+	await _deploy(shield)
+	var hp: float = e.health
+	Input.action_press(&"aim")
+	await wait_physics_frames(2)
+	assert_true(player.is_dashing())
+	assert_true(shield.covers(Vector3.BACK))
+	await wait_physics_frames(19)
+	Input.action_release(&"aim")
+	assert_lt(player.global_position.z, 4.0)
+	assert_lt(e.global_position.z, 3.0)
+	assert_lt(e.health, hp - 65.0)
+	assert_true(e.alive, "one bash, not repeated damage on each dash frame")
+	assert_false(e.has_gun)
+	var weapons: Array[Node] = get_tree().get_nodes_in_group(&"snatchable_weapons")
+	assert_false(weapons.is_empty())
+	if not weapons.is_empty():
+		assert_true(player.snatch.try_snatch(weapons[0] as SnatchableWeapon))
+		assert_false(shield.is_running())
+		assert_false(player.weapon().stowed)
+
+
+func test_shield_shoulder_aim_chains_and_returns_to_guard() -> void:
+	var shield: FanShield = await _equip([&"bw6_fan_shield"]) as FanShield
+	var a: Enemy = _target(0, Vector3(0.5, 0, 0.8))
+	var b: Enemy = _target(2, Vector3(3.6, 0, -0.8))
+	await _deploy(shield)
+	var eye: Vector3 = player.camera().global_position
+	var center: Vector3 = a.body.chest_position()
+	var straight: ShieldPath.Contact = shield.path.trace(eye, eye.direction_to(center), 12.0)
+	assert_false(straight.assisted, "centre aim will not turn sideways to chase a target")
+	_aim_at(center + Vector3.RIGHT * 0.36)
+	Input.action_press(&"fire")
+	await wait_physics_frames(45)
+	assert_eq(shield.mode, FanShield.Mode.WINDUP)
+	assert_false(shield.covers(Vector3.BACK))
+	assert_eq(shield.wind, 1.0)
+	assert_true(a.has_gun)
+	Input.action_release(&"fire")
+	await wait_physics_frames(3)
+	assert_true(shield.view.visible)
+	assert_false(shield.rig.part("hub").visible)
+	assert_false(shield.covers(Vector3.BACK))
+	await wait_physics_frames(20)
+	assert_false(a.has_gun)
+	assert_false(b.has_gun)
+	assert_eq(shield.path.struck.size(), 2)
+	await wait_physics_frames(105)
+	assert_eq(shield.mode, FanShield.Mode.GUARD)
+	assert_true(shield.covers(Vector3.BACK))
+	assert_true(shield.rig.part("hub").visible)
+	assert_almost_eq(a.health, 100.0 - shield.cfg.throw_damage.y, 0.1, "only one hit per throw")
+
+
+func test_shield_recall_and_cover() -> void:
+	var shield: FanShield = await _equip([&"bw6_fan_shield"]) as FanShield
+	player.global_position = Vector3(9, 0, 9.0)
+	var e: Enemy = _target(0, Vector3(9, 0, 7.6))
+	await _deploy(shield)
+	Input.action_press(&"aim")
+	await wait_physics_frames(6)
+	Input.action_release(&"aim")
+	assert_eq(e.health, 100.0, "no bash through a partition")
+	player.set_view(PI, 0.0)
+	Input.action_press(&"fire")
+	await wait_physics_frames(5)
+	Input.action_release(&"fire")
+	await wait_physics_frames(6)
+	assert_eq(shield.mode, FanShield.Mode.OUTBOUND)
+	Input.action_press(&"fire")
+	await wait_physics_frames(2)
+	Input.action_release(&"fire")
+	await wait_physics_frames(6)
+	assert_eq(shield.mode, FanShield.Mode.GUARD, "recall beats waiting for the far wall")
+	assert_true(shield.covers(Vector3.FORWARD))
+
+
+func test_shield_wall_bank_and_interrupt_in_flight() -> void:
+	var shield: FanShield = await _equip([&"bw6_fan_shield"]) as FanShield
+	player.global_position = Vector3(8, 0, 12)
+	var e: Enemy = _target(0, Vector3(11, 0, 12))
+	await _deploy(shield)
+	# Mirror shot off the south-east partition (face at z = 8.2).
+	_aim_at(Vector3(9.5, 1.55, 8.2))
+	Input.action_press(&"fire")
+	await wait_physics_frames(12)
+	Input.action_release(&"fire")
+	await wait_physics_frames(24)
+	assert_eq(shield.banks, 1)
+	assert_lt(e.health, 40.0)
+	assert_false(e.has_gun, "a bank earns a disarm even on a short windup")
+	shield.interrupt()
+	assert_false(shield.view.visible)
+	assert_false(player.weapon().stowed)
+	assert_false(shield.covers(Vector3.BACK))
+	assert_eq(player.aug_move_scale, 1.0)
+
+
 # ------------------------------------------------------------------ SD-3 drone
 
 func test_the_drone_flies_from_its_own_camera_and_kills_with_its_warhead() -> void:
@@ -325,6 +425,12 @@ func test_two_hands_two_parts() -> void:
 	await _deploy(whip)
 	await _deploy(shield)
 	assert_true(whip.is_running(), "the whip in the right hand")
+	assert_true(shield.can_input())
+	assert_false(whip.can_input(), "the selected shield owns both triggers")
+	player.augments.select(whip.slot)
+	assert_true(whip.can_input())
+	assert_false(shield.can_input())
+	assert_true(shield.covers(Vector3.BACK), "the off-hand shield still guards")
 	assert_true(shield.is_running(), "the shield on the left arm")
 	assert_true(player.weapon().stowed)
 	player.augments.select(whip.slot)

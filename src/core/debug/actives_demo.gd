@@ -7,7 +7,7 @@ extends Node
 ##   --stage=<0..1>   freeze part-way through the deploy
 ##   --act=<name>     after deploying, do the part's thing: lash (whip),
 ##                    grab / throw (mesh arm), fly / boom (drone), arc,
-##                    ram, deadeye / mark / volley / impact (setae: fibres
+##                    bash / windup / chain (shield), ram, deadeye / mark / volley / impact (setae: fibres
 ##                    grown; four marks placed; needles in flight; the
 ##                    first cavity), catch / full / release (catcher: rounds
 ##                    streaming into the field; the field nearly full; just
@@ -139,6 +139,14 @@ func _place_targets() -> void:
 	if _a == null or _b == null:
 		return
 	match act:
+		"bash", "windup", "chain":
+			DebugOverlay.hide()
+			_a.global_position = Vector3(0.5, 0.0, 3.4 if act == "bash" else 0.8)
+			_b.global_position = Vector3(3.6, 0.0, -0.8)
+			_a.face(0.0)
+			_b.face(0.0)
+			GunplayDemo.aim_at(room.player, _a.body.chest_position() + Vector3.RIGHT * 0.36)
+			return
 		"lash":
 			_a.global_position = Vector3(0.2, 0.0, 2.6)
 			_b.global_position = Vector3(1.4, 0.0, 2.2)
@@ -192,6 +200,10 @@ func _place_targets() -> void:
 
 func _act() -> void:
 	match act:
+		"bash":
+			Input.action_press(&"aim")
+		"windup", "chain":
+			Input.action_press(&"fire")
 		"lash":
 			(part as Whip).script_lash()
 		"grab", "throw":
@@ -209,6 +221,16 @@ func _act() -> void:
 ## The act has reached the moment worth a picture (the hold counts from here).
 func _acted() -> bool:
 	match act:
+		"bash":
+			if (part as FanShield).mode == FanShield.Mode.BASH:
+				Input.action_release(&"aim")
+		"windup", "chain":
+			var shield: FanShield = part as FanShield
+			if shield.wind < 1.0:
+				_frames = 0
+				return false
+			if act == "chain":
+				Input.action_release(&"fire")
 		"grab":
 			if (part as MeshArm).mode != MeshArm.Mode.HOLDING:
 				_frames = 0
