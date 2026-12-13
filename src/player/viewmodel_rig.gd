@@ -101,6 +101,36 @@ var _rounds_mat: ShaderMaterial
 var _mag_follower: Node3D
 var _follower_rest: Transform3D
 var _shown_rounds: int = -1
+var offhand: ViewmodelRig
+var _draw_fraction: float = 0.0
+
+
+func hide_offhand() -> void:
+	if offhand and offhand.visible:
+		offhand.visible = false
+		_draw_fraction = 0.0
+		set_support_hidden(false)
+
+
+func show_offhand(delta: float, d: WeaponData) -> void:
+	if not offhand:
+		offhand = ViewmodelRig.new()
+		offhand.name = "Offhand"
+		offhand.config = config
+		offhand.models = models
+		offhand.model_paths = model_paths
+		offhand._pending_colors = _pending_colors
+		add_child(offhand)
+		offhand.set_support_hidden(true)
+	offhand.visible = true
+	set_support_hidden(true)
+	_draw_fraction = move_toward(_draw_fraction, 1.0, delta / maxf(d.akimbo_draw_time, 0.001))
+	var draw: float = 1.0 - smoothstep(0.0, 1.0, _draw_fraction)
+	# Reflect the firing grip and recoil across the camera's vertical plane.
+	var left: Transform3D = transform
+	left.origin += d.draw_offset * draw
+	left.basis = Basis(Vector3.BACK, deg_to_rad(d.draw_rotation_deg.z) * draw) * left.basis
+	offhand.transform = transform.affine_inverse() * left.scaled(Vector3(-1, 1, 1))
 
 
 func _ready() -> void:
@@ -111,6 +141,8 @@ func _ready() -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not visible:
+		hide_offhand()
 	if what == NOTIFICATION_VISIBILITY_CHANGED and visible and not _loaded:
 		ensure_loaded()
 
@@ -332,6 +364,9 @@ func unload_models() -> void:
 	if not _loaded or visible or not models.is_empty():
 		return
 	_clear_rim()
+	if offhand:
+		offhand.queue_free()
+		offhand = null
 	for n: Node in _model_nodes:
 		if is_instance_valid(n):
 			n.queue_free()
@@ -477,6 +512,8 @@ func follower_transform() -> Transform3D:
 
 ## Slide travel back from rest, metres (weapon space −X).
 func set_slide(back: float) -> void:
+	if offhand and offhand.visible:
+		offhand.set_slide(back)
 	if _slide:
 		_slide.position = _slide_rest + Vector3(-back, 0.0, 0.0)
 

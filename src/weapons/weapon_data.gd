@@ -38,6 +38,13 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 @export var overdrive_heat: float = 1.0
 @export var overdrive_pattern: float = 1.0
 @export var overdrive_ads_recoil: float = 1.0
+@export var akimbo: bool = false
+@export var akimbo_hip_offset: Vector3
+@export var akimbo_aim_offset: Vector3
+@export var akimbo_fov_scale: float = 1.0
+@export var akimbo_draw_time: float = 0.2
+@export var akimbo_rumble: Vector3
+@export var akimbo_report_db: float
 @export var overdrive_bloom: float = 1.0
 @export var overdrive_yaw: float = 1.0
 ## Roll Call. Maximum distinct locks, acquisition half-angle and reach in metres.

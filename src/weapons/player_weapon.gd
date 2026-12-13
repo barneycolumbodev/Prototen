@@ -296,6 +296,7 @@ var _switch_boost: float = 1.0
 func _ready() -> void:
 	_rng.randomize()
 	_player = get_parent() as Player
+	_player.respawned.connect(_reset_akimbo)
 	for i: int in loadout.size():
 		var rig: ViewmodelRig = get_node(rig_paths[i]) as ViewmodelRig
 		slots.append(Slot.new(loadout[i], rig))
@@ -314,6 +315,25 @@ func _ready() -> void:
 	_player.landed.connect(func(speed: float) -> void: motion.landed(speed))
 	EventBus.target_hit.connect(_on_target_hit)
 	_emit_ammo.call_deferred()
+
+
+func _reset_akimbo() -> void:
+	for s: Slot in slots:
+		if s.data.akimbo:
+			s.mechanism.holster()
+			s.mechanism.clear_overdrive()
+			s.rig.hide_offhand()
+
+
+func _support_free() -> bool:
+	return not stowed and not _melee_stowed and hold_fire == &"none" \
+			and _player.hand_free(&"left", self) and _player.hand_free(&"right", self) \
+			and (not _player.clinch or _player.clinch.hand_amount() <= 0.05)
+
+
+func akimbo_active() -> bool:
+	return data.akimbo and mechanism.can_pair() and _support_free() \
+			and not is_reloading() and not is_switching()
 
 
 func _emit_ammo() -> void:
@@ -1453,6 +1473,8 @@ func _physics_process(delta: float) -> void:
 	if data.underbarrel:
 		mechanism.under_control = recoil_scale() / sqrt(maxf(usable_strength(), 0.1))
 		blocked = blocked or wheel_open or hold_fire == &"busy"
+	if data.akimbo:
+		mechanism.support_free = _support_free()
 	mechanism.reload_rate = reload_rate()
 	if mechanism.state != GunMechanism.State.DRAWING:
 		_draw_boost = 1.0
@@ -1553,6 +1575,13 @@ func _process(delta: float) -> void:
 	var a: float = ads_visual()
 	var optic: bool = optic_on()
 	var fov: float = data.optic_fov_scale if optic else data.ads_fov_scale
+	# Let the last pair recoil together until the next round is ready.
+	var finishing_pair: bool = mechanism.state == GunMechanism.State.CYCLING \
+			and mechanism.last_shot_rounds == 2 and rig().offhand and rig().offhand.visible \
+			and _support_free() and not is_switching()
+	var paired: bool = akimbo_active() or finishing_pair
+	if paired:
+		fov = data.akimbo_fov_scale
 	var sens: float = data.optic_sensitivity if optic else data.ads_sensitivity
 	_player.fov_scale = lerpf(1.0, fov, a)
 	_player.look_scale = lerpf(1.0, sens * fov, a) * carry_scale(data.carry_turn_scale)
@@ -1588,6 +1617,9 @@ func _process(delta: float) -> void:
 		var g_piv: Vector3 = data.grip_pivot
 		hip_x = hip_x * Transform3D(Basis(), g_piv) * Transform3D(Basis.from_euler(cc.shield_gun_rot_deg * (PI / 180.0) * h_e), Vector3.ZERO) * Transform3D(Basis(), -g_piv)
 	var aim_x: Transform3D = s.optic_xform if optic else s.ads_xform
+	if paired:
+		hip_x.origin += data.akimbo_hip_offset
+		aim_x.origin += data.akimbo_aim_offset
 	if data.underbarrel and mechanism.under_cant > 0.0:
 		# Roll around the view axis for ADS, around the grip at the hip.
 		var k: float = smoothstep(0.0, 1.0, mechanism.under_cant)
@@ -1611,7 +1643,6 @@ func _process(delta: float) -> void:
 		var mc: MeleeConfig = _player.melee.cfg
 		s.rig.transform.basis = Basis.from_euler(mc.gun_away_rot_deg * (PI / 180.0) * away) * s.rig.transform.basis
 		s.rig.transform.origin += mc.gun_away_offset * away
-	s.rig.set_support_hidden(hand_k > 0.05)
 	if h_e > 0.001 and _player.clinch:
 		var cc2: ClinchConfig = _player.clinch.cfg
 		if is_reloading() and data.sidearm:
@@ -1654,6 +1685,11 @@ func _process(delta: float) -> void:
 			var cant_x: Transform3D = Transform3D(Basis(), piv) * Transform3D(Basis(Vector3.RIGHT, cant_rad), Vector3.ZERO) * Transform3D(Basis(), -piv)
 			s.rig.transform = s.rig.transform * cant_x
 			s.rig.transform.origin += dk_cfg.dive_offset * d_e
+	if paired:
+		s.rig.show_offhand(delta, data)
+	else:
+		s.rig.hide_offhand()
+		s.rig.set_support_hidden(hand_k > 0.05 or (data.akimbo and not _player.hand_free(&"left", self)))
 	s.rig.set_slide(s.motion.slide * data.slide_travel)
 	if data.charging_handle_travel > 0.0:
 		s.rig.set_charging_handle(data.charging_handle_travel if s.motion.slide_locked() else 0.0)
@@ -1934,6 +1970,7 @@ func _pattern(r: WeaponData, powered: bool) -> float:
 
 func _fire(secondary: bool = false) -> void:
 	var powered: bool = not secondary and mechanism.last_shot_overdrive
+	var paired: bool = not secondary and mechanism.last_shot_rounds == 2
 	# The round that just left: the load that was in the chamber.
 	var r: WeaponData = data.underbarrel if secondary else active_slot().round_for(mechanism.fired_ammo)
 	var shell: AmmoData = active_slot().ammo(mechanism.fired_ammo)
@@ -1955,6 +1992,13 @@ func _fire(secondary: bool = false) -> void:
 	var dir: Vector3 = Ballistics.random_in_cone(forward, spread, _rng)
 	var gun: Transform3D = rig().global_transform
 	var muzzle: Transform3D = gun * Transform3D(Basis(), r.muzzle_point)
+	var left_muzzle: Transform3D
+	if paired:
+		# A held trigger can fire on the reload completion tick, before rendering.
+		if not rig().offhand or not rig().offhand.visible:
+			rig().show_offhand(0.0, data)
+		left_muzzle = rig().offhand.global_transform.translated_local(r.muzzle_point)
+		left_muzzle.basis.z *= -1.0
 	_shots += 1
 	var tracer: bool = marked or (r.tracer_every > 0 and _shots % r.tracer_every == 0) or r.beam_trail_time > 0.0
 	var trail_from: Vector3 = muzzle.origin if tracer or r.embers else Vector3.INF
@@ -1994,6 +2038,9 @@ func _fire(secondary: bool = false) -> void:
 					Color.TRANSPARENT, 1.0, damage_scale)
 			if volley == 0:
 				volley = id
+		if paired:
+			var left_dir: Vector3 = Ballistics.random_in_cone(forward, spread, _rng)
+			Ballistics.fire(r, eye.origin, left_dir, _player, left_muzzle.origin if tracer else Vector3.INF, volley, power)
 	if data.cylinder_chambers > 0:
 		_cylinder_fired()
 	EventBus.shot_fired.emit(_player, eye.origin, dir)
@@ -2028,6 +2075,8 @@ func _fire(secondary: bool = false) -> void:
 		_belt_shake.kick(Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf_range(0.2, 1.0), _rng.randf_range(-1.0, 1.0)) * data.belt_jiggle)
 
 	Fx.muzzle_flash(muzzle, r)
+	if paired:
+		Fx.muzzle_flash(left_muzzle, r)
 	if r.blast_smoke > 0.0 or r.barrel_smoke > 0.0:
 		var gap: Vector3 = gun * data.cylinder_gap_point if data.cylinder_gap_point != Vector3.ZERO else Vector3.INF
 		smoke.shot(muzzle, gap, gun.basis.z.normalized(), r, _player.velocity)
@@ -2048,7 +2097,7 @@ func _fire(secondary: bool = false) -> void:
 			hull = r.hull_color
 		Fx.eject_shell(gun * r.ejection_point, eject_vel, gun.basis, hull)
 	var loud: float = lerpf(0.35, 1.0, plasma_shot_charge) if r.plasma else lerpf(0.55, 1.0, power)
-	Sfx.play_shot(r, secondary or _tail_cooldown <= 0.0, linear_to_db(loud))
+	Sfx.play_shot(r, secondary or _tail_cooldown <= 0.0, linear_to_db(loud) + (r.akimbo_report_db if paired else 0.0))
 	if r.plasma:
 		_plasma_flash = 1.0
 	if _tail_cooldown <= 0.0:
@@ -2057,7 +2106,8 @@ func _fire(secondary: bool = false) -> void:
 		_stop_charge_whine()
 		if not mechanism.venting:
 			_charge_voice = Sfx.play_ui(Sfx.weapon_bank(data, &"charge"), -10.0, 0.0)
-	_rumble(r.rumble_fire * Vector3(strength, strength, 1.0))
+	var pulse: Vector3 = r.akimbo_rumble if paired else r.rumble_fire
+	_rumble(pulse * Vector3(strength, strength, 1.0))
 	fired.emit()
 
 

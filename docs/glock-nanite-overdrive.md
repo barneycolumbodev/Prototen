@@ -1,6 +1,6 @@
 # Glock 22 Nanite Overdrive — Akimbo
 
-**Implementation brief for a future change.** The playable Glock still has **Burst Control**. When Akimbo ships, it should take that perk's place and keep its spread benefit.
+Akimbo replaces Burst Control and retains its 35% reduction in spread growth.
 
 ## What the player should feel
 
@@ -15,26 +15,21 @@ Hit the white core during a reload. As the reload finishes, the support hand dra
 
 Keep the existing action bindings for controller and keyboard. The player never needs a separate trigger for the second pistol.
 
-## Implementation order
+## Gameplay rules
 
-1. **Activate on reload completion.** Use the existing perfect reload result in [GunMechanism](../src/weapons/gun_mechanism.gd). The white hit can flash the usual Nanite Overdrive banner immediately. Draw the second pistol when the reload completes and the slot has powered rounds. Ordinary, fast, missed and cancelled attempts must never grant Akimbo.
-2. **Keep Burst Control's spread benefit.** The [Glock resource](../data/weapons/glock22.tres) already sets `overdrive_bloom = 0.65`. Apply that once per paired firing event for 35% less spread growth. Give each projectile its own sample from the same cone. Keep base accuracy, damage per projectile and the trigger interval unchanged for the first playtest.
-3. **Give the second pistol a real draw.** In [PlayerWeapon](../src/weapons/player_weapon.gd) and [ViewmodelRig](../src/player/viewmodel_rig.gd), reuse the Glock model with a left-hand grip. Hide the original supporting pose while the left hand is occupied. Animate both slides, flashes and recoils together. Mix a single paired report and rumble so neither clips. Keep the centre of the screen readable through the recoil.
-4. **Keep LT useful.** Use the [SPAS-12](../data/weapons/spas12.tres) as the reference for a modest zoom and a reticle that stays visible while aiming. In the [HUD](../src/ui/hud.gd), shrink the ring to match actual aimed spread. Keep both pistols below the aim point. Restore the normal Glock sights when the stance ends.
-5. **Keep ownership on the Glock slot.** Snapshot the powered state and the number of rounds spent before dispatching the shot. Emit one trigger event and send both trajectories through [Ballistics](../src/weapons/ballistics.gd) with a shared volley ID. Each projectile can hit independently. Put any new tuning in [WeaponData](../src/weapons/weapon_data.gd) and the Glock resource. Leave shared reload timing alone.
+[GunMechanism](../src/weapons/gun_mechanism.gd) awards powered rounds to the Glock slot when a perfect reload completes. The banner can flash on the white hit. Ordinary, fast, missed and cancelled attempts award nothing.
 
-## Proposed ammo and balance rules
+Each pair spends two loaded rounds and two powered rounds. An empty reload gives 11 pairs. A tactical reload with 22 + 1 gives 11 pairs and one final right-hand shot. A powered feed can add ordinary rounds, but only powered rounds can pair. No shot draws from reserve.
 
-Start with **one shared ammo count**. This is a playtest choice. It makes paired fire a trade between immediate output and time before the next reload.
+[PlayerWeapon](../src/weapons/player_weapon.gd) sends both paths through [Ballistics](../src/weapons/ballistics.gd) with one volley ID. Each path samples the same spread cone independently and deals normal damage. Each trigger event adds bloom once at the [Glock resource](../data/weapons/glock22.tres) multiplier of 0.65 and plays one report and one rumble pulse.
 
-- Spend two loaded rounds and two powered rounds per pair. A 22-round load gives 11 pairs. A tactical 22 + 1 gives 11 pairs and one final single shot from the right hand. With one round left, show only the right pistol as ready.
-- If a powered feed adds ordinary rounds, spend any last powered round singly. Resume normal single-pistol fire on the remaining ordinary rounds. Never borrow from reserve mid-shot or grant free ammunition in Survival.
-- Holstering hides the second model and preserves the slot's remaining powered rounds. Replacing the load clears the old perk. Only another completed perfect reload renews it.
-- When the Clinch or an augment needs the other hand, hide the second pistol. If the player can still fire one-handed, spend one round per shot. Restore the pair when both hands are free and at least two powered rounds remain. Clear stale models on disarm, loadout replacement and respawn.
+[ViewmodelRig](../src/player/viewmodel_rig.gd) mirrors the firing grip and recoil for the left hand. The [HUD](../src/ui/hud.gd) keeps the spread ring visible while aiming. When fewer than two powered rounds remain, the regular sights return.
+
+Holstering preserves powered rounds. A hand claim hides the second pistol and any allowed one-handed shot spends one round. The pair returns when both hands are free and at least two powered rounds remain. Replacing the load or respawning clears the perk.
 
 ## Acceptance checks
 
-- Extend [the Glock scene tests](../tests/scene/test_glock22.gd) and [active reload tests](../tests/unit/test_active_reload.gd). Check perfect versus fast, missed and interrupted reloads, a held trigger, odd loads, an empty reserve, powered feeds and switching mid-load.
+- Run [the Glock scene tests](../tests/scene/test_glock22.gd) and [active reload tests](../tests/unit/test_active_reload.gd). Check perfect versus fast, missed and interrupted reloads, a held trigger, odd loads, an empty reserve, powered feeds and switching mid-load.
 - Confirm that a single paired event produces two projectile paths, two rounds spent and one bloom increment. Verify the final single shot and the transition back to the normal stance.
 - On a controller, alternate hip fire and LT while moving. Check the aiming ring, both hands during a Clinch, and the return to one pistol. Check frame pacing, audio and rumble on the target phone.
 - Compare short bursts and a full hold in Survival. If the shared load empties too quickly to enjoy the stance, revisit the ammo model first. Preserve simultaneous fire, LT aiming and the spread perk.

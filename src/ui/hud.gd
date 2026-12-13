@@ -482,7 +482,7 @@ func _process(delta: float) -> void:
 		if cam:
 			_reticle.gap_px = spread_to_pixels(weapon.reticle_spread, cam.fov, _reticle.size.y) + 3.0
 			_scope.fov_deg = cam.fov
-		_reticle.alpha = 0.0 if weapon.laser_on() else (1.0 if weapon.data.reticle_when_aimed
+		_reticle.alpha = 0.0 if weapon.laser_on() else (1.0 if weapon.data.reticle_when_aimed or weapon.akimbo_active()
 				else clampf(1.0 - weapon.ads_visual() * 2.0, 0.0, 1.0))
 		_reticle.aim_offset = aim_offset_px(weapon, cam, _reticle.size)
 		_reload_view.refresh(weapon, delta)
@@ -710,7 +710,7 @@ static func reticle_shape(w: PlayerWeapon) -> Reticle.Shape:
 	if w.data.grenade:
 		return Reticle.Shape.LAUNCHER
 	var r: WeaponData = w.round_data()
-	if r.pellets > 1:
+	if r.pellets > 1 or w.akimbo_active():
 		return Reticle.Shape.CIRCLE
 	if w.has_shell_types():
 		return Reticle.Shape.DOT

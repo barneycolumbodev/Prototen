@@ -46,3 +46,75 @@ func test_holding_the_trigger_dumps_the_magazine() -> void:
 	Input.action_release(&"fire")
 	var fired: int = before - weapon.mechanism.loaded()
 	assert_between(fired, 7, 12, "about ten rounds in half a second (fired %d)" % fired)
+
+
+func test_akimbo_pair_is_one_trigger_and_two_independent_paths() -> void:
+	var m: GunMechanism = weapon.mechanism
+	m.overdrive_rounds = m.loaded()
+	await wait_seconds(0.25)
+	var right: ViewmodelRig = weapon.rig()
+	assert_true(right.offhand.visible)
+	assert_lt(right.offhand.global_position.x, right.global_position.x)
+	watch_signals(weapon)
+	var before: int = Ballistics.rounds_fired
+	for ev: StringName in m.update(0.016, true, true, false, false):
+		weapon._handle(ev)
+	assert_signal_emit_count(weapon, "fired", 1)
+	assert_eq(Ballistics.rounds_fired - before, 2)
+	assert_eq(Ballistics._live[-1].volley, Ballistics._live[-2].volley)
+	assert_ne(Ballistics._live[-1].velocity, Ballistics._live[-2].velocity)
+	assert_eq(m.loaded(), 21)
+	assert_eq(m.overdrive_rounds, 21)
+	assert_almost_eq(weapon.bloom, weapon.data.bloom_per_shot_deg * 0.65, 0.0001)
+
+
+func test_akimbo_switch_hand_claim_and_respawn() -> void:
+	var index: int = weapon.current
+	var m: GunMechanism = weapon.mechanism
+	m.overdrive_rounds = 5
+	await wait_physics_frames(3)
+	var left: ViewmodelRig = weapon.rig().offhand
+	weapon.select_now(0)
+	assert_false(left.is_visible_in_tree())
+	weapon.select_now(index)
+	await wait_physics_frames(3)
+	assert_true(left.visible)
+	assert_eq(m.overdrive_rounds, 5)
+	player.claim_hand(&"left", player.clinch)
+	await wait_physics_frames(3)
+	assert_false(left.visible)
+	m.update(0.1, true, true, false, false)
+	assert_eq(m.overdrive_rounds, 4)
+	player.release_hand(&"left", player.clinch)
+	await wait_physics_frames(3)
+	assert_true(left.visible)
+	player.respawn()
+	assert_false(left.visible)
+	assert_eq(m.overdrive_rounds, 0)
+
+
+func test_aim_tightens_pair_and_final_single_restores_sights() -> void:
+	const Hud := preload("res://src/ui/hud.gd")
+	var m: GunMechanism = weapon.mechanism
+	m.magazine = 2
+	m.overdrive_rounds = 3
+	await wait_seconds(0.25)
+	var hip: Vector3 = weapon.rig().position
+	var cone: float = weapon.reticle_spread
+	weapon.script_input(false, true)
+	await wait_seconds(0.3)
+	assert_eq(Hud.reticle_shape(weapon), Hud.Reticle.Shape.CIRCLE)
+	assert_lt(weapon.reticle_spread, cone)
+	assert_lt(weapon.rig().position.x, hip.x)
+	assert_gt(weapon.rig().position.y, hip.y)
+	assert_lt(weapon.rig().position.y, 0.0)
+	assert_almost_eq(player.fov_scale, weapon.data.akimbo_fov_scale, 0.001)
+	weapon.script_input(true, true)
+	await wait_physics_frames(1)
+	weapon.script_input(false, true)
+	await wait_seconds(0.15)
+	assert_eq(m.loaded(), 1)
+	assert_false(weapon.rig().offhand.visible)
+	assert_eq(Hud.reticle_shape(weapon), Hud.Reticle.Shape.CROSS)
+	assert_almost_eq(player.fov_scale, weapon.data.ads_fov_scale, 0.001)
+	weapon.end_script_input()
