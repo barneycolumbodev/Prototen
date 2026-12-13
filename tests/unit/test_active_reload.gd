@@ -143,3 +143,62 @@ func test_slagger_half_windows_and_finite_cell_accounting() -> void:
 	m.update(m.reload_duration() + DT, false, false, false, false)
 	assert_false(m.has_charged_cell())
 	assert_eq(m.loaded(), 7, "unspent charges return to reserve on a regular reload")
+
+
+const GLOCK: WeaponData = preload("res://data/weapons/glock22.tres")
+
+
+func test_akimbo_requires_completed_perfect_reload() -> void:
+	for t: float in [-1.0, 0.12, 0.41, 0.49]:
+		var m: GunMechanism = _start(GLOCK)
+		if t >= 0.0:
+			_at(m, t)
+			m.update(DT, false, false, true, false)
+		assert_false(m.can_pair())
+		for tick: int in 200:
+			m.update(DT, false, false, false, false)
+		assert_eq(m.can_pair(), t == 0.49)
+		assert_eq(m.loaded(), 22)
+	var interrupted: GunMechanism = _start(GLOCK)
+	_at(interrupted, 0.49)
+	interrupted.update(DT, false, false, true, false)
+	interrupted.holster()
+	assert_false(interrupted.can_pair())
+
+
+func test_akimbo_held_trigger_uses_only_powered_ammo() -> void:
+	var d := GLOCK.duplicate() as WeaponData
+	d.infinite_reserve = false
+	var m: GunMechanism = _start(d)
+	m.reserve = 22
+	_at(m, 0.49)
+	m.update(DT, false, false, true, false)
+	m.update(0.5, false, false, false, false)
+	assert_eq(m.reserve, 0)
+	var pairs: int = 0
+	for tick: int in 33:
+		if m.update(DT, false, true, false, false).has(GunMechanism.EV_FIRE):
+			assert_eq(m.last_shot_rounds, 2)
+			pairs += 1
+	assert_eq(pairs, 11)
+	assert_eq(m.loaded(), 0)
+	assert_eq(m.overdrive_rounds, 0)
+	assert_eq(m.feed_from_reserve(2), 0)
+
+
+func test_akimbo_odd_load_and_partial_feed() -> void:
+	var m := GunMechanism.new(GLOCK)
+	m.state = GunMechanism.State.READY
+	m.overdrive_rounds = m.loaded()
+	for pair: int in 11:
+		m.update(0.05, false, true, false, false)
+	assert_eq(m.loaded(), 1)
+	assert_false(m.can_pair())
+	assert_eq(m.feed_from_reserve(2), 2)
+	m.update(0.05, false, true, false, false)
+	assert_eq(m.last_shot_rounds, 1)
+	assert_true(m.last_shot_overdrive)
+	assert_eq(m.loaded(), 2)
+	m.update(0.05, false, true, false, false)
+	assert_false(m.last_shot_overdrive)
+	assert_eq(m.loaded(), 1)

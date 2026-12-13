@@ -623,13 +623,13 @@ A perfect reload grants the following bonuses when it completes. Other guns stil
 | RC-6 Lance | Cold Rails | 25% less heat per shot |
 | SPAS-12 | Tight Bore | 20% tighter pellet pattern, also shown on the reticle |
 | M14/P | Anchor | 28% less camera recoil when fully aimed |
-| Glock 22 | Burst Control | 35% less spread growth per shot |
+| Glock 22 | Akimbo | Both pistols fire together, spending two powered rounds with 35% less spread growth per trigger event |
 | AUG A1 | Straight Pull | 40% less horizontal recoil |
 | Model 629 | Kickback | Hip-fire in the air with the stick left, right or back to dive in that direction once per flight. |
 | The Governor | Roll Call | Sweep the sights over up to four targets. One trigger press runs the lever through the list in order. |
 | SL-9 Slagger | Solar Flare | Half-width timing bands reward a perfect reload with six instant full-power shots and a stable plasma sphere. |
 
-The [Glock Akimbo implementation brief](glock-nanite-overdrive.md) describes the proposed successor to Burst Control. The current Glock still uses Burst Control.
+See [Glock Akimbo](glock-nanite-overdrive.md) for shared ammo, aiming and one-handed transitions.
 
 **Kickback** ties the Model 629's recoil to a dive from the suit. After a perfect reload, jump, push the movement stick left, right or back and tap RT from the hip. The shot and the dive happen together. The camera banks, the revolver cants and the tighter dive spread applies from that first shot. Hold LT, leave the stick centred or push straight forward to shoot without changing course. Each shot spends one powered round at the usual cadence.
 

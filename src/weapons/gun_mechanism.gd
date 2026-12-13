@@ -78,6 +78,8 @@ var timing: Timing = Timing.WAITING
 var stall_left: float = 0.0
 ## A powered feed can top up this slot, but can't extend its original bonus.
 var overdrive_rounds: int = 0
+var support_free: bool = true
+var last_shot_rounds: int = 1
 var last_shot_overdrive: bool = false
 var followup_shot_id: int = -1
 var followup_ready: bool = false
@@ -500,10 +502,15 @@ func _update_rail(delta: float, events: Array[StringName]) -> void:
 		heat = maxf(0.0, heat - data.heat_cool_per_s * delta)
 
 
+func can_pair() -> bool:
+	return data.akimbo and support_free and overdrive_rounds >= 2 and loaded() >= 2
+
+
 func _fire(events: Array[StringName]) -> void:
 	last_shot_overdrive = overdrive_rounds > 0
+	last_shot_rounds = 2 if can_pair() else 1
 	if last_shot_overdrive:
-		overdrive_rounds -= 1
+		overdrive_rounds -= last_shot_rounds
 	last_power = data.charge_power(_since_shot)
 	_since_shot = 0.0
 	_charged_sent = not data.is_rail()
@@ -516,6 +523,8 @@ func _fire(events: Array[StringName]) -> void:
 			_vent_left = data.vent_time
 			events.append(EV_OVERHEAT)
 	fired_ammo = chamber_ammo
+	# A pair shares the load. Spend the extra round before cycling the chamber.
+	magazine -= last_shot_rounds - 1
 	if magazine > 0:
 		magazine -= 1
 		chambered = true
