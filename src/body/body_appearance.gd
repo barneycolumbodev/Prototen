@@ -5,12 +5,19 @@ extends Node3D
 ## (assets/characters/operative, raw_assets/characters/operative/build.py)
 ## plus every PartVisual of every part, mounted on its socket (a bone).
 ## The model has three meshes: the suit, the helmet and the bare head; set
-## `helmet_on` to swap the helmet for the head.
+## `helmet_on` to swap the helmet for the head, and `balaclava_on` to put the
+## open-face wool balaclava over the bare head.
 ## `rebuild()` after the loadout changes. Used by the body-status screen
 ## now; later by the player's full body (shadows, reflections) and the
 ## loadout screen.
 
 const MODEL_PATH: String = "res://assets/characters/operative/operative.gltf"
+## The balaclava (raw_assets/characters/operative/balaclava.py): the wool and
+## a patch of the face, skinned to the same skeleton.
+const BALACLAVA_PATH: String = "res://assets/characters/operative/balaclava.gltf"
+## Wool fuzz: a soft rim of light round the hood's edges.
+const WOOL_RIM: float = 0.5
+const WOOL_RIM_TINT: float = 0.65
 
 var loadout: BodyLoadout
 var skeleton: Skeleton3D
@@ -19,6 +26,15 @@ var helmet_on: bool = true:
 	set(v):
 		helmet_on = v
 		_apply_helmet()
+## The open-face wool balaclava over the bare head (the main menu, owner
+## 2026-12-14): it hides the neck, ears, jaw and hair and shows the face. The
+## bare head is hidden while it's on. The helmet, when on, wins.
+var balaclava_on: bool = false:
+	set(v):
+		balaclava_on = v
+		_apply_helmet()
+## The balaclava's meshes once mounted (the wool and the face).
+var balaclava: Array[MeshInstance3D] = []
 ## Mounted part pieces (for tests and the loadout screen), and the part each belongs to.
 var mounted: Array[Node3D] = []
 var mounted_ids: Array[StringName] = []
@@ -54,10 +70,36 @@ func part_mesh(part_name: String) -> MeshInstance3D:
 func _apply_helmet() -> void:
 	var helm: MeshInstance3D = part_mesh("operative_helmet")
 	var head: MeshInstance3D = part_mesh("operative_head")
+	var hood: bool = balaclava_on and not helmet_on
+	if hood and balaclava.is_empty() and skeleton:
+		_mount_balaclava()
 	if helm:
 		helm.visible = helmet_on
 	if head:
-		head.visible = not helmet_on
+		head.visible = not helmet_on and not (hood and not balaclava.is_empty())
+	for m: MeshInstance3D in balaclava:
+		m.visible = hood
+
+
+## The balaclava's skinned meshes onto this skeleton (its binds are by bone name).
+func _mount_balaclava() -> void:
+	var root: Node = (load(BALACLAVA_PATH) as PackedScene).instantiate()
+	for n: Node in root.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = n as MeshInstance3D
+		mi.get_parent().remove_child(mi)
+		mi.owner = null
+		skeleton.add_child(mi)
+		mi.transform = Transform3D.IDENTITY
+		mi.skeleton = mi.get_path_to(skeleton)
+		if mi.name == "balaclava":
+			var wool: BaseMaterial3D = (mi.mesh.surface_get_material(0) as BaseMaterial3D).duplicate() as BaseMaterial3D
+			wool.rim_enabled = true
+			wool.rim = WOOL_RIM
+			wool.rim_tint = WOOL_RIM_TINT
+			wool.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			mi.material_override = wool
+		balaclava.append(mi)
+	root.free()
 
 
 static func _mat(albedo: Color, rough: float, metal: float, emission: Color) -> StandardMaterial3D:
