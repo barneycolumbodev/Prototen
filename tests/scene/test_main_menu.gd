@@ -35,7 +35,6 @@ func test_he_smokes() -> void:
 	s.hold_t = 1.6  # drawing on it
 	await wait_process_frames(4)
 	var lips: Vector3 = s.global_transform * s.lips()
-	assert_lt(s._hood.to_global(MenuSmoker.LIPS_REST).distance_to(lips), 0.001, "hood follows the posed head")
 	var filter_end: Vector3 = s.cig.global_position
 	assert_lt(filter_end.distance_to(lips), 0.03, "filter on his lips (%.3f m)" % filter_end.distance_to(lips))
 	assert_gt(s.drawing, 0.9, "drawing")
@@ -47,6 +46,21 @@ func test_he_smokes() -> void:
 	s.hold_t = 3.4  # breathing out
 	await wait_process_frames(2)
 	assert_true(s.breath_smoke.emitting, "smoke out of his mouth")
+
+
+func test_he_wears_the_open_face_balaclava() -> void:
+	var a: BodyAppearance = menu.smoker.appearance
+	assert_eq(a.balaclava.size(), 2, "the wool and the face")
+	for m: MeshInstance3D in a.balaclava:
+		assert_true(m.visible, "%s shows" % m.name)
+		assert_eq(m.get_node(m.skeleton), a.skeleton, "%s rides his skeleton" % m.name)
+		assert_not_null(m.skin, "%s is skinned" % m.name)
+	assert_false(a.part_mesh("operative_head").visible, "the bare head (neck, ears, hair) is hidden")
+	a.helmet_on = true  # Y on the loadout screen
+	assert_false(a.balaclava[0].visible, "the helmet replaces it")
+	assert_false(a.part_mesh("operative_head").visible, "no bare head under the helmet")
+	a.helmet_on = false
+	assert_true(a.balaclava[0].visible, "back on with the helmet off")
 
 
 func test_he_leans_on_the_wall() -> void:

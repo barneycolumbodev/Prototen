@@ -46,7 +46,6 @@ var ember_light: OmniLight3D
 var tip_smoke: GPUParticles3D
 var breath_smoke: GPUParticles3D
 
-var _hood: MeshInstance3D
 var _ember_mat: StandardMaterial3D
 var _rest_g: Array[Transform3D] = []
 var _rest_l: Array[Transform3D] = []
@@ -68,10 +67,10 @@ func _ready() -> void:
 	_rng.seed = 2026
 	appearance = BodyAppearance.new()
 	appearance.helmet_on = false
+	# The open-face wool balaclava (owner, 2026-12-14): the face shows, the neck, ears and hair don't.
+	appearance.balaclava_on = true
 	add_child(appearance)
 	skeleton = appearance.skeleton
-	_hood = preload("res://src/ui/main_menu/balaclava.gd").new()
-	add_child(_hood)
 	_read_rest()
 	_build_cigarette()
 	_build_smoke()
@@ -186,7 +185,6 @@ func _solve() -> void:
 	for i: int in _order:
 		_pose_bone(i)
 	_apply()
-	_hood.transform = _acc[bone(&"head")]
 	_place_cigarette()
 
 
