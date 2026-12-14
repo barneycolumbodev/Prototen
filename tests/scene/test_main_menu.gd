@@ -35,6 +35,7 @@ func test_he_smokes() -> void:
 	s.hold_t = 1.6  # drawing on it
 	await wait_process_frames(4)
 	var lips: Vector3 = s.global_transform * s.lips()
+	assert_lt(s._hood.to_global(MenuSmoker.LIPS_REST).distance_to(lips), 0.001, "hood follows the posed head")
 	var filter_end: Vector3 = s.cig.global_position
 	assert_lt(filter_end.distance_to(lips), 0.03, "filter on his lips (%.3f m)" % filter_end.distance_to(lips))
 	assert_gt(s.drawing, 0.9, "drawing")
