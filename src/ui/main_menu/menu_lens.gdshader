@@ -19,12 +19,14 @@ void fragment() {
 	vec3 scene = textureLod(frame, uv, blur * 3.85).rgb;
 	vec3 spill = textureLod(frame, uv, 5.0).rgb;
 
-	// Diffuse the lanterns into the shadows, with a cooler black point.
-	scene = scene * (1.0 - 0.36 * blur) + spill * spill * 0.38;
-	scene += vec3(0.008, 0.019, 0.027);
+	// Diffuse the lanterns into the shadows. The grade keeps the street's own
+	// warm red and orange, the tone of the wide menu before the close-up: no
+	// colour lift in the blacks, a light vignette, and a neutral dark wash on
+	// the left so the type reads.
+	scene = scene * (1.0 - 0.08 * blur) + spill * spill * 0.38;
 	float edge = smoothstep(0.28, 0.74, length(uv - vec2(0.58, 0.43)));
-	scene *= 1.0 - 0.63 * edge;
+	scene *= 1.0 - 0.22 * edge;
 	float wash = 1.0 - smoothstep(0.20, 0.57, uv.x);
-	scene = mix(scene, vec3(0.012, 0.036, 0.046), wash * 0.88);
+	scene = mix(scene, vec3(0.01, 0.012, 0.016), wash * 0.82);
 	COLOR = vec4(scene, 1.0);
 }

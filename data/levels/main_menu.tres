@@ -25,5 +25,5 @@ ember_energy_idle = 0.12
 ember_energy_drag = 0.55
 ember_range = 0.6
 key_position = Vector3(-13.6, 2.33, -11.18)
-key_color = Color(0.58, 0.87, 1, 1)
+key_color = Color(0.62, 0.74, 1, 1)
 key_energy = 1.95
