@@ -32,7 +32,7 @@ const MAPS: Array[Array] = [
 static var open_kit_on_load: bool = false
 const C_ACCENT: Color = Color(0.36, 0.86, 0.78)
 const C_TEXT: Color = Color(0.86, 0.88, 0.88)
-const C_DIM: Color = Color(0.52, 0.58, 0.6)
+const C_DIM: Color = Color(0.66, 0.73, 0.75)
 
 var config: MenuSceneConfig
 var smoker: MenuSmoker
@@ -45,6 +45,8 @@ var map_index: int = 0
 var framing: float = 0.0
 var _framing_to: float = 0.0
 var _clock: float = 0.0
+var _sign: SpotLight3D
+var _lens: ShaderMaterial
 var _starting: bool = false
 var _ui: CanvasLayer
 var _panel: Control
@@ -133,6 +135,17 @@ func _build_key_light() -> void:
 	add_child(key)
 	key.look_at_from_position(config.key_position, config.figure_position + Vector3.UP * 1.3)
 
+	# Red spill from the restaurant sign catches the hair and shoulder.
+	_sign = SpotLight3D.new()
+	_sign.name = "SignLight"
+	_sign.light_color = Color(1.0, 0.23, 0.09)
+	_sign.light_cull_mask = key.light_cull_mask
+	_sign.spot_range = 3.0
+	_sign.spot_angle = 40.0
+	add_child(_sign)
+	_sign.look_at_from_position(config.figure_position + Vector3(-1.25, 2.2, -0.65),
+			config.figure_position + Vector3(0, 1.55, -0.2))
+
 
 # ------------------------------------------------------------------ camera
 
@@ -140,6 +153,12 @@ func _place_camera() -> void:
 	var k: float = framing * framing * (3.0 - 2.0 * framing)
 	var pos: Vector3 = config.main_cam_position.lerp(config.loadout_cam_position, k)
 	var look: Vector3 = config.main_cam_target.lerp(config.loadout_cam_target, k)
+	# Ease into the portrait, keeping the full outfit visible in the kit picker.
+	if kit and kit.visible:
+		pos = config.kit_cam_position
+		look = config.kit_cam_target
+	else:
+		pos += (pos - look) * 0.16 * exp(-_clock * 0.8) * (1.0 - k)
 	var dr: float = config.cam_drift
 	pos += Vector3(sin(_clock * 0.21) * dr, sin(_clock * 0.17 + 1.0) * dr * 0.5, cos(_clock * 0.13) * dr)
 	camera.look_at_from_position(pos, look)
@@ -148,9 +167,13 @@ func _place_camera() -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	_sign.light_energy = 3.2 + 0.28 * sin(_clock * 2.3) + 0.12 * sin(_clock * 13.7)
 	if not is_equal_approx(framing, _framing_to):
 		framing = move_toward(framing, _framing_to, delta / maxf(config.cam_move_time, 0.05))
 	_place_camera()
+	if _panel.visible:
+		var tip := camera.unproject_position(smoker.ember_position())
+		_lens.set_shader_parameter(&"ember_uv", tip / get_viewport().get_visible_rect().size)
 	# Back from Options (the pause menu) or the loadout: the cursor on the list.
 	if _panel.visible and not _starting and get_viewport().gui_get_focus_owner() == null and not PauseMenu.is_open():
 		_focus()
@@ -166,43 +189,34 @@ func _build_ui() -> void:
 	_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(_panel)
-	# A dark wash on the left so the text reads over the street.
-	var wash: TextureRect = TextureRect.new()
-	var g: Gradient = Gradient.new()
-	g.set_color(0, Color(0.01, 0.012, 0.016, 0.82))
-	g.set_color(1, Color(0.01, 0.012, 0.016, 0.0))
-	var gt: GradientTexture2D = GradientTexture2D.new()
-	gt.gradient = g
-	gt.width = 128
-	gt.height = 4
-	wash.texture = gt
-	wash.stretch_mode = TextureRect.STRETCH_SCALE
-	wash.anchor_right = 0.5
-	wash.anchor_bottom = 1.0
-	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_panel.add_child(wash)
+	# Apply the lens to the street only, before drawing the menu type.
+	var lens := ColorRect.new()
+	_lens = ShaderMaterial.new()
+	_lens.shader = preload("res://src/ui/main_menu/menu_lens.gdshader")
+	lens.material = _lens
+	lens.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_child(lens)
 	var box: VBoxContainer = VBoxContainer.new()
 	box.anchor_left = 0.0
 	box.anchor_top = 0.0
 	box.anchor_bottom = 1.0
 	box.offset_left = 64.0
-	box.offset_top = 56.0
-	box.offset_bottom = -40.0
-	box.offset_right = 520.0
+	box.offset_top = 50.0
+	box.offset_bottom = -32.0
+	box.offset_right = 488.0
 	box.add_theme_constant_override("separation", 4)
 	_panel.add_child(box)
-	var title: Label = Label.new()
-	title.text = "GRAFT"
-	var fv: FontVariation = FontVariation.new()
-	fv.base_font = ThemeDB.fallback_font
-	fv.spacing_glyph = 10
-	fv.variation_embolden = 0.6
-	title.add_theme_font_override("font", fv)
-	title.add_theme_font_size_override("font_size", 64)
-	title.add_theme_color_override("font_color", C_TEXT)
+	var title := TextureRect.new()
+	title.texture = preload("res://src/ui/main_menu/graft.svg")
+	title.stretch_mode = TextureRect.STRETCH_KEEP
 	box.add_child(title)
-	var sub: Label = Label.new()
-	sub.text = "AUGMENTED INFANTRY  ·  PROTOTYPE"
+	var sub := Label.new()
+	sub.text = "AUGMENTED INFANTRY"
+	var spaced := FontVariation.new()
+	spaced.base_font = ThemeDB.fallback_font
+	spaced.spacing_glyph = 4
+	sub.add_theme_font_override("font", spaced)
 	sub.add_theme_font_size_override("font_size", 14)
 	sub.add_theme_color_override("font_color", C_ACCENT)
 	box.add_child(sub)
@@ -233,7 +247,7 @@ func _build_ui() -> void:
 	gap3.size_flags_stretch_ratio = 0.4
 	box.add_child(gap3)
 	var hints: Label = Label.new()
-	hints.text = "A  select      D-pad  move      ◀ ▶  change map      View  loadout"
+	hints.text = "A  select      D-pad  move      ‹ ›  change map      View  loadout"
 	hints.add_theme_font_size_override("font_size", 13)
 	hints.add_theme_color_override("font_color", C_DIM)
 	box.add_child(hints)
@@ -248,18 +262,17 @@ func _add(id: String, text: String, cb: Callable) -> void:
 	var b: Button = Button.new()
 	b.text = text
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(380, 46)
-	b.add_theme_font_size_override("font_size", 22)
+	b.custom_minimum_size = Vector2(380, 44)
+	b.add_theme_font_size_override("font_size", 20)
 	b.add_theme_color_override("font_color", C_TEXT)
-	b.add_theme_color_override("font_focus_color", Color.WHITE)
-	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	for state: StringName in [&"font_focus_color", &"font_hover_color", &"font_pressed_color", &"font_hover_pressed_color"]:
+		b.add_theme_color_override(state, Color(0.015, 0.06, 0.07))
 	var plain: StyleBoxFlat = StyleBoxFlat.new()
 	plain.bg_color = Color(0, 0, 0, 0)
 	plain.content_margin_left = 18
 	var lit: StyleBoxFlat = StyleBoxFlat.new()
-	lit.bg_color = Color(C_ACCENT.r, C_ACCENT.g, C_ACCENT.b, 0.16)
-	lit.border_color = C_ACCENT
-	lit.border_width_left = 4
+	lit.bg_color = C_ACCENT
+	lit.skew = Vector2(0.07, 0)
 	lit.content_margin_left = 18
 	b.add_theme_stylebox_override("normal", plain)
 	b.add_theme_stylebox_override("hover", lit)
@@ -288,7 +301,7 @@ func map_name() -> String:
 
 
 func _refresh() -> void:
-	_buttons["map"].text = "MAP   ◀  %s  ▶" % map_name().to_upper()
+	_buttons["map"].text = "MAP    ‹  %s  ›" % map_name().to_upper()
 	var acts: Array[String] = []
 	for a: ActivePartData in loadout.actives():
 		acts.append(a.display_name)

@@ -24,7 +24,7 @@ const WALL_Z: float = -0.34
 const CIG_FILTER: float = 0.024
 const CIG_PAPER: float = 0.068
 const CIG_R: float = 0.0042
-const CIG_HOLD: float = 0.03
+const CIG_HOLD: float = 0.047
 const EMBER_COLOR: Color = Color(1.0, 0.42, 0.12)
 const SMOKE_SHADER: Shader = preload("res://src/ui/main_menu/cig_smoke.gdshader")
 
@@ -46,6 +46,7 @@ var ember_light: OmniLight3D
 var tip_smoke: GPUParticles3D
 var breath_smoke: GPUParticles3D
 
+var _hood: MeshInstance3D
 var _ember_mat: StandardMaterial3D
 var _rest_g: Array[Transform3D] = []
 var _rest_l: Array[Transform3D] = []
@@ -69,6 +70,8 @@ func _ready() -> void:
 	appearance.helmet_on = false
 	add_child(appearance)
 	skeleton = appearance.skeleton
+	_hood = preload("res://src/ui/main_menu/balaclava.gd").new()
+	add_child(_hood)
 	_read_rest()
 	_build_cigarette()
 	_build_smoke()
@@ -176,13 +179,14 @@ func _solve() -> void:
 	if look_from != Vector3.INF:
 		var cam: Vector3 = global_transform.affine_inverse() * look_from
 		yaw = clampf(atan2(cam.x, cam.z), -0.5, 0.5) * 0.55 + 0.05 * sin(_clock * 0.37)
-	var pitch: float = deg_to_rad(9.0 - 16.0 * exhaling - 4.0 * raise)
+	var pitch: float = deg_to_rad(11.0 - 8.0 * exhaling - 4.0 * raise)
 	_d[bone(&"neck")] = Quaternion(Vector3.UP, yaw * 0.4) * Quaternion(Vector3.RIGHT, pitch * 0.5)
 	_d[bone(&"head")] = Quaternion(Vector3.UP, yaw * 0.6) * Quaternion(Vector3.RIGHT, pitch * 0.5 + deg_to_rad(4.0))
 	_d[bone(&"clavicle.R")] = Quaternion(Vector3.BACK, deg_to_rad(-4.0 * raise))
 	for i: int in _order:
 		_pose_bone(i)
 	_apply()
+	_hood.transform = _acc[bone(&"head")]
 	_place_cigarette()
 
 
@@ -390,7 +394,7 @@ func _place_cigarette() -> void:
 	var palm_rest: Vector3 = (Vector3(1, 0, 0) - hd * hd.x).normalized()
 	var palm: Vector3 = (hb * palm_rest).normalized()
 	var along: Vector3 = (fingers.origin - hand.origin).normalized()
-	var hold: Vector3 = fingers.origin + along * 0.03
+	var hold: Vector3 = fingers.origin + along * 0.053
 	var filter_end: Vector3 = hold + palm * CIG_HOLD
 	var axis: Vector3 = -palm
 	var side: Vector3 = along.cross(axis).normalized()
@@ -399,8 +403,8 @@ func _place_cigarette() -> void:
 
 
 func _build_smoke() -> void:
-	tip_smoke = _smoke_emitter(18, 2.8, 0.035, Vector3(0.02, 0.09, 0.0), 0.05, 0.12, 0.3, 2.2, 0.28)
-	breath_smoke = _smoke_emitter(36, 2.4, 0.07, Vector3(0.01, 0.05, 0.0), 0.35, 0.75, 0.5, 2.6, 0.22)
+	tip_smoke = _smoke_emitter(32, 2.8, 0.044, Vector3(0.02, 0.09, 0.0), 0.05, 0.12, 0.3, 2.2, 0.38)
+	breath_smoke = _smoke_emitter(48, 2.4, 0.085, Vector3(0.01, 0.05, 0.0), 0.35, 0.75, 0.5, 2.6, 0.32)
 	breath_smoke.emitting = false
 	tip_smoke.emitting = true
 

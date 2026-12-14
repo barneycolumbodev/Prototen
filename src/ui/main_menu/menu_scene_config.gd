@@ -1,7 +1,7 @@
 class_name MenuSceneConfig
 extends Resource
 ## Staging of the main menu (owner, 2026-11-14): where the operative leans
-## on the Chinatown restaurant front, the two camera framings and the
+## on the Chinatown restaurant front, the three camera framings and the
 ## cigarette's rhythm. Positions are Godot world coordinates on the
 ## Chinatown map. Values in data/levels/main_menu.tres.
 
@@ -15,8 +15,11 @@ extends Resource
 @export_group("Camera")
 @export var fov: float = 38.0
 ## The main menu: he stands right of centre, the menu on the left.
-@export var main_cam_position: Vector3 = Vector3(-14.45, 1.45, -8.2)
-@export var main_cam_target: Vector3 = Vector3(-16.1, 1.2, -11.9)
+@export var main_cam_position: Vector3 = Vector3(-14.55, 1.53, -11.16)
+@export var main_cam_target: Vector3 = Vector3(-15.66, 1.51, -11.82)
+## The Survival kit picker keeps the full outfit in view.
+@export var kit_cam_position: Vector3 = Vector3(-14.45, 1.45, -8.2)
+@export var kit_cam_target: Vector3 = Vector3(-16.1, 1.2, -11.9)
 ## The loadout screen: he stands in the clear left quarter of the screen.
 @export var loadout_cam_position: Vector3 = Vector3(-15.2, 1.15, -7.7)
 @export var loadout_cam_target: Vector3 = Vector3(-13.6, 0.95, -11.8)
@@ -39,6 +42,6 @@ extends Resource
 
 @export_group("Key light")
 ## A soft light from the street side on him only (the map is baked).
-@export var key_position: Vector3 = Vector3(-13.2, 2.6, -9.6)
-@export var key_color: Color = Color(0.62, 0.74, 1.0)
-@export var key_energy: float = 1.3
+@export var key_position: Vector3 = Vector3(-13.6, 2.33, -11.18)
+@export var key_color: Color = Color(0.58, 0.87, 1.0)
+@export var key_energy: float = 1.95
