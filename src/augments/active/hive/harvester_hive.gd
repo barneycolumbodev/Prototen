@@ -486,11 +486,11 @@ func _witnesses(at: Vector3) -> void:
 		var k: float = 1.0 - d / cfg.witness_m
 		w.morale -= cfg.witness_morale * k
 		w.suppression = minf(w.suppression + cfg.witness_suppression * k, 1.0)
-		if d < nd:
+		if d < nd and Squad._can_see(w, at):
 			nd = d
 			nearest = w
 	if nearest:
-		nearest.speak(&"flee")
+		nearest._callout(&"hive_horror")
 
 
 func _feed(delta: float) -> void:

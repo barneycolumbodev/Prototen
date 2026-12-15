@@ -383,8 +383,12 @@ func _land_cut(part: StaticBody3D, at: Vector3, velocity: Vector3, outer: bool) 
 	var k: float = clampf(speed / (cfg.min_cut_speed * 2.5), 0.6, 1.5)
 	var metal: bool = part.get_meta(&"armor", false)
 	var precision: bool = outer and sim.extension >= cfg.crack_min_extension and sim.speed >= cfg.crack_speed
+	var victim: Enemy = target as Enemy
+	var before: int = victim.body.severed.size() if victim and victim.alive else -1
 	AugHit.strike_surface(part, weapon, player, at, velocity.normalized(), cut_damage() * k, cfg.impulse,
 			cfg.energy_j * k, DamageInfo.Type.BLADE, not metal)
+	if before >= 0 and victim.squad and victim.body.severed.size() > before:
+		victim.squad.witness_callout(&"whip_terror", at, victim)
 	_feedback.contact(at, speed, precision, metal)
 	contacted.emit(target, at, controller.manual, precision)
 

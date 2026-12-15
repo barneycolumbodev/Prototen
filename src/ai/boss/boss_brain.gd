@@ -142,10 +142,10 @@ func on_hurt(damage: float, hit: BallisticHit) -> void:
 	var gauss: bool = hit != null and hit.weapon != null and hit.weapon.gore_style == &"gauss"
 	if (_window >= cfg.stagger_damage or gauss) and _immune <= 0.0:
 		stagger()
-	if not enraged and health_fraction() < cfg.rage_at:
+	if not enraged and e.health > 0.0 and health_fraction() <= cfg.rage_at:
 		enraged = true
 		Sfx.play_at(&"boss_roar", e.body.head_position(), 4.0, 0.03)
-		EventBus.callout.emit(e.config.callsign, "Enough!", e.global_position)
+		e._callout(&"boss_incense_rage", true)
 
 
 ## Boss hardware interruption point. Later boss rigs can retract their
@@ -450,6 +450,7 @@ func _in_air(p: Player, at: Vector3) -> bool:
 
 func _start_cannon() -> void:
 	_enter(Phase.CANNON)
+	e._callout(&"boss_incense_gauss", true)
 	_locked = false
 	_shots_left = cfg.rage_shots if enraged else cfg.cannon_shots
 	e._stop()
@@ -628,7 +629,7 @@ func go_down() -> void:
 	e.remove_from_group(&"aim_assist_targets")
 	e.remove_from_group(&"suppressible")
 	e._release_token()
-	e.vocal(&"death_groan", 4.0, 0.03)
+	e._callout(&"boss_incense_kneel", true)
 	Sfx.play_at(&"body_fall", e.global_position + Vector3.UP * 0.4, 4.0, 0.05)
 	EventBus.music_cue.emit(&"boss_kneel")
 	if hw:

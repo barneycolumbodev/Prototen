@@ -270,6 +270,15 @@ func _ready() -> void:
 		_hum.stream = loop[0]
 	add_child(_hum)
 	state_changed.connect(_on_state_changed)
+	EventBus.ballistic_hit.connect(_on_return_hit)
+
+
+func _on_return_hit(hit: BallisticHit) -> void:
+	if _volley == 0 or hit.volley_id != _volley or hit.shooter != player or not hit.collider is HitboxPart:
+		return
+	var survivor: Enemy = (hit.collider as HitboxPart).target as Enemy
+	if survivor and survivor.alive:
+		survivor._callout(&"catcher_shock", false, 1)
 
 
 func _exit_tree() -> void:
@@ -437,10 +446,10 @@ func _update_catcher() -> void:
 
 
 ## Ballistics: a round flew into the field. True = taken.
-func _on_catch(weapon: WeaponData, point: Vector3, velocity: Vector3, _shooter: Node) -> bool:
+func _on_catch(weapon: WeaponData, point: Vector3, velocity: Vector3, shooter: Node) -> bool:
 	if not _catcher.enabled:
 		return false
-	return _take(weapon, point, velocity)
+	return _take(weapon, point, velocity, shooter)
 
 
 ## Rounds that reach the body from the front (under the field): caught too.
@@ -450,7 +459,7 @@ func _intercept(hit: BallisticHit, amount: float) -> float:
 	var fwd: Vector3 = -player.camera().global_basis.z
 	if fwd.dot(-hit.direction) < _catcher.cos_arc:
 		return amount
-	if _take(hit.weapon, hit.point, hit.direction * hit.speed_in):
+	if _take(hit.weapon, hit.point, hit.direction * hit.speed_in, hit.shooter):
 		return 0.0
 	return amount
 
@@ -460,7 +469,7 @@ static func is_gauss(w: WeaponData) -> bool:
 	return w != null and w.gore_style == &"gauss"
 
 
-func _take(weapon: WeaponData, point: Vector3, velocity: Vector3) -> bool:
+func _take(weapon: WeaponData, point: Vector3, velocity: Vector3, shooter: Node = null) -> bool:
 	if weapon == null:
 		return false
 	var now: int = Time.get_ticks_msec()
@@ -483,6 +492,8 @@ func _take(weapon: WeaponData, point: Vector3, velocity: Vector3) -> bool:
 	h.local = h.from
 	h.nose = (to_cam.basis * velocity.normalized()).normalized()
 	held.append(h)
+	if shooter is Enemy:
+		(shooter as Enemy)._callout(&"catcher_shock", false, 0 if _rng.randf() < 0.5 else 2)
 	caught_total += 1
 	# Eddy braking: the round's energy comes out as heat in the coils.
 	var energy: float = 0.5 * weapon.bullet_mass_g * 0.001 * h.speed * h.speed
@@ -647,9 +658,10 @@ func _launch(h: Held, cam: Camera3D) -> void:
 	var power: float = pow(v / maxf(h.weapon.muzzle_velocity, 1.0), 2.0)
 	var first: bool = _volley == 0
 	# Every round draws its own hot streak (Ballistics' glow rounds): no tracers needed.
-	var id: int = Ballistics.fire(h.weapon, origin, dir, player, Vector3.INF, _volley, power, cfg.return_color)
 	if first:
-		_volley = id
+		_volley = Ballistics.next_shot_id()
+	Ballistics.fire(h.weapon, origin, dir, player, Vector3.INF, _volley, power, cfg.return_color)
+	if first:
 		_on_first_launch(dir)
 	thrown_total += 1
 	if thrown_total % 3 == 0:

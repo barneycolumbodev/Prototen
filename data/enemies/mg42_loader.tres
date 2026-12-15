@@ -13,6 +13,7 @@ script = ExtResource("1")
 outfits = Array[ExtResource("o0")]([ExtResource("o1"), ExtResource("o2")])
 display_name = "MG42 Loader"
 callsign = "MG LOADER"
+voice_pool = Array[StringName]([&"mg42"])
 plate_carrier = false
 rim_color = Color(0.92, 0.72, 0.24, 1)
 rim_strength = 1.1

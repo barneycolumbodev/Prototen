@@ -44,6 +44,7 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	add_to_group(&"boss_cinematic")
 	_rng.randomize()
 	cfg = boss.config.boss
 	if not landing.is_finite():
@@ -152,6 +153,15 @@ func _process(delta: float) -> void:
 			Sfx.play_at(&"boss_flex", boss.body.chest_position(), 4.0, 0.02)
 		if not _roared and ct >= 1.85:
 			_roared = true
+			# CombatHud is hidden during the entrance. Show the same line
+			# in the lower letterbox until the camera hands back.
+			var subtitle: Label = RunUi.label(boss._callout(&"boss_incense_intro", true), 20)
+			subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			subtitle.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+			subtitle.offset_top = -58
+			subtitle.offset_bottom = -16
+			subtitle.add_theme_constant_override("outline_size", 4)
+			_ui.add_child(subtitle)
 			Sfx.play_at(&"boss_roar", boss.body.head_position(), 8.0, 0.0)
 			_shake = maxf(_shake, 0.5)
 			_rumble(0.4, 0.7, 0.6)

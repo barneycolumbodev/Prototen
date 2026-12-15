@@ -27,6 +27,7 @@ var _claimed: Dictionary = {}
 var _shooters: Array[Enemy] = []
 var _player: Player
 var _last_callout: float = -99.0
+var _last_reaction: float = -99.0
 ## Wave modes: how the squad hunts and coordinates. Null: it doesn't.
 var hunt: HuntConfig
 ## The squad's picture of where he is, and the clock (seconds, scaled time).
@@ -53,6 +54,7 @@ var _last_prune_frame: int = -1
 ## Active decoy override (PS-2 Acoustic Lure): redirects lookouts, searches, and dogs.
 var decoy_pos: Vector3 = Vector3.INF
 var decoy_until: float = 0.0
+var _decoy_found: bool = false
 ## Last uncloaked operative position so lookouts never track a cloaked player live.
 var _last_uncloaked: Vector3 = Vector3.INF
 
@@ -63,6 +65,8 @@ func _ready() -> void:
 
 
 func set_decoy(pos: Vector3, duration: float) -> void:
+	if not has_active_decoy() or not pos.is_equal_approx(decoy_pos):
+		_decoy_found = false
 	decoy_pos = pos
 	decoy_until = clock + maxf(duration, 0.0)
 
@@ -331,14 +335,38 @@ func officer_near(e: Enemy) -> bool:
 	return false
 
 
-## `from` says a line for `situation` (VoiceLines), unless someone spoke
-## less than CALLOUT_GAP ago (`force` ignores that).
-func callout(from: Enemy, situation: StringName, force: bool = false) -> void:
+## A reaction may supersede generic chatter (contact, man down), but
+## never triggers a chorus when several men notice the same event.
+func callout(from: Enemy, situation: StringName, force: bool = false, index: int = -1) -> String:
 	var now: float = Time.get_ticks_msec() * 0.001
-	if not force and now - _last_callout < CALLOUT_GAP:
-		return
-	if from.speak(situation) != "":
+	var reactive: bool = situation not in VoiceLines.LEGACY
+	if not force and now - (_last_reaction if reactive else _last_callout) < CALLOUT_GAP:
+		return ""
+	var line: String = from.speak(situation, index)
+	if line != "":
 		_last_callout = now
+		if reactive:
+			_last_reaction = now
+	return line
+
+
+## Only the nearest free squadmate with a clear view speaks.
+func witness_callout(situation: StringName, at: Vector3, victim: Enemy, index: int = -1) -> void:
+	if Time.get_ticks_msec() * 0.001 - _last_reaction < CALLOUT_GAP:
+		return
+	var nearest: Enemy
+	var best: float = INF
+	for e: Enemy in members:
+		if not is_instance_valid(e) or e == victim or not e.alive or e.boss or e.held or e.clinched or e.engulfed:
+			continue
+		if e.state in [Enemy.State.SURRENDER, Enemy.State.COWER]:
+			continue
+		var d: float = e.global_position.distance_squared_to(at)
+		if d < best and d <= e.config.sight_range ** 2 and _can_see(e, at):
+			best = d
+			nearest = e
+	if nearest:
+		callout(nearest, situation, false, index)
 
 
 ## Someone broke and ran: a Red Pole nearby shouts at them to hold.
@@ -459,7 +487,7 @@ func cover_hides(c: Vector3, p: Player) -> bool:
 	return at.distance_to(c) < 2.6
 
 
-func _can_see(e: Enemy, at: Vector3) -> bool:
+static func _can_see(e: Enemy, at: Vector3) -> bool:
 	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(e.body.head_position(), at, Ballistics.LAYER_WORLD)
 	return e.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
@@ -493,6 +521,15 @@ func on_ambush_witness(victim: Enemy) -> void:
 
 func _physics_process(delta: float) -> void:
 	clock += delta
+	# Echoes refresh the same puck. Announce discovery once, on arrival.
+	if not _decoy_found and has_active_decoy():
+		for e: Enemy in members:
+			if not is_instance_valid(e) or not e.alive or e.passive:
+				continue
+			if e.global_position.distance_squared_to(decoy_pos) <= 2.5 ** 2 and _can_see(e, decoy_pos):
+				_decoy_found = true
+				callout(e, &"lure_confused")
+				break
 	if hunt == null:
 		return
 	var p: Player = player()

@@ -65,6 +65,9 @@ signal score_changed(kills: int, hostiles: int)
 ## An enemy weapon was caught out of midair (Snatch, docs/design.md §5.7d).
 @warning_ignore("unused_signal")
 signal weapon_snatched(weapon_id: StringName, weapon_name: String)
+## Confirmed Shrike kills, separate from other explosions.
+@warning_ignore("unused_signal")
+signal drone_detonated(kills: int)
 ## A snatched first-person melee weapon hit a target (Fire Axe / Cleaver).
 ## style: &"light", &"power", &"embed", &"wrench", &"throw".
 @warning_ignore("unused_signal")

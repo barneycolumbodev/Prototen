@@ -129,8 +129,11 @@ func test_wave_5_brings_the_incense_master_and_his_drop() -> void:
 	assert_true(landed, "the entrance ends and he fights")
 	assert_true(map.player.input_enabled)
 	assert_gt(run.director.queue.size() + run.director.alive() - 1, 0, "with escorts")
-	# Beat him, execute him, clear the escorts.
+	# Clear his escorts first so the last kill lands during the execution.
 	run.director.queue.clear()
+	for e: Enemy in run.director.enemies:
+		if is_instance_valid(e) and e != boss and e.alive:
+			e.die(null, &"chest")
 	boss.die(null, &"chest")
 	assert_true(boss.alive and boss.boss.is_down(), "on his knee")
 	await wait_physics_frames(5)
@@ -138,9 +141,11 @@ func test_wave_5_brings_the_incense_master_and_his_drop() -> void:
 	boss.boss.execution.script_start()
 	await wait_until(func() -> bool: return boss.boss.execution.done, 9.0)
 	assert_false(boss.alive)
-	_kill_all(run)
+	assert_true(boss.boss.execution.done)
+	assert_false(run.terminal_screen.visible, "the terminal never interrupts the execution")
 	await wait_until(func() -> bool: return run.terminal_screen.visible, 8.0)
 	assert_true(run.terminal_screen.visible, "Terminal opens with Boss Core choice")
+	assert_has(RadioDirector.played_this_run, &"boss_incense_dead")
 	assert_false(run.terminal_screen.boss_resolved)
 	var o: RunState.Offer = run.terminal_screen.boss_offer
 	assert_not_null(o)

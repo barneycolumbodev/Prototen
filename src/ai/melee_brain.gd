@@ -138,8 +138,7 @@ func decide() -> void:
 	if d <= cfg.charge_range:
 		if phase != Phase.CHARGE:
 			_enter(Phase.CHARGE, 0.0)
-			if _rng.randf() < 0.6:
-				e._callout(&"advance")
+			e._callout(&"hatchet_charge")
 		e.tactic = Enemy.Tactic.ADVANCE
 		var target: Vector3 = p.global_position
 		if _watched_for > 0.4 and d > 4.5:
@@ -324,8 +323,7 @@ func _start_chop() -> void:
 	_windup_damage = 0.0
 	e._stop()
 	e.body.play_chop(cfg.melee_windup)
-	if _rng.randf() < 0.5:
-		e.vocal(&"enemy_pain", 1.0, 0.2)  # a grunt as the blade goes up
+	e._callout(&"hatchet_charge")
 
 
 func _windup(p: Player, delta: float) -> void:

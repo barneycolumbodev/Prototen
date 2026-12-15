@@ -1,0 +1,270 @@
+{
+  "enemy": {
+    "legacy": [
+      "contact",
+      "flee",
+      "surrender",
+      "cower",
+      "gut",
+      "legs",
+      "reload",
+      "man_down",
+      "officer_down",
+      "pinned",
+      "lost",
+      "advance",
+      "burning",
+      "grabbed",
+      "limb_off",
+      "rally",
+      "flank",
+      "suppress",
+      "hunt"
+    ],
+    "lines": {
+      "advance": [
+        "Move up!",
+        "Rush him!",
+        "Go, go, go!"
+      ],
+      "boss_incense_gauss": [
+        "Stay still—let's test your plates!",
+        "Let's see your cover stop this!"
+      ],
+      "boss_incense_intro": [
+        "You bled my boys on my docks. Let's see what your chrome is worth!",
+        "Step out, ghost. Time to settle the ledger!"
+      ],
+      "boss_incense_kneel": [
+        "Do it then... finish it...",
+        "Damn... machine..."
+      ],
+      "boss_incense_rage": [
+        "Enough games! I'll tear every wire out of you!",
+        "You think you're the only one with black-market iron?!"
+      ],
+      "burning": [
+        "I'm burning!",
+        "Put it out!"
+      ],
+      "catcher_shock": [
+        "He's catching our bullets!",
+        "Stop shooting—he's throwing it back!",
+        "Hold fire! Magnetic shield!"
+      ],
+      "clinch_shield": [
+        "Hold fire! He's got one of ours!",
+        "Don't hit Ah-Ming—shoot around him!",
+        "He's using him as a shield!"
+      ],
+      "cloak_vanish": [
+        "Where the hell—he just vanished!",
+        "Optical cloak! Watch your backs!",
+        "He's invisible! Sweep the street!"
+      ],
+      "contact": [
+        "Augment!",
+        "Contact!",
+        "It's him, the augment!",
+        "There! Shoot him!",
+        "Over there!"
+      ],
+      "cower": [
+        "No! No! No!",
+        "Help me!",
+        "Stay away from me!"
+      ],
+      "drone_spotted": [
+        "Drone! Shoot it out of the sky!",
+        "Watch the air—suicide drone!",
+        "Eyes up! Killer drone incoming!"
+      ],
+      "flamer_can_panic": [
+        "Watch the can! He's aiming for the can!",
+        "He blew Ah-Wai up!"
+      ],
+      "flamer_spray": [
+        "Cook the chrome off him!",
+        "Burn, bastard, burn!",
+        "Light him up!"
+      ],
+      "flank": [
+        "Flank him!",
+        "Go around!",
+        "Get on his side!"
+      ],
+      "flee": [
+        "Run!",
+        "Pull back!",
+        "He's a machine!",
+        "Get out of here!"
+      ],
+      "gauss_terror": [
+        "That arm went right through the wall!",
+        "He's got a rail cannon on his arm!",
+        "Cover won't hold—move!"
+      ],
+      "grabbed": [
+        "Get off me!",
+        "Let me go!"
+      ],
+      "grenadier_lob": [
+        "40 mil out! Flush him!",
+        "Lobbing one over—heads down!",
+        "Nowhere to hide!"
+      ],
+      "gut": [
+        "I'm hit! I'm hit!",
+        "Argh, my gut!",
+        "I'm hit! Help me!"
+      ],
+      "hatchet_charge": [
+        "Chop him to pieces!",
+        "Your chrome won't save you!",
+        "Come here, tin man!"
+      ],
+      "hive_horror": [
+        "Oh god, it's eating him alive!",
+        "Bugs! They're stripping his skin off!",
+        "Stay back! Don't let those things touch you!"
+      ],
+      "hunt": [
+        "Spread out, find him!",
+        "He's close, find him!",
+        "Check every corner!"
+      ],
+      "legs": [
+        "My legs!",
+        "I can't walk!"
+      ],
+      "limb_off": [
+        "My arm! My arm!",
+        "Oh god, my arm!"
+      ],
+      "lost": [
+        "Where'd he go?",
+        "I lost him!",
+        "Find him!"
+      ],
+      "lure_confused": [
+        "It's a decoy! Check the flanks!",
+        "Nothing here—just a speaker!",
+        "Trap! He's behind us!"
+      ],
+      "man_down": [
+        "Man down!",
+        "They got Ah-Keung!",
+        "He's dead! He's dead!",
+        "Brother's down!"
+      ],
+      "mg42_deploy": [
+        "Tripod down—feed the belt!",
+        "Gun's up! Pin this lane!",
+        "Clear the firing line!"
+      ],
+      "mg42_reload": [
+        "Belt's dry! Feed me!",
+        "Loader's down—I'm loading solo!",
+        "Gunner's hit! Taking the MG!"
+      ],
+      "officer_down": [
+        "They got the Red Pole!",
+        "The Red Pole is down!"
+      ],
+      "pinned": [
+        "I'm pinned!",
+        "Keep your heads down!",
+        "He's got us pinned!"
+      ],
+      "rally": [
+        "Hold your ground!",
+        "Nobody runs!"
+      ],
+      "reload": [
+        "Reloading!",
+        "Cover me, reloading!",
+        "Changing mag!"
+      ],
+      "snatch_disarm": [
+        "He ripped my gun out of my hands!",
+        "Watch it, he took Ah-Fai's piece!",
+        "My weapon—he's got it!"
+      ],
+      "suppress": [
+        "Covering fire!",
+        "Pin him down!",
+        "Keep him down!"
+      ],
+      "surrender": [
+        "Don't shoot!",
+        "I give up!",
+        "Please! Enough!"
+      ],
+      "whip_terror": [
+        "Watch the wire! It cut him in half!",
+        "Keep distance—razor whip!"
+      ]
+    },
+    "path": "assets/audio/voice/{voice}/{situation}_{index}.ogg",
+    "pools": {
+      "default": [
+        "v1",
+        "v2",
+        "v3",
+        "v4",
+        "v5",
+        "v6"
+      ],
+      "flamer": [
+        "flamer"
+      ],
+      "grenadier": [
+        "grenadier"
+      ],
+      "hatchet_man": [
+        "hatchet"
+      ],
+      "incense_master": [
+        "boss_incense"
+      ],
+      "mg42_gunner": [
+        "mg42"
+      ],
+      "mg42_loader": [
+        "mg42"
+      ],
+      "red_pole": [
+        "red_pole"
+      ]
+    }
+  },
+  "handler": {
+    "lines": {
+      "boss_incense_dead": "Target flatlined. Clean work. Rip his hardware core or cash it in at the drop terminal—more vans are already rolling in.",
+      "boss_incense_warn": "Big thermal spike dropping straight into the block. That's the Incense Master—black-market Gauss prosthetic. Jump the ground pound and break line of sight when those coils whine.",
+      "breather_brutal_0": "Half the squad broke watching you toss their own guys around. Keep that pressure up.",
+      "breather_brutal_1": "Using their own iron against them—saves us ammo budget. Nice.",
+      "breather_clean_0": "Barely a scratch on your telemetry. Drop pod's unlocked—upgrade while they regroup.",
+      "breather_clean_1": "Textbook sweep. That frame's earning its keep. Terminal's live.",
+      "breather_ghost_0": "They're screaming into dead air trying to find you. Phantom protocol's working.",
+      "breather_ghost_1": "Drone telemetry looked clean. Keep your thermal signature low before the next wave.",
+      "breather_hot": "Core temp spiked hard last wave—consider cooling or a phase sink before you cook your own cloak.",
+      "breather_low_ammo": "Mag counts are getting thin. Hit Field Supplies or snatch hardware off the next pack.",
+      "breather_rough_0": "Your vitals are redlining—patch up at the terminal before wave %d hits.",
+      "breather_rough_1": "Too many hits through the weave. Grab a med-patch or rethink your cover.",
+      "debut_dogs": "They just slipped the kennels. German shepherds on your scent—listen for the growl and catch their leap with a strike or a Clinch.",
+      "debut_emp": "Black-market specialist incoming—carrying EMP charges and a drone jammer. Keep your distance or he'll brown out your hardware.",
+      "debut_flamer": "Arsonist on the field carrying pressurized aerosol. Keep your distance—or punch one clean round through the red can in his hand.",
+      "debut_grenadier": "Heads up—picked up a 40-millimeter launcher on the net. Watch for red impact markers and flush him out before he walks rounds over your cover.",
+      "debut_hatchet": "Triad blade-runners closing in. Fast, loud, no gun—sidestep the chop or put them down before they vault your cover.",
+      "debut_mg42": "Thermal's flagging a two-man belt-fed crew. Hit them while they're hauling the tripod—once it's planted, drop the loader or flank outside their firing arc.",
+      "intro_chinatown": "Signal's clean. Pier 3 is crawling with Triad muscle—docks are locked down until you clear the block. Stay moving; wet asphalt hides nothing on thermal.",
+      "intro_hotel": "You're inside the Golden Dragon. Elevators are still live—expect hit squads pouring out of the lift hall and street doors. Watch the gallery glass.",
+      "intro_jungle": "Daylight op, Red Teak logging camp. They're scattered through the treeline and paddies—use the trunks, hit fast, and don't get boxed in at the longhouse.",
+      "terminal_open_0": "Requisition uplink live. Pick fast.",
+      "terminal_open_1": "Supply channel open—make every cred count.",
+      "terminal_open_2": "Pod's down. Upgrade, patch up, and lock in."
+    },
+    "path": "assets/audio/radio/{id}.ogg"
+  }
+}

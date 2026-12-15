@@ -69,3 +69,34 @@ func test_the_squad_keeps_callouts_apart() -> void:
 	assert_eq(_heard.size(), 1, "the second waits for the gap")
 	sq.callout(b, &"officer_down", true)
 	assert_eq(_heard.size(), 2, "unless it's forced")
+
+
+func test_losing_a_cloaked_player_reacts_once_with_a_local_cue() -> void:
+	var e: Enemy = _target()
+	e.sees_player = true
+	room.player.body.cloak = 1.0
+	e._update_perception(0.1)
+	e._update_perception(0.1)
+	assert_false(e.sees_player)
+	assert_eq(_heard.size(), 1)
+	assert_has(VoiceLines.LINES[&"cloak_vanish"], _heard[0])
+	var index: int = VoiceLines.LINES[&"cloak_vanish"].find(_heard[0])
+	var clip: AudioStream = VoiceBank.get_clip(e.voice, &"cloak_vanish", index)
+	assert_same(e.mouth.stream, clip if clip else VoiceBank.CHIRP)
+	assert_eq(e.mouth.bus, &"Voice")
+
+
+func test_only_a_witness_can_warn_about_a_shield() -> void:
+	var sq: Squad = Squad.new()
+	add_child_autofree(sq)
+	var victim: Enemy = _target()
+	sq.add(victim)
+	sq.witness_callout(&"clinch_shield", victim.body.chest_position(), victim)
+	assert_true(_heard.is_empty())
+	var observer: Enemy = _target(1)
+	observer.global_position = victim.global_position + Vector3.RIGHT * 2.0
+	sq.add(observer)
+	sq.witness_callout(&"clinch_shield", victim.body.chest_position(), victim)
+	sq.witness_callout(&"clinch_shield", victim.body.chest_position(), victim)
+	assert_eq(_heard.size(), 1)
+	assert_has(VoiceLines.LINES[&"clinch_shield"], _heard[0])

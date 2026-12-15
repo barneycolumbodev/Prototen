@@ -7,6 +7,7 @@ extends RefCounted
 
 const DIR: String = "res://assets/audio/voice/"
 const VOICES: Array[StringName] = [&"v1", &"v2", &"v3", &"v4", &"v5", &"v6"]
+const LEGACY: Array[StringName] = [&"contact", &"flee", &"surrender", &"cower", &"gut", &"legs", &"reload", &"man_down", &"officer_down", &"pinned", &"lost", &"advance", &"burning", &"grabbed", &"limb_off", &"rally", &"flank", &"suppress", &"hunt"]
 const LINES: Dictionary[StringName, Array] = {
 	&"contact": ["Augment!", "Contact!", "It's him, the augment!", "There! Shoot him!", "Over there!"],
 	&"flee": ["Run!", "Pull back!", "He's a machine!", "Get out of here!"],
@@ -27,6 +28,25 @@ const LINES: Dictionary[StringName, Array] = {
 	&"flank": ["Flank him!", "Go around!", "Get on his side!"],
 	&"suppress": ["Covering fire!", "Pin him down!", "Keep him down!"],
 	&"hunt": ["Spread out, find him!", "He's close, find him!", "Check every corner!"],
+	&"cloak_vanish": ["Where the hell—he just vanished!", "Optical cloak! Watch your backs!", "He's invisible! Sweep the street!"],
+	&"drone_spotted": ["Drone! Shoot it out of the sky!", "Watch the air—suicide drone!", "Eyes up! Killer drone incoming!"],
+	&"hive_horror": ["Oh god, it's eating him alive!", "Bugs! They're stripping his skin off!", "Stay back! Don't let those things touch you!"],
+	&"gauss_terror": ["That arm went right through the wall!", "He's got a rail cannon on his arm!", "Cover won't hold—move!"],
+	&"whip_terror": ["Watch the wire! It cut him in half!", "Keep distance—razor whip!"],
+	&"catcher_shock": ["He's catching our bullets!", "Stop shooting—he's throwing it back!", "Hold fire! Magnetic shield!"],
+	&"snatch_disarm": ["He ripped my gun out of my hands!", "Watch it, he took Ah-Fai's piece!", "My weapon—he's got it!"],
+	&"clinch_shield": ["Hold fire! He's got one of ours!", "Don't hit Ah-Ming—shoot around him!", "He's using him as a shield!"],
+	&"lure_confused": ["It's a decoy! Check the flanks!", "Nothing here—just a speaker!", "Trap! He's behind us!"],
+	&"hatchet_charge": ["Chop him to pieces!", "Your chrome won't save you!", "Come here, tin man!"],
+	&"flamer_spray": ["Cook the chrome off him!", "Burn, bastard, burn!", "Light him up!"],
+	&"flamer_can_panic": ["Watch the can! He's aiming for the can!", "He blew Ah-Wai up!"],
+	&"grenadier_lob": ["40 mil out! Flush him!", "Lobbing one over—heads down!", "Nowhere to hide!"],
+	&"mg42_deploy": ["Tripod down—feed the belt!", "Gun's up! Pin this lane!", "Clear the firing line!"],
+	&"mg42_reload": ["Belt's dry! Feed me!", "Loader's down—I'm loading solo!", "Gunner's hit! Taking the MG!"],
+	&"boss_incense_intro": ["You bled my boys on my docks. Let's see what your chrome is worth!", "Step out, ghost. Time to settle the ledger!"],
+	&"boss_incense_gauss": ["Stay still—let's test your plates!", "Let's see your cover stop this!"],
+	&"boss_incense_rage": ["Enough games! I'll tear every wire out of you!", "You think you're the only one with black-market iron?!"],
+	&"boss_incense_kneel": ["Do it then... finish it...", "Damn... machine..."],
 }
 
 

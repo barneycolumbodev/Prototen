@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Spoken enemy callouts: every line in every triad voice (docs/design.md §5.6).
+"""Spoken enemy callouts: every legacy line in every triad voice (docs/design.md §5.6).
 
 Owner, 2026-11-11: "I can't hear the actual voices of them in the game."
 Until now callouts were subtitles only. This renders each line with
@@ -68,6 +68,29 @@ LINES = {
     "flank": ["Flank him!", "Go around!", "Get on his side!"],
     "suppress": ["Covering fire!", "Pin him down!", "Keep him down!"],
     "hunt": ["Spread out, find him!", "He's close, find him!", "Check every corner!"],
+}
+
+# Subtitled until the dedicated recordings arrive. Never send these to Kokoro.
+REACTIVE = {
+    "cloak_vanish": ["Where the hell—he just vanished!", "Optical cloak! Watch your backs!", "He's invisible! Sweep the street!"],
+    "drone_spotted": ["Drone! Shoot it out of the sky!", "Watch the air—suicide drone!", "Eyes up! Killer drone incoming!"],
+    "hive_horror": ["Oh god, it's eating him alive!", "Bugs! They're stripping his skin off!", "Stay back! Don't let those things touch you!"],
+    "gauss_terror": ["That arm went right through the wall!", "He's got a rail cannon on his arm!", "Cover won't hold—move!"],
+    "whip_terror": ["Watch the wire! It cut him in half!", "Keep distance—razor whip!"],
+    "catcher_shock": ["He's catching our bullets!", "Stop shooting—he's throwing it back!", "Hold fire! Magnetic shield!"],
+    "snatch_disarm": ["He ripped my gun out of my hands!", "Watch it, he took Ah-Fai's piece!", "My weapon—he's got it!"],
+    "clinch_shield": ["Hold fire! He's got one of ours!", "Don't hit Ah-Ming—shoot around him!", "He's using him as a shield!"],
+    "lure_confused": ["It's a decoy! Check the flanks!", "Nothing here—just a speaker!", "Trap! He's behind us!"],
+    "hatchet_charge": ["Chop him to pieces!", "Your chrome won't save you!", "Come here, tin man!"],
+    "flamer_spray": ["Cook the chrome off him!", "Burn, bastard, burn!", "Light him up!"],
+    "flamer_can_panic": ["Watch the can! He's aiming for the can!", "He blew Ah-Wai up!"],
+    "grenadier_lob": ["40 mil out! Flush him!", "Lobbing one over—heads down!", "Nowhere to hide!"],
+    "mg42_deploy": ["Tripod down—feed the belt!", "Gun's up! Pin this lane!", "Clear the firing line!"],
+    "mg42_reload": ["Belt's dry! Feed me!", "Loader's down—I'm loading solo!", "Gunner's hit! Taking the MG!"],
+    "boss_incense_intro": ["You bled my boys on my docks. Let's see what your chrome is worth!", "Step out, ghost. Time to settle the ledger!"],
+    "boss_incense_gauss": ["Stay still—let's test your plates!", "Let's see your cover stop this!"],
+    "boss_incense_rage": ["Enough games! I'll tear every wire out of you!", "You think you're the only one with black-market iron?!"],
+    "boss_incense_kneel": ["Do it then... finish it...", "Damn... machine..."],
 }
 
 # Voice id -> (Kokoro voice, language, pitch-up factor, render speed). The
@@ -194,8 +217,9 @@ class Listener:
 def write_gd():
     vo = ", ".join(f'&"{v}"' for v in VOICES)
     rows = []
-    for cat, lines in LINES.items():
-        items = ", ".join(json.dumps(s) for s in lines)
+    legacy = ", ".join(f'&"{cat}"' for cat in LINES)
+    for cat, lines in {**LINES, **REACTIVE}.items():
+        items = ", ".join(json.dumps(s, ensure_ascii=False) for s in lines)
         rows.append(f'\t&"{cat}": [{items}],')
     src = (
         "class_name VoiceLines\n"
@@ -206,6 +230,7 @@ def write_gd():
         "## n = index of the line.\n\n"
         "const DIR: String = \"res://assets/audio/voice/\"\n"
         f"const VOICES: Array[StringName] = [{vo}]\n"
+        f"const LEGACY: Array[StringName] = [{legacy}]\n"
         "const LINES: Dictionary[StringName, Array] = {\n" + "\n".join(rows) + "\n}\n\n\n"
         "static func path(voice: StringName, situation: StringName, index: int) -> String:\n"
         "\treturn \"%s%s/%s_%d.ogg\" % [DIR, voice, situation, index]\n"
@@ -220,7 +245,11 @@ def main():
     ap.add_argument("--verify", default="", help="faster-whisper model dir: transcribe and check every clip")
     ap.add_argument("--only", default="", help="one voice id")
     ap.add_argument("--cats", default="", help="comma-separated situations to render (default: all)")
+    ap.add_argument("--lines-only", action="store_true", help="update the GDScript line bank offline, without rendering")
     args = ap.parse_args()
+    if args.lines_only:
+        write_gd()
+        return
     from kokoro_onnx import Kokoro
     model, voices = npm_fetch(args.cache)
     k = Kokoro(model, voices)

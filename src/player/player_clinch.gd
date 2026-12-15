@@ -700,6 +700,8 @@ func _start_hold(pull_from: Vector3, mass_kg: float, seconds: float) -> void:
 	player.fov_clinch_deg = -cfg.fov_punch_deg
 	if victim:
 		victim.shield_for = self
+		if victim.squad:
+			victim.squad.witness_callout(&"clinch_shield", victim.body.chest_position(), victim)
 	# Discard any snatched melee blade or two-handed stolen firearm so the sidearm comes up cleanly
 	# (keep a snatched .44 Magnum since it is a sidearm!).
 	var w: PlayerWeapon = player.weapon()

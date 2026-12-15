@@ -369,6 +369,8 @@ func _fill_looks(role: String, count: int) -> void:
 		_looks[role] = []
 	var list: Array = _looks[role]
 	var cfg: EnemyConfig = load("res://data/enemies/%s.tres" % role) as EnemyConfig
+	for voice: StringName in cfg.voice_pool:
+		VoiceBank.preload_voice(voice)
 	while list.size() < count:
 		var look: TriadLook = TriadLook.pick(cfg.outfits, _rng)
 		TriadMeshBaker.prefetch(look, EnemyBody.source_meshes())

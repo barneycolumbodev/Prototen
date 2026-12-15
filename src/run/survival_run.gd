@@ -11,6 +11,9 @@ extends Node
 ## `cover_regions`, then calls begin(doctrine, gun, active).
 
 signal run_over(state: RunState)
+signal wave_started(wave: int, roles: Array[String], boss: String)
+signal wave_finished(breather: StringName, next_wave: int)
+signal boss_defeated
 
 const BETWEEN_WAVE_HEAL_FRAC: float = 0.45
 
@@ -44,11 +47,18 @@ var _run_start_sec: float = 0.0
 var _wave20_sec: float = -1.0
 var _last_blast_kill_ms: int = -10000
 var _events_bound: bool = false
+var _heat_peak: float = 0.0
+var _drone_kills: int = 0
 
 
 func _ready() -> void:
 	terminal_screen = TerminalScreen.new()
 	terminal_screen.deployed.connect(_on_terminal_deployed)
+	terminal_screen.opened.connect(RadioDirector.set_terminal_open.bind(true))
+	terminal_screen.deployed.connect(RadioDirector.set_terminal_open.bind(false))
+	wave_started.connect(RadioDirector.wave_started)
+	wave_finished.connect(RadioDirector.wave_finished)
+	boss_defeated.connect(RadioDirector.boss_defeated)
 	terminal_screen.state_changed.connect(_on_terminal_state_changed)
 	terminal_screen.gun_acquired.connect(_on_terminal_gun_acquired)
 	terminal_screen.gun_dropped.connect(_on_terminal_gun_dropped)
@@ -62,6 +72,8 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	if _events_bound:
+		RadioDirector.reset()
 	_unbind_events()
 
 
@@ -70,6 +82,7 @@ func _bind_events() -> void:
 		return
 	_events_bound = true
 	EventBus.killed.connect(_on_killed)
+	EventBus.drone_detonated.connect(_on_drone_detonated)
 	EventBus.clinch_kill.connect(_on_clinch_kill)
 	EventBus.player_damaged.connect(_on_player_damaged)
 
@@ -78,6 +91,7 @@ func _unbind_events() -> void:
 	if not _events_bound:
 		return
 	_events_bound = false
+	EventBus.drone_detonated.disconnect(_on_drone_detonated)
 	if EventBus.killed.is_connected(_on_killed):
 		EventBus.killed.disconnect(_on_killed)
 	if EventBus.clinch_kill.is_connected(_on_clinch_kill):
@@ -111,6 +125,7 @@ func begin(doctrine: Doctrine, gun: WeaponData, active: ActivePartData, seed_val
 	if not player.died.is_connected(_on_died):
 		player.died.connect(_on_died)
 	_bind_events()
+	RadioDirector.begin_run(_map_id())
 	director = SurvivalDirector.new()
 	director.name = "SurvivalDirector"
 	director.survival = config
@@ -201,6 +216,8 @@ func _process(delta: float) -> void:
 				f.call()
 	if director and not over:
 		state.kills = director.kills
+		if director.in_wave:
+			_heat_peak = maxf(_heat_peak, player.body.heat_fraction())
 
 
 func _after(seconds: float, f: Callable) -> void:
@@ -215,7 +232,15 @@ func _next_wave() -> void:
 	player.set_overshield(state.pending_overshield)
 	state.pending_overshield = 0.0
 	state.economy.begin_wave(state.wave, player.max_health(), _now_sec())
+	_heat_peak = 0.0
+	_drone_kills = 0
 	director.begin_wave(state.wave)
+	wave_started.emit(state.wave, director.queue, config.boss_for(state.wave))
+
+
+func _on_drone_detonated(kills: int) -> void:
+	if not over and director.in_wave:
+		_drone_kills += kills
 
 
 func _on_killed(victim: Node, info: DamageInfo) -> void:
@@ -233,6 +258,8 @@ func _on_killed(victim: Node, info: DamageInfo) -> void:
 	var e: Enemy = victim as Enemy
 	if e and e.config and e.config.boss != null:
 		state.bosses_killed += 1
+		if config.boss_for(state.wave) == "incense_master":
+			boss_defeated.emit()
 	# Adaptive in-wave Ammo Pouch drop (W2.3): 35% base, rises up to 75% when ammo < 30%.
 	if level and w and victim is Node3D:
 		var chance: float = state.economy.ammo_drop_chance(w.total_ammo_fraction(), player.body.stat(&"salvage_yield"))
@@ -253,6 +280,27 @@ func _on_player_damaged(amount: float, _from_dir: Vector3) -> void:
 		state.economy.record_player_damage(amount)
 
 
+## Read the last wave before the heal and restock. Urgent supplies come
+## first, then style and clean clears. An ordinary wave gets a terminal quip.
+func _breather() -> StringName:
+	var stats: SurvivalEconomy = state.economy
+	if stats.boss_killed_this_wave:
+		return &""
+	if player.weapon().total_ammo_fraction() < 0.3:
+		return &"breather_low_ammo"
+	if stats.damage_taken >= stats.wave_max_hp * 0.5:
+		return &"breather_rough"
+	if _heat_peak >= 0.85:
+		return &"breather_hot"
+	if stats.clinch_snatch_kills >= 2:
+		return &"breather_brutal"
+	if stats.stealth_kills + _drone_kills >= 2:
+		return &"breather_ghost"
+	if stats.damage_taken < stats.wave_max_hp * 0.25:
+		return &"breather_clean"
+	return &""
+
+
 func _on_wave_cleared(wave: int) -> void:
 	if over:
 		return
@@ -263,6 +311,7 @@ func _on_wave_cleared(wave: int) -> void:
 	if wave == 20 and _wave20_sec < 0.0:
 		_wave20_sec = _now_sec() - _run_start_sec
 	state.economy.settle_wave(wave, _now_sec(), player.body.stat(&"salvage_yield"))
+	wave_finished.emit(_breather(), wave + 1)
 	_between_wave_refill()
 	_pending_boss_offer = null
 	_pending_boss_title = ""

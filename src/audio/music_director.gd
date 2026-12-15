@@ -44,6 +44,8 @@ var _stingers: Array[AudioStreamPlayer] = []
 var _next_sting: int = 0
 var _sting_cache: Dictionary[StringName, AudioStream] = {}
 var _sting_duck: float = 0.0
+var _radio_db: float = 0.0
+var _radio_fade: Tween
 var _lowpass: AudioEffectLowPassFilter
 var _lounge_lowpass: AudioEffectLowPassFilter
 var _lounge: Array[AudioStreamPlayer3D] = []
@@ -308,10 +310,26 @@ func _sting(cue: StringName) -> AudioStream:
 	return _sting_cache[cue]
 
 
+## Compose with the current slider even if the player changes it mid-line.
+func set_radio_duck(db: float, fade: float = 0.0) -> void:
+	if _radio_fade and _radio_fade.is_valid():
+		_radio_fade.kill()
+	if fade > 0.0:
+		_radio_fade = create_tween().set_ignore_time_scale(true)
+		_radio_fade.tween_method(_set_radio_db, _radio_db, db, fade)
+	else:
+		_set_radio_db(db)
+
+
+func _set_radio_db(db: float) -> void:
+	_radio_db = db
+	_apply_volume()
+
+
 func _apply_volume() -> void:
 	var bus: int = AudioServer.get_bus_index(&"Music")
 	var level: int = clampi(Settings.music_level, 0, LEVEL_DB.size() - 1)
-	AudioServer.set_bus_volume_db(bus, LEVEL_DB[level])
+	AudioServer.set_bus_volume_db(bus, LEVEL_DB[level] + (_radio_db if Settings.radio_level > 0 else 0.0))
 	AudioServer.set_bus_mute(bus, level == 0)
 
 

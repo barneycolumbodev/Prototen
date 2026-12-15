@@ -10,6 +10,7 @@ script = ExtResource("1")
 outfits = Array[ExtResource("o0")]([ExtResource("o1")])
 display_name = "The Incense Master"
 callsign = "INCENSE MASTER"
+voice_pool = Array[StringName]([&"boss_incense"])
 plate_carrier = false
 body_scale = 1.38
 rim_color = Color(1, 0.78, 0.55, 1)

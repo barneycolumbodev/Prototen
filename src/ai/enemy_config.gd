@@ -8,6 +8,8 @@ extends Resource
 @export var display_name: String = "Gunman"
 ## Shown with callouts ("GUNMAN: Augment!").
 @export var callsign: String = "GUNMAN"
+## Optional recording directories. Empty or unrecorded pools use v1–v6.
+@export var voice_pool: Array[StringName] = []
 
 @export_group("Look")
 ## What men in this role wear (data/enemies/outfits/*.tres): one outfit is
