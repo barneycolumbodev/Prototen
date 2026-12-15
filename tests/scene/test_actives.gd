@@ -243,7 +243,7 @@ func test_shield_lt_dashes_shoves_and_pops_a_snatchable_weapon() -> void:
 func test_shield_shoulder_aim_chains_and_returns_to_guard() -> void:
 	var shield: FanShield = await _equip([&"bw6_fan_shield"]) as FanShield
 	var a: Enemy = _target(0, Vector3(0.5, 0, 0.8))
-	var b: Enemy = _target(2, Vector3(3.6, 0, -0.8))
+	var b: Enemy = _target(3, Vector3(3.6, 0, -0.8))
 	await _deploy(shield)
 	var eye: Vector3 = player.camera().global_position
 	var center: Vector3 = a.body.chest_position()
@@ -262,6 +262,8 @@ func test_shield_shoulder_aim_chains_and_returns_to_guard() -> void:
 	assert_false(shield.rig.part("hub").visible)
 	assert_false(shield.covers(Vector3.BACK))
 	await wait_physics_frames(20)
+	assert_false(a.alive, "a full throw drops the Gunman")
+	assert_false(b.alive, "the rebound still drops a fresh Red Pole")
 	assert_false(a.has_gun)
 	assert_false(b.has_gun)
 	assert_eq(shield.path.struck.size(), 2)
@@ -269,7 +271,25 @@ func test_shield_shoulder_aim_chains_and_returns_to_guard() -> void:
 	assert_eq(shield.mode, FanShield.Mode.GUARD)
 	assert_true(shield.covers(Vector3.BACK))
 	assert_true(shield.rig.part("hub").visible)
-	assert_almost_eq(a.health, 100.0 - shield.cfg.throw_damage.y, 0.1, "only one hit per throw")
+
+
+func test_full_shield_throw_staggers_and_drives_back_an_armored_enforcer() -> void:
+	var shield: FanShield = await _equip([&"bw6_fan_shield"]) as FanShield
+	var e: Enemy = _target(1, Vector3(0.5, 0, 1.5))
+	await _deploy(shield)
+	var start: Vector3 = e.global_position
+	_aim_at(e.body.chest_position())
+	Input.action_press(&"fire")
+	await wait_physics_frames(45)
+	Input.action_release(&"fire")
+	await wait_physics_frames(30)
+	assert_true(e.alive)
+	assert_false(e.has_gun)
+	assert_gt(e.stun_left, 0.45, "still staggered after the initial shove")
+	assert_lt(e.global_position.z, start.z - 3.3, "driven back along the incoming throw")
+	await wait_physics_frames(100)
+	assert_almost_eq(e.health, e.config.health - shield.cfg.full_throw_damage, 0.1, "only one hit, including the return")
+	assert_eq(e.stun_left, 0.0, "recovers after the stagger")
 
 
 func test_shield_recall_and_cover() -> void:
@@ -307,7 +327,8 @@ func test_shield_wall_bank_and_interrupt_in_flight() -> void:
 	Input.action_release(&"fire")
 	await wait_physics_frames(24)
 	assert_eq(shield.banks, 1)
-	assert_lt(e.health, 40.0)
+	var partial: float = lerpf(shield.cfg.throw_damage.x, shield.cfg.throw_damage.y, shield.wind)
+	assert_almost_eq(e.health, e.config.health - partial * shield.cfg.bank_bonus, 0.1, "only the bank bonus on an early release")
 	assert_false(e.has_gun, "a bank earns a disarm even on a short windup")
 	shield.interrupt()
 	assert_false(shield.view.visible)

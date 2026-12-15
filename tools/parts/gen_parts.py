@@ -524,6 +524,12 @@ active("bw6_fan_shield", "BW-6 Bulwark Fan Shield", "BW-6", ARMS, "shield/fan_sh
            "assist_range = 11.0",
            "enemy_assist_deg = 34.0",
            "wall_assist_deg = 10.0",
+           "full_throw_damage = 110.0",
+           "full_throw_push = 13.0",
+           "full_throw_stun = 1.0",
+           "full_throw_flinch = 0.7",
+           "full_throw_hitstop = 0.04",
+           "full_throw_shake = 0.25",
        ),
        vis=[("forearm.L", BOX, (0.1, 0.38, 0.03), (-0.05, 0.2, 0.0), "plate"), ("forearm.L", CYL, (0.034, 0.05, 0.034), (-0.06, 0.14, 0.0), "hardware", (0, 0, 90))])
 active("sd3_shrike_drone", "SD-3 Shrike Drone Pod", "SD-3", BACK, "drone/shrike_drone.gd", "drone/shrike_drone_data.gd", 4.5, 20, 5, 3,

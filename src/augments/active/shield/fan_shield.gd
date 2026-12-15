@@ -276,24 +276,36 @@ func _bash_hit(target: Node) -> void:
 		return
 	var damage: float = cfg.bash_damage * body.stat(&"melee_power") * body.usable_strength()
 	var push: float = cfg.bash_push * (body.mass_kg / 100.0) * body.usable_strength() * body.stat(&"impact")
-	_slam(target, damage, push, true)
+	_slam(target, damage, push)
 	player.add_shake(0.35)
 	rig.kick_pos.kick(Vector3(0.0, 0.0, 0.08))
 	TimeControl.hitstop(0.055, 0.15)
 	EventBus.slide_impact.emit(target, push)
 
 
-func _slam(target: Node, damage: float, push: float, disarm: bool) -> void:
+func _slam(target: Node, damage: float, push: float, full_throw: bool = false) -> void:
 	var at: Vector3 = FieldImpact.center(target)
+	var enemy: Enemy = target as Enemy
 	# Pop before damage so a lethal bank still leaves a catchable weapon.
-	if disarm and target is Enemy:
-		(target as Enemy).try_pop_weapon(player, 1.0)
-	FieldImpact.hit(target, player, damage, (_dir + Vector3.UP * 0.32) * push, 0.55)
+	if enemy and (mode == Mode.BASH or full_throw or banks > 0):
+		enemy.try_pop_weapon(player, 1.0)
+	var stun: float = cfg.full_throw_stun if full_throw else 0.55
+	FieldImpact.hit(target, player, damage, (_dir + Vector3.UP * 0.32) * push, stun)
 	Fx._emit(&"sparks", at, -_dir, cfg.glow_color, 8, 1.5)
 	Sfx.play_at(&"impact_flesh", at, 2.0)
 	Sfx.play_at(&"bw6_hit", at, 1.0, 0.12)
 	_flash = 1.0
-	rumble(0.55, 0.8, 0.12)
+	if full_throw:
+		# The normal shove already caps torso flinch. Snap the head back as well.
+		if enemy and enemy.alive and not enemy.boss:
+			enemy.body.flinch(_dir, cfg.full_throw_flinch, true)
+		# Let the rest of a chain play out at speed.
+		if path.struck.size() == 1:
+			TimeControl.hitstop(cfg.full_throw_hitstop, 0.2)
+			player.add_shake(cfg.full_throw_shake)
+		rumble(0.7, 1.0, 0.16)
+	else:
+		rumble(0.55, 0.8, 0.12)
 
 
 func _throw() -> void:
@@ -342,10 +354,12 @@ func _fly(dt: float) -> void:
 		step -= hit.distance
 		if hit.target:
 			path.struck.append(hit.target)
-			var damage: float = lerpf(cfg.throw_damage.x, cfg.throw_damage.y, wind)
+			var full: bool = wind >= 1.0
+			var damage: float = cfg.full_throw_damage if full else lerpf(cfg.throw_damage.x, cfg.throw_damage.y, wind)
+			var push: float = cfg.full_throw_push if full else lerpf(cfg.throw_push.x, cfg.throw_push.y, wind)
 			if banks > 0:
 				damage *= cfg.bank_bonus
-			_slam(hit.target, damage, lerpf(cfg.throw_push.x, cfg.throw_push.y, wind), wind >= 1.0 or banks > 0)
+			_slam(hit.target, damage, push, full)
 		else:
 			banks += 1
 			Fx._emit(&"sparks", _at, hit.normal, cfg.glow_color, 10, 1.5)
