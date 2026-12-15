@@ -180,6 +180,7 @@ func _start() -> void:
 	if p == null:
 		return
 	running = true
+	add_to_group(&"boss_cinematic")
 	prompt = false
 	t = 0.0
 	p.input_enabled = false
@@ -443,6 +444,7 @@ func _land(i: int, last: bool, cam: Camera3D) -> void:
 func _finish() -> void:
 	var p: Player = _player()
 	running = false
+	remove_from_group(&"boss_cinematic")
 	done = true
 	TimeControl.set_slowmo(1.0)
 	if p:

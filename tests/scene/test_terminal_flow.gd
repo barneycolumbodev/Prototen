@@ -100,6 +100,8 @@ func test_wave_clear_partial_heal_terminal_shopping_overshield_and_profile() -> 
 	await wait_until(func() -> bool: return run.director.in_wave, 5.0)
 	await wait_until(func() -> bool: return run.director.queue.is_empty(), 15.0)
 
+	assert_has(RadioDirector.played_this_run, &"intro_chinatown")
+
 	# Simulate heavy combat attrition before wave 1 ends: HP down to 40, ammo down to 10.
 	map.player.take_damage(map.player.health - 40.0, Vector3.FORWARD)
 	var w: PlayerWeapon = map.player.weapon()
@@ -112,6 +114,9 @@ func test_wave_clear_partial_heal_terminal_shopping_overshield_and_profile() -> 
 	var term: TerminalScreen = run.terminal_screen
 	assert_true(term.visible, "Field Terminal opens after wave 1")
 	assert_true(get_tree().paused, "game paused in Terminal")
+	await wait_until(func() -> bool: return RadioDirector.played_this_run.has(&"breather_low_ammo"), 4.0)
+	assert_true(RadioDirector.terminal_open)
+	assert_has(RadioDirector.played_this_run, &"breather_low_ammo", "low reserves take priority before resupply")
 
 	# Partial between-wave heal: 40 + 45% of 200 (90) = 130 (NOT 200!).
 	assert_almost_eq(map.player.health, 130.0, 1.5, "partial between-wave heal (+45% max HP, not 100%)")
@@ -159,6 +164,8 @@ func test_wave_clear_partial_heal_terminal_shopping_overshield_and_profile() -> 
 	map.player.take_damage(99999.0, Vector3.FORWARD)
 	await wait_until(func() -> bool: return run.over_screen.visible, 4.0)
 	assert_true(run.over_screen.visible, "RunOverScreen shows on death")
+	assert_eq(RadioDirector.subtitle, "")
+	assert_true(RadioDirector.played_this_run.is_empty())
 	assert_eq(run.over_screen._buttons.size(), 2, "RETRY RUN and MAIN MENU buttons present")
 	assert_eq(run.over_screen._buttons[0].text, "RETRY RUN")
 	assert_eq(run.over_screen._buttons[1].text, "MAIN MENU")

@@ -427,6 +427,7 @@ func detonate() -> void:
 	last_end = &"detonated"
 	_end_flight(&"detonated", true)
 	last_kills = Explosion.detonate(player, at, cfg.blast_radius, cfg.blast_damage, player, weapon)
+	EventBus.drone_detonated.emit(last_kills)
 	stop()
 
 

@@ -234,6 +234,7 @@ const FALL_SAFE: float = 3.0
 const FALL_DAMAGE_PER_M: float = 90.0
 ## Which of the triad voices speaks for him (VoiceLines.VOICES), picked at spawn.
 var voice: StringName = &""
+var _fallback_voice: StringName = &""
 ## His voice: callouts, pain and dying sounds, from his head. Every enemy has
 ## his own, so impacts and gunfire never steal it (they share Sfx's pool).
 var mouth: AudioStreamPlayer3D
@@ -389,6 +390,14 @@ func _hunting() -> bool:
 # ------------------------------------------------------------------ hits
 
 func on_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
+	var was_alive: bool = alive
+	_resolve_part_hit(part, hit)
+	if was_alive and squad and hit.shooter is Player and hit.weapon == preload("res://data/weapons/gx4_slug.tres"):
+		if not alive or hit.result == BallisticHit.Result.PENETRATED:
+			squad.witness_callout(&"gauss_terror", hit.point, self)
+
+
+func _resolve_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 	var zone: StringName = part.get_meta(&"zone")
 	if shield_for and hit.result == BallisticHit.Result.PENETRATED and hit.shooter != shield_for.player:
 		shield_for.note_through(hit)
@@ -496,12 +505,13 @@ func _boss_hit(zone: StringName, dmg: float, hit: BallisticHit, head: bool) -> v
 	health -= dmg
 	body.flinch(hit.direction, clampf(hit.damage.impulse / 9.0 * TimeControl.impact_multiplier(), 0.15, 1.6), head)
 	_alerted_by(hit.shooter)
+	var was_enraged: bool = boss.enraged
 	boss.on_hurt(dmg, hit)
 	var kind: StringName = &"headshot" if head else &"hit"
 	if health <= 0.0:
 		kind = &"kill"
 		die(hit, zone)
-	elif _pain_cooldown <= 0.0 and dmg > 30.0:
+	elif _pain_cooldown <= 0.0 and dmg > 30.0 and boss.enraged == was_enraged:
 		_pain_cooldown = 1.6
 		vocal(&"enemy_pain", 2.0, 0.05)
 	EventBus.target_hit.emit(kind, hit)
@@ -1188,6 +1198,8 @@ func pop_weapon(by: Node, _force: bool = false) -> SnatchableWeapon:
 			_enter(State.SURRENDER)
 		else:
 			_enter(State.FLEE)
+	if alive:
+		_callout(&"snatch_disarm", false, 0 if _rng.randf() < 0.5 else 2)
 	return sw
 
 
@@ -1581,9 +1593,11 @@ func is_burning() -> bool:
 	return burn_left > 0.0
 
 
-func on_near_miss(shooter: Node, weapon: WeaponData, distance: float, _point: Vector3) -> void:
+func on_near_miss(shooter: Node, weapon: WeaponData, distance: float, point: Vector3) -> void:
 	if not alive or shooter == self or (shooter != null and shooter.is_in_group(&"triad")):
 		return
+	if flamer and has_gun and not flamer.can_detonated and point.distance_to(flamer.can_world_position()) < 0.5:
+		_callout(&"flamer_can_panic", false, 0)
 	var k: float = (1.0 - distance / Ballistics.NEAR_MISS_RADIUS) * clampf(weapon.muzzle_energy() / 1500.0, 0.3, 2.0)
 	var before: float = suppression
 	suppression = minf(suppression + k * 0.35 * (1.0 - config.suppression_resist), 1.0)
@@ -2299,12 +2313,19 @@ func _check_stuck(delta: float) -> void:
 
 
 func _update_perception(dt: float) -> void:
+	var had_sight: bool = sees_player
 	_officer_near = squad != null and squad.officer_near(self)
 	var p: Player = squad.player() if squad else null
 	sees_player = false
 	var eye: Vector3 = body.head_position()
 	var fwd: Vector3 = global_basis.z
 	_update_drone_perception(eye, fwd)
+	_check_sight(p, eye, fwd, dt)
+	if had_sight and not sees_player and p and p.body.cloak > 0.6:
+		_callout(&"cloak_vanish")
+
+
+func _check_sight(p: Player, eye: Vector3, fwd: Vector3, dt: float) -> void:
 	if squad and squad.has_active_decoy():
 		last_known = squad.decoy_pos
 		_unseen_for += dt
@@ -2383,14 +2404,14 @@ func _update_drone_perception(eye: Vector3, fwd: Vector3) -> void:
 			d_dist = distance
 			d_vec = offset
 	if sees_drone or heard_rotor:
+		if not _drone_shouted:
+			_drone_shouted = true
+			_callout(&"drone_spotted")
 		awareness = maxf(awareness, 0.85)
 		if state == State.IDLE:
 			_enter(State.COMBAT if sees_drone else State.ALERT)
 		elif sees_drone and state == State.ALERT:
 			_enter(State.COMBAT)
-		if sees_drone and not _drone_shouted:
-			_drone_shouted = true
-			_callout(&"drone_spotted" if VoiceLines.LINES.has(&"drone_spotted") else &"contact")
 		if sees_drone and d_dist < 6.0 and config.courage <= 0.65 and _drone_scatter_cd <= 0.0:
 			_drone_scatter_cd = 2.0
 			morale = maxf(0.0, morale - 0.15)
@@ -2917,8 +2938,7 @@ func _try_lob(p: Player) -> void:
 	_show_flash(m)
 	body.flinch(-global_basis.z, 0.4, false)
 	EventBus.shot_fired.emit(self, m.origin, v.normalized())
-	if _rng.randf() < 0.3:
-		_callout(&"suppress")
+	_callout(&"grenadier_lob")
 	_burst_left -= 1
 	_shot_timer = config.fire_interval
 	if _burst_left <= 0:
@@ -3270,11 +3290,10 @@ func _build_flash() -> void:
 
 ## A callout for `situation` (VoiceLines.LINES). Through the squad, which
 ## keeps them from talking over each other unless `force`.
-func _callout(situation: StringName, force: bool = false) -> void:
+func _callout(situation: StringName, force: bool = false, index: int = -1) -> String:
 	if squad:
-		squad.callout(self, situation, force)
-	else:
-		speak(situation)
+		return squad.callout(self, situation, force, index)
+	return speak(situation, index)
 
 
 ## Says one of the lines for `situation` (`index` < 0: a random one) in his
@@ -3286,10 +3305,12 @@ func speak(situation: StringName, index: int = -1) -> String:
 		return ""
 	var i: int = index if index >= 0 and index < lines.size() else _rng.randi() % lines.size()
 	var text: String = lines[i]
-	var stream: AudioStream = VoiceBank.get_clip(voice, situation, i) if voice != &"" else null
-	if stream and mouth:
-		mouth.stream = stream
-		mouth.volume_db = 3.0
+	var stream: AudioStream = VoiceBank.get_clip(voice, situation, i)
+	if not stream and voice != _fallback_voice:
+		stream = VoiceBank.get_clip(_fallback_voice, situation, i)
+	if mouth:
+		mouth.stream = stream if stream else VoiceBank.CHIRP
+		mouth.volume_db = 3.0 if stream else -3.0
 		mouth.pitch_scale = Sfx.world_pitch(0.02)
 		mouth.play()
 	EventBus.callout.emit(config.callsign, text, global_position)
@@ -3308,8 +3329,9 @@ func vocal(bank: StringName, volume_db: float = 0.0, pitch_rand: float = 0.12) -
 
 
 func _build_mouth() -> void:
+	_fallback_voice = VoiceLines.VOICES[_rng.randi() % VoiceLines.VOICES.size()]
 	if voice == &"":
-		voice = VoiceLines.VOICES[_rng.randi() % VoiceLines.VOICES.size()]
+		voice = VoiceBank.pick_voice(config.voice_pool, _fallback_voice, _rng)
 	mouth = AudioStreamPlayer3D.new()
 	mouth.name = "Mouth"
 	mouth.bus = &"Voice"

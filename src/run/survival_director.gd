@@ -101,6 +101,8 @@ func _bring_boss(role: String) -> void:
 		level.add_child(intro)
 	else:
 		e._enter(Enemy.State.COMBAT)
+		if arrived:
+			e._callout(&"boss_incense_intro", true)
 	_timer = survival.boss_escort_delay if boss_intro else 1.2
 	boss_arrived.emit(e)
 
@@ -128,6 +130,10 @@ func _process(delta: float) -> void:
 				_timer = 0.3
 	var n: int = left()
 	if queue.is_empty() and fighting() == 0:
+		# The last kill can land before the camera hands back. Give the
+		# execution its full time before the terminal pauses the world.
+		if get_tree().has_group(&"boss_cinematic"):
+			return
 		in_wave = false
 		clear_out()
 		EventBus.wave_changed.emit(wave, 0)

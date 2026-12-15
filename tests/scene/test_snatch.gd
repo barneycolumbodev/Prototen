@@ -89,10 +89,16 @@ func test_collar_check_pops_weapon_and_rb_snatch_beats_clinch() -> void:
 	var e: Enemy = _man("res://data/enemies/enforcer.tres", 1.8)
 	await wait_physics_frames(6)
 	assert_true(e.has_gun)
+	var heard: Array[String] = []
+	var listen: Callable = func(_who: String, line: String, _at: Vector3) -> void: heard.append(line)
+	EventBus.callout.connect(listen)
 	await _rb()
 	await wait_physics_frames(4)
 	assert_eq(player.clinch.checks, 1, "RB on braced Enforcer should perform a Collar Check")
 	assert_false(e.has_gun, "Collar Check should disarm the enemy")
+	EventBus.callout.disconnect(listen)
+	var disarm: Array = VoiceLines.LINES[&"snatch_disarm"]
+	assert_true(heard.has(disarm[0]) or heard.has(disarm[2]), "the disarmed owner reacts")
 	var air_weapons: Array[Node] = get_tree().get_nodes_in_group(&"snatchable_weapons")
 	assert_gt(air_weapons.size(), 0, "Disarmed weapon should be in snatchable_weapons group")
 	# Wait for Collar Check recovery, then press RB: Snatch must take priority over Clinch!
@@ -195,6 +201,8 @@ func test_fire_axe_light_and_power_embed_lt_wrench() -> void:
 	mw.script_input(true, false)
 	await wait_physics_frames(24)
 	assert_true(mw.is_charging_power(), "Holding RT should enter POWER_CHARGE")
+	# The embed roll is capped below 100% even with power_embed_chance = 1.
+	mw._rng.seed = 1
 	mw.script_input(false, false)
 	await wait_physics_frames(16)
 	assert_true(mw.is_embedded(), "Overhead Fire Axe power strike should sink into enemy shoulder blade")
@@ -220,6 +228,7 @@ func test_cleaver_power_rip_and_lt_rt_throw() -> void:
 	await wait_physics_frames(18)
 	mw.script_input(true, false)
 	await wait_physics_frames(20)
+	mw._rng.seed = 1  # Same capped roll as the axe.
 	mw.script_input(false, false)
 	await wait_physics_frames(16)
 	assert_true(mw.is_embedded(), "Cleaver torso power attack should bite in for LT RIP FREE")

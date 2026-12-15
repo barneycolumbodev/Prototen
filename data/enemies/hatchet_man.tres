@@ -13,6 +13,7 @@ script = ExtResource("1")
 outfits = Array[ExtResource("o0")]([ExtResource("o1"), ExtResource("o2"), ExtResource("o3")])
 display_name = "Hatchet Man"
 callsign = "HATCHET MAN"
+voice_pool = Array[StringName]([&"hatchet"])
 plate_carrier = false
 health = 95.0
 clinch_brace = 1.1

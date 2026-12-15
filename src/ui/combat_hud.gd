@@ -617,6 +617,7 @@ func _ready() -> void:
 	_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_vignette)
+	_root.add_child(RadioHud.new())
 	_health = HealthBar.new()
 	_health.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_health.size = Vector2(HealthBar.W, HealthBar.H)
@@ -798,6 +799,7 @@ func _on_damaged(amount: float, from_dir: Vector3) -> void:
 func _on_callout(speaker: String, text: String, _at: Vector3) -> void:
 	var l: Label = Label.new()
 	l.text = "%s:  %s" % [speaker, text]
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.add_theme_font_size_override("font_size", 17)
 	l.add_theme_color_override("font_color", Color(1.0, 0.86, 0.62))

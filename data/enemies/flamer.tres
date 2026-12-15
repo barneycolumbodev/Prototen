@@ -12,6 +12,7 @@ script = ExtResource("1")
 outfits = Array[ExtResource("o0")]([ExtResource("o1"), ExtResource("o2")])
 display_name = "Flamer"
 callsign = "FLAMER"
+voice_pool = Array[StringName]([&"flamer"])
 plate_carrier = false
 rim_color = Color(0.95, 0.56, 0.25, 1)
 rim_strength = 1.15

@@ -14,6 +14,7 @@ extends CanvasLayer
 ##          Plates +50 overshield, Drop Weapon +40c)
 ## Full controller (LB/RB, D-pad, A/X/Y/Start) + mouse click/hover support.
 
+signal opened
 signal deployed
 signal state_changed
 signal gun_acquired(gun: WeaponData)
@@ -108,6 +109,8 @@ func _ready() -> void:
 	_breakdown_lbl = RunUi.label("", 13, RunUi.C_GOLD)
 	h_col.add_child(_breakdown_lbl)
 
+	main_col.add_child(RadioHud.new(true))
+
 	# --- Tab Bar ---
 	var tab_row: HBoxContainer = HBoxContainer.new()
 	tab_row.add_theme_constant_override("separation", 8)
@@ -184,6 +187,7 @@ func open_terminal(p_state: RunState, p_player: Player, p_offers: Array[RunState
 	visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	opened.emit()
 	rebuild()
 
 

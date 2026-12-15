@@ -475,6 +475,7 @@ func act_loader(delta: float) -> void:
 
 func _begin_deploy(at: Vector3, yaw: float) -> void:
 	phase = Phase.DEPLOYING
+	gunner._callout(&"mg42_deploy", false, 0)
 	deploy_pos = at
 	deploy_yaw = yaw
 	aim_yaw = yaw
@@ -553,7 +554,7 @@ func _act_deploying(delta: float) -> void:
 		burst_left = 0
 		if emplacement and is_instance_valid(emplacement):
 			emplacement.belt_connected = true
-		gunner._callout(&"suppress", true)
+		gunner._callout(&"mg42_deploy", false, _rng.randi_range(1, 2))
 
 
 func _abort_deploy_for_ammo() -> void:
@@ -717,7 +718,7 @@ func _start_mg_reload() -> void:
 	gunner.body.play_reload()
 	if emplacement and is_instance_valid(emplacement):
 		emplacement.play_mech(&"mg42_reload_start", emplacement.global_position + Vector3.UP, 0.0, 0.05)
-	gunner._callout(&"reload")
+	gunner._callout(&"mg42_reload", false, 0)
 
 
 func _mg_aim_error(p: Player, direct: bool) -> float:
@@ -803,7 +804,7 @@ func _on_gunner_lost(died_now: bool) -> void:
 		takeover_pending = true
 		takeover_timer = 0.65
 		loader.morale -= 0.14
-		loader._callout(&"man_down", true)
+		loader._callout(&"mg42_reload", true, 2)
 	else:
 		# Gunner dropped before setup (or operative is right on top of them): Loader panics!
 		loader.morale -= 0.35 if died_now else 0.22
@@ -822,7 +823,7 @@ func _on_loader_lost(died_now: bool) -> void:
 	if not gunner_alive():
 		return
 	gunner.morale -= 0.18 if died_now else 0.10
-	gunner._callout(&"man_down")
+	gunner._callout(&"mg42_reload", true, 1)
 	if phase == Phase.CARRYING and not has_ammo_at_gun and old_loader and is_instance_valid(old_loader):
 		# Loader dropped the ammo crate before reaching setup: Gunner must retrieve it!
 		dropped_ammo_pos = old_loader.global_position

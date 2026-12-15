@@ -266,6 +266,8 @@ func on_can_hit(hit: BallisticHit) -> void:
 	_stop_flame()
 	_cookoff_timer = -1.0
 	var at: Vector3 = can_world_position()
+	if e.squad:
+		e.squad.witness_callout(&"flamer_can_panic", at, e, 1)
 	# Destroy the aerosol can immediately so an intact can never drops out of the fireball.
 	e.has_gun = false
 	if e.body.gun and is_instance_valid(e.body.gun):
@@ -552,8 +554,7 @@ func _start_ignite(p: Player) -> void:
 	e._stop()
 	e.body.set_stance(&"loco")
 	Sfx.play_at(&"flamer_ignite", nozzle_position(), 2.0, 0.08)
-	if _rng.randf() < 0.45:
-		e._callout(&"advance")
+	e._callout(&"flamer_spray")
 
 
 func _act_ignite(p: Player, delta: float) -> void:

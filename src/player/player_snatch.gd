@@ -190,6 +190,11 @@ func try_snatch(forced: SnatchableWeapon = null) -> bool:
 			player.melee_weapon.unequip()
 		chains += 1
 
+	if sw.popped and not sw.pinned:
+		for node: Node in get_tree().get_nodes_in_group(&"squads"):
+			var squad: Squad = node as Squad
+			if squad:
+				squad.witness_callout(&"snatch_disarm", sw.global_position, null, 1)
 	sw.capture_to_hand(player.camera(), cfg.catch_fly_time)
 	prompt_weapon = null
 	snatches += 1

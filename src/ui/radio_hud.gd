@@ -1,0 +1,73 @@
+class_name RadioHud
+extends PanelContainer
+## A passive comms strip. Combat stacks the tag over the message. The
+## Field Terminal places them side by side above its scrollable content.
+
+var _body: Label
+var _wave: Waveform
+var _inline: bool
+
+
+class Waveform:
+	extends Control
+	var t: float = 0.0
+
+	func _process(delta: float) -> void:
+		t += TimeControl.real_delta(delta)
+		queue_redraw()
+
+	func _draw() -> void:
+		for i: int in 5:
+			var height: float = 4.0 + 11.0 * absf(sin(t * (7.0 + i) + i * 1.7))
+			draw_rect(Rect2(i * 5, (size.y - height) * 0.5, 3, height), RunUi.C_ACCENT)
+
+
+func _init(inline: bool = false) -> void:
+	_inline = inline
+	name = "RadioHud"
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style: StyleBoxFlat = StyleBoxFlat.new()
+	style.bg_color = Color(0.018, 0.055, 0.065, 0.88)
+	style.border_color = RunUi.C_ACCENT
+	style.border_width_left = 3
+	style.set_content_margin_all(8.0)
+	style.content_margin_left = 14.0
+	style.content_margin_right = 14.0
+	add_theme_stylebox_override("panel", style)
+	var layout: BoxContainer = HBoxContainer.new() if inline else VBoxContainer.new()
+	layout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layout.add_theme_constant_override("separation", 16 if inline else 2)
+	add_child(layout)
+	var tag: HBoxContainer = HBoxContainer.new()
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.add_theme_constant_override("separation", 10)
+	layout.add_child(tag)
+	_wave = Waveform.new()
+	_wave.custom_minimum_size = Vector2(24, 16)
+	_wave.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.add_child(_wave)
+	tag.add_child(RunUi.label("HANDLER // OVERWATCH", 14, RunUi.C_ACCENT))
+	_body = RunUi.label("", 16, Color.WHITE, true)
+	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	layout.add_child(_body)
+	if not inline:
+		position.x = 24
+		_body.custom_minimum_size.x = 764
+		custom_minimum_size.x = 792
+		minimum_size_changed.connect(reset_size)
+
+
+func _ready() -> void:
+	RadioDirector.subtitle_changed.connect(_update_message)
+	_update_message(RadioDirector.subtitle)
+
+
+func _update_message(text: String) -> void:
+	visible = not text.is_empty() and _inline == RadioDirector.terminal_open
+	_wave.set_process(visible)
+	_body.text = text
+	if visible and not _inline:
+		# The longest boss warning still fits two lines on the 720p canvas.
+		position.y = 192 if Settings.overlay_visible else 172
+		_body.add_theme_font_size_override("font_size", 15 if text.length() > 160 else 16)
+		reset_size()
