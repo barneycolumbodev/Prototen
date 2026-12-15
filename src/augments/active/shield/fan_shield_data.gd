@@ -37,6 +37,7 @@ extends ActivePartData
 ## Tap and full windup values.
 @export var throw_speed: Vector2 = Vector2(23.0, 38.0)
 @export var throw_range: Vector2 = Vector2(15.0, 39.0)
+## Early releases interpolate over these ranges until the ring turns white.
 @export var throw_damage: Vector2 = Vector2(46.0, 92.0)
 @export var throw_push: Vector2 = Vector2(4.0, 9.0)
 @export var throw_bounces: Vector2i = Vector2i(1, 4)
@@ -49,6 +50,14 @@ extends ActivePartData
 @export var assist_range: float = 11.0
 @export var enemy_assist_deg: float = 34.0
 @export var wall_assist_deg: float = 10.0
+
+@export_group("Full throw")
+@export var full_throw_damage: float = 110.0
+@export var full_throw_push: float = 13.0
+@export var full_throw_stun: float = 1.0
+@export var full_throw_flinch: float = 0.7
+@export var full_throw_hitstop: float = 0.04
+@export var full_throw_shake: float = 0.25
 
 @export_group("Look")
 @export var glow_color: Color = Color(1.0, 0.62, 0.25)
