@@ -244,3 +244,16 @@ enum MgRole { NONE, GUNNER, LOADER }
 ## (BossBrain). He doesn't die at zero health: he goes down on one knee and
 ## waits for the execution. Null for everyone else.
 @export var boss: BossConfig
+
+@export_group("Counter-play")
+## Effective thickness of the ballistic insert (m), independent of the casing.
+@export var plate_thickness: float = 0.008
+@export var return_penetration: float = 9.0
+@export var riot_shield: bool = false
+@export var shield_open_time: float = 1.65
+@export var glint_time: float = 0.0
+@export var jammer_range: float = 0.0
+@export var emp_cooldown: float = 8.0
+@export var emp_radius: float = 5.0
+@export var emp_stall: float = 3.5
+@export var emp_drain_j: float = 25000.0

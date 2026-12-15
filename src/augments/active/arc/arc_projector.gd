@@ -167,6 +167,18 @@ func _fire() -> void:
 	last_targets.clear()
 	var e: Enemy = primary_target()
 	var dmg: float = cfg.damage
+	# A direct arc grounds through the uplink. It can then jump to its operator.
+	for n: Node in get_tree().get_nodes_in_group(&"overwatch"):
+		var drone := n as OverwatchDrone
+		if not drone or drone.health <= 0:
+			continue
+		var to: Vector3 = drone.global_position - cam.global_position
+		if to.length() <= cfg.reach and rad_to_deg(to.angle_to(-cam.global_basis.z)) <= cfg.cone_deg \
+				and _clear(cam.global_position, drone.global_position):
+			pts.append(drone.global_position)
+			drone.hurt(drone.health)
+			e = drone.escort
+			break
 	var prev: Vector3 = cam.global_position
 	# The man in the Clinch is in the circuit: the arc goes through him first (+1 jump).
 	var chains: int = chain_count()

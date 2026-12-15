@@ -9,6 +9,27 @@ extends RefCounted
 ## last boss, a lieutenant wave (`lieutenant_roles` first).
 
 
+const BLADE := "BLADE RUSH"
+const FIRE := "FIRE & STEEL"
+const LOCKDOWN := "LOCKDOWN"
+const THEMES: Dictionary[String, Array] = {
+	BLADE: ["hatchet_man", "attack_dog", "bruiser"],
+	FIRE: ["flamer", "grenadier"],
+	LOCKDOWN: ["mg42_gunner", "enforcer", "marksman"],
+}
+
+
+static func theme(wave: int) -> String:
+	match wave:
+		4, 16:
+			return BLADE
+		8:
+			return FIRE
+		12:
+			return LOCKDOWN
+	return ""
+
+
 static func budget(wave: int, cfg: SurvivalConfig) -> float:
 	var n: float = float(maxi(wave, 1) - 1)
 	var b: float = cfg.budget_base + cfg.budget_per_wave * n + cfg.budget_accel * n * n
@@ -45,12 +66,23 @@ static func compose(wave: int, cfg: SurvivalConfig, rng: RandomNumberGenerator) 
 			out.append(e.role)
 			counts[e.role] = 1
 			left -= e.cost
+	# Guarantee a representative of each unlocked type, then weight the
+	# remaining budget. Never bypass debuts, caps or the paired MG cost.
+	var family: Array = THEMES.get(theme(wave), [])
+	for role: String in family:
+		for e: WaveEnemy in cfg.roster:
+			if e.role == role and e.first_wave <= wave and not counts.has(role) and left >= e.cost:
+				out.append(role)
+				counts[role] = 1
+				left -= e.cost
 	while true:
 		var picks: Array[WaveEnemy] = []
 		var ws: Array[float] = []
 		var total: float = 0.0
 		for e: WaveEnemy in cfg.roster:
-			var w: float = e.weight_at(wave)
+			var w: float = e.weight_at(wave) * cfg.weights.get(e.role, 1.0)
+			if e.role in family:
+				w *= 7.0
 			var cap: int = e.cap_at(wave)
 			if w <= 0.0 or e.cost > left + 0.001 or (cap > 0 and counts.get(e.role, 0) >= cap):
 				continue

@@ -1024,7 +1024,8 @@ The Handler gives each run a sense of place with a map briefing and short radio 
 3. **Waves** on any map (Chinatown docks, Golden Dragon Hotel, Red Teak camp; §8.6). A wave ends when nobody is left fighting. Killed enemies drop magnetic **Ammo Pouches** (`35%` base chance, scaling up to `75%` when total ammo drops below `30%`), and Snatched enemy weapons cost zero player reserve ammo.
 4. **The Field Terminal after every wave** (§8.4, §8.12): awards **Salvage (Creds)** from wave clear + combat style bonuses, offers **3 targeted Requisition cards** (1st pick free, 2nd card buyable, reroll/scrap/pin), an **Upgrade Bench** (direct Mark upgrades, Passive Overclock, Frame Capacity Expansion, Track Pivot), a **Surgical Bay**, and **Field Supplies** (Ammo, Med-Patch, Armor Plates).
 5. **A boss every fifth wave** (§8.7). Bosses drop a gold **Boss Hardware Core** banner above the Terminal: either install the boss's active (with a **Built-In Frame Adapter** so it always runs online regardless of build, or `+1` Mark if owned) or **Salvage Core** for `+1` Free Mark Token + `200` Creds.
-6. **Death ends the run.** `RunOverScreen` saves to `RunProfile` (`user://profile.cfg`), highlights `NEW RECORD!` and newly unlocked cosmetic finishes, and offers **Retry Run** (immediate restart with the same map and kit) or **Main Menu**.
+6. **On clearing wave 20, choose Extract or Endless.** Extract records victory immediately. Stay opens the normal Terminal with Vanguard’s core and keeps the current kit for wave 21.
+7. **Death or extraction ends the run.** The results screen shows the map record and offers Retry Run with the same starting kit or Main Menu. The profile keeps wave, kill and boss records and the fastest wave-20 clear.
 
 Between waves (updated 2026-12-11, Plan 2026 W2): active charges refill to `100%`, temporary overshield resets, passive regen pauses while the Terminal is open, and health restores by **`+45%` of `max_health`** (clamped to `max_health`). Real attrition carries forward unless you buy a **Full Med-Patch** (`55c`) or **Emergency Armor Plates** (`75c`) on the Field Supplies tab, lean on sustain hardware (`HV-3`), or play cleaner.
 
@@ -1098,8 +1099,10 @@ Each wave has a **threat budget** that grows with the wave number. Each enemy ty
 
 - Wave 1 is a handful of the cheapest men. New types arrive one at a time over the first waves, so each one gets a wave to be learned.
 - At most 12 alive at once (CLAUDE.md §8). A wave bigger than that comes in as reinforcements while it's being fought, out of sight, like the rolling spawns (§7.1).
-- **Crescendo** *(proposal)*: waves build in fives. Waves 1–4 of a block rise, wave 5 is the boss, and the next block starts a little lower than the boss wave and climbs past it.
-- **Theme waves** *(proposal, after wave 6)*: now and then a wave is drawn mostly from one family: a rush of melee men and shotguns, a wave of marksmen on the heights, a wave led by two Red Poles.
+- Waves build in fives. Bosses take part of the budget, leaving a smaller escort. The first wave after each boss gets a budget dip.
+- **Theme waves** guarantee one of each unlocked member of the family and favour that family for the remaining budget. Debuts, caps and the two-person MG cost still apply. Wave 4 brings Blade Rush with Hatchet Men and Bruisers. Wave 8 brings Fire & Steel with Flamers and Grenadiers. Wave 12 brings Lockdown with an MG team, Enforcers and a Marksman. Wave 16 brings Blade Rush back with dogs.
+- **Optional objectives** award a flat 120 Creds at wave settlement. On wave 12 a signal jammer blocks active recharge within 18 m. Shoot the case at the Cold Store, Reception or Longhouse to restore recharge. On wave 16 spend 25 seconds in the marked drop zone. Leaving pauses the clock and preserves progress. Both objectives end at wave clear even if skipped.
+- **Map tuning** lives in `tools/run/gen_pool.py` and `SurvivalConfig`. Each map selects a resource with `survival_config_path()`. Chinatown uses the base. Hotel favours Bruisers, Shield Men and Enforcers with extra weight for lift spawns. Red Teak favours Hatchet Men, dogs, Flamers and Marksmen. All maps share the same item pool and boss order.
 - What the player gets and what the enemies get have to climb together. The target is that a good player with a sensible build reaches wave 15–20 and a strong build feels like a god by wave 20.
 
 ### 8.7 Bosses
@@ -1110,17 +1113,16 @@ Owner: "every so many waves, a unique special boss will come down. I want them t
 - **Bosses are the exception to "enemies are unaugmented"** (§2): they carry black-market hardware, which is why they drop it.
 - Each has a counter among the actives, and none needs one.
 
-Triad bosses for Chinatown *(proposal; ranks are real triad ranks)*:
+The Survival ladder on all three maps
 
-| Boss | Mechanic | Counters | Drops |
+| Wave | Boss | Opening | Hardware Core |
 |---|---|---|---|
-| **The Straw Sandal** (432, the messenger) | A knife fighter under a thermoptic shroud. Shimmers in and out, flanks, strikes from behind. Visible in the rain and when hit. | Setae marks him through the shroud; thermographic retinas; the fan shield blocks the strike | TC-4 Thermoptic Shroud |
-| **The White Paper Fan** (415, the counsellor) | Stays back and runs his men: a drone over the street that spots you for them, and he calls flanks. Kill the drone and the squads go blind. | The arc projector or the Shrike for the drone; the shroud | SD-3 Shrike Drone |
-| **The Vanguard** (426, the Red Pole of Red Poles) | Bomb-suit armour and a belt-fed gun; rounds glance off the front plates. Turns slowly. | The LC-6 throws his own rounds back; the Gauss arm goes through the plate; ram thrusters get you behind him | LC-6 Lorentz Catcher |
-| **The Incense Master** (438) ✓ (built 2026-11-15, §8.7a) | A huge enforcer with a Gauss prosthetic for a right arm: a haymaker, a ground pound, and a charged Gauss shot through cover. Down on one knee at zero; finished with an execution (§8.7b). | Break line of sight; jump the pound; the LC-6 catches his slug and throws it back (it staggers him); the GX-4 | GX-4 Gauss Arm, or its next mark |
-| **The Mountain Master** (489, the head) | Late in a run. Several of the above at once, in phases. | Whatever the build is | A mark for every active you own |
+| 5 | **The Incense Master** (438) | Sidestep the haymaker, jump the shockwave, or return the charged slug. | GX-4 Gauss Arm |
+| 10 | **The Straw Sandal** (432) | The shroud drops for a throw. Dodge the committed line and catch him as he changes sides. | TC-4 Thermoptic Shroud |
+| 15 | **The White Paper Fan** (415) | Shoot the fan-shaped drone to break his protection and disorient his escort. | SD-3 Shrike Drone |
+| 20 | **The Vanguard** (426) | Step out of the fixed burst. His plate folds while he vents. | LC-6 Lorentz Catcher |
 
-The Incense Master is wave 5's boss (owner, 2026-11-15). The others aren't built yet: a boss wave with no boss left (`SurvivalConfig.bosses`, from `tools/run/gen_pool.py`) is a **lieutenant wave**: two Red Poles and a heavy escort, with a boss drop at the end.
+Each boss drops to one knee for the execution in §8.7b. Clear the escorts as well to reach the Terminal. The wave-20 choice waits for the camera to return. Left or right selects an option and A confirms. Start and B cannot skip the choice. Staying gives the usual core and shop options before deployment. Starting on wave 25, every fifth wave is a lieutenant wave with two Red Poles, a heavy escort and a boss reward. The Mountain Master remains a future concept.
 
 ### 8.7a The Incense Master (built 2026-11-15)
 
@@ -1152,11 +1154,19 @@ Owner: "when his health goes to zero, instead of dying he falls to one knee. Fro
 
 The Incense Master now has lines for his entrance, charge, rage and kneel (§8.13). Further ideas include more execution variations for later bosses, blood on the operative’s knife hand and a reaction to sound behind cover.
 
+### 8.7c The three late bosses (W5, 2026-12-15)
+
+- **Straw Sandal** carries a blade in each hand. Rain and sprinting strengthen the blue shimmer. Damage breaks cloak for 1.2 s, SX-8 marks reveal him and IR-3 makes him visible throughout. Look for the raised arm. He locks the line before the knife leaves his hand, then switches flank. The BW-6 can block the hit.
+- **White Paper Fan** retreats towards cover while Overwatch paints a target for 0.9 s, reports it to the squad and fires a four-shot burst. Break sight to reset the warning. While the link holds, body shots inflict 35% damage. A precision shot, an SD-3 blast or an AD-2 arc can bring the drone down. The counsellor staggers, his escorts lose their squad assignments and stumble, and the counsellor switches to his sidearm. The disruption lasts 2.5 s.
+- **Vanguard** turns at 42 degrees per second during the 0.85 s spin-up. Once firing, he is committed to the lane for 12 rounds, rising to 18 in rage. The forward plate protects anyone behind it. Flank, use the GX-4 or return rounds with LC-6. After each burst his plate folds open for 2.3 s. A stagger also opens it. The helmet comes off when he kneels.
+
+The per-boss resources are in `data/enemies/bosses/`. Each brain reuses the common entrance, hit reactions, execution and reward flow. Each boss has distinct entrance, rage and kneeling lines in the W4 voice bank. The Handler waits for the Endless choice before opening the requisition channel on wave 20. The moving shields, helmet, optics, drone vanes and jammer use cached meshes from `FieldKit`.
+
 ### 8.8 The enemy roster
 
 Owner: "There also needs to be way more unique enemies, there needs to be melee-focused enemies, there needs to be a wide bank and variety of them per level, even if per level they all fit a certain theme... so you can truly achieve a crescendo of different waves and a smooth difficulty curve."
 
-Each map has a theme and its own roster. For Chinatown, the triad *(proposal; ✓ = built)*:
+The three maps share a roster with different weights (§8.6). A check marks a built type.
 
 | Type | Role | Cost | From wave |
 |---|---|---|---|
@@ -1169,10 +1179,10 @@ Each map has a theme and its own roster. For Chinatown, the triad *(proposal; �
 | **Dao swordsman** | Melee elite: a long blade, a guard that turns rounds aside from the front (a grafted forearm plate, so hardware), a lunge. | 4 | 8 |
 | **Red Pole** ✓ | Lieutenant. SMG, steadies the men near him; his death breaks them. | 4 | 3 |
 | **Firebomber** | Throws molotovs to flush you out of cover and close off streets. | 3 | 6 |
-| **Marksman** | A scoped rifle from the gallery and the container stack; a laser and a glint before the shot. | 4 | 7 |
-| **Shield man** | A ballistic shield and a pistol; covers others as they advance. | 4 | 9 |
+| **Marksman** ✓ | Prefers elevated, distant spawn points. A red beam and glint warn for 0.85 s. Break sight to force a new lock. One per wave, up to two from wave 14. | 4 | 7 |
+| **Shield Man** ✓ | Advances with a pistol and a physical riot shield. Gunmen and Bruisers follow behind it. Flank, penetrate, pull the rim with MW-7 or disrupt him at close range. One per wave, up to two from wave 14. | 4 | 9 |
 | **MG42 Team (Gunner + Loader)** ✓ (owner, 2026-12-05; built 2026-12-05, §8.8f) | Two-person heavy weapons crew: one carries the bare MG42 out and the other carries the ammo crate; neither fires in transit. Once set down on the tripod they become a stationary target pinning open areas with sustained 7.62×51mm bursts. | 4.5 | 8 |
-| **Anti-augment specialist** | EMP grenades that stall your actives, armour-piercing rounds, a jammer that grounds the drone. | 6 | 13 |
+| **Anti-Augment Specialist** ✓ | A blue EMP ring warns of a 25 kJ drain and 3.5 s shutdown. Leave before the pulse to dodge it. His backpack causes interference on the SD-3 link and SV-3 optics within 15 m. One per wave. | 5 | 12 |
 | **Attack dog** ✓ (owner, 2026-11-17; built 2026-11-17, §8.8b) | A German shepherd that gallops straight at you by scent, leaps the last metres and bites. Fast and low, a small target. | 1.5 | 6 |
 | **Flamer** ✓ (owner, 2026-11-23; built 2026-11-23, §8.8c) | Agile street arsonist: sprints in fast, strafes while spraying a damaging fire stream from an aerosol can and lighter. Precision shots to the red/yellow can in his hand engulf him in a fireball and ignite nearby enemies. | 3 | 7 |
 
@@ -1255,7 +1265,7 @@ The foundation, so the loop can be played on the phone before any of it is final
 - **The loop on Chinatown** (`SurvivalRun`, `SurvivalDirector`, `src/ui/survival/`): **Survival** is first on the main menu, and the old Begin is now **Sandbox**. The kit screen (D-pad ▲▼ row, ◀ ▶ change, A deploy) sits over the menu scene. Waves come in out of sight like the rolling spawns, at most 12 alive. The HUD shows the wave banner and how many are left. After a wave: health and charges refill, then the drop screen pauses the game (◀ ▶, A), then 3 s to the next wave. Lieutenant waves show the boss drop first, on a gold card. On death: the run-over screen (wave, kills, kit, what was taken), then A for the main menu. The pause menu hides the map switch, the enemy toggle and the map cost test during a run. `-- --survival=<doctrine>,<gun>,<active>` (indices) starts a run straight away for tests and captures.
 - **Evidence:** `tests/unit/test_run_marks.gd`, `test_run_state.gd`, `test_survival_waves.gd`; `tests/scene/test_survival.gd` plays the loop (kit on the player, wave 1 in and cleared, the choice of two, the item in the body or on the wheel, wave 2, death and the run-over screen, Survival from the menu).
 
-Not yet: bosses (the Incense Master came later the same day, §8.7a), the Dao swordsman and the other new types (the Hatchet Man was built next, §8.8a), theme waves, objective waves, an ammunition economy, any meta-progression, sounds for the drop screens beyond the UI ticks.
+That describes the first build. See §8.2 and §§8.6–8.8 for the current Terminal, progression, boss ladder and objectives.
 
 ### 8.11 Boot camp and first-time tips (owner, 2026-11-26)
 
@@ -1333,5 +1343,5 @@ The Handler reads wave stats before healing. Boss aftermath comes first. Otherwi
 - **Meta-progression.** `RunProfile` (`user://profile.cfg`) now tracks personal bests and 4 horizontal cosmetic Suit Paint Finishes (no raw stat power creep). Broader unlockable pools or alternate starter kits remain open.
 - **More maps.** One map per enemy theme? What comes after the triad?
 - **Health and ammo between waves.** Decided in Survival 2.0 (2026-12-11): `+45%` partial HP heal between waves, finite reserve ammo with adaptive magnetic `AmmoPouch` drops + Snatch synergy, and Cred-purchased Field Supplies (Ammo / Med-Patch / Armor Plates).
-- **Run length.** Endless, or a final boss / extract choice at wave 20 with an endless mode after? *(Planned for W5.)*
+- **Run length.** Decided in W5. Wave 20 offers extraction or Endless (§8.7).
 - **Passives you didn't choose.** Decided in Survival 2.0 (2026-12-11): auto-picks are retired in favour of the 3-card targeted Field Terminal with prerequisite chaining and Wishlist Pinning.

@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="BossConfig" format=3]
+
+[ext_resource type="Script" path="res://src/ai/boss/boss_config.gd" id="1"]
+[ext_resource type="Resource" path="res://data/body/parts/tc4_thermoptic_shroud.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+style = 1
+callout_prefix = "boss_straw_sandal"
+title = "THE STRAW SANDAL"
+subtitle = "432  ·  Courier  ·  thermoptic shroud"
+drop = ExtResource("2")
+turn_deg = 315.0
+walk_speed = 5.5
+charge_speed = 7.8
+charge_beyond = 6.0
+swing_commit = 2.8
+swing_reach = 3.15
+swing_arc_deg = 100.0
+swing_windup = 0.42
+swing_damage = 34.0
+swing_lift = 0.6
+swing_push = 3.0
+swing_cooldown = 1.1
+cannon_min = 5.0
+cannon_max = 24.0
+cannon_charge = 0.64
+cannon_cooldown = 4.0
+stagger_damage = 170.0
+reveal_seconds = 1.2
+knife_speed = 23.0
+knife_damage = 32.0
+glow_color = Color(0.22, 0.95, 0.94, 1)

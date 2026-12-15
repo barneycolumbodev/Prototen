@@ -155,7 +155,7 @@ func _process(delta: float) -> void:
 			_roared = true
 			# CombatHud is hidden during the entrance. Show the same line
 			# in the lower letterbox until the camera hands back.
-			var subtitle: Label = RunUi.label(boss._callout(&"boss_incense_intro", true), 20)
+			var subtitle: Label = RunUi.label(boss.boss.callout("intro"), 20)
 			subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			subtitle.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 			subtitle.offset_top = -58

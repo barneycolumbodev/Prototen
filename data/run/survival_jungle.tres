@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SurvivalConfig" format=3]
+
+[ext_resource type="Script" path="res://src/run/survival_config.gd" id="1"]
+[ext_resource type="Resource" path="res://data/run/survival.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+base = ExtResource("2")
+landmark = "LONGHOUSE"
+jammer_at = Vector3(-8, 0.85, -5.4)
+drop_at = Vector3(-6, 0, 3)
+lift_bias = 0.0
+weights = Dictionary[String, float]({"hatchet_man": 1.8, "attack_dog": 2.0, "flamer": 1.6, "marksman": 1.9})

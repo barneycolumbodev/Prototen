@@ -32,6 +32,7 @@ const MAX_DOG_BODIES: int = 4
 ## One draw for every man's contact shadow.
 var blobs: BlobShadows = BlobShadows.new()
 
+var _configs: Dictionary[String, EnemyConfig] = {}
 var _queue: int = 0
 var _timer: float = 0.0
 var _restart: float = -1.0
@@ -216,7 +217,7 @@ func pick_spawn(for_pack: bool = true) -> int:
 			else:
 				score += 1.2 * clampf(1.0 - p.distance_to(_pack_anchor) / 15.0, 0.0, 1.0)
 		best.append(i)
-		scores.append(score)
+		scores.append(score + _spawn_bias(p))
 	if best.is_empty():
 		return -1
 	var top: int = 0
@@ -228,6 +229,16 @@ func pick_spawn(for_pack: bool = true) -> int:
 	if _recent.size() > 4:
 		_recent.pop_front()
 	return pick
+
+
+func _spawn_bias(_at: Vector3) -> float:
+	return 0.0
+
+
+func enemy_config(role: String) -> EnemyConfig:
+	if not _configs.has(role):
+		_configs[role] = load("res://data/enemies/%s.tres" % role) as EnemyConfig
+	return _configs[role]
 
 
 ## Can the player's eye see a man standing at `p` (chest or head)?
@@ -312,7 +323,7 @@ func _spawn_dog(at: Vector3) -> AttackDog:
 
 func _spawn(role: String, at: Vector3) -> Enemy:
 	var e: Enemy = Enemy.new()
-	e.config = load("res://data/enemies/%s.tres" % role) as EnemyConfig
+	e.config = enemy_config(role)
 	e.look = _take_look(role)
 	squad.add(e)
 	level.add_child(e)
@@ -368,7 +379,7 @@ func _fill_looks(role: String, count: int) -> void:
 	if not _looks.has(role):
 		_looks[role] = []
 	var list: Array = _looks[role]
-	var cfg: EnemyConfig = load("res://data/enemies/%s.tres" % role) as EnemyConfig
+	var cfg: EnemyConfig = enemy_config(role)
 	for voice: StringName in cfg.voice_pool:
 		VoiceBank.preload_voice(voice)
 	while list.size() < count:

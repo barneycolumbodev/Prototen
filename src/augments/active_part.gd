@@ -118,6 +118,8 @@ func regen_scale() -> float:
 ## Why it can't run at all: its requirements aren't met (docs/design.md
 ## §3.6), or the power reserve is empty and it draws power. "" = fine.
 func offline_reason() -> String:
+	if body and body.emp_left > 0.0:
+		return "EMP %.1fs" % body.emp_left
 	if body == null:
 		return ""
 	if body.offline.has(data.id):
@@ -177,6 +179,8 @@ func advance_cooldown(seconds: float) -> void:
 
 
 func _refill(seconds: float) -> void:
+	if body and (body.recharge_jammed or body.emp_left > 0.0):
+		return
 	var elapsed: float = maxf(0.0, seconds - maxf(data.regen_delay - _since_stop, 0.0))
 	_since_stop += seconds
 	if elapsed > 0.0:

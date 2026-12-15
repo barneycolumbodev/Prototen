@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="SurvivalConfig" load_steps=187 format=3]
+[gd_resource type="Resource" script_class="SurvivalConfig" load_steps=190 format=3]
 
 [ext_resource type="Script" path="res://src/run/survival_config.gd" id="e1"]
 [ext_resource type="Script" path="res://src/run/run_item.gd" id="e2"]
@@ -1133,11 +1133,47 @@ max_count = 1
 max_count_late = 2
 late_wave = 14
 
+[sub_resource type="Resource" id="enemy_10"]
+script = ExtResource("e4")
+role = "marksman"
+cost = 4.0
+first_wave = 7
+weight = 0.48
+weight_per_wave = 0.025
+min_weight = 0.05
+max_count = 1
+max_count_late = 2
+late_wave = 14
+
+[sub_resource type="Resource" id="enemy_11"]
+script = ExtResource("e4")
+role = "shield_man"
+cost = 4.0
+first_wave = 9
+weight = 0.62
+weight_per_wave = 0.025
+min_weight = 0.05
+max_count = 1
+max_count_late = 2
+late_wave = 14
+
+[sub_resource type="Resource" id="enemy_12"]
+script = ExtResource("e4")
+role = "emp_specialist"
+cost = 5.0
+first_wave = 12
+weight = 0.42
+weight_per_wave = 0.02
+min_weight = 0.05
+max_count = 1
+max_count_late = 1
+late_wave = 12
+
 [resource]
 script = ExtResource("e1")
 frame = ExtResource("e8")
 doctrines = Array[ExtResource("e3")]([SubResource("doctrine_0"), SubResource("doctrine_1"), SubResource("doctrine_2"), SubResource("doctrine_3"), SubResource("doctrine_4"), SubResource("doctrine_5")])
 starter_weapons = Array[ExtResource("e7")]([ExtResource("e9"), ExtResource("e10"), ExtResource("e11")])
 pool = Array[ExtResource("e2")]([SubResource("item_0"), SubResource("item_1"), SubResource("item_2"), SubResource("item_3"), SubResource("item_4"), SubResource("item_5"), SubResource("item_6"), SubResource("item_7"), SubResource("item_8"), SubResource("item_9"), SubResource("item_10"), SubResource("item_11"), SubResource("item_12"), SubResource("item_13"), SubResource("item_14"), SubResource("item_15"), SubResource("item_16"), SubResource("item_17"), SubResource("item_18"), SubResource("item_19"), SubResource("item_20"), SubResource("item_21"), SubResource("item_22"), SubResource("item_23"), SubResource("item_24"), SubResource("item_25"), SubResource("item_26"), SubResource("item_27"), SubResource("item_28"), SubResource("item_29"), SubResource("item_30"), SubResource("item_31"), SubResource("item_32"), SubResource("item_33"), SubResource("item_34"), SubResource("item_35"), SubResource("item_36"), SubResource("item_37"), SubResource("item_38"), SubResource("item_39"), SubResource("item_40"), SubResource("item_41"), SubResource("item_42"), SubResource("item_43"), SubResource("item_44"), SubResource("item_45"), SubResource("item_46"), SubResource("item_47"), SubResource("item_48"), SubResource("item_49"), SubResource("item_50"), SubResource("item_51"), SubResource("item_52"), SubResource("item_53"), SubResource("item_54"), SubResource("item_55"), SubResource("item_56"), SubResource("item_57"), SubResource("item_58"), SubResource("item_59"), SubResource("item_60"), SubResource("item_61"), SubResource("item_62"), SubResource("item_63"), SubResource("item_64"), SubResource("item_65"), SubResource("item_66"), SubResource("item_67"), SubResource("item_68"), SubResource("item_69"), SubResource("item_70"), SubResource("item_71"), SubResource("item_72"), SubResource("item_73"), SubResource("item_74"), SubResource("item_75"), SubResource("item_76"), SubResource("item_77"), SubResource("item_78"), SubResource("item_79"), SubResource("item_80")])
-roster = Array[ExtResource("e4")]([SubResource("enemy_0"), SubResource("enemy_1"), SubResource("enemy_2"), SubResource("enemy_3"), SubResource("enemy_4"), SubResource("enemy_5"), SubResource("enemy_6"), SubResource("enemy_7"), SubResource("enemy_8"), SubResource("enemy_9")])
-bosses = Array[String](["incense_master"])
+roster = Array[ExtResource("e4")]([SubResource("enemy_0"), SubResource("enemy_1"), SubResource("enemy_2"), SubResource("enemy_3"), SubResource("enemy_4"), SubResource("enemy_5"), SubResource("enemy_6"), SubResource("enemy_7"), SubResource("enemy_8"), SubResource("enemy_9"), SubResource("enemy_10"), SubResource("enemy_11"), SubResource("enemy_12")])
+bosses = Array[String](["incense_master", "straw_sandal", "white_paper_fan", "vanguard"])

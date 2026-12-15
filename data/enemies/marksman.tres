@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="EnemyConfig" format=3]
+
+[ext_resource type="Script" path="res://src/ai/enemy_config.gd" id="1"]
+[ext_resource type="Script" path="res://src/ai/outfit.gd" id="o"]
+[ext_resource type="Resource" path="res://data/enemies/outfits/street.tres" id="outfit"]
+[ext_resource type="PackedScene" path="res://assets/weapons/enemy/type56.gltf" id="gun"]
+[ext_resource type="Resource" path="res://data/enemies/weapons/marksman.tres" id="w"]
+
+[resource]
+script = ExtResource("1")
+outfits = Array[ExtResource("o")]([ExtResource("outfit")])
+display_name = "Marksman"
+callsign = "MARKSMAN"
+gun_scene = ExtResource("gun")
+weapon = ExtResource("w")
+health = 110.0
+glint_time = 0.85
+sight_range = 85.0
+max_range = 80.0
+preferred_range = 32.0
+reaction_time = 0.4
+aim_error_deg = 0.24
+burst_min = 1
+burst_max = 1
+burst_pause = 3.3
+magazine = 5
+reload_time = 3.0
+courage = 0.75

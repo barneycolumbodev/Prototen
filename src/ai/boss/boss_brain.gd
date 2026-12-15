@@ -1,6 +1,8 @@
 class_name BossBrain
 extends RefCounted
-## How the Incense Master fights (docs/design.md §8.7a). A huge triad
+## Boss lifecycle, locomotion and attacks. The late bosses override decide()
+## and act() while keeping the entrance, stagger and execution (§8.7c).
+## The default fighter is the Incense Master (docs/design.md §8.7a). A huge triad
 ## enforcer with a black-market Gauss prosthetic for a right arm. He walks
 ## the operative down and has three answers to where he is:
 ##
@@ -20,7 +22,7 @@ extends RefCounted
 ## half health he's faster and fires two. At zero he doesn't die: he goes down
 ## on one knee (DOWN) and waits for the execution (BossExecution).
 
-enum Phase { INTRO, HUNT, SWING, POUND, CANNON, STAGGER, DOWN, DEAD }
+enum Phase { INTRO, HUNT, SWING, POUND, CANNON, STAGGER, DOWN, DEAD, THROW, BURST, VENT }
 
 var e: Enemy
 var cfg: BossConfig
@@ -71,6 +73,8 @@ func _init(enemy: Enemy) -> void:
 ## Called from Enemy._ready once the body exists.
 func setup() -> void:
 	e.add_to_group(&"boss")
+	if cfg.style != BossConfig.Style.BRAWLER:
+		return
 	if cfg.hardware:
 		hw = BossHardware.fit(e, cfg)
 	_whine = AudioStreamPlayer3D.new()
@@ -107,12 +111,24 @@ func setup() -> void:
 	e.add_child(_tell)
 
 
+func callout(situation: String) -> String:
+	return e._callout(StringName(cfg.callout_prefix + "_" + situation), true)
+
+
+func status_text() -> String:
+	return "ENRAGED" if enraged else ""
+
+
+func damage_scale() -> float:
+	return 1.0
+
+
 func is_down() -> bool:
 	return phase == Phase.DOWN
 
 
 func is_busy() -> bool:
-	return phase == Phase.SWING or phase == Phase.POUND or phase == Phase.CANNON or phase == Phase.STAGGER
+	return phase != Phase.HUNT
 
 
 func health_fraction() -> float:
@@ -145,7 +161,7 @@ func on_hurt(damage: float, hit: BallisticHit) -> void:
 	if not enraged and e.health > 0.0 and health_fraction() <= cfg.rage_at:
 		enraged = true
 		Sfx.play_at(&"boss_roar", e.body.head_position(), 4.0, 0.03)
-		e._callout(&"boss_incense_rage", true)
+		callout("rage")
 
 
 ## Boss hardware interruption point. Later boss rigs can retract their
@@ -167,8 +183,9 @@ func stagger() -> void:
 
 func _cancel() -> void:
 	e.body.cancel_boss_moves()
-	_whine.stop()
-	_tell.visible = false
+	if _whine:
+		_whine.stop()
+		_tell.visible = false
 	if hw:
 		hw.set_glow(cfg.glow_idle)
 
@@ -226,14 +243,18 @@ func want_velocity() -> Vector3:
 # ------------------------------------------------------------------ every frame
 
 ## Every physics frame while in COMBAT (instead of aiming and firing).
-func act(delta: float) -> void:
-	var p: Player = _player()
+func _tick_timers(delta: float) -> void:
 	_t += delta
 	_cool_swing -= delta
 	_cool_pound -= delta
 	_cool_cannon -= delta
 	_immune -= delta
 	_window *= exp(-delta / maxf(cfg.stagger_window, 0.05))
+
+
+func act(delta: float) -> void:
+	_tick_timers(delta)
+	var p: Player = _player()
 	var d: float = 99.0
 	if p:
 		d = _flat(p.global_position - e.global_position).length()
@@ -450,7 +471,7 @@ func _in_air(p: Player, at: Vector3) -> bool:
 
 func _start_cannon() -> void:
 	_enter(Phase.CANNON)
-	e._callout(&"boss_incense_gauss", true)
+	callout("gauss")
 	_locked = false
 	_shots_left = cfg.rage_shots if enraged else cfg.cannon_shots
 	e._stop()
@@ -629,7 +650,7 @@ func go_down() -> void:
 	e.remove_from_group(&"aim_assist_targets")
 	e.remove_from_group(&"suppressible")
 	e._release_token()
-	e._callout(&"boss_incense_kneel", true)
+	callout("kneel")
 	Sfx.play_at(&"body_fall", e.global_position + Vector3.UP * 0.4, 4.0, 0.05)
 	EventBus.music_cue.emit(&"boss_kneel")
 	if hw:

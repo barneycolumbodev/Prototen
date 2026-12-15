@@ -204,10 +204,13 @@ ROSTER = [
     # Two-person MG42 heavy-weapons team (Gunner + Ammo Bearer; design §8.8f): carries out, sets down,
     # pins open areas with sustained 7.62x51mm fire. Cost covers both men; spawns paired mg42_loader.
     ("mg42_gunner", 4.5, 8, 0.35, 0.02, 0.05, 1, 2, 14),
+    ("marksman", 4.0, 7, 0.48, 0.025, 0.05, 1, 2, 14),
+    ("shield_man", 4.0, 9, 0.62, 0.025, 0.05, 1, 2, 14),
+    ("emp_specialist", 5.0, 12, 0.42, 0.02, 0.05, 1, 1, 12),
 ]
 
 # Boss roles, in order (data/enemies/<role>.tres, each with a BossConfig).
-BOSSES = ["incense_master"]
+BOSSES = ["incense_master", "straw_sandal", "white_paper_fan", "vanguard"]
 
 
 def f(x):
@@ -320,6 +323,22 @@ def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w") as fh:
         fh.write("\n".join(out) + "\n")
+    # Small map overrides share the full authored pool, including resource identity.
+    for name, landmark, jammer, drop, lift, weights in [
+        ("hotel", "RECEPTION", (0, 0, -11), (0, 0, 0), 1.65,
+         {"bruiser": 2.0, "shield_man": 2.1, "enforcer": 1.5, "marksman": 0.6}),
+        ("jungle", "LONGHOUSE", (-8, 0.85, -5.4), (-6, 0, 3), 0.0,
+         {"hatchet_man": 1.8, "attack_dog": 2.0, "flamer": 1.6, "marksman": 1.9}),
+    ]:
+        with open(os.path.join(os.path.dirname(OUT), "survival_" + name + ".tres"), "w") as fh:
+            fh.write('[gd_resource type="Resource" script_class="SurvivalConfig" format=3]\n\n'
+                     '[ext_resource type="Script" path="res://src/run/survival_config.gd" id="1"]\n'
+                     '[ext_resource type="Resource" path="res://data/run/survival.tres" id="2"]\n\n'
+                     '[resource]\nscript = ExtResource("1")\nbase = ExtResource("2")\n'
+                     'landmark = %s\njammer_at = Vector3%s\ndrop_at = Vector3%s\nlift_bias = %s\n'
+                     'weights = Dictionary[String, float]({%s})\n' % (
+                         esc(landmark), jammer, drop, f(lift),
+                         ", ".join(esc(role) + ": " + f(w) for role, w in weights.items())))
     print("wrote", OUT, len(POOL), "items,", len(DOCTRINES), "doctrines,", len(ROSTER), "enemy types")
 
 

@@ -49,6 +49,7 @@ var flamer: FlamerBrain
 var mg: MgBrain
 ## A boss (EnemyConfig.boss): his attacks, his knee, his execution.
 var boss: BossBrain
+var gear: CounterGear
 var nav: NavigationAgent3D
 var state: State = State.IDLE
 var tactic: Tactic = Tactic.HOLD
@@ -320,7 +321,7 @@ func _ready() -> void:
 	_build_flash()
 	_build_mouth()
 	body.set_stance(&"idle")
-	if config.melee:
+	if config.melee and not config.boss:
 		melee = MeleeBrain.new(self)
 	if config.flamer:
 		flamer = FlamerBrain.new(self)
@@ -328,8 +329,18 @@ func _ready() -> void:
 	if config.mg_role != EnemyConfig.MgRole.NONE:
 		mg = MgBrain.new(self)
 		mg.setup()
+	if config.riot_shield or config.glint_time > 0.0 or config.jammer_range > 0.0:
+		gear = CounterGear.new(self)
 	if config.boss:
-		boss = BossBrain.new(self)
+		match config.boss.style:
+			BossConfig.Style.ASSASSIN:
+				boss = StrawSandal.new(self)
+			BossConfig.Style.COUNSELLOR:
+				boss = WhitePaperFan.new(self)
+			BossConfig.Style.VANGUARD:
+				boss = Vanguard.new(self)
+			_:
+				boss = BossBrain.new(self)
 		boss.setup()
 		morale = 1.0
 	if not passive:
@@ -498,6 +509,7 @@ func _resolve_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 ## A round into the boss: no limb wounds or flight, no gore that takes him
 ## apart; staggers and rage (BossBrain); at zero he goes down on one knee.
 func _boss_hit(zone: StringName, dmg: float, hit: BallisticHit, head: bool) -> void:
+	dmg *= boss.damage_scale()
 	if boss.is_down() or boss.phase == BossBrain.Phase.INTRO:
 		body.flinch(hit.direction, 0.6, head)
 		EventBus.target_hit.emit(&"hit", hit)
@@ -1548,7 +1560,7 @@ func _update_hurl(at: Vector3, v: Vector3) -> void:
 
 ## A round hit a plate in the carrier (stopped or not: Ballistics decided).
 func on_plate_hit(_plate: Node, hit: BallisticHit) -> void:
-	if not alive:
+	if not alive or (boss and (boss.is_down() or boss.phase == BossBrain.Phase.INTRO)):
 		return
 	body.flinch(hit.direction, clampf(hit.damage.impulse / 2.5, 0.4, 2.5), false)
 	if hit.result == BallisticHit.Result.STOPPED:
@@ -2051,6 +2063,8 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot", attac
 		boss.go_down()
 		return
 	alive = false
+	if gear:
+		gear.on_death()
 	clinched = false
 	melee_embedded = false
 	state_before_death = state
@@ -2187,6 +2201,8 @@ func on_ally_down(where: Vector3, gory: bool, officer: bool) -> void:
 # ------------------------------------------------------------------ update
 
 func _physics_process(delta: float) -> void:
+	if gear and alive:
+		gear.tick(delta)
 	if not alive:
 		if flamer and flamer.flame_jet and flamer.flame_jet.intensity > 0.0:
 			flamer.flame_jet.step(delta)
@@ -2600,6 +2616,18 @@ func _decide_combat() -> void:
 	var hunting: bool = _hunting()
 	if sees_player:
 		_said_suppress = false
+	if gear and gear.combat(p, d):
+		return
+	# Follow a moving shield from its protected side, never through it.
+	if hunting and not gear and not config.grenadier and not config.officer and not config.cover_rush:
+		for ally: Enemy in squad.members:
+			if not is_instance_valid(ally) or not ally.alive or not ally.config.riot_shield or ally.state != State.COMBAT:
+				continue
+			var offset: Vector3 = global_position - ally.global_position
+			if offset.length() < 9.0 and offset.dot(ally.global_basis.z) < 0.0 and ally.tactic == Tactic.ADVANCE:
+				tactic = Tactic.MOVE
+				_go(ally.global_position - ally.global_basis.z * 1.7)
+				return
 	# Flanking: run round to his side while the pinners hold him.
 	if squad_role == Squad.Role.FLANK and hunting:
 		var there: bool = flank_target == Vector3.INF or global_position.distance_to(flank_target) < 1.5
@@ -2763,8 +2791,8 @@ func _act(delta: float) -> void:
 					body.set_stance(&"crouch_aim" if suppression < 0.3 else &"cover")
 					aiming = true
 				Tactic.MOVE, Tactic.ADVANCE:
-					var fast: bool = not sees_player or global_position.distance_to(_move_target) > 8.0 \
-							or (config.cover_rush and tactic == Tactic.MOVE)
+					var fast: bool = not config.riot_shield and (not sees_player or global_position.distance_to(_move_target) > 8.0 \
+							or (config.cover_rush and tactic == Tactic.MOVE))
 					body.set_stance(&"run" if fast and not limping else &"loco")
 					aiming = not fast
 				_:
@@ -2774,13 +2802,13 @@ func _act(delta: float) -> void:
 				aiming = sees_player
 		State.BLIND:
 			aiming = false
-			if p and _shot_timer <= 0.0 and has_gun:
+			if p and _shot_timer <= 0.0 and has_gun and config.glint_time == 0:
 				_blind_burst(p)
 		_:
 			pass
 	# Look/aim at the player (or a spotted player drone when player is out of sight).
 	var drone_engaged: bool = not sees_player and sees_drone and _drone_target != null and is_instance_valid(_drone_target)
-	if drone_engaged and state == State.COMBAT and not passive and has_gun and not config.grenadier:
+	if drone_engaged and state == State.COMBAT and not passive and has_gun and not config.grenadier and config.glint_time == 0:
 		aiming = true
 	var look_at_pos: Vector3 = Vector3.INF
 	if drone_engaged:
@@ -2801,7 +2829,7 @@ func _act(delta: float) -> void:
 		body.set_aim(rel, pitch, 1.0 if aiming else 0.35)
 	else:
 		body.set_aim(0.0, 0.0, 0.0)
-	if aiming and drone_engaged and state == State.COMBAT and not passive and has_gun and not config.grenadier:
+	if aiming and drone_engaged and state == State.COMBAT and not passive and has_gun and not config.grenadier and config.glint_time == 0:
 		_try_fire_at_drone(_drone_target)
 	elif aiming and p and state == State.COMBAT and not passive and has_gun:
 		_try_fire(p, delta)
@@ -2839,10 +2867,18 @@ func _try_fire(p: Player, _delta: float) -> void:
 		return
 	# A friend just went into the augment's grip: a beat before they shoot through him.
 	if p.clinch and p.clinch.squad_holds_fire():
+		if gear:
+			gear.reset_glint()
 		return
 	if ammo <= 0:
 		_start_reload()
 		return
+	if gear:
+		if gear.sight:
+			gear.aim(p, _delta)
+			return
+		if gear.try_emp(p):
+			return
 	if config.grenadier:
 		_try_lob(p)
 		return

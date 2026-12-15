@@ -660,7 +660,7 @@ func _launch(h: Held, cam: Camera3D) -> void:
 	# Every round draws its own hot streak (Ballistics' glow rounds): no tracers needed.
 	if first:
 		_volley = Ballistics.next_shot_id()
-	Ballistics.fire(h.weapon, origin, dir, player, Vector3.INF, _volley, power, cfg.return_color)
+	Ballistics.fire(h.weapon, origin, dir, player, Vector3.INF, _volley, power, cfg.return_color, 1.0, 1.0, true)
 	if first:
 		_on_first_launch(dir)
 	thrown_total += 1

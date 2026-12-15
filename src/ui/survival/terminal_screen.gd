@@ -16,6 +16,7 @@ extends CanvasLayer
 
 signal opened
 signal deployed
+signal extracted
 signal state_changed
 signal gun_acquired(gun: WeaponData)
 signal gun_dropped(gun: WeaponData)
@@ -44,6 +45,9 @@ var armor_plates_bought_this_wave: bool = false
 var active_tab: int = 0
 var focus_idx: int = 0
 
+var deciding: bool = false
+var _gate: CenterContainer
+var _choices: Array[Button] = []
 var _root: Control
 var _header_panel: PanelContainer
 var _title_lbl: Label
@@ -164,6 +168,59 @@ func _ready() -> void:
 	_deploy_btn.add_theme_font_size_override("font_size", 16)
 	_deploy_btn.pressed.connect(deploy_next_wave)
 	foot.add_child(_deploy_btn)
+	_build_gate()
+
+
+func _build_gate() -> void:
+	_gate = CenterContainer.new()
+	_gate.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_gate)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", RunUi.box(false))
+	_gate.add_child(panel)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 18)
+	panel.add_child(col)
+	col.add_child(RunUi.label("FIELD TERMINAL    /    20 WAVES CLEARED", 16, RunUi.C_ACCENT))
+	var title := RunUi.label("VANGUARD DOWN", 38, RunUi.C_GOLD)
+	title.add_theme_font_override("font", RunUi.title_font())
+	col.add_child(title)
+	col.add_child(RunUi.label("Extract to bank your victory, or take his core and face wave 21.", 18))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 14)
+	col.add_child(row)
+	for caption: String in ["EXTRACT   /   VICTORY", "STAY   /   GO ENDLESS"]:
+		var b := Button.new()
+		b.text = caption
+		b.custom_minimum_size = Vector2(305, 68)
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(choose_end.bind(_choices.size() == 1))
+		row.add_child(b)
+		_choices.append(b)
+	col.add_child(RunUi.label("◀  ▶   Select        A   Confirm", 15, RunUi.C_DIM))
+
+
+func _highlight_gate() -> void:
+	for i: int in _choices.size():
+		_style_button(_choices[i], i == focus_idx, RunUi.C_ACCENT if i else RunUi.C_GOLD)
+
+
+func choose_end(stay: bool) -> void:
+	if not visible or not deciding:
+		return
+	deciding = false
+	_gate.hide()
+	if not stay:
+		visible = false
+		state.victory = true
+		extracted.emit()
+		return
+	state.endless = true
+	_root.show()
+	opened.emit()
+	focus_idx = 0
+	_open_time = Time.get_ticks_msec()
+	rebuild()
 
 
 ## Opens the Between-Wave Field Terminal and pauses gameplay.
@@ -187,8 +244,14 @@ func open_terminal(p_state: RunState, p_player: Player, p_offers: Array[RunState
 	visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	opened.emit()
-	rebuild()
+	deciding = state.wave == 20 and not state.endless
+	_root.visible = not deciding
+	_gate.visible = deciding
+	if deciding:
+		_highlight_gate()
+	else:
+		opened.emit()
+		rebuild()
 
 
 func switch_tab(idx: int) -> void:
@@ -532,7 +595,7 @@ func drop_weapon_at(idx: int) -> bool:
 
 
 func deploy_next_wave() -> void:
-	if not visible:
+	if not visible or deciding:
 		return
 	visible = false
 	get_tree().paused = false
@@ -1167,6 +1230,19 @@ func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if Time.get_ticks_msec() - _open_time < 350:
+		if event.is_action_pressed(&"pause"):
+			get_viewport().set_input_as_handled()
+		return
+	if deciding:
+		if event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_right"):
+			focus_idx = 1 - focus_idx
+			_highlight_gate()
+			Sfx.play_ui(&"wheel_tick", -9.0)
+		elif event.is_action_pressed(&"ui_accept"):
+			choose_end(focus_idx == 1)
+		elif not event.is_action_pressed(&"pause") and not event.is_action_pressed(&"ui_cancel"):
+			return
+		get_viewport().set_input_as_handled()
 		return
 	var handled: bool = true
 	if event.is_action_pressed(&"active_use"):  # LB

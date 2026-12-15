@@ -233,7 +233,25 @@ func use_selected() -> void:
 	p.toggle()
 
 
+func emp(seconds: float, drain_j: float) -> void:
+	if player.dead or player.invulnerable:
+		return
+	player.body.emp_left = maxf(player.body.emp_left, seconds)
+	player.body.power_j = maxf(0.0, player.body.power_j - drain_j)
+	for part_node: ActivePart in parts.values():
+		part_node.interrupt()
+
+
+func link_jammed(at: Vector3) -> bool:
+	for n: Node in get_tree().get_nodes_in_group(&"mini_jammers"):
+		var e := n as Enemy
+		if e and e.alive and e.global_position.distance_squared_to(at) < e.config.jammer_range ** 2:
+			return true
+	return false
+
+
 func _process(_delta: float) -> void:
+	player.body.emp_left = maxf(0.0, player.body.emp_left - TimeControl.real_delta(_delta))
 	if not player.input_enabled or player.look_blocked or player.dead or get_tree().paused:
 		return
 	for i: int in SELECT.size():

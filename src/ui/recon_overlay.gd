@@ -7,6 +7,7 @@ const INK: Color = Color(0.02, 0.04, 0.06, 0.8)
 var player: Player
 var _targets: Array[Node3D] = []
 var _refresh: float = 0.0
+var _jammed: bool = false
 
 
 func _process(delta: float) -> void:
@@ -19,7 +20,9 @@ func _process(delta: float) -> void:
 		_refresh = 0.12
 		_targets.clear()
 		var cam: Camera3D = get_viewport().get_camera_3d()
-		if not cam:
+		_jammed = cam != null and player.augments.link_jammed(cam.global_position)
+		if not cam or _jammed:
+			queue_redraw()
 			return
 		for n: Node in get_tree().get_nodes_in_group(&"enemies"):
 			var e: Enemy = n as Enemy
@@ -45,6 +48,14 @@ func _draw() -> void:
 	if not cam:
 		return
 	var font: Font = ThemeDB.fallback_font
+	if _jammed:
+		var vp: Vector2 = get_viewport_rect().size
+		var tick: int = floori(Time.get_ticks_msec() * 0.02)
+		for i: int in 12:
+			var y: float = fposmod(float((i * 181 + tick) * 37), vp.y)
+			draw_rect(Rect2(0, y, vp.x, 2.0 + i % 4), Color(FieldKit.BLUE, 0.12))
+		draw_string(font, Vector2(0, vp.y * 0.74), "OPTICS JAMMED", HORIZONTAL_ALIGNMENT_CENTER, vp.x, 16, FieldKit.BLUE)
+		return
 	for target: Node3D in _targets:
 		if not is_instance_valid(target) or cam.is_position_behind(target.global_position):
 			continue

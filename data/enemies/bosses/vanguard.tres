@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="BossConfig" format=3]
+
+[ext_resource type="Script" path="res://src/ai/boss/boss_config.gd" id="1"]
+[ext_resource type="Resource" path="res://data/body/parts/lc6_lorentz_catcher.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+style = 3
+callout_prefix = "boss_vanguard"
+title = "THE VANGUARD"
+subtitle = "426  ·  Red Pole  ·  articulated siege plate"
+drop = ExtResource("2")
+turn_deg = 42.0
+walk_speed = 1.6
+charge_speed = 2.65
+cannon_charge = 0.85
+stagger_damage = 365.0
+vent_seconds = 2.3
+glow_color = Color(1, 0.22, 0.08, 1)

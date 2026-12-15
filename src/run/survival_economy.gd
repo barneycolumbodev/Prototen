@@ -56,6 +56,7 @@ class WaveBreakdown:
 	var tactical: int = 0
 	var clean: int = 0
 	var speed: int = 0
+	var objective: int = 0
 	var yield_mult: float = 1.0
 	var total: int = 0
 	var summary: String = ""
@@ -138,7 +139,7 @@ func record_kill(victim: Node, info: DamageInfo, via_snatch: bool = false, via_d
 
 
 ## Settles end-of-wave income, adds to Creds, and returns the itemized breakdown.
-func settle_wave(wave_num: int, now_sec: float = -1.0, salvage_yield: float = 1.0) -> WaveBreakdown:
+func settle_wave(wave_num: int, now_sec: float = -1.0, salvage_yield: float = 1.0, objective_reward: int = 0) -> WaveBreakdown:
 	var w: int = maxi(wave_num, 1)
 	var bd: WaveBreakdown = WaveBreakdown.new()
 	bd.base = 80 + 25 * w
@@ -152,7 +153,8 @@ func settle_wave(wave_num: int, now_sec: float = -1.0, salvage_yield: float = 1.
 		bd.speed = CRED_SPEED_CLEAR
 	var raw: int = bd.base + bd.boss + bd.headshots + bd.clinch + bd.stealth + bd.tactical + bd.clean + bd.speed
 	bd.yield_mult = maxf(salvage_yield, 0.5)
-	bd.total = roundi(float(raw) * bd.yield_mult)
+	bd.objective = objective_reward
+	bd.total = roundi(float(raw) * bd.yield_mult) + bd.objective
 	grant(bd.total)
 	var parts: PackedStringArray = PackedStringArray()
 	parts.append("+%d WAVE" % bd.base)
@@ -172,6 +174,8 @@ func settle_wave(wave_num: int, now_sec: float = -1.0, salvage_yield: float = 1.
 		parts.append("+%d SPEED" % bd.speed)
 	if bd.yield_mult > 1.01:
 		parts.append("×%.2f SALVAGE" % bd.yield_mult)
+	if bd.objective > 0:
+		parts.append("+%d OBJECTIVE" % bd.objective)
 	bd.summary = "   ".join(parts)
 	last_breakdown = bd
 	return bd
