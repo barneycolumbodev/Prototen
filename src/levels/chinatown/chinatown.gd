@@ -113,6 +113,10 @@ func lightmap_path() -> String:
 	return LIGHTMAP
 
 
+func survival_config_path() -> String:
+	return "res://data/run/survival.tres"
+
+
 func spawn_config_path() -> String:
 	return SPAWN_CONFIG
 
@@ -308,6 +312,7 @@ func start_survival(doctrine: Doctrine, gun: WeaponData, active: ActivePartData,
 	survival = SurvivalRun.new()
 	survival.name = "Survival"
 	survival.level = self
+	survival.config = (load(survival_config_path()) as SurvivalConfig).resolved()
 	survival.player = player
 	survival.spawn_config = load(spawn_config_path()) as RollingSpawnConfig
 	survival.spawn_points = spawn_points

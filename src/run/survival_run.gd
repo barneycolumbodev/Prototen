@@ -4,7 +4,7 @@ extends Node
 ## RunState's body and finite-reserve guns on the player, runs waves
 ## (SurvivalDirector), tracks Creds & style bonuses, drops adaptive AmmoPouches,
 ## opens the 4-tab Between-Wave Field Terminal (TerminalScreen) with Boss
-## Hardware Core choices, and persists records to RunProfile on death.
+## Hardware Core choices, and persists records to RunProfile on death or extraction.
 ## Named "Survival" in the scene (the pause menu hides map/enemy toggles).
 ##
 ## The level sets `level`, `player`, `spawn_config`, `spawn_points` and
@@ -59,6 +59,7 @@ func _ready() -> void:
 	wave_started.connect(RadioDirector.wave_started)
 	wave_finished.connect(RadioDirector.wave_finished)
 	boss_defeated.connect(RadioDirector.boss_defeated)
+	terminal_screen.extracted.connect(_finish_run)
 	terminal_screen.state_changed.connect(_on_terminal_state_changed)
 	terminal_screen.gun_acquired.connect(_on_terminal_gun_acquired)
 	terminal_screen.gun_dropped.connect(_on_terminal_gun_dropped)
@@ -310,8 +311,9 @@ func _on_wave_cleared(wave: int) -> void:
 		get_tree().call_group(&"survival_pickups", &"queue_free")
 	if wave == 20 and _wave20_sec < 0.0:
 		_wave20_sec = _now_sec() - _run_start_sec
-	state.economy.settle_wave(wave, _now_sec(), player.body.stat(&"salvage_yield"))
-	wave_finished.emit(_breather(), wave + 1)
+	state.economy.settle_wave(wave, _now_sec(), player.body.stat(&"salvage_yield"),
+			config.objective_bonus if director.objective_completed else 0)
+	wave_finished.emit(&"" if wave == 20 else _breather(), wave + 1)
 	_between_wave_refill()
 	_pending_boss_offer = null
 	_pending_boss_title = ""
@@ -333,7 +335,7 @@ func _boss_config(wave: int) -> BossConfig:
 	var role: String = config.boss_for(wave)
 	if role == "":
 		return null
-	var ec: EnemyConfig = load("res://data/enemies/%s.tres" % role) as EnemyConfig
+	var ec: EnemyConfig = director.enemy_config(role)
 	return ec.boss if ec else null
 
 
@@ -408,6 +410,10 @@ func _map_id() -> String:
 
 
 func _on_died() -> void:
+	_finish_run()
+
+
+func _finish_run() -> void:
 	if over:
 		return
 	over = true
@@ -426,10 +432,15 @@ func _on_died() -> void:
 	)
 	run_over.emit(state)
 	var is_new_record: bool = last_profile_outcome.new_record if last_profile_outcome else false
-	get_tree().create_timer(2.0).timeout.connect(func() -> void: over_screen.show_run(state, is_new_record))
+	if state.victory:
+		RadioDirector.reset()
+		over_screen.show_run(state, is_new_record)
+	else:
+		get_tree().create_timer(2.0).timeout.connect(func() -> void: over_screen.show_run(state, is_new_record))
 
 
 func _retry_run() -> void:
+	get_tree().paused = false
 	var target: String = level.scene_file_path if (level and not level.scene_file_path.is_empty()) else "res://src/levels/chinatown/chinatown.tscn"
 	ChinatownMap.pending_survival = [_start_doctrine, _start_gun, _start_active]
 	ChinatownMap.menu_on_load = false
@@ -437,5 +448,6 @@ func _retry_run() -> void:
 
 
 func _to_menu() -> void:
+	get_tree().paused = false
 	ChinatownMap.menu_on_load = true
 	get_tree().change_scene_to_file.call_deferred("res://src/levels/chinatown/chinatown.tscn")

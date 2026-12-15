@@ -306,11 +306,13 @@ class BossBar:
 			tag = "ON HIS KNEES"
 		elif b.phase == BossBrain.Phase.STAGGER:
 			tag = "STAGGERED"
-		elif b.enraged:
-			tag = "ENRAGED"
+		else:
+			tag = b.status_text()
 		if tag != "":
-			var a: float = 0.6 + 0.4 * sin(t * 6.0)
-			draw_string(font, Vector2(x0, y0 + 30.0), tag, HORIZONTAL_ALIGNMENT_RIGHT, w, 13, Color(1.0, 0.55, 0.35, a))
+			var a: float = 0.90 + 0.10 * sin(t * 6.0)
+			var span: float = font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+			draw_rect(Rect2(x0 + w - span - 12, y0 + 14, span + 14, 21), Color(0, 0, 0, 0.7))
+			draw_string(font, Vector2(x0, y0 + 30.0), tag, HORIZONTAL_ALIGNMENT_RIGHT, w - 5, 14, Color(1.0, 0.65, 0.42, a))
 		var ex: BossExecution = b.execution
 		if ex and ex.prompt and not ex.running:
 			# The prompt, under the crosshair.
@@ -779,6 +781,8 @@ func marked_hostiles() -> Array[Enemy]:
 	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
 		var e: Enemy = n as Enemy
 		if e and e.alive and not e.passive and e.state != Enemy.State.SURRENDER and e.state != Enemy.State.CRAWL:
+			if e.boss is StrawSandal and (e.boss as StrawSandal).cloaked:
+				continue
 			out.append(e)
 	return out
 

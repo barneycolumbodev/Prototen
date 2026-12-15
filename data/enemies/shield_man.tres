@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="EnemyConfig" format=3]
+
+[ext_resource type="Script" path="res://src/ai/enemy_config.gd" id="1"]
+[ext_resource type="Script" path="res://src/ai/outfit.gd" id="o"]
+[ext_resource type="Resource" path="res://data/enemies/outfits/muscle.tres" id="outfit"]
+[ext_resource type="PackedScene" path="res://assets/weapons/enemy/magnum44.gltf" id="gun"]
+[ext_resource type="Resource" path="res://data/enemies/weapons/magnum44.tres" id="w"]
+
+[resource]
+script = ExtResource("1")
+outfits = Array[ExtResource("o")]([ExtResource("outfit")])
+display_name = "Shield Man"
+callsign = "SHIELD MAN"
+gun_scene = ExtResource("gun")
+weapon = ExtResource("w")
+health = 155.0
+riot_shield = true
+shield_open_time = 1.65
+plate_thickness = 0.006
+armor_blunt = 0.0
+aggressive = true
+clinch_brace = 1.35
+walk_speed = 1.95
+run_speed = 2.8
+turn_speed_deg = 85.0
+muzzle = Vector3(0.251, 0.046, 0)
+burst_min = 1
+burst_max = 2
+fire_interval = 0.5
+burst_pause = 1.7
+magazine = 6
+aim_error_deg = 4.0
+courage = 0.85

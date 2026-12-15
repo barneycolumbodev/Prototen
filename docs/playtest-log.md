@@ -1113,3 +1113,21 @@ The owner said the SCAR-UH's gameplay is "literally the best yet". The model was
 - Break sight with the cloak or send up a drone. Listen for one nearby reaction. The six existing voices keep their 330 recordings. The 51 new enemy lines and 24 Handler lines use subtitles, spatial chirps and radio sounds until recordings arrive.
 - Finish a wave low on ammo. The warning should continue at the [Field Terminal](previews/w4_terminal.png) even though the game pauses. On wave five, look for the [Incense Master’s subtitle](previews/w4_incense.png) in the lower black bar. The Handler should wait until the entrance and execution are over.
 - Cloud checks used Godot 4.7.2 and 1280 × 720 Compatibility captures. All 353 scripts validated. Across the initial checks and focused reruns, 125 tests in 20 files passed. The offline generators reproduced the line bank, manifest and four cues byte for byte. Wave five still reports the same eight orphaned nodes as the unchanged build. Android audio balance, readability and frame pacing still need a phone playtest.
+
+## 2026-12-15 — Survival wave 20 and Endless (W5)
+
+**Cloud build.** Godot 4.7.2. Staged Chinatown captures from the Mobile renderer under software Vulkan show [Straw Sandal in the shroud](previews/w5_straw_sandal.png), [White Paper Fan and Overwatch](previews/w5_white_paper_fan.png), [Vanguard’s closed plate](previews/w5_vanguard.png) and [the wave-20 choice](previews/w5_victory.png). They use the existing character rigs with new equipment.
+
+**Checks run**
+
+- Before rebasing onto W4, `tools/check.sh` validated 362 scripts. All 97 targeted tests passed across 14 suites, including `test_bosses.gd`, `test_counter_enemies.gd`, `test_survival_waves.gd`, the Incense Master, Terminal flow and augment regressions.
+- Accelerated Hotel runs before and after the W4 rebase cleared all 20 waves, recorded four bosses, offered GX-4, TC-4, SD-3 and LC-6 in order, and entered wave 21. The harness skipped entrances and dispatched enemies automatically. It checked progression and rewards. A separate test executed Vanguard, extracted and reloaded the saved wave-20 record.
+- On the W4 base all nine combinations of new bosses and maps showed the correct entrance line and returned control. The nine new boss lines use W4’s subtitle and chirp fallback pending recordings. The Handler waits until the player chooses Endless to open the shop channel. All six objective centres were within 0.21 m of the navigation mesh. Both objectives are optional, with a flat 120 Cred bonus each. The tests cover interrupted holds, skipped objectives and single payment.
+- The planned SR-1, EJ-4 and BA-2 are absent from this build. Interference affects the SD-3 link and SV-3 optics. SX-8 marks and IR-3 reveal the assassin, AD-2 and SD-3 can drop Overwatch, and reflected rounds can breach Vanguard’s plate.
+- Godot reported remaining objects at exit and the capture process reported texture handles on shutdown. Check repeated runs for memory growth on device. There was no local Android SDK or APK export in this session.
+
+**Phone playtest**
+
+- Compare the Marksman’s 0.85 s warning on the Hotel mezzanine and in the trees at Red Teak. Check whether the blue EMP ring and the 3.5 s lockout are easy to read. Try pulling the Shield Man’s rim with MW-7 while a Bruiser follows.
+- On wave 12, leave the jammer intact for a few seconds to check recharge, then destroy it. On wave 16, step out and back into the drop zone and check the cumulative timer. Check both rewards on the Terminal.
+- Sidestep Straw Sandal’s throw, break Overwatch during its paint and watch the escort, then try Vanguard with and without LC-6. Check whether his 2.3 s vent is long enough to punish on a controller. Confirm both end choices with the D-pad and A. Balance, frame pacing and controller feel still need a handset pass.

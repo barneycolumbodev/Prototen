@@ -37,6 +37,10 @@ func lightmap_path() -> String:
 	return HOTEL_LIGHTMAP
 
 
+func survival_config_path() -> String:
+	return "res://data/run/survival_hotel.tres"
+
+
 func spawn_config_path() -> String:
 	return HOTEL_SPAWNS
 

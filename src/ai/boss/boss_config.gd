@@ -5,6 +5,20 @@ extends Resource
 ## Hung on an EnemyConfig (`boss`); the body, health and zones are there.
 ## data/enemies/bosses/*.tres
 
+enum Style { BRAWLER, ASSASSIN, COUNSELLOR, VANGUARD }
+
+@export var style: Style = Style.BRAWLER
+@export var callout_prefix: String = "boss_incense"
+
+@export_group("Special equipment")
+@export var reveal_seconds: float = 1.2
+@export var knife_speed: float = 23.0
+@export var knife_damage: float = 32.0
+@export var drone_health: float = 340.0
+@export var linked_damage_scale: float = 0.35
+@export var blackout_seconds: float = 2.5
+@export var vent_seconds: float = 2.3
+
 @export_group("Name")
 ## The name card in the entrance and over the health bar.
 @export var title: String = "THE INCENSE MASTER"

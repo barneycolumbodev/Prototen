@@ -37,12 +37,13 @@ func show_run(r: RunState, new_record: bool = false) -> void:
 		c.queue_free()
 	_buttons.clear()
 	selected = 0
-	var t: Label = RunUi.label("RUN OVER", 46, RunUi.C_WARN)
+	var t: Label = RunUi.label("VICTORY" if r.victory else "RUN OVER", 46, RunUi.C_GOLD if r.victory else RunUi.C_WARN)
 	t.add_theme_font_override("font", RunUi.title_font())
 	_center(t)
 	if new_record:
 		_center(RunUi.label("★  NEW RECORD!  ★", 20, RunUi.C_GOLD))
-	_center(RunUi.label("Fell on wave %d  ·  %d kills" % [r.wave, r.kills], 22))
+	var outcome: String = "Extracted after wave" if r.victory else ("Endless  ·  Fell on wave" if r.endless else "Fell on wave")
+	_center(RunUi.label("%s %d  ·  %d kills" % [outcome, r.wave, r.kills], 22))
 	var guns: PackedStringArray = PackedStringArray()
 	for g: WeaponData in r.guns:
 		guns.append(g.display_name)
@@ -114,7 +115,12 @@ func _center(l: Label) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not visible or Time.get_ticks_msec() - _open_time < 900:
+	if not visible:
+		return
+	if event.is_action_pressed(&"pause"):
+		get_viewport().set_input_as_handled()
+		return
+	if Time.get_ticks_msec() - _open_time < 900:
 		return
 	if event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_up"):
 		selected = 0

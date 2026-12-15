@@ -285,7 +285,7 @@ var _brute_loco: bool = false
 
 
 func set_stance(s: StringName) -> void:
-	if config and config.boss:
+	if config and config.boss and config.boss.style == BossConfig.Style.BRAWLER:
 		_brute_loco = s == &"loco" or s == &"run"
 		s = BRUTE_STANCES.get(s, s)
 		if _brute_loco and (stance == &"brute_walk" or stance == &"brute_run"):
@@ -1500,13 +1500,17 @@ func _setup_animation() -> void:
 		if ap.has_animation(clip):
 			ap.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	var is_boss: bool = config != null and config.boss != null
-	var is_melee: bool = config != null and config.melee and not is_boss
-	_has_walk = not is_boss and not is_melee
+	var brute: bool = is_boss and config.boss.style == BossConfig.Style.BRAWLER
+	var is_melee: bool = config != null and config.melee
+	_has_walk = not brute and not is_melee
 	_has_reload = _has_walk
 	_has_melee_oneshots = is_melee
 	_has_boss_oneshots = is_boss
-	var stances: Array[StringName] = BOSS_TREE_STANCES if is_boss else (MELEE_TREE_STANCES if is_melee else GUN_STANCES)
-	stance = &"brute_ready" if is_boss else (&"melee_ready" if is_melee else &"idle")
+	var stances: Array[StringName] = BOSS_TREE_STANCES if brute else (MELEE_TREE_STANCES if is_melee else GUN_STANCES)
+	if is_boss and not brute:
+		stances = stances.duplicate()
+		stances.append(&"kneel_down")
+	stance = &"brute_ready" if brute else (&"melee_ready" if is_melee else &"idle")
 	var root: AnimationNodeBlendTree = AnimationNodeBlendTree.new()
 	if _has_walk:
 		var walk: AnimationNodeBlendSpace2D = AnimationNodeBlendSpace2D.new()
@@ -1545,7 +1549,7 @@ func _setup_animation() -> void:
 	if _has_melee_oneshots:
 		head = _add_timed_oneshot(root, head, &"vault", 0.1, 0.18)
 		head = _add_timed_oneshot(root, head, &"chop", 0.06, 0.18)
-	elif _has_boss_oneshots:
+	if _has_boss_oneshots:
 		head = _add_timed_oneshot(root, head, &"pound", 0.1, 0.18)
 		head = _add_timed_oneshot(root, head, &"swing", 0.1, 0.18)
 		head = _add_timed_oneshot(root, head, &"intro", 0.0, 0.3)

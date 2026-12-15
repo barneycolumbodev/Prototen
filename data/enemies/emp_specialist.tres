@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="EnemyConfig" format=3]
+
+[ext_resource type="Script" path="res://src/ai/enemy_config.gd" id="1"]
+[ext_resource type="Script" path="res://src/ai/outfit.gd" id="o"]
+[ext_resource type="Resource" path="res://data/enemies/outfits/grenadier.tres" id="outfit"]
+[ext_resource type="PackedScene" path="res://assets/weapons/enemy/type56.gltf" id="gun"]
+[ext_resource type="Resource" path="res://data/enemies/weapons/type56.tres" id="w"]
+
+[resource]
+script = ExtResource("1")
+outfits = Array[ExtResource("o")]([ExtResource("outfit")])
+display_name = "EMP Specialist"
+callsign = "EMP SPECIALIST"
+gun_scene = ExtResource("gun")
+weapon = ExtResource("w")
+health = 125.0
+jammer_range = 15.0
+emp_radius = 5.0
+emp_stall = 3.5
+emp_drain_j = 25000.0
+emp_cooldown = 8.0
+lob_min_range = 5.0
+lob_max_range = 26.0
+lob_flight_time = Vector2(0.85, 1.45)
+preferred_range = 13.0
+burst_min = 2
+burst_max = 3
+burst_pause = 1.8
+courage = 0.8

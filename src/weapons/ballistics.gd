@@ -131,6 +131,7 @@ class Projectile:
 	var mass_kg: float = 0.002
 	var age: float = 0.0
 	var travelled: float = 0.0
+	var returned: bool = false
 	var armor_penetration: float = 1.0
 	var damage_scale: float = 1.0
 	var penetrations: int = 0
@@ -264,7 +265,7 @@ func next_shot_id() -> int:
 ## but without setting anything alight.
 func fire(weapon: WeaponData, origin: Vector3, direction: Vector3, shooter: Node = null,
 		tracer_from: Vector3 = Vector3.INF, volley: int = 0, power: float = 1.0, glow: Color = Color(0, 0, 0, 0),
-		armor_penetration: float = 1.0, damage_scale: float = 1.0) -> int:
+		armor_penetration: float = 1.0, damage_scale: float = 1.0, returned: bool = false) -> int:
 	var p: Projectile = Projectile.new()
 	p.id = _next_id
 	p.volley = volley if volley != 0 else p.id
@@ -272,6 +273,7 @@ func fire(weapon: WeaponData, origin: Vector3, direction: Vector3, shooter: Node
 	rounds_fired += 1
 	p.weapon = weapon
 	p.shooter = shooter
+	p.returned = returned
 	p.armor_penetration = armor_penetration
 	p.damage_scale = damage_scale
 	p.position = origin
@@ -669,6 +671,9 @@ func _contact(p: Projectile, res: Dictionary, space: PhysicsDirectSpaceState3D) 
 	var collider: Object = res["collider"]
 	var surface: SurfaceMaterial = SurfaceLibrary.shared().for_collider(collider)
 	var armor_scale: float = p.armor_penetration if surface.id == &"armor_plate" else 1.0
+	if p.returned:
+		var return_scale: float = collider.get_meta(&"return_penetration", 1.0)
+		armor_scale *= return_scale
 	var normal: Vector3 = res["normal"]
 	var point: Vector3 = res["position"]
 	var dir: Vector3 = p.velocity.normalized()

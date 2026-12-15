@@ -19,6 +19,8 @@ var queue: Array[String] = []
 var in_wave: bool = false
 ## This wave's boss (docs/design.md §8.7), or null.
 var boss: Enemy
+var objective: WaveObjective
+var objective_completed: bool = false
 ## Plays his entrance (off in tests that drive the fight directly).
 var boss_intro: bool = true
 var _last_left: int = -2
@@ -34,8 +36,12 @@ func start() -> void:
 	spawned_total = 0
 	wave = 0
 	for e: WaveEnemy in survival.roster:
+		if e.role != AttackDog.ROLE:
+			enemy_config(e.role)
 		if e.first_wave <= 2:
 			_fill_looks(e.role, LOOKS_AHEAD + 2)
+	enemy_config("mg42_loader")
+	AttackDog.prefetch()
 	for b: String in survival.bosses:
 		_fill_looks(b, 1)
 	VoiceBank.preload_all()
@@ -43,6 +49,11 @@ func start() -> void:
 
 func begin_wave(n: int) -> void:
 	wave = n
+	objective_completed = false
+	if SurvivalWaves.theme(n) != "":
+		objective = WaveObjective.new()
+		objective.setup(n, survival, player)
+		add_child(objective)
 	queue = SurvivalWaves.compose(n, survival, _rng)
 	in_wave = true
 	_timer = 1.2
@@ -66,7 +77,7 @@ func begin_wave(n: int) -> void:
 ## escorts come in after it.
 func _bring_boss(role: String) -> void:
 	var e: Enemy = Enemy.new()
-	e.config = load("res://data/enemies/%s.tres" % role) as EnemyConfig
+	e.config = enemy_config(role)
 	e.look = _take_look(role)
 	squad.add(e)
 	level.add_child(e)
@@ -102,9 +113,21 @@ func _bring_boss(role: String) -> void:
 	else:
 		e._enter(Enemy.State.COMBAT)
 		if arrived:
-			e._callout(&"boss_incense_intro", true)
+			e.boss.callout("intro")
 	_timer = survival.boss_escort_delay if boss_intro else 1.2
 	boss_arrived.emit(e)
+
+
+func _spawn_bias(at: Vector3) -> float:
+	if queue.is_empty():
+		return 0.0
+	var role: String = queue[0]
+	if role == "marksman":
+		# Favour a high start and a long approach without relaxing hidden spawns.
+		return clampf((at.y - player.global_position.y) * 0.7, -1.5, 4.0) + minf(at.distance_to(player.global_position) / 20.0, 2.0)
+	if survival.lift_bias > 0 and role in ["bruiser", "shield_man", "enforcer"] and level.has_method(&"lift_at"):
+		return survival.lift_bias if level.call(&"lift_at", at) != null else 0.0
+	return 0.0
 
 
 func left() -> int:
@@ -146,6 +169,7 @@ func _process(delta: float) -> void:
 
 ## End of a wave: the surrendered and crawling go, bodies beyond the cap go.
 func clear_out() -> void:
+	_clear_objective()
 	for e: Enemy in enemies.duplicate():
 		if is_instance_valid(e) and e.alive and e.state in [Enemy.State.SURRENDER, Enemy.State.CRAWL]:
 			enemies.erase(e)
@@ -159,8 +183,21 @@ func clear_out() -> void:
 
 ## Stops sending men (the run is over); those in the street stay.
 func halt() -> void:
+	_clear_objective()
 	queue.clear()
 	in_wave = false
+
+
+func _clear_objective() -> void:
+	if objective:
+		objective_completed = objective.completed
+		objective.cleanup()
+		objective.queue_free()
+		objective = null
+	if is_instance_valid(player) and player.body:
+		player.body.emp_left = 0.0
+	if is_inside_tree():
+		get_tree().call_group(&"emp_charges", &"queue_free")
 
 
 func _on_player_died() -> void:

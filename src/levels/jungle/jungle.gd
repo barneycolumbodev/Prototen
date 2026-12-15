@@ -57,6 +57,10 @@ func lightmap_path() -> String:
 	return JUNGLE_LIGHTMAP
 
 
+func survival_config_path() -> String:
+	return "res://data/run/survival_jungle.tres"
+
+
 func spawn_config_path() -> String:
 	return JUNGLE_SPAWNS
 

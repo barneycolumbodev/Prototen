@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="EnemyConfig" format=3]
+
+[ext_resource type="Script" path="res://src/ai/enemy_config.gd" id="1"]
+[ext_resource type="Script" path="res://src/ai/outfit.gd" id="o0"]
+[ext_resource type="Resource" path="res://data/enemies/outfits/hatchet.tres" id="o1"]
+[ext_resource type="Resource" path="res://data/enemies/bosses/straw_sandal.tres" id="b"]
+[ext_resource type="PackedScene" path="res://assets/weapons/enemy/cleaver.gltf" id="g"]
+
+
+[resource]
+script = ExtResource("1")
+outfits = Array[ExtResource("o0")]([ExtResource("o1")])
+display_name = "The Straw Sandal"
+callsign = "STRAW SANDAL"
+body_scale = 1.06
+health = 2150.0
+clinch_brace = 99.0
+clinch_mass_kg = 101.0
+rim_strength = 1.2
+fill_light = 0.5
+courage = 1.0
+suppression_resist = 1.0
+officer = true
+sight_range = 80.0
+sight_fov_deg = 170.0
+turn_speed_deg = 315.0
+boss = ExtResource("b")
+gun_scene = ExtResource("g")
+
+melee = true

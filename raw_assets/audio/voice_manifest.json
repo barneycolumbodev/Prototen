@@ -43,6 +43,33 @@
         "Enough games! I'll tear every wire out of you!",
         "You think you're the only one with black-market iron?!"
       ],
+      "boss_straw_sandal_intro": [
+        "Watch the rain. You might see me coming."
+      ],
+      "boss_straw_sandal_kneel": [
+        "Should have stayed hidden."
+      ],
+      "boss_straw_sandal_rage": [
+        "Try keeping up now!"
+      ],
+      "boss_vanguard_intro": [
+        "The others had orders to take you alive. I don't."
+      ],
+      "boss_vanguard_kneel": [
+        "Go on. Earn it."
+      ],
+      "boss_vanguard_rage": [
+        "Feed me another belt!"
+      ],
+      "boss_white_paper_fan_intro": [
+        "Every eye in this district works for me."
+      ],
+      "boss_white_paper_fan_kneel": [
+        "Name your price."
+      ],
+      "boss_white_paper_fan_rage": [
+        "Nobody leaves until he drops!"
+      ],
       "burning": [
         "I'm burning!",
         "Put it out!"

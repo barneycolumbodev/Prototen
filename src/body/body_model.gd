@@ -27,6 +27,8 @@ var heat_w: float = 0.0
 var capacity_used: int = 0
 ## Joules in the reserve, and stored heat in joules.
 var power_j: float = 0.0
+var emp_left: float = 0.0
+var recharge_jammed: bool = false
 var heat_j: float = 0.0
 ## Installed parts that work, and why the others don't (id -> reason).
 var online: Array[PartData] = []

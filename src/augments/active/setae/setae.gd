@@ -480,6 +480,8 @@ func _add_mark(m: Mark) -> bool:
 	if m == null or marks.size() >= mark_limit():
 		return false
 	marks.append(m)
+	if is_instance_valid(m.enemy) and m.enemy.boss is StrawSandal:
+		(m.enemy.boss as StrawSandal).reveal(cfg.mark_window)
 	var p: AudioStreamPlayer = Sfx.play_ui(&"sx8_mark", -3.0, 0.0)
 	if p:
 		# Crisp in slow time: each mark a step higher.

@@ -74,6 +74,8 @@ var guns: Array[WeaponData] = []
 ## Mark of each active owned (id -> 1..3).
 var marks: Dictionary[StringName, int] = {}
 var wave: int = 0
+var victory: bool = false
+var endless: bool = false
 var kills: int = 0
 var drops: int = 0
 ## What was taken, in order (the run-over screen).
@@ -130,6 +132,8 @@ func start(p_doctrine: Doctrine, gun: WeaponData, active: ActivePartData) -> voi
 	guns = [gun]
 	marks.clear()
 	wave = 0
+	victory = false
+	endless = false
 	kills = 0
 	drops = 0
 	history.clear()

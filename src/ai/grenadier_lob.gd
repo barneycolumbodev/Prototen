@@ -58,7 +58,7 @@ static func ground(space: PhysicsDirectSpaceState3D, at: Vector3) -> Vector3:
 
 
 ## A red ring on the ground at `at` that pulses until the round is due.
-static func mark(parent: Node, at: Vector3, radius: float, seconds: float) -> MeshInstance3D:
+static func mark(parent: Node, at: Vector3, radius: float, seconds: float, color: Color = Color.TRANSPARENT) -> MeshInstance3D:
 	if _ring_mesh == null:
 		_ring_mesh = TorusMesh.new()
 		_ring_mesh.inner_radius = 0.9
@@ -75,6 +75,10 @@ static func mark(parent: Node, at: Vector3, radius: float, seconds: float) -> Me
 	ring.name = "LobMarker"
 	ring.mesh = _ring_mesh
 	ring.material_override = _ring_mat
+	if color.a > 0.0:
+		var custom := _ring_mat.duplicate() as StandardMaterial3D
+		custom.albedo_color = color
+		ring.material_override = custom
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ring.add_to_group(&"lob_markers")
 	parent.add_child(ring)

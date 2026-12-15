@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="EnemyConfig" format=3]
+
+[ext_resource type="Script" path="res://src/ai/enemy_config.gd" id="1"]
+[ext_resource type="Script" path="res://src/ai/outfit.gd" id="o0"]
+[ext_resource type="Resource" path="res://data/enemies/outfits/muscle.tres" id="o1"]
+[ext_resource type="Resource" path="res://data/enemies/bosses/vanguard.tres" id="b"]
+[ext_resource type="PackedScene" path="res://assets/weapons/enemy/mg42.gltf" id="g"]
+[ext_resource type="Resource" path="res://data/enemies/weapons/mg42.tres" id="w"]
+
+[resource]
+script = ExtResource("1")
+outfits = Array[ExtResource("o0")]([ExtResource("o1")])
+display_name = "The Vanguard"
+callsign = "VANGUARD"
+body_scale = 1.29
+health = 3900.0
+clinch_brace = 99.0
+clinch_mass_kg = 182.0
+rim_strength = 1.2
+fill_light = 0.5
+courage = 1.0
+suppression_resist = 1.0
+officer = true
+sight_range = 80.0
+sight_fov_deg = 170.0
+turn_speed_deg = 42.0
+boss = ExtResource("b")
+gun_scene = ExtResource("g")
+weapon = ExtResource("w")
+muzzle = Vector3(0.81, 0.052, 0)
+burst_min = 12
+burst_max = 18
+fire_interval = 0.1
+aim_error_deg = 3.8
+armor_blunt = 0.025

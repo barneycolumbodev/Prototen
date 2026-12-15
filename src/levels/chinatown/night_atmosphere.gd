@@ -432,6 +432,7 @@ func roof_height(p: Vector3) -> float:
 
 func _build_rain() -> void:
 	rain = GPUParticles3D.new()
+	rain.add_to_group(&"rain")
 	rain.name = "Rain"
 	rain.amount = config.rain_amount
 	rain.lifetime = 2.2

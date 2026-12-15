@@ -55,6 +55,12 @@ static func detonate(world: Node3D, at: Vector3, radius: float, damage: float, s
 	var tree: SceneTree = world.get_tree()
 	var space: PhysicsDirectSpaceState3D = world.get_world_3d().direct_space_state
 	var kills: int = 0
+	for n: Node in tree.get_nodes_in_group(&"overwatch"):
+		var drone := n as OverwatchDrone
+		if drone and drone.health > 0 and drone != exclude:
+			var dist: float = drone.global_position.distance_to(at)
+			if dist < radius and _clear(space, at, drone.global_position):
+				drone.hurt(damage * (1.0 - pow(dist / radius, 1.5)))
 	for n: Node in tree.get_nodes_in_group(&"enemies"):
 		var e: Enemy = n as Enemy
 		if e == null or not e.alive or e == exclude:

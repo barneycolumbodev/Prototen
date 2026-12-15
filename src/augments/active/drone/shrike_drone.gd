@@ -374,6 +374,9 @@ func _on_active(real: float) -> void:
 	var far: float = distance / range_m
 	link = clampf(1.0 - far * far, 0.0, 1.0)
 	var noise: float = clampf((far - cfg.static_from) / maxf(1.0 - cfg.static_from, 0.01), 0.0, 1.0)
+	if player.augments.link_jammed(craft.global_position) or player.augments.link_jammed(player.global_position):
+		noise = maxf(noise, 0.88)
+		link = minf(link, 0.12)
 	var m: ShaderMaterial = _shade.material as ShaderMaterial
 	m.set_shader_parameter(&"noise", noise)
 	m.set_shader_parameter(&"alarm", clampf(_alarm, 0.0, 1.0))
