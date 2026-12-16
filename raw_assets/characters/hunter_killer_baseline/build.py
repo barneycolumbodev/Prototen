@@ -4,7 +4,7 @@ import argparse
 import sys
 from collections import defaultdict
 from itertools import pairwise
-from math import atan2, cos, pi, radians, sin
+from math import cos, pi, radians, sin
 from pathlib import Path
 
 import bpy  # Provides bmesh and mathutils when using the standalone bpy wheel.
@@ -1206,9 +1206,9 @@ def leg(s, tag):
 def spring_path():
     # A J in the sagittal plane. Cubic joins share tangent directions.
     controls = [
-        ((-25, 439), (-5, 369), (99, 279), (105, 188)),
-        ((105, 188), (111, 97), (9, 45), (-102, 39)),
-        ((-102, 39), (-161, 36), (-211, 35), (-264, 69)),
+        ((0, 428), (2, 318), (45, 224), (45, 142)),
+        ((45, 142), (45, 60), (-6, 17), (-92, 17)),
+        ((-92, 17), (-119, 17), (-141, 22), (-163, 34)),
     ]
     path = []
     for seg, p in enumerate(controls):
@@ -1252,7 +1252,7 @@ def leaf(curve, x, half, offset, thick, mat, edge):
 
 
 def spring_foot(s, tag, a, mirror):
-    foot = mirror @ shift(a.x, a.y, 0) @ rot(12 if s < 0 else 5, "Z")
+    foot = mirror @ shift(a.x, a.y, 0)
     frame("Spring" + tag, (0, 0, a.z), foot, "Shin" + tag)
     # The socket hangs between two circular bearing races.
     cyl((-70, 0, a.z), (70, 0, a.z), 61, "joint", 3)
@@ -1265,41 +1265,14 @@ def spring_foot(s, tag, a, mirror):
     for j in (-1, 1):
         bolt((j * 35, -59, 357), V((0, -0.84, -0.54)), 10)
     curve = spring_path()
-    # Carbon laminate, separate polished outer skids, double forefoot fork
-    leaf(curve, 0, 61, 0, 26, "carbon", 2.6)
-    for j in (-1, 1):
-        leaf([c for c in curve if c[0] >= 0.25], j * 34, 30, -14, 10, "armor", 1.3)
-        leaf([c for c in curve if 0.3 < c[0] < 2.78], j * 50, 3, -20, 3, "steel", 0.6)
-        leaf([c for c in curve if 0.45 < c[0] < 2.6], j * 54, 6, 13, 5, "nickel", 1)
-        leaf([c for c in curve if 0.3 < c[0] < 2.3], j * 30, 22, 14, 6, "joint", 1.4)
-    leaf([c for c in curve if 1.5 < c[0] <= 3], 0, 66, 17, 16, "rubber", 2)
-    for j in [-1, 1]:
-        box((j * 38, -153, 11), (70, 136, 22), "rubber", 4, cut=12)
-        for i in range(4):
-            box((j * 73, -198 + 30 * i, 15), (5, 14, 13), "joint", 1)
-        # Toe ends climb with the tip of the leaf
-        box((j * 37, -238, 33), (69, 67, 27), "rubber", 3, rot(-28, "X"), 8)
-        flank(
-            [(-274, 43), (-275, 74), (-261, 84), (-225, 61), (-222, 44), (-244, 31)],
-            j * 73,
-            j * 70,
-            "slate",
-            3,
-        )
-        bolt((j * 73, -246, 54), X * j, 8)
-        box((j * 36, -275, 61), (47, 6, 9), "joint", 1)
-    # Heel stop is an independent, short, split trailing link. Its shoe and
-    # the front ground pads share z = 0 at rest.
-    frame("Heel" + tag, (0, 104, 170), foot, "Spring" + tag)
-    cyl((-72, 104, 170), (72, 104, 170), 41, "joint", 2)
-    for j in [-1, 1]:
-        hinge((71 * j, 104, 170), j * X, 39, "steel")
-        beam((j * 44, 103, 164), (j * 37, 177, 46), 31, 50, "slate", 3, 7, X, end=0.83)
-        ram((j * 37, 118, 169), (j * 32, 203, 48), 13, "steel")
-        bolt((j * 59, 161, 77), j * X, 8)
-    loft([(15, 0, 184, 119, 90, 20), (56, 0, 181, 112, 86, 21), (75, 0, 174, 89, 70, 14)], "armor", 3)
-    box((0, 186, 13), (127, 99, 26), "rubber", 4, cut=20)
-    box((0, 226, 36), (63, 7, 13), "steel", 1)
+    # Continuous flat carbon spring with a flush wear strip and exposed edges.
+    frame("Blade" + tag, (0, 10, 335), foot, "Spring" + tag)
+    leaf(curve, 0, 43, 0, 16, "carbon", 1.6)
+    for side in (-1, 1):
+        leaf(curve, side * 39, 3, -6, 3, "nickel", 0.6)
+        leaf(curve, side * 31, 3, -7, 2, "armor", 0.4)
+    # At the tangent (t=2), the 17 mm stack rests on the ground.
+    leaf([row for row in curve if row[0] >= 1.55], 0, 43, 11.54, 14, "rubber", 1)
 
 
 def generate(high):
@@ -1318,7 +1291,6 @@ def generate(high):
     sc.collection.children.link(col)
     obs = []
     pivots = {}
-    foot_yaws = {}
     if hi:
         for name, (pos, parent) in joints.items():
             o = bpy.data.objects.new(name, None)
@@ -1328,16 +1300,6 @@ def generate(high):
             if parent:
                 o.parent = pivots[parent]
                 pos = pos - joints[parent][0]
-            # Align both hinges to their actual cross pins. The heel inherits
-            # the ankle's yaw so R, X, X operates around the bearing axis.
-            if name.startswith("Spring."):
-                rear = joints["Heel" + name[-2:]][0] - joints[name][0]
-                angle = atan2(-rear.x, rear.y)
-                o.rotation_euler.z = angle
-                foot_yaws[name] = angle
-            elif name.startswith("Heel."):
-                foot_yaws[name] = foot_yaws[parent]
-                pos = Matrix.Rotation(-foot_yaws[name], 3, "Z") @ pos
             o.location = pos
             pivots[name] = o
     for (name, key, width), (vs, fs, sm) in batches.items():
@@ -1360,8 +1322,6 @@ def generate(high):
         col.objects.link(ob)
         if hi:
             ob.parent = pivots[name]
-            if name in foot_yaws:
-                ob.matrix_parent_inverse = Matrix.Rotation(-foot_yaws[name], 4, "Z")
         else:
             ob.vertex_groups.new(name=name).add(list(range(len(vs))), 1, "REPLACE")
         obs.append(ob)
@@ -1403,8 +1363,11 @@ def run():
         import transfer
 
         low = generate(False)
-        transfer.bake(sc, obs, low, out, args.bake)
+        transfer.bake(sc, obs, low, out, args.bake, joints)
         return
+    if not args.load:
+        import motion
+        motion.install(obs, joints)
     finish.studio(sc)
     for view in args.view:
         finish.camera(sc, view, args.size, args.samples)

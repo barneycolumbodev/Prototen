@@ -1,16 +1,16 @@
 # HK-09 · Baseline hunter-killer
 
-[Full body](previews/hero.png) · [Same-scale comparison](previews/scale.png) · [Low light](previews/portrait.png) · [Skull and optic](previews/face.png) · [Spring and heel](previews/foot.png) · [Side](previews/side.png) · [Rear](previews/rear.png) · [Baked mesh](previews/baked_front.png)
+[Full body](previews/hero.png) · [Same-scale comparison](previews/scale.png) · [Low light](previews/portrait.png) · [Skull and optic](previews/face.png) · [Running blade](previews/foot.png) · [Side](previews/side.png) · [Rear](previews/rear.png) · [Baked mesh](previews/baked_front.png)
 
 **Active design, further iterations planned.** Work in this folder for the default unit. Preserve the [original heavy](../hunter_killer/README.md) for a separate heavy or boss study.
 
-The baseline keeps the single red optic, three amber chest cells and exposed claw mechanisms of the original HK-09. The long lower limbs end in curved composite springs with separate heel links. Recesses behind the cheek rails reveal the jaw supports. Thirteen chrome bars wrap around the mouth.
+The baseline keeps the single red optic, three amber chest cells and exposed claw mechanisms of the original HK-09. Each ankle carries a single upright carbon leaf with a short curved toe and a rubber wear strip. Recesses behind the cheek rails reveal the jaw supports. Thirteen chrome bars wrap around the mouth.
 
 ## Scale
 
 Both versions stand on the same ground plane in the comparison. The original heavy is on the left. Its source files remain in the project's separate `hunter_killer` directory.
 
-| Measured on the Blender masters | Original heavy | Revised baseline |
+| Measured in the Blender bind pose | Original heavy | Revised baseline |
 | --- | ---: | ---: |
 | Ground to highest point | 2.571 m | 2.720 m |
 | Outside of shoulder covers | 1.612 m | 0.991 m |
@@ -21,24 +21,40 @@ Both versions stand on the same ground plane in the comparison. The original hea
 
 - The owner moved the default unit toward a tall walking exoskeleton. The hip line rose and the shoulder covers, chest and limb frames narrowed independently. Keep the joints round and the claws substantial. Check the open space at the waist and between hands and knees before resizing any part.
 - The angular cheek arches leave real openings around the exposed jaw supports. The single red optic and reflective grille should read separately in low light. Keep the finish dark with chipped graphite, oily brushed metal, subdued orange and small worn stencils.
-- The boots became J-shaped spring blades. In profile, keep the gap between the front tread and short trailing heel visible. Check each side separately because the stance is staggered.
-- The heavy and boss concepts are future work. This revision covers the character model only.
+## Locomotion
+
+[Watch the Godot motion study with sound](previews/locomotion.mp4). The close-up at 8.3 s plays at 40% speed until 10.2 s. The [Godot scene](../../../src/ai/hk09/hk09.tscn) faces local +Z. Place its origin at floor level. It can follow an optional Node3D `leader` on a clear, level path with a 2.4 m trailing gap. Without a leader it walks straight ahead.
+
+| Clip | Duration at 60 fps | Travel | Cue |
+| --- | ---: | ---: | --- |
+| Walk | 80 frames | 0.78 m/s | Broad weight shift and overlapping contacts, with the scanner counter-rotating |
+| Brace | 60 frames | stationary | Call `prepare_sprint()` during the walk. Both leaves load, the shin vents fire at 0.53 s and the arms swing forward into launch |
+| Sprint | 38 frames | 10 m/s | Begins automatically after Brace. Call `walk()` to slow down |
+| WallRun | 34 frames | 12 m/s | During Sprint call `wall_run(world_contact)` beside a parallel vertical wall. Call `leave_wall()` to return to Sprint |
+
+Give the contact point the desired running height above the floor and a lateral offset to the wall. The demo uses 2.1 m high and 1.58 m to the side. The roll onto a wall takes 17 frames and the return to the floor takes 19. Godot handles travel, roll, steam, impact particles and positional audio. The GLB clips animate in place relative to the contact surface. The scene has no collision avoidance, wall detection, spawning or combat logic.
+
+Movement references from [ASAP](https://asap-humanoid.github.io/) include the Unitree G1 [forward jump](https://asap-humanoid.github.io/static/videos/ASAP-Motion-JumpForward-Level3-1080P.mp4) at 1–3 s for the arm sweep and push-off, [lateral jump](https://asap-humanoid.github.io/static/videos/ASAP-Motion-SideJump_level3-1080P.mp4) at 1–2 s for single-leg loading, and [APT](https://asap-humanoid.github.io/static/videos/ASAP-Motion-APT-1080P.mp4) for upper-body balance. The speeds and wall traversal are fictional design choices.
+
+## What to look and listen for
+
+During the walk, both feet support the body for nine frames. The first blade compresses, partially unwinds, then reloads before toe-off. During the sprint, landings alternate every 19 frames. Starting at the left strike on frame 0, the pelvis drops about 15 cm and the socket compresses about 11 cm by frame 4. The blade straightens by frame 7, with the toe still planted. The shoulder covers follow the impact two frames late. The return stroke folds the blade behind the knee before reaching for the next plant.
+
+The impact is a short contact sound, followed by the carriage stop and the rattle of the plates. The motor rises as the leg comes off load, then cuts out before the next strike. The sound banks for walking, running and wall contacts each have four variants. The brace has a separate winding sound and pressure release. The Godot `footfall` signal supplies the gait, side and world contact point. No contact is emitted during the airborne wall transfer.
+
+The preview uses a tracking microphone and a small room reverb. Its brief camera movement at each contact is local to the preview. In the game the sound uses the existing positional SFX pool and the dust uses the shared FX pool.
 
 ## Editing in Blender
 
 Open **HK-09_Baseline.blend** in Blender 5.2. The procedural shaders, ten packed stencil masks, bevels, lighting, camera and compositor are included. Use F12 to see the metal finish and glowing optic. Solid mode uses simplified material colors. The studio is in its own collection.
 
-The 23 named pivots under `Pelvis` control rigid assemblies. Select a pivot in the Outliner and rotate it to adjust a part.
+Select the 27-bone `Chassis` armature in Pose Mode. Choose an action in the Action Editor. The saved timeline loops Walk on frames 0–79. Each action has a terminal key at its full duration. Use Rest Position to inspect the original staggered stance.
 
-- `Scanner` controls the head. `Cervical` controls the neck beneath it.
-- `Mantle.L` and `Mantle.R` move the shoulder covers independently.
-- `Spring.L` and `Spring.R` turn each foot at its ankle. The child pivots `Heel.L` and `Heel.R` swing the small rear supports. Use local X (R, X, X) to rotate around the bearing pins. Both heels and both forefeet touch Z = 0 in the saved stance.
-
-These are manual posing controls. The curved blades are rigid geometry. Hoses may need adjustment for a different pose. The model includes no skeleton, animation, physics or gameplay logic.
+`motion.py` solves the two rigid leg links from the hip and ankle positions. `Spring` carries the bearing, `Blade` pins the clamp, `Bow` deflects the middle of the leaf and `Toe` holds the contact patch flat. The deformation is keyed. Keep the Godot speeds and motor release offsets in sync with `GAITS` in the generator. Contact intervals come from the imported clip durations.
 
 ## Baked models
 
-**hunter_killer_baseline.glb** contains 35,212 triangles and one material with four embedded 4096 × 4096 maps. The same bake generates **hunter_killer_baseline_2K.glb** with identical geometry and 2048 × 2048 maps. The repository keeps the 4K export. The separate download names the smaller file **HK-09_Baseline_2K.glb**. Both are static, face +Z in Godot (−Y in Blender) and exclude the studio.
+**hunter_killer_baseline.glb** contains 32,796 triangles and one material with four embedded 4096 × 4096 maps. The same bake generates **hunter_killer_baseline_2K.glb** with identical geometry and 2048 × 2048 maps. Copy the smaller file to `assets/characters/hk09/hk09.glb` for Godot. Both exports face +Z in Godot (−Y in Blender) and exclude the studio.
 
 | Map | Encoding |
 | --- | --- |
@@ -47,14 +63,14 @@ These are manual posing controls. The curved blades are rigid geometry. Hoses ma
 | ORM | Red = ambient occlusion, green = roughness, blue = metallic, linear |
 | Emission | sRGB, with `KHR_materials_emissive_strength` set to 24 |
 
-The game ignores `raw_assets` during import. This is a model for review and later integration. Mobile performance and LODs are separate from these texture sizes.
+The game ignores `raw_assets` during import. The standalone scene uses the 2K asset. Mobile performance and LODs are separate from these texture sizes.
 
 ## Continuing the design safely
 
 1. Start a revision from this folder on a new branch. For hand edits, use **Save As** on the Blender master first. Keep a copy of any unsaved or uncommitted work before generating files.
 2. Decide where the change lives. `build.py` constructs both meshes in millimetres. `--master` and `--bake` both start from that code. They cannot read edits made in Blender. Carry hand edits back into the generator before rebaking, or keep the edited blend and bake from it separately. **Omitting `--out` writes into this directory and can overwrite the saved work.**
-3. For procedural edits, use `frame`, `trunk`, `arm` and `leg` for proportions, `head` for the skull, and `spring_path`, `leaf` and `spring_foot` for the supports. The `hi` branches add details to the master. Keep silhouette changes in both meshes. `finish.py` controls the surface and lighting, `markings.py` the stencils and `transfer.py` the UV layout and bake. Preserve the extra UV space for the scanner, springs and heels.
-4. Build into a fresh folder. Compare at native scale with the heavy, check hose ends and circuit boards for gaps, and rotate each heel around its pin. Verify both pairs of ground contacts in the neutral pose. Reopen the new blend to check the pivots and packed masks.
+3. For procedural edits, use `frame`, `trunk`, `arm` and `leg` for proportions, `head` for the skull, and `spring_path`, `leaf` and `spring_foot` for the supports. The `hi` branches add details to the master. Keep silhouette changes in both meshes. `finish.py` controls the surface and lighting, `markings.py` the stencils and `transfer.py` the UV layout and bake. Preserve the extra UV space for the scanner, springs and blades.
+4. Build into a fresh folder. Compare at native scale with the heavy, check hose ends and circuit boards for gaps, and inspect both blade clamps. Verify planted tips stay at ground level. Reopen the new blend to check the armature and packed masks.
 5. Inspect the exported GLB after reimport. Check the red optic, grille, markings and tread in the baked view. In Godot, check scale, material count and all four maps. Keep the mesh and its baked textures together after UV changes. Update the baseline sources, master, export, previews and measurements together once the revision passes review.
 
 ## Rebuilding
@@ -73,3 +89,16 @@ python portrait.py 1180 13 rebuild/previews/portrait.png
 ```
 
 The 4096 bake writes both GLBs and loose PNGs for each size. `compare.py` links the archived heavy and the supplied master at native scale for one render. `portrait.py` always reads the master in the current directory, so its preview shows the saved version. The reimport command writes `front.png`, which is stored here as `previews/baked_front.png`.
+
+
+## Rebuilding sound and the preview
+
+From the project root, with NumPy, SciPy, Godot 4.7 and FFmpeg available, run the following after copying the 2K GLB to the game. Use a local display or a virtual X server for movie recording.
+
+```sh
+python raw_assets/audio/build_hk09_sfx.py
+godot --headless --import
+godot --headless -s addons/gut/gut_cmdln.gd -gtest=res://tests/scene/test_hk09.gd -gdir= -gexit
+godot --rendering-method gl_compatibility --resolution 1280x720 --disable-vsync --fixed-fps 60 --write-movie hk09.avi res://raw_assets/characters/hunter_killer_baseline/preview.tscn
+ffmpeg -i hk09.avi -vf "fade=t=out:st=11.52:d=0.27,format=yuv420p" -af "volume=-1.4dB,afade=t=out:st=11.47:d=0.32" -c:v libx264 -crf 16 -c:a aac -b:a 224k -movflags +faststart hk09.mp4
+```
