@@ -31,7 +31,7 @@ def prepare(low):
             2.9
             if g.name == "Scanner"
             else 1.35
-            if g.name.startswith(("Spring", "Heel"))
+            if g.name.startswith(("Spring", "Blade"))
             else 1.25
             if g.name.startswith(("Claw", "Thorax"))
             else 1.0
@@ -93,7 +93,7 @@ def merge_castings(high):
     return [src]
 
 
-def bake(sc, high, low, out, size):
+def bake(sc, high, low, out, size, joints):
     t = time.monotonic()
 
     def log(s):
@@ -163,13 +163,19 @@ def bake(sc, high, low, out, size):
         textures[name] = image
         log(name)
 
+    import motion
+    rig = motion.install([ob], joints)
+
     def export(suffix):
         bakeutil.apply_baked_material(
             ob, textures, "HK-09 Baseline • graphite", emission_strength=max(LIGHT.values())
         )
         bpy.ops.object.select_all(action="DESELECT")
         ob.select_set(True)
+        rig.select_set(True)
         bpy.ops.export_scene.gltf(
+            export_animation_mode="ACTIONS",
+            export_frame_range=False,
             filepath=str(out / ("hunter_killer_baseline" + suffix + ".glb")),
             export_format="GLB",
             use_selection=True,

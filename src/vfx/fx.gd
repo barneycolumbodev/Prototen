@@ -243,6 +243,15 @@ func muzzle_flash(muzzle: Transform3D, data: WeaponData) -> void:
 		_emit(&"smoke", muzzle.origin, muzzle.basis.x, Color(0.7, 0.7, 0.7, 0.16), data.smoke_per_shot, 0.6)
 
 
+## A brief fan of grit swept back along the HK-09's contact plane.
+func blade_strike(at: Vector3, normal: Vector3, forward: Vector3) -> void:
+	if not enabled:
+		return
+	var kick := normal * 0.65 - forward
+	_emit(&"dust", at, kick, Color(0.72, 0.69, 0.61, 0.46), 14, 0.81)
+	_emit(&"splinters", at, kick, Color(0.45, 0.42, 0.38), 8, 0.76)
+
+
 ## Railgun vent: steam and heat haze rising off the rails (rate-limited).
 func vent_steam(at: Vector3, up: Vector3, strength: float = 1.0) -> void:
 	if not enabled:
