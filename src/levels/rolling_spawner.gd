@@ -67,7 +67,7 @@ func start() -> void:
 	_emitted_left = -1
 	_queue = config.start_count
 	# The first wave: enough of each role in the oven for the opening spawns.
-	for role: String in ["gunman", "enforcer", "red_pole", "hatchet_man", "flamer", "bruiser", "grenadier", "mg42_gunner", "mg42_loader"]:
+	for role: String in ["gunman", "enforcer", "red_pole", "hatchet_man", "flamer", "bruiser", "grenadier", "mg42_gunner", "mg42_loader", "kite", "hornet"]:
 		_fill_looks(role, LOOKS_AHEAD + (config.start_count if role == "gunman" else 1))
 	AttackDog.prefetch()
 	VoiceBank.preload_all()
@@ -168,7 +168,7 @@ func _process(delta: float) -> void:
 		if _timer <= 0.0 and alive() < config.max_alive:
 			var i: int = pick_spawn()
 			if i >= 0:
-				var role: String = config.pick_role(_rng.randf())
+				var role: String = config.opening_role(_rng.randf()) if spawned_total == 0 else config.pick_role(_rng.randf())
 				if role == "mg42_gunner" and (_queue < 2 or alive() + 2 > config.max_alive):
 					role = "gunman"
 				_spawn_role(role, spawn_points[i])

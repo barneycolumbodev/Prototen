@@ -1254,6 +1254,12 @@ Owner: "Add the two person Squad that one carries the MG42 out, the other carrie
 - **Where they appear.** Survival from wave 8 (cost 4.5 covering both men, max 1 early / 2 from wave 14; `tools/run/gen_pool.py`), Sandbox rolling spawns on Chinatown docks, Golden Dragon Hotel and Red Teak (`mg42_team_weight = 0.06`), and test-room waves from wave 4.
 - **Evidence.** `tests/scene/test_mg42_team.gd`, `tests/unit/test_survival_waves.gd`; previews `docs/previews/enemy_mg42_kit.png` and in-game captures via `-- --demo=mg42_team` (`docs/previews/mg42_team_*.png`).
 
+### 8.8g Jet troopers in Sandbox
+
+Each opening group on Chinatown, the hotel and Red Teak includes one jet trooper. The Kite and Hornet weights in each map’s spawn resource determine which arrives. Both also roll normally in reinforcement batches. Range waves add a Kite from wave 4 and a Hornet every third wave from wave 6. Survival uses its own roster.
+
+The blue **Kite** hovers high with a suppressed M14. The gold and maroon **Hornet** closes in with two automatic Glocks. Both land hard, lift off and can fly boots first at the operative. A hit launches the player into dive fire. Shoot the fuel bottle to ignite the pack, an engine to send it into a loop, or the low control box to cut thrust. Flight and pack tuning live in `data/enemies/jet/`. See the [flight demo](previews/jet_teaser.mp4) and `tests/scene/test_jet.gd`.
+
 ### 8.9 What was built first (2026-11-15)
 
 The foundation, so the loop can be played on the phone before any of it is final:

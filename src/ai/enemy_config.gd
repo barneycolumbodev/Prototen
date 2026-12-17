@@ -238,6 +238,10 @@ enum MgRole { NONE, GUNNER, LOADER }
 @export_range(2.0, 15.0) var mg_reposition_after: float = 6.5
 ## Seconds the operative stays outside the firing arc before packing up.
 @export_range(0.8, 8.0) var mg_flank_pack_after: float = 2.4
+@export_group("Jet")
+## A jet trooper (docs/design.md §8.8g): a turbojet pack and a leg frame,
+## flying most of the time (JetBrain). Null for everyone else.
+@export var jet: JetConfig
 
 @export_group("Boss")
 ## A boss (docs/design.md §8.7): his attacks, entrance and execution
