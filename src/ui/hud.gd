@@ -521,9 +521,11 @@ func _process(delta: float) -> void:
 		_update_stowed()
 		var whip: Whip = weapon.stowed_by as Whip if weapon.stowed else null
 		_whip_hud.refresh(whip, delta)
-		_ammo.visible = whip == null
-		_weapon_name.visible = whip == null
-		if whip:
+		var operative := weapon.get_parent() as Player
+		var struggle := operative and operative.clinch and operative.clinch.phase == PlayerClinch.Phase.STRUGGLE
+		_ammo.visible = whip == null and not struggle
+		_weapon_name.visible = whip == null and not struggle
+		if whip or struggle:
 			_reticle.alpha = 0.0
 			_reticle.aim_offset = Vector2.ZERO
 			_reticle.sweep_radius = 0.0

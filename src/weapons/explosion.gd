@@ -80,6 +80,18 @@ static func detonate(world: Node3D, at: Vector3, radius: float, damage: float, s
 			kills += 1
 		if Gore.is_maximum():
 			_tear(e, at, radius, f, dir)
+	for n: Node in tree.get_nodes_in_group(&"hunters"):
+		var robot := n as HunterKiller
+		if robot == exclude or not robot.alive:
+			continue
+		var center := robot.chest_position()
+		var distance := center.distance_to(at)
+		if distance < radius and _clear(space, at, center):
+			var force := damage * (1.0 - pow(distance / radius, 1.5))
+			AugHit.strike(robot.chest, weapon, shooter, center, (center - at).normalized(),
+					force, 0.0, force, DamageInfo.Type.EXPLOSIVE, false)
+			if not robot.alive:
+				kills += 1
 	for n: Node in tree.get_nodes_in_group(&"dogs"):
 		var dg: AttackDog = n as AttackDog
 		if dg == null or not dg.alive or dg == exclude:

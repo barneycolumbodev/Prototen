@@ -37,6 +37,9 @@ extends Resource
 ## Hornet (two switched Glocks, low and close).
 @export var kite_weight: float = 0.0
 @export var hornet_weight: float = 0.0
+## One HK-09 in the opening group, then at least this many arrivals apart.
+## Zero leaves the chassis out of this roster.
+@export var hunter_interval: int = 0
 ## How aware a new arrival is (0..1) and whether it knows where you are.
 @export var arrival_awareness: float = 0.6
 

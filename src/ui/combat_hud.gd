@@ -341,13 +341,14 @@ class HostileMarker:
 	const COLOR: Color = Color(1.0, 0.16, 0.12)
 	const TEXT: Color = Color(1.0, 0.94, 0.9)
 	var cam: Camera3D
-	var targets: Array[Enemy] = []
+	var targets: Array[Node3D] = []
 	var font: Font
 	var t: float = 0.0
 
 	## Where the marker for `e` goes: [screen point, on screen, edge direction].
-	func place(e: Enemy, vp: Vector2) -> Array:
-		var at: Vector3 = e.body.head_position() + Vector3.UP * 0.45
+	func place(e: Node3D, vp: Vector2) -> Array:
+		var head := (e as HunterKiller).head_position() if e is HunterKiller else (e as Enemy).body.head_position()
+		var at := head + Vector3.UP * 0.45
 		var local: Vector3 = cam.global_transform.affine_inverse() * at
 		var sp: Vector2 = cam.unproject_position(at)
 		var inner: Rect2 = Rect2(Vector2(MARGIN, MARGIN), vp - Vector2(MARGIN, MARGIN) * 2.0)
@@ -372,8 +373,8 @@ class HostileMarker:
 		var pulse: float = 0.85 + 0.15 * sin(t * 6.0)
 		var col: Color = Color(COLOR, pulse)
 		var shade: Color = Color(0, 0, 0, 0.75)
-		for e: Enemy in targets:
-			if not is_instance_valid(e) or not e.alive:
+		for e: Node3D in targets:
+			if not is_instance_valid(e) or not e.is_in_group(&"enemies"):
 				continue
 			var where: Array = place(e, vp)
 			var pos: Vector2 = where[0]
@@ -440,7 +441,10 @@ class ClinchPrompt:
 		var m: PlayerMeleeWeapon = player.melee_weapon if player else null
 		var key: String = ""
 		var animate: bool = false
-		if m and m.is_embedded():
+		if c and c.phase == PlayerClinch.Phase.STRUGGLE:
+			key = "saw"
+			animate = true
+		elif m and m.is_embedded():
 			key = "embed%d%s" % [int(m.embed_remaining_fraction() * 40.0), m.data.wrench_prompt if m.data else ""]
 			animate = true
 		elif m and m.is_charging_power():
@@ -470,6 +474,20 @@ class ClinchPrompt:
 		var centre: Vector2 = vp * 0.5
 		var y: float = vp.y * 0.5 + 58.0
 		var shade: Color = Color(0, 0, 0, 0.7)
+		var struggle := player.clinch if player else null
+		if struggle and struggle.phase == PlayerClinch.Phase.STRUGGLE and is_instance_valid(struggle.hunter):
+			var tuning := struggle.hunter.config
+			var left := clampf(1.0 - struggle.struggle_time / tuning.struggle_seconds, 0.0, 1.0)
+			var ty := vp.y * 0.81
+			var start := Vector2(centre.x - 118, ty + 20)
+			_pill("RT", "TAP FAST  /  PUSH AWAY", ty, AMBER.lerp(WHITE, 0.4 + 0.4 * sin(t * 18.0)))
+			draw_rect(Rect2(start - Vector2(3, 3), Vector2(242, 22)), shade)
+			var stride := 236.0 / tuning.trigger_presses
+			for i: int in tuning.trigger_presses:
+				var col := WHITE if i < struggle.struggle_taps else Color(WHITE, 0.24)
+				draw_rect(Rect2(start + Vector2(i * stride, 0), Vector2(stride - 2, 8)), col)
+			draw_rect(Rect2(start + Vector2(0, 12), Vector2(236 * left, 4)), RED)
+			return
 		var m: PlayerMeleeWeapon = player.melee_weapon if player else null
 		if m and m.is_embedded():
 			var left_m: float = m.embed_remaining_fraction()
@@ -534,6 +552,8 @@ class ClinchPrompt:
 				_pill("", "NO SIDEARM", y - 116.0, Color(RED, 0.85))
 			return
 		match c.prompt:
+			&"saw":
+				_pill("RB", "CLINCH  /  SAW RISK", y, RED)
 			&"clinch":
 				_pill("RB", "CLINCH", y, WHITE)
 			&"catch":
@@ -774,11 +794,14 @@ func _update_marker(delta: float) -> void:
 
 
 ## The men still fighting, once a wave is down to `mark_when_left` or fewer.
-func marked_hostiles() -> Array[Enemy]:
-	var out: Array[Enemy] = []
+func marked_hostiles() -> Array[Node3D]:
+	var out: Array[Node3D] = []
 	if _left <= 0 or _left > _hunt.mark_when_left:
 		return out
 	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+		if n is HunterKiller:
+			out.append(n as HunterKiller)
+			continue
 		var e: Enemy = n as Enemy
 		if e and e.alive and not e.passive and e.state != Enemy.State.SURRENDER and e.state != Enemy.State.CRAWL:
 			if e.boss is StrawSandal and (e.boss as StrawSandal).cloaked:

@@ -1,7 +1,7 @@
 class_name HK09
 extends Node3D
-## Locomotion study. The root follows a level path, local +Z forward.
-## Callers supply the path and wall contacts. No combat or navigation AI.
+## HK-09 locomotion, local +Z forward. A standalone rig follows a level path.
+## HunterKiller advances the same clips in place and owns actual travel.
 
 signal footfall(gait: Mode, left: bool, point: Vector3)
 
@@ -117,6 +117,10 @@ func _physics_process(delta: float) -> void:
 		global_rotation = facing
 		var alignment := maxf(0.0, global_basis.z.dot(offset.normalized()))
 		delta = minf(delta * alignment, gap / SPEED[Mode.WALK])
+	advance_gait(delta, true)
+
+
+func advance_gait(delta: float, travel: bool = false) -> void:
 	if delta <= 0.0:
 		return
 	if mode == Mode.BRACE:
@@ -130,7 +134,8 @@ func _physics_process(delta: float) -> void:
 			_play(Mode.SPRINT)
 	_elapsed += delta
 	_player.advance(delta)
-	translate(Vector3.BACK * SPEED[mode] * delta)
+	if travel:
+		translate(Vector3.BACK * SPEED[mode] * delta)
 	_roll = move_toward(_roll, float(_side), delta / _interval)
 	var weight := smoothstep(0.0, 1.0, absf(_roll))
 	var angle := signf(_roll) * weight * PI * 0.5

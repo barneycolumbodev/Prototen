@@ -221,7 +221,7 @@ var recharge_scale: float = 1.0
 func _on_killed(victim: Node, info: DamageInfo) -> void:
 	if dead or not body or body.stat(&"kill_heal") <= 0.0:
 		return
-	if not (victim is Enemy or victim is AttackDog) or (info and info.source and info.source != self):
+	if not (victim is Enemy or victim is AttackDog or victim is HunterKiller) or (info and info.source and info.source != self):
 		return
 	var close: bool = info != null and info.type in [DamageInfo.Type.BLADE, DamageInfo.Type.BLUNT]
 	if clinch and (clinch.victim == victim or clinch.dog == victim):
@@ -824,6 +824,10 @@ func _physics_body(delta: float) -> void:
 	var can_regen: bool = not regen_paused and not (body.frame.overheat_stops_regen and body.overheated()) and _burn_left <= 0.0
 	if can_regen and _since_hit > body.stat(&"regen_delay") and health < max_health():
 		health = minf(health + body.stat(&"regen_rate") * delta, max_health())
+	if clinch and clinch.phase == PlayerClinch.Phase.STRUGGLE:
+		velocity = Vector3.DOWN * movement.gravity * delta
+		_slide_move()
+		return
 	var cfg: MovementConfig = movement
 	var stick: Vector2 = Vector2.ZERO
 	if input_enabled:
@@ -1482,7 +1486,7 @@ func _dropkick_target(cam_fwd: Vector3) -> Node3D:
 			continue
 		if d != null and not d.alive:
 			continue
-		if e == null and d == null:
+		if e == null and d == null and not n is HunterKiller:
 			continue
 		var to: Vector3 = n3.global_position - me
 		if absf(to.y) > (3.4 if oop else 2.2):
@@ -1585,6 +1589,24 @@ func _dropkick_check_hits(impact_speed: float) -> bool:
 			continue
 		var e: Enemy = n as Enemy
 		var d: AttackDog = n as AttackDog
+		if n is HunterKiller:
+			var robot := n as HunterKiller
+			var gap := robot.global_position - me
+			if not robot.alive or absf(gap.y) > cfg.hit_vertical_reach:
+				continue
+			gap.y = 0.0
+			if gap.length() > cfg.hit_reach + 0.15 or gap.normalized().dot(travel_dir) < -0.1:
+				continue
+			if not robot.clear_path(me + Vector3.UP, robot.chest_position()):
+				continue
+			_dk_hit.append(robot)
+			var away := (travel_dir * 0.78 + gap.normalized() * 0.22).normalized()
+			var staggered := robot.dropkick(away, body.mass_kg, body.usable_strength(), base_push)
+			_dropkick_rebound(robot.chest_position(), away, &"impact_metal")
+			if not staggered:
+				velocity = -away * robot.config.bounce_back + Vector3.UP * robot.config.bounce_up
+			EventBus.dropkick_impact.emit(robot, base_push)
+			return true
 		if e != null:
 			var oop: bool = e.alley_by == self and e.in_air()
 			if not e.alive or (e.launched and not oop):
@@ -1648,7 +1670,7 @@ func _dropkick_check_hits(impact_speed: float) -> bool:
 
 ## Newton's third law: kicking off an enemy pops you up and back so they arc
 ## across your crosshair while your gun whips up for Max Payne follow-up shots.
-func _dropkick_rebound(hit_point: Vector3, away: Vector3) -> void:
+func _dropkick_rebound(hit_point: Vector3, away: Vector3, sound: StringName = &"impact_flesh") -> void:
 	var cfg: DropkickConfig = dropkick_config
 	_dk_phase = DropkickPhase.REBOUND
 	_dk_phase_time = 0.0
@@ -1658,7 +1680,7 @@ func _dropkick_rebound(hit_point: Vector3, away: Vector3) -> void:
 		dropkick_view.on_impact()
 	_trigger_dropkick_draw()
 	Sfx.play_ui(&"dropkick_hit", 0.5, 0.05)
-	Sfx.play_at(&"impact_flesh", hit_point, 2.5, 0.08)
+	Sfx.play_at(sound, hit_point, 2.5, 0.08)
 	_rumble_pad(cfg.rumble_impact)
 	var w: PlayerWeapon = weapon()
 	if w and w.cam_recoil:

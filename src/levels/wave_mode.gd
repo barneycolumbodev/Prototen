@@ -29,6 +29,7 @@ var wave: int = 0
 var running: bool = false
 var kills: int = 0
 var enemies: Array[Enemy] = []
+var hunter: HunterKiller
 
 var _queue: Array[String] = []
 var _spawn_timer: float = 0.0
@@ -67,6 +68,9 @@ func stop() -> void:
 		if is_instance_valid(e):
 			e.queue_free()
 	enemies.clear()
+	if is_instance_valid(hunter):
+		hunter.queue_free()
+	hunter = null
 	if is_inside_tree():
 		for n: Node in get_tree().get_nodes_in_group(&"mg_emplacements"):
 			if is_instance_valid(n):
@@ -103,6 +107,8 @@ static func composition(n: int) -> Array[String]:
 		out.append("kite")
 	if n >= 6 and n % 3 == 0:
 		out.append("hornet")
+	if n >= 5:
+		out.append(HunterKiller.ROLE)
 	while out.size() < count:
 		out.append("gunman")
 	return out
@@ -135,7 +141,7 @@ func _process(delta: float) -> void:
 			_spawn(role)
 			_spawn_timer = SPAWN_GAP
 		return
-	var left: int = squad.fighting_count()
+	var left: int = squad.fighting_count() + int(is_instance_valid(hunter) and hunter.alive)
 	if left == 0:
 		if not one_wave.is_empty():
 			running = false
@@ -155,7 +161,7 @@ func _process(delta: float) -> void:
 
 
 func _alive() -> int:
-	var n: int = 0
+	var n := int(is_instance_valid(hunter) and hunter.alive)
 	for e: Enemy in enemies:
 		if is_instance_valid(e) and e.alive:
 			n += 1
@@ -164,6 +170,12 @@ func _alive() -> int:
 
 func _spawn(role: String) -> Enemy:
 	var at: Vector3 = _pick_spawn()
+	if role == HunterKiller.ROLE:
+		if is_instance_valid(hunter):
+			hunter.queue_free()
+		hunter = HunterKiller.spawn(room, squad, at)
+		hunter.died.connect(func() -> void: kills += 1)
+		return null
 	var e: Enemy = _spawn_one(role, at)
 	if role == "mg42_gunner":
 		var space: PhysicsDirectSpaceState3D = room.get_world_3d().direct_space_state

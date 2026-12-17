@@ -658,7 +658,7 @@ func _pack_worn() -> bool:
 func _kick_ready(p: Player) -> bool:
 	if p == null or p.dead or not e.sees_player or e.state != Enemy.State.COMBAT or e.passive:
 		return false
-	if p.clinch and p.clinch.is_holding():
+	if p.clinch and (p.clinch.is_holding() or p.clinch.phase == PlayerClinch.Phase.STRUGGLE):
 		return false
 	var d: float = e.body.chest_position().distance_to(p.global_position + Vector3.UP)
 	if d < cfg.kick_range.x or d > cfg.kick_range.y:
@@ -739,7 +739,7 @@ func _kick_hit(p: Player) -> void:
 	p.add_shake(1.3)
 	for pad: int in Input.get_connected_joypads():
 		Input.start_joy_vibration(pad, 0.8, 1.0, 0.4)
-	if dmg > 0.0 and not p.dead:
+	if dmg > 0.0 and not p.dead and (not p.clinch or p.clinch.phase != PlayerClinch.Phase.STRUGGLE):
 		# Kicked off his feet into the air stance: a slow beat, a chance to shoot back.
 		var side: Vector3 = flat.cross(Vector3.UP)
 		var roll: float = 1.0 if side.dot(p.global_basis.x) >= 0.0 else -1.0

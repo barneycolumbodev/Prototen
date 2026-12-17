@@ -76,11 +76,16 @@ func test_spawns_start_with_eight_out_of_sight() -> void:
 	map.wave_mode.dog_spawned.connect(func(d: AttackDog) -> void:
 		seen.append(RollingSpawner.sees(space, map.player.camera().global_position, d.global_position))
 		dist.append(d.global_position.distance_to(map.player.global_position)))
+	map.wave_mode.hunter_spawned.connect(func(h: HunterKiller) -> void:
+		seen.append(RollingSpawner.sees(space, map.player.camera().global_position, h.global_position))
+		dist.append(h.global_position.distance_to(map.player.global_position)))
 	map.wave_mode.start()
 	await wait_seconds(cfg.spawn_gap * cfg.start_count + 2.0)
 	assert_eq(map.wave_mode.spawned_total, cfg.start_count)
 	assert_eq(seen.size(), cfg.start_count)
 	assert_not_null(map.wave_mode.enemies[0].jet, "opening jet trooper")
+	assert_not_null(map.wave_mode.hunter)
+	assert_eq(map.wave_mode.alive(), cfg.start_count)
 	assert_false(true in seen, "no one appeared in plain sight")
 	# Measured as each one arrives: afterwards they advance on the player.
 	for d: float in dist:

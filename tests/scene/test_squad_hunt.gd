@@ -31,6 +31,7 @@ func _spawn(n: int) -> Array[Enemy]:
 	c.grenadier_weight = 0.0
 	c.kite_weight = 0.0
 	c.hornet_weight = 0.0
+	c.hunter_interval = 0
 	map.wave_mode.config = c
 	map.wave_mode.start()
 	await wait_until(func() -> bool: return map.wave_mode.spawned_total >= n, c.spawn_gap * n + 4.0)

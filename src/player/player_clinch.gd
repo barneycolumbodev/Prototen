@@ -35,7 +35,7 @@ signal grabbed(target: Node3D)
 signal thrown(target: Node3D, move: StringName)
 signal collar_checked(target: Enemy)
 
-enum Phase { IDLE, CHECK, HOLD, SPIKE, METEOR, SURF, VENT, WRENCH, LAUNCH, GRENADE }
+enum Phase { IDLE, CHECK, HOLD, SPIKE, METEOR, SURF, VENT, WRENCH, LAUNCH, GRENADE, STRUGGLE }
 ## How the man is held: on his feet by the collar (LIVE), a ragdoll (the
 ## mesh arm's limp man, a corpse: LIMP), or a dog by the scruff.
 enum Grip { LIVE, LIMP, DOG }
@@ -54,6 +54,10 @@ var grip_mode: Grip = Grip.LIVE
 ## Who's in the grip (a man or a dog).
 var victim: Enemy
 var dog: AttackDog
+var hunter: HunterKiller
+var struggle_taps := 0
+var struggle_time := 0.0
+var _brace_hand: Node3D
 ## Player seconds since the grab, and in the current phase.
 var hold_t: float = 0.0
 var phase_t: float = 0.0
@@ -160,7 +164,7 @@ func is_holding() -> bool:
 ## A, B, the sprint and the R3 strike are the Clinch's (the hold itself; not
 ## the slide-surf, where the slide is yours).
 func blocks_moves() -> bool:
-	return phase == Phase.HOLD or phase == Phase.SPIKE or phase == Phase.VENT or phase == Phase.METEOR \
+	return phase == Phase.STRUGGLE or phase == Phase.HOLD or phase == Phase.SPIKE or phase == Phase.VENT or phase == Phase.METEOR \
 			or phase == Phase.LAUNCH or phase == Phase.GRENADE
 
 
@@ -173,7 +177,7 @@ func held_enemy() -> Enemy:
 
 ## His squad holds fire for the first half second of the grab.
 func squad_holds_fire() -> bool:
-	return held_enemy() != null and hold_t < cfg.squad_hold_fire
+	return phase == Phase.STRUGGLE or (held_enemy() != null and hold_t < cfg.squad_hold_fire)
 
 
 ## The left hand is out (on a collar, a scruff, the boss's arm, or the stiff-arm).
@@ -190,6 +194,8 @@ func hand_amount() -> float:
 ## &"sidearm" (a sidearm is up: it fires over his shoulder), &"busy" (any
 ## other gun, or the Clinch is in the middle of a move: no fire, no sights).
 func fire_mode(data: WeaponData) -> StringName:
+	if phase == Phase.STRUGGLE:
+		return &"busy"
 	if data != null and (coil_amount() > 0.0 or (_heave_r >= 0.0 and _heave_r < cfg.heave_follow * 0.55)):
 		return &"busy"  # both hands in the throw
 	if not is_holding() or data == null:
@@ -374,6 +380,8 @@ func _physics_process(delta: float) -> void:
 			_update_prompt()
 			if pressed:
 				_press()
+		Phase.STRUGGLE:
+			_struggle(TimeControl.real_delta(delta))
 		Phase.CHECK:
 			prompt = &""
 			if phase_t >= cfg.check_time:
@@ -416,7 +424,7 @@ func _process(delta: float) -> void:
 		if _heave_r >= cfg.heave_follow:
 			_heave_r = -1.0
 	_body_motion()
-	var want: float = 1.0 if (is_holding() or phase == Phase.CHECK or phase == Phase.WRENCH or _heave_r >= 0.0) else 0.0
+	var want: float = 1.0 if (is_holding() or phase == Phase.STRUGGLE or phase == Phase.CHECK or phase == Phase.WRENCH or _heave_r >= 0.0) else 0.0
 	_hand_k = move_toward(_hand_k, want, real / (0.08 if want > _hand_k else 0.16))
 	_jam = move_toward(_jam, _jam_goal if phase == Phase.GRENADE else 0.0, real / 0.09)
 	_update_hand()
@@ -455,15 +463,30 @@ func _flat_forward() -> Vector3:
 	return f.normalized() if f.length_squared() > 0.0001 else Vector3.FORWARD
 
 
-## The man RB would reach now (living, in reach and in the cone, in sight), or null.
-func target() -> Enemy:
+## Score the chassis and ordinary targets together, so RB reaches the
+## intended opponent when a guard is standing next to the HK-09.
+func target() -> Node3D:
 	var me: Vector3 = player.global_position
 	var fwd: Vector3 = _flat_forward()
 	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
 	var eye: Vector3 = player.camera().global_position
-	var best: Enemy = null
+	var best: Node3D = null
 	var best_score: float = INF
 	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+		var robot := n as HunterKiller
+		if robot and robot.alive and player.hand_free(&"right", self):
+			var gap := robot.global_position - me
+			if absf(gap.y) > 1.25:
+				continue
+			gap.y = 0.0
+			var angle := rad_to_deg(fwd.angle_to(gap))
+			var near := gap.length() < cfg.close_range and angle < 80.0
+			var cost := angle + gap.length() * 10.0
+			if gap.length() <= cfg.reach and (near or angle <= cfg.cone_deg * 0.5) and cost < best_score:
+				if robot.clear_path(eye, robot.chest_position()):
+					best = robot
+					best_score = cost
+			continue
 		var e: Enemy = n as Enemy
 		if e == null or not e.alive or e.clinched or e.held or e.engulfed:
 			continue
@@ -574,10 +597,13 @@ func _update_prompt() -> void:
 		prompt = &"catch"
 		prompt_target = d
 		return
-	var e: Enemy = target()
+	prompt_target = target()
+	if prompt_target is HunterKiller:
+		prompt = &"saw"
+		return
+	var e := prompt_target as Enemy
 	if e == null:
 		return
-	prompt_target = e
 	prompt_brace = e.brace_against(player.global_position, cfg)
 	if e.boss and not e.boss.is_down():
 		prompt = &"braced"
@@ -614,7 +640,11 @@ func _press() -> void:
 	if d:
 		_grab_dog(d)
 		return
-	var e: Enemy = target()
+	var opponent := target()
+	if opponent is HunterKiller:
+		_start_struggle(opponent as HunterKiller)
+		return
+	var e := opponent as Enemy
 	if e == null:
 		return
 	var brace: float = e.brace_against(player.global_position, cfg)
@@ -622,6 +652,60 @@ func _press() -> void:
 		_grab(e, brace)
 	else:
 		_check(e)
+
+
+## This is a counter, never a hold. Stowing the gun reserves both hands and
+## keeps every RT edge out of weapon fire, including a charged shot.
+func _start_struggle(robot: HunterKiller) -> void:
+	if not player.hand_free(&"right", self) or not player.hand_free(&"left", self):
+		return
+	player.claim_hand(&"left", self)
+	player.claim_hand(&"right", self)
+	player._end_dropkick_immediate()
+	player.move_state = Player.MoveState.NORMAL
+	player.stop_sprint()
+	player.velocity = Vector3.ZERO
+	player.move_lock = true
+	player.look_blocked = true
+	_lunge_left = 0.0
+	_heave_r = -1.0
+	hunter = robot
+	prompt = &""
+	prompt_target = null
+	struggle_taps = 0
+	struggle_time = 0.0
+	_set_phase(Phase.STRUGGLE)
+	hunter.struggle(0.0)
+	_rumble(Vector3(0.62, 0.9, 0.18))
+
+
+func _struggle(real: float) -> void:
+	if not is_instance_valid(hunter) or not hunter.alive or hunter.state != HunterKiller.State.STRUGGLE:
+		cancel()
+		return
+	var toward := hunter.global_position - player.global_position
+	if toward.length() > cfg.reach + 0.5 or not hunter.clear_path(player.camera().global_position, hunter.chest_position()):
+		cancel()
+		return
+	var yaw := atan2(-toward.x, -toward.z)
+	player.set_view(rotate_toward(player.yaw, yaw, real * 9.0), move_toward(player.pitch, 0.37, real * 6.0))
+	var tuning := hunter.config
+	struggle_time += real
+	if Input.is_action_just_pressed(&"fire"):
+		struggle_taps += 1
+		_rumble(Vector3(0.28, 0.55, 0.06))
+		player.add_shake(0.18)
+	var elapsed := struggle_time / tuning.struggle_seconds
+	var effort := float(struggle_taps) / tuning.trigger_presses
+	hunter.struggle(clampf(0.31 + elapsed * 0.71 - effort * 0.8, 0.0, 1.0))
+	if struggle_taps >= tuning.trigger_presses:
+		hunter.release(true)
+		_kick(Vector3(4.0, 0, -4.0))
+		_rumble(Vector3(0.85, 1.0, 0.2))
+		cancel()
+	elif elapsed >= 1.0:
+		cancel()
+		player.take_damage(player.health + player.overshield + 1.0, toward.normalized())
 
 
 func _grab(e: Enemy, brace: float) -> void:
@@ -913,6 +997,14 @@ func cancel() -> void:
 	player.body_motion_rot = Vector3.ZERO
 	player.body_motion_pos = Vector3.ZERO
 	match phase:
+		Phase.STRUGGLE:
+			if is_instance_valid(hunter):
+				hunter.release(false)
+			hunter = null
+			player.look_blocked = false
+			player.release_hand(&"right", self)
+			_end()
+			return
 		Phase.IDLE, Phase.CHECK:
 			_set_phase(Phase.IDLE)
 			return
@@ -1475,6 +1567,8 @@ func _knife_lands() -> void:
 ## run as they always do (the Clinch carries him on the burn; the arc goes
 ## through him).
 func on_lb(part: ActivePart) -> bool:
+	if phase == Phase.STRUGGLE:
+		return true
 	if phase != Phase.HOLD:
 		return false
 	var hive: HarvesterHive = part as HarvesterHive
@@ -1634,7 +1728,20 @@ func _update_hand() -> void:
 	var inv: Transform3D = cam.global_transform.affine_inverse()
 	var goal: Vector3 = _hand_goal
 	var collar: Vector3 = Vector3.INF
-	if is_holding():
+	var bracing := phase == Phase.STRUGGLE and is_instance_valid(hunter)
+	if bracing and not _brace_hand:
+		_brace_hand = _grip_hand.duplicate() as Node3D
+		_hands.add_child(_brace_hand)
+	if _brace_hand:
+		_brace_hand.visible = bracing
+	if bracing:
+		var mount := inv * hunter.kit.right.mount_pose()
+		collar = cam.to_global(mount * Vector3(-0.25, -0.04, 0.407))
+		var brace := mount * Vector3(-0.22, -0.073, 0.473)
+		var along := (brace - Vector3(0.33, -0.36, 0.05)).normalized()
+		var up := Vector3(-0.5, 1, 0.4).slide(along).normalized()
+		_brace_hand.transform = Transform3D(Basis(along, up, -along.cross(up)), brace - along * 0.095)
+	elif is_holding():
 		if dog and is_instance_valid(dog):
 			collar = dog.head_position() + Vector3.DOWN * 0.08
 		elif victim and is_instance_valid(victim):

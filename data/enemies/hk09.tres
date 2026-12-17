@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="HunterConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/ai/hk09/hunter_config.gd" id="1"]
+[ext_resource type="Resource" path="res://data/enemies/weapons/rail_cannon.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+cannon = ExtResource("2")
+health = 950.0
+armor_scale = 0.21
+optic_scale = 0.85
+support_seconds = 4.8
+pursuit_seconds = 3.6
+command_interval = 2.2
+command_radius = 30.0
+lock_seconds = 0.32
+sprint_turn_rate = 4.3
+reach = 1.65
+windup = 0.47
+recovery = 1.05
+damage = 94.0
+shove = 7.5
+struggle_seconds = 2.65
+trigger_presses = 10
+escape_push = 5.8
+min_mass_kg = 125.0
+min_strength = 1.35
+min_impact = 17.0
+stagger_speed = 7.6
+stagger_seconds = 1.1
+bounce_back = 7.4
+bounce_up = 5.4

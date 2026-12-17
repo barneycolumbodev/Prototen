@@ -24,4 +24,5 @@ grenadier_weight = 0.08
 mg42_team_weight = 0.06
 kite_weight = 0.08
 hornet_weight = 0.025
+hunter_interval = 15
 arrival_awareness = 0.6
