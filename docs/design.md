@@ -1260,6 +1260,18 @@ Each opening group on Chinatown, the hotel and Red Teak includes one jet trooper
 
 The blue **Kite** hovers high with a suppressed M14. The gold and maroon **Hornet** closes in with two automatic Glocks. Both land hard, lift off and can fly boots first at the operative. A hit launches the player into dive fire. Shoot the fuel bottle to ignite the pack, an engine to send it into a loop, or the low control box to cut thrust. Flight and pack tuning live in `data/enemies/jet/`. See the [flight demo](previews/jet_teaser.mp4) and `tests/scene/test_jet.gd`.
 
+### 8.8h Baseline HK-09 Hunter Killer
+
+In Chinatown, the hotel and Red Teak, the first hidden spot with enough headroom after the opening jet goes to the HK-09. Allow one living unit, with at least 15 arrivals between its spawn slots. Range waves include one from wave 5. The heavy chassis and the Survival roster stay separate.
+
+During its 0.78 m/s walk the HK-09 calls nearby humans into the fight and shares your position every 2.2 seconds. Watch the six stages light up on its left forearm. The cannon takes 1.4 seconds to accelerate an 18 g slug, commits to its aim for the final 0.32 seconds and can fire once every 3.6 seconds. Sidestep late or break sight early. After 4.8 seconds of support and any shot in progress it loads the springs, vents and pursues at 10 m/s for up to 3.6 seconds. Aim for the red scanner. The chassis takes 21% of incoming damage and the scanner takes 85%.
+
+The right forearm opens inside 1.65 m. Get clear during the 0.47 second windup. **RB** starts a saw struggle and ties up both hands. Each fresh **RT** press pushes the spinning edge away. Land ten presses in 2.65 real seconds to force the machine back. Holding the trigger counts once. Running out of time is lethal even with overshield.
+
+An ordinary dropkick throws you up and back into dive fire. Activate **RX-9** and shoot on the rebound. The Juggernaut can drive the machine back several metres. This requires at least 125 kg, 1.35 usable strength and 17 units of kick impulse.
+
+Tune the encounter in `data/enemies/hk09.tres` and `data/enemies/weapons/rail_cannon.tres`. See [Blender parts and first-person captures](../raw_assets/characters/hunter_killer_baseline/README.md#armament) and `tests/scene/test_hk09_combat.gd`.
+
 ### 8.9 What was built first (2026-11-15)
 
 The foundation, so the loop can be played on the phone before any of it is final:
