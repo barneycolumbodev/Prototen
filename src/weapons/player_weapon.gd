@@ -2118,7 +2118,7 @@ func _on_target_hit(kind: StringName, hit: BallisticHit) -> void:
 		# Targets also include steel plates and props. Only enemies prime Double Punch.
 		var target: Node = hit.collider as Node
 		while target:
-			if target is Enemy or target is AttackDog:
+			if target is Enemy or target is AttackDog or target is HunterKiller:
 				mechanism.followup_ready = true
 				break
 			target = target.get_parent()

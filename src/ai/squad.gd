@@ -282,6 +282,30 @@ func shooter_count() -> int:
 	return _shooters.size()
 
 
+## The walking HK-09 radios a verified contact. Bring nearby reserves into
+## the attack, then let the normal role solver split pin, flank and push.
+func direct_attack(origin: Vector3, where: Vector3, radius: float) -> bool:
+	_prune()
+	var heard := false
+	for e: Enemy in members:
+		if not e.alive or e.passive or e.boss or e.jet or e.held or e.clinched or e.launched:
+			continue
+		if e.state not in [Enemy.State.IDLE, Enemy.State.ALERT, Enemy.State.COMBAT] \
+				or e.global_position.distance_squared_to(origin) > radius * radius:
+			continue
+		heard = true
+		_pack_engaged[e.pack] = clock
+		e.last_known = where
+		e.awareness = 1.0
+		e._enter(Enemy.State.COMBAT)
+	if heard:
+		intel = where
+		seen_at = clock
+		update_packs()
+		assign_roles()
+	return heard
+
+
 func report_contact(from: Enemy, where: Vector3) -> void:
 	_prune()
 	intel = where
@@ -665,7 +689,7 @@ func assign_roles() -> void:
 		return
 	var gunmen: Array[Enemy] = []
 	for e: Enemy in members:
-		if not e.alive or e.passive or e.boss != null or e.melee != null or e.flamer != null or e.mg != null or e.state != Enemy.State.COMBAT or not e.has_gun or not is_hunting(e.pack):
+		if not e.alive or e.passive or e.boss != null or e.melee != null or e.flamer != null or e.mg != null or e.jet != null or e.state != Enemy.State.COMBAT or not e.has_gun or not is_hunting(e.pack):
 			if e.alive and e.squad_role != Role.NONE and (e.state != Enemy.State.COMBAT or not is_hunting(e.pack)):
 				e.set_squad_role(Role.NONE)
 			continue

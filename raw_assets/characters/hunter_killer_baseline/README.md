@@ -6,6 +6,20 @@
 
 The baseline keeps the single red optic, three amber chest cells and exposed claw mechanisms of the original HK-09. Each ankle carries a single upright carbon leaf with a short curved toe and a rubber wear strip. Recesses behind the cheek rails reveal the jaw supports. Thirteen chrome bars wrap around the mouth.
 
+## Armament
+
+[Rail cannon](previews/rail_cannon.png) · [Folding saw](previews/folding_saw.png) · [Charging in Godot](previews/charging.png) · [Saw struggle in Godot](previews/struggle.png)
+
+The [combat controller](../../../src/ai/hk09/hunter_killer.gd) drives the existing locomotion rig. The [arm poses](../../../src/ai/hk09/armament.gd) use elbow hardpoints on `Forearm.L` and `Forearm.R`. The left cannon carries six copper stages around a split muzzle. The right cassette conceals a 308 mm black titanium–tungsten composite disc with a continuous ground edge. The hinge swings out and the spindle reaches roughly 12,800 rpm. Keep `Hinge` and `Disc` as separate pivots and `Induction` as a separate mesh so the charge shader can address it.
+
+Run these commands from the project root with Blender 5.2's Python module and the audio dependencies below. The generator writes the two weapon GLBs in `assets/characters/hk09/` without rebuilding the body or changing the Blender master.
+
+```sh
+python raw_assets/characters/hunter_killer_baseline/armament.py
+python raw_assets/audio/build_hk09_combat.py
+bash tools/check.sh -gselect=test_hk09
+```
+
 ## Scale
 
 Both versions stand on the same ground plane in the comparison. The original heavy is on the left. Its source files remain in the project's separate `hunter_killer` directory.

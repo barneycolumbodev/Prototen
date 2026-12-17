@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="Outfit" load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://src/ai/outfit.gd" id="1"]
+[ext_resource type="Script" path="res://src/ai/garment.gd" id="2"]
+[ext_resource type="Resource" path="res://data/enemies/wardrobe/tee.tres" id="3"]
+[ext_resource type="Resource" path="res://data/enemies/wardrobe/bomber.tres" id="4"]
+[ext_resource type="Resource" path="res://data/enemies/wardrobe/cargo.tres" id="5"]
+[ext_resource type="Resource" path="res://data/enemies/wardrobe/boots.tres" id="6"]
+[ext_resource type="Resource" path="res://data/enemies/wardrobe/hair_buzz.tres" id="7"]
+[ext_resource type="Resource" path="res://data/enemies/bodies/tp_gun_older.tres" id="b0"]
+[ext_resource type="Resource" path="res://data/enemies/bodies/tp_sum_singlet.tres" id="b1"]
+[ext_resource type="Resource" path="res://data/enemies/bodies/tp_enf_track.tres" id="b2"]
+
+[resource]
+script = ExtResource("1")
+bodies = Array[ExtResource("2")]([ExtResource("b0"), ExtResource("b1"), ExtResource("b2")])
+body_chance = 1.0
+display_name = "Jet trooper"
+weight = 1.0
+tops = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4")])
+inners = Array[ExtResource("2")]([])
+bottoms = Array[ExtResource("2")]([ExtResource("5")])
+shoes = Array[ExtResource("2")]([ExtResource("6")])
+hair = Array[ExtResource("2")]([ExtResource("7")])
+bald_chance = 0.5
+hats = Array[ExtResource("2")]([])
+hat_chance = 0.0
+accessories = Array[ExtResource("2")]([])
+accessory_chance = 0.0
+tattoo_chance = 0.6
+bare_chest_chance = 0.0

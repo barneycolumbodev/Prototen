@@ -120,6 +120,7 @@ func _build_lifts() -> void:
 func _on_spawner(spawner: RollingSpawner) -> void:
 	spawner.spawned.connect(func(e: Enemy) -> void: _arrived(e))
 	spawner.dog_spawned.connect(func(d: AttackDog) -> void: _arrived(d))
+	spawner.hunter_spawned.connect(_arrived)
 
 
 ## The boss on a boss wave, when there's no open sky in front of the

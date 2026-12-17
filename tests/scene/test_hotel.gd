@@ -136,3 +136,20 @@ func test_glass_breaks_when_shot() -> void:
 	var res: Dictionary = space.intersect_ray(q)
 	var blocker: Object = null if res.is_empty() else res["collider"]
 	assert_ne(blocker, pane, "nothing left to stop a body there")
+
+
+func test_sandbox_opens_with_jet_and_hunter() -> void:
+	map.player.invulnerable = true
+	var spawner := map.wave_mode
+	spawner.start()
+	await wait_until(func() -> bool: return spawner.spawned_total >= 5, 8.0)
+	assert_not_null(spawner.enemies[0].jet)
+	assert_not_null(spawner.hunter)
+	if is_instance_valid(spawner.hunter):
+		var bot: HunterKiller = spawner.hunter
+		var start := bot.global_position
+		await wait_seconds(6.0)
+		assert_gt(start.distance_to(bot.global_position), 1.0, "the hunter can leave its spawn")
+		spawner.stop()
+		await wait_physics_frames(2)
+		assert_false(is_instance_valid(bot))

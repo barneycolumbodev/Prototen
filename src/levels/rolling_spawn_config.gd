@@ -33,15 +33,29 @@ extends Resource
 @export var grenadier_weight: float = 0.0
 ## Two-person MG42 heavy-weapons team (Gunner + Ammo Bearer), docs/design.md §8.8f.
 @export var mg42_team_weight: float = 0.0
+## The jet troopers (docs/design.md §8.8g): the Kite (M14, high) and the rare
+## Hornet (two switched Glocks, low and close).
+@export var kite_weight: float = 0.0
+@export var hornet_weight: float = 0.0
+## One HK-09 in the opening group, then at least this many arrivals apart.
+## Zero leaves the chassis out of this roster.
+@export var hunter_interval: int = 0
 ## How aware a new arrival is (0..1) and whether it knows where you are.
 @export var arrival_awareness: float = 0.6
 
 
+## Reserve the opening slot on maps with jet troops. Subsequent arrivals use the full mix.
+func opening_role(r: float) -> String:
+	if kite_weight + hornet_weight > 0.0:
+		return "kite" if r * (kite_weight + hornet_weight) < kite_weight else "hornet"
+	return pick_role(r)
+
+
 func pick_role(r: float) -> String:
 	# Red Pole last: what's left over.
-	var names: Array[String] = ["gunman", "enforcer", "hatchet_man", "attack_dog", "flamer", "bruiser", "grenadier", "mg42_gunner"]
+	var names: Array[String] = ["gunman", "enforcer", "hatchet_man", "attack_dog", "flamer", "bruiser", "grenadier", "mg42_gunner", "kite", "hornet"]
 	var weights: Array[float] = [gunman_weight, enforcer_weight, hatchet_man_weight, attack_dog_weight, flamer_weight,
-			bruiser_weight, grenadier_weight, mg42_team_weight]
+			bruiser_weight, grenadier_weight, mg42_team_weight, kite_weight, hornet_weight]
 	var total: float = red_pole_weight
 	for w: float in weights:
 		total += w

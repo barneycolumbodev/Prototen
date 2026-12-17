@@ -77,3 +77,20 @@ func test_spawns_are_mostly_in_the_woods() -> void:
 		if b.y > 18.0 or b.x < -34.0:
 			woods += 1
 	assert_gt(woods, map.spawn_points.size() / 2, "most spawns among the trees north and west")
+
+
+func test_sandbox_opens_with_jet_and_hunter() -> void:
+	map.player.invulnerable = true
+	var spawner := map.wave_mode
+	spawner.start()
+	await wait_until(func() -> bool: return spawner.spawned_total >= 5, 8.0)
+	assert_not_null(spawner.enemies[0].jet)
+	assert_not_null(spawner.hunter)
+	if is_instance_valid(spawner.hunter):
+		var bot: HunterKiller = spawner.hunter
+		var start := bot.global_position
+		await wait_seconds(6.0)
+		assert_gt(start.distance_to(bot.global_position), 1.0, "the hunter can leave its spawn")
+		spawner.stop()
+		await wait_physics_frames(2)
+		assert_false(is_instance_valid(bot))

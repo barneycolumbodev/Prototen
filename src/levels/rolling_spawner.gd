@@ -14,6 +14,7 @@ extends Node
 
 signal spawned(e: Enemy)
 signal dog_spawned(d: AttackDog)
+signal hunter_spawned(robot: HunterKiller)
 
 var config: RollingSpawnConfig
 var level: Node3D
@@ -27,6 +28,8 @@ var spawned_total: int = 0
 var enemies: Array[Enemy] = []
 ## Attack dogs (docs/design.md §8.8b) aren't men: kept apart, counted with them.
 var dogs: Array[AttackDog] = []
+var hunter: HunterKiller
+var _next_hunter: int
 ## Most dead dogs left lying about (oldest go first).
 const MAX_DOG_BODIES: int = 4
 ## One draw for every man's contact shadow.
@@ -63,11 +66,12 @@ func start() -> void:
 	_build_squad()
 	kills = 0
 	spawned_total = 0
+	_next_hunter = 1
 	_emitted_kills = -1
 	_emitted_left = -1
 	_queue = config.start_count
 	# The first wave: enough of each role in the oven for the opening spawns.
-	for role: String in ["gunman", "enforcer", "red_pole", "hatchet_man", "flamer", "bruiser", "grenadier", "mg42_gunner", "mg42_loader"]:
+	for role: String in ["gunman", "enforcer", "red_pole", "hatchet_man", "flamer", "bruiser", "grenadier", "mg42_gunner", "mg42_loader", "kite", "hornet"]:
 		_fill_looks(role, LOOKS_AHEAD + (config.start_count if role == "gunman" else 1))
 	AttackDog.prefetch()
 	VoiceBank.preload_all()
@@ -104,6 +108,9 @@ func stop() -> void:
 		if is_instance_valid(d):
 			d.queue_free()
 	dogs.clear()
+	if is_instance_valid(hunter):
+		hunter.queue_free()
+	hunter = null
 	if is_inside_tree():
 		for n: Node in get_tree().get_nodes_in_group(&"mg_emplacements"):
 			if is_instance_valid(n):
@@ -123,15 +130,19 @@ func toggle() -> void:
 
 
 func fighting() -> int:
-	return (squad.fighting_count() if squad else 0) + dogs_alive()
+	return (squad.fighting_count() if squad else 0) + dogs_alive() + int(_hunter_alive())
 
 
 func alive() -> int:
-	var n: int = dogs_alive()
+	var n: int = dogs_alive() + int(_hunter_alive())
 	for e: Enemy in enemies:
 		if is_instance_valid(e) and e.alive:
 			n += 1
 	return n
+
+
+func _hunter_alive() -> bool:
+	return is_instance_valid(hunter) and hunter.alive
 
 
 func dogs_alive() -> int:
@@ -166,9 +177,12 @@ func _process(delta: float) -> void:
 	if _queue > 0:
 		_timer -= delta
 		if _timer <= 0.0 and alive() < config.max_alive:
-			var i: int = pick_spawn()
+			var role := _next_role()
+			var i := pick_spawn(true, role == HunterKiller.ROLE)
+			if i < 0 and role == HunterKiller.ROLE:
+				role = config.pick_role(_rng.randf())
+				i = pick_spawn()
 			if i >= 0:
-				var role: String = config.pick_role(_rng.randf())
 				if role == "mg42_gunner" and (_queue < 2 or alive() + 2 > config.max_alive):
 					role = "gunman"
 				_spawn_role(role, spawn_points[i])
@@ -177,6 +191,14 @@ func _process(delta: float) -> void:
 			else:
 				_timer = 0.3  # nowhere hidden right now: try again shortly
 	_emit()
+
+
+func _next_role() -> String:
+	if spawned_total == 0:
+		return config.opening_role(_rng.randf())
+	if _next_is_hunter():
+		return HunterKiller.ROLE
+	return config.pick_role(_rng.randf())
 
 
 func _emit() -> void:
@@ -191,7 +213,7 @@ func _emit() -> void:
 ## Index of the best hidden spawn point, or -1. `for_pack`: a new pack
 ## comes in away from the men already up; the rest of a pack next to its
 ## first man (owner, 2026-11-21: spawns further apart, no massing).
-func pick_spawn(for_pack: bool = true) -> int:
+func pick_spawn(for_pack: bool = true, tall: bool = false) -> int:
 	var cam: Camera3D = player.camera()
 	var eye: Vector3 = cam.global_position
 	var fwd: Vector3 = -cam.global_basis.z
@@ -206,6 +228,8 @@ func pick_spawn(for_pack: bool = true) -> int:
 		if _occupied(p):
 			continue
 		if sees(space, eye, p):
+			continue
+		if tall and not _hunter_fits(space, eye, p):
 			continue
 		var to: Vector3 = (p - eye).normalized()
 		var behind: float = 1.0 - clampf(fwd.dot(to), -1.0, 1.0)  # 0 ahead .. 2 behind
@@ -229,6 +253,16 @@ func pick_spawn(for_pack: bool = true) -> int:
 	if _recent.size() > 4:
 		_recent.pop_front()
 	return pick
+
+
+func _next_is_hunter() -> bool:
+	return config.hunter_interval > 0 and spawned_total >= _next_hunter and not _hunter_alive()
+
+
+func _hunter_fits(space: PhysicsDirectSpaceState3D, eye: Vector3, at: Vector3) -> bool:
+	var head := at + Vector3.UP * 2.7
+	return space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP, head, Ballistics.LAYER_WORLD)).is_empty() \
+			and not space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, head, Ballistics.LAYER_WORLD)).is_empty()
 
 
 func _spawn_bias(_at: Vector3) -> float:
@@ -260,6 +294,8 @@ func _nearest_man(p: Vector3) -> float:
 
 
 func _occupied(p: Vector3) -> bool:
+	if _hunter_alive() and hunter.global_position.distance_to(p) < 1.6:
+		return true
 	for e: Enemy in enemies:
 		if is_instance_valid(e) and e.alive and e.global_position.distance_to(p) < 1.6:
 			return true
@@ -271,6 +307,17 @@ func _occupied(p: Vector3) -> bool:
 
 ## A man of `role`, a dog, or a two-person MG42 team (Gunner + Ammo Bearer).
 func _spawn_role(role: String, at: Vector3) -> void:
+	if role == HunterKiller.ROLE:
+		if is_instance_valid(hunter):
+			hunter.queue_free()
+		hunter = HunterKiller.spawn(level, squad, at + Vector3.UP * 0.05)
+		_next_hunter = spawned_total + config.hunter_interval
+		spawned_total += 1
+		hunter.died.connect(func() -> void:
+			kills += 1
+			_emit())
+		hunter_spawned.emit(hunter)
+		return
 	if role == AttackDog.ROLE:
 		_spawn_dog(at)
 		return

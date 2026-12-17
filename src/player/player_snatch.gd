@@ -96,7 +96,7 @@ func _physics_process(_delta: float) -> void:
 	if player == null or player.dead or not player.input_enabled:
 		prompt_weapon = null
 		return
-	if player.clinch and player.clinch.is_holding():
+	if player.clinch and (player.clinch.is_holding() or player.clinch.phase == PlayerClinch.Phase.STRUGGLE):
 		prompt_weapon = null
 		return
 	if player.melee_weapon and (player.melee_weapon.is_embedded() or player.melee_weapon.is_wrenching()):

@@ -1,0 +1,40 @@
+[gd_resource type="Resource" script_class="EnemyConfig" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/ai/enemy_config.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/weapons/enemy/glock.gltf" id="2"]
+[ext_resource type="Resource" path="res://data/enemies/weapons/glock.tres" id="3"]
+[ext_resource type="Script" path="res://src/ai/outfit.gd" id="o0"]
+[ext_resource type="Resource" path="res://data/enemies/outfits/jet.tres" id="o1"]
+[ext_resource type="Resource" path="res://data/enemies/jet/hornet.tres" id="4"]
+
+[resource]
+script = ExtResource("1")
+outfits = Array[ExtResource("o0")]([ExtResource("o1")])
+display_name = "Hornet"
+callsign = "HORNET"
+plate_carrier = false
+rim_color = Color(1, 0.72, 0.3, 1)
+rim_strength = 1.15
+gun_scene = ExtResource("2")
+weapon = ExtResource("3")
+muzzle = Vector3(0.171, 0.036, 0)
+health = 90.0
+clinch_brace = 1.0
+clinch_mass_kg = 92.0
+walk_speed = 1.6
+run_speed = 5.0
+burst_min = 10
+burst_max = 18
+fire_interval = 0.05
+burst_pause = 0.9
+magazine = 62
+reload_time = 1.6
+aim_error_deg = 8.0
+aim_settle_time = 0.6
+reaction_time = 0.35
+preferred_range = 6.0
+max_range = 30.0
+aggressive = true
+courage = 0.85
+suppression_resist = 0.7
+jet = ExtResource("4")
