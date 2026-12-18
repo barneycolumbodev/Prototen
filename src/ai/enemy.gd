@@ -40,6 +40,8 @@ const LOS_MASK: int = Ballistics.LAYER_WORLD
 var look: TriadLook
 
 var squad: Squad
+## A disabled squad machine can call one human away from his normal tactic.
+var ripcord: HK09Ripcord
 var body: EnemyBody
 ## A man with a blade (EnemyConfig.melee): how he fights instead of shooting.
 var melee: MeleeBrain
@@ -2360,6 +2362,8 @@ func _physics_process(delta: float) -> void:
 		return
 	if melee and melee.update_vault(delta):
 		return
+	if is_instance_valid(ripcord) and ripcord.direct(delta):
+		return
 	_think -= delta
 	if _think <= 0.0:
 		_think = _rng.randf_range(0.35, 0.7)
@@ -3143,10 +3147,12 @@ func _pick_flee_point() -> void:
 	_go(global_position + away.rotated(Vector3.UP, _rng.randf_range(-0.7, 0.7)) * _rng.randf_range(6.0, 12.0))
 
 
-func _move(delta: float) -> void:
+func _move(delta: float, rescue_velocity: Vector3 = Vector3.INF) -> void:
 	var speed: float = 0.0
 	var run: bool = false
-	if not passive and _move_target != Vector3.INF:
+	if rescue_velocity.is_finite():
+		run = rescue_velocity != Vector3.ZERO
+	elif not passive and _move_target != Vector3.INF:
 		match state:
 			State.COMBAT, State.ALERT:
 				if boss:
@@ -3204,6 +3210,8 @@ func _move(delta: float) -> void:
 		var bv: Vector3 = boss.want_velocity()
 		if bv != Vector3.INF:
 			want = bv
+	if rescue_velocity.is_finite():
+		want = rescue_velocity
 	if stun_left > 0.0:
 		want = Vector3.ZERO
 	if want == Vector3.ZERO and absf(velocity.x) < 0.001 and absf(velocity.z) < 0.001 \

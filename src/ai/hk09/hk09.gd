@@ -31,6 +31,12 @@ var _roll := 0.0
 var _side := 0
 var _distance := 0.0
 var _height := 0.0
+var _upright: Array[Transform3D] = []
+var _folded: Array[Transform3D] = []
+var _shell: MeshInstance3D
+var _finish: StandardMaterial3D
+var _scan: ShaderMaterial
+var _shutters: Array[MeshInstance3D] = []
 @onready var _model: Node3D = $Model
 @onready var _player: AnimationPlayer = $Model/AnimationPlayer
 
@@ -80,6 +86,113 @@ func prepare_sprint() -> void:
 		Sfx.play_at(&"hk09_load", _model.to_global(Vector3.UP * 1.2), -2.0, 0.01)
 
 
+## The GLB bakes three amber strips into the same emission map as the eye.
+## Close a metal shutter over each spent outer cell. Centre is main power.
+func set_reserves(chest: HitboxPart, remaining: int) -> void:
+	if _shutters.is_empty():
+		var cover := BoxMesh.new()
+		cover.size = Vector3(0.014, 0.048, 0.005)
+		var steel := StandardMaterial3D.new()
+		steel.albedo_color = Color("15181b")
+		steel.metallic = 0.75
+		cover.material = steel
+		for side: int in [-1, 1]:
+			var shutter := MeshInstance3D.new()
+			shutter.mesh = cover
+			shutter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			shutter.position = Vector3(side * 0.0321, 0.08, 0.211)
+			shutter.rotation.x = 0.18
+			chest.add_child(shutter)
+			_shutters.append(shutter)
+	for i: int in _shutters.size():
+		_shutters[i].visible = i >= remaining
+
+
+func blackout() -> void:
+	if not _shell:
+		_shell = _model.find_child("HK-09 Baseline", true, false) as MeshInstance3D
+		# Only this unit's optic and chest cells go dark.
+		_finish = _shell.get_active_material(0).duplicate() as StandardMaterial3D
+		_finish.emission_enabled = false
+		_scan = ShaderMaterial.new()
+		_scan.shader = preload("res://src/ai/hk09/nanites.gdshader")
+	_shell.material_override = _finish
+	_shell.material_overlay = null
+
+
+## Compress the springs to the last planted frame of Brace. The powerless
+## chassis sinks farther over its knees, with the weapon arms hanging loose.
+func collapse(offline: bool) -> void:
+	blackout()
+	rotation.x = 0.0
+	_upright.clear()
+	_folded.clear()
+	for i: int in _skeleton.get_bone_count():
+		_upright.append(_skeleton.get_bone_pose(i))
+	_play(Mode.BRACE)
+	_player.advance(0.77)
+	var drop := 0.32 if offline else 0.14
+	var hips := _skeleton.find_bone("Pelvis")
+	var pose := _skeleton.get_bone_global_pose(hips)
+	pose.origin.y -= drop
+	_skeleton.set_bone_global_pose(hips, pose)
+	_pitch("Lumbar", 0.47 if offline else 0.12)
+	_pitch("Cervical", 1.07 if offline else 0.56)
+	for side: String in [".L", ".R"]:
+		var spring := _skeleton.find_bone("Spring" + side)
+		var ankle := _skeleton.get_bone_global_pose(spring).origin + Vector3.UP * drop
+		var outward := 1.0 if side == ".L" else -1.0
+		LimbPose.reach(_skeleton, spring, ankle, Vector3(outward * 0.45, 0, 1))
+		var shoulder := _skeleton.get_bone_global_pose(_skeleton.find_bone("Biceps" + side))
+		var wrist := shoulder.origin + Vector3(outward * 0.22, -0.82 if offline else -0.96, 0.22)
+		LimbPose.reach(_skeleton, _skeleton.find_bone("Claw" + side), wrist, Vector3(outward * 0.4, 0, -1))
+	for i: int in _skeleton.get_bone_count():
+		_folded.append(_skeleton.get_bone_pose(i))
+	_blend_fold(0.0)
+	_vent()
+	Sfx.play_at(&"impact_metal", global_position + Vector3.UP, 3.0)
+	if not offline:
+		_shell.material_overlay = _scan
+		_scan.set_shader_parameter(&"progress", 0.0)
+
+
+func _pitch(bone: String, angle: float) -> void:
+	var i := _skeleton.find_bone(bone)
+	var pose := _skeleton.get_bone_global_pose(i)
+	pose.basis = Basis(Vector3.RIGHT, angle) * pose.basis
+	_skeleton.set_bone_global_pose(i, pose)
+
+
+func _blend_fold(weight: float) -> void:
+	for i: int in _folded.size():
+		_skeleton.set_bone_pose(i, _upright[i].interpolate_with(_folded[i], weight))
+
+
+func fold(delta: float, progress: float) -> void:
+	if _elapsed < 0.52:
+		_elapsed += delta
+		_blend_fold(smoothstep(0.0, 0.52, _elapsed))
+		if _elapsed >= 0.52:
+			Sfx.play_at(&"hk09_run", global_position, 3.0)
+			# Rise to a neutral walk, never back into the interrupted attack.
+			_player.play(&"Walk", 0.0)
+			_player.advance(0.0)
+			for i: int in _upright.size():
+				_upright[i] = _skeleton.get_bone_pose(i)
+			_blend_fold(1.0)
+	if progress > 0.0:
+		_scan.set_shader_parameter(&"progress", progress)
+
+
+func rise(progress: float) -> void:
+	if _shell.material_overlay:
+		_shell.material_overlay = null
+	_blend_fold(1.0 - smoothstep(0.0, 1.0, progress))
+	if progress >= 0.5 and _shell.material_override:
+		_shell.material_override = null
+		_vent()
+
+
 func walk() -> void:
 	_side = 0
 	_play(Mode.WALK, 0.2)
@@ -125,10 +238,7 @@ func advance_gait(delta: float, travel: bool = false) -> void:
 		return
 	if mode == Mode.BRACE:
 		if _elapsed < 0.53 and _elapsed + delta >= 0.53:
-			Sfx.play_at(&"hk09_purge", _model.to_global(Vector3.UP * 0.65), -1.5, 0.01)
-			for jet in _vents:
-				jet.restart()
-				jet.emitting = true
+			_vent()
 		if _elapsed + delta >= 1.0:
 			delta -= 1.0 - _elapsed
 			_play(Mode.SPRINT)
@@ -169,6 +279,13 @@ func _footwork() -> void:
 				-6.0 if walking else -3.5, 0.045)
 		_step += 1
 		_loaded = false
+
+
+func _vent() -> void:
+	Sfx.play_at(&"hk09_purge", _model.to_global(Vector3.UP * 0.65), -1.5, 0.01)
+	for jet in _vents:
+		jet.restart()
+		jet.emitting = true
 
 
 func _steam(side: int) -> CPUParticles3D:
