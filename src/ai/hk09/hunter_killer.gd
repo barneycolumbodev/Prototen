@@ -5,7 +5,7 @@ extends CharacterBody3D
 
 signal died
 
-enum State { SUPPORT, PURSUIT, CUT, STRUGGLE, STAGGER, REPAIR, DOWN, RESTART, DEAD }
+enum State { SUPPORT, PURSUIT, CUT, STRUGGLE, STAGGER, DOWN, RESTART, DEAD }
 
 const RIG := preload("res://src/ai/hk09/hk09.tscn")
 const ROLE := "hk09"
@@ -21,11 +21,11 @@ var nav := NavigationAgent3D.new()
 var state := State.SUPPORT
 var alive := true
 var health: float
-var repairs_left: int
+var restarted := false
 var ripcord: HK09Ripcord
 var _shutdown_hit: BallisticHit
-var _recent: Array[Vector2] = []
-var _combat_time := 0.0
+var _since_hit := 0.0
+var _shield_push := Vector3.ZERO
 var hitboxes: Array[HitboxPart] = []
 var _time := 0.0
 var _orders := 0.0
@@ -53,7 +53,6 @@ static func spawn(level: Node3D, team: Squad, at: Vector3) -> HunterKiller:
 
 func _ready() -> void:
 	health = config.health
-	repairs_left = config.repairs
 	add_to_group(&"enemies")
 	add_to_group(&"hunters")
 	add_to_group(&"aim_assist_targets")
@@ -129,7 +128,7 @@ func is_threat() -> bool:
 
 
 func operational() -> bool:
-	return alive and state not in [State.REPAIR, State.DOWN, State.RESTART]
+	return alive and state not in [State.DOWN, State.RESTART]
 
 
 func ballistic_exclude() -> Array[RID]:
@@ -145,42 +144,58 @@ func on_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 	hit.damage.amount *= config.optic_scale if part == _eye else config.armor_scale
 	if hit.damage.amount <= 0.0:
 		return
-	health = maxf(0.0, health - hit.damage.amount)
+	_since_hit = 0.0
+	rig.healing(false)
+	_set_health(health - hit.damage.amount)
 	EventBus.damage_applied.emit(hit.damage, self)
-	if health <= 0.0 and repairs_left <= 0:
-		_die(hit)
-		return
+	if health <= 0.0:
+		if not _can_rescue(part, hit):
+			_die(hit)
+			return
+		_shutdown(hit)
 	EventBus.target_hit.emit(&"headshot" if part == _eye else &"armor", hit)
-	if repairs_left <= 0:
+
+
+func _can_rescue(part: HitboxPart, hit: BallisticHit) -> bool:
+	return not restarted and part != _eye and hit.damage.type == DamageInfo.Type.BALLISTIC \
+			and hit.damage.amount < config.catastrophic_damage and randf() < config.rescue_chance
+
+
+func _set_health(value: float) -> void:
+	health = clampf(value, 0.0, config.health)
+	# Centre is main power. The outer indicators mark thirds of the current pool.
+	rig.set_reserves(chest, ceili(health * 3.0 / config.health) - 1)
+
+
+func _regenerate(delta: float) -> void:
+	if health >= config.health:
 		return
-	# Combat transitions (including a kick or saw grab) can't reset the burst.
-	while not _recent.is_empty() and _recent[0].x < _combat_time - config.burst_window:
-		_recent.pop_front()
-	_recent.append(Vector2(_combat_time, hit.damage.amount))
-	if health > 0.0:
-		return
-	var burst := 0.0
-	for sample: Vector2 in _recent:
-		burst += sample.y
-	_recent.clear()
-	_combat_time = 0.0
+	_since_hit += delta
+	var active := _since_hit - config.regen_delay
+	if active > 0.0:
+		_set_health(health + config.regen_rate * minf(active, delta))
+		rig.healing(health < config.health, fmod(active, 3.0) / 3.0)
+
+
+func shield_impact(direction: Vector3, push: float) -> void:
+	# A short skid, without cancelling the saw or the cannon windup.
+	if operational():
+		_shield_push = direction.slide(Vector3.UP) * push * 0.16
+
+
+func _shutdown(hit: BallisticHit) -> void:
 	# Keep the physical armour and the wave slot. Let aim assist, RB and kicks
 	# pick the exposed human even when he's right up against the chassis.
 	remove_from_group(&"enemies")
 	remove_from_group(&"aim_assist_targets")
 	velocity = Vector3.ZERO
 	kit.power_off()
-	if burst >= config.burst_damage:
-		repairs_left = 0
-		_shutdown_hit = hit
-		_enter(State.DOWN)
-		ripcord = HK09Ripcord.new()
-		add_child(ripcord)
-	else:
-		repairs_left -= 1
-		_enter(State.REPAIR)
-	rig.set_reserves(chest, repairs_left)
-	rig.collapse(state == State.DOWN)
+	_shield_push = Vector3.ZERO
+	_shutdown_hit = hit
+	_enter(State.DOWN)
+	ripcord = HK09Ripcord.new()
+	add_child(ripcord)
+	rig.collapse()
 
 
 func _die(hit: BallisticHit) -> void:
@@ -207,14 +222,8 @@ func _recover(delta: float) -> void:
 		velocity.y -= 22.0 * delta
 		move_and_slide()
 	match state:
-		State.REPAIR:
-			var fraction := minf(_time / config.repair_seconds, 1.0)
-			health = config.health * fraction
-			rig.fold(delta, fraction)
-			if fraction >= 1.0:
-				_restart()
 		State.DOWN:
-			rig.fold(delta, 0.0)
+			rig.fold(delta)
 			var expired := _time >= config.shutdown_seconds or (_time >= config.ripcord_seconds and
 					(not is_instance_valid(squad) or squad.fighting_count() == 0))
 			if expired or ripcord.step(delta):
@@ -224,22 +233,20 @@ func _recover(delta: float) -> void:
 				if expired:
 					_die(_shutdown_hit)
 				else:
-					_restart()
+					_enter(State.RESTART)
+					Sfx.play_at(&"hk09_load", chest_position(), 2.0)
 				_shutdown_hit = null
 		State.RESTART:
 			rig.rise(_time / config.rise_seconds)
 			if _time >= config.rise_seconds:
-				health = config.health
+				restarted = true
+				_set_health(config.health * config.restart_fraction)
+				_since_hit = 0.0
 				_cooldown = 0.0
 				_repath = 0.0
 				add_to_group(&"enemies")
 				add_to_group(&"aim_assist_targets")
 				_enter(State.SUPPORT)
-
-
-func _restart() -> void:
-	_enter(State.RESTART)
-	Sfx.play_at(&"hk09_load", chest_position(), 2.0)
 
 
 func _enter(next: State) -> void:
@@ -325,7 +332,7 @@ func _physics_process(delta: float) -> void:
 	if not operational():
 		_recover(delta)
 		return
-	_combat_time += delta
+	_regenerate(delta)
 	if not is_instance_valid(player) or player.dead:
 		if state != State.SUPPORT or _charge > 0:
 			_enter(State.SUPPORT)
@@ -402,7 +409,8 @@ func _physics_process(delta: float) -> void:
 			if _time >= config.stagger_seconds:
 				_enter(State.SUPPORT)
 
-	velocity = motion + Vector3.UP * (minf(velocity.y, 0.0) - 22.0 * delta)
+	velocity = motion + _shield_push + Vector3.UP * (minf(velocity.y, 0.0) - 22.0 * delta)
+	_shield_push = _shield_push.move_toward(Vector3.ZERO, 13.0 * delta)
 	move_and_slide()
 	var pace := clampf(get_real_velocity().slide(Vector3.UP).length() / maxf(HK09.SPEED[rig.mode], 0.1), 0, 1)
 	if rig.mode == HK09.Mode.BRACE or state == State.STAGGER:

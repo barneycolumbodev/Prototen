@@ -292,6 +292,30 @@ func test_full_shield_throw_staggers_and_drives_back_an_armored_enforcer() -> vo
 	assert_eq(e.stun_left, 0.0, "recovers after the stagger")
 
 
+func test_shield_throw_chips_hunter_armour_once_without_stagger() -> void:
+	var shield: FanShield = await _equip([&"bw6_fan_shield"]) as FanShield
+	room.shooting_range.clear_targets()
+	var team := Squad.new()
+	room.add_child(team)
+	team.set_player(player)
+	var robot := HunterKiller.spawn(room, team, Vector3(0.5, 0, 1.5))
+	await _deploy(shield)
+	_aim_at(robot.chest_position())
+	Input.action_press(&"fire")
+	await wait_physics_frames(45)
+	assert_eq(shield.wind, 1.0)
+	Input.action_release(&"fire")
+	await wait_physics_frames(30)
+	assert_has(shield.path.struck, robot)
+	assert_ne(robot.state, HunterKiller.State.STAGGER)
+	assert_gt(robot.global_position.z, 1.1)
+	var chip := shield.cfg.full_throw_damage * robot.config.armor_scale
+	assert_gt(chip, 0.0)
+	await wait_physics_frames(105)
+	assert_almost_eq(robot.health, robot.config.health - chip, 0.1)
+	assert_eq(shield.mode, FanShield.Mode.GUARD)
+
+
 func test_shield_recall_and_cover() -> void:
 	var shield: FanShield = await _equip([&"bw6_fan_shield"]) as FanShield
 	player.global_position = Vector3(9, 0, 9.0)

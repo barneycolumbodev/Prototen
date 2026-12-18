@@ -154,7 +154,7 @@ func test_holding_rt_is_fatal_and_respawn_clears_both_hands() -> void:
 	assert_false(player.look_blocked or player.move_lock)
 
 
-func test_rail_shutdown_interrupts_struggle_and_scores_only_when_abandoned() -> void:
+func test_lethal_scanner_hit_ends_struggle_and_scores_immediately() -> void:
 	var waves := room.wave_mode
 	waves.squad = team
 	assert_has(WaveMode.composition(5), HunterKiller.ROLE)
@@ -168,13 +168,12 @@ func test_rail_shutdown_interrupts_struggle_and_scores_only_when_abandoned() -> 
 	var origin := player.camera().global_position
 	Ballistics.fire(RAIL, origin, (robot.head_position() - origin).normalized(), player)
 	await wait_physics_frames(3)
-	assert_eq(robot.state, HunterKiller.State.DOWN)
-	assert_eq(waves.kills, 0)
+	assert_eq(robot.state, HunterKiller.State.DEAD)
+	assert_null(robot.ripcord)
 	assert_eq(player.clinch.phase, PlayerClinch.Phase.IDLE)
 	assert_true(player.hands.is_empty())
 	assert_false(robot.kit.hinge.visible)
 	assert_ne(player.clinch.prompt, &"saw")
-	await wait_until(func() -> bool: return not robot.alive, 2.0)
 	assert_eq(waves.kills, 1)
 	assert_eq(waves._alive(), 0)
 
@@ -184,36 +183,73 @@ func _hit(robot: HunterKiller, amount: float) -> void:
 			amount / robot.config.armor_scale, 0.0, 500.0, DamageInfo.Type.BALLISTIC, false)
 
 
-func test_spaced_damage_vents_twice_then_kills_even_on_a_burst() -> void:
+func test_one_pool_heals_only_after_twelve_quiet_seconds() -> void:
 	var robot := _spawn(9)
-	watch_signals(robot)
-	for remaining: int in [1, 0]:
-		_hit(robot, 130)
-		await wait_physics_frames(25)
-		var standing := robot.head_position().y
-		_hit(robot, 130)
-		assert_eq(robot.state, HunterKiller.State.REPAIR)
-		assert_eq(robot.repairs_left, remaining)
-		assert_true(robot.rig._vents[0].emitting)
-		assert_false(robot.is_threat())
-		assert_true(robot.aim_points().is_empty())
-		assert_false(robot.dropkick(Vector3.BACK, 160, 2, 30))
-		await wait_physics_frames(60)
-		assert_lt(robot.head_position().y, standing - 0.4)
-		var hp := robot.health
-		assert_between(hp, 1.0, robot.config.health - 1.0)
-		_hit(robot, 2000)
-		assert_eq(robot.health, hp)
-		assert_eq(player.health, player.max_health())
-		assert_signal_not_emitted(robot, "died")
-		await wait_until(func() -> bool: return robot.operational(), 3.5)
-		assert_eq(robot.state, HunterKiller.State.SUPPORT)
-		assert_eq(robot.health, robot.config.health)
-		assert_true(robot.is_in_group(&"aim_assist_targets"))
-	_hit(robot, 400)
-	_hit(robot, 400)
-	assert_false(robot.alive)
-	assert_signal_emit_count(robot, "died", 1)
+	assert_eq(robot.health, 1000.0)
+	_hit(robot, 810)
+	assert_true(robot.operational())
+	assert_almost_eq(robot.health, 190.0, 0.01)
+	assert_true(robot.rig._shutters[0].visible)
+	robot._regenerate(11.8)
+	_hit(robot, 10)
+	robot._regenerate(12.0)
+	assert_almost_eq(robot.health, 180.0, 0.01)
+	robot._regenerate(1.0)
+	assert_almost_eq(robot.health, 200.0, 0.01)
+	assert_not_null(robot.rig._shell.material_overlay)
+	_hit(robot, 1)
+	assert_null(robot.rig._shell.material_overlay)
+	robot._regenerate(12.5)
+	assert_almost_eq(robot.health, 209.0, 0.01)
+	robot._regenerate(50.0)
+	assert_eq(robot.health, robot.config.health)
+	assert_false(robot.rig._shutters[0].visible)
+	assert_null(robot.rig._shell.material_overlay)
+
+
+func _prepare_rescue(robot: HunterKiller) -> void:
+	robot.config = robot.config.duplicate() as HunterConfig
+	robot.config.rescue_chance = 1.0
+	_hit(robot, 900)
+
+
+func test_failed_roll_catastrophic_impact_and_non_gunfire_kill_outright() -> void:
+	for kind: String in ["failed roll", "rail", "blast", "blunt"]:
+		var robot := _spawn(8)
+		_prepare_rescue(robot)
+		watch_signals(robot)
+		if kind == "failed roll":
+			robot.config.rescue_chance = 0.0
+			_hit(robot, 120)
+		elif kind == "rail":
+			_hit(robot, 600)
+		else:
+			var type := DamageInfo.Type.EXPLOSIVE if kind == "blast" else DamageInfo.Type.BLUNT
+			AugHit.strike(robot.chest, RAIL, player, robot.chest_position(), Vector3.FORWARD,
+					120.0 / robot.config.armor_scale, 0.0, 500.0, type, false)
+		assert_false(robot.alive, kind)
+		assert_null(robot.ripcord)
+		_hit(robot, 100)
+		assert_signal_emit_count(robot, "died", 1)
+
+
+func test_unrescued_shutdown_keeps_the_slot_until_timeout() -> void:
+	var waves := room.wave_mode
+	waves.squad = team
+	waves._spawn(HunterKiller.ROLE)
+	var robot := waves.hunter
+	assert_gt(robot.config.rescue_chance, 0.75)
+	assert_lt(robot.config.rescue_chance, 1.0)
+	_prepare_rescue(robot)
+	_hit(robot, 120)
+	assert_eq(robot.state, HunterKiller.State.DOWN)
+	assert_false(robot.is_threat())
+	assert_true(robot.aim_points().is_empty())
+	assert_eq(waves.kills, 0)
+	assert_eq(waves._alive(), 1)
+	await wait_until(func() -> bool: return not robot.alive, 2.0)
+	assert_eq(waves.kills, 1)
+	assert_eq(waves._alive(), 0)
 
 
 func test_interrupting_the_pull_forces_another_runner_and_only_one_last_life() -> void:
@@ -228,8 +264,7 @@ func test_interrupting_the_pull_forces_another_runner_and_only_one_last_life() -
 	bystander.passive = true
 	team.direct_attack(robot.global_position, player.global_position, robot.config.command_radius)
 	watch_signals(robot)
-	_hit(robot, 130)
-	await wait_physics_frames(6)
+	_prepare_rescue(robot)
 	_hit(robot, 130)
 	assert_eq(robot.state, HunterKiller.State.DOWN)
 	var cord := robot.ripcord
@@ -250,16 +285,18 @@ func test_interrupting_the_pull_forces_another_runner_and_only_one_last_life() -
 	assert_null(second.ripcord)
 	await wait_until(func() -> bool: return robot.operational(), 1.5)
 	assert_signal_not_emitted(robot, "died")
-	assert_eq(robot.repairs_left, 0)
+	assert_true(robot.restarted)
+	assert_eq(robot.health, 350.0)
+	assert_true(robot.is_in_group(&"aim_assist_targets"))
 	assert_true(robot.is_threat())
-	_hit(robot, 300)
+	_hit(robot, 360)
 	assert_eq(robot.state, HunterKiller.State.DEAD)
 	assert_signal_emit_count(robot, "died", 1)
 
 
 func test_a_wall_blocks_the_pull_and_the_stranded_unit_burns_out() -> void:
 	var robot := _spawn(6)
-	robot.config = robot.config.duplicate() as HunterConfig
+	_prepare_rescue(robot)
 	robot.config.shutdown_seconds = 2.0
 	var wall := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
