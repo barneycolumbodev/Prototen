@@ -3,7 +3,7 @@ extends Node
 ## The player's guns (docs/m1-gunplay-plan.md). Holds a small loadout (the
 ## suppressed pistol, the MG42, the Saiga-12K, the RC-6 rail carbine, the M14/P, the MP5, the switched Glock 22, the M32A1,
 ## the Governor lever action, the SL-9 Slagger plasma pistol, the Steyr AUG, the SPAS-12 pump gun, the
-## .44 Magnum revolver, MP40, bolter and SCAR-UH Fenrir), one viewmodel
+## .44 Magnum revolver, MP40, bolter, SCAR-UH Fenrir and AMR-50 Kestrel), one viewmodel
 ## rig per gun. Reads the
 ## controller, runs the active gun's GunMechanism, fires rounds through
 ## Ballistics from the eye (so the round goes exactly where the crosshair or
@@ -134,6 +134,7 @@ const CHAMBER_SPENT: int = 2
 	preload("res://data/weapons/mp40.tres"),
 	preload("res://data/weapons/bolter.tres"),
 	preload("res://data/weapons/fenrir.tres"),
+	preload("res://data/weapons/kestrel.tres"),
 ]
 @export var rig_paths: Array[NodePath] = [^"../Head/Camera3D/Viewmodel", ^"../Head/Camera3D/ViewmodelMG42",
 		^"../Head/Camera3D/ViewmodelSaiga", ^"../Head/Camera3D/ViewmodelRail", ^"../Head/Camera3D/ViewmodelM14",
@@ -141,7 +142,7 @@ const CHAMBER_SPENT: int = 2
 		^"../Head/Camera3D/ViewmodelGovernor", ^"../Head/Camera3D/ViewmodelSlagger",
 		^"../Head/Camera3D/ViewmodelAUG", ^"../Head/Camera3D/ViewmodelSPAS12", ^"../Head/Camera3D/ViewmodelMagnum",
 		^"../Head/Camera3D/ViewmodelMP40", ^"../Head/Camera3D/ViewmodelBolter",
-		^"../Head/Camera3D/ViewmodelFenrir"]
+		^"../Head/Camera3D/ViewmodelFenrir", ^"../Head/Camera3D/ViewmodelKestrel"]
 @export var input_enabled: bool = true
 @export var wheel_config: WeaponWheelConfig = preload("res://data/input/weapon_wheel.tres")
 
@@ -202,6 +203,8 @@ var trigger_held: bool = false
 ## The line of sight is on a live enemy; `enemy_amount` eases 0..1 for colour.
 var over_enemy: bool = false
 var enemy_amount: float = 0.0
+## Metres along the sight line, reused by the scope without another cast.
+var sight_range: float = -1.0
 ## Fire control (launchers, aimed): the rangefinder's point and range (-1:
 ## no return), whether it's on a body, inside the arming distance, and whether
 ## the solution is ready (aimed for `fcs_lock_time`).
@@ -455,6 +458,10 @@ func optic_on() -> bool:
 func scope_amount() -> float:
 	if not optic_on():
 		return 0.0
+	if data.optic_magnification > 0.0:
+		# The cup and the exit pupil each ease their own half of this
+		# transition. Easing twice makes the glass snap open at 30 fps.
+		return clampf(inverse_lerp(0.46, 0.97, ads), 0.0, 1.0)
 	return smoothstep(0.72, 0.96, ads_visual())
 
 
@@ -833,6 +840,7 @@ func _update_wheel() -> void:
 
 ## Is the first thing along the line of sight a live enemy?
 func _check_enemy() -> void:
+	sight_range = -1.0
 	var cam: Camera3D = _player.camera()
 	if cam == null or not cam.is_inside_tree():
 		over_enemy = false
@@ -845,6 +853,9 @@ func _check_enemy() -> void:
 	over_enemy = false
 	if res.is_empty():
 		return
+	if data.scope_reticle == &"mil":
+		var point: Vector3 = res["position"]
+		sight_range = from.distance_to(point)
 	var hit_obj: Object = res["collider"]
 	var n: Node = hit_obj as Node
 	for i: int in 9:
@@ -1566,6 +1577,7 @@ func _process(delta: float) -> void:
 		_player.view_steady = 0.0
 		if _player.aim_assist:
 			_player.aim_assist.ads = 0.0
+			_player.aim_assist.angular_scale = 1.0
 		if laser:
 			laser.hide_laser()
 		if smoke:
@@ -1583,13 +1595,25 @@ func _process(delta: float) -> void:
 	if paired:
 		fov = data.akimbo_fov_scale
 	var sens: float = data.optic_sensitivity if optic else data.ads_sensitivity
+	var shoulder: float = a
+	var zoom: float = 1.0
+	var look: float = lerpf(1.0, sens * fov, a)
 	_player.fov_scale = lerpf(1.0, fov, a)
-	_player.look_scale = lerpf(1.0, sens * fov, a) * carry_scale(data.carry_turn_scale)
+	if optic and data.optic_magnification > 0.0:
+		# Shoulder the gun first. Interpolate in log magnification so apparent
+		# image speed eases in and out, even if LT reverses partway through.
+		shoulder = smoothstep(0.0, 0.75, ads)
+		zoom = pow(data.optic_magnification, 0.12 * a + 0.88 * smoothstep(0.43, 1.0, ads))
+		var half: float = deg_to_rad(Settings.vertical_fov) * 0.5
+		_player.fov_scale = atan(tan(half) / zoom) / half
+		look = lerpf(1.0, sens, a) / zoom
+	_player.look_scale = look * carry_scale(data.carry_turn_scale)
 	_player.move_scale = lerpf(1.0, data.ads_move_speed, a) * carry_scale(data.carry_speed_scale)
 	_player.sprint_scale = carry_scale(data.carry_sprint_scale)
 	_player.jump_scale = carry_scale(data.carry_jump_scale)
 	if _player.aim_assist:
 		_player.aim_assist.ads = a
+		_player.aim_assist.angular_scale = 1.0 / zoom
 
 	var pose: int = 0
 	if is_switching() or _player.is_mantling() or stowed:
@@ -1629,7 +1653,7 @@ func _process(delta: float) -> void:
 		aim_x = aim_x.interpolate_with(bead, k)
 		var roll: Basis = Basis(Vector3.RIGHT, angle * k)
 		hip_x *= Transform3D(roll, data.grip_pivot - roll * data.grip_pivot)
-	s.rig.transform = s.motion.compose(hip_x, aim_x, a)
+	s.rig.transform = s.motion.compose(hip_x, aim_x, shoulder)
 	if mechanism.recovery_left > 0.0:
 		# Pitch in camera space so the canted gun kicks up and unwinds together.
 		var lift: float = mechanism.under_lift()
@@ -1691,6 +1715,8 @@ func _process(delta: float) -> void:
 		s.rig.hide_offhand()
 		s.rig.set_support_hidden(hand_k > 0.05 or (data.akimbo and not _player.hand_free(&"left", self)))
 	s.rig.set_slide(s.motion.slide * data.slide_travel)
+	if data.barrel_travel > 0.0:
+		s.rig.set_bolt(s.motion.barrel_back())
 	if data.charging_handle_travel > 0.0:
 		s.rig.set_charging_handle(data.charging_handle_travel if s.motion.slide_locked() else 0.0)
 	s.rig.set_magazine_out(_mag_offset(), data.magazine_travel)

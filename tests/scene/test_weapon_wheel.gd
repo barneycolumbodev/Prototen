@@ -52,9 +52,12 @@ func _frames() -> void:
 
 
 func _real_wait(seconds: float) -> void:
+	# Measure from when the weapon first sees Y, including on slow frames.
+	await _frames()
 	var until: int = Time.get_ticks_msec() + int(seconds * 1000.0)
 	while Time.get_ticks_msec() < until:
 		await get_tree().process_frame
+	await get_tree().process_frame
 
 
 ## Holds Y with the stick on a category's wedge.
@@ -77,12 +80,25 @@ func test_guns_are_grouped_by_category() -> void:
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.SMGS)), PackedStringArray(["MP5/SD-L", "MP40"]))
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.SHOTGUNS)), PackedStringArray(["Saiga-12K", "SPAS-12"]))
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.RIFLES)), PackedStringArray(["M14/P", "The Governor", "AUG A1", "SCAR-UH Fenrir"]))
-	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.HEAVY)), PackedStringArray(["MG42/A", "M32A1 MGL"]))
+	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.HEAVY)), PackedStringArray(["MG42/A", "M32A1 MGL", "AMR-50 Kestrel"]))
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.SPECIAL)), PackedStringArray(["RC-6 Lance", "SL-9 Slagger", "Bolter"]))
 	var total: int = 0
 	for c: int in PlayerWeapon.wheel_categories():
 		total += weapon.wheel_guns(c).size()
 	assert_eq(total, weapon.slots.size(), "every gun is in exactly one category")
+
+
+func test_kestrel_can_be_drawn_from_heavy_in_the_range() -> void:
+	weapon.script_wheel(true)
+	await _real_wait(weapon.wheel_config.hold_time + 0.1)
+	await _point_at(WeaponData.WheelCategory.HEAVY)
+	weapon.script_wheel_cycle(-1)
+	await _frames()
+	var slot := weapon.index_of("AMR-50 Kestrel")
+	assert_eq(weapon.wheel_pick, slot)
+	weapon.script_wheel(false)
+	await wait_seconds(weapon.data.holster_time + weapon.loadout[slot].draw_time + 0.3)
+	assert_eq(weapon.data.display_name, "AMR-50 Kestrel")
 
 
 func test_dpad_scrolls_the_guns_in_a_category() -> void:

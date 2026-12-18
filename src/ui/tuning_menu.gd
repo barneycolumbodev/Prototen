@@ -29,6 +29,9 @@ const WEAPON_PARAMS: Array = [
 	["Aiming", "ads_time", 0.05, 0.5, 0.01, "Time to aim (s)"],
 	["Aiming", "ads_fov_scale", 0.5, 1.0, 0.01, "Aimed zoom (FOV ×)"],
 	["Aiming", "ads_sensitivity", 0.3, 1.5, 0.05, "Aimed look speed"],
+	["Scope", "optic_ads_time", 0.12, 0.8, 0.01, "Time to aim (s)"],
+	["Scope", "optic_magnification", 2.0, 10.0, 0.5, "Magnification (×)"],
+	["Scope", "optic_sensitivity", 0.3, 1.5, 0.05, "Scoped look speed"],
 	["Accuracy", "mechanical_moa", 0.0, 10.0, 0.25, "Precision aimed (MOA)"],
 	["Accuracy", "hip_spread_deg", 0.0, 4.0, 0.05, "Hip spread (°)"],
 	["Accuracy", "move_spread_deg", 0.0, 4.0, 0.05, "Moving spread (°)"],
@@ -42,7 +45,7 @@ const WEAPON_PARAMS: Array = [
 	["Carry", "hip_walk_max_deg", 0.0, 10.0, 0.25, "Hip walk max (°)"],
 	["Ballistics", "muzzle_velocity", 300.0, 3500.0, 10.0, "Muzzle velocity (m/s)"],
 	["Ballistics", "penetration_scale", 0.3, 3.0, 0.05, "Penetration power"],
-	["Ballistics", "damage_per_joule", 0.05, 0.4, 0.005, "Damage per joule"],
+	["Ballistics", "damage_per_joule", 0.02, 0.4, 0.005, "Damage per joule"],
 	["Ballistics", "impulse_scale", 0.0, 80.0, 1.0, "Push on hit"],
 	["Railgun", "charge_time", 0.2, 2.0, 0.05, "Capacitor full after (s)"],
 	["Railgun", "min_charge_power", 0.1, 1.0, 0.05, "Power when fired early"],
@@ -450,6 +453,10 @@ static func key_prefix(param: Array) -> String:
 ## Railgun sliders only appear for railguns, launcher ones for launchers
 ## (which have no use for the bullet's ballistics).
 static func shows(param: Array, data: WeaponData) -> bool:
+	if param[0] == "Scope":
+		return data.optic_magnification > 0.0
+	if param[0] == "Aiming":
+		return data.optic_magnification == 0.0
 	if param[0] == "Railgun":
 		return data.is_rail()
 	if param[0] == "Laser":

@@ -41,6 +41,7 @@ POOL = [
     (W, "slagger", ["tech", "close"], 0.8, 4, False, "SL-9 plasma pistol. Hold to charge, let go to fire: grazes set men alight, a full charge burns through them.", {}, {}),
     (W, "bolter", ["heavy", "tech"], 0.6, 6, False, "A .75 bolter: every round a rocket that bursts inside what it hits. Built for stronger arms than yours; it fights a weak body.", {}, {}),
     (W, "fenrir", ["precision", "close", "heavy"], 0.8, 4, False, "SCAR-UH Fenrir fires slow, heavy bursts. D-pad up selects the single 10-gauge shot. It reloads on its own.", {}, {}),
+    (W, "kestrel", ["precision", "heavy"], 0.8, 4, False, "AMR-50 Kestrel. A semi-auto .50 BMG with a 6× rangefinding scope. Hits hard. Aim for the HK-09 scanner.", {}, {}),
     # ---------------------------------------------------------- actives (mk1, mk2 overrides)
     (P, "rx9_reflex_overclock", ["precision", "mobility"], 1.0, 1, False, "",
      {"charge_max": 4.0, "world_scale": 0.4, "regen_per_s": 0.3},

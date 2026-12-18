@@ -37,7 +37,7 @@ func test_map_has_no_range_steel() -> void:
 ## Audio pass 2026-11-27: every firearm, the player's and the enemies', fires its
 ## own shot bank (real recordings, design §4.14), with a tail for the player's.
 func test_every_firearm_has_its_own_shot() -> void:
-	var player_guns: Array[String] = ["aug", "glock22", "governor", "m14p", "m32", "magnum44", "mg42", "mp5",
+	var player_guns: Array[String] = ["aug", "glock22", "governor", "kestrel", "m14p", "m32", "magnum44", "mg42", "mp5",
 		"saiga12k", "spas12"]
 	var seen: Dictionary = {}
 	for gun: String in player_guns:
@@ -52,3 +52,12 @@ func test_every_firearm_has_its_own_shot() -> void:
 	for gun: String in ["type56", "smg", "pump"]:
 		var data: WeaponData = load("res://data/enemies/weapons/%s.tres" % gun) as WeaponData
 		assert_gt(Sfx.bank(StringName("enemy_" + data.sound_prefix + "shot")).size(), 0, "enemy %s shot loads" % gun)
+
+
+func test_kestrel_does_not_fall_back_to_shared_sounds() -> void:
+	var rifle: WeaponData = preload("res://data/weapons/kestrel.tres")
+	for cue: StringName in [&"shot", &"tail", &"back", &"slam", &"slide_release", &"dry_fire",
+			&"reload_start", &"mag_out", &"mag_in", &"reload_cancel"]:
+		var bank: StringName = Sfx.weapon_bank(rifle, cue)
+		assert_eq(String(bank), "kestrel_" + String(cue))
+		assert_eq(Sfx.bank(bank).size(), 3 if cue == &"shot" else 1, String(cue))
