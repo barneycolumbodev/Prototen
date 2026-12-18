@@ -87,7 +87,7 @@ func prepare_sprint() -> void:
 
 
 ## The GLB bakes three amber strips into the same emission map as the eye.
-## Close a metal shutter over each spent outer cell. Centre is main power.
+## Close a metal shutter over each depleted outer cell. Centre is main power.
 func set_reserves(chest: HitboxPart, remaining: int) -> void:
 	if _shutters.is_empty():
 		var cover := BoxMesh.new()
@@ -108,7 +108,7 @@ func set_reserves(chest: HitboxPart, remaining: int) -> void:
 		_shutters[i].visible = i >= remaining
 
 
-func blackout() -> void:
+func _prepare_finish() -> void:
 	if not _shell:
 		_shell = _model.find_child("HK-09 Baseline", true, false) as MeshInstance3D
 		# Only this unit's optic and chest cells go dark.
@@ -116,13 +116,26 @@ func blackout() -> void:
 		_finish.emission_enabled = false
 		_scan = ShaderMaterial.new()
 		_scan.shader = preload("res://src/ai/hk09/nanites.gdshader")
+
+
+func healing(active: bool, progress := 0.0) -> void:
+	if active:
+		_prepare_finish()
+		_shell.material_overlay = _scan
+		_scan.set_shader_parameter(&"progress", progress)
+	elif _shell:
+		_shell.material_overlay = null
+
+
+func blackout() -> void:
+	_prepare_finish()
 	_shell.material_override = _finish
 	_shell.material_overlay = null
 
 
 ## Compress the springs to the last planted frame of Brace. The powerless
 ## chassis sinks farther over its knees, with the weapon arms hanging loose.
-func collapse(offline: bool) -> void:
+func collapse() -> void:
 	blackout()
 	rotation.x = 0.0
 	_upright.clear()
@@ -131,29 +144,26 @@ func collapse(offline: bool) -> void:
 		_upright.append(_skeleton.get_bone_pose(i))
 	_play(Mode.BRACE)
 	_player.advance(0.77)
-	var drop := 0.32 if offline else 0.14
+	var drop := 0.32
 	var hips := _skeleton.find_bone("Pelvis")
 	var pose := _skeleton.get_bone_global_pose(hips)
 	pose.origin.y -= drop
 	_skeleton.set_bone_global_pose(hips, pose)
-	_pitch("Lumbar", 0.47 if offline else 0.12)
-	_pitch("Cervical", 1.07 if offline else 0.56)
+	_pitch("Lumbar", 0.47)
+	_pitch("Cervical", 1.07)
 	for side: String in [".L", ".R"]:
 		var spring := _skeleton.find_bone("Spring" + side)
 		var ankle := _skeleton.get_bone_global_pose(spring).origin + Vector3.UP * drop
 		var outward := 1.0 if side == ".L" else -1.0
 		LimbPose.reach(_skeleton, spring, ankle, Vector3(outward * 0.45, 0, 1))
 		var shoulder := _skeleton.get_bone_global_pose(_skeleton.find_bone("Biceps" + side))
-		var wrist := shoulder.origin + Vector3(outward * 0.22, -0.82 if offline else -0.96, 0.22)
+		var wrist := shoulder.origin + Vector3(outward * 0.22, -0.82, 0.22)
 		LimbPose.reach(_skeleton, _skeleton.find_bone("Claw" + side), wrist, Vector3(outward * 0.4, 0, -1))
 	for i: int in _skeleton.get_bone_count():
 		_folded.append(_skeleton.get_bone_pose(i))
 	_blend_fold(0.0)
 	_vent()
 	Sfx.play_at(&"impact_metal", global_position + Vector3.UP, 3.0)
-	if not offline:
-		_shell.material_overlay = _scan
-		_scan.set_shader_parameter(&"progress", 0.0)
 
 
 func _pitch(bone: String, angle: float) -> void:
@@ -168,7 +178,7 @@ func _blend_fold(weight: float) -> void:
 		_skeleton.set_bone_pose(i, _upright[i].interpolate_with(_folded[i], weight))
 
 
-func fold(delta: float, progress: float) -> void:
+func fold(delta: float) -> void:
 	if _elapsed < 0.52:
 		_elapsed += delta
 		_blend_fold(smoothstep(0.0, 0.52, _elapsed))
@@ -180,13 +190,9 @@ func fold(delta: float, progress: float) -> void:
 			for i: int in _upright.size():
 				_upright[i] = _skeleton.get_bone_pose(i)
 			_blend_fold(1.0)
-	if progress > 0.0:
-		_scan.set_shader_parameter(&"progress", progress)
 
 
 func rise(progress: float) -> void:
-	if _shell.material_overlay:
-		_shell.material_overlay = null
 	_blend_fold(1.0 - smoothstep(0.0, 1.0, progress))
 	if progress >= 0.5 and _shell.material_override:
 		_shell.material_override = null

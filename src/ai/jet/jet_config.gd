@@ -142,9 +142,8 @@ extends Resource
 @export var kick_air: Vector3 = Vector3(0.5, 2.4, 0.45)
 
 @export_group("Look and sound")
-## The flight helmet's paint (owner, 2026-12-04): the Hornet gold with maroon
-## underneath, the Kite a brilliant blue. Metallic and roughness of the paint,
-## and the colour the polarised visor throws at a glance.
+## Unit paint on the brow, headset, leg braces and jet pods, plus the
+## reflection tint on the polarised glass.
 @export var helmet_color: Color = Color(0.08, 0.34, 0.95)
 @export var helmet_accent: Color = Color(0.03, 0.07, 0.22)
 @export_range(0.0, 1.0) var helmet_metallic: float = 0.55

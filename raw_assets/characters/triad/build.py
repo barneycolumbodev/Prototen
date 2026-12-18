@@ -43,6 +43,7 @@ Run (about 25 minutes at --tex 4096 on 4 cores):
   textures and the wardrobe as they are). docs/tooling-status.md, 2026-11-15.
 """
 import argparse
+import json
 import math
 import os
 import sys
@@ -976,6 +977,7 @@ def _melee_crouch(t):
 # left foot and bring it down through the target, follow through low, recover.
 # The blow lands at CHOP_HIT s (EnemyConfig.melee_windup is matched to it in game).
 CHOP_T, CHOP_HIT = 1.0, 0.46
+CHOP_LOW_HAND = {"hand_r": (0.02, -0.60, 0.95), "handle": (0.3, -0.5, -0.8), "edge": (0, 0.7, -0.6)}
 CHOP_KEYS = [
     (0.0, MELEE_READY),
     (0.3, dict(MELEE_READY, **{
@@ -996,16 +998,31 @@ CHOP_KEYS = [
     (0.56, dict(MELEE_READY, **{
         "hips": (16, 0, 8), "hips_loc": (0.0, -0.2, -0.19), "spine": (12, 0, -10), "chest": (8, 0, -12), "head": (-8, 0, 0),
         "foot_l": (0.15, -0.46, 0.088),
-        "hand_r": (0.02, -0.44, 0.92), "handle": (0.3, -0.5, -0.8), "edge": (0, 0.7, -0.6),
+        **CHOP_LOW_HAND,
         "hand_l": (0.22, -0.02, 1.05), "l_along": (0.0, -0.4, -0.6), "l_back": (0.8, 0, 0.2), "l_open": (0.0,)})),
     (0.72, dict(MELEE_READY, **{"hips_loc": (0.0, -0.1, -0.14), "foot_l": (0.15, -0.36, 0.088)})),
     (CHOP_T, MELEE_READY),
 ]
 
 
+# Recover outside the torso. A straight interpolation to the ear pulls the
+# hand through the ribs and flips the axe head when the handle passes zero.
+# Key only the weapon path so the feet, lunge and hit time stay unchanged.
+CHOP_RECOVERY = [
+    (0.56, CHOP_LOW_HAND),
+    (0.64, {"hand_r": (-0.24, -0.53, 0.98), "handle": (-0.12, -0.88, -0.39), "edge": (-0.1, 0.4, -0.9)}),
+    (0.73, {"hand_r": (-0.40, -0.32, 1.16), "handle": (-0.52, -0.7, 0.42), "edge": (-0.1, -0.5, -0.9)}),
+    (0.84, {"hand_r": (-0.38, -0.18, 1.33), "handle": (-0.33, -0.16, 0.95), "edge": (0, -1, -0.14)}),
+    (0.94, {k: MELEE_READY[k] for k in ("hand_r", "handle", "edge")}),
+]
+
+
 @clip("chop", CHOP_T, loop=False)
 def _chop(t):
-    return melee_pose(keyed(t, CHOP_KEYS))
+    pose = keyed(t, CHOP_KEYS)
+    if t > CHOP_RECOVERY[0][0]:
+        pose.update(keyed(t, CHOP_RECOVERY))
+    return melee_pose(pose)
 
 
 # The sprint: a flat-out run with the blade held high by the right ear, the left arm pumping.
@@ -1267,9 +1284,11 @@ def ss_f(t):
 # Hanging under a jetpack: the legs dangle, knees a little bent, toes down; the upper body is the aim.
 def hover_legs(b, tuck=0.0):
     sway = 0.012 * b
+    # In Blender the boots face -Y. Positive X pitch lets the toes
+    # hang down and keeps the heel dampers behind the shins.
     p = feet(V((0.115, -0.02 - 0.06 * tuck, 0.16 + 0.1 * tuck + sway)),
              V((-0.105, 0.12 + 0.02 * tuck, 0.22 + 0.12 * tuck - sway)), l_yaw=-6, r_yaw=8,
-             l_pitch=-48 - 10 * tuck, r_pitch=-58 - 8 * tuck)
+             l_pitch=34 + 8 * tuck, r_pitch=49 + 7 * tuck)
     p["poles"] = {"foot.L": V((0.14, -1.0, 0.45)), "foot.R": V((-0.14, -1.0, 0.55))}
     return p
 
@@ -1334,7 +1353,7 @@ def _jet_kick(t):
         "neck": euler(x=14), "head": euler(x=12),
     }
     p.update(feet(V((0.1, -0.78, 1.02 + 0.015 * b)), V((-0.085, -0.82, 0.94 - 0.015 * b)), l_yaw=-4, r_yaw=6,
-                  l_pitch=62, r_pitch=66))
+                  l_pitch=-62, r_pitch=-66))
     p["poles"] = {"foot.L": V((0.15, -0.6, 2.0)), "foot.R": V((-0.15, -0.6, 2.0)),
                   "hand.L": V((0.6, 0.6, 1.0)), "hand.R": V((-0.6, 0.6, 1.0))}
     p["hand.R"] = hand_matrix(V((-0.5, 0.12, 1.3 + 0.01 * b)), (-0.75, 0.25, -0.35), (0.0, 0.25, 1.0))
@@ -1349,15 +1368,17 @@ JET_LAND_T = 1.4
 LAND_DOWN = {
     "hips": (30, 0, -8), "hips_loc": (0.0, 0.04, -0.585), "spine": (22, 0, 4), "chest": (16, 0, 2),
     "neck": (10, 0, 0), "head": (18, 0, 0),
-    "foot_l": (0.17, -0.33, 0.088), "foot_r": (-0.12, 0.38, 0.06), "pitch": (0, -66),
+    "foot_l": (0.17, -0.33, 0.088), "foot_r": (-0.12, 0.38, 0.218), "pitch": (0, 96),
     "hand_l": (0.15, -0.47, 0.075), "l_along": (0.05, -0.15, -1), "l_back": (0, -1, 0.15),
-    "hand_r": (-0.33, 0.0, 0.6), "r_along": (-0.05, 0.45, -1), "r_back": (-1, 0, 0),
+    # Carry the long rifle outboard, angled down the street. Pointing it
+    # vertically down here would put the suppressor through the pavement.
+    "hand_r": (-0.37, -0.08, 0.6), "r_along": (-0.08, -0.89, -0.82), "r_back": (-1, 0, 0.14),
 }
 LAND_LOOK = dict(LAND_DOWN, **{"neck": (-6, 0, 0), "head": (-16, 0, 0), "hips_loc": (0.0, 0.04, -0.57)})
 LAND_RISE = dict(LAND_DOWN, **{
     "hips": (12, 0, -6), "hips_loc": (0.0, 0.01, -0.2), "spine": (8, 0, 2), "chest": (6, 0, 2),
     "neck": (0, 0, 0), "head": (2, 0, 0),
-    "foot_l": (0.15, -0.2, 0.088), "foot_r": (-0.14, 0.18, 0.088), "pitch": (0, -10),
+    "foot_l": (0.15, -0.2, 0.088), "foot_r": (-0.14, 0.18, 0.088), "pitch": (0, 0),
     "hand_l": (0.16, -0.27, 1.08), "l_along": (-0.05, -1, -0.3), "l_back": (1, 0, 0.3),
     "hand_r": (-0.16, -0.27, 1.08), "r_along": (0.05, -1, -0.3), "r_back": (-1, 0, 0.3),
 })
@@ -1373,6 +1394,10 @@ LAND_KEYS = [
 @clip("jet_land", JET_LAND_T, loop=False)
 def _jet_land(t):
     k = keyed(t, LAND_KEYS)
+    # Roll off the rear toe as the damper extends. A straight lerp of
+    # ankle height would drive the boot through the floor on the way up.
+    angle = math.radians(k["pitch"][1])
+    k["foot_r"] = (*k["foot_r"][:2], .088*math.cos(angle)+.218*math.sin(angle))
     p = {
         "hips": euler(*k["hips"]), "hips_loc": k["hips_loc"], "spine": euler(*k["spine"]),
         "chest": euler(*k["chest"]), "neck": euler(*k["neck"]), "head": euler(*k["head"]),
@@ -2057,6 +2082,19 @@ def export(path, objs, animations):
     else:
         kw.update(export_animations=False)
     bpy.ops.export_scene.gltf(**kw)
+    if animations:
+        # Keep the timing landmarks in the scene as well as the binary
+        # curves. Godot tracks the scene file for reimport.
+        with open(path, encoding="utf-8") as f:
+            scene = json.load(f)
+        for anim in scene["animations"]:
+            if anim["name"] == "chop":
+                anim["extras"] = {"hit_time": CHOP_HIT, "recovery_start": CHOP_RECOVERY[0][0]}
+            elif anim["name"] == "jet_land":
+                anim["extras"] = {"brace_time": LAND_KEYS[1][0], "rear_toe_roll_start": LAND_KEYS[-2][0],
+                                  "rear_toe_roll_end": JET_LAND_T}
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(scene, f, indent="\t", separators=(",", ":"))
     log("exported", path)
 
 

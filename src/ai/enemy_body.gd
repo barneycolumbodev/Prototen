@@ -1262,9 +1262,16 @@ static func _load_body(mesh_id: String) -> void:
 	root.free()
 
 
+## The pilot is a separate cuttable mesh fitted from the bomber master.
+## Share its three maps in the cache, including on the threaded load path.
+static func _body_map_id(mesh_id: StringName) -> StringName:
+	return &"tp_gun_bomber" if mesh_id == &"tp_jet_pilot" else mesh_id
+
+
 ## Starts loading a whole body's textures off the main thread (the spawner
 ## picks a man's look a spawn or two early: TriadMeshBaker.prefetch).
 static func request_body_textures(mesh_id: StringName) -> void:
+	mesh_id = _body_map_id(mesh_id)
 	if _body_tex.has(mesh_id):
 		return
 	var id: String = String(mesh_id).trim_prefix("tp_")
@@ -1277,6 +1284,7 @@ static func request_body_textures(mesh_id: StringName) -> void:
 ## A whole body's textures [base, orm, normal] (loaded once, kept; waits for
 ## a load request_body_textures started).
 static func body_textures(mesh_id: StringName) -> Array:
+	mesh_id = _body_map_id(mesh_id)
 	if not _body_tex.has(mesh_id):
 		var id: String = String(mesh_id).trim_prefix("tp_")
 		var out: Array = []
@@ -1391,6 +1399,7 @@ func _setup_meshes() -> void:
 		material.set_shader_parameter(&"base_tex", tex[0])
 		material.set_shader_parameter(&"orm_tex", tex[1])
 		material.set_shader_parameter(&"normal_tex", tex[2])
+		look.apply_finish(material)
 	else:
 		_load_wardrobe()
 		material.set_shader_parameter(&"base_tex", _legacy_tex(&"base"))

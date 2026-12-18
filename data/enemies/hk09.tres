@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1")
 cannon = ExtResource("2")
-health = 250.0
+health = 1000.0
 armor_scale = 0.21
 optic_scale = 0.85
 support_seconds = 4.8
@@ -15,11 +15,12 @@ command_interval = 2.2
 command_radius = 30.0
 lock_seconds = 0.32
 sprint_turn_rate = 4.3
-repairs = 2
-repair_seconds = 2.9
+regen_delay = 12.0
+regen_rate = 20.0
+rescue_chance = 0.85
+catastrophic_damage = 500.0
+restart_fraction = 0.35
 rise_seconds = 0.7
-burst_window = 0.32
-burst_damage = 225.0
 shutdown_seconds = 10.0
 ripcord_seconds = 1.45
 ripcord_reach = 1.05

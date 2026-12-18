@@ -23,6 +23,27 @@ var tattoos: PackedInt32Array = PackedInt32Array([0, 0, 0])
 ## 0 = clean, 1 = stubble, 2 = stubble with a goatee and moustache.
 var beard: int = 0
 var outfit_name: String = ""
+## Material variation is deliberately separate from the geometry cache key.
+var finish_seed: int = 0
+
+const KIT: Texture2D = preload("res://assets/characters/triad_tripo/street_kit.png")
+## Dye isolation mode in triad_finish.gdshaderinc, three cloth colours, then
+## two indicator colours. Lantern ID comes from blue optics and trim.
+const FINISHES: Dictionary[String, Array] = {
+	"jet_pilot": [8, Color("73482e"), Color("69442f"), Color("654331"), Color("ffc379"), Color("bde8d7")],
+	"gun_bomber": [1, Color("5b5945"), Color("535847"), Color("615b54"), Color("ff3715"), Color("ffa033")],
+	"gun_hoodie": [1, Color("575c53"), Color("646055"), Color("454a45"), Color("ff5326"), Color("38ddd9")],
+	"gun_older": [3, Color("48543c"), Color("5e3930"), Color("314755"), Color("ff641c"), Color("ffbf47")],
+	"sum_singlet": [4, Color("49484a"), Color("907d64"), Color("354c52"), Color("ff2911"), Color("ff781d")],
+	"sum_hawaii": [5, Color("25373e"), Color("483449"), Color("6e5534"), Color("ff6929"), Color("f62555")],
+	"lantern_denim": [6, Color("475460"), Color("485252"), Color("565953"), Color("29dfff"), Color("68acff")],
+	"lantern_sport": [6, Color("545b59"), Color("454851"), Color("4a565b"), Color("24caff"), Color("4efbff")],
+	"enf_hoodie": [2, Color("504f49"), Color("444a48"), Color("3f4348"), Color("ff4717"), Color("ffad2d")],
+	"enf_track": [2, Color("424744"), Color("4a4942"), Color("383d40"), Color("ff2b0a"), Color("ff7536")],
+	"hatchet": [7, Color("44383b"), Color("602128"), Color("2b3539"), Color("ff200b"), Color("ff751c")],
+	"red_pole": [7, Color("393639"), Color("55202a"), Color("48333b"), Color("ff4017"), Color("ff9117")],
+	"incense_master": [7, Color("3b2b25"), Color("3b2b25"), Color("3b2b25"), Color("ff290d"), Color("ff290d")],
+}
 
 
 func _init() -> void:
@@ -86,6 +107,8 @@ static func pick(outfits: Array[Outfit], rng: RandomNumberGenerator, bodies: boo
 	look.outfit_name = outfit.display_name
 	if bodies and not outfit.bodies.is_empty() and rng.randf() < outfit.body_chance:
 		look._wear(_one(outfit.bodies, rng), rng)
+		# The spawner shares this stream with encounter selection.
+		look.finish_seed = hash(rng.state)
 		return look
 	var top: Garment = _one(outfit.tops, rng)
 	look._wear(top, rng)
@@ -137,6 +160,19 @@ func _wear(g: Garment, rng: RandomNumberGenerator) -> void:
 		var pc: PackedColorArray = g.print_colors if not g.print_colors.is_empty() else PackedColorArray([Color(0.9, 0.85, 0.75), Color(0.15, 0.15, 0.15)])
 		print_a[s] = pc[rng.randi() % pc.size()]
 		print_b[s] = pc[rng.randi() % pc.size()]
+
+
+## The body, decals and hardware stay on one opaque surface.
+func apply_finish(m: ShaderMaterial) -> void:
+	var id: String = String(whole_body().mesh).trim_prefix("tp_").trim_suffix("_bandana")
+	m.set_shader_parameter(&"kit_tex", KIT)
+	if not FINISHES.has(id):
+		return
+	var style: Array = FINISHES[id]
+	m.set_shader_parameter(&"fabric", style[0])
+	m.set_shader_parameter(&"cloth_dye", style[1 + posmod(finish_seed, 3)])
+	m.set_shader_parameter(&"signal_color", style[4 + ((finish_seed >> 4) & 1)])
+	m.set_shader_parameter(&"insignia", (finish_seed >> 6) & 1)
 
 
 ## Pushes the look into a triad.gdshader material.

@@ -12,14 +12,15 @@ extends Resource
 @export var command_radius: float
 @export var lock_seconds: float
 @export var sprint_turn_rate: float
-@export_group("Nanite repair")
-## Spare charges after the first health pool. A manual start consumes all of them.
-@export var repairs: int
-@export var repair_seconds: float
+@export_group("Recovery")
+@export var regen_delay: float
+@export var regen_rate: float
+## Only the first lethal ballistic hit outside the scanner can leave a salvageable unit.
+@export_range(0.0, 1.0) var rescue_chance: float
+## Damage from the killing shot after armour.
+@export var catastrophic_damage: float
+@export_range(0.01, 1.0) var restart_fraction: float
 @export var rise_seconds: float
-## Damage after armour in the rolling window ending on the disabling hit.
-@export var burst_window: float
-@export var burst_damage: float
 @export var shutdown_seconds: float
 @export var ripcord_seconds: float
 @export var ripcord_reach: float

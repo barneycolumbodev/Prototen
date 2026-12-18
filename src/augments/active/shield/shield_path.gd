@@ -22,6 +22,14 @@ func _init(owner_player: Player, tuning: FanShieldData) -> void:
 	cfg = tuning
 
 
+## Only the shield can bank off a hunter. Other field effects keep their own target lists.
+static func contact_center(n: Node) -> Vector3:
+	if n is HunterKiller:
+		var robot := n as HunterKiller
+		return robot.chest_position() if robot.operational() else Vector3.INF
+	return FieldImpact.center(n)
+
+
 ## Sweep the hub against solids and the spinning rim against living targets.
 ## Scale the vertical axis so a throw from eye level can catch a shoulder.
 func trace(start: Vector3, dir: Vector3, reach: float) -> Contact:
@@ -38,7 +46,7 @@ func trace(start: Vector3, dir: Vector3, reach: float) -> Contact:
 	for n: Node in candidates:
 		if n in struck:
 			continue
-		var center: Vector3 = FieldImpact.center(n)
+		var center: Vector3 = contact_center(n)
 		if not center.is_finite():
 			continue
 		var scale_y: float = 1.0 if n is AttackDog else 0.78
@@ -65,7 +73,7 @@ func trace(start: Vector3, dir: Vector3, reach: float) -> Contact:
 	if hit.target:
 		# A right shoulder hit goes right. Centre hits carry straight through.
 		var right: Vector3 = dir.cross(Vector3.UP).normalized()
-		var miss: Vector3 = hit.point - FieldImpact.center(hit.target)
+		var miss: Vector3 = hit.point - contact_center(hit.target)
 		var side: float = clampf(miss.dot(right) / cfg.contact_radius, -1.0, 1.0)
 		hit.outgoing = dir.rotated(Vector3.UP, -side * deg_to_rad(cfg.deflection_deg))
 		cone = cfg.enemy_assist_deg
@@ -88,7 +96,7 @@ func _assist(hit: Contact, candidates: Array[Node], cone: float) -> void:
 	for n: Node in candidates:
 		if n == hit.target or n in struck:
 			continue
-		var center: Vector3 = FieldImpact.center(n)
+		var center: Vector3 = contact_center(n)
 		if not center.is_finite():
 			continue
 		var to: Vector3 = center - hit.point

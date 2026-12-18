@@ -85,11 +85,37 @@ func test_spawns_start_with_eight_out_of_sight() -> void:
 	assert_eq(seen.size(), cfg.start_count)
 	assert_not_null(map.wave_mode.enemies[0].jet, "opening jet trooper")
 	assert_not_null(map.wave_mode.hunter)
+	if is_instance_valid(map.wave_mode.hunter):
+		assert_not_null(map.wave_mode.hunter.flight)
 	assert_eq(map.wave_mode.alive(), cfg.start_count)
 	assert_false(true in seen, "no one appeared in plain sight")
 	# Measured as each one arrives: afterwards they advance on the player.
 	for d: float in dist:
 		assert_gt(d, cfg.min_distance - 0.5, "arrived far enough away")
+
+
+func test_flying_and_ground_hunters_share_the_cooldown_and_living_slot() -> void:
+	await wait_until(func() -> bool: return map.spawns_fixed >= 0, 5.0)
+	var wave := map.wave_mode
+	wave.start()
+	wave.set_process(false)
+	wave._spawn_role("gunman", wave.spawn_points[0])
+	assert_eq(wave._next_role(), HunterKiller.AIR_ROLE)
+	wave._spawn_role(wave._next_role(), wave.spawn_points[1])
+	var robot := wave.hunter
+	assert_not_null(robot.flight)
+	assert_eq(wave.fighting(), 2)
+	assert_false(wave._next_is_hunter())
+	wave.spawned_total = 1 + cfg.hunter_interval
+	assert_false(wave._next_is_hunter())
+	AugHit.strike(robot.chest, robot.config.cannon, map.player, robot.chest_position(),
+			Vector3.FORWARD, 10000.0, 0.0, 500.0, DamageInfo.Type.BALLISTIC, false)
+	assert_eq(wave.kills, 1)
+	assert_eq(wave.fighting(), 1)
+	assert_eq(wave._next_role(), HunterKiller.ROLE)
+	wave._spawn_role(wave._next_role(), wave.spawn_points[1])
+	assert_null(wave.hunter.flight)
+	wave.stop()
 
 
 func test_three_more_when_fewer_than_four_fight() -> void:

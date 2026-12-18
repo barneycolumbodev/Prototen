@@ -1,27 +1,14 @@
-"""The jet troopers' hardware (docs/design.md §8.8g, owner 2026-12-04): a backyard jetpack and a leg frame.
+"""Kite and Hornet flight equipment (docs/design.md §8.8g).
+The two pilots share the pressure hood, polarised lens, mask, oxygen hose,
+landing frame and twin turbines. Tint masks identify the small unit markings.
+The pilot's jacket, cuffs, pouches and gloves are part of the cuttable body
+in ../triad_tripo. Keep the fuel and engine cores aligned with JetHardware.
 
-Owner: "a triad member ... our first augmented enemy. They basically have like a jetpack ... these kind of like
-exoskeleton, like little wireframe bracer things on their legs ... still a grungy triad member, but just with that
-new tech ... dingy ... a shape below the kind of technology made available to the player, but it still creates a
-sense of threat and analog menace."
-
-Reading: nothing here is military. Two model-aircraft turbojets (the kind hobbyists run on kerosene) clamped to a
-welded square-tube frame with hose clamps and hazard-striped bands; a dented red fuel bottle between them with a
-brass valve and a pressure gauge, "易燃" (flammable) brushed on it by hand; a control box held on with duct tape;
-canvas harness straps and a webbing belt. A flight helmet plumbed into the pack by a ribbed hose (owner,
-2026-12-04: "attached to the jet pack, more of a flight visor really. Vaguely avian in shape ... a polarized glass
-viewport ... golden with maroon accents underneath" on the Hornet, "a cool brilliant blue" on the Kite): a raptor's
-head, an egg shell with a heavy brow over a wrap-around visor, a hooked beak of a faceguard, a crest and side fins
-swept back like feathers, a comms pod over each ear. The paint is applied in the game (vertex colour B: paint,
-accent, glass), so one mesh serves both. The leg frame is bent flat bar and rod: C-cuffs round the thigh and the
-shin, a hinge bolt at the knee, a car hatch's gas strut across it to take the landing, and a stirrup under the
-heel. Olive primer chipped to bare steel and rust, soot under the nozzles.
-
-One skinned mesh on the triad rig (raw_assets/characters/triad/common.py BONES), every vertex weighted wholly to
-the bone its piece rides on: the pack and harness on `chest`, the belt on `hips`, cuffs and struts on `thigh.*`
-and `shin.*`, the stirrups on `foot.*`. One draw per man; it follows the clips, the aim layer and the ragdoll. The
-game hangs it on the man's skeleton (src/ai/jet/jet_hardware.gd); its weak points (the two engines and the bottle)
-and the nozzles are at the rest positions printed below (also in jet_hardware.gd).
+One skinned mesh on the triad rig (raw_assets/characters/triad/common.py BONES).
+The pack and harness ride on chest, the belt on hips, the cuffs and struts
+on the thighs and shins, the stirrups on the feet. The oxygen hose blends
+from head to chest. JetHardware fits the rig, nozzles and four weak points
+to the same skeleton in one extra draw per pilot.
 
 Built in the rig's rest space (Blender: Z up, the man faces -Y, his left is +X), baked (Cycles, CPU) from the
 procedural grime materials into one 1024 atlas: basecolor, normal, ORM.
@@ -138,7 +125,7 @@ def grime(name, paint, bare=(0.3, 0.29, 0.27), rust=(0.22, 0.09, 0.035), rough=0
     chip_s = N.new("ShaderNodeMath")
     chip_s.operation = "MULTIPLY"
     chip_s.use_clamp = True
-    chip_s.inputs[1].default_value = chip
+    chip_s.inputs[1].default_value = chip * .42
     L.new(chip_m.outputs[0], chip_s.inputs[0])
     # Rust: patches, stretched down the part (runs).
     mp = N.new("ShaderNodeMapping")
@@ -225,15 +212,17 @@ def grime(name, paint, bare=(0.3, 0.29, 0.27), rust=(0.22, 0.09, 0.035), rough=0
 
 
 M = {
-    "olive": grime("jr_olive", (0.105, 0.115, 0.07), rust_amt=0.55),
-    "frame": grime("jr_frame", (0.06, 0.065, 0.05), rust_amt=0.8, chip=1.4),
+    "leather": grime("jr_leather", (.094, .042, .022), bare=(.16, .09, .056),
+                     rough=.51, bare_rough=.64, metal=0, bare_metal=0, chip=.72, rust_amt=0),
+    "olive": grime("jr_olive", (0.067, 0.081, 0.071), rust_amt=0.28),
+    "frame": grime("jr_frame", (0.028, 0.036, 0.040), rust_amt=0.22, chip=.44),
     "steel": grime("jr_steel", (0.115, 0.11, 0.1), bare=(0.26, 0.25, 0.23), metal=0.75, rough=0.58, chip=0.6,
                    rust_amt=0.35),
     "casing": grime("jr_casing", (0.1, 0.098, 0.09), bare=(0.24, 0.23, 0.21), metal=0.8, rough=0.5, chip=0.5,
                     rust_amt=0.2, soot=0.7),
     "nozzle": grime("jr_nozzle", (0.11, 0.085, 0.1), bare=(0.2, 0.14, 0.09), metal=1.0, rough=0.4, chip=0.6,
                     rust_amt=0.0, soot=0.9),
-    "tank": grime("jr_tank", (0.24, 0.04, 0.03), rust=(0.16, 0.07, 0.03), rust_amt=0.3, chip=0.7),
+    "tank": grime("jr_tank", (0.185, 0.034, 0.019), rust=(0.16, 0.07, 0.03), rust_amt=0.3, chip=0.7),
     "hazard": grime("jr_hazard", (0.5, 0.35, 0.03), stripes=(0.025, 0.022, 0.02), rust_amt=0.25, chip=0.8),
     "rubber": hs.material("jr_rubber", (0.025, 0.024, 0.022), 0.85, 0.0),
     "webbing": grime("jr_webbing", (0.085, 0.085, 0.055), bare=(0.07, 0.07, 0.05), rough=0.95, bare_rough=0.95,
@@ -244,7 +233,7 @@ M = {
     "soot": hs.material("jr_soot", (0.012, 0.011, 0.01), 0.9, 0.0),
     "glass": hs.material("jr_glass", (0.55, 0.55, 0.5), 0.15, 0.0),
     "paint_white": hs.material("jr_paint_white", (0.6, 0.58, 0.52), 0.8, 0.0),
-    # The helmet's paint: light and neutral here, the game tints it (gold, maroon, blue). Chipped at the edges.
+    # Small unit markings take their paint from JetConfig.
     "paint": grime("jr_paint", (0.62, 0.6, 0.57), bare=(0.3, 0.29, 0.27), rough=0.4, chip=0.55, rust_amt=0.12),
     "visor": hs.material("jr_visor", (0.03, 0.03, 0.035), 0.08, 0.6),
 }
@@ -427,16 +416,6 @@ def build_engine(sx):
     fin(lathe_z("nozzle_in", [(0.038, 0.002), (0.041, 0.0), (0.0, 0.0)], 20, base + ax * 0.03, ax), "soot", "chest", 0.0)
     fin(lathe_z("casing", [(0.06, 0.088), (0.062, 0.1), (0.062, L - 0.075), (0.066, L - 0.05), (0.069, L - 0.02),
                            (0.068, L - 0.004), (0.062, L), (0.055, L - 0.012)], 20, base, ax), "casing", "chest", 0.0)
-    # Perforated intake ring and three external fuel/oil lines down the casing.
-    fin(ring_band("intake_mesh", base + ax * (L - 0.1), ax, 0.0645, 0.0615, 0.018, 20), "soot", "chest", 0.0)
-    for k in range(3):
-        a = 2 * math.pi * k / 3 + (0.9 if sx > 0 else 2.2)
-        uu = V((1, 0, 0))
-        uu = (uu - ax * uu.dot(ax)).normalized()
-        ww = ax.cross(uu)
-        d = uu * math.cos(a) + ww * math.sin(a)
-        fin(cyl("line", base + ax * 0.11 + d * 0.066, base + ax * (L - 0.07) + d * 0.066, 0.0035, 5), "steel",
-            "chest", 0.0)
     fin(lathe_z("intake_face", [(0.055, L - 0.012), (0.0, L - 0.03)], 20, base, ax), "soot", "chest", 0.0)
     fin(lathe_z("spinner", [(0.018, L - 0.03), (0.012, L - 0.012), (0.0, L - 0.004)], 10, base, ax), "steel", "chest", 0.0)
     u = V((1, 0, 0))
@@ -447,13 +426,6 @@ def build_engine(sx):
         d = u * math.cos(a) + w * math.sin(a)
         c = base + ax * (L - 0.016)
         fin(cyl(f"vane{k}", c + d * 0.016, c + d * 0.054, 0.004, 4), "steel", "chest", 0.0)
-    # Hazard-striped clamp bands with a lug and a bolt.
-    for h in (0.16, L - 0.12):
-        c = base + ax * h
-        fin(ring_band("clamp", c, ax, 0.069, 0.061, 0.011, 20), "hazard", "chest", 0.0008)
-        lug = c + (V((0, 1, 0)) - ax * ax.y).normalized() * 0.074
-        fin(box("lug", (0.018, 0.016, 0.022), lug), "steel", "chest", 0.001)
-        fin(cyl("bolt", lug + V((-0.014, 0, 0)), lug + V((0.014, 0, 0)), 0.0045, 6), "steel", "chest", 0.0)
     # Mount arms back to the frame.
     for h in (0.16, L - 0.12):
         c = base + ax * h
@@ -466,8 +438,32 @@ def build_engine(sx):
         "rubber", "chest", 0.0)
     fin(hs.tube_path("loom", [base + ax * (L - 0.06) + V((-sx * 0.06, 0.03, 0)), V((sx * 0.1, 0.31, 1.45)),
                               V((sx * 0.03, 0.31, 1.47))], 0.005), "rubber", "chest", 0.0)
-    # Duct tape where the loom meets the casing.
-    fin(ring_band("tape", base + ax * (L - 0.06), ax, 0.0655, 0.0615, 0.014, 16), "tape", "chest", 0.0)
+    # Stepped heat shields around the turbine cores, with open vents.
+    # Leave the exposed fuel bottle and both nozzle exits clear.
+    for i, (h0, h1, r) in enumerate([(.096, .185, .077), (.19, .416, .082), (.423, .54, .083)]):
+        prof = [(r-.015, h0), (r, h0+.014), (r, h1-.018), (r-.014, h1)]
+        fin(lathe_z("shroud", prof, 12, base, ax), "frame" if i != 1 else "olive", "chest", 0, False)
+    for height, w, name, mat in [(.223, .012, "unit_band", "paint"), (.246, .005, "unit_trim", "paint"),
+                                  (.463, .009, "intake_lip", "steel")]:
+        fin(ring_band(name, base+ax*height, ax, .084, .076, w, 12), mat, "chest", 0, False)
+    # Ceramic cooling ribs and a small swept stabilizer.
+    for k in range(5):
+        at = base+ax*(.283+.022*k)+V((0, .081, 0))
+        fin(box("louvre", (.081, .017, .013), at, (.29, 0, 0)), "soot", "chest", .002, False)
+    for j in (-1, 1):
+        c = base+ax*.32+V((j*.044, .078, 0))
+        fin(box("vent_surround", (.011, .014, .137), c, (-.05, -.087*sx, 0)), "steel", "chest", .002)
+    tab = base+ax*.368+V((sx*.089, 0, 0))
+    fin(box("fairing", (.038, .085, .28), tab, (0, -.085*sx, 0)), "casing", "chest", .014, False)
+    fin(box("skeg", (.018, .097, .147), tab+V((sx*.006, .032, .127)),
+            (-.42, -.085*sx, 0)), "frame", "chest", .007, False)
+    fin(box("unit_band", (.024, .098, .019), tab+V((sx*.002, .052, .167)),
+            (-.42, -.085*sx, 0)), "paint", "chest", .002, False)
+    fin(lathe_z("exhaust_collar", [(.046, .006), (.06, .022), (.068, .081), (.066, .098)],
+                12, base, ax), "casing", "chest", 0, False)
+    for k in range(3):
+        fin(ring_band("heat_fin", base+ax*(.045+.016*k), ax, .071, .059, .004, 12),
+            "steel", "chest", 0, False)
 
 
 def build_pack():
@@ -517,6 +513,13 @@ def build_pack():
     fin(cyl("gauge", g, g + V((0, 0.016, 0)), 0.022, 14), "steel", "chest", 0.0006)
     fin(cyl("gauge_face", g + V((0, 0.016, 0)), g + V((0, 0.0175, 0)), 0.018, 14), "paint_white", "chest", 0.0)
     fin(box("needle", (0.002, 0.002, 0.014), g + V((0.004, 0.019, 0.003)), (0, math.radians(30), 0)), "soot", "chest", 0.0)
+    # Ribbed protective spine between the pods, open over the red tank.
+    for sx in (-1, 1):
+        fin(box("rail", (.049, .092, .37), (sx*.092, .268, 1.227)), "frame", "chest", .009, False)
+        for z in (1.11, 1.35):
+            fin(box("lug", (.073, .021, .035), (sx*.10, .312, z)), "steel", "chest", .003)
+            fin(cyl("bolt", (sx*.10, .311, z), (sx*.10, .332, z), .013, 6), "brass", "chest", 0)
+        fin(box("shoulder_stop", (.10, .102, .106), (sx*.094, .187, 1.464)), "olive", "chest", .019, False)
     # The control box, taped to the bottom crossbar; a toggle; its cable.
     fin(box("ctrl", (0.11, 0.055, 0.06), (0.0, FRAME_Y + 0.04, 0.93)), "olive", "chest", 0.004)
     fin(cyl("toggle", V((0.03, FRAME_Y + 0.067, 0.94)), V((0.03, FRAME_Y + 0.09, 0.955)), 0.003, 6), "steel", "chest", 0.0)
@@ -527,21 +530,19 @@ def build_pack():
                      0.0045), "rubber", "chest", 0.0)
     # Harness: canvas straps over the shoulders and down the front, a chest strap with a steel buckle.
     for sx in (1, -1):
-        fin(strap("shoulder", [V((sx * 0.1, 0.168, 1.42)), V((sx * 0.112, 0.13, 1.515)), V((sx * 0.118, 0.04, 1.545)),
-                               V((sx * 0.118, -0.06, 1.515)), V((sx * 0.112, -0.138, 1.43)), V((sx * 0.107, -0.158, 1.3)),
-                               V((sx * 0.105, -0.152, 1.12))], 0.045, 0.007, (1, 0, 0)), "webbing", "chest", 0.0)
-    fin(strap("chest_strap", [V((-0.11, -0.165, 1.33)), V((0.0, -0.176, 1.33)), V((0.11, -0.165, 1.33))], 0.03, 0.006,
+        fin(strap("shoulder", [V((sx * 0.1, 0.168, 1.42)), V((sx * 0.112, 0.13, 1.515)), V((sx * 0.118, 0.04, 1.536)),
+                               V((sx * 0.118, -0.06, 1.515)), V((sx * 0.112, -0.138, 1.43)), V((sx * 0.107, -0.138, 1.3)),
+                               V((sx * 0.105, -0.132, 1.12))], 0.061, 0.014, (1, 0, 0)), "webbing", "chest", 0.0)
+    fin(strap("chest_strap", [V((-0.11, -0.142, 1.33)), V((0.0, -0.152, 1.33)), V((0.11, -0.142, 1.33))], 0.042, 0.011,
               (0, 0, 1)), "webbing", "chest", 0.0)
-    fin(box("buckle", (0.05, 0.01, 0.036), (0.0, -0.18, 1.33)), "steel", "chest", 0.002)
+    fin(box("buckle", (0.067, 0.018, 0.053), (0.0, -0.16, 1.33)), "steel", "chest", 0.002)
 
 
 # ====================================================================== the flight helmet (head)
-# Rest-space head: the Tripo men's heads fit inside x ±0.12, y -0.15 (face) .. 0.155 (back), z 1.6 .. 1.81.
-HC = V((0.0, 0.012, 1.702))
-HR = V((0.148, 0.182, 0.155))
-# Tint regions (vertex colour B, set per face after the bevels): by piece name.
-PAINT_PIECES = ("shell", "brow", "crest", "fin", "beak")
-ACCENT_PIECES = ("beak_in", "trim")
+HC = V((0, -.009, 1.66))
+HR = V((.107, .131, .147))
+PAINT_PIECES = ("roundel", "tick", "unit_band", "shin_mark")
+ACCENT_PIECES = ("unit_trim",)
 GLASS_PIECES = ("visor",)
 
 
@@ -590,141 +591,104 @@ def smooth01(x):
     return x * x * (3 - 2 * x)
 
 
-def shell_lo(ph):
-    """Bottom edge of the shell: above the brow in front, down over the ears at the sides, to the nape behind."""
-    a = abs(math.degrees(ph))
-    front = 1.757 - 0.022 * (1 - min(a, 55) / 55) ** 1.5
-    side = 1.615
-    back = 1.6
-    if a < 55:
-        return front
-    if a < 105:
-        return front + (side - front) * smooth01((a - 55) / 50)
-    return side + (back - side) * smooth01((a - 105) / 60)
-
-
-def visor_hi(ph):
-    a = min(abs(math.degrees(ph)), 72) / 72
-    return 1.754 - 0.024 * (1 - a) ** 1.5
-
-
-def visor_lo(ph):
-    a = min(abs(math.degrees(ph)), 72) / 72
-    return 1.652 + 0.018 * (1 - a) ** 2
-
-
 def build_helmet():
+    """A stitched leather flying hood under a segmented brow and headset.
+    The pressure seal and chin cup meet under the polarised lens."""
     rad = math.radians
-    # The shell: an egg over the head, open at the face and the neck.
-    phis = [rad(-180 + 360 * i / 36) for i in range(36)]
-    sh = ellip_patch("shell", HC, HR, phis, shell_lo, lambda ph: HC.z + HR.z * 0.985, 9, closed=True, cap=True)
-    fin(solid(sh, 0.007), "paint", "head", 0.0015)
-    # The brow: a heavy ridge along the shell's front edge, out over the visor, dipping to a point at the middle.
-    pts = []
-    for d in range(-64, 65, 8):
-        ph = rad(d)
-        z = shell_lo(ph) + 0.004
-        q = ellip_point(HC, HR, ph, z)
-        out = (q - V((HC.x, HC.y, q.z))).normalized()
-        pts.append(q + out * (0.016 * (1 - abs(d) / 80)) + V((0, 0, -0.004)))
-    fin(strap("brow", pts, 0.022, 0.014, (0, 0, 1)), "paint", "head", 0.003)
-    # The visor: polarised glass wrapped across the eyes under the brow.
-    vc, vr = V((0.0, 0.0, 1.698)), V((0.141, 0.19, 0.15))
-    vphis = [rad(-74 + 148 * i / 16) for i in range(17)]
-    vi = ellip_patch("visor", vc, vr, vphis, visor_lo, visor_hi, 4)
-    fin(solid(vi, 0.004), "visor", "head", 0.0008)
-    # Its frame along the bottom edge (the beak's top) and the ends.
-    fpts = [ellip_point(vc, vr, rad(d), visor_lo(rad(d)) - 0.004) for d in range(-74, 75, 10)]
-    fin(strap("trim", fpts, 0.012, 0.01, (0, 0, 1)), "paint", "head", 0.002)
-    # The beak: a faceguard from under the visor down to a hooked point; the jaw lines run back to the cheeks.
-    top = [ellip_point(vc, vr, rad(d), visor_lo(rad(d)) - 0.008) for d in (-74, -40, -14, 0, 14, 40, 74)]
-    top[3] = top[3] + V((0.0, -0.012, 0.0))
-    bot = [V((-0.118, -0.06, 1.612)), V((-0.08, -0.15, 1.598)), V((-0.032, -0.22, 1.592)), V((0.0, -0.258, 1.598)),
-           V((0.032, -0.22, 1.592)), V((0.08, -0.15, 1.598)), V((0.118, -0.06, 1.612))]
-    # Hook: the tip curls down and back a little below the bottom row.
-    tip = V((0.0, -0.24, 1.562))
+    phis = [rad(-180 + 360 * i / 32) for i in range(32)]
+    def bottom(a):
+        return 1.536 + .031*abs(math.sin(a))
+    shell = ellip_patch("hood", HC, HR, phis, bottom, lambda a: 1.805, 12, True, True)
+    fin(shell, "leather", "head", 0)
+    # Leather crown seams over both temples, bound by the nape band.
+    for side in (-1, 1):
+        pts = [V((side*.057, -.009-.111*math.cos(rad(d)), 1.66+.125*math.sin(rad(d))))
+               for d in range(12, 203, 12)]
+        fin(strap("seam", pts, .011, .006, (1, 0, 0), steps=2), "rubber", "head", 0)
+    # Crown reinforcement with two recessed transverse vents.
+    bridge = [V((0, -.009-.133*math.cos(rad(d)), 1.66+.15*math.sin(rad(d))))
+              for d in range(34, 153, 10)]
+    fin(strap("crown", bridge, .062, .008, (1, 0, 0), steps=2), "frame", "head", .001)
+    for d in (51, 61):
+        at = V((0, -.009-.138*math.cos(rad(d)), 1.66+.155*math.sin(rad(d))))
+        fin(box("inset", (.044, .008, .009), at, (-rad(d), 0, 0)), "soot", "head", .001)
+    def lip(ph):
+        return 1.70 + .014*abs(math.cos(ph))
+    def sill(ph):
+        return 1.607 + .041*abs(math.sin(ph))**3 + .025*math.exp(-ph*ph*24)
+    arc = [rad(i*8) for i in range(-10, 11)]
+    vc, vr = V((0, -.011, 1.659)), V((.115, .145, .141))
+    vi = ellip_patch("visor", vc, vr, arc, sill, lip, 5)
+    fin(vi, "visor", "head", 0)
+    for edge, name, thick in [(lip, "brow", .021), (sill, "rim", .011)]:
+        pts = [ellip_point(vc, vr, ph, edge(ph)) for ph in arc]
+        fin(strap(name, pts, thick, .014, (0, 0, 1), steps=2), "rubber", "head", .001)
+    # A short ballistic brow, with two narrow coloured recognition ticks.
+    guard = [rad(i*8) for i in range(-9, 10)]
+    shell = ellip_patch("brow_plate", vc, vr, guard, lambda a: lip(a)+.005,
+                        lambda a: lip(a)+.017+.022*math.cos(a), 3)
+    fin(solid(shell, .008, 1), "frame", "head", .001)
+    for d in (-44, -33):
+        stripe = [rad(d+i) for i in (-3, 0, 3)]
+        sh = ellip_patch("tick", vc, vr, stripe, lambda a: lip(a)+.006, lambda a: lip(a)+.032, 2)
+        fin(solid(sh, .011, 1), "paint", "head", 0)
+    # Leather oxygen mask. The nose bridge runs under the lower gasket.
     bm = bmesh.new()
-    vt = [bm.verts.new(p) for p in top]
-    # The middle row bulges forward along the centre: the beak's ridge.
-    vm = [bm.verts.new(a.lerp(b, 0.5) + V((0, -0.032 * (1 - abs(i - 3) / 3) ** 2, 0))) for i, (a, b) in enumerate(zip(top, bot))]
-    vb = [bm.verts.new(p) for p in bot]
-    vtip = bm.verts.new(tip)
-    for i in range(6):
-        bm.faces.new((vt[i], vt[i + 1], vm[i + 1], vm[i]))
-        bm.faces.new((vm[i], vm[i + 1], vb[i + 1], vb[i]))
-    bm.faces.new((vb[2], vb[3], vtip))
-    bm.faces.new((vb[3], vb[4], vtip))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bk = hs.mesh_object("beak", bm)
-    # Normals out (forward): flip if the solve made them face the head.
-    bk.data.update()
-    if bk.data.polygons[2].normal.y > 0:
-        for poly in bk.data.polygons:
-            poly.flip()
-    fin(solid(bk, 0.008), "paint", "head", 0.0018)
-    # Breathing slots down each side of the beak.
-    for sx in (1, -1):
-        for k in range(3):
-            q = V((sx * (0.06 + 0.012 * k), -0.18 + 0.03 * k, 1.615 + 0.004 * k))
-            fin(box("slot", (0.004, 0.026, 0.006), q, (0, 0, rad(sx * (35 + 6 * k)))), "soot", "head", 0.0)
-    # The crest: a blade along the crown, low at the brow, rising, and swept out past the back of the shell.
-    prof = []
-    for k in range(9):
-        y = -0.15 + 0.33 * k / 8
-        zs = HC.z + HR.z * math.sqrt(max(0.0, 1 - ((y - HC.y) / HR.y) ** 2)) - 0.004
-        prof.append((y, zs))
-    bm = bmesh.new()
-    lowv = [bm.verts.new((0.0, y, z)) for y, z in prof]
-    highv = []
-    for k, (y, z) in enumerate(prof):
-        h = 0.006 + 0.04 * smooth01(k / 6.0)
-        highv.append(bm.verts.new((0.0, y + 0.012 * k / 8, z + h)))
-    tail = bm.verts.new((0.0, 0.265, 1.75))
-    for k in range(8):
-        bm.faces.new((lowv[k], lowv[k + 1], highv[k + 1], highv[k]))
-    bm.faces.new((lowv[8], tail, highv[8]))
-    cr = hs.mesh_object("crest", bm)
-    fin(solid(cr, 0.012, 0.0), "paint", "head", 0.002)
-    # Feathers: three plates a side, lying back along the shell from behind the ear, layered like a bird's
-    # head; each lifts off the shell a little toward its tip.
-    for sx in (1, -1):
-        for k in range(3):
-            z0 = 1.762 - 0.036 * k
-            bm = bmesh.new()
-            top, bot = [], []
-            n = 6
-            for i in range(n + 1):
-                t = i / n
-                ph = sx * rad(92 + 72 * t + 6 * k)
-                z = z0 - 0.018 * t
-                lift = 1.035 + 0.06 * t ** 2
-                c = ellip_point(HC, V((HR.x * lift, HR.y * lift, HR.z * lift)), ph, z)
-                w = 0.03 * (1 - t) ** 0.8 + 0.002
-                top.append(bm.verts.new(c + V((0, 0, w * 0.5))))
-                bot.append(bm.verts.new(c - V((0, 0, w * 0.5))))
-            for i in range(n):
-                bm.faces.new((top[i], top[i + 1], bot[i + 1], bot[i]))
-            bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-            fin(solid(hs.mesh_object("fin", bm), 0.005, 0.0), "paint", "head", 0.0012)
-    # Comms pods over the ears (bolted on), a stub antenna on the left.
-    for sx in (1, -1):
-        c0 = V((sx * 0.145, 0.025, 1.668))
-        fin(cyl("pod", c0, c0 + V((sx * 0.024, 0, 0)), 0.034, 16), "steel", "head", 0.002)
-        fin(cyl("pod_cap", c0 + V((sx * 0.024, 0, 0)), c0 + V((sx * 0.03, 0, 0)), 0.024, 12), "rubber", "head", 0.001)
-    fin(cyl("antenna", V((0.17, 0.04, 1.69)), V((0.185, 0.09, 1.86)), 0.003, 6, r2=0.0015), "steel", "head", 0.0)
-    # The hose from the back of the helmet down into the pack (blended from the head to the chest).
-    hpts = [V((0.0, 0.178, 1.63)), V((0.0, 0.215, 1.585)), V((0.02, 0.235, 1.53)), V((0.045, 0.235, 1.49))]
-    fin(hs.tube_path("hose", hpts, 0.017), "rubber", "chest", 0.0)
-    for k, t in enumerate((0.0, 1.0)):
-        q = hpts[0] if k == 0 else hpts[-1]
-        nxt = hpts[1] if k == 0 else hpts[-2]
-        d = (q - nxt).normalized()
-        fin(cyl("hose_clamp", q - d * 0.006, q + d * 0.012, 0.021, 12), "steel", "chest" if k else "head", 0.0)
-    # Ribs on the hose.
-    path = catmull(hpts, 8)
-    for i in range(2, len(path) - 2, 2):
-        d = (path[i + 1] - path[i - 1]).normalized()
-        fin(cyl("hose_rib", path[i] - d * 0.002, path[i] + d * 0.002, 0.0195, 10), "rubber", "chest", 0.0)
+    for j, (width, y, z) in enumerate([
+            (.039, -.096, 1.514), (.063, -.144, 1.528), (.085, -.162, 1.573),
+            (.096, -.150, 1.601), (.090, -.138, 1.618)]):
+        row = []
+        for i in range(-6, 7):
+            t = i/6
+            h = z + (.028 if j < 3 else .01)*t*t
+            if j == 4:
+                h += .018 * math.exp(-t*t*10)
+            row.append(bm.verts.new((t*width, y+.069*t*t, h)))
+        if j:
+            for i in range(12):
+                bm.faces.new((prev[i], prev[i+1], row[i+1], row[i]))
+        prev = row
+    fin(solid(hs.mesh_object("mask", bm), .009), "leather", "head", .001)
+    for side in (-1, 1):
+        axis = V((side, 0, 0))
+        at = V((side*.088, -.001, 1.653))
+        for name, r, a, b, mat in [
+                ("pad", .059, -.012, .021, "rubber"), ("receiver", .051, .018, .032, "frame"),
+                ("roundel", .040, .031, .035, "paint"), ("cap", .034, .034, .038, "casing"),
+                ("screw", .012, .037, .043, "brass")]:
+            fin(cyl(name, at+axis*a, at+axis*b, r, 14 if name != "screw" else 6), mat, "head", .001)
+        # Elastic goggle strap and anodised keeper behind the ear.
+        pts = [ellip_point(HC, HR*1.025, rad(side*d), 1.655) for d in range(70, 181, 10)]
+        fin(strap("goggle_band", pts, .036, .008, (0, 0, 1), steps=2), "rubber", "head", 0)
+        fin(box("keeper", (.012, .041, .044), (side*.088, .069, 1.655),
+                (0, 0, side*.47)), "steel", "head", .003)
+        for dz in (0, .032):
+            pts = [V((side*.030, -.154, 1.550+dz)), V((side*.072, -.122, 1.555+dz)),
+                   V((side*.094, -.065, 1.58+dz)), V((side*.099, -.021, 1.64+dz))]
+            fin(strap("mask_band", pts, .013, .009, (0, 0, 1), steps=3), "rubber", "head", 0)
+        q = V((side*.078, -.11, 1.572))
+        direction = V((side*.82, -.57, 0))
+        fin(cyl("mask_lock", q-direction*.009, q+direction*.009, .017, 10), "steel", "head", .001)
+        fin(cyl("fastener", q+direction*.008, q+direction*.012, .010, 6), "brass", "head", 0)
+    # Oxygen regulator with raised flange and three valve slots.
+    axis = V((0, -1, -.18)).normalized()
+    at = V((0, -.148, 1.568))
+    for depth, r, mat in [(0, .043, "rubber"), (.012, .037, "steel"),
+                          (.018, .031, "brass"), (.021, .027, "soot")]:
+        fin(cyl("regulator", at+axis*depth, at+axis*(depth+.014), r, 12), mat, "head", .001)
+    for i in (-1, 0, 1):
+        fin(box("slat", (.041, .007, .004), at+axis*.036+V((0, -.002*i, .011*i))), "steel", "head", 0)
+    fin(cyl("antenna", (.11, .029, 1.666), (.119, .078, 1.787), .004, 6, r2=.002), "rubber", "head", 0)
+    # Flexible oxygen supply to the harness, away from the rifle stock.
+    hpts = [V(q) for q in [(0, -.166, 1.542), (.022, -.207, 1.502), (.096, -.209, 1.46),
+                           (.127, -.175, 1.437), (.119, -.140, 1.42)]]
+    fin(hs.tube_path("hose", hpts, .017), "rubber", "chest", 0)
+    path = catmull(hpts, 10)
+    for i in range(1, len(path)-1, 2):
+        d = (path[i+1]-path[i-1]).normalized()
+        fin(cyl("hose_rib", path[i]-d*.003, path[i]+d*.003, .020, 8),
+            "steel" if i in (1, 3, 35, 37) else "frame", "chest", 0)
+    fin(box("hose_clamp", (.063, .051, .079), hpts[-1]), "frame", "chest", .007)
 
 
 # ====================================================================== the belt (hips)
@@ -732,12 +696,13 @@ def build_belt():
     pts = []
     for k in range(16):
         a = 2 * math.pi * k / 16
-        pts.append(V((math.sin(a) * 0.178, -math.cos(a) * 0.15 + 0.01, 0.985)))
-    fin(strap("belt", pts, 0.05, 0.008, (0, 0, 1), steps=3, closed=True), "webbing", "hips", 0.0)
-    fin(box("belt_buckle", (0.065, 0.012, 0.05), (0.0, -0.145, 0.985)), "steel", "hips", 0.002)
+        pts.append(V((math.sin(a) * 0.165, -math.cos(a) * 0.135 + 0.007, 0.985)))
+    fin(strap("belt", pts, 0.072, 0.014, (0, 0, 1), steps=3, closed=True), "webbing", "hips", 0.0)
+    fin(box("belt_buckle", (0.082, 0.028, 0.057), (0.0, -0.135, 0.985)), "steel", "hips", 0.002)
+    fin(box("catch", (.052, .009, .026), (0, -.15, .985)), "rubber", "hips", .002)
     for sx in (1, -1):
         # Side plate and the hip pivot the leg frame hangs from.
-        fin(box("hip_plate", (0.012, 0.09, 0.11), (sx * 0.185, 0.0, 0.96)), "olive", "hips", 0.003)
+        fin(box("hip_plate", (0.042, 0.09, 0.11), (sx * 0.172, 0.0, 0.96)), "olive", "hips", 0.003)
         fin(cyl("hip_pivot", V((sx * 0.19, 0.0, 0.925)), V((sx * 0.205, 0.0, 0.925)), 0.028, 14), "hazard", "hips", 0.001)
         fin(cyl("hip_bolt", V((sx * 0.205, 0.0, 0.925)), V((sx * 0.212, 0.0, 0.925)), 0.009, 6), "steel", "hips", 0.0)
 
@@ -753,7 +718,7 @@ def build_leg(s, sx):
     # Outer flat bar from the hip pivot to the knee hinge.
     hip = V((sx * 0.198, 0.0, 0.905))
     knee = V((sx * 0.178, -0.012, 0.505))
-    fin(strap("thigh_bar", [hip, hip.lerp(knee, 0.5) + out * 0.006, knee + V((0, 0, 0.03))], 0.034, 0.01,
+    fin(strap("thigh_bar", [hip, hip.lerp(knee, 0.5) + out * 0.006, knee + V((0, 0, 0.03))], 0.049, 0.021,
               (0, 1, 0)), "frame", thigh, 0.0015)
     # C-cuffs, open on the inside, and the wire between them.
     ax = (TAIL[thigh] - J[thigh]).normalized()
@@ -766,25 +731,41 @@ def build_leg(s, sx):
         d0 = (out * math.cos(math.radians(a)) + V((0, -1, 0)) * math.sin(math.radians(abs(a)))).normalized()
         d0.y = -abs(d0.y) if a > 0 else abs(d0.y)
         fin(cyl("thigh_rod", up + d0 * 0.11, lo + d0 * 0.093, 0.0075, 6), "frame", thigh, 0.0)
-    # The gas strut's body behind the thigh (its rod rides on the shin).
-    g0 = V((sx * 0.15, 0.085, 0.84))
-    g1 = V((sx * 0.155, 0.07, 0.62))
-    fin(cyl("strut_body", g0, g1, 0.015, 12), "steel", thigh, 0.001)
-    fin(cyl("strut_eye", g0 + V((0, 0, 0.02)), g0 + V((0, 0, -0.005)), 0.009, 8), "steel", thigh, 0.0)
-    fin(ring_band("strut_label", g0.lerp(g1, 0.4), (g1 - g0), 0.0158, 0.0149, 0.022, 12), "hazard", thigh, 0.0)
-    # Knee hinge (rides on the shin), the shin bar, the cuff, the strut's rod.
-    fin(cyl("knee_disc", knee - out * 0.0, knee + out * 0.022, 0.034, 16), "hazard", shin, 0.0012)
-    fin(cyl("knee_bolt", knee + out * 0.022, knee + out * 0.031, 0.011, 6), "steel", shin, 0.0)
+    # Shin bar and retention cuff.
     ankle = V((sx * 0.168, 0.022, 0.125))
-    fin(strap("shin_bar", [knee + V((0, 0, -0.02)), knee.lerp(ankle, 0.5) + out * 0.005, ankle], 0.03, 0.01,
+    fin(strap("shin_bar", [knee + V((0, 0, -0.02)), knee.lerp(ankle, 0.5) + out * 0.005, ankle], 0.046, 0.019,
               (0, 1, 0)), "frame", shin, 0.0015)
     sax = (TAIL[shin] - J[shin]).normalized()
     c = axis_point(shin, 0.38)
     fin(ring_band("shin_cuff", c, sax, 0.084, 0.076, 0.016, 20, arc=(-135, 135), ref=out), "olive", shin, 0.001)
     fin(ring_band("shin_tape", axis_point(shin, 0.6) + out * 0.0, sax, 0.079, 0.072, 0.02, 18, arc=(-30, 70), ref=out),
         "tape", shin, 0.0)
-    fin(cyl("strut_rod", V((sx * 0.155, 0.072, 0.64)), V((sx * 0.158, 0.075, 0.37)), 0.0065, 8), "steel", shin, 0.0)
-    fin(cyl("strut_foot", V((sx * 0.158, 0.075, 0.385)), V((sx * 0.158, 0.075, 0.36)), 0.01, 8), "steel", shin, 0.0)
+    # Floating knee cup, shin skid and double telescoping landing struts.
+    # Each strut terminates at the anatomical pivot so neither end swings
+    # through the other side of the leg in the compressed landing pose.
+    joint = J[shin] + out*.095
+    for j in (-1, 1):
+        y = V((0, j*.029, 0))
+        for bone, here, end in [(thigh, joint+y, up+out*.107+y), (shin, joint+y, ankle+out*.01+y)]:
+            mid = here.lerp(end, .46)
+            fin(cyl("ram", here, end, .010, 8), "steel", bone, 0)
+            fin(cyl("sleeve", mid, end, .016, 8, r2=.014), "frame", bone, 0)
+            fin(cyl("seal", mid, mid.lerp(end, .078), .017, 8), "brass", bone, 0)
+    fin(cyl("bearing", joint-out*.018, joint+out*.019, .049, 14), "casing", shin, .002)
+    fin(cyl("boss", joint+out*.019, joint+out*.026, .031, 12), "steel", shin, .001)
+    fin(cyl("pivot", joint+out*.025, joint+out*.032, .017, 6), "frame", shin, .001)
+    c = J[shin]+V((0, -.078, -.012))
+    fin(box("knee", (.152, .091, .145), c, (.12, 0, 0)), "rubber", shin, .028, False)
+    fin(box("patella", (.135, .062, .127), c+V((0, -.030, 0)), (.12, 0, 0)), "olive", shin, .023, False)
+    fin(box("shin_mark", (.074, .009, .012), c+V((0, -.060, .018)), (.12, 0, 0)), "paint", shin, .002)
+    c = axis_point(shin, .52)+V((0, -.078, 0))
+    fin(box("greave", (.105, .053, .234), c, (-.125, 0, 0)), "frame", shin, .017, False)
+    for j in (-1, 1):
+        fin(box("skid", (.014, .012, .179), c+V((j*.030, -.026, .01)), (-.125, 0, 0)), "steel", shin, .003)
+    fin(box("boot", (.132, .123, .062), J[foot]+V((0, -.141, -.043))), "frame", foot, .02, False)
+    fin(box("buffer", (.124, .117, .025), (sx*.105, .064, .012)), "rubber", foot, .009, False)
+    for j in range(4):
+        fin(box("tread", (.108, .013, .009), (sx*.105, .022+.027*j, .003)), "frame", foot, .002)
     # Stirrup: side bars down to a plate under the heel (on the foot).
     fin(strap("stirrup_out", [ankle + V((0, 0, 0.01)), V((sx * 0.162, 0.045, 0.06)), V((sx * 0.155, 0.06, 0.008))],
               0.022, 0.007, (0, 1, 0)), "frame", foot, 0.001)
@@ -829,9 +810,9 @@ for ob, bone in PIECES:
     for i, v in enumerate(ob.data.vertices):
         att.data[i].value = bid
         # The hose bends with the neck: all head at the helmet, all chest at the pack.
-        wat.data[i].value = (1.0 - smooth01((1.62 - v.co.z) / 0.1)) if base in ("hose", "hose_rib") else -1.0
+        wat.data[i].value = (1.0 - smooth01((1.542 - v.co.z) / .109)) if base in ("hose", "hose_rib") else -1.0
     # Per corner: R the part ((index + 0.5) / 16); G 1 where the exhaust heats the metal (the nozzles glow);
-    # B the helmet's tint (1/3 paint, 2/3 accent: the undersides, 1 the visor glass).
+    # B the unit markings (1/3 paint, 2/3 pod trim, 1 the visor glass).
     col = ob.data.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
     me = ob.data
     for poly in me.polygons:
@@ -841,10 +822,7 @@ for ob, bone in PIECES:
         elif base in ACCENT_PIECES:
             b = 2.0 / 3.0
         elif base in PAINT_PIECES:
-            # Underneath: faces looking down, and the insides (toward the head).
-            c = poly.center
-            inward = (c - HC).normalized().dot(poly.normal) < -0.2
-            b = 2.0 / 3.0 if (poly.normal.z < -0.3 or inward) else 1.0 / 3.0
+            b = 1.0 / 3.0
         for li in poly.loop_indices:
             col.data[li].color = ((part + 0.5) / 16.0, 1.0 if hot else 0.0, b, 1.0)
 
@@ -871,7 +849,8 @@ print(f"jet_rig: {len(LOW.data.loop_triangles)} triangles, {len(BONE_IDS)} bones
 
 MATS = list(M.values())
 if not args.fast:
-    bakeutil.unwrap(LOW, boost={"jr_tank": 1.6, "jr_hazard": 1.3, "jr_paint": 1.6, "jr_visor": 1.2}, angle_deg=55.0, margin=0.004)
+    bakeutil.unwrap(LOW, boost={"jr_leather": 1.5, "jr_tank": 1.85, "jr_hazard": 1.3,
+                               "jr_paint": 1.4, "jr_visor": 1.2}, angle_deg=55.0, margin=0.002)
     HIGH = LOW.copy()
     HIGH.data = LOW.data.copy()
     scene.collection.objects.link(HIGH)
@@ -953,7 +932,7 @@ print(f"tank: centre {(TANK_C.x, TANK_C.y, round((TANK_Z0 + TANK_Z1) / 2, 4))}, 
 
 # ====================================================================== preview: on the triad man
 def render_preview(prefix):
-    bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "assets/characters/triad_tripo/gun_older/gun_older.gltf"))
+    bpy.ops.import_scene.gltf(filepath=os.path.join(ROOT, "assets/characters/triad_tripo/jet_pilot/jet_pilot.gltf"))
     man = [o for o in bpy.context.selected_objects]
     for o in man:
         if o.type == "ARMATURE":

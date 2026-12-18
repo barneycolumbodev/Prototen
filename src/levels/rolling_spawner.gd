@@ -30,6 +30,7 @@ var enemies: Array[Enemy] = []
 var dogs: Array[AttackDog] = []
 var hunter: HunterKiller
 var _next_hunter: int
+var _hunter_role: String
 ## Most dead dogs left lying about (oldest go first).
 const MAX_DOG_BODIES: int = 4
 ## One draw for every man's contact shadow.
@@ -67,6 +68,7 @@ func start() -> void:
 	kills = 0
 	spawned_total = 0
 	_next_hunter = 1
+	_hunter_role = HunterKiller.AIR_ROLE
 	_emitted_kills = -1
 	_emitted_left = -1
 	_queue = config.start_count
@@ -178,8 +180,9 @@ func _process(delta: float) -> void:
 		_timer -= delta
 		if _timer <= 0.0 and alive() < config.max_alive:
 			var role := _next_role()
-			var i := pick_spawn(true, role == HunterKiller.ROLE)
-			if i < 0 and role == HunterKiller.ROLE:
+			var tall := role in [HunterKiller.ROLE, HunterKiller.AIR_ROLE]
+			var i := pick_spawn(true, tall)
+			if i < 0 and tall:
 				role = config.pick_role(_rng.randf())
 				i = pick_spawn()
 			if i >= 0:
@@ -197,7 +200,7 @@ func _next_role() -> String:
 	if spawned_total == 0:
 		return config.opening_role(_rng.randf())
 	if _next_is_hunter():
-		return HunterKiller.ROLE
+		return _hunter_role
 	return config.pick_role(_rng.randf())
 
 
@@ -256,6 +259,10 @@ func pick_spawn(for_pack: bool = true, tall: bool = false) -> int:
 
 
 func _next_is_hunter() -> bool:
+	# The async navigation bake can still be moving disconnected starts
+	# onto walkable ground. Leave the Hunter due until its route is ready.
+	if level is ChinatownMap and (level as ChinatownMap).spawns_fixed < 0:
+		return false
 	return config.hunter_interval > 0 and spawned_total >= _next_hunter and not _hunter_alive()
 
 
@@ -307,10 +314,11 @@ func _occupied(p: Vector3) -> bool:
 
 ## A man of `role`, a dog, or a two-person MG42 team (Gunner + Ammo Bearer).
 func _spawn_role(role: String, at: Vector3) -> void:
-	if role == HunterKiller.ROLE:
+	if role in [HunterKiller.ROLE, HunterKiller.AIR_ROLE]:
 		if is_instance_valid(hunter):
 			hunter.queue_free()
-		hunter = HunterKiller.spawn(level, squad, at + Vector3.UP * 0.05)
+		hunter = HunterKiller.spawn(level, squad, at + Vector3.UP * 0.05, role)
+		_hunter_role = HunterKiller.ROLE if role == HunterKiller.AIR_ROLE else HunterKiller.AIR_ROLE
 		_next_hunter = spawned_total + config.hunter_interval
 		spawned_total += 1
 		hunter.died.connect(func() -> void:

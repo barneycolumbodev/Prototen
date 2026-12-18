@@ -102,11 +102,13 @@ func test_hunter_takes_seven_to_chassis_or_two_to_scanner() -> void:
 		var hits: int = 2 if scanner else 7
 		var at := robot.head_position() if scanner else robot.chest_position()
 		for i: int in hits:
-			assert_true(robot.alive, "survived %d impacts" % i)
+			assert_true(robot.operational(), "survived %d impacts" % i)
 			Ballistics.fire(w.data, at + Vector3.BACK * 2.5, Vector3.FORWARD, room.player)
 			# Scanner contact can trigger hitstop while the next round is in flight.
 			await wait_physics_frames(4)
-		assert_false(robot.alive, "down after %d impacts" % hits)
+		assert_false(robot.operational(), "down after %d impacts" % hits)
+		if scanner:
+			assert_false(robot.alive, "scanner kills cannot be restarted")
 		robot.queue_free()
 		await wait_physics_frames(2)
 

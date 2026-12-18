@@ -735,29 +735,30 @@ Owner, 2026-11-17: "look for models that you're not impressed by or don't fit th
 
 - **Twelve men, one try each** (`raw_assets/characters/triad_tripo/tripo_generate.py`, prompts and task records in `<id>/tripo/`): a concept image (seedream v5, front view, T-pose, light grey background) then image-to-model (v3.1, detailed geometry and PBR textures). Photographic, Hong Kong Chinese, bright clothes so they read at night, tattoos in the texture. Ten concepts in the first round, nine modelled: `gun_track` (a royal blue tracksuit) came out as a European man and was dropped rather than generated twice. Three more men in a second round (the recruits and an older gunman).
 
-| Body | Role (outfit) | Look |
-|---|---|---|
-| `gun_bomber` | Gunman (Street) | red satin MA-1 over a white tee, black jeans, white sneakers, neck dragon |
-| `gun_hoodie` | Gunman (Street) | mustard hoodie, olive cargos, tan work boots, slicked hair, moustache |
-| `gun_older` | Gunman (Street) | fifties, grey crew cut, olive work jacket over a striped polo, brown slacks |
-| `sum_hawaii` | Gunman (Summer) | bleached spiky hair, open hibiscus shirt over a tattooed chest, cargo shorts |
-| `sum_singlet` | Gunman (Summer) | shaved head, white singlet, full koi and wave sleeves, jeans |
-| `lantern_denim` | Blue Lantern (Lantern) | teenager, light blue denim jacket over a white hoodie, a blue lantern charm |
-| `lantern_sport` | Blue Lantern (Lantern) | teenager, bowl cut, sky blue windbreaker, grey sweats, slides with socks |
-| `enf_hoodie` | Enforcer (Muscle) | black plate carrier with magazine pouches over a grey hoodie, cargos, boots, fingerless gloves |
-| `enf_track` | Enforcer (Muscle) | olive plate carrier over a red track top, striped track pants, scarred, bald |
-| `hatchet` | Hatchet Man (Hatchet, also Summer and Street) | red headband, open black waistcoat over a tattooed bare torso, kung fu trousers, wrapped fists |
-| `red_pole` | Red Pole (Boss) | greying slicked hair, open black leather jacket over a crimson dragon-print silk shirt, gold |
-| `incense_master` | the Incense Master | huge, bald, sleeveless black leather vest over a tattooed chest and belly, leather trousers, gold buckle (the Gauss arm and pendant are still `hardware.gltf`, §8.7a) |
+The [enemy field guide](previews/graft_enemy_guide.pdf) labels the human roles, dog and robots. Use its portrait numbers when comparing outfits. The [motion review](previews/triad_motion.mp4), [Chinatown before and after](previews/triad_street_cast.jpg), [lineup](previews/triad_lineup.jpg), [jacket prints](previews/triad_prints.jpg) and [flight gear](previews/triad_pilots.jpg) show the current models. The earlier `tripo_*` previews show the original fit. See the [character art guide](../raw_assets/characters/triad_tripo/README.md) for rebuild and review commands.
 
-- **The rig is ours** (`raw_assets/characters/triad_tripo/build.py`, about a minute a man): no Tripo rig. Tripo's mesh (about 1.9M triangles) is merged and collapsed to 12k, stood up facing the triad's front and scaled to the rig's shoulder height; his joints are found from the mesh (the arm line, the wrist as the narrowest part of the forearm, leg and torso slices at the rig's heights); a source armature on those joints gets Blender's automatic (bone heat) weights, is posed onto the triad rig's rest A-pose (limbs stretched a few per cent, head and hands keep their size) and applied. The mesh then fits the triad skeleton exactly, so **every triad clip plays on him**: the rifle stances, walk and run, cover, the chop and vault, the boss's moves, the kneel and the execution; hands land on the same grips, the damage zones and cut planes line up.
-- **Dismemberment** works as before (§5.5): he's cut at the triad's joints with flesh caps (fused trouser legs are split down the middle line first); a severed part is a piece of the same mesh. The hatchet man's left forearm comes off with his hand (his wrapped fists close no wrist ring).
-- **In the game** a Tripo man is a whole-body `Garment` (`whole_body`, `data/enemies/bodies/tp_<id>.tres`; `own_vest` hides the enforcer's separate vest mesh), listed in `Outfit.bodies`; `TriadLook.pick` puts one on with `body_chance` and nothing else. `EnemyBody` loads his glTF (`assets/characters/triad_tripo/<id>/`) the first time and gives his material his own maps (2K colour, 1K normal and ORM; Tripo gives no AO), with the tint, tattoo and beard maps off. Everything else is unchanged: one mesh and one draw call, wounds, char, the merge on a worker thread, LODs. The wardrobe bank stays for any outfit without bodies (or with `body_chance` under 1).
-- **Costs.** Credits 2026-11-17: 13 concept images × 5 (gun_track's included) + 12 models × 60 = 785 of the account's 810. About 12k triangles a man (the wardrobe man was about 13k); his far LOD stops at about a quarter (3k) where the wardrobe man's reached about a ninth: Tripo's cloth folds are noisier. VRAM: about 6 MB per body compressed.
-- **Variety** is now eleven fixed men rather than the bank's mixes: five gunman looks, two recruits, two enforcers, the hatchet man on top of his share of the gunmen's, the Red Pole and the boss. Twins in one wave will happen; more men are one generation each.
-- **Previews**: `docs/previews/tripo_sheet.jpg` (all twelve fitted to the rig: front, three-quarter, side; one each in `tripo_<id>.jpg`), `tripo_before_after.jpg`, `tripo_cast.png` and `tripo_cast_close.jpg` (the lineup in the game, `-- --demo=wardrobe --wardrobe-bodies`), `tripo_boss.jpg` (the boss demo: Gauss arm, pound, kneel, execution).
-- **Known**: hands are flat (the triad rig has one bone for the fingers), so a grip closes as a block; the hoodie enforcer's severed right thigh flies without its two flesh caps; the source GLBs are reduced masters (`<id>/master.glb`, 60k triangles, 2K maps), Tripo's downloads aren't committed.
-- Tests: `tests/scene/test_tripo_bodies.gd`.
+| Body | Outfit | Details to look for |
+|---|---|---|
+| `gun_bomber` | Street | Olive cargo jacket, mesh vest, sleeve chevrons, neck tattoo and wired monocular |
+| `gun_hoodie` | Street | Stone field jacket, mesh vest, twin filters, chest radio and thigh pouch |
+| `gun_older` | Street | Grey crew cut, round brass frames, work jacket, striped polo and radio |
+| `sum_hawaii` | Summer | Bleached hair, open hibiscus shirt and a smoked visor above a steel grin |
+| `sum_singlet` | Summer | Shaved head, lighted eye socket, tattoo sleeves and plated shoulders |
+| `lantern_denim` | Blue Lantern | Ribbed watch cap, slate cargo jacket, mesh radio vest, jaw guard and blue running lights |
+| `lantern_sport` | Blue Lantern | Short-billed patrol cap over a smoked visor, field jacket and mesh vest |
+| `enf_hoodie` | Muscle | Plate carrier, powered shoulder frame, respirator and wired optic |
+| `enf_track` | Muscle | Charcoal fatigues, plate carrier, powered shoulder frame and socket implant |
+| `jet_pilot` | Jet trooper | Shearling collar, leather flight suit, wrist instrument, quick releases and oxygen mask. The helmet, pack and landing frame live on `jet_rig` (§8.8g) |
+| `hatchet` | Hatchet | Red headband, open waistcoat, lacquered jaw with ivory fangs, beads and jointed forearm armor |
+| `red_pole` | Boss | Slicked hair, crimson dragon silk, round glasses and gold charm |
+| `incense_master` | Boss | Tattooed chest, prayer beads and a brass eye. The Gauss arm and diamond pendant still come from `hardware.gltf` (§8.7a) |
+| `gun_older_bandana` | Grenadier | Black head wrap, blast visor and storm collar |
+| `sum_singlet_bandana` | Grenadier | Black head wrap, respirator and steel shoulder guards |
+
+- **Rig and damage.** The original twelve masters yield fifteen bodies including two Grenadiers and one dedicated pilot. Blender fits each to the shared 23-bone skeleton. The hands curl around the grip at rest, with one finger bone on each side. The builder splits fused trouser seams before cutting the body at the 11 damage planes. It attaches each accessory to both the intact mesh and its corresponding damage piece. Separate cap normals keep the cut planes from changing the shading of uninjured skin.
+- **Equipment and color.** Blender assembles each silhouette. In Godot, `TriadLook.pick` still chooses a whole-body `Garment` from the outfit. A separate seed selects fabric dye, indicator color and either a guardian or a 龍 crest on exposed backs. The Enforcers have a spine unit and the pilots have a pack in place of a print. Repeated bodies share geometry. The same opaque surface carries the clothes and hardware, with the same finish in the damage shader. The wardrobe bank remains available for outfits without a whole body.
+- **Cost.** The original generations used 785 credits on 2026-11-17. The refit is offline. Each intact body has 12,735–15,842 triangles before LOD, its original 2K color and 1K normal and ORM maps, and access to one shared 1K kit sheet. Weapons and special equipment retain their separate meshes.
+- **Coverage.** `tests/scene/test_tripo_bodies.gd` exercises the cast, skinning, detachable pieces, material variation, LODs, damage shader and boss arm.
 
 ### 5.6c The triad's weapons, traced from photos (owner, 2026-12-01)
 
@@ -1271,25 +1272,35 @@ Owner: "Add the two person Squad that one carries the MG42 out, the other carrie
 
 Each opening group on Chinatown, the hotel and Red Teak includes one jet trooper. The Kite and Hornet weights in each map’s spawn resource determine which arrives. Both also roll normally in reinforcement batches. Range waves add a Kite from wave 4 and a Hornet every third wave from wave 6. Survival uses its own roster.
 
-The blue **Kite** hovers high with a suppressed M14. The gold and maroon **Hornet** closes in with two automatic Glocks. Both land hard, lift off and can fly boots first at the operative. A hit launches the player into dive fire. Shoot the fuel bottle to ignite the pack, an engine to send it into a loop, or the low control box to cut thrust. Flight and pack tuning live in `data/enemies/jet/`. See the [flight demo](previews/jet_teaser.mp4) and `tests/scene/test_jet.gd`.
+**Kite** hovers high with a suppressed M14. **Hornet** closes in with two automatic Glocks. They share a leather flight suit, a polarised visor and a twin-turbine pack. Blue marks identify Kite and gold marks identify Hornet on the brow, earpieces, pods and knee plates. The 21,632-triangle flight rig uses a single surface. The hood and hose hide with the head, and each landing brace hides with its limb. The boots hang toe-down in hover, turn sole-first for the kick and roll onto the rear toe on landing.
+
+Both land hard, lift off and can fly boots first at the operative. A hit launches the player into dive fire. Shoot the fuel bottle to ignite the pack, an engine to send it into a loop, or the low control box to cut thrust. Flight and pack tuning live in `data/enemies/jet/`. See the [flight gear](previews/triad_pilots.jpg), [motion review](previews/triad_motion.mp4) and `tests/scene/test_jet.gd`. The [earlier flight demo](previews/jet_teaser.mp4) shows the original equipment.
 
 ### 8.8h Baseline HK-09 Hunter Killer
 
-In Chinatown, the hotel and Red Teak, the first hidden spot with enough headroom after the opening jet goes to the HK-09. Allow one living unit, with at least 15 arrivals between its spawn slots. Range waves include one from wave 5. The heavy chassis and the Survival roster stay separate.
+In Sandbox, Chinatown, the Golden Dragon hotel and Red Teak reserve the first hidden spot with enough headroom after the opening jet trooper for a flying HK-09F. Ground and flight units alternate after that. Both share one living slot with at least 15 arrivals between deployments. In the Range, wave 5 introduces the ground HK-09 and wave 6 introduces the HK-09F. They alternate every wave from there. Survival uses its own roster.
 
 During its 0.78 m/s walk the HK-09 calls nearby humans into the fight and shares your position every 2.2 seconds. Watch the six stages light up on its left forearm. The cannon takes 1.4 seconds to accelerate an 18 g slug, commits to its aim for the final 0.32 seconds and can fire once every 3.6 seconds. Sidestep late or break sight early. After 4.8 seconds of support and any shot in progress it loads the springs, vents and pursues at 10 m/s for up to 3.6 seconds. Aim for the red scanner. The chassis takes 21% of incoming damage and the scanner takes 85%.
 
-**Watch the three amber cells on its chest.** Each buys 250 HP, about two and a half Gunmen after armour. Break the first two in turn and the machine buckles, vents steam and cuts power to both weapons. A blue sweep of repair nanites climbs the chassis for 2.9 seconds. The machine takes another 0.7 seconds to stand. Its armour still stops rounds throughout the cycle, but hits cost it nothing. Use the break to reload, move or deal with its escort. The red eye relights as it rises. Only the centre cell lit means the next knockdown destroys it.
+The HK-09 has **1,000 HP**. The amber chest lights show the remaining thirds of its health. After 12 seconds without damage, a blue nanite sweep signals regeneration at 20 HP per second. Any damage interrupts it. A BW-6 shield throw can bank off the chassis. A full direct throw deals 23.1 damage through armour and pushes it back slightly without interrupting its attack.
 
-**Beat the repair system.** If at least 225 damage gets through in the 0.32 seconds ending on a disabling hit, the remaining repair cells burn out together. A concentrated rifle burst or one heavy rail strike can do it. The machine folds lower and stays dark. It cannot restart itself.
+**One possible rescue.** On the first lethal gunshot outside the scanner, the machine has an 85% chance to fold onto its knees and cut power. A lethal scanner hit, a single lethal hit dealing at least 500 damage after armour, or a kill from anything other than gunfire destroys it outright. There is no automatic restart. A disabled unit still occupies its wave slot.
 
-The nearest available squadmate within 30 m gives up his firing slot and runs to the machine. The other gunmen can pin you while he works. He has to reach the chassis, face it and spend 1.45 uninterrupted seconds crouching, grabbing the starter and hauling it back. Shooting him, grabbing him or knocking him away breaks the attempt. Another squadmate can try from scratch. A successful pull brings the machine back on its last cell. Otherwise the chassis burns out after 10 seconds, or after the first 1.45 seconds if the squad is already out of the fight. Only destruction awards the kill.
+The nearest available squadmate within 30 m gives up his firing slot and runs to the machine. The other gunmen can pin you while he works. He has to reach the chassis, face it and spend 1.45 uninterrupted seconds crouching, grabbing the starter and hauling it back. Shooting him, grabbing him or knocking him away breaks the attempt. Another squadmate can try from scratch. A successful pull brings the machine back with 350 HP after a 0.7 second rise. The next lethal hit destroys it. Otherwise the chassis burns out after 10 seconds, or after the first 1.45 seconds if the squad is already out of the fight. Only destruction awards the kill.
 
 The right forearm opens inside 1.65 m. Get clear during the 0.47 second windup. **RB** starts a saw struggle and ties up both hands. Each fresh **RT** press pushes the spinning edge away. Land ten presses in 2.65 real seconds to force the machine back. Holding the trigger counts once. Running out of time is lethal even with overshield.
 
 An ordinary dropkick throws you up and back into dive fire. Activate **RX-9** and shoot on the rebound. The Juggernaut can drive the machine back several metres. This requires at least 125 kg, 1.35 usable strength and 17 units of kick impulse.
 
 Tune the encounter in `data/enemies/hk09.tres` and `data/enemies/weapons/rail_cannon.tres`. See [Blender parts and first-person captures](../raw_assets/characters/hunter_killer_baseline/README.md#armament) and `tests/scene/test_hk09_combat.gd`.
+
+### 8.8i HK-09F airborne Hunter Killer
+
+Compare [portraits 29 and 30](previews/graft_enemy_guide.pdf#page=10) and [watch the HK-09F attack](previews/hk09f_attack.mp4). The HK-09F carries two armoured turbines behind its shoulders. They swivel as it banks, with the spring legs tucked up behind it. Listen for the low turbine note under the rail charge.
+
+It skims through covered routes at up to 9 m/s, climbs to about 3.8 m above open ground and strafes for a shot. A low ceiling or a narrow firing lane can keep it below that height. It dives 0.85 seconds after the shot or when you close inside 4 m. On landing it loads the springs for the standard pursuit and saw attack. The HK-09F can take off again if you open the gap. Both variants use the same armour, scanner, health and rescue rules. A disabled airborne unit cuts thrust and falls before a squadmate can restart it.
+
+The [flight controller](../src/ai/hk09/flight.gd) drives the lift frame and the in-air pose. The [Blender generator](../raw_assets/characters/hunter_killer_baseline/armament.py) builds the cross-shaft and both pivoting turbines along with the shared weapons.
 
 ### 8.9 What was built first (2026-11-15)
 

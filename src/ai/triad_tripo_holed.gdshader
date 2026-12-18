@@ -11,6 +11,7 @@ uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap;
 uniform vec4 holes[4];
 uniform vec4 hole_dirs[4];
 uniform int hole_count = 0;
+#include "res://src/ai/triad_finish.gdshaderinc"
 // xyz = rest position, w = radius (negative = exit wound).
 uniform vec4 wounds[8];
 uniform float wound_age[8];
@@ -84,8 +85,8 @@ void fragment() {
 		hole_char = max(hole_char, 1.0 - smoothstep(hr, hr * 1.9, rad));
 		hole_ember = max(hole_ember, (1.0 - smoothstep(hr, hr * 1.35, rad)) * hole_dirs[i].w);
 	}
-	vec3 col = texture(base_tex, UV).rgb;
-	vec3 orm = texture(orm_tex, UV).rgb;
+	vec3 col, orm, bump, lamp;
+	street_finish(UV, rest_pos, rest_nrm, col, orm, bump, lamp);
 	float rough = orm.g;
 	float metal = orm.b;
 
@@ -165,11 +166,11 @@ void fragment() {
 	float dist = length(VERTEX);
 	float rim = fres * fres * fres * rim_strength * rim_alive * (0.25 + 0.75 * smoothstep(4.0, 24.0, dist)) * (1.0 - c);
 	float fill = fill_light * (0.35 + 0.65 * facing) * (0.5 + 0.5 * smoothstep(3.0, 20.0, dist)) * (0.35 + 0.65 * rim_alive);
-	EMISSION = rim_color * rim + col * fill * (1.0 - c) + vec3(1.0, 0.32, 0.05) * hole_ember * 4.0;
+	EMISSION = lamp * rim_alive * (1.0 - c) * (1.0 - wet) + rim_color * rim + col * fill * (1.0 - c) + vec3(1.0, 0.32, 0.05) * hole_ember * 4.0;
 	ROUGHNESS = mix(mix(rough, 0.18, wet), 0.95, c);
 	METALLIC = metal * (1.0 - wet);
 	SPECULAR = mix(0.5, 0.65, wet);
 	AO = mix(orm.r, 1.0, flay_m);
 	AO_LIGHT_AFFECT = 0.4;
-	NORMAL_MAP = mix(texture(normal_tex, UV).rgb, vec3(0.5, 0.5, 1.0), flay_m);
+	NORMAL_MAP = mix(bump, vec3(0.5, 0.5, 1.0), flay_m);
 }

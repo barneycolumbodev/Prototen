@@ -1,5 +1,5 @@
 extends GutTest
-## The jet troopers (docs/design.md §8.8g): triad men on scrap turbojet packs.
+## The jet troopers (docs/design.md §8.8g) wear a common flight rig.
 ## They drop in and land hard, then hover and shoot; where the pack is hit
 ## decides how they come down; now and then one flies in boots first and
 ## kicks the operative into the dive-fire stance.
@@ -81,6 +81,10 @@ func test_pack_helmet_and_guns_are_fitted() -> void:
 	await wait_physics_frames(2)
 	for e: Enemy in [kite, hornet]:
 		assert_not_null(e.jet, "JetBrain on a jet trooper")
+		assert_eq(e.body.look.whole_body().mesh, &"tp_jet_pilot", "dedicated flight suit")
+		var fabric: int = e.body.material.get_shader_parameter(&"fabric")
+		assert_eq(fabric, 8, "worn leather")
+		assert_eq(e.jet.hw.mesh.mesh.get_surface_count(), 1, "one surface for the whole flight rig")
 		assert_not_null(e.jet.hw.mesh, "the pack, frame and helmet on his skeleton")
 		assert_eq(e.jet.hw.hitboxes.size(), 4, "two engines, the fuel bottle and the control box")
 		assert_eq(e.jet.hw.hitboxes[0].collision_layer, Ballistics.LAYER_HITBOX)
@@ -89,8 +93,8 @@ func test_pack_helmet_and_guns_are_fitted() -> void:
 	assert_not_null(hornet.jet.hw.left_gun, "the Hornet carries a Glock in each hand")
 	var gold: Color = hornet.jet.hw.material.get_shader_parameter(&"paint_color")
 	var blue: Color = kite.jet.hw.material.get_shader_parameter(&"paint_color")
-	assert_gt(gold.r, gold.b, "the Hornet's helmet is gold")
-	assert_gt(blue.b, blue.r, "the Kite's helmet is blue")
+	assert_gt(gold.r, gold.b, "gold Hornet markings")
+	assert_gt(blue.b, blue.r, "blue Kite markings")
 	for f: String in DirAccess.get_files_at("res://assets/characters/jet_rig/textures"):
 		if f.ends_with(".png.import"):
 			var imp: ConfigFile = ConfigFile.new()
@@ -99,6 +103,65 @@ func test_pack_helmet_and_guns_are_fitted() -> void:
 			assert_eq(mode, 2, "%s: VRAM-compressed on the phone" % f)
 	for bank: StringName in [&"jet_thrust", &"jet_land", &"jet_ignite", &"jet_kick_hit", &"m14_shot", &"glock_shot"]:
 		assert_gt(Sfx.bank(bank).size(), 0, "sound bank %s" % bank)
+
+
+func test_flight_gear_keeps_the_visor_and_cut_masks() -> void:
+	var e := _spawn(Vector3(0, 0, 4))
+	var rig := e.jet.hw
+	var colors: PackedColorArray = rig.mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var parts: Dictionary = {}
+	var lens := 0
+	var paint := 0
+	var hot := 0
+	for c in colors:
+		var part := floori(c.r * 16.0)
+		parts[part] = true
+		if c.b > 0.9 and part == 8:
+			lens += 1
+		elif c.b > 0.2:
+			paint += 1
+		if c.g > 0.9 and part == 0:
+			hot += 1
+	assert_eq(parts.size(), 9, "head, chest, waist and six leg pieces")
+	assert_gt(lens, 0, "polarised glass on the helmet")
+	assert_gt(hot, 0, "engine heat on the pack")
+	assert_between(paint, 1, colors.size() / 5, "markings stay local")
+	e.body.severed[&"head"] = true
+	e.body.severed[&"shin_R"] = true
+	rig._process(0.0)
+	var hidden: int = rig.material.get_shader_parameter(&"hidden_mask")
+	assert_eq(hidden, (1 << 8) | (1 << 6) | (1 << 7), "hide mask, hose and lower right brace")
+
+
+func test_boot_angles_and_landing_clearance() -> void:
+	var e := _spawn(Vector3(0, 0, 3))
+	var sk := e.body.skeleton
+	var anim := e.body.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	e.body._tree.active = false
+	for clip: StringName in [&"jet_hover", &"jet_akimbo", &"jet_kick"]:
+		anim.play(clip)
+		anim.seek(0.27, true)
+		for side: String in ["L", "R"]:
+			var id := sk.find_bone("foot." + side)
+			var rot := sk.get_bone_global_pose(id).basis * sk.get_bone_global_rest(id).basis.inverse()
+			# The triad rig faces +Z in Godot.
+			if clip == &"jet_kick":
+				assert_gt((rot * Vector3.DOWN).z, 0.65, "sole leads the kick")
+			else:
+				assert_lt((rot * Vector3.BACK).y, -0.35, "toes hang in " + String(clip))
+	anim.play(&"jet_land")
+	var rear := sk.find_bone("foot.R")
+	var toe := Vector3(0, -0.088, 0.218)
+	var rest := sk.get_bone_global_rest(rear)
+	var weapon := sk.find_bone(&"weapon")
+	var muzzle := e.body.gun.transform * kite_cfg.muzzle
+	for frame in 43:
+		anim.seek(frame / 30.0, true)
+		var foot := sk.get_bone_global_pose(rear)
+		var at := foot.origin + foot.basis * rest.basis.inverse() * toe
+		assert_between(at.y, -0.035, 0.035, "rear toe plants at frame %d" % frame)
+		var tip := sk.get_bone_global_pose(weapon) * muzzle
+		assert_gt(tip.y, 0.10, "M14 clears the ground at frame %d" % frame)
 
 
 func test_drops_in_lands_then_hovers_and_shoots() -> void:

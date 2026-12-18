@@ -13,6 +13,7 @@ var wind: float = 0.0
 var banks: int = 0
 var path: ShieldPath
 var view: ShieldView
+var _impact := AugHit.weapon_named("BW-6 Bulwark")
 var _bash_cd: float = 0.0
 var _dir: Vector3
 var _at: Vector3
@@ -271,7 +272,7 @@ func _bash() -> void:
 
 
 func _bash_hit(target: Node) -> void:
-	var at: Vector3 = FieldImpact.center(target)
+	var at: Vector3 = ShieldPath.contact_center(target)
 	if mode != Mode.BASH or not FieldImpact.clear_path(player, player.camera().global_position, at):
 		return
 	var damage: float = cfg.bash_damage * body.stat(&"melee_power") * body.usable_strength()
@@ -284,15 +285,20 @@ func _bash_hit(target: Node) -> void:
 
 
 func _slam(target: Node, damage: float, push: float, full_throw: bool = false) -> void:
-	var at: Vector3 = FieldImpact.center(target)
+	var at: Vector3 = ShieldPath.contact_center(target)
 	var enemy: Enemy = target as Enemy
 	# Pop before damage so a lethal bank still leaves a catchable weapon.
 	if enemy and (mode == Mode.BASH or full_throw or banks > 0):
 		enemy.try_pop_weapon(player, 1.0)
 	var stun: float = cfg.full_throw_stun if full_throw else 0.55
-	FieldImpact.hit(target, player, damage, (_dir + Vector3.UP * 0.32) * push, stun)
+	if target is HunterKiller:
+		var robot := target as HunterKiller
+		AugHit.strike(robot.chest, _impact, player, at, _dir, damage, push, damage, DamageInfo.Type.BLUNT, false)
+		robot.shield_impact(_dir, push)
+	else:
+		FieldImpact.hit(target, player, damage, (_dir + Vector3.UP * 0.32) * push, stun)
 	Fx._emit(&"sparks", at, -_dir, cfg.glow_color, 8, 1.5)
-	Sfx.play_at(&"impact_flesh", at, 2.0)
+	Sfx.play_at(&"impact_metal" if target is HunterKiller else &"impact_flesh", at, 2.0)
 	Sfx.play_at(&"bw6_hit", at, 1.0, 0.12)
 	_flash = 1.0
 	if full_throw:
