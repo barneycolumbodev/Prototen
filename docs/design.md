@@ -1296,7 +1296,7 @@ Tune the encounter in `data/enemies/hk09.tres` and `data/enemies/weapons/rail_ca
 
 ### 8.8i HK-09F airborne Hunter Killer
 
-Compare [portraits 29 and 30](previews/graft_enemy_guide.pdf#page=10). The HK-09F carries two armoured turbines behind its shoulders. They swivel as it banks, with the spring legs tucked up behind it. Listen for the low turbine note under the rail charge.
+Compare [portraits 29 and 30](previews/graft_enemy_guide.pdf#page=10) and [watch the HK-09F attack](previews/hk09f_attack.mp4). The HK-09F carries two armoured turbines behind its shoulders. They swivel as it banks, with the spring legs tucked up behind it. Listen for the low turbine note under the rail charge.
 
 It skims through covered routes at up to 9 m/s, climbs to about 3.8 m above open ground and strafes for a shot. A low ceiling or a narrow firing lane can keep it below that height. It dives 0.85 seconds after the shot or when you close inside 4 m. On landing it loads the springs for the standard pursuit and saw attack. The HK-09F can take off again if you open the gap. Both variants use the same armour, scanner, health and rescue rules. A disabled airborne unit cuts thrust and falls before a squadmate can restart it.
 
