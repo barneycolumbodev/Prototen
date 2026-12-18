@@ -5,10 +5,11 @@ extends CharacterBody3D
 
 signal died
 
-enum State { SUPPORT, PURSUIT, CUT, STRUGGLE, STAGGER, DOWN, RESTART, DEAD }
+enum State { SUPPORT, PURSUIT, CUT, STRUGGLE, STAGGER, DOWN, RESTART, DEAD, FLIGHT }
 
 const RIG := preload("res://src/ai/hk09/hk09.tscn")
 const ROLE := "hk09"
+const AIR_ROLE := "hk09f"
 const COVER := Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS
 const CONTACT := 1.14
 
@@ -17,6 +18,7 @@ var player: Player
 var squad: Squad
 var rig: HK09
 var kit: HK09Armament
+var flight: HK09Flight
 var nav := NavigationAgent3D.new()
 var state := State.SUPPORT
 var alive := true
@@ -40,7 +42,7 @@ var _eye: HitboxPart
 var chest: HitboxPart
 
 
-static func spawn(level: Node3D, team: Squad, at: Vector3) -> HunterKiller:
+static func spawn(level: Node3D, team: Squad, at: Vector3, role := ROLE) -> HunterKiller:
 	var robot := HunterKiller.new()
 	robot.player = team.player()
 	robot.squad = team
@@ -48,7 +50,16 @@ static func spawn(level: Node3D, team: Squad, at: Vector3) -> HunterKiller:
 	robot.global_position = at
 	var offset := robot.player.global_position - at
 	robot.rotation.y = atan2(offset.x, offset.z)
+	if role == AIR_ROLE:
+		robot.fit_turbines()
 	return robot
+
+
+func fit_turbines() -> void:
+	flight = HK09Flight.new(chest, kit.skeleton)
+	for side: int in [-1, 1]:
+		_zone("Thorax", Vector3(side * 0.598, 0.28, -0.355), Vector3(0.30, 0.77, 0.33))
+	_enter(State.FLIGHT)
 
 
 func _ready() -> void:
@@ -250,6 +261,11 @@ func _recover(delta: float) -> void:
 
 
 func _enter(next: State) -> void:
+	if state == State.FLIGHT:
+		flight.cut_power()
+		floor_snap_length = 0.38
+		if next not in [State.DOWN, State.DEAD]:
+			rig.walk()
 	state = next
 	_time = 0.0
 	_charge = 0.0
@@ -258,6 +274,10 @@ func _enter(next: State) -> void:
 	if rig.mode != HK09.Mode.WALK and state not in [State.RESTART, State.DEAD]:
 		rig.walk()
 	match state:
+		State.FLIGHT:
+			floor_snap_length = 0.0
+			flight.launch()
+			Sfx.play_at(&"hk09_purge", global_position + Vector3.UP * 1.8, 0.0)
 		State.SUPPORT:
 			_orders = 0.0
 		State.PURSUIT:
@@ -322,9 +342,12 @@ func _steer(target: Vector3, delta: float) -> Vector3:
 func _physics_process(delta: float) -> void:
 	_time += TimeControl.real_delta(delta) if state == State.STRUGGLE else delta
 	if not alive:
+		if flight and not is_on_floor():
+			velocity.y = minf(0.0, velocity.y) - 22.0 * delta
+			move_and_slide()
 		rig.rotation.x = -smoothstep(0.0, 0.72, _time) * PI * 0.5
 		rig.position.y = 0.24 * absf(sin(rig.rotation.x))
-		if _time >= 0.72:
+		if _time >= 0.72 and (not flight or is_on_floor() or _time >= 3.0):
 			Sfx.play_at(&"hk09_run", global_position, 4.0)
 			set_physics_process(false)
 			get_tree().create_timer(6.0).timeout.connect(queue_free)
@@ -336,6 +359,9 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(player) or player.dead:
 		if state != State.SUPPORT or _charge > 0:
 			_enter(State.SUPPORT)
+		if flight and not is_on_floor():
+			velocity = Vector3.DOWN * (maxf(0.0, -velocity.y) + 22.0 * delta)
+			move_and_slide()
 		kit.update(delta, Vector3.INF, 0.0, Vector3.INF)
 		return
 
@@ -355,7 +381,12 @@ func _physics_process(delta: float) -> void:
 	elif not hidden:
 		_last_known = target
 	var dir := Vector3.ZERO
-	if state == State.STRUGGLE:
+	if flight and state == State.SUPPORT and distance > 5.0 and _time > 1.0 and _charge <= 0.0:
+		_enter(State.FLIGHT)
+	if state == State.FLIGHT:
+		if _last_known.is_finite():
+			dir = (_last_known - global_position).slide(Vector3.UP).normalized()
+	elif state == State.STRUGGLE:
 		dir = offset.normalized()
 	elif _last_known.is_finite():
 		dir = _steer(_last_known, delta)
@@ -372,13 +403,20 @@ func _physics_process(delta: float) -> void:
 	if state in [State.SUPPORT, State.PURSUIT] and in_reach and facing > 0.64:
 		_enter(State.CUT)
 
+	if state in [State.SUPPORT, State.FLIGHT]:
+		_orders -= delta
+		if visible_now and _orders <= 0.0 and squad and squad.hunt:
+			_orders = config.command_interval
+			if squad.direct_attack(global_position, target, config.command_radius):
+				Sfx.play_at(&"hk09_order", head_position(), 1.0)
+
 	match state:
+		State.FLIGHT:
+			var destination := _last_known if _last_known.is_finite() else global_position
+			motion = flight.steer(self, destination, visible_now, delta)
+			shoot = _charge_cannon(delta, visible_now and facing > 0.88 and not flight.diving,
+					eye - Vector3.UP * 0.29)
 		State.SUPPORT:
-			_orders -= delta
-			if visible_now and _orders <= 0.0 and squad and squad.hunt:
-				_orders = config.command_interval
-				if squad.direct_attack(global_position, target, config.command_radius):
-					Sfx.play_at(&"hk09_order", head_position(), 1.0)
 			if _time >= config.support_seconds and _charge <= 0.0 and dir != Vector3.ZERO:
 				_enter(State.PURSUIT)
 			else:
@@ -409,19 +447,29 @@ func _physics_process(delta: float) -> void:
 			if _time >= config.stagger_seconds:
 				_enter(State.SUPPORT)
 
-	velocity = motion + _shield_push + Vector3.UP * (minf(velocity.y, 0.0) - 22.0 * delta)
+	if state != State.FLIGHT:
+		motion.y = minf(velocity.y, 0.0) - 22.0 * delta
+	velocity = motion + _shield_push
 	_shield_push = _shield_push.move_toward(Vector3.ZERO, 13.0 * delta)
 	move_and_slide()
 	var pace := clampf(get_real_velocity().slide(Vector3.UP).length() / maxf(HK09.SPEED[rig.mode], 0.1), 0, 1)
 	if rig.mode == HK09.Mode.BRACE or state == State.STAGGER:
 		pace = 1.0
-	rig.advance_gait(delta * pace)
+	if state == State.FLIGHT:
+		flight.pose(rig, global_basis.inverse() * velocity)
+		if flight.diving and is_on_floor():
+			_enter(State.PURSUIT)
+			shoot = false
+	else:
+		rig.advance_gait(delta * pace)
 	var flinch := sin(PI * _time / config.stagger_seconds) if state == State.STAGGER else 0.0
 	rig.rotation.x = flinch * 0.19
 	var motor_delta := TimeControl.real_delta(delta) if state == State.STRUGGLE else delta
 	kit.update(motor_delta, _lock, _charge / config.cannon.charge_time, blade)
 	if shoot:
 		_fire()
+		if state == State.FLIGHT:
+			flight.fired()
 
 
 func _charge_cannon(delta: float, can_track: bool, at: Vector3) -> bool:

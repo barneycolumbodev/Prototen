@@ -88,6 +88,7 @@ func test_sandbox_opens_with_jet_and_hunter() -> void:
 	assert_not_null(spawner.hunter)
 	if is_instance_valid(spawner.hunter):
 		var bot: HunterKiller = spawner.hunter
+		assert_not_null(bot.flight)
 		var start := bot.global_position
 		await wait_seconds(6.0)
 		assert_gt(start.distance_to(bot.global_position), 1.0, "the hunter can leave its spawn")

@@ -108,7 +108,7 @@ static func composition(n: int) -> Array[String]:
 	if n >= 6 and n % 3 == 0:
 		out.append("hornet")
 	if n >= 5:
-		out.append(HunterKiller.ROLE)
+		out.append(HunterKiller.AIR_ROLE if n % 2 == 0 else HunterKiller.ROLE)
 	while out.size() < count:
 		out.append("gunman")
 	return out
@@ -170,10 +170,10 @@ func _alive() -> int:
 
 func _spawn(role: String) -> Enemy:
 	var at: Vector3 = _pick_spawn()
-	if role == HunterKiller.ROLE:
+	if role in [HunterKiller.ROLE, HunterKiller.AIR_ROLE]:
 		if is_instance_valid(hunter):
 			hunter.queue_free()
-		hunter = HunterKiller.spawn(room, squad, at)
+		hunter = HunterKiller.spawn(room, squad, at, role)
 		hunter.died.connect(func() -> void: kills += 1)
 		return null
 	var e: Enemy = _spawn_one(role, at)

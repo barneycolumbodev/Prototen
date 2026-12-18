@@ -12,13 +12,17 @@ The baseline keeps the single red optic, three amber chest cells and exposed cla
 
 The [combat controller](../../../src/ai/hk09/hunter_killer.gd) drives the existing locomotion rig. The [arm poses](../../../src/ai/hk09/armament.gd) use elbow hardpoints on `Forearm.L` and `Forearm.R`. The left cannon carries six copper stages around a split muzzle. The right cassette conceals a 308 mm black titanium–tungsten composite disc with a continuous ground edge. The hinge swings out and the spindle reaches roughly 12,800 rpm. Keep `Hinge` and `Disc` as separate pivots and `Induction` as a separate mesh so the charge shader can address it.
 
-Run these commands from the project root with Blender 5.2's Python module and the audio dependencies below. The generator writes the two weapon GLBs in `assets/characters/hk09/` without rebuilding the body or changing the Blender master.
+Run these commands from the project root with Blender 5.2's Python module and the audio dependencies below. The generator writes the two weapon GLBs and the HK-09F lift frame in `assets/characters/hk09/` without rebuilding the body or changing the Blender master.
 
 ```sh
 python raw_assets/characters/hunter_killer_baseline/armament.py
 python raw_assets/audio/build_hk09_combat.py
 bash tools/check.sh -gselect=test_hk09
 ```
+
+## Flight variant
+
+[Compare the two Hunters on page 10 of the field guide](../../../docs/previews/graft_enemy_guide.pdf#page=10). The flight unit uses the baseline rig and both weapon hardpoints. The additional `lift_frame.glb` bolts to the thorax. Keep `VectorL` and `VectorR` separate so each turbine rotates around the shaft. The exhaust cones start 478 mm below the pivots. [HK09Flight](../../../src/ai/hk09/flight.gd) inherits the rig’s neutral pose, then banks the pelvis and solves the knees before the cannon tracks the player.
 
 ## Scale
 

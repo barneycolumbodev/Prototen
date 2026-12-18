@@ -349,3 +349,61 @@ func test_mass_and_usable_strength_needed_to_stagger() -> void:
 	var z := robot.global_position.z
 	await wait_until(func() -> bool: return robot.state == HunterKiller.State.SUPPORT, 2.0)
 	assert_lt(robot.global_position.z, z - 3.0)
+
+
+func test_flight_variant_climbs_banks_and_dives_after_a_rail_shot() -> void:
+	var waves := room.wave_mode
+	waves.squad = team
+	assert_has(WaveMode.composition(5), HunterKiller.ROLE)
+	assert_has(WaveMode.composition(6), HunterKiller.AIR_ROLE)
+	assert_does_not_have(WaveMode.composition(6), HunterKiller.ROLE)
+	waves._spawn(HunterKiller.AIR_ROLE)
+	var robot := waves.hunter
+	robot.global_position = player.global_position + Vector3.FORWARD * 11.0
+	robot.rotation.y = 0.0
+	var shots: Array[Vector3] = []
+	EventBus.shot_fired.connect(func(who: Node, at: Vector3, _dir: Vector3) -> void:
+		if who == robot:
+			shots.append(at), CONNECT_ONE_SHOT)
+	var hp := player.health
+	await wait_physics_frames(60)
+	assert_eq(robot.state, HunterKiller.State.FLIGHT)
+	assert_gt(robot.global_position.y, 2.5)
+	assert_gt(absf(robot.global_position.x), 1.0)
+	assert_true(robot.flight._exhausts[0].is_visible_in_tree())
+	assert_true(shots.is_empty())
+	await wait_physics_frames(40)
+	assert_eq(shots.size(), 1)
+	if not shots.is_empty():
+		assert_gt(shots[0].y, player.camera().global_position.y + 2.0)
+	assert_lt(player.health, hp)
+	player.invulnerable = true
+	await wait_until(func() -> bool: return robot.state == HunterKiller.State.CUT, 5.0)
+	assert_eq(robot.state, HunterKiller.State.CUT)
+	assert_true(robot.is_on_floor())
+	assert_false(robot.flight._exhausts[0].visible)
+	assert_eq(waves._alive(), 1)
+
+
+func test_flight_variant_loses_thrust_and_holds_slot_until_burnout() -> void:
+	var waves := room.wave_mode
+	waves.squad = team
+	waves._spawn(HunterKiller.AIR_ROLE)
+	var robot := waves.hunter
+	robot.global_position = player.global_position + Vector3.FORWARD * 10.0
+	await wait_physics_frames(56)
+	assert_gt(robot.global_position.y, 2.0)
+	assert_eq(robot.health, 1000.0)
+	_prepare_rescue(robot)
+	_hit(robot, 115)
+	assert_eq(robot.state, HunterKiller.State.DOWN)
+	assert_false(robot.flight._engine.playing)
+	assert_false(robot.flight._exhausts[1].visible)
+	await wait_physics_frames(48)
+	assert_true(robot.is_on_floor())
+	assert_not_null(robot.ripcord)
+	assert_eq(waves._alive(), 1)
+	assert_eq(waves.kills, 0)
+	await wait_physics_frames(50)
+	assert_eq(waves.kills, 1)
+	assert_eq(waves._alive(), 0)
