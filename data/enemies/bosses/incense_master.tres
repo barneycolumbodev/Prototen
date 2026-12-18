@@ -11,4 +11,5 @@ title = "THE INCENSE MASTER"
 subtitle = "438  ·  Triad enforcer  ·  black-market Gauss arm"
 drop = ExtResource("4")
 hardware = ExtResource("2")
+pendant_offset = Vector3(0, 0.023, 0.023)
 cannon_round = ExtResource("3")

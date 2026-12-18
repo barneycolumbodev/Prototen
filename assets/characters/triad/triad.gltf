@@ -6894,6 +6894,10 @@
 				}
 			],
 			"name":"chop",
+			"extras":{
+				"hit_time":0.46,
+				"recovery_start":0.56
+			},
 			"samplers":[
 				{
 					"input":344,
@@ -16914,6 +16918,11 @@
 				}
 			],
 			"name":"jet_land",
+			"extras":{
+				"brace_time":0.16,
+				"rear_toe_roll_start":0.95,
+				"rear_toe_roll_end":1.4
+			},
 			"samplers":[
 				{
 					"input":1099,

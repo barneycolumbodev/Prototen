@@ -3,8 +3,8 @@ shader_type spatial;
 // docs/design.md §8.8f): one skinned mesh on the triad skeleton, one draw.
 // Vertex colour R is the part ((index + 0.5) / 16: chest, hips, thigh.L, shin.L,
 // foot.L, thigh.R, shin.R, foot.R, head), hidden when that limb is cut off; G is
-// 1 on the nozzles, which glow with `heat`; B is the helmet's tint: 1/3 the
-// paint, 2/3 the accent (undersides), 1 the polarised visor (a dark mirror with
+// 1 on the nozzles, which glow with `heat`; B marks 1/3 for unit paint,
+// 2/3 for pod trim, 1 for the polarised visor (a dark mirror with
 // a thin-film sheen). Rim and fill light as on the men (triad_tripo.gdshader).
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_schlick_ggx;
 
@@ -19,7 +19,7 @@ uniform vec3 rim_color : source_color = vec3(0.62, 0.72, 0.85);
 uniform float rim_strength = 0.8;
 uniform float rim_alive : hint_range(0.0, 1.0) = 1.0;
 uniform float fill_light = 0.3;
-// The helmet's paint per variant (JetConfig): colour, accent, and the visor's sheen.
+// JetConfig selects the unit paint, pod trim and visor reflection tint.
 uniform vec3 paint_color : source_color = vec3(0.1, 0.35, 0.9);
 uniform vec3 accent_color : source_color = vec3(0.04, 0.08, 0.2);
 uniform float paint_metallic = 0.55;
@@ -50,8 +50,7 @@ void fragment() {
 		float painted = smoothstep(0.32, 0.5, lum);
 		vec3 shade = paint_color * (lum / 0.58);
 		if (region > 1.5) {
-			// The accent goes on the undersides and the trim, whose bake is dark: a
-			// lower gate, and a shade that doesn't follow the bake down to black.
+			// Keep the narrower trim visible on the shaded sides of the pods.
 			painted = smoothstep(0.03, 0.14, lum);
 			shade = accent_color * (0.8 + 0.5 * clamp(lum / 0.58, 0.0, 1.5));
 		}
@@ -59,13 +58,15 @@ void fragment() {
 		rough = mix(rough, paint_rough, painted);
 		metal = mix(metal, paint_metallic, painted);
 	} else if (region > 2.5) {
-		// Polarised glass: a near-black mirror; at a glance its film throws colour.
-		float film = fres * 1.6 + 0.15;
-		vec3 iri = 0.5 + 0.5 * cos(6.2832 * (film + vec3(0.0, 0.33, 0.67)));
-		col = mix(vec3(0.02, 0.022, 0.03), visor_tint * 0.55 + iri * 0.25, 0.35 + 0.5 * fres);
-		rough = 0.06;
-		metal = 0.85;
-		sheen = (visor_tint * 0.6 + iri * 0.4) * (0.04 + 0.35 * fres * fres);
+		// Smoked polarised glass, with a cool sky band in the upper lens.
+		vec3 reflected = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
+		float sky = smoothstep(-0.50, 0.47, reflected.y);
+		float horizon = 1.0 - smoothstep(0.0, 0.070, abs(reflected.y + 0.18));
+		vec3 film = mix(vec3(0.065, 0.123, 0.155), visor_tint, 0.17 + 0.28 * fres);
+		col = vec3(0.008, 0.012, 0.015) + film * (0.07 + 0.32 * sky);
+		rough = 0.105;
+		metal = 0.75;
+		sheen = film * (0.06 + 0.30 * sky + 0.62 * horizon + 0.34 * fres * fres);
 	}
 	col = mix(col, vec3(0.03, 0.025, 0.02), char_amount * 0.8);
 	ALBEDO = col;

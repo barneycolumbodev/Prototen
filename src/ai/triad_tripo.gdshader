@@ -9,6 +9,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_s
 uniform sampler2D base_tex : source_color, filter_linear_mipmap;
 uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap;
+#include "res://src/ai/triad_finish.gdshaderinc"
 // xyz = rest position, w = radius (negative = exit wound).
 uniform vec4 wounds[8];
 // Seconds since each wound (blood soaks out and runs).
@@ -53,8 +54,8 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 col = texture(base_tex, UV).rgb;
-	vec3 orm = texture(orm_tex, UV).rgb;
+	vec3 col, orm, bump, lamp;
+	street_finish(UV, rest_pos, rest_nrm, col, orm, bump, lamp);
 	float rough = orm.g;
 	float metal = orm.b;
 
@@ -123,11 +124,11 @@ void fragment() {
 	float dist = length(VERTEX);
 	float rim = fres * fres * fres * rim_strength * rim_alive * (0.25 + 0.75 * smoothstep(4.0, 24.0, dist)) * (1.0 - c);
 	float fill = fill_light * (0.35 + 0.65 * facing) * (0.5 + 0.5 * smoothstep(3.0, 20.0, dist)) * (0.35 + 0.65 * rim_alive);
-	EMISSION = rim_color * rim + col * fill * (1.0 - c);
+	EMISSION = lamp * rim_alive * (1.0 - c) * (1.0 - wet) + rim_color * rim + col * fill * (1.0 - c);
 	ROUGHNESS = mix(mix(rough, 0.18, wet), 0.95, c);
 	METALLIC = metal * (1.0 - wet);
 	SPECULAR = mix(0.5, 0.65, wet);
 	AO = orm.r;
 	AO_LIGHT_AFFECT = 0.4;
-	NORMAL_MAP = texture(normal_tex, UV).rgb;
+	NORMAL_MAP = bump;
 }
