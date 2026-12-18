@@ -57,7 +57,7 @@ func test_textures_are_vram_compressed() -> void:
 			"res://assets/weapons/mp5/textures/mp5", "res://assets/weapons/glock22/textures/glock22",
 			"res://assets/weapons/aug/textures/aug", "res://assets/characters/fp_arms_aug/textures/fp_arms_aug",
 			"res://assets/weapons/mp40/textures/mp40", "res://assets/characters/fp_arms_mp40/textures/fp_arms_mp40",
-			"res://assets/weapons/fenrir/textures/fenrir", "res://assets/weapons/bolter/textures/bolter", "res://assets/characters/fp_arms_bolter/textures/fp_arms_bolter",
+			"res://assets/weapons/kestrel/textures/kestrel", "res://assets/weapons/fenrir/textures/fenrir", "res://assets/weapons/bolter/textures/bolter", "res://assets/characters/fp_arms_bolter/textures/fp_arms_bolter",
 			"res://assets/weapons/governor/textures/governor",
 			"res://assets/characters/fp_arms_governor/textures/fp_arms_governor",
 			"res://assets/characters/operative/textures/operative", "res://assets/characters/operative/textures/operative_head"]:
@@ -344,7 +344,7 @@ func test_m14p_arms_budget() -> void:
 
 func test_every_gun_has_a_wheel_icon() -> void:
 	for path: String in ["pistol_57", "mg42", "saiga12k", "rail_carbine", "m14p", "mp5", "glock22", "m32", "governor",
-			"slagger", "aug", "spas12", "magnum44", "mp40", "bolter", "fenrir"]:
+			"slagger", "aug", "spas12", "magnum44", "mp40", "bolter", "fenrir", "kestrel"]:
 		var d: WeaponData = load("res://data/weapons/%s.tres" % path) as WeaponData
 		assert_not_null(d.icon, "%s has a weapon wheel icon" % path)
 
@@ -423,3 +423,15 @@ func test_bolter_parts_size_and_budget() -> void:
 	var rnd_tris: int = _tris(rnd)
 	rnd.free()
 	assert_lt(rnd_tris, 3000, "the bolt in flight (%d tris)" % rnd_tris)
+
+
+func test_kestrel_bakes_six_parts_to_one_atlas() -> void:
+	var gun := (load("res://assets/weapons/kestrel/kestrel.gltf") as PackedScene).instantiate()
+	var parts := _meshes(gun)
+	assert_eq(parts.size(), 6)
+	assert_lt(_tris(gun), 25000)
+	for part: MeshInstance3D in parts:
+		assert_eq(part.mesh.get_surface_count(), 1)
+		assert_same(part.mesh.surface_get_material(0), parts[0].mesh.surface_get_material(0))
+		assert_lt(part.get_aabb().size.z, 0.16, "no stray parts along the flank")
+	gun.free()

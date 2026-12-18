@@ -10,6 +10,8 @@ const GROUP: StringName = &"aim_assist_targets"
 var config: AimAssistConfig
 ## Set by the weapon: 0..1 aim-down-sights amount.
 var ads: float = 0.0
+## Keep the assist region and pull speed constant in screen space at high power.
+var angular_scale: float = 1.0
 ## Last frame's state, for the HUD/debug.
 var on_target: bool = false
 
@@ -30,8 +32,9 @@ func apply(player: Player, rate: Vector2, delta: float) -> Vector2:
 	var best_angle: float = INF
 	var best_radius: float = 0.0
 	var max_d: float = config.max_distance
+	var slowdown_radius: float = config.slowdown_radius_deg * angular_scale
 	var coarse_d2: float = (max_d + 2.5) * (max_d + 2.5)
-	var cos_coarse: float = cos(deg_to_rad(minf(config.slowdown_radius_deg * 2.5 + 14.0, 85.0)))
+	var cos_coarse: float = cos(deg_to_rad(minf(slowdown_radius * 2.5 + 14.0, 85.0)))
 	for node: Node in player.get_tree().get_nodes_in_group(GROUP):
 		var n3: Node3D = node as Node3D
 		if n3 != null:
@@ -52,7 +55,7 @@ func apply(player: Player, rate: Vector2, delta: float) -> Vector2:
 				if dist > max_d or dist < 0.3:
 					continue
 				var angle: float = rad_to_deg(forward.angle_to(to))
-				var radius: float = config.slowdown_radius_deg * clampf(10.0 / dist, 0.35, 2.5)
+				var radius: float = slowdown_radius * clampf(10.0 / dist, 0.35, 2.5)
 				if angle < radius and angle < best_angle and has_line_of_sight(player, eye, p, node):
 					best_angle = angle
 					best = p
@@ -69,7 +72,7 @@ func apply(player: Player, rate: Vector2, delta: float) -> Vector2:
 				if dist > max_d or dist < 0.3:
 					continue
 				var angle: float = rad_to_deg(forward.angle_to(to))
-				var radius: float = config.slowdown_radius_deg * clampf(10.0 / dist, 0.35, 2.5)
+				var radius: float = slowdown_radius * clampf(10.0 / dist, 0.35, 2.5)
 				if angle < radius and angle < best_angle and has_line_of_sight(player, eye, p, node):
 					best_angle = angle
 					best = p
@@ -84,7 +87,7 @@ func apply(player: Player, rate: Vector2, delta: float) -> Vector2:
 			if dist > max_d or dist < 0.3:
 				continue
 			var angle: float = rad_to_deg(forward.angle_to(to))
-			var radius: float = config.slowdown_radius_deg * clampf(10.0 / dist, 0.35, 2.5)
+			var radius: float = slowdown_radius * clampf(10.0 / dist, 0.35, 2.5)
 			if angle < radius and angle < best_angle and has_line_of_sight(player, eye, p, node):
 				best_angle = angle
 				best = p
@@ -98,10 +101,10 @@ func apply(player: Player, rate: Vector2, delta: float) -> Vector2:
 	var slow: float = clampf(1.0 - (1.0 - config.slowdown) * perc, 0.05, 1.0)
 	var out: Vector2 = rate * lerpf(slow, 1.0, best_angle / best_radius)
 	# Pull while aimed, only when the player is moving the stick.
-	if ads > 0.5 and rate.length() > config.pull_needs_input and best_angle < config.pull_radius_deg * clampf(10.0 / eye.distance_to(best), 0.35, 2.5):
+	if ads > 0.5 and rate.length() > config.pull_needs_input and best_angle < config.pull_radius_deg * angular_scale * clampf(10.0 / eye.distance_to(best), 0.35, 2.5):
 		var local: Vector3 = cam.global_basis.inverse() * (best - eye)
 		var want: Vector2 = Vector2(rad_to_deg(atan2(local.x, -local.z)), -rad_to_deg(atan2(local.y, -local.z)))
-		var step: Vector2 = want.limit_length(config.pull_deg_s * perc * ads * delta)
+		var step: Vector2 = want.limit_length(config.pull_deg_s * angular_scale * perc * ads * delta)
 		out += step / maxf(delta, 0.0001)
 	return out
 

@@ -212,3 +212,13 @@ func test_second_pick_cannot_silently_evict_an_active_or_spend_creds() -> void:
 	assert_eq(r.economy.creds, 500)
 	assert_eq(r.loadout.slot_of(&"vj4_vector_thrusters"), 2)
 	assert_eq(r.loadout.slot_of(&"mw7_monofilament_whip"), 3)
+
+
+func test_kestrel_enters_drops_and_terminal_at_wave_four() -> void:
+	var r := _run()
+	var rifle := cfg.item_by_id(&"kestrel")
+	assert_not_null(rifle)
+	for wave: int in [3, 4]:
+		r.wave = wave
+		assert_eq(rifle in r.eligible(RunItem.Kind.WEAPON), wave == 4)
+		assert_eq(rifle in r.eligible_terminal(RunItem.Kind.WEAPON), wave == 4)

@@ -232,6 +232,13 @@ func update(delta: float, ads: float, look_rate: Vector2, move_fraction: float,
 		slide = 0.0
 
 
+## First part of the carrier stroke, then a separate return before the
+## carrier starts forward. Releasing a locked slide starts after this window.
+func barrel_back() -> float:
+	var t: float = _slide_time / data.slide_cycle_time
+	return minf(data.barrel_travel, slide * data.slide_travel) * (1.0 - smoothstep(0.14, 0.39, t))
+
+
 ## Holds the slide locked back (empty gun).
 func lock_slide() -> void:
 	_slide_locked = true

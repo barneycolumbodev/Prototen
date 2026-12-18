@@ -284,6 +284,9 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 ## `use_optic`), its zoom and how long it takes to get behind it.
 @export var optic_eye_position: Vector3 = Vector3.ZERO
 @export var optic_look_target: Vector3 = Vector3(1.0, 0.0, 0.0)
+## Positive for a long eye-relief scope. True optical power at any user FOV,
+## with a staged shoulder/zoom transition. Zero keeps the fixed FOV scale.
+@export_range(0.0, 12.0) var optic_magnification: float = 0.0
 @export_range(0.3, 1.0) var optic_fov_scale: float = 0.9
 @export_range(0.03, 1.0) var optic_ads_time: float = 0.3
 @export_range(0.1, 1.5) var optic_sensitivity: float = 0.75
@@ -291,7 +294,7 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 ## through it with the values above, no shell type needed.
 @export var integral_optic: bool = false
 ## What the HUD scope view draws: &"chevron" (the Saiga slug optic's ranging
-## reticle) or &"ring" (the AUG's circle, the aim point in its centre).
+## reticle), &"ring" (AUG) or &"mil" (Kestrel rangefinder).
 @export var scope_reticle: StringName = &"chevron"
 ## Ring reticle: angular diameter (degrees of true field) and how much of the
 ## screen's height the eyepiece fills.
@@ -426,6 +429,9 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 ## locked after the last round, it stays home until the empty reload cocks it.
 @export_range(-0.2, 0.1) var slide_travel: float = 0.032
 @export_range(0.01, 0.3) var slide_cycle_time: float = 0.065
+## Short recoil. The barrel extension ("bolt") travels with the slide until
+## unlocking, then returns independently, even on the last round.
+@export_range(0.0, 0.06) var barrel_travel: float = 0.0
 
 @export_group("Aim down sights")
 ## Seconds from hip to fully aimed.

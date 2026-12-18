@@ -27,6 +27,18 @@ func test_sections_show_for_their_gun_only() -> void:
 	assert_false(TuningMenu.shows(_param("Ballistics", "muzzle_velocity"), slag), "no bullet ballistics on a plasma gun")
 
 
+func test_kestrel_exposes_power_in_place_of_fixed_fov() -> void:
+	var rifle: WeaponData = preload("res://data/weapons/kestrel.tres")
+	for prop: String in ["optic_magnification", "optic_ads_time", "optic_sensitivity"]:
+		var setting := _param("Scope", prop)
+		assert_true(TuningMenu.shows(setting, rifle))
+		assert_false(TuningMenu.shows(setting, m14))
+		assert_eq(TuningMenu.param_target(setting, rifle), rifle)
+	var fixed := _param("Aiming", "ads_fov_scale")
+	assert_false(TuningMenu.shows(fixed, rifle))
+	assert_true(TuningMenu.shows(fixed, m14))
+
+
 func test_fenrir_shell_tuning_is_separate_from_the_primary() -> void:
 	var rifle: WeaponData = load("res://data/weapons/fenrir.tres") as WeaponData
 	var recovery: Array = _param("Underbarrel", "fire_interval")

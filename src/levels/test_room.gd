@@ -210,6 +210,10 @@ func _ready() -> void:
 			mg.room = self
 			mg.shot = arg.trim_prefix("--demo=magnum44:")
 			add_child(mg)
+		elif arg == "--demo=kestrel":
+			var kestrel := preload("res://src/core/debug/kestrel_demo.gd").new()
+			kestrel.room = self
+			add_child(kestrel)
 		elif arg in ["--demo=fenrir", "--demo=fenrir:rebound"]:
 			var fenrir: FenrirDemo = FenrirDemo.new()
 			fenrir.room = self

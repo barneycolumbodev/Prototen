@@ -96,6 +96,7 @@ class RailGauge:
 
 
 var _scope: ScopeView
+var _precision := PrecisionScope.new()
 
 
 ## What you see through the 1x PSO-pattern optic: the field of view inside the
@@ -432,6 +433,8 @@ func _ready() -> void:
 	_scope.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_scope.visible = false
 	add_child(_scope)
+	_precision.visible = false
+	add_child(_precision)
 	_reticle = Reticle.new()
 	_reticle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_reticle.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -512,7 +515,8 @@ func _process(delta: float) -> void:
 				_gauge.charge = weapon.mechanism.charge()
 				_gauge.heat = weapon.mechanism.heat
 				_gauge.venting = weapon.mechanism.venting
-		_scope.amount = weapon.scope_amount()
+		var through: float = weapon.scope_amount()
+		_scope.amount = 0.0 if weapon.data.scope_reticle == &"mil" else through
 		_scope.ammo = weapon.magazine_ammo()
 		_scope.style = weapon.data.scope_reticle
 		_scope.ring_deg = weapon.data.scope_ring_deg
@@ -532,8 +536,10 @@ func _process(delta: float) -> void:
 			_reticle.impact_px = Vector2.INF
 			_reticle.fcs_alpha = 0.0
 			_scope.amount = 0.0
+			through = 0.0
 			_shell.hide()
 			_gauge.hide()
+		_precision.refresh(weapon, through, _scope.fov_deg, _reticle.color)
 
 
 ## While an active part or snatched melee weapon has the hands, update ammo & reticle cleanly.
