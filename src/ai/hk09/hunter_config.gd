@@ -12,6 +12,17 @@ extends Resource
 @export var command_radius: float
 @export var lock_seconds: float
 @export var sprint_turn_rate: float
+@export_group("Nanite repair")
+## Spare charges after the first health pool. A manual start consumes all of them.
+@export var repairs: int
+@export var repair_seconds: float
+@export var rise_seconds: float
+## Damage after armour in the rolling window ending on the disabling hit.
+@export var burst_window: float
+@export var burst_damage: float
+@export var shutdown_seconds: float
+@export var ripcord_seconds: float
+@export var ripcord_reach: float
 @export_group("Saw")
 @export var reach: float
 @export var windup: float

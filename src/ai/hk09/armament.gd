@@ -102,6 +102,15 @@ func recoil() -> void:
 	_kick = 1.0
 
 
+func power_off() -> void:
+	_deploy = 0.0
+	_raise = 0.0
+	_look = 0.0
+	_kick = 0.0
+	hinge.hide()
+	coil.set_shader_parameter(&"charge", 0.0)
+
+
 func update(delta: float, target: Vector3, charge: float, blade: Vector3) -> void:
 	# The scanner dips to follow a close target. Use an absolute orientation
 	# when the feet stop and the walk clip is no longer writing new poses.

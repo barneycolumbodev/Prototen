@@ -5,7 +5,7 @@ extends CharacterBody3D
 
 signal died
 
-enum State { SUPPORT, PURSUIT, CUT, STRUGGLE, STAGGER, DEAD }
+enum State { SUPPORT, PURSUIT, CUT, STRUGGLE, STAGGER, REPAIR, DOWN, RESTART, DEAD }
 
 const RIG := preload("res://src/ai/hk09/hk09.tscn")
 const ROLE := "hk09"
@@ -21,6 +21,11 @@ var nav := NavigationAgent3D.new()
 var state := State.SUPPORT
 var alive := true
 var health: float
+var repairs_left: int
+var ripcord: HK09Ripcord
+var _shutdown_hit: BallisticHit
+var _recent: Array[Vector2] = []
+var _combat_time := 0.0
 var hitboxes: Array[HitboxPart] = []
 var _time := 0.0
 var _orders := 0.0
@@ -48,6 +53,7 @@ static func spawn(level: Node3D, team: Squad, at: Vector3) -> HunterKiller:
 
 func _ready() -> void:
 	health = config.health
+	repairs_left = config.repairs
 	add_to_group(&"enemies")
 	add_to_group(&"hunters")
 	add_to_group(&"aim_assist_targets")
@@ -77,7 +83,7 @@ func _ready() -> void:
 		_zone("Forearm" + side, Vector3(0, -0.26, 0.05), Vector3(0.2, 0.55, 0.24))
 		_zone("Thigh" + side, Vector3(0, -0.30, 0), Vector3(0.21, 0.62, 0.22))
 		_zone("Shin" + side, Vector3(0, -0.20, 0), Vector3(0.18, 0.46, 0.24))
-	for cue: StringName in [&"hk09_coil", &"hk09_cannon", &"hk09_saw", &"hk09_order"]:
+	for cue: StringName in [&"hk09_coil", &"hk09_cannon", &"hk09_saw", &"hk09_order", &"hk09_ripcord"]:
 		Sfx.bank(cue)
 
 
@@ -107,7 +113,7 @@ func _zone(bone: String, center: Vector3, size: Vector3) -> HitboxPart:
 
 
 func aim_points() -> PackedVector3Array:
-	return PackedVector3Array([_eye.global_position, chest.global_position]) if alive else PackedVector3Array()
+	return PackedVector3Array([_eye.global_position, chest.global_position]) if operational() else PackedVector3Array()
 
 
 func head_position() -> Vector3:
@@ -119,7 +125,11 @@ func chest_position() -> Vector3:
 
 
 func is_threat() -> bool:
-	return alive and state != State.STAGGER
+	return operational() and state != State.STAGGER
+
+
+func operational() -> bool:
+	return alive and state not in [State.REPAIR, State.DOWN, State.RESTART]
 
 
 func ballistic_exclude() -> Array[RID]:
@@ -130,27 +140,106 @@ func ballistic_exclude() -> Array[RID]:
 
 
 func on_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
-	if not alive or hit.shooter == self or hit.result == BallisticHit.Result.RICOCHET:
+	if not operational() or hit.shooter == self or hit.result == BallisticHit.Result.RICOCHET:
 		return
 	hit.damage.amount *= config.optic_scale if part == _eye else config.armor_scale
-	health -= hit.damage.amount
-	EventBus.damage_applied.emit(hit.damage, self)
-	if health > 0:
-		EventBus.target_hit.emit(&"headshot" if part == _eye else &"armor", hit)
+	if hit.damage.amount <= 0.0:
 		return
-	alive = false
-	_enter(State.DEAD)
+	health = maxf(0.0, health - hit.damage.amount)
+	EventBus.damage_applied.emit(hit.damage, self)
+	if health <= 0.0 and repairs_left <= 0:
+		_die(hit)
+		return
+	EventBus.target_hit.emit(&"headshot" if part == _eye else &"armor", hit)
+	if repairs_left <= 0:
+		return
+	# Combat transitions (including a kick or saw grab) can't reset the burst.
+	while not _recent.is_empty() and _recent[0].x < _combat_time - config.burst_window:
+		_recent.pop_front()
+	_recent.append(Vector2(_combat_time, hit.damage.amount))
+	if health > 0.0:
+		return
+	var burst := 0.0
+	for sample: Vector2 in _recent:
+		burst += sample.y
+	_recent.clear()
+	_combat_time = 0.0
+	# Keep the physical armour and the wave slot. Let aim assist, RB and kicks
+	# pick the exposed human even when he's right up against the chassis.
 	remove_from_group(&"enemies")
-	remove_from_group(&"hunters")
 	remove_from_group(&"aim_assist_targets")
+	velocity = Vector3.ZERO
+	kit.power_off()
+	if burst >= config.burst_damage:
+		repairs_left = 0
+		_shutdown_hit = hit
+		_enter(State.DOWN)
+		ripcord = HK09Ripcord.new()
+		add_child(ripcord)
+	else:
+		repairs_left -= 1
+		_enter(State.REPAIR)
+	rig.set_reserves(chest, repairs_left)
+	rig.collapse(state == State.DOWN)
+
+
+func _die(hit: BallisticHit) -> void:
+	alive = false
+	if is_in_group(&"enemies"):
+		remove_from_group(&"enemies")
+		remove_from_group(&"aim_assist_targets")
+	_enter(State.DEAD)
+	remove_from_group(&"hunters")
 	collision_layer = 0
 	for box: HitboxPart in hitboxes:
 		box.collision_layer = 0
 	Fx.explosion(chest_position(), Vector3.UP, 1.4, false)
 	Sfx.play_at(&"hk09_purge", chest_position(), 3.0)
-	EventBus.target_hit.emit(&"kill", hit)
+	# An abandoned unit can outlive the shooter credited for disabling it.
+	if is_instance_valid(hit.shooter):
+		EventBus.target_hit.emit(&"kill", hit)
 	EventBus.killed.emit(self, hit.damage)
 	died.emit()
+
+
+func _recover(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= 22.0 * delta
+		move_and_slide()
+	match state:
+		State.REPAIR:
+			var fraction := minf(_time / config.repair_seconds, 1.0)
+			health = config.health * fraction
+			rig.fold(delta, fraction)
+			if fraction >= 1.0:
+				_restart()
+		State.DOWN:
+			rig.fold(delta, 0.0)
+			var expired := _time >= config.shutdown_seconds or (_time >= config.ripcord_seconds and
+					(not is_instance_valid(squad) or squad.fighting_count() == 0))
+			if expired or ripcord.step(delta):
+				ripcord.release()
+				ripcord.queue_free()
+				ripcord = null
+				if expired:
+					_die(_shutdown_hit)
+				else:
+					_restart()
+				_shutdown_hit = null
+		State.RESTART:
+			rig.rise(_time / config.rise_seconds)
+			if _time >= config.rise_seconds:
+				health = config.health
+				_cooldown = 0.0
+				_repath = 0.0
+				add_to_group(&"enemies")
+				add_to_group(&"aim_assist_targets")
+				_enter(State.SUPPORT)
+
+
+func _restart() -> void:
+	_enter(State.RESTART)
+	Sfx.play_at(&"hk09_load", chest_position(), 2.0)
 
 
 func _enter(next: State) -> void:
@@ -159,7 +248,7 @@ func _enter(next: State) -> void:
 	_charge = 0.0
 	_lock = Vector3.INF
 	kit.motor.stop()
-	if rig.mode != HK09.Mode.WALK:
+	if rig.mode != HK09.Mode.WALK and state not in [State.RESTART, State.DEAD]:
 		rig.walk()
 	match state:
 		State.SUPPORT:
@@ -169,14 +258,14 @@ func _enter(next: State) -> void:
 		State.CUT, State.STRUGGLE:
 			kit.sound(&"hk09_saw", config.struggle_seconds + 0.3)
 		State.DEAD:
-			kit.hinge.visible = false
-			kit.coil.set_shader_parameter(&"charge", 0.0)
+			kit.power_off()
+			rig.blackout()
 		State.STAGGER:
 			Sfx.play_at(&"impact_metal", chest_position(), 2.0)
 
 
 func dropkick(away: Vector3, mass: float, strength: float, impact: float) -> bool:
-	if not alive or mass < config.min_mass_kg or strength < config.min_strength or impact < config.min_impact:
+	if not operational() or mass < config.min_mass_kg or strength < config.min_strength or impact < config.min_impact:
 		return false
 	_stagger = away * config.stagger_speed
 	_enter(State.STAGGER)
@@ -184,6 +273,8 @@ func dropkick(away: Vector3, mass: float, strength: float, impact: float) -> boo
 
 
 func struggle(pressure: float) -> void:
+	if not operational():
+		return
 	if state != State.STRUGGLE:
 		_enter(State.STRUGGLE)
 	_pressure = pressure
@@ -231,6 +322,10 @@ func _physics_process(delta: float) -> void:
 			set_physics_process(false)
 			get_tree().create_timer(6.0).timeout.connect(queue_free)
 		return
+	if not operational():
+		_recover(delta)
+		return
+	_combat_time += delta
 	if not is_instance_valid(player) or player.dead:
 		if state != State.SUPPORT or _charge > 0:
 			_enter(State.SUPPORT)

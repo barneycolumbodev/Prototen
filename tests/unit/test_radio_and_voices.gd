@@ -46,7 +46,7 @@ func test_offline_banks_match_the_recording_manifest() -> void:
 	for key: StringName in [&"cloak_vanish", &"drone_spotted", &"hive_horror", &"gauss_terror",
 			&"whip_terror", &"catcher_shock", &"snatch_disarm", &"clinch_shield", &"lure_confused",
 			&"hatchet_charge", &"flamer_spray", &"flamer_can_panic", &"grenadier_lob", &"mg42_deploy",
-			&"mg42_reload", &"boss_incense_intro", &"boss_incense_gauss", &"boss_incense_rage", &"boss_incense_kneel"]:
+			&"mg42_reload", &"hk09_restart", &"boss_incense_intro", &"boss_incense_gauss", &"boss_incense_rage", &"boss_incense_kneel"]:
 		assert_has(VoiceLines.LINES, key)
 		var recorded: Array = enemy[key]
 		assert_eq(recorded, VoiceLines.LINES[key])

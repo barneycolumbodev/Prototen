@@ -87,6 +87,7 @@ REACTIVE = {
     "grenadier_lob": ["40 mil out! Flush him!", "Lobbing one over—heads down!", "Nowhere to hide!"],
     "mg42_deploy": ["Tripod down—feed the belt!", "Gun's up! Pin this lane!", "Clear the firing line!"],
     "mg42_reload": ["Belt's dry! Feed me!", "Loader's down—I'm loading solo!", "Gunner's hit! Taking the MG!"],
+    "hk09_restart": ["Hunter's down! Cover me!", "Keep him off me! I've got the cord!", "Get that Hunter back up!"],
     "boss_straw_sandal_intro": ["Watch the rain. You might see me coming."],
     "boss_straw_sandal_rage": ["Try keeping up now!"],
     "boss_straw_sandal_kneel": ["Should have stayed hidden."],

@@ -17,6 +17,8 @@ var aim_yaw: float = 0.0
 var aim_pitch: float = 0.0
 ## 0 = clips only, 1 = full aim.
 var aim_weight: float = 1.0
+## A world-space handle, only while physically cranking a downed HK-09.
+var grip := Vector3.INF
 ## Spring rotations (radians, skeleton-space axis × angle).
 var torso_flinch: Spring = Spring.new(3.2, 0.42)
 var head_flinch: Spring = Spring.new(4.0, 0.38)
@@ -68,7 +70,7 @@ func step_springs(delta: float) -> void:
 func _process_modification() -> void:
 	var yaw: float = aim_yaw * aim_weight
 	var pitch: float = aim_pitch * aim_weight
-	if not _springs_active and absf(yaw) < 1e-4 and absf(pitch) < 1e-4:
+	if not grip.is_finite() and not _springs_active and absf(yaw) < 1e-4 and absf(pitch) < 1e-4:
 		return
 	var sk: Skeleton3D = get_skeleton()
 	if sk == null:
@@ -104,3 +106,5 @@ func _process_modification() -> void:
 				parent_basis = new_global
 			else:
 				parent_basis = sk.get_bone_global_pose(_parent_ids[k + 1]).basis.orthonormalized()
+	if grip.is_finite():
+		LimbPose.reach(sk, sk.find_bone("hand.L"), sk.to_local(grip), Vector3(1, -0.65, -0.5))

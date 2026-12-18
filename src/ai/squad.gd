@@ -688,7 +688,11 @@ func assign_roles() -> void:
 	if p == null:
 		return
 	var gunmen: Array[Enemy] = []
+	var rescuing := false
 	for e: Enemy in members:
+		if is_instance_valid(e.ripcord):
+			rescuing = true
+			continue
 		if not e.alive or e.passive or e.boss != null or e.melee != null or e.flamer != null or e.mg != null or e.jet != null or e.state != Enemy.State.COMBAT or not e.has_gun or not is_hunting(e.pack):
 			if e.alive and e.squad_role != Role.NONE and (e.state != Enemy.State.COMBAT or not is_hunting(e.pack)):
 				e.set_squad_role(Role.NONE)
@@ -705,7 +709,8 @@ func assign_roles() -> void:
 			e.set_squad_role(Role.NONE)
 		return
 	if gunmen.size() == 1:
-		gunmen[0].set_squad_role(Role.PUSH)
+		# Even a two-man detail can cover a restart while it has contact.
+		gunmen[0].set_squad_role(Role.PIN if rescuing else Role.PUSH)
 		return
 	var at: Vector3 = p.global_position
 	# Pinners first: keep the ones who already pin and still see him or did

@@ -657,7 +657,7 @@ func _press() -> void:
 ## This is a counter, never a hold. Stowing the gun reserves both hands and
 ## keeps every RT edge out of weapon fire, including a charged shot.
 func _start_struggle(robot: HunterKiller) -> void:
-	if not player.hand_free(&"right", self) or not player.hand_free(&"left", self):
+	if not robot.operational() or not player.hand_free(&"right", self) or not player.hand_free(&"left", self):
 		return
 	player.claim_hand(&"left", self)
 	player.claim_hand(&"right", self)

@@ -29,3 +29,14 @@ for i, k in enumerate((1, .71, .48)):
     add(x, i*.11, motor(.12, [(0, 1), (.7, .9), (1, .5)], 515*k), .65)
 add(x, 0, plate(.92), .32)
 save("order", 1, x, .83)
+
+# A short draw across the starter pawl, ten accelerating ratchet teeth,
+# then the freewheel spins down while the chassis drive catches.
+t = time(.72)
+x = .38 * motor(.72, [(0, .15), (.38, 1.5), (.6, 1.06), (1, .31)], 245)
+x += .29 * noise(t, 480, 7200) * np.interp(t, [0, .045, .28, .42, .72], [0, .7, 1, .08, 0])
+for i in range(10):
+    add(x, .3 * (i / 10) ** .71, plate(1.3 + .066 * i), .32)
+add(x, .34, plate(.57), .75)
+add(x, .445, sample("fenrir_slam", 1.36), .56)
+save("ripcord", 1, x, .93)

@@ -154,7 +154,7 @@ func test_holding_rt_is_fatal_and_respawn_clears_both_hands() -> void:
 	assert_false(player.look_blocked or player.move_lock)
 
 
-func test_destroying_scanner_interrupts_struggle_and_scores_once() -> void:
+func test_rail_shutdown_interrupts_struggle_and_scores_only_when_abandoned() -> void:
 	var waves := room.wave_mode
 	waves.squad = team
 	assert_has(WaveMode.composition(5), HunterKiller.ROLE)
@@ -168,11 +168,116 @@ func test_destroying_scanner_interrupts_struggle_and_scores_once() -> void:
 	var origin := player.camera().global_position
 	Ballistics.fire(RAIL, origin, (robot.head_position() - origin).normalized(), player)
 	await wait_physics_frames(3)
-	assert_false(robot.alive)
-	assert_eq(waves.kills, 1)
-	assert_eq(waves._alive(), 0)
+	assert_eq(robot.state, HunterKiller.State.DOWN)
+	assert_eq(waves.kills, 0)
 	assert_eq(player.clinch.phase, PlayerClinch.Phase.IDLE)
 	assert_true(player.hands.is_empty())
+	assert_false(robot.kit.hinge.visible)
+	assert_ne(player.clinch.prompt, &"saw")
+	await wait_until(func() -> bool: return not robot.alive, 2.0)
+	assert_eq(waves.kills, 1)
+	assert_eq(waves._alive(), 0)
+
+
+func _hit(robot: HunterKiller, amount: float) -> void:
+	AugHit.strike(robot.chest, RAIL, player, robot.chest_position(), Vector3.FORWARD,
+			amount / robot.config.armor_scale, 0.0, 500.0, DamageInfo.Type.BALLISTIC, false)
+
+
+func test_spaced_damage_vents_twice_then_kills_even_on_a_burst() -> void:
+	var robot := _spawn(9)
+	watch_signals(robot)
+	for remaining: int in [1, 0]:
+		_hit(robot, 130)
+		await wait_physics_frames(25)
+		var standing := robot.head_position().y
+		_hit(robot, 130)
+		assert_eq(robot.state, HunterKiller.State.REPAIR)
+		assert_eq(robot.repairs_left, remaining)
+		assert_true(robot.rig._vents[0].emitting)
+		assert_false(robot.is_threat())
+		assert_true(robot.aim_points().is_empty())
+		assert_false(robot.dropkick(Vector3.BACK, 160, 2, 30))
+		await wait_physics_frames(60)
+		assert_lt(robot.head_position().y, standing - 0.4)
+		var hp := robot.health
+		assert_between(hp, 1.0, robot.config.health - 1.0)
+		_hit(robot, 2000)
+		assert_eq(robot.health, hp)
+		assert_eq(player.health, player.max_health())
+		assert_signal_not_emitted(robot, "died")
+		await wait_until(func() -> bool: return robot.operational(), 3.5)
+		assert_eq(robot.state, HunterKiller.State.SUPPORT)
+		assert_eq(robot.health, robot.config.health)
+		assert_true(robot.is_in_group(&"aim_assist_targets"))
+	_hit(robot, 400)
+	_hit(robot, 400)
+	assert_false(robot.alive)
+	assert_signal_emit_count(robot, "died", 1)
+
+
+func test_interrupting_the_pull_forces_another_runner_and_only_one_last_life() -> void:
+	player.invulnerable = true
+	var waves := room.wave_mode
+	waves._build_navigation()
+	waves.squad = team
+	var robot := _spawn(6)
+	var first := waves._spawn_one("gunman", Vector3(2, 0, 3))
+	var second := waves._spawn_one("gunman", Vector3(-5, 0, 4))
+	var bystander := waves._spawn_one("gunman", Vector3(0, 0, 4))
+	bystander.passive = true
+	team.direct_attack(robot.global_position, player.global_position, robot.config.command_radius)
+	watch_signals(robot)
+	_hit(robot, 130)
+	await wait_physics_frames(6)
+	_hit(robot, 130)
+	assert_eq(robot.state, HunterKiller.State.DOWN)
+	var cord := robot.ripcord
+	await wait_until(func() -> bool: return cord.progress > 0.7, 3.0)
+	assert_eq(cord.runner, first)
+	assert_true(cord.visible)
+	assert_true(first.body.pose.grip.is_finite())
+	assert_null(second.ripcord)
+	assert_eq(second.squad_role, Squad.Role.PIN)
+	first.disorient(5.0)
+	await wait_physics_frames(3)
+	assert_eq(cord.runner, second)
+	assert_false(first.body.pose.grip.is_finite())
+	assert_lt(cord.progress, 0.1)
+	await wait_until(func() -> bool: return robot.state == HunterKiller.State.RESTART, 5.0)
+	assert_eq(robot.state, HunterKiller.State.RESTART)
+	assert_lt(second.global_position.distance_to(robot.global_position), robot.config.ripcord_reach)
+	assert_null(second.ripcord)
+	await wait_until(func() -> bool: return robot.operational(), 1.5)
+	assert_signal_not_emitted(robot, "died")
+	assert_eq(robot.repairs_left, 0)
+	assert_true(robot.is_threat())
+	_hit(robot, 300)
+	assert_eq(robot.state, HunterKiller.State.DEAD)
+	assert_signal_emit_count(robot, "died", 1)
+
+
+func test_a_wall_blocks_the_pull_and_the_stranded_unit_burns_out() -> void:
+	var robot := _spawn(6)
+	robot.config = robot.config.duplicate() as HunterConfig
+	robot.config.shutdown_seconds = 2.0
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var panel := BoxShape3D.new()
+	panel.size = Vector3(0.1, 2.0, 4.0)
+	shape.shape = panel
+	wall.add_child(shape)
+	wall.position = robot.global_position + Vector3(0.52, 1, 0)
+	room.add_child(wall)
+	room.wave_mode.squad = team
+	var man := room.wave_mode._spawn_one("gunman", robot.global_position + Vector3.RIGHT)
+	_hit(robot, 300)
+	await wait_physics_frames(45)
+	assert_eq(robot.ripcord.runner, man)
+	assert_eq(robot.ripcord.progress, 0.0)
+	await wait_physics_frames(85)
+	assert_false(robot.alive)
+	assert_null(man.ripcord)
 
 
 func test_ordinary_dropkick_bounces_straight_into_rx9_dive_fire() -> void:
