@@ -57,7 +57,7 @@ func _cancel() -> void:
 
 
 func decide() -> void:
-	var p: Player = _player()
+	var p := e.combat_target()
 	if not p or phase != Phase.HUNT:
 		return
 	var target: Vector3 = p.global_position if e.sees_player else e.last_known
@@ -83,12 +83,12 @@ func decide() -> void:
 
 func act(delta: float) -> void:
 	_tick_timers(delta)
-	var p: Player = _player()
+	var p := e.combat_target()
 	if p == null:
 		return
 	_reveal -= delta
 	_cloak(phase == Phase.HUNT and _reveal <= 0.0 and not e.is_burning()
-			and not p.body.loadout.has_part(&"ir3_thermographic_retinas"))
+			and not _player().body.loadout.has_part(&"ir3_thermographic_retinas"))
 	match phase:
 		Phase.HUNT:
 			e.body.set_stance(&"loco")
@@ -133,7 +133,7 @@ func act(delta: float) -> void:
 
 class Knife extends Node3D:
 	var thrower: Enemy
-	var victim: Player
+	var victim: CharacterBody3D
 	var velocity: Vector3
 	var damage: float
 	var age: float = 0.0
@@ -151,10 +151,17 @@ class Knife extends Node3D:
 		var end: Vector3 = global_position + velocity * delta
 		var q := PhysicsRayQueryParameters3D.create(global_position, end,
 				Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS | Ballistics.LAYER_PLAYER)
+		if victim is HunterKiller:
+			q.collision_mask |= Ballistics.LAYER_HITBOX
+			q.exclude = thrower.ballistic_exclude()
 		var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(q)
 		if not hit.is_empty():
-			if hit["collider"] == victim:
-				victim.on_melee_hit(thrower, damage, velocity.normalized())
+			var collider: Object = hit["collider"]
+			var part := collider as HitboxPart
+			if victim is HunterKiller and part and part.target == victim and (victim as HunterKiller).hacked:
+				Enemy.hit_hunter(victim as HunterKiller, thrower, damage, velocity.normalized(), DamageInfo.Type.BLADE)
+			elif victim is Player and hit["collider"] == victim:
+				(victim as Player).on_melee_hit(thrower, damage, velocity.normalized())
 			Sfx.play_at(&"impact_steel", global_position)
 			queue_free()
 		else:

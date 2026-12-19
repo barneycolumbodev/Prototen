@@ -56,7 +56,7 @@ func go_down() -> void:
 
 
 func decide() -> void:
-	var p: Player = _player()
+	var p := e.combat_target()
 	if not p or phase != Phase.HUNT:
 		return
 	if not e.sees_player:
@@ -73,7 +73,7 @@ func decide() -> void:
 
 func act(delta: float) -> void:
 	_tick_timers(delta)
-	var p: Player = _player()
+	var p := e.combat_target()
 	if not p:
 		return
 	e.body.set_stance(&"loco")

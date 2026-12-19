@@ -143,6 +143,11 @@ POOL = [
     (P, "sr7_stim_reservoir", ["close", "mobility"], 1.0, 2, False, "", {}, {}),
     (P, "pc5_phase_sink", ["heavy", "tech", "stealth"], 1.0, 3, False, "", {}, {}),
     (P, "fr2_modular_rails", ["heavy", "mobility", "close"], 1.0, 2, False, "", {}, {}),
+    # Let a Handler requisition the key in time for the first Hunter-Killer.
+    (P, "rk8_requisition_key", ["tech", "heavy"], 1.5, 4, False,
+     "Aim at a Hunter-Killer and tap LB. Mk I turns it against the triad for 20 seconds. Mk II lets you pilot it. Mk III links faster and lasts 45 seconds.",
+     {"mark": 1, "duration": 20.0, "reach": 35.0, "deploy_time": 0.85, "regen_per_s": 0.04},
+     {"mark": 2, "duration": 25.0, "reach": 45.0, "deploy_time": 0.60, "regen_per_s": 0.05}),
 ]
 
 # (name, description, parts, starter actives, primary, secondary, core_chain, recommended_weapons, badge_color_rgba)
@@ -180,7 +185,7 @@ DOCTRINES = [
     ("Handler", "Remote tech and arc chains: cortical uplink, betavoltaic power cell, mesh relay. Feeds tech and precision.",
      ["nl3_cortical_uplink", "pc3_power_cell", "mr1_mesh_relay"],
      ["sd3_shrike_drone", "ad2_arc_projector", "cw7_crosswire", "ps2_acoustic_lure"], "tech", "precision",
-     ["fb1_fuel_bladder", "cw7_crosswire", "ps2_acoustic_lure", "sb2_spinal_bus",
+     ["rk8_requisition_key", "fb1_fuel_bladder", "cw7_crosswire", "ps2_acoustic_lure", "sb2_spinal_bus",
       "fc1_fire_control", "cb4_cryo_baffle", "ad2_arc_projector", "sv3_salvage_optics"],
      ["aug", "slagger", "m32", "rail_carbine"], (0.66, 0.56, 1.0, 1.0)),
 ]
@@ -208,6 +213,8 @@ ROSTER = [
     ("marksman", 4.0, 7, 0.48, 0.025, 0.05, 1, 2, 14),
     ("shield_man", 4.0, 9, 0.62, 0.025, 0.05, 1, 2, 14),
     ("emp_specialist", 5.0, 12, 0.42, 0.02, 0.05, 1, 1, 12),
+    # Shared slot for the ground and turbine variants, which use the same chassis.
+    ("hk09", 5.0, 6, 0.75, 0.035, 0.1, 1, 1, 10),
 ]
 
 # Boss roles, in order (data/enemies/<role>.tres, each with a BossConfig).

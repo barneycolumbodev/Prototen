@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="RequisitionKeyData" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://src/augments/active/requisition/requisition_key_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
+[ext_resource type="Script" path="res://src/body/part_visual.gd" id="3"]
+[ext_resource type="Script" path="res://src/augments/active/requisition/requisition_key.gd" id="4"]
+[ext_resource type="Script" path="res://src/body/stat_requirement.gd" id="5"]
+
+[sub_resource type="Resource" id="req_0"]
+script = ExtResource("5")
+stat = &"processing"
+at_least = 1.05
+reason = "the command feed needs a co-processor"
+
+[sub_resource type="Resource" id="vis_0"]
+script = ExtResource("3")
+socket = &"root"
+scene_path = "res://assets/augments/actives_body/rk8_requisition_key/rk8_requisition_key.gltf"
+model_space = true
+
+[resource]
+script = ExtResource("1")
+id = &"rk8_requisition_key"
+display_name = "RK-8 Requisition Key"
+description = "Aim at a Hunter-Killer and tap LB. Keep it in sight until the link takes. Pilot it for up to 45 seconds. Tap LB again to cut the link."
+location = 15
+mass_kg = 1.6
+power_draw_w = 15.0
+heat_w = 8.0
+capacity = 2
+modifiers = Array[ExtResource("2")]([])
+requirements = Array[ExtResource("5")]([SubResource("req_0")])
+synergy = "Recovery crews used this radio to bring strays home during the war that ravaged China. The machines still answer. Processing speeds recharge."
+visuals = Array[ExtResource("3")]([SubResource("vis_0")])
+behaviour = ExtResource("4")
+short_name = "RK-8"
+deploy_time = 0.32
+recover_time = 0.1
+cooldown_time = 0.15
+charge_max = 1.0
+drain_per_s = 0.0
+regen_per_s = 0.08
+regen_delay = 0.5
+min_to_start = 1.0
+active_power_w = 60.0
+active_heat_w = 55.0
+mark = 3
+duration = 45.0
+reach = 65.0
+cone_deg = 12.0
+retain_deg = 7.0
+lock_radius_m = 0.32
+warning_s = 4.0
+link_color = Color(0.33, 1.0, 0.82, 1)
+lock_color = Color(1.0, 0.74, 0.27, 1)

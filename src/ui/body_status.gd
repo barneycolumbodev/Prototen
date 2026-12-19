@@ -1026,6 +1026,11 @@ func _card() -> String:
 		if it:
 			description = it.description()
 	lines.append(description)
+	if c is RequisitionKeyData and (inn or not locked):
+		var radio := (working.find(c.id) if inn else c) as RequisitionKeyData
+		var mode := "Ally" if radio.mark == 1 else "Pilot"
+		lines.append("[color=%s]%s · range %.0f m · lock %.2f s · link %.0f s[/color]" % [
+			C_GOOD, mode, radio.reach, radio.deploy_time, radio.duration])
 	var effects: PackedStringArray = PackedStringArray()
 	for m: StatModifier in c.modifiers:
 		var sgn: int = Stats.modifier_sign(m)
@@ -1086,7 +1091,7 @@ static func describe(b: BodyModel, was: BodyModel = null, card: String = "") -> 
 			lines.append("[color=%s]! %s[/color]" % [C_BAD, p])
 	lines.append("")
 	var cap: String = " (capped by structure)" if b.strength_capped() else ""
-	lines.append("[color=%s]Usable strength ×%.2f%s · link range %.0f m · detection ×%.2f · slide hit %.1f m/s[/color]" % [C_DIM,
+	lines.append("[color=%s]Usable strength ×%.2f%s · drone link %.0f m · detection ×%.2f · slide hit %.1f m/s[/color]" % [C_DIM,
 		b.usable_strength(), cap, b.link_range_m(), b.detection_scale(), b.mass_kg / 100.0 * b.usable_strength() * b.stat(&"impact") * 6.5])
 	for g: int in Stats.GROUP_NAMES.size():
 		var cells: PackedStringArray = PackedStringArray()

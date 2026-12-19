@@ -30,6 +30,12 @@ var running: bool = false
 var kills: int = 0
 var enemies: Array[Enemy] = []
 var hunter: HunterKiller
+var air_drill := true
+var _previous_kit: BodyLoadout
+var _previous_slot := 0
+var _previous_cells: Dictionary[StringName, float] = {}
+var _stored_cell := -1.0
+var _awaiting_link := false
 
 var _queue: Array[String] = []
 var _spawn_timer: float = 0.0
@@ -62,6 +68,37 @@ func start() -> void:
 	_next_wave()
 
 
+## A loaner in Range 7, without changing the saved loadout. The captured
+## chassis faces the firing lane. Start the live wave on acknowledgement.
+func start_drill() -> void:
+	if running or room.player.dead or room.player.piloting:
+		return
+	var operator := room.player
+	_previous_kit = operator.loadout
+	_previous_slot = operator.augments.selected
+	for part: ActivePart in operator.augments.parts.values():
+		_previous_cells[part.data.id] = part.charge
+	_stored_cell = operator.get_meta(&"rk8_charge", -1.0)
+	var loaner := (load("res://data/body/loadout_default.tres") as BodyLoadout).copy()
+	var radio := load("res://data/body/parts/rk8_requisition_key.tres") as RequisitionKeyData
+	loaner.install(radio)
+	operator.apply_loadout(loaner)
+	operator.augments.select(loaner.slot_of(radio.id))
+	operator.augments.selected_part().charge = radio.charge_max
+	operator.global_position = TestRoom.SPAWN
+	operator.velocity = Vector3.ZERO
+	operator.set_view(0.0, 0.0)
+	operator.reset_camera_smoothing()
+	start()
+	_queue.assign(["gunman", "hatchet_man", "enforcer", "gunman", "bruiser", "gunman", "enforcer", "gunman"])
+	_spawn(HunterKiller.AIR_ROLE if air_drill else HunterKiller.ROLE)
+	hunter.global_position = Vector3(0, 0.04, 5.5)
+	hunter.rotation.y = PI
+	hunter.set_physics_process(false)
+	_awaiting_link = true
+	air_drill = not air_drill
+
+
 func stop() -> void:
 	running = false
 	for e: Enemy in enemies:
@@ -69,8 +106,22 @@ func stop() -> void:
 			e.queue_free()
 	enemies.clear()
 	if is_instance_valid(hunter):
+		hunter.end_hack()
 		hunter.queue_free()
 	hunter = null
+	_awaiting_link = false
+	if _previous_kit:
+		room.player.apply_loadout(_previous_kit)
+		# Return the original cells, including a radio stowed before the drill.
+		for part: ActivePart in room.player.augments.parts.values():
+			part.charge = _previous_cells.get(part.data.id, part.charge)
+		_previous_cells.clear()
+		if _stored_cell >= 0.0:
+			room.player.set_meta(&"rk8_charge", _stored_cell)
+		else:
+			room.player.remove_meta(&"rk8_charge")
+		room.player.augments.select(_previous_slot)
+		_previous_kit = null
 	if is_inside_tree():
 		for n: Node in get_tree().get_nodes_in_group(&"mg_emplacements"):
 			if is_instance_valid(n):
@@ -128,11 +179,21 @@ func _process(delta: float) -> void:
 			_restart = -1.0
 			room.player.respawn()
 			if running:
+				var drill := _previous_kit != null
 				stop()
-				start()
+				if not drill:
+					start()
 		return
 	if not running:
 		return
+	if _awaiting_link:
+		if is_instance_valid(hunter) and not hunter.hacked and hunter.operational():
+			return
+		_awaiting_link = false
+		if is_instance_valid(hunter):
+			hunter.set_physics_process(true)
+		_spawn_one("gunman", Vector3(0, 0.05, -5.5))
+		_spawn_one("hatchet_man", Vector3(-5.5, 0.05, -2))
 	if not _queue.is_empty():
 		_spawn_timer -= delta
 		var need: int = 2 if _queue[0] == "mg42_gunner" else 1
@@ -141,8 +202,15 @@ func _process(delta: float) -> void:
 			_spawn(role)
 			_spawn_timer = SPAWN_GAP
 		return
-	var left: int = squad.fighting_count() + int(is_instance_valid(hunter) and hunter.alive)
+	var left: int = squad.fighting_count() + int(is_instance_valid(hunter) and hunter.alive and not hunter.hacked)
 	if left == 0:
+		if is_instance_valid(hunter) and hunter.hacked:
+			hunter.end_hack()
+			hunter.queue_free()
+			hunter = null
+		if _previous_kit:
+			stop()
+			return
 		if not one_wave.is_empty():
 			running = false
 			EventBus.wave_changed.emit(wave, 0)

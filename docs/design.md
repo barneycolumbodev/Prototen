@@ -1340,9 +1340,45 @@ Tune the encounter in `data/enemies/hk09.tres` and `data/enemies/weapons/rail_ca
 
 Compare [portraits 29 and 30](previews/graft_enemy_guide.pdf#page=10) and [watch the HK-09F attack](previews/hk09f_attack.mp4). The HK-09F carries two armoured turbines behind its shoulders. They swivel as it banks, with the spring legs tucked up behind it. Listen for the low turbine note under the rail charge.
 
-It skims through covered routes at up to 9 m/s, climbs to about 3.8 m above open ground and strafes for a shot. A low ceiling or a narrow firing lane can keep it below that height. It dives 0.85 seconds after the shot or when you close inside 4 m. On landing it loads the springs for the standard pursuit and saw attack. The HK-09F can take off again if you open the gap. Both variants use the same armour, scanner, health and rescue rules. A disabled airborne unit cuts thrust and falls before a squadmate can restart it.
+It skims through covered routes at up to 9 m/s, climbs to about 3.8 m above open ground and strafes for a shot. A low ceiling or a narrow firing lane can keep it below that height. After firing, it marks a five-rocket salvo if you are still exposed. The warning ring stays on the original point. Move clear before the first rocket launches. The machine starts a powered dive 1.2 seconds after the shot or when you close inside 4 m. An amber ring warns of the impact. On landing it loads the springs for the standard pursuit and saw attack. The HK-09F can take off again if you open the gap. Both variants use the same armour, scanner, health and rescue rules. A disabled airborne unit cuts thrust and falls before a squadmate can restart it.
 
 The [flight controller](../src/ai/hk09/flight.gd) drives the lift frame and the in-air pose. The [Blender generator](../raw_assets/characters/hunter_killer_baseline/armament.py) builds the cross-shaft and both pivoting turbines along with the shared weapons.
+
+### 8.8j RK-8 Requisition Key
+
+Recovery crews carried these command radios through the war that ravaged China. The crews are gone. A Hunter-Killer still recognises the signal that used to bring it home.
+
+[RK-8 on the harness](previews/rk8_requisition_key.jpg) · [HK-09F over the range](previews/hk09f_requisition.jpg) · [Rocket impacts](previews/hk09f_salvo.jpg) · [HK-09 in saw range](previews/hk09_requisition.jpg)
+
+**Try a sortie.** Open the pause menu in the Sandbox test range with Wave mode off. Select **Hunter-Killer drill**. The range loans you a Mk III and holds the machine in the centre lane until you take control. The first drill uses the HK-09F. Stop Wave mode or clear the squad, then start another drill to switch chassis. Your previous loadout returns when the drill ends.
+
+**Capture a live machine.** Install the RK-8 as an active, select its D-pad slot, centre the amber brackets on the scanner or chest and tap **LB**. Keep the same unit in sight until it answers. You can back out with LB. Lost sight, jamming and failed locks cost no charge. A collapsed or restarting machine cannot answer, nor can one that has you pinned under its saw.
+
+| Radio | Range | Lock | Link | Result |
+| --- | ---: | ---: | ---: | --- |
+| Mk I | 35 m | 0.85 s | 20 s | The unit fights independently. Keep your gun and move with it. |
+| Mk II | 45 m | 0.60 s | 25 s | Take the scanner and controls. Your body leaves play. |
+| Mk III | 65 m | 0.32 s | 45 s | Faster acquisition and a longer sortie, with the same onboard weapons. |
+
+Anyone firing back can still hit the machine. It keeps every dent, its weapon reloads, and any restart already spent. The hull readout tracks the same three power banks as the chest lamps. The infrared camera shows exposed personnel against the cold background. The left tape reads speed on the ground and clearance above the surface in flight.
+
+| Pad | Desktop | Function |
+| --- | --- | --- |
+| Left / right stick | WASD / mouse | Drive and look. The scanner can turn ahead of the chassis. |
+| Hold RT | Hold left mouse | Charge the rail cannon. Track until the diamond freezes, then move off the firing line. Releasing early cancels before lock. |
+| RB or R3 | F or V | Sweep the saw through a 126° arc on foot. Start the cut before you reach the target. |
+| LT on foot | Right mouse | Load one leg and stamp. The shock launches nearby fighters into walls. A jump or solid cover beats it. |
+| L3 on foot | Shift | Brace and sprint. After 1.25 m of run-up, ram each target once. Tap again or pull back to brake. |
+| A / B on HK-09F | Space / Ctrl | Launch, climb and descend. Release to hover. Hold descent to land quietly and use the ground kit. |
+| LT in flight | Right mouse | Place a cross of five explosive rockets. The pods ripple onto the designated point while you bank away. Reload takes 4.5 s. |
+| L3 in flight | Shift | Commit to a powered dive. A drop of at least 1.6 m drives a shock out to 5.25 m. Follow with saw or stomp. |
+| LB | Q | Disconnect. An intact unit staggers, then resumes hostile operation. |
+
+**Return.** Loss of the machine, EMP, disconnection or timeout brings you back at the point where you linked, with your own health and ammunition. The radio needs a fresh charge. A turned machine occupies its spawn slot but does not count as hostile. Clearing the last hostile in a finite wave releases the operator and removes the captured chassis without awarding a kill.
+
+**Survival.** Look for the key from wave 4, particularly on the Handler track. Wave 6 introduces the ground chassis, wave 7 the turbine frame. They share one slot, ground on even waves and flight on odd ones. A map needs a concealed spawn with enough overhead clearance.
+
+Both operators use the same [spring drive](../src/ai/hk09/ground.gd), [lift frame](../src/ai/hk09/flight.gd), armature, weapon charge, cover checks and damage rules. Tune the two drives in `data/enemies/hk09_ground.tres` and `data/enemies/hk09f.tres`, the scanner in `data/enemies/hk09.tres`, and radio marks in `tools/run/gen_pool.py`. The instrument lettering is built by `raw_assets/ui/hk09/build.py`.
 
 ### 8.9 What was built first (2026-11-15)
 

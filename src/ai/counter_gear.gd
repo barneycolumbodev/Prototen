@@ -42,7 +42,7 @@ func tick(delta: float) -> void:
 		plate.visible = plate.raised
 
 
-func combat(p: Player, d: float) -> bool:
+func combat(p: CharacterBody3D, d: float) -> bool:
 	if sight and e.sees_player and d <= e.config.max_range:
 		e.tactic = Enemy.Tactic.HOLD
 		e._stop()
@@ -58,10 +58,16 @@ func combat(p: Player, d: float) -> bool:
 	return false
 
 
-func try_emp(p: Player) -> bool:
+func try_emp(target: CharacterBody3D) -> bool:
 	if e.config.jammer_range <= 0 or _lob_delay > 0 or not e.sees_player or e._shot_timer > 0:
 		return false
-	var dist: float = e.global_position.distance_to(p.global_position)
+	# EMP can interrupt a live takeover. An autonomous unit has no operator on board.
+	var p := target as Player
+	if target is HunterKiller and (target as HunterKiller).piloted:
+		p = (target as HunterKiller).player
+	if not p:
+		return false
+	var dist: float = e.global_position.distance_to(target.global_position)
 	if dist < e.config.lob_min_range or dist > e.config.lob_max_range:
 		return false
 	_lob_delay = 0.6
@@ -74,7 +80,7 @@ func try_emp(p: Player) -> bool:
 	return true
 
 
-func aim(p: Player, delta: float) -> void:
+func aim(p: CharacterBody3D, delta: float) -> void:
 	if not e.sees_player or e._shot_timer > 0 or e._seen_for < e.config.reaction_time:
 		reset_glint()
 		return
@@ -84,7 +90,7 @@ func aim(p: Player, delta: float) -> void:
 			return
 	var origin: Vector3 = e.body.muzzle_transform().origin + Vector3.UP * 0.075
 	if glint < e.config.glint_time * 0.75:
-		_target = p.camera().global_position - Vector3.UP * 0.28
+		_target = Enemy.aim_point(p, 0.28)
 	if not e.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
 			origin, _target, Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS)).is_empty():
 		reset_glint()

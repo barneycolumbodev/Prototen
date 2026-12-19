@@ -13,6 +13,7 @@ exported as B_<bone>__<part> meshes that BodyAppearance mounts on the bones).
   lc6_lorentz_catcher   the drive ring at the left wrist and its eight coil petals folded back along the forearm
   hv3_harvester_hive    the closed hex iris in the left palm, six cells on the back of the hand, the windowed
                         canister of sleeping harvesters along the inner left forearm
+  rk8_requisition_key   command transponder on the upper back, removable key cassette, whip aerial
 
 For the folded BW-6 and MW-7 use folded_gauntlets.py.
 Run (one part per run; they bake independently):
@@ -474,6 +475,51 @@ elif PART == "bl8_breakwater":
                 a = p - d * 0.156 + u * i * 0.038
                 out.append(C.slab("tread", a, (u, Y, d), (0.022, 0.111, 0.034), RUBBER, det, 0.003))
     C.add_piece("projectors", "spine", *both(build))
+
+elif PART == "rk8_requisition_key":
+    # Keep the shoulder launchers clear. The radio clips to the yoke between the shoulder blades.
+    p, _ = body.surface_toward((0.0, 0.0, 1.495), -Y)
+
+    def build(det, out):
+        def plate(name, offset, half_width, half_height, bevel, depth, mat):
+            frame = (p + V(offset), -X, Z, Y)
+            out.append(C.prism(name, C.chamfer_rect(half_width, half_height, bevel), frame,
+                               depth, mat, det, 0.0014))
+
+        plate("shoe", (0, -0.018, 0), 0.066, 0.079, 0.011, 0.032, METAL)
+        plate("seal", (0, 0.013, 0), 0.059, 0.072, 0.011, 0.008, RUBBER)
+        plate("receiver", (0, 0.021, 0), 0.061, 0.075, 0.012, 0.032, GRAFT)
+        plate("socket", (0, 0.053, 0.016), 0.036, 0.044, 0.006, 0.005, METAL)
+        plate("cassette", (0, 0.058, 0.016), 0.03, 0.038, 0.005, 0.008, OLIVE)
+        out.append(C.slab("pull", p + V((0, 0.067, -0.01)), (X, Y, Z), (0.069, 0.009, 0.012), HAZARD, det))
+        for side in (-1, 1):
+            for i in range(5):
+                r = p + V((side * 0.048, 0.054, 0.028 - i * 0.011))
+                out.append(C.slab("sink", r, (X, Y, Z), (0.016, 0.008, 0.005), METAL, det))
+            for end in (-1, 1):
+                r = p + V((side * 0.046, 0.053, end * 0.056))
+                out.append(C.cyl("bolt", r, r + Y * 0.002, 0.005, STEEL, det, 12))
+        key = p + V((0, 0.066, 0.026))
+        out.append(C.cyl("collar", key, key + Y * 0.005, 0.018, STEEL, det, 20))
+        out.append(C.cyl("rotary", key + Y * 0.005, key + Y * 0.013, 0.014, RUBBER, det, 16))
+        out.append(C.slab("index", key + V((0, 0.013, 0.007)), (X, Y, Z), (0.003, 0.003, 0.011), GLOW, False))
+        for i in range(4):
+            r = p + V(((i - 1.5) * 0.014, 0.054, -0.05))
+            out.append(C.slab("link", r, (X, Y, Z), (0.009, 0.004, 0.006), GLOW, False))
+        root = p + V((-0.039, 0.037, 0.071))
+        axis = (Z - X * 0.43 + Y * 0.12).normalized()
+        for start, end, radius, mat in [(0, 0.022, 0.014, METAL), (0.022, 0.032, 0.011, STEEL),
+                                          (0.032, 0.059, 0.009, RUBBER), (0.059, 0.236, 0.004, GRAFT),
+                                          (0.236, 0.245, 0.005, HAZARD)]:
+            out.append(C.cyl("whip", root + axis * start, root + axis * end, radius, mat, det, 12))
+        feed = p + V((0.036, 0.038, 0.073))
+        out.append(C.cyl("plug", feed, feed + Z * 0.021, 0.011, COPPER, det, 12))
+        out.append(C.cable("uplink", [feed + Z * 0.02, feed + V((0.006, 0, 0.05)),
+                                      feed + V((0.03, -0.04, 0.075)), feed + V((0.04, -0.105, 0.03))],
+                           0.006, RUBBER, det))
+
+    C.add_piece("radio", "chest", *both(build))
+    views = (("back", (0.65, 2.15, 1.85), (0, 0, 1.47), 85), ("close", (-0.32, 0.77, 1.67), p, 65))
 
 else:
     raise SystemExit("unknown part " + PART)

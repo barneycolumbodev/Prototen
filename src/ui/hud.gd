@@ -457,6 +457,7 @@ class Reticle:
 
 
 func _ready() -> void:
+	add_to_group(&"operative_hud")
 	_scope = ScopeView.new()
 	_scope.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_scope.mouse_filter = Control.MOUSE_FILTER_IGNORE

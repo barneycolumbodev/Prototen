@@ -111,6 +111,7 @@ func stop() -> void:
 			d.queue_free()
 	dogs.clear()
 	if is_instance_valid(hunter):
+		hunter.end_hack()
 		hunter.queue_free()
 	hunter = null
 	if is_inside_tree():
@@ -132,7 +133,7 @@ func toggle() -> void:
 
 
 func fighting() -> int:
-	return (squad.fighting_count() if squad else 0) + dogs_alive() + int(_hunter_alive())
+	return (squad.fighting_count() if squad else 0) + dogs_alive() + int(_hunter_alive() and not hunter.hacked)
 
 
 func alive() -> int:
@@ -429,8 +430,8 @@ func _take_look(role: String) -> TriadLook:
 
 
 func _fill_looks(role: String, count: int) -> void:
-	if role == AttackDog.ROLE:
-		return  # a dog has no wardrobe
+	if role in [AttackDog.ROLE, HunterKiller.ROLE, HunterKiller.AIR_ROLE]:
+		return  # no human wardrobe
 	if not _looks.has(role):
 		_looks[role] = []
 	var list: Array = _looks[role]

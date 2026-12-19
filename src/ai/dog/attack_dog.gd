@@ -59,6 +59,7 @@ var dead: bool:
 	get:
 		return not alive
 var player: Player
+var _hunter_target: HunterKiller
 var nav: NavigationAgent3D
 var model: Node3D
 var anim: AnimationPlayer
@@ -519,6 +520,31 @@ func is_tracking_scent() -> bool:
 	return _lost_visual
 
 
+func _hunter() -> HunterKiller:
+	if player and is_instance_valid(player.piloting):
+		return player.piloting
+	if is_instance_valid(_hunter_target) and _hunter_target.hacked and _hunter_target.operational():
+		return _hunter_target
+	return null
+
+
+## Follow the human by scent, but defend against a closer visible machine.
+## Keep the same target through the windup and leap.
+func _pick_hunter() -> void:
+	_hunter_target = null
+	if player.piloting or not get_tree().has_group(&"hacked_hunters"):
+		return
+	var nearest := global_position.distance_squared_to(player.global_position)
+	for node: Node in get_tree().get_nodes_in_group(&"hacked_hunters"):
+		var bot := node as HunterKiller
+		if not bot or not bot.operational() or absf(bot.global_position.y - global_position.y) > config.lunge_reach:
+			continue
+		var d := global_position.distance_squared_to(bot.global_position)
+		if d < nearest and _clear_to(bot.global_position):
+			_hunter_target = bot
+			nearest = d
+
+
 func _chase(delta: float) -> Vector3:
 	if player == null or player.dead:
 		_play(&"idle_snarl", 0.25)
@@ -527,12 +553,15 @@ func _chase(delta: float) -> Vector3:
 	if sq and sq.has_active_decoy():
 		_lost_visual = true
 		return _steer_to_point(sq.decoy_pos, config.trot_speed, delta)
+	_clear_timer -= delta
+	if _clear_timer <= 0.0:
+		_pick_hunter()
 	var target: Vector3 = _player_pos()
 	var to: Vector3 = _flat(target - global_position)
 	var d: float = to.length()
 	var reveal_m: float = player.body.cloak_reveal_m if player.body else 3.0
 	var scent_pickup: float = maxf(reveal_m * 1.8, 5.5)
-	if player.body != null and player.body.cloak > 0.6 and d > scent_pickup:
+	if not _hunter() and player.body != null and player.body.cloak > 0.6 and d > scent_pickup:
 		_lost_visual = true
 		if _last_known == Vector3.INF:
 			_last_known = global_position + Vector3(_rng.randf_range(-4.0, 4.0), 0.0, _rng.randf_range(-4.0, 4.0))
@@ -544,12 +573,12 @@ func _chase(delta: float) -> Vector3:
 	_lost_visual = false
 	_last_known = target
 	_scent_target = Vector3.INF
-	_clear_timer -= delta
 	if _clear_timer <= 0.0 or d < 4.0:
-		_clear_timer = 0.15
+		if _clear_timer <= 0.0:
+			_clear_timer = 0.15
 		_clear_cache = _clear_to(target)
 	var clear: bool = _clear_cache
-	if _cooldown <= 0.0 and clear:
+	if _cooldown <= 0.0 and clear and absf(target.y - global_position.y) <= config.lunge_reach:
 		if d <= config.bite_range:
 			_enter(State.BITE)
 			_play(&"bite", 0.06)
@@ -610,8 +639,8 @@ func _lunge_contact() -> void:
 	if _bit_this or player == null:
 		return
 	var mouth: Vector3 = head_position()
-	var chest: Vector3 = player.global_position + Vector3.UP * 0.9
-	if mouth.distance_to(chest) <= config.lunge_reach or _flat(mouth - chest).length() < 0.5:
+	var chest: Vector3 = _player_pos() + Vector3.UP * 0.9
+	if mouth.distance_to(chest) <= config.lunge_reach or (not _hunter() and _flat(mouth - chest).length() < 0.5):
 		_bit_this = true
 		_resolve_bite(config.lunge_damage, config.lunge_push, 99.0)
 		# It hangs on for a moment, then drops off.
@@ -624,9 +653,16 @@ func _resolve_bite(damage: float, push: float, reach: float) -> void:
 	if player == null or player.dead:
 		return
 	var to: Vector3 = _flat(_player_pos() - global_position)
-	if to.length() > reach or (reach < 50.0 and _facing(_player_pos()) < 0.3):
+	var bot := _hunter()
+	if to.length() > reach or (reach < 50.0 and _facing(_player_pos()) < 0.3) \
+			or (bot and (absf(bot.global_position.y - global_position.y) > config.lunge_reach or not _clear_to(bot.global_position))):
 		whiffs += 1
 		Sfx.play_at(&"dog_bite", head_position(), -6.0, 0.1)
+		return
+	if bot:
+		Enemy.hit_hunter(bot, self, damage, to.normalized())
+		Sfx.play_at(&"impact_steel", head_position())
+		bites += 1
 		return
 	var dealt: float = player.on_melee_hit(self, damage, to.normalized(), push)
 	Sfx.play_at(&"dog_bite", head_position(), 2.0, 0.1)
@@ -806,6 +842,9 @@ func _play(n: StringName, blend: float = 0.15, speed: float = 1.0) -> void:
 
 
 func _player_pos() -> Vector3:
+	var bot := _hunter()
+	if bot:
+		return bot.global_position
 	return player.global_position if player else global_position + global_basis.z
 
 

@@ -109,7 +109,7 @@ func on_hurt(damage: float) -> void:
 
 ## Called on the enemy's think tick while he's in COMBAT.
 func decide() -> void:
-	var p: Player = _player()
+	var p := e.combat_target()
 	if p == null or is_busy():
 		return
 	var to_p: Vector3 = _flat(p.global_position - e.global_position)
@@ -117,7 +117,7 @@ func decide() -> void:
 	if not _side_picked:
 		# Round the side he's already on.
 		_side_picked = true
-		var fwd: Vector3 = _flat(-p.camera().global_basis.z)
+		var fwd: Vector3 = _flat(Enemy.target_forward(p))
 		var c: float = fwd.cross(-to_p).y
 		if absf(c) > 0.01:
 			side = -signf(c)
@@ -168,8 +168,8 @@ func decide() -> void:
 
 ## Where he's heading round the side: off the operative's facing by the
 ## flank angle, on his side, nearer than he is now.
-func flank_point(p: Player, d: float) -> Vector3:
-	var fwd: Vector3 = _flat(-p.camera().global_basis.z).normalized()
+func flank_point(p: CharacterBody3D, d: float) -> Vector3:
+	var fwd: Vector3 = _flat(Enemy.target_forward(p)).normalized()
 	if fwd.length_squared() < 0.01:
 		fwd = Vector3.FORWARD
 	var dir: Vector3 = fwd.rotated(Vector3.UP, -side * deg_to_rad(cfg.flank_angle_deg))
@@ -178,7 +178,7 @@ func flank_point(p: Player, d: float) -> Vector3:
 
 ## The next cover on the way in: nearer the operative, hidden from him, not
 ## too far a sprint, and as close to the flank point as can be.
-func _pick_cover(p: Player, d: float) -> Vector3:
+func _pick_cover(p: CharacterBody3D, d: float) -> Vector3:
 	if e.squad == null:
 		return Vector3.INF
 	var goal: Vector3 = flank_point(p, d)
@@ -239,11 +239,11 @@ func _straight_ok(target: Vector3) -> bool:
 
 ## Called every physics frame while he's in COMBAT (instead of aiming and firing).
 func act(delta: float) -> void:
-	var p: Player = _player()
+	var p := e.combat_target()
 	_t += delta
 	_weave += delta * 3.2
 	if p:
-		var watched: bool = _flat(-p.camera().global_basis.z).normalized().dot(_flat(e.global_position - p.global_position).normalized()) > cos(deg_to_rad(22.0))
+		var watched: bool = _flat(Enemy.target_forward(p)).normalized().dot(_flat(e.global_position - p.global_position).normalized()) > cos(deg_to_rad(22.0))
 		_watched_for = _watched_for + delta if watched and e.sees_player else maxf(0.0, _watched_for - delta * 2.0)
 	match phase:
 		Phase.WINDUP:
@@ -284,7 +284,7 @@ func act(delta: float) -> void:
 func want_velocity() -> Vector3:
 	match phase:
 		Phase.WINDUP:
-			var p: Player = _player()
+			var p := e.combat_target()
 			if p and _flat(p.global_position - e.global_position).length() > cfg.melee_reach * 0.55 and _t < cfg.melee_windup:
 				return e.global_basis.z * cfg.melee_lunge_speed
 			return Vector3.ZERO
@@ -301,11 +301,11 @@ func speed() -> float:
 	return cfg.run_speed * (0.5 if e.limping else 1.0)
 
 
-func _look(p: Player, weight: float, delta: float, turn: bool) -> void:
+func _look(p: CharacterBody3D, weight: float, delta: float, turn: bool) -> void:
 	if p == null:
 		e.body.set_aim(0.0, 0.0, 0.0)
 		return
-	var to: Vector3 = p.camera().global_position - e.body.chest_position()
+	var to := Enemy.aim_point(p, 0.0) - e.body.chest_position()
 	var want_yaw: float = atan2(to.x, to.z)
 	if turn:
 		e._turn_toward(want_yaw, delta)
@@ -326,7 +326,7 @@ func _start_chop() -> void:
 	e._callout(&"hatchet_charge")
 
 
-func _windup(p: Player, delta: float) -> void:
+func _windup(p: CharacterBody3D, delta: float) -> void:
 	# He turns after the operative, but only so fast: a dodge across him works.
 	if p:
 		var to: Vector3 = _flat(p.global_position - e.global_position)
@@ -346,19 +346,24 @@ func _windup(p: Player, delta: float) -> void:
 
 
 ## The blow falls: does it land?
-func _resolve(p: Player) -> void:
+func _resolve(p: CharacterBody3D) -> void:
 	last_damage = 0.0
-	if p == null or p.dead or not lands_on(p):
+	if not Enemy.target_alive(p) or not lands_on(p):
 		whiffs += 1
 		return
 	var dir: Vector3 = _flat(p.global_position - e.global_position).normalized()
-	last_damage = p.on_melee_hit(e, cfg.melee_damage, dir, cfg.melee_push)
 	hits += 1
-	var at: Vector3 = p.camera().global_position - Vector3.UP * 0.35
+	var at := Enemy.aim_point(p)
+	if p is HunterKiller:
+		last_damage = Enemy.hit_hunter(p as HunterKiller, e, cfg.melee_damage, dir, DamageInfo.Type.BLADE)
+		Sfx.play_at(&"impact_steel", at)
+		return
+	var player := p as Player
+	last_damage = player.on_melee_hit(e, cfg.melee_damage, dir, cfg.melee_push)
 	if last_damage > 0.0:
 		Sfx.play_at(&"impact_flesh", at, 3.0, 0.1)
 		Sfx.play_at(&"mw7_cut", at, -2.0, 0.1)
-		p.add_shake(0.35 + cfg.melee_kick_deg * 0.06)
+		player.add_shake(0.35 + cfg.melee_kick_deg * 0.06)
 		for pad: int in Input.get_connected_joypads():
 			Input.start_joy_vibration(pad, 0.8, 1.0, 0.22)
 	else:
@@ -366,7 +371,7 @@ func _resolve(p: Player) -> void:
 
 
 ## Nothing between his knees and the operative's (a low wall is vaulted, not chopped across).
-func _clear_between(p: Player) -> bool:
+func _clear_between(p: CharacterBody3D) -> bool:
 	var mask: int = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS
 	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(e.global_position + Vector3.UP * 0.5, p.global_position + Vector3.UP * 0.5, mask)
 	return e.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
@@ -374,14 +379,14 @@ func _clear_between(p: Player) -> bool:
 
 ## True if the operative is within reach and arc of the blade right now,
 ## and nothing solid is between them.
-func lands_on(p: Player) -> bool:
+func lands_on(p: CharacterBody3D) -> bool:
 	var to: Vector3 = _flat(p.global_position - e.global_position)
 	if to.length() > cfg.melee_reach or absf(p.global_position.y - e.global_position.y) > 1.5:
 		return false
 	var fwd: Vector3 = _flat(e.global_basis.z).normalized()
 	if to.length() > 0.4 and rad_to_deg(fwd.angle_to(to.normalized())) > cfg.melee_arc_deg * 0.5:
 		return false
-	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(e.body.chest_position(), p.camera().global_position - Vector3.UP * 0.4, Ballistics.LAYER_WORLD)
+	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(e.body.chest_position(), Enemy.aim_point(p, 0.4), Ballistics.LAYER_WORLD)
 	return e.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
@@ -468,7 +473,8 @@ func update_vault(delta: float) -> bool:
 	e.velocity = Vector3.ZERO
 	e.body.set_motion(Vector3.ZERO)
 	if u >= 1.0:
-		_enter(Phase.CHARGE if _flat(_vault_to - (_player().global_position if _player() else _vault_to)).length() <= cfg.charge_range else Phase.APPROACH, 0.0)
+		var target := e.combat_target()
+		_enter(Phase.CHARGE if _flat(_vault_to - (target.global_position if target else _vault_to)).length() <= cfg.charge_range else Phase.APPROACH, 0.0)
 		e.velocity = _flat(_vault_to - _vault_from).normalized() * speed() * 0.8
 		e._think = 0.0
 	return true

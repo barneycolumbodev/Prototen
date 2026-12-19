@@ -64,7 +64,9 @@ var alive: bool = true
 var morale: float = 0.7
 var suppression: float = 0.0
 var awareness: float = 0.0
+## Sight and last_known refer to the operative or his selected allied HK.
 var sees_player: bool = false
+var _hunter_target: HunterKiller
 var stun_left: float = 0.0
 var sees_drone: bool = false
 var last_known: Vector3 = Vector3.INF
@@ -1699,7 +1701,9 @@ func on_near_miss(shooter: Node, weapon: WeaponData, distance: float, point: Vec
 
 func _alerted_by(shooter: Node) -> void:
 	var p: Player = squad.player() if squad else null
-	if p and (shooter == p or shooter == null):
+	if shooter is HunterKiller and (shooter as HunterKiller).hacked:
+		last_known = (shooter as HunterKiller).global_position
+	elif p and (shooter == p or shooter == null):
 		last_known = p.global_position
 	awareness = 1.0
 	if (state == State.IDLE or state == State.ALERT) and not passive:
@@ -2239,7 +2243,7 @@ func _on_frozen() -> void:
 # ------------------------------------------------------------------ hearing
 
 func _on_shot_heard(shooter: Node, origin: Vector3, _dir: Vector3) -> void:
-	if not alive or shooter == null or not shooter.is_in_group(&"player"):
+	if not alive or shooter == null or not (shooter.is_in_group(&"player") or shooter.is_in_group(&"hacked_hunters")):
 		return
 	var range_m: float = config.hearing_range
 	var p: Player = shooter as Player
@@ -2414,8 +2418,49 @@ func _check_stuck(delta: float) -> void:
 		squad.unstick(self)
 
 
+## The controller stays in the tree during a takeover. Only its chassis is
+## a physical target. Autonomous HKs compete with the operative on sight.
+func combat_target() -> CharacterBody3D:
+	var p: Player = squad.player() if squad else null
+	if p and is_instance_valid(p.piloting):
+		return p.piloting
+	if is_instance_valid(_hunter_target) and _hunter_target.hacked and _hunter_target.operational():
+		return _hunter_target
+	return p
+
+
+static func aim_point(target: CharacterBody3D, below_eye: float = 0.35) -> Vector3:
+	if target is HunterKiller:
+		return (target as HunterKiller).chest_position()
+	return (target as Player).camera().global_position - Vector3.UP * below_eye
+
+
+static func target_forward(target: CharacterBody3D) -> Vector3:
+	return target.global_basis.z if target is HunterKiller else -(target as Player).camera().global_basis.z
+
+
+static func target_alive(target: CharacterBody3D) -> bool:
+	if target is HunterKiller:
+		return (target as HunterKiller).operational()
+	return target != null and not (target as Player).dead
+
+
+static func hold_fire(target: CharacterBody3D) -> bool:
+	var p := target as Player
+	return p != null and p.clinch != null and p.clinch.squad_holds_fire()
+
+
+## Direct hits use the same armour, regeneration delay and destruction as gunfire.
+static func hit_hunter(bot: HunterKiller, source: Node, damage: float, dir: Vector3,
+		kind: DamageInfo.Type = DamageInfo.Type.BLUNT) -> float:
+	if not bot.operational():
+		return 0.0
+	var hit := AugHit.strike(bot.chest, null, source, bot.chest_position(), dir, damage, 0.0, damage, kind, false)
+	return hit.damage.amount
+
+
 func _update_perception(dt: float) -> void:
-	var had_sight: bool = sees_player
+	var had_sight: bool = sees_player and not is_instance_valid(_hunter_target)
 	_officer_near = squad != null and squad.officer_near(self)
 	var p: Player = squad.player() if squad else null
 	sees_player = false
@@ -2423,8 +2468,23 @@ func _update_perception(dt: float) -> void:
 	var fwd: Vector3 = global_basis.z
 	_update_drone_perception(eye, fwd)
 	_check_sight(p, eye, fwd, dt)
-	if had_sight and not sees_player and p and p.body.cloak > 0.6:
+	if had_sight and not sees_player and p and not p.piloting and p.body.cloak > 0.6:
 		_callout(&"cloak_vanish")
+
+
+func _visible_distance(target: CharacterBody3D, eye: Vector3, fwd: Vector3, limit: float) -> float:
+	var at := aim_point(target)
+	var to := at - eye
+	var dist := to.length()
+	if dist > limit:
+		return INF
+	var flat := Vector3(to.x, 0, to.z).normalized()
+	if dist >= 4.0 and awareness < 1.0 and fwd.angle_to(flat) >= deg_to_rad(config.sight_fov_deg) * 0.5:
+		return INF
+	if target is Player and (target as Player).body.hidden_at(dist):
+		return INF
+	var q := PhysicsRayQueryParameters3D.create(eye, at, LOS_MASK)
+	return dist if get_world_3d().direct_space_state.intersect_ray(q).is_empty() else INF
 
 
 func _check_sight(p: Player, eye: Vector3, fwd: Vector3, dt: float) -> void:
@@ -2434,35 +2494,44 @@ func _check_sight(p: Player, eye: Vector3, fwd: Vector3, dt: float) -> void:
 		return
 	if p == null:
 		return
-	var target: Vector3 = p.camera().global_position - Vector3.UP * 0.35
-	var to: Vector3 = target - eye
-	var dist: float = to.length()
-	if dist > config.sight_range:
-		_unseen_for += dt
-		return
-	var flat: Vector3 = Vector3(to.x, 0, to.z).normalized()
-	var in_fov: bool = fwd.angle_to(flat) < deg_to_rad(config.sight_fov_deg) * 0.5 or dist < 4.0 or awareness >= 1.0
-	# A thermoptic shroud (TC-4) hides the operative unless he's on top of you.
-	if in_fov and not p.body.hidden_at(dist):
-		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, target, LOS_MASK)
-		sees_player = get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	var target: CharacterBody3D = p.piloting if is_instance_valid(p.piloting) else p
+	var dist := _visible_distance(target, eye, fwd, config.sight_range)
+	if target == p and get_tree().has_group(&"hacked_hunters"):
+		for node: Node in get_tree().get_nodes_in_group(&"hacked_hunters"):
+			var bot := node as HunterKiller
+			if bot and bot.operational():
+				var d := _visible_distance(bot, eye, fwd, minf(dist, config.sight_range))
+				if d < dist:
+					dist = d
+					target = bot
+	var hunter := target as HunterKiller
+	if hunter != _hunter_target:
+		_hunter_target = hunter
+		_seen_for = 0.0
+		_think = 0.0
+		if gear:
+			gear.reset_glint()
+	sees_player = is_finite(dist)
 	if sees_player:
 		_unseen_for = 0.0
 		_seen_for += dt
-		last_known = p.global_position
+		last_known = target.global_position
 		# A bigger, hotter body is spotted faster (silhouette × signature, docs/design.md §3.6).
-		var rate: float = (3.0 if dist < 12.0 else 1.4) * (2.0 if p.velocity.length() > 7.0 else 1.0) * p.body.detection_scale()
+		var detection := 1.0 if hunter else p.body.detection_scale()
+		var rate: float = (3.0 if dist < 12.0 else 1.4) * (2.0 if target.velocity.length() > 7.0 else 1.0) * detection
 		awareness = minf(awareness + rate * dt, 1.0)
 		if awareness >= 1.0 and (state == State.IDLE or state == State.ALERT) and not passive:
 			_enter(State.COMBAT)
 			if squad:
-				squad.report_contact(self, p.global_position)
+				squad.report_contact(self, last_known)
 		# The augment up close is terrifying.
 		if dist < 5.0:
 			morale -= 0.06 * dt * (1.0 - config.courage * 0.5)
 	else:
 		_seen_for = 0.0
 		_unseen_for += dt
+		if hunter:
+			return
 		# Footsteps: heard within footstep_hearing × how much noise he makes.
 		var heard_at: float = config.footstep_hearing * p.noise_level()
 		if heard_at > 0.5 and global_position.distance_to(p.global_position) < heard_at:
@@ -2546,7 +2615,7 @@ func _update_morale(delta: float) -> void:
 
 
 func _break() -> void:
-	var p: Player = squad.player() if squad else null
+	var p := combat_target()
 	var d: float = global_position.distance_to(p.global_position) if p else 99.0
 	var r: float = _rng.randf()
 	if not has_gun or (d < 9.0 and r < 0.5):
@@ -2690,7 +2759,7 @@ func _decide_combat() -> void:
 		body.set_stance(&"loco")
 		tactic = Tactic.HOLD
 		return
-	var p: Player = squad.player() if squad else null
+	var p := combat_target()
 	if p == null:
 		return
 	if not has_gun:
@@ -2820,7 +2889,7 @@ func _decide_combat() -> void:
 ## The Enforcer's push (EnemyConfig.cover_rush, docs/design.md §8.8e): cover
 ## to cover toward him, a short stop at each to fire, and in close he stands
 ## his ground and shoots. Always decides (true).
-func _rush(p: Player, d: float) -> bool:
+func _rush(p: CharacterBody3D, d: float) -> bool:
 	if sees_player and d <= config.rush_stand:
 		tactic = Tactic.HOLD
 		_cover_point = Vector3.INF
@@ -2852,7 +2921,7 @@ func _rush(p: Player, d: float) -> bool:
 
 
 func _act(delta: float) -> void:
-	var p: Player = squad.player() if squad else null
+	var p := combat_target()
 	_reloading = maxf(0.0, _reloading - delta)
 	_shot_timer -= delta
 	var aiming: bool = false
@@ -2900,9 +2969,9 @@ func _act(delta: float) -> void:
 	if drone_engaged:
 		look_at_pos = _drone_target.global_position
 	elif p and (sees_player or state == State.COMBAT):
-		look_at_pos = p.camera().global_position - Vector3.UP * 0.3 if sees_player else last_known + Vector3.UP * 1.3
+		look_at_pos = aim_point(p, 0.3) if sees_player else last_known + Vector3.UP * 1.3
 	if passive and p and state == State.IDLE:
-		look_at_pos = p.camera().global_position
+		look_at_pos = aim_point(p, 0.0)
 	if look_at_pos != Vector3.INF and (state == State.COMBAT or state == State.ALERT or state == State.GUT or state == State.SURRENDER or state == State.IDLE):
 		var to: Vector3 = look_at_pos - body.chest_position()
 		var want_yaw: float = atan2(to.x, to.z)
@@ -2948,11 +3017,11 @@ func _try_fire_at_drone(drone: Node3D) -> void:
 		_shot_timer = config.burst_pause * _rng.randf_range(0.8, 1.5) * (1.0 + suppression)
 
 
-func _try_fire(p: Player, _delta: float) -> void:
+func _try_fire(p: CharacterBody3D, _delta: float) -> void:
 	if _reloading > 0.0 or _aim_off_left > 0.0:
 		return
 	# A friend just went into the augment's grip: a beat before they shoot through him.
-	if p.clinch and p.clinch.squad_holds_fire():
+	if hold_fire(p):
 		if gear:
 			gear.reset_glint()
 		return
@@ -2992,7 +3061,7 @@ func _try_fire(p: Player, _delta: float) -> void:
 			_callout(&"suppress")
 		_fire_at(last_known + Vector3.UP * _rng.randf_range(0.9, 1.7), _aim_error(p) * squad.hunt.pin_error_scale)
 	else:
-		_fire_at(p.camera().global_position - Vector3.UP * _rng.randf_range(0.15, 0.55), _aim_error(p))
+		_fire_at(aim_point(p, _rng.randf_range(0.15, 0.55)), _aim_error(p))
 	_burst_left -= 1
 	_shot_timer = config.fire_interval
 	if _burst_left <= 0:
@@ -3004,7 +3073,7 @@ func _try_fire(p: Player, _delta: float) -> void:
 ## The Grenadier's shot (EnemyConfig.grenadier, docs/design.md §8.8d): a 40 mm
 ## round lobbed at his feet (led a little if he's moving), or over his cover
 ## at where he was last seen, with a red ring where it will land.
-func _try_lob(p: Player) -> void:
+func _try_lob(p: CharacterBody3D) -> void:
 	var target: Vector3 = Vector3.INF
 	if sees_player:
 		if _seen_for < config.reaction_time:
@@ -3076,11 +3145,12 @@ func _shot_bank() -> StringName:
 	return own if not Sfx.bank(own).is_empty() else StringName(w.sound_prefix + "shot")
 
 
-func _aim_error(p: Player) -> float:
+func _aim_error(p: CharacterBody3D) -> float:
 	var settle: float = lerpf(1.7, 1.0, clampf(_seen_for / maxf(config.aim_settle_time, 0.01), 0.0, 1.0))
 	var e: float = config.aim_error_deg * settle * (1.0 + 2.2 * suppression) * (1.0 + p.velocity.length() / 6.0)
 	# A bigger silhouette is easier to hit: the same aim error covers less of it.
-	e /= maxf(p.body.stat(&"profile"), 0.3)
+	if p is Player:
+		e /= maxf((p as Player).body.stat(&"profile"), 0.3)
 	e *= aim_scale
 	if arm_hurt:
 		e *= 2.2
@@ -3120,7 +3190,7 @@ func _fire_from(m: Transform3D, target: Vector3, error_deg: float, sound: bool =
 	EventBus.shot_fired.emit(self, m.origin, dir)
 
 
-func _blind_burst(p: Player) -> void:
+func _blind_burst(p: CharacterBody3D) -> void:
 	if ammo <= 0:
 		_start_reload()
 		return
@@ -3161,7 +3231,7 @@ func _stop() -> void:
 
 
 func _pick_flee_point() -> void:
-	var p: Player = squad.player() if squad else null
+	var p := combat_target()
 	var away: Vector3 = (global_position - (p.global_position if p else global_position + Vector3.FORWARD)).normalized()
 	_go(global_position + away.rotated(Vector3.UP, _rng.randf_range(-0.7, 0.7)) * _rng.randf_range(6.0, 12.0))
 

@@ -664,6 +664,16 @@ active("bl8_breakwater", "BL-8 Breakwater", "BL-8", BACK, "breakwater/breakwater
        extra=["duration = 10.0", "max_hits = 24", "drive_range = 14.0", "drive_speed = 13.0", "base_damage = 100.0", "bonus_damage = 145.0"])
 
 
+active("rk8_requisition_key", "RK-8 Requisition Key", "RK-8", BACK,
+       "requisition/requisition_key.gd", "requisition/requisition_key_data.gd", 1.6, 15, 8, 2,
+       "Aim at a Hunter-Killer and tap LB. Keep it in sight until the link takes. Pilot it for up to 45 seconds. Tap LB again to cut the link.",
+       [("processing", 1.05, "the command feed needs a co-processor")],
+       "Recovery crews used this radio to bring strays home during the war that ravaged China. The machines still answer. Processing speeds recharge.",
+       (0.32, 0.1, 0.15), (1, 0, 0.08, 0.5, 1), (60, 55),
+       extra=["mark = 3", "duration = 45.0", "reach = 65.0", "cone_deg = 12.0", "retain_deg = 7.0", "lock_radius_m = 0.32",
+              "warning_s = 4.0", "link_color = Color(0.33, 1.0, 0.82, 1)", "lock_color = Color(1.0, 0.74, 0.27, 1)"])
+
+
 def body_scene(pid):
     """The part's hardware modelled on the operative, if it has been built."""
     rel = f"assets/augments/actives_body/{pid}/{pid}.gltf"

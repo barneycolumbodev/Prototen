@@ -72,6 +72,7 @@ const NAMES: Dictionary[StringName, String] = {
 	&"slam_damage": "Full slam damage", &"burst_radius": "Burst radius (m)",
 	&"punch_damage": "Punch damage", &"pulse_damage": "Wire damage", &"burst_damage": "Detonation damage",
 	&"base_damage": "Push damage", &"flash_radius": "Flash radius (m)",
+	&"deploy_time": "Lock time (s)",
 }
 
 
@@ -97,6 +98,12 @@ static func mark_changes(it: RunItem, from_mark: int, to_mark: int) -> String:
 	var b: ActivePartData = it.active_at(to_mark)
 	var lines: PackedStringArray = PackedStringArray()
 	for k: StringName in keys:
+		if k == &"mark" and b is RequisitionKeyData:
+			if from_mark == 1 and to_mark >= 2:
+				lines.append("Control  Ally → Pilot")
+			elif not a:
+				lines.append("Control  Ally" if to_mark == 1 else "Control  Pilot")
+			continue
 		var name: String = NAMES[k] if NAMES.has(k) else String(k).replace("_", " ").capitalize()
 		if a:
 			if a.get(k) == b.get(k):

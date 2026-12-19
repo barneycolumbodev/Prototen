@@ -31,7 +31,20 @@ var melee_weapon: PlayerMeleeWeapon
 ## First-person legs & boots for the midair dropkick (null in bare tests without a camera).
 var dropkick_view: DropkickViewmodel
 ## Turned off while a benchmark or cutscene drives the camera.
-@export var input_enabled: bool = true
+@export var input_enabled: bool = true:
+	set(enabled):
+		if input_enabled and not enabled:
+			_end_hunter()
+		input_enabled = enabled
+## The Hunter owns the view and input. The hidden node still follows it so
+## callers with a cached Player (AI, audio) can track the right location.
+var piloting: HunterKiller
+var _link_origin: Vector3
+var _link_layer: int
+var _link_mask: int
+var _link_mode: Node.ProcessMode
+var _link_visible: bool
+var _link_overlays: Array[CanvasLayer] = []
 ## The weapon wheel is open: the right stick picks a gun instead of looking.
 var look_blocked: bool = false
 ## An active part has the right stick (the whip with LT held): the view holds still.
@@ -222,7 +235,7 @@ var recharge_scale: float = 1.0
 
 
 func _on_killed(victim: Node, info: DamageInfo) -> void:
-	if dead or not body or body.stat(&"kill_heal") <= 0.0:
+	if dead or piloting or not body or body.stat(&"kill_heal") <= 0.0:
 		return
 	if not (victim is Enemy or victim is AttackDog or victim is HunterKiller) or (info and info.source and info.source != self):
 		return
@@ -248,6 +261,7 @@ func _harvest_motion(distance: float, delta: float) -> void:
 func _ready() -> void:
 	add_to_group(&"player")
 	EventBus.killed.connect(_on_killed)
+	died.connect(_end_hunter)
 	add_to_group(&"suppressible")
 	set_meta(&"surface", &"flesh")
 	set_meta(&"stops_rounds", true)
@@ -402,9 +416,101 @@ func weapon() -> PlayerWeapon:
 	return get_node_or_null(^"Weapon") as PlayerWeapon
 
 
+## Keep the same body and inventory for the return. Disabling this branch
+## suspends movement, gun, melee and the augment selector together. Individual
+## parts use PAUSABLE, so interrupt them explicitly. Their clocks keep running
+## and the key can still lose the link to EMP.
+func enter_hunter(robot: HunterKiller) -> void:
+	if dead or piloting or not is_instance_valid(robot):
+		return
+	piloting = robot
+	_link_origin = global_position
+	_link_layer = collision_layer
+	_link_mask = collision_mask
+	_link_mode = process_mode
+	_link_visible = visible
+	clinch.cancel()
+	for part: ActivePart in augments.all_actives():
+		if not part is RequisitionKey:
+			part.interrupt()
+	# CanvasLayers do not inherit Node3D visibility. Leave the loadout menu
+	# available through View or Pause while the link is live.
+	for layer: CanvasLayer in augments.find_children("*", "CanvasLayer", true, false):
+		if layer.visible and layer != augments.status:
+			_link_overlays.append(layer)
+			layer.hide()
+	weapon().suspend_for_hunter()
+	melee.windup_left = -1.0
+	melee_weapon.cancel_attack()
+	_end_dropkick_immediate()
+	move_state = MoveState.NORMAL
+	_dash_left = 0.0
+	_vector_dash = false
+	_jump_buffer = 0.0
+	_slide_buffer = 0.0
+	stop_sprint()
+	velocity = Vector3.ZERO
+	look_velocity = Vector2.ZERO
+	collision_layer = 0
+	collision_mask = 0
+	hide()
+	process_mode = Node.PROCESS_MODE_DISABLED
+
+
+func _end_hunter() -> void:
+	if is_instance_valid(piloting):
+		piloting.end_hack()
+
+
+func leave_hunter() -> void:
+	if not piloting:
+		return
+	piloting = null
+	global_position = _return_position()
+	velocity = Vector3.ZERO
+	reset_camera_smoothing()
+	reset_physics_interpolation()
+	collision_layer = _link_layer
+	collision_mask = _link_mask
+	visible = _link_visible
+	for layer: CanvasLayer in _link_overlays:
+		if is_instance_valid(layer):
+			layer.show()
+	_link_overlays.clear()
+	weapon().resume_from_hunter()
+	augments.skip_use = Input.is_action_just_pressed(Augments.USE)
+	process_mode = _link_mode
+
+
+## Someone can step into the vacated spot. Try the exact position first,
+## then a capsule-width step on clear ground on the same side of the wall.
+func _return_position() -> Vector3:
+	var space := get_world_3d().direct_space_state
+	var fit := PhysicsShapeQueryParameters3D.new()
+	fit.shape = _capsule
+	fit.collision_mask = _link_mask
+	var center := _link_origin + _collision.position + Vector3.UP * 0.012
+	fit.transform = Transform3D(Basis.IDENTITY, center)
+	if space.intersect_shape(fit, 1).is_empty():
+		return _link_origin
+	var ground := Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS
+	for i: int in 8:
+		var offset := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 8.0) * _capsule.radius * 2.5
+		fit.transform = Transform3D(Basis.IDENTITY, center + offset)
+		if not space.intersect_shape(fit, 1).is_empty():
+			continue
+		var path := PhysicsRayQueryParameters3D.create(center, center + offset, ground | Ballistics.LAYER_CLIP)
+		if not space.intersect_ray(path).is_empty():
+			continue
+		var floor_ray := PhysicsRayQueryParameters3D.create(center + offset, _link_origin + offset + Vector3.DOWN * floor_snap_length, ground)
+		if not space.intersect_ray(floor_ray).is_empty():
+			return _link_origin + offset
+	return _link_origin
+
+
 ## Enemy rounds land here (Ballistics hits the player's capsule).
 func on_ballistic_hit(hit: BallisticHit) -> void:
-	if dead or invulnerable or hit.shooter == self:
+	if dead or piloting or invulnerable or hit.shooter == self:
 		return
 	var amount: float = hit.energy_in * 0.001 * body.stat(&"damage_per_kj")
 	for f: Callable in hit_interceptors:
@@ -418,7 +524,7 @@ func on_ballistic_hit(hit: BallisticHit) -> void:
 ## `direction`: the way the blow travels. Shoves the operative along it.
 ## Returns the damage taken.
 func on_melee_hit(attacker: Node, amount: float, direction: Vector3, push: float = 0.0) -> float:
-	if dead or invulnerable:
+	if dead or piloting or invulnerable:
 		return 0.0
 	var dmg: float = amount * body.stat(&"damage_per_kj") / BASE_DAMAGE_PER_KJ if body else amount
 	for f: Callable in melee_interceptors:
@@ -433,7 +539,7 @@ func on_melee_hit(attacker: Node, amount: float, direction: Vector3, push: float
 ## Health back (the HV-3's harvest, docs/design.md §3.4e), up to the max.
 ## Returns how much it actually restored.
 func heal(amount: float) -> float:
-	if dead or amount <= 0.0:
+	if dead or piloting or amount <= 0.0:
 		return 0.0
 	var before: float = health
 	health = minf(health + amount, max_health())
@@ -454,7 +560,7 @@ var _burn_sfx_cd: float = 0.0
 ## docs/design.md §8.8c): scaled by armour like melee, blocked from the front
 ## by the BW-6 fan shield, and applies lingering afterburn.
 func on_fire_hit(attacker: Node, amount: float, direction: Vector3, burn_time: float = 0.0, burn_dps: float = 0.0) -> float:
-	if dead or invulnerable:
+	if dead or piloting or invulnerable:
 		return 0.0
 	var scale: float = body.stat(&"damage_per_kj") / BASE_DAMAGE_PER_KJ if body else 1.0
 	var dmg: float = amount * scale
@@ -489,7 +595,7 @@ func add_overshield(amount: float) -> void:
 
 
 func take_damage(amount: float, from_dir: Vector3) -> void:
-	if dead or invulnerable:
+	if dead or piloting or invulnerable:
 		return
 	var remaining: float = amount
 	if overshield > 0.0:
@@ -634,7 +740,7 @@ var _last_whizz_ms: int = -1000
 
 
 func on_near_miss(shooter: Node, _weapon: WeaponData, distance: float, point: Vector3) -> void:
-	if shooter == self or dead:
+	if shooter == self or dead or piloting:
 		return
 	suppression = minf(suppression + 0.25 * (1.0 - distance / Ballistics.NEAR_MISS_RADIUS), 1.0)
 	var now: int = Time.get_ticks_msec()
@@ -644,6 +750,7 @@ func on_near_miss(shooter: Node, _weapon: WeaponData, distance: float, point: Ve
 
 
 func respawn() -> void:
+	_end_hunter()
 	dead = false
 	_dash_left = 0.0
 	_end_dropkick_immediate()
@@ -693,6 +800,8 @@ func set_camera_recoil(deg: Vector3) -> void:
 ## Shakes the view (a blast close by): `amount` 1 is a grenade at arm's
 ## length. Decays over about a second of real time.
 func add_shake(amount: float) -> void:
+	if piloting:
+		return
 	_shake = clampf(maxf(_shake, amount) + amount * 0.25, 0.0, 2.0)
 
 
@@ -1326,6 +1435,7 @@ func noise_level() -> float:
 ## Rebuilds everything that depends on the body after the loadout changed
 ## (the loadout screen): stats, actives, health kept in proportion.
 func apply_loadout(lo: BodyLoadout) -> void:
+	_end_hunter()
 	var frac: float = health_fraction()
 	loadout = lo
 	body.loadout = lo

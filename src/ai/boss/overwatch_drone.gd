@@ -65,7 +65,7 @@ func reset_lock() -> void:
 	beam.hide()
 
 
-func track(p: Player, delta: float) -> void:
+func track(p: CharacterBody3D, delta: float) -> void:
 	_clock += delta
 	_delay -= delta
 	var head: Vector3 = escort.body.head_position()
@@ -76,9 +76,9 @@ func track(p: Player, delta: float) -> void:
 		var ceiling: Vector3 = roof["position"]
 		goal = ceiling - Vector3.UP * 0.35
 	global_position = goal
-	var target: Vector3 = p.camera().global_position - Vector3.UP * 0.32
+	var target: Vector3 = Enemy.aim_point(p, 0.32)
 	var dist: float = goal.distance_to(target)
-	if dist > escort.config.sight_range or p.body.hidden_at(dist) or not space.intersect_ray(
+	if dist > escort.config.sight_range or (p is Player and (p as Player).body.hidden_at(dist)) or not space.intersect_ray(
 			PhysicsRayQueryParameters3D.create(goal, target, Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS)).is_empty():
 		reset_lock()
 		return

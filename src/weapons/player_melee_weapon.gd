@@ -169,21 +169,39 @@ func equip(p_data: MeleeWeaponData, carry_blood: float = 0.0) -> void:
 	state_changed.emit(true, data)
 
 
-## Unequips cleanly (weapon switched away, chained to another snatch, or died).
-func unequip() -> void:
+## Release a pinned enemy and discard pending swings without losing the weapon.
+func cancel_attack() -> void:
 	if not is_active():
 		return
+	if phase == Phase.THROWING and _throw_done:
+		# The axe is already in flight even though the follow-through isn't over.
+		unequip()
+		player.snatch.on_melee_thrown()
+		return
+	_clear_attack()
+	_set_phase(Phase.READY)
+
+
+func _clear_attack() -> void:
 	_release_embed(false)
 	if player:
 		player.body_motion_rot = Vector3.ZERO
 		player.body_motion_pos = Vector3.ZERO
 		player.move_lock = false
-	phase = Phase.NONE
-	data = null
+	_combo_queued = false
 	power_charge = 0.0
 	throw_cock = 0.0
 	_clear_trail()
 	_im.clear_surfaces()
+
+
+## Unequips cleanly (weapon switched away, chained to another snatch, or died).
+func unequip() -> void:
+	if not is_active():
+		return
+	_clear_attack()
+	phase = Phase.NONE
+	data = null
 	if _rig:
 		_rig.visible = false
 	state_changed.emit(false, null)

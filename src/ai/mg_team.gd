@@ -244,7 +244,7 @@ func tick(delta: float) -> void:
 func decide_gunner() -> void:
 	if not gunner_alive():
 		return
-	var p: Player = _player()
+	var p := _target()
 	if p == null or gunner.passive:
 		return
 	var c: EnemyConfig = gunner.config
@@ -339,14 +339,14 @@ func decide_gunner() -> void:
 func act_gunner(delta: float) -> void:
 	if not gunner_alive():
 		return
-	var p: Player = _player()
+	var p := _target()
 	match phase:
 		Phase.CARRYING:
 			burst_firing = false
 			var moving: bool = gunner._move_target != Vector3.INF and _flat(gunner._move_target - gunner.global_position).length() > 0.7
 			gunner.body.set_stance(&"run" if moving and not gunner.limping else &"loco")
 			if p and gunner.sees_player:
-				var to: Vector3 = _target_point(p) - gunner.body.chest_position()
+				var to: Vector3 = Enemy.aim_point(p, 0.32) - gunner.body.chest_position()
 				var wy: float = atan2(to.x, to.z)
 				if not moving:
 					gunner._turn_toward(wy, delta)
@@ -424,7 +424,7 @@ func decide_loader() -> void:
 func act_loader(delta: float) -> void:
 	if not loader_alive():
 		return
-	var p: Player = _player()
+	var p := _target()
 	if takeover_pending:
 		var moving: bool = takeover_timer <= 0.0 and loader._move_target != Vector3.INF
 		loader.body.set_stance(&"run" if moving and not loader.limping else &"cover")
@@ -453,7 +453,7 @@ func act_loader(delta: float) -> void:
 		# Face slightly inward toward the MG42 feed tray / downrange.
 		loader._turn_toward(deploy_yaw - 0.55, delta)
 		if p and loader.sees_player:
-			var to: Vector3 = _target_point(p) - loader.body.chest_position()
+			var to: Vector3 = Enemy.aim_point(p, 0.32) - loader.body.chest_position()
 			loader.body.set_aim(clampf(wrapf(atan2(to.x, to.z) - loader._yaw, -PI, PI), -0.9, 0.9),
 					atan2(to.y, Vector2(to.x, to.z).length()), 0.5)
 		else:
@@ -570,7 +570,7 @@ func _abort_deploy_for_ammo() -> void:
 		gunner._enter(Enemy.State.FLEE)
 
 
-func _act_deployed(p: Player, delta: float) -> void:
+func _act_deployed(p: CharacterBody3D, delta: float) -> void:
 	var c: EnemyConfig = gunner.config
 	gunner._stop()
 	gunner.body.set_stance(&"crouch_aim")
@@ -586,7 +586,7 @@ func _act_deployed(p: Player, delta: float) -> void:
 			if emplacement and is_instance_valid(emplacement):
 				emplacement.play_mech(&"mg42_slide_release", emplacement.global_position + Vector3.UP, 1.0, 0.04)
 	shot_timer = maxf(0.0, shot_timer - delta)
-	if p == null or p.dead:
+	if not Enemy.target_alive(p):
 		_stop_burst()
 		gunner.body.set_aim(0.0, 0.0, 0.5)
 		return
@@ -601,7 +601,7 @@ func _act_deployed(p: Player, delta: float) -> void:
 		direct = true
 		unseen_deployed_for = 0.0
 		suppress_left = c.mg_suppress_time
-		target_pos = _target_point(p)
+		target_pos = Enemy.aim_point(p, 0.32)
 	else:
 		unseen_deployed_for += delta
 		suppress_left = maxf(0.0, suppress_left - delta)
@@ -652,7 +652,7 @@ func _act_deployed(p: Player, delta: float) -> void:
 	# Fire sustained ripping bursts once locked on!
 	var can_shoot: bool = in_arc and target_pos != Vector3.INF and reloading <= 0.0 \
 			and gunner._aim_off_left <= 0.0 and gunner.has_gun \
-			and not (p.clinch and p.clinch.squad_holds_fire())
+			and not Enemy.hold_fire(p)
 	if can_shoot and ((direct and acquire_t >= c.mg_acquire_time) or (not direct and suppress_left > 0.0 and rounds_in_engagement > 0)):
 		var yaw_err: float = absf(wrapf(aim_yaw - target_yaw, -PI, PI))
 		if yaw_err < deg_to_rad(16.0):
@@ -661,7 +661,7 @@ func _act_deployed(p: Player, delta: float) -> void:
 	_stop_burst()
 
 
-func _try_mg_fire(p: Player, direct: bool) -> void:
+func _try_mg_fire(p: CharacterBody3D, direct: bool) -> void:
 	var c: EnemyConfig = gunner.config
 	if gunner.ammo <= 0:
 		_start_mg_reload()
@@ -721,14 +721,15 @@ func _start_mg_reload() -> void:
 	gunner._callout(&"mg42_reload", false, 0)
 
 
-func _mg_aim_error(p: Player, direct: bool) -> float:
+func _mg_aim_error(p: CharacterBody3D, direct: bool) -> float:
 	var c: EnemyConfig = gunner.config
 	# Loader takeover or solo operation is slightly looser than a full 2-man assisted team.
 	var base: float = c.aim_error_deg * (1.0 if has_active_loader() else 1.25)
 	# Opening rounds walk in so the operative gets a readable warning before the stream locks on.
 	var walk_in: float = lerpf(2.1, 1.0, clampf(float(rounds_in_engagement) / 5.0, 0.0, 1.0))
 	var e: float = base * walk_in * (1.0 + 1.1 * gunner.suppression) * (1.0 + p.velocity.length() / 7.5)
-	e /= maxf(p.body.stat(&"profile"), 0.3)
+	if p is Player:
+		e /= maxf((p as Player).body.stat(&"profile"), 0.3)
 	if not direct:
 		e *= 1.55  # wider sweep across cover edges when suppressing
 	if gunner.arm_hurt:
@@ -797,7 +798,7 @@ func _on_gunner_lost(died_now: bool) -> void:
 	gunner = null
 	if not loader_alive():
 		return
-	var p: Player = _player()
+	var p := _target()
 	var p_dist: float = _flat(loader.global_position - p.global_position).length() if p else 99.0
 	if was_emplaced and p_dist > 4.2 and loader.morale > 0.25:
 		# Surviving Loader scrambles over to take over the mounted MG42!
@@ -903,16 +904,16 @@ func _gun_mount_world() -> Vector3:
 	return Vector3.ZERO
 
 
-func _has_crouch_los(from_feet: Vector3, p: Player) -> bool:
+func _has_crouch_los(from_feet: Vector3, p: CharacterBody3D) -> bool:
 	if p == null or not gunner.is_inside_tree():
 		return false
 	var from: Vector3 = from_feet + Vector3.UP * 1.18
-	var to: Vector3 = _target_point(p)
+	var to: Vector3 = Enemy.aim_point(p, 0.32)
 	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to, Ballistics.LAYER_WORLD)
 	return gunner.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
-func _find_nearby_lane_cover(p: Player) -> Vector3:
+func _find_nearby_lane_cover(p: CharacterBody3D) -> Vector3:
 	if gunner.squad == null:
 		return Vector3.INF
 	var c: EnemyConfig = gunner.config
@@ -960,14 +961,10 @@ func _can_fight(e: Enemy) -> bool:
 			and e.state != Enemy.State.COWER and e.state != Enemy.State.GUT
 
 
-func _target_point(p: Player) -> Vector3:
-	return p.camera().global_position - Vector3.UP * 0.32
-
-
-func _player() -> Player:
+func _target() -> CharacterBody3D:
 	var ref: Enemy = gunner if (gunner and is_instance_valid(gunner)) else loader
 	if ref and ref.squad:
-		return ref.squad.player()
+		return ref.combat_target()
 	if ref and ref.is_inside_tree():
 		return ref.get_tree().get_first_node_in_group(&"player") as Player
 	return null
