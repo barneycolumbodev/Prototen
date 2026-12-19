@@ -84,3 +84,19 @@ func test_lighting_within_budget() -> void:
 
 func test_has_capture_cameras() -> void:
 	assert_gte(get_tree().get_nodes_in_group(&"capture_cameras").size(), 3)
+
+
+func test_range_art_uses_one_surface_and_keeps_the_collision_proxies() -> void:
+	var yard: MeshInstance3D = room.shooting_range.get_node("Yard") as MeshInstance3D
+	assert_eq(yard.mesh.get_surface_count(), 1)
+	var finish: StandardMaterial3D = yard.material_override as StandardMaterial3D
+	assert_not_null(finish.albedo_texture)
+	assert_not_null(finish.ao_texture)
+	assert_eq(yard.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	var lane: MultiMesh = room.shooting_range.panels[0].batch
+	assert_eq(lane.visible_instance_count, lane.instance_count)
+	assert_eq(lane, room.shooting_range.panels[-1].batch)
+	for key: String in TestRoom.SURFACES:
+		var proxy: CSGCombiner3D = room.get_node("Geo_" + key) as CSGCombiner3D
+		assert_true(proxy.use_collision)
+		assert_eq(proxy.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)

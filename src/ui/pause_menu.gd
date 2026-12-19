@@ -1,27 +1,96 @@
 extends CanvasLayer
-## Pause menu (Menu/Start button): resume, gun tuning, renderer, render scale, frame cap,
-## look curve, look speed, debug overlay, benchmark, quit. Controller: D-pad/stick to
-## move, A to press, B to close (A/B are bound by InputBindings.register_ui_buttons).
-## Autoloaded as PauseMenu.
+## Start pauses a session or opens Options from the title screen. LB / RB
+## switch pages, D-pad up / down moves, left / right changes a setting.
+## A still cycles through values for players using a single button or touch.
 
 const BENCH_SECONDS: float = 20.0
+const RECORDINGS = preload("res://src/audio/sound_credits.gd")
+enum Page { SESSION, PREFERENCES, DISPLAY, CREDITS }
+const TABS: Array[String] = ["SESSION", "PREFERENCES", "DISPLAY", "SOUND CREDITS"]
+const HELP: Dictionary[String, String] = {
+	"resume": "Return to the action.",
+	"skip_step": "Continue to the next Boot camp exercise.",
+	"tuning": "Adjust individual weapons, movement and assistance.",
+	"map": "Leave this session and start the next map in Sandbox.",
+	"waves": "Switch enemy spawns on or off.",
+	"bench": "Measure frame times during a camera sweep. This moves your character.",
+	"sweep": "Compare the cost of each visual effect. This moves your character.",
+	"main_menu": "Return to the title screen. Your current session will end.",
+	"quit": "Close GRAFT. Your current session will end.",
+	"music": "Adjust the score during play.",
+	"effects": "Adjust guns, impacts and other effects independently of speech and music.",
+	"voice": "Adjust enemy callouts.",
+	"radio": "Adjust the Handler’s transmissions.",
+	"look": "Linear follows stick movement directly. Precise gives finer control near the centre.",
+	"look_speed": "Adjust how fast the right stick turns your view.",
+	"gore": "Standard shows blood. Maximum also enables dismemberment.",
+	"tips": "Replay Survival tips when they next apply. Keeps your Boot camp progress.",
+	"fps": "On a 120 Hz phone, try 40 fps if 60 feels uneven.",
+	"adaptive": "Auto lowers the 3D resolution when frames take too long.",
+	"scale": "Lower values reduce GPU load. Menus and the HUD stay sharp.",
+	"bloom": "Add a glow around bright lights. This uses more GPU time.",
+	"renderer": "The renderer changes when you restart the app.",
+	"pacing": "Fixed follows the frame cap. Auto can lower it. Restart the app to apply.",
+	"overlay": "Show frame times, memory, draw calls and benchmark results while playing.",
+	"recording": "Use left and right to browse the recordings. Select a link to open it in your browser.",
+}
 
+var options_only: bool = false
 var _root: Control
-var _list: VBoxContainer
+var _title: Label
+var _context: Label
+var _tab_row: HBoxContainer
+var _tabs: Array[Button] = []
+var _pages: Array[VBoxContainer] = []
+var _page: int = Page.SESSION
 var _notice: Label
 var _buttons: Dictionary[String, Button] = {}
-var _title: Label
-## Opened from the main menu's Options: only the settings (owner, 2026-11-14).
-var options_only: bool = false
-## Buttons that only make sense in a running game.
-const GAME_ONLY: Array[String] = ["skip_step", "tuning", "map", "waves", "bench", "sweep", "main_menu"]
+var _values: Dictionary[String, Label] = {}
+var _return_focus: Control
+var _confirm: VBoxContainer
+var _pending: String = ""
+var _cancel: Button
+var _leave: Button
+var _back: Button
+var _hints: Label
+var _recording: int = 0
+var _credit: Label
+var _changes: Label
+var _source_link: LinkButton
+var _license_link: LinkButton
+var _sample_player: AudioStreamPlayer
+var _sample_index: int = 0
 
 
 func _ready() -> void:
-	layer = 50
+	layer = 101  # Above the debug overlay even when it is switched on.
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_build()
 	_root.visible = false
+	if OS.has_feature("mobile"):
+		Input.joy_connection_changed.connect(_on_pad_change)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED and is_node_ready() and OS.has_feature("mobile"):
+		_pause_interrupted_session("Paused while GRAFT was in the background.")
+
+
+func _on_pad_change(_device: int, connected: bool) -> void:
+	if not connected and Input.get_connected_joypads().is_empty():
+		_pause_interrupted_session("Paused because the controller disconnected.")
+
+
+func _pause_interrupted_session(reason: String) -> void:
+	# Never replace a terminal, loadout, end card or an existing pause.
+	if get_tree().paused or Settings.adaptive.held:
+		return
+	# This autoload is parsed before the weapons and player resources.
+	var player: Node = get_tree().get_first_node_in_group(&"player")
+	if not player or player.get(&"input_enabled") != true or player.get(&"dead") == true:
+		return
+	open()
+	_notice.text = reason
 
 
 func is_open() -> bool:
@@ -30,41 +99,46 @@ func is_open() -> bool:
 
 func open() -> void:
 	options_only = false
-	_show_game_buttons(true)
+	var scene: Node = get_tree().current_scene
+	var survival: bool = scene != null and scene.has_node(^"Survival")
+	var camp: bool = _boot_camp() != null
+	_buttons["skip_step"].visible = camp
+	_buttons["map"].visible = not survival
+	_buttons["waves"].visible = not survival and not camp
+	# Running a second benchmark would overwrite the first one's saved settings.
+	_buttons["bench"].visible = not Settings.adaptive.held
+	_buttons["sweep"].visible = not survival and not Settings.adaptive.held and scene != null and scene.has_node(^"FeatureSweep")
+	_context.text = "%s   /   %s" % [
+		"SURVIVAL" if survival else ("BOOT CAMP" if camp else "SANDBOX"),
+		str(MAPS.get(_scene_path(), "Range")).to_upper()]
 	_open()
 
 
-## The settings, from the main menu.
 func open_options() -> void:
 	options_only = true
-	_show_game_buttons(false)
+	_context.text = ""
 	_open()
-
-
-func _show_game_buttons(on: bool) -> void:
-	# A Survival run (docs/design.md §8) has no map switch or enemy toggle.
-	var survival: bool = get_tree().current_scene != null and get_tree().current_scene.get_node_or_null(^"Survival") != null
-	for id: String in GAME_ONLY:
-		_buttons[id].visible = on and not (survival and id in ["map", "waves", "sweep"])
-	# Boot camp (docs/design.md §8.11): skip the step; no wave toggle.
-	var camp: bool = _boot_camp() != null
-	_buttons["skip_step"].visible = on and camp
-	if camp:
-		_buttons["waves"].visible = false
-	_title.text = "PAUSED" if on else "OPTIONS"
 
 
 func _open() -> void:
+	_return_focus = get_viewport().gui_get_focus_owner()
+	_title.text = "OPTIONS" if options_only else "PAUSED"
+	_back.text = "B   Back" if options_only else "B   Resume"
+	_tabs[Page.SESSION].visible = not options_only
 	_refresh()
 	_root.visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_buttons["resume"].grab_focus()
+	_show_page(Page.PREFERENCES if options_only else Page.SESSION)
 
 
 func close() -> void:
+	_sample_player.stop()
 	_root.visible = false
 	get_tree().paused = false
+	if is_instance_valid(_return_focus) and _return_focus.is_visible_in_tree():
+		_return_focus.grab_focus()
+	_return_focus = null
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -72,128 +146,357 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed(&"pause"):
 		if is_open():
-			close()
+			_go_back()
 		elif get_tree().get_first_node_in_group(&"main_menu"):
 			open_options()
-		else:
+		elif not get_tree().paused:
 			open()
-		get_viewport().set_input_as_handled()
-	elif is_open() and event.is_action_pressed(&"ui_cancel"):
+	elif not is_open():
+		return
+	elif event.is_action_pressed(&"ui_cancel"):
+		_go_back()
+	elif _pending.is_empty() and (event.is_action_pressed(&"active_use") or event.is_action_pressed(&"menu_jump")):
+		var step: int = -1 if event.is_action_pressed(&"active_use") else 1
+		var first: int = Page.PREFERENCES if options_only else Page.SESSION
+		_show_page(first + posmod(_page + step - first, TABS.size() - first))
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _show_page(page: int) -> void:
+	_pending = ""
+	_sample_player.stop()
+	_page = page
+	_hints.text = "D-pad   Navigate       A   Select" if page == Page.SESSION else "D-pad   Navigate       ‹  ›   Adjust       A   Select"
+	_confirm.visible = false
+	_tab_row.visible = true
+	for i: int in _tabs.size():
+		_pages[i].visible = i == page
+		_tabs[i].add_theme_stylebox_override("normal", _style(i == page))
+		_tabs[i].add_theme_color_override("font_color", RunUi.C_ACCENT if i == page else RunUi.C_DIM)
+	var first: Button = _pages[page].get_child(0) as Button
+	first.grab_focus()
+
+
+func _ask_to_leave(id: String) -> void:
+	_pending = id
+	_tab_row.visible = false
+	_pages[_page].visible = false
+	_confirm.visible = true
+	_back.text = "B   Cancel"
+	_leave.text = "Quit GRAFT" if id == "quit" else "Return to main menu"
+	_notice.text = "This will end your session. You won’t be able to resume it."
+	_cancel.grab_focus()
+
+
+func _go_back() -> void:
+	if _pending.is_empty():
 		close()
-		get_viewport().set_input_as_handled()
+		return
+	var previous: Button = _buttons[_pending]
+	_show_page(_page)
+	_back.text = "B   Resume"
+	previous.grab_focus()
+
+
+func _end_session() -> void:
+	if _pending == "quit":
+		get_tree().quit()
+	elif _pending == "main_menu":
+		_on_main_menu()
 
 
 func _build() -> void:
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
-	var dim: ColorRect = ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.6)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(dim)
-	var center: CenterContainer = CenterContainer.new()
+	_root.add_child(RunUi.wash(0.62))
+	var center := CenterContainer.new()
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(center)
-	_list = VBoxContainer.new()
-	_list.custom_minimum_size = Vector2(420, 0)
-	_list.add_theme_constant_override("separation", 6)
-	center.add_child(_list)
-	var title: Label = Label.new()
-	_title = title
-	title.text = "PAUSED"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 28)
-	_list.add_child(title)
-	_add("resume", close)
-	_add("skip_step", _on_skip_step)
-	_add("tuning", _on_tuning)
-	_add("map", _on_map)
-	_add("waves", _on_waves)
-	_add("gore", Settings.cycle_gore_level)
-	_add("music", Settings.cycle_music_level)
-	_add("voice", Settings.cycle_voice_level)
-	_add("radio", Settings.cycle_radio_level)
-	_add("renderer", _on_renderer)
-	_add("scale", Settings.cycle_render_scale)
-	_add("adaptive", Settings.toggle_adaptive_resolution)
-	_add("fps", Settings.cycle_max_fps)
-	_add("pacing", _on_pacing)
-	_add("bloom", Settings.toggle_bloom)
-	_add("look", Settings.cycle_look_preset)
-	_add("look_speed", Settings.cycle_look_sensitivity)
-	# Left/right on the look-speed button steps it down/up.
-	_buttons["look_speed"].gui_input.connect(func(event: InputEvent) -> void:
-		if event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_right"):
-			Settings.step_look_sensitivity(1 if event.is_action_pressed(&"ui_right") else -1)
-			_buttons["look_speed"].accept_event())
-	_add("overlay", func() -> void: Settings.set_overlay_visible(not Settings.overlay_visible))
-	_add("tips", _on_tips)
-	_add("bench", _on_bench)
-	_add("sweep", _on_sweep)
-	_add("main_menu", _on_main_menu)
-	_add("quit", func() -> void: get_tree().quit())
-	_notice = Label.new()
-	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_notice.add_theme_font_size_override("font_size", 14)
-	_list.add_child(_notice)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(828, 628)
+	var glass: StyleBoxFlat = RunUi.box(false)
+	glass.bg_color = Color(0.025, 0.045, 0.055, 0.97)
+	glass.set_content_margin_all(24)
+	panel.add_theme_stylebox_override("panel", glass)
+	center.add_child(panel)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 12)
+	panel.add_child(column)
+	var heading := HBoxContainer.new()
+	column.add_child(heading)
+	_title = RunUi.label("", 30, Color.WHITE)
+	_title.add_theme_font_override("font", RunUi.title_font())
+	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(_title)
+	_context = RunUi.label("", 15, RunUi.C_ACCENT)
+	heading.add_child(_context)
+	_tab_row = HBoxContainer.new()
+	_tab_row.add_theme_constant_override("separation", 10)
+	column.add_child(_tab_row)
+	_tab_row.add_child(RunUi.label("LB", 16))
+	for i: int in TABS.size():
+		var tab: Button = _button(TABS[i], 16)
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.pressed.connect(_show_page.bind(i))
+		_tab_row.add_child(tab)
+		_tabs.append(tab)
+		var list := VBoxContainer.new()
+		list.add_theme_constant_override("separation", 4)
+		list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		column.add_child(list)
+		_pages.append(list)
+	_tab_row.add_child(RunUi.label("RB", 16))
+
+	_add(Page.SESSION, "resume", "Resume", close)
+	_add(Page.SESSION, "skip_step", "Skip this step", _on_skip_step)
+	_add(Page.SESSION, "tuning", "Gun tuning", _on_tuning)
+	_add(Page.SESSION, "map", "Switch map", _on_map)
+	_add(Page.SESSION, "waves", "Enemies", _on_waves)
+	_add(Page.SESSION, "bench", "Run benchmark", _on_bench)
+	_add(Page.SESSION, "sweep", "Map cost test", _on_sweep)
+	_add(Page.SESSION, "main_menu", "Main menu", _ask_to_leave.bind("main_menu"))
+	_add(Page.SESSION, "quit", "Quit", _ask_to_leave.bind("quit"))
+
+	_add(Page.PREFERENCES, "music", "Music", Settings.cycle_music_level)
+	_add(Page.PREFERENCES, "effects", "Sound effects", Settings.cycle_effects_level)
+	_add(Page.PREFERENCES, "voice", "Voices", Settings.cycle_voice_level)
+	_add(Page.PREFERENCES, "radio", "Radio", Settings.cycle_radio_level)
+	_add(Page.PREFERENCES, "look", "Look curve", Settings.cycle_look_preset)
+	_add(Page.PREFERENCES, "look_speed", "Look speed", Settings.cycle_look_sensitivity)
+	_add(Page.PREFERENCES, "gore", "Gore", Settings.cycle_gore_level)
+	_add(Page.PREFERENCES, "tips", "Show first-time tips again", _on_tips)
+
+	_add(Page.DISPLAY, "fps", "Frame cap", Settings.cycle_max_fps)
+	_add(Page.DISPLAY, "adaptive", "Resolution", Settings.toggle_adaptive_resolution)
+	_add(Page.DISPLAY, "scale", "Render scale", Settings.cycle_render_scale)
+	_add(Page.DISPLAY, "bloom", "Bloom", Settings.toggle_bloom)
+	_add(Page.DISPLAY, "renderer", "Renderer", _on_renderer)
+	_add(Page.DISPLAY, "pacing", "Frame pacing", _on_pacing)
+	_add(Page.DISPLAY, "overlay", "Debug overlay", _toggle_overlay)
+
+	_add(Page.CREDITS, "recording", "Weapon recordings", _change_recording)
+	var credits := _pages[Page.CREDITS]
+	credits.add_theme_constant_override("separation", 16)
+	_credit = RunUi.label("", 20, Color.WHITE, true)
+	credits.add_child(_credit)
+	_changes = RunUi.label("", 17, RunUi.C_TEXT, true)
+	credits.add_child(_changes)
+	# Give previews a separate voice. Gameplay audio stays paused and keeps
+	# its position in the pool, including any shots playing on the way in.
+	_sample_player = AudioStreamPlayer.new()
+	_sample_player.bus = &"SFX"
+	_sample_player.volume_db = -8.0
+	add_child(_sample_player)
+	var listen := _button("Play in-game sample")
+	listen.pressed.connect(_play_sample)
+	listen.focus_entered.connect(func() -> void: _notice.text = "Press A again to hear the next variation.")
+	listen.mouse_entered.connect(listen.grab_focus)
+	credits.add_child(listen)
+	_source_link = _link(credits)
+	_license_link = _link(credits)
+	_change_recording(0)
+
+	_confirm = VBoxContainer.new()
+	_confirm.alignment = BoxContainer.ALIGNMENT_CENTER
+	_confirm.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_confirm.add_theme_constant_override("separation", 10)
+	column.add_child(_confirm)
+	_confirm.add_child(RunUi.label("END THIS SESSION?", 23, RunUi.C_WARN))
+	_cancel = _button("Cancel")
+	_cancel.pressed.connect(_go_back)
+	_confirm.add_child(_cancel)
+	_leave = _button("")
+	_leave.pressed.connect(_end_session)
+	_confirm.add_child(_leave)
+
+	_notice = RunUi.label("", 16, RunUi.C_TEXT, true)
+	column.add_child(_notice)
+	var footer := HBoxContainer.new()
+	column.add_child(footer)
+	_hints = RunUi.label("", 16, RunUi.C_ACCENT)
+	_hints.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(_hints)
+	_back = _button("", 16)
+	_back.focus_mode = Control.FOCUS_NONE
+	_back.pressed.connect(_go_back)
+	footer.add_child(_back)
 	Settings.changed.connect(_refresh)
 
 
-func _add(id: String, action: Callable) -> void:
-	var b: Button = Button.new()
+func _link(parent: VBoxContainer) -> LinkButton:
+	var b := LinkButton.new()
+	b.focus_mode = Control.FOCUS_ALL
+	b.add_theme_font_size_override("font_size", 16)
+	b.add_theme_color_override("font_color", RunUi.C_ACCENT)
 	b.custom_minimum_size = Vector2(0, 40)
+	b.mouse_entered.connect(b.grab_focus)
+	b.focus_entered.connect(func() -> void: _notice.text = b.uri)
+	parent.add_child(b)
+	return b
+
+
+func _change_recording(direction: int = 1) -> void:
+	_sample_player.stop()
+	_sample_index = 0
+	var count: int = RECORDINGS.ENTRIES.size()
+	_recording = posmod(_recording + direction, count)
+	var entry: Dictionary = RECORDINGS.ENTRIES[_recording]
+	_value("recording", "%d / %d" % [_recording + 1, count])
+	_credit.text = "%s\n%s" % [entry.title, entry.credit]
+	_changes.text = entry.changes
+	_source_link.text = "Open original recording"
+	_source_link.uri = entry.source
+	_license_link.text = "Licence   /   %s" % entry.license
+	_license_link.uri = entry.license_url
+
+
+func _play_sample() -> void:
+	if Settings.effects_level == 0:
+		_notice.text = "Turn up Sound effects in Preferences to hear samples."
+		return
+	var entry: Dictionary = RECORDINGS.ENTRIES[_recording]
+	var bank_name: StringName = entry.sample
+	var samples: Array = Sfx.bank(bank_name)
+	if samples.is_empty():
+		_notice.text = "Sample unavailable."
+		return
+	_sample_player.stream = samples[_sample_index]
+	_sample_player.play()
+	_sample_index = (_sample_index + 1) % samples.size()
+
+
+static func _style(lit: bool) -> StyleBoxFlat:
+	var style := RunUi.box(lit)
+	style.set_content_margin_all(5)
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	if not lit:
+		style.bg_color = Color(0.055, 0.08, 0.095)
+		style.border_color = Color(0.12, 0.16, 0.18)
+	return style
+
+
+static func _button(title: String, font_size: int = 19) -> Button:
+	var b := Button.new()
+	b.text = title
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(0, 43)
+	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_color_override("font_color", RunUi.C_TEXT)
+	b.add_theme_color_override("font_focus_color", Color.WHITE)
+	b.add_theme_stylebox_override("normal", _style(false))
+	for state: String in ["focus", "hover", "pressed"]:
+		b.add_theme_stylebox_override(state, _style(true))
+	return b
+
+
+func _add(page: int, id: String, title: String, action: Callable) -> void:
+	var b: Button = _button(title)
 	b.pressed.connect(action)
-	b.pressed.connect(_refresh)
-	_list.add_child(b)
+	b.focus_entered.connect(func() -> void: _notice.text = HELP[id])
+	b.mouse_entered.connect(b.grab_focus)
+	_pages[page].add_child(b)
 	_buttons[id] = b
+	var value := RunUi.label("", 18, RunUi.C_ACCENT)
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_values[id] = value
+	if page == Page.SESSION or id == "tips":
+		value.set_anchors_preset(Control.PRESET_FULL_RECT)
+		value.offset_right = -18
+		b.add_child(value)
+		return
+	var stepper := HBoxContainer.new()
+	stepper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_child(stepper)
+	stepper.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	stepper.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	stepper.add_theme_constant_override("separation", 0)
+	stepper.add_child(_arrow(id, action, -1))
+	stepper.add_child(value)
+	stepper.add_child(_arrow(id, action, 1))
+	b.gui_input.connect(_adjust.bind(id, action))
 
 
-func _label(id: String, text: String) -> void:
-	_buttons[id].text = text
+func _arrow(id: String, action: Callable, step: int) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.text = "‹" if step < 0 else "›"
+	b.flat = true
+	b.custom_minimum_size.x = 44
+	b.add_theme_color_override("font_color", RunUi.C_ACCENT)
+	b.add_theme_font_size_override("font_size", 21)
+	b.pressed.connect(_step.bind(id, action, step))
+	return b
+
+
+func _adjust(event: InputEvent, id: String, action: Callable) -> void:
+	if not (event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_right")):
+		return
+	_step(id, action, 1 if event.is_action_pressed(&"ui_right") else -1)
+	_buttons[id].accept_event()
+
+
+func _step(id: String, action: Callable, direction: int) -> void:
+	_buttons[id].grab_focus()
+	if id == "look_speed":
+		Settings.step_look_sensitivity(direction)
+	elif id in ["adaptive", "bloom", "renderer", "overlay"]:
+		action.call()
+	else:
+		action.call(direction)
+
+
+func _value(id: String, value: String) -> void:
+	_values[id].text = value
 
 
 func _refresh() -> void:
-	_label("resume", "Back" if options_only else "Resume")
-	_label("main_menu", "Main menu")
 	var wm: Node = get_tree().current_scene.get_node_or_null(^"WaveMode") if get_tree().current_scene else null
 	var running: Variant = wm.get(&"running") if wm else false
-	var on: bool = running == true
-	_label("map", "Map: %s" % MAPS.get(_scene_path(), "?"))
-	var rolling: bool = wm is RollingSpawner
-	_label("waves", ("Enemies: %s" if rolling else "Wave mode: %s") % (("stop" if on else "start") if not rolling else ("on" if on else "off")))
-	_label("gore", "Gore: %s" % Settings.gore_name())
-	_label("music", "Music: %s" % Settings.music_name())
-	_label("voice", "Voices: %s" % Settings.voice_name())
-	_label("radio", "Radio: %s" % Settings.radio_name())
-	_label("tuning", "Gun tuning")
+	var maps: Array = MAPS.keys()
+	_values["map"].text = MAPS[maps[(maps.find(_scene_path()) + 1) % maps.size()]]
+	_buttons["waves"].text = "Enemies" if wm is RollingSpawner else "Wave mode"
+	_values["waves"].text = "Stop" if running == true else "Start"
+	_values["bench"].text = "%d s" % roundi(BENCH_SECONDS)
+	_values["sweep"].text = "%d s" % roundi(FeatureSweep.total_seconds())
+	_value("gore", Settings.gore_name())
+	_value("music", Settings.music_name())
+	_value("effects", Settings.effects_name())
+	_value("voice", Settings.voice_name())
+	_value("radio", Settings.radio_name())
+	_value("look", Settings.look_config().display_name)
+	_value("look_speed", "%d%%" % roundi(Settings.look_sensitivity * 100.0))
 	var now: String = Settings.current_renderer()
 	var next: String = Settings.next_start_renderer()
-	_label("renderer", "Renderer: %s%s" % [_pretty(now), "" if next == now else "  →  %s after restart" % _pretty(next)])
-	_label("scale", ("Render scale: up to %d%%" if Settings.adaptive_resolution else "Render scale: %d%%") % roundi(Settings.render_scale * 100.0))
-	_label("adaptive", "Resolution: %s" % ("auto (holds the frame rate)" if Settings.adaptive_resolution else "fixed"))
-	_label("fps", "Frame cap: %d fps" % Settings.max_fps)
+	_value("renderer", _pretty(now) if now == next else "%s → %s on restart" % [_pretty(now), _pretty(next)])
+	_value("scale", ("Up to %d%%" if Settings.adaptive_resolution else "%d%%") % roundi(Settings.render_scale * 100.0))
+	_value("adaptive", "Auto" if Settings.adaptive_resolution else "Fixed")
+	_value("fps", "%d fps" % Settings.max_fps)
 	var pace_now: int = Settings.current_pacing_mode()
 	var pace_next: int = Settings.next_start_pacing_mode()
-	_label("pacing", "Frame pacing: %s%s" % [Settings.pacing_name(pace_now), "" if pace_next == pace_now else "  →  %s after restart" % Settings.pacing_name(pace_next)])
-	_label("bloom", "Bloom: %s" % ("on (costs ~3 ms)" if Settings.bloom else "off"))
-	_label("look", "Look curve: %s" % Settings.look_config().display_name)
-	_label("look_speed", "Look speed: %d%%   (< >)" % roundi(Settings.look_sensitivity * 100.0))
-	_label("overlay", "Debug overlay: %s" % ("on" if Settings.overlay_visible else "off"))
-	_label("bench", "Run benchmark (%d s)" % roundi(BENCH_SECONDS))
-	_label("sweep", "Map cost test (~%d s, Chinatown)" % roundi(FeatureSweep.total_seconds()))
-	_label("quit", "Quit")
-	_label("skip_step", "Skip this step")
-	_label("tips", "First-time tips: show again")
+	_value("pacing", Settings.pacing_name(pace_next) + (" on restart" if pace_next != pace_now else ""))
+	_value("bloom", "On" if Settings.bloom else "Off")
+	_value("overlay", "On" if Settings.overlay_visible else "Off")
+
+
+func _toggle_overlay() -> void:
+	Settings.set_overlay_visible(not Settings.overlay_visible)
 
 
 func _on_renderer() -> void:
-	var method: String = Settings.cycle_next_start_renderer()
-	_notice.text = "Close the app and open it again to start with the %s renderer." % _pretty(method)
+	Settings.cycle_next_start_renderer()
+	_refresh()
 
 
-func _on_pacing() -> void:
-	var mode: int = Settings.cycle_next_start_pacing_mode()
-	_notice.text = "Close the app and open it again to use frame pacing: %s." % Settings.pacing_name(mode)
+func _on_pacing(direction: int = 1) -> void:
+	Settings.cycle_next_start_pacing_mode(direction)
+	_refresh()
 
 
 ## Maps the pause menu cycles through (scene path -> name).
@@ -249,8 +552,11 @@ func _on_waves() -> void:
 
 
 func _on_tuning() -> void:
-	_root.visible = false
 	TuningMenu.open()
+	if TuningMenu.is_open():
+		_root.visible = false
+	else:
+		_notice.text = "Gun tuning is unavailable right now."
 
 
 func _on_sweep() -> void:

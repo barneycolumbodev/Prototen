@@ -1,4 +1,6 @@
-"""Render the Fenrir's stereo cues from GRAFT's own CC0 sound banks.
+"""Render the Fenrir's stereo cues from GRAFT's sound banks.
+The MG42 and .44 layers use CC BY recordings. See CREDITS.md and the
+credits in src/audio/sound_credits.gd for sources and attribution.
 Run python3 raw_assets/audio/build_fenrir_sfx.py from the project root.
 The rear stop and closing slam play off the animated travel in PlayerWeapon.
 """

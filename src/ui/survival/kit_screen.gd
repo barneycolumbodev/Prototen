@@ -27,20 +27,31 @@ var _record_lbl: Label
 var _detail: Label
 var _detail_title: Label
 var _root: Control
+var _range_notice: Label
+# Browsing a row or changing guns does not affect the frame. Reuse its
+# identity so MainMenu._dress can skip rebuilding the operative's meshes.
+var _body: BodyLoadout
+var _body_doctrine: Doctrine
+var _body_active: ActivePartData
 
 
 func _init(p_config: SurvivalConfig = null) -> void:
 	config = p_config if p_config else preload("res://data/run/survival.tres")
 	layer = 42
-	process_mode = Node.PROCESS_MODE_ALWAYS
+	# Start opens Options. Ignore the D-pad, A and B until that screen closes.
+	process_mode = Node.PROCESS_MODE_PAUSABLE
 
 
-func set_map_name(name_text: String) -> void:
+func set_map_name(name_text: String, range_selected: bool = false) -> void:
 	map_label = name_text.strip_edges() if not name_text.strip_edges().is_empty() else "Chinatown Docks"
-	profile = RunProfile.new()
 	if _banner:
-		_banner.text = "%s  ·  TRIAD  ·  WAVES UNTIL YOU FALL" % map_label.to_upper()
+		_banner.text = _map_banner()
+		_range_notice.visible = range_selected
 	_refresh()
+
+
+func _map_banner() -> String:
+	return "%s  ·  20 WAVES  /  OPTIONAL ENDLESS" % map_label.to_upper()
 
 
 func _ready() -> void:
@@ -50,11 +61,11 @@ func _ready() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
-	var shade: ColorRect = RunUi.wash(0.0)
-	_root.add_child(shade)
 	var g: Gradient = Gradient.new()
 	g.set_color(0, Color(0.01, 0.012, 0.016, 0.9))
 	g.set_color(1, Color(0.01, 0.012, 0.016, 0.0))
+	# Keep the whole text column legible against the bright restaurant wall.
+	g.add_point(0.81, Color(0.01, 0.02, 0.026, 0.82))
 	var gt: GradientTexture2D = GradientTexture2D.new()
 	gt.gradient = g
 	gt.width = 128
@@ -62,24 +73,27 @@ func _ready() -> void:
 	var tr: TextureRect = TextureRect.new()
 	tr.texture = gt
 	tr.stretch_mode = TextureRect.STRETCH_SCALE
-	tr.anchor_right = 0.75
+	tr.offset_right = 815.0
 	tr.anchor_bottom = 1.0
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(tr)
 	var col: VBoxContainer = VBoxContainer.new()
 	col.anchor_bottom = 1.0
 	col.offset_left = 64.0
-	col.offset_top = 48.0
+	col.offset_top = 30.0
 	col.offset_right = 660.0
-	col.offset_bottom = -32.0
-	col.add_theme_constant_override("separation", 8)
+	col.offset_bottom = -24.0
+	col.add_theme_constant_override("separation", 6)
 	_root.add_child(col)
-	var title: Label = RunUi.label("SURVIVAL", 48)
+	var title: Label = RunUi.label("SURVIVAL", 42)
 	title.add_theme_font_override("font", RunUi.title_font())
 	col.add_child(title)
-	_banner = RunUi.label("%s  ·  TRIAD  ·  WAVES UNTIL YOU FALL" % map_label.to_upper(), 14, RunUi.C_ACCENT)
+	_banner = RunUi.label(_map_banner(), 15, RunUi.C_ACCENT)
 	col.add_child(_banner)
-	_record_lbl = RunUi.label("", 13, RunUi.C_GOLD)
+	_range_notice = RunUi.label("The test range is Sandbox only. Survival will start at the docks.", 15, RunUi.C_WARN)
+	_range_notice.visible = false
+	col.add_child(_range_notice)
+	_record_lbl = RunUi.label("", 14, RunUi.C_GOLD, true)
 	_record_lbl.visible = false
 	col.add_child(_record_lbl)
 	var gap: Control = Control.new()
@@ -89,12 +103,15 @@ func _ready() -> void:
 		var pc: PanelContainer = PanelContainer.new()
 		pc.custom_minimum_size = Vector2(580, 0)
 		var hb: HBoxContainer = HBoxContainer.new()
-		hb.add_child(RunUi.label(ROWS[i], 14, RunUi.C_DIM))
-		var sp: Control = Control.new()
-		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		hb.add_child(sp)
-		var v: Label = RunUi.label("", 22)
+		var name_label := RunUi.label(ROWS[i], 15, RunUi.C_TEXT)
+		name_label.custom_minimum_size.x = 96
+		hb.add_child(name_label)
+		hb.add_child(_action("‹", _step_row.bind(i, -1)))
+		var v: Label = RunUi.label("", 20)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		hb.add_child(v)
+		hb.add_child(_action("›", _step_row.bind(i, 1)))
 		pc.add_child(hb)
 		col.add_child(pc)
 		_rows.append(pc)
@@ -107,10 +124,38 @@ func _ready() -> void:
 	col.add_child(_detail_title)
 	_detail = RunUi.label("", 15, RunUi.C_TEXT, true)
 	_detail.custom_minimum_size = Vector2(580, 0)
+	_detail.add_theme_constant_override("line_spacing", 1)
 	_detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(_detail)
-	col.add_child(RunUi.label("D-pad ▲▼  row     ◀ ▶  change     A  deploy     B  back", 13, RunUi.C_DIM))
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 14)
+	col.add_child(actions)
+	var help := RunUi.label("D-pad   Select row      ‹  ›   Change", 15, RunUi.C_TEXT)
+	help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.add_child(help)
+	actions.add_child(_action("B   Back", cancelled.emit))
+	actions.add_child(_action("A   Deploy", confirm))
 	_refresh()
+
+
+static func _action(text: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.focus_mode = Control.FOCUS_NONE
+	b.text = text
+	b.custom_minimum_size = Vector2(44, 44)
+	b.add_theme_font_size_override("font_size", 26 if text.length() == 1 else 17)
+	b.add_theme_color_override("font_color", RunUi.C_ACCENT)
+	for state: String in ["normal", "hover", "pressed"]:
+		var style := RunUi.box(state != "normal")
+		style.set_content_margin_all(2 if text.length() == 1 else 10)
+		b.add_theme_stylebox_override(state, style)
+	b.pressed.connect(action)
+	return b
+
+
+func _step_row(index: int, direction: int) -> void:
+	row = index
+	cycle(direction)
 
 
 func doctrine() -> Doctrine:
@@ -148,9 +193,13 @@ func move(step: int) -> void:
 
 ## The starting body of the current pick: the Track's frame and the active at Mk I.
 func start_body() -> BodyLoadout:
-	var r: RunState = RunState.new(config, 1)
-	r.start(doctrine(), gun(), active())
-	return r.loadout
+	if _body_doctrine != doctrine() or _body_active != active():
+		_body_doctrine = doctrine()
+		_body_active = active()
+		var r: RunState = RunState.new(config, 1)
+		r.start(_body_doctrine, gun(), _body_active)
+		_body = r.loadout
+	return _body
 
 
 func confirm() -> void:
@@ -185,12 +234,15 @@ func _refresh() -> void:
 		return
 	var d: Doctrine = doctrine()
 	var accent: Color = d.badge_color
-	_values[0].text = "◀  %s  ▶" % d.display_name.to_upper()
-	_values[1].text = "◀  %s  ▶" % gun().display_name
+	_values[0].text = d.display_name.to_upper()
+	_values[1].text = gun().display_name
 	var it: RunItem = config.item_for(active())
-	_values[2].text = "◀  %s  Mk I  ▶" % active().display_name
+	_values[2].text = "%s  Mk I" % active().display_name
 	for i: int in _rows.size():
-		_rows[i].add_theme_stylebox_override("panel", RunUi.box(i == row, accent if i == 0 else RunUi.C_ACCENT))
+		var style := RunUi.box(i == row, accent if i == 0 else RunUi.C_ACCENT)
+		style.content_margin_top = 4
+		style.content_margin_bottom = 4
+		_rows[i].add_theme_stylebox_override("panel", style)
 		_values[i].add_theme_color_override("font_color", Color.WHITE if i == row else RunUi.C_TEXT)
 	if _record_lbl and profile:
 		var rec: String = profile.summary_for(map_label, d.display_name)
@@ -222,5 +274,5 @@ func _refresh() -> void:
 		2:
 			_detail_title.text = "MK I  ·  " + (RunUi.tags_text(it.tags) if it else "")
 			_detail_title.add_theme_color_override("font_color", RunUi.C_ACCENT)
-			var desc: String = active().description
-			_detail.text = "%s\n\nMk I: %s" % [desc, RunUi.mark_changes(it, 0, 1).replace("\n", ",  ")] if it else desc
+			var desc: String = it.description() if it else active().description
+			_detail.text = "%s\nMk I: %s" % [desc, RunUi.mark_changes(it, 0, 1).replace("\n", ",  ")] if it else desc

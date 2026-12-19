@@ -40,6 +40,12 @@ extends Resource
 @export_range(0.2, 4.0) var toughness: float = 1.0
 ## × how much blood a hit throws (Pause → Tuning → Gore).
 @export_range(0.2, 3.0) var blood_amount: float = 1.0
+@export_group("Impact visuals")
+## Entry spray reach (metres at pistol energy) and lifetime in game seconds.
+@export var entry_reach: float = 0.165
+@export var entry_cone_deg: float = 52.0
+@export var entry_life: float = 0.15
+@export var exit_life: float = 0.22
 @export_group("Cut thresholds (J)")
 @export var head_j: float = 600.0
 @export var upper_arm_j: float = 1000.0

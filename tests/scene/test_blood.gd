@@ -258,3 +258,29 @@ func test_impact_particles_keep_their_size() -> void:
 	for kind: StringName in [&"dust", &"sparks", &"splinters", &"glass"]:
 		var m: StandardMaterial3D = Fx._particle_material(kind)
 		assert_true(m.billboard_keep_scale, "%s particles are drawn at their own size" % kind)
+
+
+func test_impact_batches_sleep_after_flight_and_restart_at_the_new_time() -> void:
+	var hit := BallisticHit.new()
+	hit.point = SPOT + Vector3.UP
+	hit.normal = Vector3.BACK
+	hit.direction = Vector3.FORWARD
+	Gore.flesh_hit(hit, 1.0, false)
+	var bursts: MultiMesh = Gore.bursts_fx.multimesh
+	var drops: MultiMesh = Gore.drops.multimesh
+	assert_eq(bursts.visible_instance_count, 1, "a stopped round has no exit")
+	assert_eq(Gore.bursts_fx.live_count(Gore.drops.clock + 0.10), 1)
+	assert_gt(drops.visible_instance_count, 0)
+	Gore.bursts_fx.set_clock(Gore.drops.clock + 3.0)
+	Gore.drops.advance(3.0)
+	assert_eq(bursts.visible_instance_count, 0)
+	assert_eq(drops.visible_instance_count, 0)
+	Gore.flesh_hit(hit, 2.0, false)
+	assert_eq(bursts.visible_instance_count, 1)
+	assert_eq(Gore.bursts_fx.live_count(Gore.drops.clock + 0.10), 1, "new burst has a fresh lifetime")
+	assert_eq(Gore.bursts_fx.live_count(Gore.drops.clock + 0.30), 0)
+	assert_gt(drops.visible_instance_count, 0)
+	Gore.clear()
+	Settings.gore_level = Gore.Level.OFF
+	Gore.flesh_hit(hit, 1.0, false)
+	assert_eq(bursts.visible_instance_count + drops.visible_instance_count, 0)

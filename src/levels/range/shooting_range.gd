@@ -35,9 +35,9 @@ const DUMMIES: Array[Vector3] = [
 
 const PEN_LANE: Array = [
 	# surface, label, layers (m), gap (m), colour
-	[&"drywall", "Drywall wall", [0.0127, 0.0127], 0.09, Color(0.86, 0.85, 0.8)],
+	[&"drywall", "Drywall", [0.0127, 0.0127], 0.09, Color(0.86, 0.85, 0.8)],
 	[&"wood", "Plywood", [0.019, 0.019], 0.0, Color(0.7, 0.55, 0.35)],
-	[&"sheet_metal", "Car door (steel)", [0.0009, 0.0009], 0.1, Color(0.35, 0.4, 0.45)],
+	[&"sheet_metal", "Door steel", [0.0009, 0.0009], 0.1, Color(0.35, 0.4, 0.45)],
 	[&"wood", "Pine timber", [0.05], 0.0, Color(0.78, 0.62, 0.4)],
 	[&"concrete", "Concrete block", [0.15], 0.0, Color(0.6, 0.6, 0.58)],
 	[&"armor_plate", "AR500 plate", [0.006], 0.0, Color(0.3, 0.32, 0.3)],
@@ -74,6 +74,13 @@ func _ready() -> void:
 		targets.append(null)
 		_respawn.append(0.0)
 		spawn_target(i)
+	# The layers, two posts and witness card per station never move.
+	var pieces: int = 0
+	for entry: Array in PEN_LANE:
+		var sheets: Array = entry[2]
+		pieces += sheets.size() + 3
+	var lane: MultiMeshInstance3D = PenPanel.make_batch(pieces)
+	add_child(lane)
 	for i: int in PEN_LANE.size():
 		var spec: Array = PEN_LANE[i]
 		var p: PenPanel = PenPanel.new()
@@ -86,8 +93,9 @@ func _ready() -> void:
 		p.gap = spec[3]
 		p.color = spec[4]
 		p.size = Vector2(1.0, 1.5)
-		add_child(p)
+		p.batch = lane.multimesh
 		p.position = Vector3(6.0 + i * 1.4, 0, 3.0)
+		add_child(p)
 		panels.append(p)
 	var drywall: DestructibleWall = DestructibleWall.new()
 	drywall.surface = &"drywall"
@@ -107,8 +115,32 @@ func _ready() -> void:
 	add_child(fence)
 	fence.position = Vector3(-7.5, 0, 1.0)
 	walls.append(fence)
-	_build_table(Vector3(-2.5, 0, 6.0))
-	_build_crates(Vector3(2.6, 0, 5.4))
+	# One imported atlas for the yard and moving props. Build on entry only,
+	# keeping Range resources out of the menu and survival maps.
+	var art: Node = (load("res://assets/levels/range/range.glb") as PackedScene).instantiate()
+	var finish: StandardMaterial3D = StandardMaterial3D.new()
+	finish.albedo_texture = load("res://assets/levels/range/finishes.webp") as Texture2D
+	finish.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	finish.roughness = 0.82
+	for part: Node in art.get_children():
+		var surface: StandardMaterial3D = finish
+		if part.name == &"Bottle" or part.name == &"Can":
+			surface = finish.duplicate() as StandardMaterial3D
+			surface.roughness = 0.22 if part.name == &"Bottle" else 0.37
+			surface.metallic = 0.38 if part.name == &"Can" else 0.0
+		(part as MeshInstance3D).material_override = surface
+	var yard: MeshInstance3D = art.get_node("Yard").duplicate() as MeshInstance3D
+	var yard_mat: StandardMaterial3D = finish.duplicate() as StandardMaterial3D
+	yard_mat.ao_enabled = true
+	yard_mat.ao_on_uv2 = true
+	yard_mat.ao_light_affect = 0.88
+	yard_mat.ao_texture = load("res://assets/levels/range/contact.png") as Texture2D
+	yard.material_override = yard_mat
+	yard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(yard)
+	_build_table(Vector3(-2.5, 0, 6.0), art)
+	_build_crates(Vector3(2.6, 0, 5.4), art)
+	art.free()
 
 
 ## Puts a fresh triad member on target spot `i`.
@@ -179,16 +211,11 @@ func _face_spawn(at: Vector3) -> float:
 	return atan2(d.x, d.z)
 
 
-func _build_table(at: Vector3) -> void:
+func _build_table(at: Vector3, art: Node) -> void:
 	var table: StaticBody3D = StaticBody3D.new()
 	table.set_meta(&"surface", &"wood")
 	add_child(table)
 	table.position = at
-	var wood: StandardMaterial3D = StandardMaterial3D.new()
-	wood.albedo_color = Color(0.42, 0.3, 0.2)
-	wood.roughness = 0.8
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var parts: Array = [[Vector3(1.6, 0.05, 0.7), Vector3(0, 0.875, 0)]]
 	for sx: float in [-0.72, 0.72]:
 		for sz: float in [-0.28, 0.28]:
@@ -196,28 +223,13 @@ func _build_table(at: Vector3) -> void:
 	for spec: Array in parts:
 		var size: Vector3 = spec[0]
 		var pos: Vector3 = spec[1]
-		var bm: BoxMesh = BoxMesh.new()
-		bm.size = size
-		st.append_from(bm, 0, Transform3D(Basis(), pos))
 		var cs: CollisionShape3D = CollisionShape3D.new()
 		var box: BoxShape3D = BoxShape3D.new()
 		box.size = size
 		cs.shape = box
 		cs.position = pos
 		table.add_child(cs)
-	var mi: MeshInstance3D = MeshInstance3D.new()
-	mi.mesh = st.commit()
-	mi.material_override = wood
-	table.add_child(mi)
-	var can_mat: StandardMaterial3D = StandardMaterial3D.new()
-	can_mat.albedo_color = Color(0.75, 0.2, 0.15)
-	can_mat.metallic = 0.8
-	can_mat.roughness = 0.35
-	var glass: StandardMaterial3D = StandardMaterial3D.new()
-	glass.albedo_color = Color(0.25, 0.5, 0.3, 0.75)
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.roughness = 0.1
-	glass.metallic_specular = 0.9
+	table.add_child(art.get_node("Bench").duplicate())
 	for i: int in 7:
 		var bottle: bool = i % 2 == 1
 		var prop: RangeProp = RangeProp.new()
@@ -232,23 +244,12 @@ func _build_table(at: Vector3) -> void:
 		cyl.height = h
 		cs2.shape = cyl
 		prop.add_child(cs2)
-		var m: MeshInstance3D = MeshInstance3D.new()
-		var cm: CylinderMesh = CylinderMesh.new()
-		cm.top_radius = r * (0.45 if bottle else 1.0)
-		cm.bottom_radius = r
-		cm.height = h
-		cm.radial_segments = 12
-		m.mesh = cm
-		m.material_override = glass if bottle else can_mat
-		prop.add_child(m)
+		prop.add_child(art.get_node("Bottle" if bottle else "Can").duplicate())
 		prop.position = at + Vector3(-0.66 + i * 0.22, 0.9 + h * 0.5 + 0.002, 0.0)
 		add_child(prop)
 
 
-func _build_crates(at: Vector3) -> void:
-	var wood: StandardMaterial3D = StandardMaterial3D.new()
-	wood.albedo_color = Color(0.6, 0.44, 0.25)
-	wood.roughness = 0.85
+func _build_crates(at: Vector3, art: Node) -> void:
 	var spots: Array[Vector3] = [Vector3(0, 0.225, 0), Vector3(0.48, 0.225, 0.05), Vector3(0.22, 0.675, 0.02)]
 	for p: Vector3 in spots:
 		var crate: RangeProp = RangeProp.new()
@@ -260,11 +261,6 @@ func _build_crates(at: Vector3) -> void:
 		box.size = Vector3(0.45, 0.45, 0.45)
 		cs.shape = box
 		crate.add_child(cs)
-		var m: MeshInstance3D = MeshInstance3D.new()
-		var bm: BoxMesh = BoxMesh.new()
-		bm.size = box.size
-		m.mesh = bm
-		m.material_override = wood
-		crate.add_child(m)
+		crate.add_child(art.get_node("Case").duplicate())
 		crate.position = at + p
 		add_child(crate)

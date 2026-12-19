@@ -65,6 +65,9 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	super._exit_tree()
+	# A camera-mounted rig outlives its ActivePart when the loadout changes.
+	if is_instance_valid(rig) and rig.get_parent() != self:
+		rig.queue_free()
 	if player and is_instance_valid(player):
 		player.fov_punch_deg = 0.0
 		player.fov_extra_scale = 1.0

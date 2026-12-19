@@ -6,6 +6,10 @@
 script = ExtResource("1_gore")
 toughness = 1.0
 blood_amount = 1.0
+entry_reach = 0.165
+entry_cone_deg = 52.0
+entry_life = 0.15
+exit_life = 0.22
 head_j = 600.0
 upper_arm_j = 1000.0
 forearm_j = 600.0

@@ -269,6 +269,7 @@ tags = Array[StringName]([&"precision", &"tech"])
 weight = 1.0
 min_wave = 1
 boss_only = false
+blurb = "LB raises the arm and slows time. Mark targets with LT, then press RT to launch the fibres. You can mark several points on the same target."
 mk1 = Dictionary[StringName, Variant]({
 &"base_marks": 2,
 &"max_marks": 2,
@@ -307,6 +308,7 @@ tags = Array[StringName]([&"mobility", &"heavy"])
 weight = 1.0
 min_wave = 1
 boss_only = false
+blurb = "Aim where you want to go and press LB. The shoulder jets ram you through anyone in the way."
 mk1 = Dictionary[StringName, Variant]({
 &"charge_max": 1.0,
 &"dash_speed": 21.0,
@@ -327,6 +329,7 @@ tags = Array[StringName]([&"stealth"])
 weight = 1.0
 min_wave = 1
 boss_only = false
+blurb = "LB toggles the cloak. Enemies can still hear you and spot you at close range. Firing costs charge and briefly gives you away."
 mk1 = Dictionary[StringName, Variant]({
 &"charge_max": 4.0,
 &"reveal_m": 5.0,
@@ -363,6 +366,7 @@ tags = Array[StringName]([&"close", &"tech"])
 weight = 1.0
 min_wave = 1
 boss_only = false
+blurb = "LB unfolds the claw. Aim and press RT to pull an enemy in as a shield. Press RT again to throw him."
 mk1 = Dictionary[StringName, Variant]({
 &"reach": 10.0,
 &"charge_max": 2.0,
@@ -381,6 +385,7 @@ tags = Array[StringName]([&"tech", &"stealth"])
 weight = 1.0
 min_wave = 2
 boss_only = false
+blurb = "LB launches a drone. Fly with the left stick and look with the right. A climbs, B descends and RT detonates. LB cuts the link. Your body stays behind."
 mk1 = Dictionary[StringName, Variant]({
 &"charge_max": 1.0,
 &"battery": 12.0,
@@ -401,6 +406,7 @@ tags = Array[StringName]([&"tech", &"close"])
 weight = 1.0
 min_wave = 2
 boss_only = false
+blurb = "Aim at an enemy and press LB to discharge the shoulder arc. It draws on your power reserve and leaves your gun free."
 mk1 = Dictionary[StringName, Variant]({
 &"chains": 0,
 &"max_chains": 2,
@@ -420,6 +426,7 @@ tags = Array[StringName]([&"heavy", &"tech"])
 weight = 1.0
 min_wave = 1
 boss_only = true
+blurb = "LB raises the coilgun. Fire through enemies and thin cover with RT. Press LB again to fold the arm and let it reload."
 mk1 = Dictionary[StringName, Variant]({
 &"charge_max": 4.0,
 &"regen_per_s": 0.18
@@ -436,6 +443,7 @@ tags = Array[StringName]([&"close", &"tech"])
 weight = 1.0
 min_wave = 1
 boss_only = false
+blurb = "Aim at a nearby enemy and press LB. The hive sends microdrones to strip the target and repair your body when they return."
 mk1 = Dictionary[StringName, Variant]({
 &"heal_share": 0.22,
 &"reach": 10.0,
@@ -458,6 +466,7 @@ tags = Array[StringName]([&"heavy", &"tech"])
 weight = 1.0
 min_wave = 1
 boss_only = true
+blurb = "Hold LB to trap incoming rounds in front of your palm. Aim and release LB to return the captured rounds in a spread."
 mk1 = Dictionary[StringName, Variant]({
 &"base_capacity": 15,
 &"min_capacity": 10,

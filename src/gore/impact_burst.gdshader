@@ -1,110 +1,82 @@
 shader_type spatial;
-// The moment a round goes into or out of a body (src/gore/impact_bursts.gd):
-// one quad per MultiMesh instance, facing the camera, drawn as a burst of
-// thick blood thrown out of the wound: a lump at the wound, rays that shoot
-// out to full length, then break into beads and are gone. Opaque and lit,
-// like the drops (blood_drop.gdshader), so it reads as liquid, never as a
-// cloud. Game time: in RX-9 slow motion it plays four times slower and the
-// rays are seen growing; at full speed it is a sharp spurt of a few frames.
-// The instance transform carries the burst, not a transform:
-//   origin = the wound      X axis = direction it is thrown (unit)
-//   Y axis = (start time, life, size in m)
-//   Z axis = (fan: 1 thrown one way, 0 all round; seed; rise time)
+// Nine narrow strips per impact (ImpactBursts). The instance transform
+// carries launch data. X = direction, Y = (birth, lifetime, reach),
+// Z = (exit, seed, rise time), origin = world-space contact.
 render_mode skip_vertex_transform, cull_disabled, diffuse_lambert, shadows_disabled;
 
 uniform float now = 0.0;
-uniform vec3 tint : source_color = vec3(0.40, 0.016, 0.016);
+uniform vec3 tint : source_color = vec3(0.46, 0.021, 0.017);
 
-varying vec2 v_l;
-varying float v_t;
-varying float v_rise;
-varying float v_fan;
-varying float v_seed;
-
-float h1(float n) {
-	return fract(sin(n * 12.9898) * 43758.5453);
-}
+varying float age_fraction;
+varying float variation;
+varying vec2 across;
 
 void vertex() {
-	vec3 dir = MODEL_MATRIX[0].xyz;
+	vec3 path = MODEL_MATRIX[0].xyz;
 	vec3 prm = MODEL_MATRIX[1].xyz;
 	vec3 opt = MODEL_MATRIX[2].xyz;
-	vec3 p0 = MODEL_MATRIX[3].xyz;
+	vec3 origin = MODEL_MATRIX[3].xyz;
 	float age = now - prm.x;
-	v_t = age / max(prm.y, 0.001);
-	v_seed = opt.y;
-	v_rise = max(opt.z, 0.001) / max(prm.y, 0.001);
-	if (age < 0.0 || v_t >= 1.0 || prm.z <= 0.0) {
-		VERTEX = vec3(0.0, 0.0, 10.0);
-		v_l = vec2(0.0);
-		v_fan = 0.0;
-	} else {
-		vec3 pv = (VIEW_MATRIX * vec4(p0, 1.0)).xyz;
-		vec3 dv = (VIEW_MATRIX * vec4(dir, 0.0)).xyz;
-		float f = length(dv.xy);
-		// Thrown at or away from the camera, a fan is seen end-on: draw it all round.
-		v_fan = opt.x * smoothstep(0.3, 0.6, f);
-		vec2 ax = f > 0.001 ? dv.xy / f : vec2(1.0, 0.0);
-		vec2 q = VERTEX.xy + 0.5;
-		// Fan: from just behind the wound out along the axis. Round: centred.
-		float lx = mix(mix(-1.0, 1.0, q.x), mix(-0.18, 1.0, q.x), v_fan);
-		float ly = (q.y * 2.0 - 1.0) * mix(1.0, 0.62, v_fan);
-		v_l = vec2(lx, ly);
-		vec2 perp = vec2(-ax.y, ax.x);
-		pv.xy += (ax * lx + perp * ly) * prm.z;
-		// Slightly toward the camera, so it isn't cut by the body it leaves.
-		pv *= 0.985;
-		VERTEX = pv;
-	}
+	float t = age / max(prm.y, 0.001);
+	age_fraction = t;
+	variation = 0.0;
+	across = vec2(1.0, 0.0);
 	NORMAL = vec3(0.0, 0.0, 1.0);
+	if (age < 0.0 || t >= 1.0 || prm.z <= 0.0) {
+		VERTEX = vec3(0.0, 0.0, 10.0);
+	} else {
+		// Vary the length, velocity and spread of each strand. The cone is
+		// fixed in world space, so the far side stays behind the target.
+		float index = VERTEX.z;
+		vec3 h = fract((opt.y + index * vec3(0.61803, 0.3879, 0.7236)) * vec3(7.17, 3.31, 5.71));
+		variation = h.x;
+		vec3 up = abs(path.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
+		vec3 tangent = normalize(cross(path, up));
+		vec3 bitangent = cross(tangent, path);
+		float angle = opt.y * TAU + (index + h.z * 0.95) * (TAU / 9.0);
+		vec3 radial = tangent * cos(angle) + bitangent * sin(angle);
+		float spread = mix(1.72, 0.55, opt.x) * (0.45 + 0.98 * h.y);
+		vec3 jet = normalize(path + radial * spread);
+		float rise = clamp(age / max(opt.z * (0.74 + 0.6 * h.z), 0.001), 0.0, 1.0);
+		// Immediate contact, then a fast sheet that separates from its
+		// root. Each detached tip coasts and drops under gravity.
+		float reach = prm.z * (0.5 + 0.78 * h.x);
+		float flight = 0.21 + 0.59 * rise * (2.0 - rise) + 0.39 * t;
+		float release = smoothstep(0.10 + 0.27 * h.y, 0.81, t);
+		float u = mix(0.85 * release, 1.0, UV.x);
+		vec3 offset = jet * (flight * reach * u);
+		offset.y -= 4.9 * age * age * u * u;
+		offset += radial * (reach * 0.25 * (h.z - 0.5) * u * (1.0 - u));
+		vec3 center = (VIEW_MATRIX * vec4(origin + offset, 1.0)).xyz;
+		vec2 axis = (VIEW_MATRIX * vec4(jet, 0.0)).xy;
+		across = dot(axis, axis) > 0.0001 ? normalize(vec2(-axis.y, axis.x)) : vec2(1.0, 0.0);
+		// Hold a narrow silhouette at phone resolution. Clamp the boost
+		// so a long shot never turns into a screen-sized spray in a scope.
+		float w = prm.z * mix(0.096, 0.053, opt.x) * (0.55 + 0.93 * h.z);
+		w = max(w, min(1.6 * w, -center.z * 0.0016));
+		w *= 1.0 - smoothstep(0.49 + 0.18 * h.x, 1.0, t);
+		center.xy += across * (UV.y * w);
+		VERTEX = center;
+	}
 }
 
 void fragment() {
-	float t = v_t;
-	// Out fast, then slowing (the sheet of blood pushed out by the round).
-	float grow = 1.0 - pow(1.0 - clamp(t / v_rise, 0.0, 1.0), 2.0);
-	float thin = 1.0 - smoothstep(0.55, 1.0, t);
-	float r = length(v_l);
-	if (r > max(grow + 0.14, 0.22)) {
+	float s = UV.x;
+	// Taper the root into a neck and a round leading bead. Break the
+	// strand from the trailing end, with different timing for each jet.
+	float cap = 1.0 - min(1.0, abs(s - 0.90) * 10.0);
+	float bulb = (0.33 + 0.34 * variation) * sqrt(cap * (2.0 - cap));
+	float shaft = (1.0 - 0.82 * s) * (1.0 - smoothstep(0.84, 0.94, s));
+	float breakup = smoothstep(0.08 + 0.21 * variation, 0.61, age_fraction);
+	float phase = fract(s * (3.0 + 2.0 * variation) + 2.0 * variation);
+	float ripple = 4.0 * phase * (1.0 - phase);
+	float thickness = max(bulb, shaft * (0.75 + 0.25 * ripple) - breakup * (1.45 - 1.2 * ripple));
+	if (abs(UV.y) >= thickness) {
 		discard;
 	}
-	float th = atan(v_l.y, v_l.x);
-	// The lump at the wound, shrinking as it is spent.
-	float core_r = 0.16 * (1.0 - 0.75 * smoothstep(0.0, 0.7, t)) * (1.0 + 0.18 * sin(5.0 * th + v_seed * 6.28));
-	float cover = step(r, core_r * min(grow * 3.0, 1.0));
-	float shade = 0.0;
-	for (int i = 0; i < 9; i++) {
-		float fi = float(i);
-		float hs = h1(v_seed * 31.0 + fi * 7.13);
-		float ai = v_fan > 0.5 ? (hs - 0.5) * 1.15 : (fi + 0.6 * hs) * 0.6981;
-		float li = (0.45 + 0.55 * h1(v_seed * 17.0 + fi * 3.7)) * grow;
-		float wi = (0.045 + 0.04 * h1(v_seed * 5.0 + fi * 11.1)) * thin;
-		vec2 dir_i = vec2(cos(ai), sin(ai));
-		vec2 perp_i = vec2(-dir_i.y, dir_i.x);
-		float along = dot(v_l, dir_i);
-		float across = abs(dot(v_l, perp_i));
-		float k = clamp(along / max(li, 0.001), 0.0, 1.0);
-		// A jet: broad where it leaves the lump, narrowing to a neck behind
-		// its head. Late in its life it breaks into drops from the root out.
-		float w = wi * mix(1.15, 0.35, sqrt(k));
-		float freq = 6.0 + 6.0 * h1(v_seed * 3.0 + fi);
-		float broken = smoothstep(0.4, 0.95, t) * (1.0 - 0.7 * k);
-		float gaps = step(broken, fract(along * freq + hs * 3.0) * 0.999);
-		float jet = step(0.0, along) * step(along, li) * step(across, w) * gaps;
-		// Its head: a drop drawn out along the way it is going.
-		vec2 hd = v_l - dir_i * (li - wi * 0.6);
-		float head = step(length(vec2(dot(hd, dir_i) / 2.1, dot(hd, perp_i))), wi * 1.05);
-		float c = max(jet, head);
-		cover = max(cover, c);
-		shade = max(shade, c * k);
-	}
-	if (cover < 0.5) {
-		discard;
-	}
-	// Thinner toward the ends, so a little lighter there.
-	ALBEDO = tint * (0.85 + 0.45 * shade);
-	// A wet highlight that catches the light.
-	NORMAL = normalize(vec3(v_l * 0.25, 1.0));
-	ROUGHNESS = 0.18;
-	SPECULAR = 0.65;
+	float side = UV.y / max(thickness, 0.001);
+	NORMAL = normalize(vec3(across * side, 1.0 - 0.45 * side * side));
+	ALBEDO = tint * (0.72 + 0.42 * s + 0.17 * variation);
+	ROUGHNESS = 0.23;
+	SPECULAR = 0.62;
 }

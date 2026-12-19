@@ -45,6 +45,8 @@ var viewmodel: Array[Node3D] = []
 var _vm_saved: Dictionary[Node3D, bool] = {}
 var _hud_saved: Dictionary[CanvasLayer, bool] = {}
 var _start_scale: float = 1.0
+var _saved_held: bool = false
+var _saved_cap_setting: int = 0
 var bench: FrameBench
 var rows: Array[Dictionary] = []
 var _i: int = -1
@@ -62,9 +64,13 @@ func is_running() -> bool:
 
 
 func start() -> void:
+	if is_running() or bench.is_running():
+		return
 	rows.clear()
 	_i = 0
 	_start_scale = get_tree().root.scaling_3d_scale
+	_saved_held = Settings.adaptive.held
+	_saved_cap_setting = Settings.max_fps
 	Settings.adaptive.held = true
 	# Placed now and hidden: their meshes bake in the background during the
 	# first row, so the men rows measure the LODs.
@@ -98,13 +104,29 @@ func _begin_step() -> void:
 	_settle = SETTLE_SECONDS
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if _i < 0 or bench.is_running():
 		return
-	_settle -= delta
+	_settle -= minf(Settings.adaptive.frame_seconds, 0.1)
 	if _settle <= 0.0:
 		bench.finished.connect(_on_step_done, CONNECT_ONE_SHOT)
 		bench.start(STEP_SECONDS)
+
+
+func _exit_tree() -> void:
+	if is_running():
+		# The bench holds the sweep's already-held state. Release in order
+		# even if a map change interrupts the middle of a sample.
+		if is_instance_valid(bench):
+			bench.cancel()
+		_restore_scale()
+
+
+func _restore_scale() -> void:
+	Settings.adaptive.held = _saved_held
+	if Settings.max_fps != _saved_cap_setting:
+		Engine.max_fps = Settings.max_fps
+	get_tree().root.scaling_3d_scale = _start_scale if _saved_held else Settings.adaptive.scale
 
 
 ## The men in view or hidden (placed on the first call); `full`: every LOD off.
@@ -185,8 +207,7 @@ func _on_step_done(result: Dictionary) -> void:
 	_show_viewmodel(true)
 	_show_hud(true)
 	_free_men()
-	get_tree().root.scaling_3d_scale = _start_scale
-	Settings.adaptive.held = false
+	_restore_scale()
 	_save()
 	_show()
 	finished.emit(rows)
@@ -218,7 +239,7 @@ static func format_rows(r: Array[Dictionary]) -> String:
 		else:
 			lines.append("%-17s gpu %5.1f (%+5.1f) rcpu %4.1f (%+4.1f) frame %5.1f (%+5.1f)" % [row["step"], g, g - base_gpu,
 					c, c - base_cpu, f, f - base_frame] + counts)
-	lines.append("Screenshot this for Claude. Pause to close.")
+	lines.append("Press Menu to close.")
 	return "\n".join(lines)
 
 

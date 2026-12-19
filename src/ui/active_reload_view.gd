@@ -19,7 +19,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size = Vector2(WIDTH, 94)
 	set_anchors_preset(PRESET_TOP_RIGHT)
-	position = Vector2(get_viewport_rect().size.x - WIDTH - 24.0, 24.0)
+	position = Vector2(get_parent_area_size().x - WIDTH - 24.0, 24.0)
 	visible = false
 	add_to_group(&"reload_meter")
 	_title = RunUi.title_font()

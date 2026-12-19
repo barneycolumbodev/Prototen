@@ -4,6 +4,7 @@ Prototype of a single-player, controller-driven first-person shooter for Android
 
 - Project rules and tech: [`CLAUDE.md`](CLAUDE.md)
 - Game design: [`docs/design.md`](docs/design.md)
+- [Polish audit, screenshots, sound samples and remaining device checks](docs/polish-audit.md)
 - Playtest notes per milestone: [`docs/playtest-log.md`](docs/playtest-log.md)
 - Third-party files and licenses: [`CREDITS.md`](CREDITS.md)
 

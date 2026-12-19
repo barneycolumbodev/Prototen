@@ -8,6 +8,11 @@ extends Node
 
 signal changed
 
+## Extra room for the display cutout and system bars in canvas units.
+## The reticle, scope and world-space indicators keep the full viewport.
+signal hud_insets_changed
+var hud_insets: Vector4 = Vector4.ZERO
+
 const SETTINGS_PATH: String = "user://settings.cfg"
 const OVERRIDE_PATH: String = "user://settings_override.cfg"
 const RENDER_SCALES: Array[float] = [0.7, 0.8, 0.9, 1.0]
@@ -22,7 +27,7 @@ const RENDERERS: Array[String] = ["mobile", "gl_compatibility"]
 ## default). Pick the steadier one on the phone.
 const PACING_SETTING: String = "display/window/frame_pacing/android/swappy_mode"
 const PACING_MODES: Array[int] = [2, 0, 1]
-const PACING_NAMES: Array[String] = ["fixed (honours the cap)", "auto, pipelined", "auto (engine default)"]
+const PACING_NAMES: Array[String] = ["Fixed (honours the cap)", "Auto, pipelined", "Auto (engine default)"]
 const LOOK_PRESETS: Array[String] = ["standard", "linear", "precise"]
 ## Look speed multipliers offered in the pause menu (on top of the preset).
 const LOOK_SPEEDS: Array[float] = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.15, 1.3, 1.5]
@@ -33,7 +38,8 @@ var render_scale: float = 1.0
 var adaptive_resolution: bool = true
 var adaptive: AdaptiveResolution
 var max_fps: int = 60
-var overlay_visible: bool = true
+## Fresh players start with a clear HUD. Existing profiles keep their preference.
+var overlay_visible: bool = false
 ## Godot's bloom. Off by default: on the Moto G it cost 3.2 ms of a 17.9 ms
 ## frame (map cost test, 2026-11-07) and side-by-side captures of Chinatown
 ## with and without it are nearly identical. Levels read this.
@@ -47,6 +53,8 @@ var look_sensitivity: float = 1.0
 var vertical_fov: float = 60.0
 ## Score volume: 0 off, 1 low, 2 medium, 3 full (MusicDirector.LEVEL_DB).
 var music_level: int = 3
+## Guns, impacts and other effects, independent of voices and the score.
+var effects_level: int = 3
 ## Enemy voice callout volume: 0 off, 1 low, 2 medium, 3 full.
 var voice_level: int = 3
 ## Friendly handler radio volume: 0 off, 1 low, 2 medium, 3 full.
@@ -64,6 +72,36 @@ func _ready() -> void:
 	add_child(adaptive)
 	load_settings()
 	apply()
+	if OS.has_feature("mobile"):
+		get_viewport().size_changed.connect(_update_insets)
+		# A half turn can swap the side of the camera without a resize.
+		# Check at low frequency, independently of game speed and pause.
+		var timer := Timer.new()
+		timer.process_mode = Node.PROCESS_MODE_ALWAYS
+		timer.ignore_time_scale = true
+		timer.timeout.connect(_update_insets)
+		add_child(timer)
+		timer.start(1.0)
+		_update_insets()
+
+
+## Intersect with the app window first. Some phones already inset it.
+static func canvas_insets(window: Rect2i, safe: Rect2i, canvas: Vector2) -> Vector4:
+	var area: Rect2i = window.intersection(safe)
+	if not area.has_area() or not window.has_area():
+		return Vector4.ZERO
+	var scale: Vector2 = canvas / Vector2(window.size)
+	var start: Vector2 = (Vector2(area.position - window.position) * scale).ceil()
+	var end: Vector2 = (Vector2(window.end - area.end) * scale).ceil()
+	return Vector4(start.x, start.y, end.x, end.y)
+
+
+func _update_insets() -> void:
+	var window := Rect2i(DisplayServer.window_get_position(), DisplayServer.window_get_size())
+	var pad: Vector4 = canvas_insets(window, DisplayServer.get_display_safe_area(), get_viewport().get_visible_rect().size)
+	if pad != hud_insets:
+		hud_insets = pad
+		hud_insets_changed.emit()
 
 
 func load_settings() -> void:
@@ -80,6 +118,8 @@ func load_settings() -> void:
 	gore_level = clampi(gore, 0, 2)
 	var music: int = cfg.get_value("audio", "music_level", music_level)
 	music_level = clampi(music, 0, 3)
+	var effects: int = cfg.get_value("audio", "effects_level", effects_level)
+	effects_level = clampi(effects, 0, 3)
 	var voice: int = cfg.get_value("audio", "voice_level", voice_level)
 	voice_level = clampi(voice, 0, 3)
 	var radio: int = cfg.get_value("audio", "radio_level", radio_level)
@@ -104,6 +144,7 @@ func save_settings() -> void:
 	cfg.set_value("video", "bloom_v2", bloom)
 	cfg.set_value("video", "gore_level", gore_level)
 	cfg.set_value("audio", "music_level", music_level)
+	cfg.set_value("audio", "effects_level", effects_level)
 	cfg.set_value("audio", "voice_level", voice_level)
 	cfg.set_value("audio", "radio_level", radio_level)
 	cfg.set_value("debug", "bench_results", bench_results)
@@ -115,8 +156,9 @@ func save_settings() -> void:
 
 
 func apply() -> void:
-	get_tree().root.scaling_3d_scale = render_scale
-	Engine.max_fps = max_fps
+	# A benchmark owns the temporary frame cap and scale until it finishes.
+	if not adaptive.held:
+		Engine.max_fps = max_fps
 	adaptive.configure(adaptive_resolution, render_scale)
 	_look = load("res://data/input/look_%s.tres" % look_preset) as LookConfig
 	changed.emit()
@@ -126,8 +168,8 @@ func look_config() -> LookConfig:
 	return _look
 
 
-func cycle_render_scale() -> void:
-	render_scale = next_in(RENDER_SCALES, render_scale)
+func cycle_render_scale(direction: int = 0) -> void:
+	render_scale = next_in(RENDER_SCALES, render_scale, direction)
 	_commit()
 
 
@@ -136,11 +178,11 @@ func toggle_adaptive_resolution() -> void:
 	_commit()
 
 
-func cycle_max_fps() -> void:
+func cycle_max_fps(direction: int = 0) -> void:
 	var caps: Array[float] = []
 	for c: int in FPS_CAPS:
 		caps.append(float(c))
-	max_fps = int(next_in(caps, float(max_fps)))
+	max_fps = int(next_in(caps, float(max_fps), -direction))
 	_commit()
 
 
@@ -149,9 +191,9 @@ func toggle_bloom() -> void:
 	_commit()
 
 
-func cycle_look_preset() -> void:
+func cycle_look_preset(direction: int = 1) -> void:
 	var i: int = LOOK_PRESETS.find(look_preset)
-	look_preset = LOOK_PRESETS[(i + 1) % LOOK_PRESETS.size()]
+	look_preset = LOOK_PRESETS[posmod(i + direction, LOOK_PRESETS.size())]
 	_commit()
 
 
@@ -177,8 +219,8 @@ func cycle_look_sensitivity() -> void:
 		step_look_sensitivity(1)
 
 
-func cycle_gore_level() -> void:
-	gore_level = (gore_level + 1) % 3
+func cycle_gore_level(direction: int = 0) -> void:
+	gore_level = _step(gore_level, direction, 3)
 	_commit()
 
 
@@ -186,8 +228,8 @@ func gore_name() -> String:
 	return ["Off", "Standard", "Maximum"][clampi(gore_level, 0, 2)]
 
 
-func cycle_music_level() -> void:
-	music_level = (music_level + 3) % 4  # full → medium → low → off → full
+func cycle_music_level(direction: int = 0) -> void:
+	music_level = _step(music_level, direction, 4, -1)  # full → medium → low → off → full
 	_commit()
 
 
@@ -195,8 +237,17 @@ func music_name() -> String:
 	return ["Off", "Low", "Medium", "Full"][clampi(music_level, 0, 3)]
 
 
-func cycle_voice_level() -> void:
-	voice_level = (voice_level + 3) % 4
+func cycle_effects_level(direction: int = 0) -> void:
+	effects_level = _step(effects_level, direction, 4, -1)
+	_commit()
+
+
+func effects_name() -> String:
+	return ["Off", "Low", "Medium", "Full"][clampi(effects_level, 0, 3)]
+
+
+func cycle_voice_level(direction: int = 0) -> void:
+	voice_level = _step(voice_level, direction, 4, -1)
 	_commit()
 
 
@@ -204,8 +255,8 @@ func voice_name() -> String:
 	return ["Off", "Low", "Medium", "Full"][clampi(voice_level, 0, 3)]
 
 
-func cycle_radio_level() -> void:
-	radio_level = (radio_level + 3) % 4
+func cycle_radio_level(direction: int = 0) -> void:
+	radio_level = _step(radio_level, direction, 4, -1)
 	_commit()
 
 
@@ -264,9 +315,9 @@ func next_start_pacing_mode() -> int:
 	return current_pacing_mode()
 
 
-func cycle_next_start_pacing_mode() -> int:
+func cycle_next_start_pacing_mode(direction: int = 1) -> int:
 	var i: int = PACING_MODES.find(next_start_pacing_mode())
-	var mode: int = PACING_MODES[(i + 1) % PACING_MODES.size()]
+	var mode: int = PACING_MODES[posmod(i + direction, PACING_MODES.size())]
 	var cfg: ConfigFile = ConfigFile.new()
 	cfg.load(OVERRIDE_PATH)  # missing file is fine
 	cfg.set_value("display", "window/frame_pacing/android/swappy_mode", mode)
@@ -280,11 +331,17 @@ static func pacing_name(mode: int) -> String:
 	return PACING_NAMES[clampi(mode, 0, PACING_NAMES.size() - 1)]
 
 
-## The element after `current` in `values` (wraps). Unknown values go to the first element.
-static func next_in(values: Array[float], current: float) -> float:
+## A cycles (direction 0). Directional input stops at each end so trying
+## to lower a muted channel can't suddenly bring it back at full volume.
+static func _step(value: int, direction: int, count: int, cycle: int = 1) -> int:
+	return posmod(value + cycle, count) if direction == 0 else clampi(value + direction, 0, count - 1)
+
+
+## Unknown values go to the first element.
+static func next_in(values: Array[float], current: float, direction: int = 0) -> float:
 	for i: int in values.size():
 		if is_equal_approx(values[i], current):
-			return values[(i + 1) % values.size()]
+			return values[_step(i, direction, values.size())]
 	return values[0]
 
 

@@ -1,7 +1,8 @@
 class_name TestRoom
 extends Node3D
-## M0 test room: greybox built from the BLOCKS table so the layout is easy to
-## read and change. Two levels (mezzanine on the north side), cover crates,
+## Range 7. BLOCKS drives collision, navigation, shadow proxies and the art
+## generator at raw_assets/levels/range/build.py. Rebuild after layout changes.
+## Two levels (mezzanine on the north side), cover crates,
 ## mantle ledges of 1.0/1.5/2.0 m, a freestanding wall-run wall, pillars.
 ## Fixed capture cameras for tools/screenshot.sh; a benchmark sweep point.
 ##
@@ -46,14 +47,8 @@ const BLOCKS: Array = [
 	["wall", Vector3(4, 4, 0.4), Vector3(15, 2, 8), 0, 0],
 ]
 
-## Ballistic surface of each greybox material (data/surfaces/).
+## Ballistic surface of each collision material (data/surfaces/).
 const SURFACES: Dictionary[String, StringName] = {"floor": &"concrete", "wall": &"concrete", "prop": &"crate"}
-
-const MATERIALS: Dictionary = {
-	"floor": [Color(0.27, 0.28, 0.3), Color(0.5, 0.52, 0.55)],
-	"wall": [Color(0.42, 0.43, 0.45), Color(0.6, 0.62, 0.65)],
-	"prop": [Color(0.62, 0.38, 0.16), Color(0.82, 0.58, 0.3)],
-}
 
 ## Fixed capture cameras: name -> [position, look-at target]
 const CAPTURE_CAMERAS: Dictionary = {
@@ -301,17 +296,14 @@ func _on_bench_finished(result: Dictionary) -> void:
 
 func _build_geometry() -> void:
 	var combiners: Dictionary[String, CSGCombiner3D] = {}
-	for key: String in MATERIALS:
-		var colors: Array = MATERIALS[key]
-		var mat: ShaderMaterial = ShaderMaterial.new()
-		mat.shader = preload("res://src/levels/grid.gdshader")
-		mat.set_shader_parameter("base_color", colors[0])
-		mat.set_shader_parameter("line_color", colors[1])
+	# Keep the original CSG solids as low-poly shadow casters. The detailed
+	# shell shares their dimensions, with one surface for the whole yard.
+	for key: String in SURFACES:
 		var combiner: CSGCombiner3D = CSGCombiner3D.new()
 		combiner.name = "Geo_" + key
 		combiner.use_collision = true
 		combiner.set_meta(&"surface", SURFACES[key])
-		combiner.material_override = mat
+		combiner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		add_child(combiner)
 		combiners[key] = combiner
 	for block: Array in BLOCKS:
@@ -326,21 +318,25 @@ func _build_geometry() -> void:
 
 
 func _build_lighting() -> void:
+	# Compatibility lights in sRGB. Match the Vulkan exposure so sunlit
+	# targets and the printed markings keep their contrast on OpenGL.
+	var compatibility: bool = RenderingServer.get_current_rendering_method() == "gl_compatibility"
 	var env: Environment = Environment.new()
-	var sky_mat: ProceduralSkyMaterial = ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.33, 0.42, 0.55)
-	sky_mat.sky_horizon_color = Color(0.62, 0.62, 0.6)
-	sky_mat.ground_horizon_color = Color(0.4, 0.38, 0.35)
+	var sky_mat: PanoramaSkyMaterial = PanoramaSkyMaterial.new()
+	sky_mat.panorama = load("res://assets/env/sky/jungle_day.png") as Texture2D
+	sky_mat.energy_multiplier = 0.84
 	var sky: Sky = Sky.new()
+	sky.radiance_size = Sky.RADIANCE_SIZE_64
 	sky.sky_material = sky_mat
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.6
+	env.ambient_light_energy = 0.40 if compatibility else 0.49
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
 	env.fog_light_color = Color(0.55, 0.57, 0.6)
-	env.fog_density = 0.004
+	env.fog_density = 0.0024
+	env.fog_sky_affect = 0.12
 	var world_env: WorldEnvironment = WorldEnvironment.new()
 	world_env.environment = env
 	add_child(world_env)
@@ -348,7 +344,8 @@ func _build_lighting() -> void:
 	var sun: DirectionalLight3D = DirectionalLight3D.new()
 	sun.name = "Sun"
 	sun.rotation_degrees = Vector3(-52, -35, 0)
-	sun.light_energy = 1.3
+	sun.light_energy = 0.36 if compatibility else 1.14
+	sun.light_color = Color(1.0, 0.945, 0.84)
 	sun.shadow_enabled = true  # the only shadow-casting light (CLAUDE.md §8)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 40.0

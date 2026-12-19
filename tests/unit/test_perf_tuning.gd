@@ -4,6 +4,7 @@ extends GutTest
 ## it replaced.
 
 const BUDGET: float = 1000.0 / 60.0
+const ShotFx = preload("res://src/vfx/fx.gd")
 
 
 func test_gpu_bound_frames_lower_the_resolution() -> void:
@@ -48,3 +49,46 @@ func test_discrete_resolution_steps_skip_the_near_native_band() -> void:
 	# Climbing back up from 0.85 goes straight to 1.0.
 	var up: float = AdaptiveResolution.step(0.85, 8.0, 14.0, BUDGET, 3)
 	assert_eq(up, 1.0, "returns straight to native 1.0")
+
+
+func test_casing_batches_wrap_compact_and_clear() -> void:
+	var fx: ShotFx = ShotFx.new()
+	add_child_autofree(fx)
+	for i: int in fx.MAX_SHELLS + 1:
+		fx.eject_shell(Vector3.ZERO, Vector3.UP, Basis.IDENTITY)
+	fx.eject_shell(Vector3.ZERO, Vector3.UP, Basis.IDENTITY, Color.RED)
+	fx.eject_shell(Vector3.ONE, Vector3.UP, Basis.IDENTITY, Color.BLUE)
+	assert_eq(fx.live_shells(), fx.MAX_SHELLS + 2)
+	var blue: ShotFx.Shell = fx._hulls.live[1]
+	fx._hulls.live[0].age = fx.SHELL_LIFETIME
+	fx._physics_process(0.01)
+	assert_eq(fx._hulls.live.size(), 1)
+	assert_eq(blue.slot, 0, "the remaining hull and its head share the vacated slot")
+	assert_eq(fx._hulls.live[0].tint, Color.BLUE)
+	assert_eq(fx._hulls.cases.visible_instance_count, 1)
+	assert_eq(fx._hulls.heads.visible_instance_count, 1)
+	fx.clear()
+	assert_eq(fx.live_shells(), 0)
+	assert_eq(fx._brass.cases.visible_instance_count, 0)
+
+
+func test_body_prefetch_collects_shared_and_unspawned_textures() -> void:
+	EnemyBody.clear_caches()
+	EnemyBody.request_body_textures(&"tp_gun_bomber")
+	EnemyBody.request_body_textures(&"tp_jet_pilot")  # uses the same maps
+	EnemyBody.request_body_textures(&"tp_gun_bomber")
+	for texture: Texture2D in EnemyBody.body_textures(&"tp_jet_pilot"):
+		assert_not_null(texture)
+		assert_eq(ResourceLoader.load_threaded_get_status(texture.resource_path),
+				ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, "one spawn collects each request exactly once")
+	EnemyBody.request_body_textures(&"tp_enf_track")
+	EnemyBody.clear_caches()  # switched maps before spawning the enforcer
+	var deadline: int = Time.get_ticks_msec() + 3000
+	for suffix: String in ["_basecolor.png", "_orm.png", "_normal.png"]:
+		var path: String = EnemyBody.BODY_DIR % ["enf_track", "enf_track" + suffix]
+		while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS \
+				and Time.get_ticks_msec() < deadline:
+			await wait_process_frames(1)
+		await wait_process_frames(1)
+		assert_eq(ResourceLoader.load_threaded_get_status(path), ResourceLoader.THREAD_LOAD_INVALID_RESOURCE,
+				"no loader reference left behind for " + path)

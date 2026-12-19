@@ -13,6 +13,8 @@ extends Node3D
 @export var size: Vector2 = Vector2(1.0, 1.6)
 @export var color: Color = Color(0.85, 0.84, 0.8)
 
+## Fixed stations share a single batch. Colliders and counters remain per layer.
+var batch: MultiMesh
 var hits: int = 0
 var through: int = 0
 var last_exit_j: float = 0.0
@@ -57,13 +59,57 @@ func _update_sign() -> void:
 	_sign.text = s
 
 
+static func sheet_material() -> ShaderMaterial:
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	mat.shader = preload("res://src/levels/range/panel.gdshader")
+	mat.set_shader_parameter("finishes", load("res://assets/levels/range/finishes.webp"))
+	return mat
+
+
+static func make_batch(count: int) -> MultiMeshInstance3D:
+	var lane: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	lane.name = "LaneSurfaces"
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	mm.mesh = BoxMesh.new()
+	mm.instance_count = count
+	mm.visible_instance_count = 0
+	lane.multimesh = mm
+	lane.material_override = sheet_material()
+	return lane
+
+
+func _sheet(origin: Transform3D, pos: Vector3, dims: Vector3, tint: Color, kind: StringName) -> void:
+	var tile: float = 0.0
+	var metal: float = 0.0
+	match kind:
+		&"wood":
+			tile = 1.0
+		&"sheet_metal", &"armor_plate":
+			tile = 2.0
+			metal = 0.7
+		&"concrete":
+			tile = 2.0
+		&"cardboard":
+			tile = 3.0
+	var i: int = batch.visible_instance_count
+	batch.set_instance_transform(i, origin * Transform3D(Basis.from_scale(dims), pos))
+	var compatibility: bool = RenderingServer.get_current_rendering_method() == "gl_compatibility"
+	batch.set_instance_color(i, tint if compatibility else tint.srgb_to_linear())
+	batch.set_instance_custom_data(i, Color(tile / 3.0, metal, 0.0, 1.0))
+	batch.visible_instance_count = i + 1
+
+
 func _build() -> void:
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 0.85
-	if surface == &"sheet_metal" or surface == &"armor_plate":
-		mat.metallic = 0.7
-		mat.roughness = 0.45
+	var origin: Transform3D = transform
+	if not batch:
+		# A standalone station keeps its batch in local space.
+		var lane: MultiMeshInstance3D = make_batch(layers.size() + 3)
+		add_child(lane)
+		batch = lane.multimesh
+		origin = Transform3D.IDENTITY
 	var z: float = 0.0
 	for t: float in layers:
 		var body: LayerBody = LayerBody.new()
@@ -75,21 +121,13 @@ func _build() -> void:
 		box.size = Vector3(size.x, size.y, t)
 		cs.shape = box
 		body.add_child(cs)
-		var mi: MeshInstance3D = MeshInstance3D.new()
-		var bm: BoxMesh = BoxMesh.new()
-		bm.size = box.size
-		mi.mesh = bm
-		mi.material_override = mat
-		body.add_child(mi)
+		_sheet(origin, body.position, box.size, color, surface)
 		add_child(body)
 		z -= t + gap
 	# Frame posts either side.
 	var frame: StaticBody3D = StaticBody3D.new()
 	frame.set_meta(&"surface", &"sheet_metal")
 	add_child(frame)
-	var steel: StandardMaterial3D = StandardMaterial3D.new()
-	steel.albedo_color = Color(0.15, 0.15, 0.16)
-	steel.metallic = 0.6
 	for side: float in [-1.0, 1.0]:
 		var cs2: CollisionShape3D = CollisionShape3D.new()
 		var post: BoxShape3D = BoxShape3D.new()
@@ -97,13 +135,7 @@ func _build() -> void:
 		cs2.shape = post
 		cs2.position = Vector3(side * (size.x * 0.5 + 0.03), (size.y + 0.2) * 0.5, z * 0.5)
 		frame.add_child(cs2)
-		var pm: MeshInstance3D = MeshInstance3D.new()
-		var pbm: BoxMesh = BoxMesh.new()
-		pbm.size = post.size
-		pm.mesh = pbm
-		pm.position = cs2.position
-		pm.material_override = steel
-		frame.add_child(pm)
+		_sheet(origin, cs2.position, post.size, Color(0.18, 0.2, 0.21), &"sheet_metal")
 	# Witness card just behind, as wide as the panel, so angled rounds still land on it.
 	var card: WitnessBody = WitnessBody.new()
 	card.station = self
@@ -114,20 +146,12 @@ func _build() -> void:
 	cbox.size = Vector3(size.x, size.y, 0.003)
 	ccs.shape = cbox
 	card.add_child(ccs)
-	var cmi: MeshInstance3D = MeshInstance3D.new()
-	var cbm: BoxMesh = BoxMesh.new()
-	cbm.size = cbox.size
-	cmi.mesh = cbm
-	var cmat: StandardMaterial3D = StandardMaterial3D.new()
-	cmat.albedo_color = Color(0.72, 0.6, 0.42)
-	cmat.roughness = 1.0
-	cmi.material_override = cmat
-	card.add_child(cmi)
+	_sheet(origin, card.position, cbox.size, Color.WHITE, &"cardboard")
 	add_child(card)
 	_sign = Label3D.new()
-	_sign.position = Vector3(0, size.y + 0.45, 0.05)
-	_sign.font_size = 32
-	_sign.pixel_size = 0.0022
+	_sign.position = Vector3(0, size.y + 0.57, 0.05)
+	_sign.font_size = 40
+	_sign.pixel_size = 0.003
 	_sign.width = 400.0
 	_sign.outline_size = 10
 	_sign.modulate = Color(1, 0.95, 0.8)

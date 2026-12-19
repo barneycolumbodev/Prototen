@@ -37,10 +37,14 @@ var max_scale: float = 1.0
 ## Benchmarks set this so they measure a fixed resolution.
 var held: bool = false
 var scale: float = 1.0
+## Sample the wall clock once on the Settings autoload, before the overlay
+## and the map's benchmark. Both still need it at a fixed render scale.
+var frame_seconds: float = 0.0
+var _last_us: int = 0
 
 var _t: float = 0.0
 var _gpu_sum: float = 0.0
-var _frame_sum: float = 0.0
+var _gpu_samples: int = 0
 var _n: int = 0
 var _calm_windows: int = 0
 var _settle: float = SETTLE_TIME
@@ -56,10 +60,8 @@ func _ready() -> void:
 ## Restores the target render scale when changing maps so a slow level can't
 ## leave the next map stuck at a lower tier and extra upscale pass.
 func reset() -> void:
-	_t = 0.0
-	_gpu_sum = 0.0
-	_frame_sum = 0.0
-	_n = 0
+	_last_us = 0
+	_clear_window()
 	_calm_windows = 0
 	_settle = SETTLE_TIME
 	if not held:
@@ -68,30 +70,52 @@ func reset() -> void:
 
 
 func configure(on: bool, user_scale: float) -> void:
+	if enabled != on or not is_equal_approx(max_scale, user_scale):
+		_clear_window()
+		_calm_windows = 0
 	enabled = on
 	max_scale = user_scale
 	scale = user_scale if not on else minf(scale, user_scale)
-	_apply()
+	if not held and not is_equal_approx(get_tree().root.scaling_3d_scale, scale):
+		_apply()
 
 
-func _process(delta: float) -> void:
-	if not enabled or held or get_tree().paused:
+func _clear_window() -> void:
+	_t = 0.0
+	_gpu_sum = 0.0
+	_gpu_samples = 0
+	_n = 0
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_RESUMED:
+		_last_us = 0
+
+
+func _process(_delta: float) -> void:
+	# Godot scales delta for the weapon wheel, hit-stop and dilation, and
+	# clamps it on long frames. None of these change the display's cadence.
+	var now: int = Time.get_ticks_usec()
+	frame_seconds = (now - _last_us) * 0.000001 if _last_us else 0.0
+	_last_us = now
+	if not enabled or held or get_tree().paused or frame_seconds <= 0.0:
 		return
+	# Keep a single load stall from dominating a whole control window.
+	var delta: float = minf(frame_seconds, 0.1)
 	if _settle > 0.0:
-		_settle -= minf(delta, 0.1)
+		_settle -= delta
 		return
 	_t += delta
-	_frame_sum += delta * 1000.0
-	_gpu_sum += RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	var sample: float = RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid())
+	if sample > 0.0:
+		_gpu_sum += sample
+		_gpu_samples += 1
 	_n += 1
 	if _t < WINDOW:
 		return
-	var gpu: float = _gpu_sum / _n
-	var frame: float = _frame_sum / _n
-	_t = 0.0
-	_gpu_sum = 0.0
-	_frame_sum = 0.0
-	_n = 0
+	var gpu: float = _gpu_sum / maxi(1, _gpu_samples)
+	var frame: float = _t * 1000.0 / _n
+	_clear_window()
 	var budget: float = frame_budget_ms()
 	var next: float = clampf(step(scale, gpu, frame, budget, _calm_windows), MIN_SCALE, max_scale)
 	_calm_windows = _calm_windows + 1 if is_calm(gpu, frame, budget) else 0

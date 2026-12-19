@@ -58,7 +58,10 @@ var _last_steam: float = -1.0
 var _shells: Array[Shell] = []
 var _shell_next: int = 0
 var _hull_next: int = 0
-var _hull_mats: Dictionary[Color, StandardMaterial3D] = {}
+var _brass: ShellBatch
+var _hulls: ShellBatch
+var _shell_ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+		Vector3.ZERO, Vector3.ZERO, Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS)
 var _fires: Array[CPUParticles3D] = []
 var _fire_left: Array[float] = []
 var _fire_next: int = 0
@@ -78,13 +81,58 @@ var _gravity: float = 9.8
 
 class Shell:
 	extends RefCounted
-	var node: MeshInstance3D
+	var pose: Transform3D
+	var slot: int = -1
+	var tint: Color
 	var velocity: Vector3
 	var spin: Vector3
 	var age: float = 999.0
 	var bounces: int = 0
 	var resting: bool = true
 	var bank: StringName = &"shell"
+
+
+## The physical pool stays in ejection order. Pack only the live cases
+## into the three draws (rifle/pistol brass, plastic hulls, brass heads).
+## Resting shells need no uploads until a neighbour expires or is recycled.
+class ShellBatch:
+	var cases: MultiMesh
+	var heads: MultiMesh
+	var live: Array[Shell] = []
+
+	func show_shell(s: Shell) -> void:
+		if s.slot < 0:
+			s.slot = live.size()
+			live.append(s)
+			_set_count()
+		if heads:
+			cases.set_instance_color(s.slot, s.tint)
+		move(s)
+
+	func move(s: Shell) -> void:
+		cases.set_instance_transform(s.slot, s.pose)
+		if heads:
+			heads.set_instance_transform(s.slot, s.pose.translated_local(Vector3(0, -0.035, 0)))
+
+	func retire(s: Shell) -> void:
+		var last: Shell = live.pop_back()
+		if last != s:
+			last.slot = s.slot
+			live[last.slot] = last
+			show_shell(last)
+		s.slot = -1
+		_set_count()
+
+	func _set_count() -> void:
+		cases.visible_instance_count = live.size()
+		if heads:
+			heads.visible_instance_count = live.size()
+
+	func clear() -> void:
+		for s: Shell in live:
+			s.slot = -1
+		live.clear()
+		_set_count()
 
 
 func _ready() -> void:
@@ -129,10 +177,8 @@ func clear() -> void:
 				if q.get_parent():
 					q.get_parent().remove_child(q)
 				add_child(q)
-	for s: Shell in _shells:
-		s.node.visible = false
-		s.resting = true
-		s.age = SHELL_LIFETIME + 1.0
+	_brass.clear()
+	_hulls.clear()
 	for b: RigidBody3D in _debris:
 		if is_instance_valid(b):
 			b.visible = false
@@ -273,49 +319,49 @@ func eject_shell(at: Vector3, velocity: Vector3, gun_basis: Basis, hull: Color =
 	if hull.a > 0.0:
 		s = _shells[MAX_SHELLS + _hull_next]
 		_hull_next = (_hull_next + 1) % MAX_HULLS
-		s.node.material_override = _hull_material(hull)
+		s.tint = hull
 	else:
 		s = _shells[_shell_next]
 		_shell_next = (_shell_next + 1) % MAX_SHELLS
-	s.node.global_transform = Transform3D(gun_basis * Basis(Vector3.FORWARD, PI * 0.5), at)
+	s.pose = Transform3D(gun_basis * Basis(Vector3.FORWARD, PI * 0.5), at)
 	s.velocity = velocity + Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf_range(-0.2, 0.4), _rng.randf_range(-0.3, 0.3))
 	s.spin = Vector3(_rng.randf_range(-30, 30), _rng.randf_range(-10, 10), _rng.randf_range(15, 40))
 	s.age = 0.0
 	s.bounces = 0
 	s.resting = false
-	s.node.visible = true
+	var batch: ShellBatch = _hulls if hull.a > 0.0 else _brass
+	batch.show_shell(s)
 
 
 func live_shells() -> int:
-	var n: int = 0
-	for s: Shell in _shells:
-		if s.node.visible:
-			n += 1
-	return n
+	return _brass.live.size() + _hulls.live.size()
 
 
 func _physics_process(delta: float) -> void:
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var g: float = _gravity
 	for s: Shell in _shells:
-		if not s.node.visible:
+		if s.slot < 0:
 			continue
 		s.age += delta
+		var batch: ShellBatch = _brass if s.bank == &"shell" else _hulls
 		if s.age > SHELL_LIFETIME:
-			s.node.visible = false
+			batch.retire(s)
 			continue
 		if s.resting:
 			continue
 		s.velocity.y -= g * delta
-		var from: Vector3 = s.node.global_position
+		var from: Vector3 = s.pose.origin
 		var to: Vector3 = from + s.velocity * delta
-		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to, Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS)
-		var res: Dictionary = space.intersect_ray(q)
+		_shell_ray.from = from
+		_shell_ray.to = to
+		var res: Dictionary = space.intersect_ray(_shell_ray)
 		if res.is_empty():
-			s.node.global_position = to
-			s.node.rotate_object_local(Vector3.RIGHT, s.spin.x * delta)
-			s.node.rotate_object_local(Vector3.UP, s.spin.y * delta)
-			s.node.rotate_object_local(Vector3.FORWARD, s.spin.z * delta)
+			s.pose.origin = to
+			s.pose = s.pose.rotated_local(Vector3.RIGHT, s.spin.x * delta)
+			s.pose = s.pose.rotated_local(Vector3.UP, s.spin.y * delta)
+			s.pose = s.pose.rotated_local(Vector3.FORWARD, s.spin.z * delta)
+			batch.move(s)
 			continue
 		var n: Vector3 = res["normal"]
 		var p: Vector3 = res["position"]
@@ -323,7 +369,7 @@ func _physics_process(delta: float) -> void:
 		var vt: Vector3 = s.velocity - vn
 		s.velocity = vt * 0.6 - vn * SHELL_RESTITUTION
 		s.spin *= 0.5
-		s.node.global_position = p + n * 0.004
+		s.pose.origin = p + n * 0.004
 		# Only the first landing ticks, and quietly: a ringing casing after
 		# every shot was the "metal ding" (owner, 2026-11-07).
 		if s.bounces == 0 and s.velocity.length() > 0.5:
@@ -334,7 +380,8 @@ func _physics_process(delta: float) -> void:
 			# Lie on its side, rotated randomly about the surface normal.
 			var axis: Vector3 = n.cross(Vector3.FORWARD if absf(n.z) < 0.9 else Vector3.RIGHT).normalized()
 			axis = axis.rotated(n, _rng.randf() * TAU)
-			s.node.global_basis = Basis(n.cross(axis), axis, n).orthonormalized() * Basis(Vector3.RIGHT, PI * 0.5)
+			s.pose.basis = Basis(n.cross(axis), axis, n).orthonormalized() * Basis(Vector3.RIGHT, PI * 0.5)
+		batch.move(s)
 	_age_debris(delta)
 	_age_fires(delta)
 
@@ -862,15 +909,19 @@ func _new_fire() -> CPUParticles3D:
 	return e
 
 
-func _hull_material(color: Color) -> StandardMaterial3D:
-	if _hull_mats.has(color):
-		return _hull_mats[color]
-	var m: StandardMaterial3D = StandardMaterial3D.new()
-	m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
-	m.albedo_color = color
-	m.roughness = 0.5
-	_hull_mats[color] = m
-	return m
+func _shell_mesh(mesh: PrimitiveMesh, material: StandardMaterial3D, count: int) -> MultiMesh:
+	mesh.material = material
+	var mm: MultiMesh = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = material.vertex_color_use_as_albedo
+	mm.mesh = mesh
+	mm.instance_count = count
+	mm.visible_instance_count = 0
+	var node: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	return mm
 
 
 func _build_shells() -> void:
@@ -885,15 +936,8 @@ func _build_shells() -> void:
 	brass.albedo_color = Color(0.85, 0.66, 0.33)
 	brass.metallic = 1.0
 	brass.roughness = 0.32
-	for i: int in MAX_SHELLS:
-		var s: Shell = Shell.new()
-		s.node = MeshInstance3D.new()
-		s.node.mesh = mesh
-		s.node.material_override = brass
-		s.node.visible = false
-		s.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(s.node)
-		_shells.append(s)
+	_brass = ShellBatch.new()
+	_brass.cases = _shell_mesh(mesh, brass, MAX_SHELLS)
 	# 12-gauge: plastic hull (tinted per load) with a brass head, 70 mm long.
 	var hull: CylinderMesh = CylinderMesh.new()
 	hull.top_radius = 0.0102
@@ -907,20 +951,18 @@ func _build_shells() -> void:
 	head.height = 0.014
 	head.radial_segments = 10
 	head.rings = 1
-	for i: int in MAX_HULLS:
+	var plastic: StandardMaterial3D = StandardMaterial3D.new()
+	plastic.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
+	plastic.roughness = 0.5
+	plastic.vertex_color_use_as_albedo = true
+	plastic.vertex_color_is_srgb = true
+	_hulls = ShellBatch.new()
+	_hulls.cases = _shell_mesh(hull, plastic, MAX_HULLS)
+	_hulls.heads = _shell_mesh(head, brass, MAX_HULLS)
+	for i: int in MAX_SHELLS + MAX_HULLS:
 		var s: Shell = Shell.new()
-		s.bank = &"shotshell"
-		s.node = MeshInstance3D.new()
-		s.node.mesh = hull
-		s.node.visible = false
-		s.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var h: MeshInstance3D = MeshInstance3D.new()
-		h.mesh = head
-		h.material_override = brass
-		h.position = Vector3(0, -0.035, 0)
-		h.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		s.node.add_child(h)
-		add_child(s.node)
+		if i >= MAX_SHELLS:
+			s.bank = &"shotshell"
 		_shells.append(s)
 
 

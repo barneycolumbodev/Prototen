@@ -68,6 +68,7 @@ var rays_cast: int = 0
 var _mm: MultiMesh
 var _mat: ShaderMaterial
 var _next: int = 0
+var _last_end: float = 0.0
 var _ends: PackedFloat32Array = PackedFloat32Array()
 var _rays_left: int = RAYS_PER_FRAME
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -103,7 +104,14 @@ func _init() -> void:
 func advance(delta: float) -> Array[Landing]:
 	clock += delta
 	_rays_left = RAYS_PER_FRAME
-	_mat.set_shader_parameter(&"now", clock)
+	# Landings can outlive their recycled slots. Still deliver them when
+	# there is nothing in flight and the renderer can skip this batch.
+	if _mm.visible_instance_count > 0:
+		if clock >= _last_end:
+			_mm.visible_instance_count = 0
+			_next = 0
+		else:
+			_mat.set_shader_parameter(&"now", clock)
 	var due: Array[Landing] = []
 	if landings.is_empty():
 		return due
@@ -128,6 +136,7 @@ func live_count() -> int:
 func clear() -> void:
 	landings.clear()
 	_ends.fill(0.0)
+	_last_end = 0.0
 	_mm.visible_instance_count = 0
 	_next = 0
 
@@ -217,6 +226,9 @@ func emit(origin: Vector3, velocity: Vector3, size: float, drag: float, stain: b
 	_mm.set_instance_transform(i, Transform3D(Basis(velocity, Vector3(clock, clock + end, size),
 			Vector3(k, _rng.randf(), float(kind))), origin))
 	_ends[i] = clock + end
+	_last_end = maxf(_last_end, clock + end)
+	if _mm.visible_instance_count == 0:
+		_mat.set_shader_parameter(&"now", clock)
 	if _mm.visible_instance_count < MAX_DROPS:
 		_mm.visible_instance_count = maxi(_mm.visible_instance_count, i + 1)
 	emitted += 1

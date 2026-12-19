@@ -23,6 +23,7 @@ var _down: Label
 var _hits: Array[Indicator] = []
 var _banner_time: float = 0.0
 var _last_vp: Vector2 = Vector2(-1.0, -1.0)
+var _last_insets: Vector4 = Vector4.ZERO
 var _last_boss_vis: bool = false
 
 
@@ -708,15 +709,17 @@ func _process(delta: float) -> void:
 		_clinch.player = player
 		_clinch.step(delta)
 	var vp: Vector2 = _root.get_viewport_rect().size
-	if vp != _last_vp or _boss_bar.visible != _last_boss_vis:
+	var pad: Vector4 = Settings.hud_insets
+	if vp != _last_vp or _boss_bar.visible != _last_boss_vis or pad != _last_insets:
+		_last_insets = pad
 		_last_vp = vp
 		_last_boss_vis = _boss_bar.visible
-		_health.position = Vector2(26.0, vp.y - 40.0)
-		_telemetry.position = Vector2(26.0, vp.y - 27.0)
-		_callouts.position = Vector2(vp.x * 0.5 - 320.0, vp.y - 170.0)
+		_health.position = Vector2(26.0 + pad.x, vp.y - 40.0 - pad.w)
+		_telemetry.position = Vector2(26.0 + pad.x, vp.y - 27.0 - pad.w)
+		_callouts.position = Vector2(vp.x * 0.5 - 320.0, vp.y - 170.0 - pad.w)
 		_callouts.size = Vector2(640.0, 120.0)
 		# Under the boss's bar while he's up.
-		var drop: float = 52.0 if _boss_bar.visible else 0.0
+		var drop: float = pad.y + (52.0 if _boss_bar.visible else 0.0)
 		_wave.position = Vector2(0, 54 + drop)
 		_wave.size = Vector2(vp.x, 40)
 		_wave_sub.position = Vector2(0, 90 + drop)

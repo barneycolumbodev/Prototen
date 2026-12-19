@@ -262,3 +262,30 @@ func test_rail_reflex_reticle_follows_the_enemy_colour() -> void:
 	await wait_physics_frames(4)
 	await wait_seconds(0.15)
 	assert_almost_eq(rig.reticle_color().r, ReticleStyle.CRIMSON.r, 0.02)
+
+
+func test_one_volley_shows_its_strongest_confirmation_even_without_blood() -> void:
+	const Hud := preload("res://src/ui/hud.gd")
+	var marker: Hud.Reticle = (hud as Hud)._reticle
+	var hit := BallisticHit.new()
+	hit.shooter = player
+	hit.volley_id = 411
+	hit.energy_in = 90.0
+	var old_level: int = Settings.gore_level
+	Settings.gore_level = Gore.Level.OFF
+	EventBus.target_hit.emit(&"armor", hit)
+	assert_eq(marker.marker_kind, &"armor")
+	EventBus.target_hit.emit(&"headshot", hit)
+	var light: float = marker._marker_weight
+	hit.energy_in = 1400.0
+	EventBus.target_hit.emit(&"kill", hit)
+	EventBus.target_hit.emit(&"hit", hit)
+	assert_eq(marker.marker_kind, &"kill", "a stray pellet cannot erase the kill")
+	assert_gt(marker._marker_weight, light)
+	hit.volley_id += 1
+	EventBus.target_hit.emit(&"hit", hit)
+	assert_eq(marker.marker_kind, &"hit", "a new shot counts immediately")
+	hit.shooter = room
+	EventBus.target_hit.emit(&"kill", hit)
+	assert_eq(marker.marker_kind, &"hit", "someone else's shot is ignored")
+	Settings.gore_level = old_level

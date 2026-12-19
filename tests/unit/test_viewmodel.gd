@@ -50,3 +50,22 @@ func test_player_has_every_gun_and_arms_without_shadows() -> void:
 	var rail: ViewmodelRig = player.get_node(^"Head/Camera3D/ViewmodelRail") as ViewmodelRig
 	for part: StringName in [&"magazine", &"vent", &"glow", &"lens"]:
 		assert_true(rail.has_part(part), "rail carbine has a %s" % part)
+
+
+func test_skipped_wheel_preview_releases_threaded_requests() -> void:
+	var path: String = "res://assets/weapons/mg42/mg42.gltf"
+	var skipped: ViewmodelRig = ViewmodelRig.new()
+	skipped.config = load(CONFIGS[1]) as ViewmodelConfig
+	skipped.model_paths = PackedStringArray([path])
+	skipped.visible = false
+	add_child(skipped)
+	skipped.preload_async()
+	skipped.preload_async()  # same choice during wheel selection and holster
+	skipped.free()
+	var deadline: int = Time.get_ticks_msec() + 3000
+	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS \
+			and Time.get_ticks_msec() < deadline:
+		await wait_process_frames(1)
+	await wait_process_frames(2)
+	assert_eq(ResourceLoader.load_threaded_get_status(path), ResourceLoader.THREAD_LOAD_INVALID_RESOURCE,
+			"no outstanding loader reference after leaving during a preview")

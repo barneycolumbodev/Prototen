@@ -126,7 +126,8 @@ func _process(delta: float) -> void:
 	_panel.size = Vector2(W, 0)
 	var meter: Control = get_tree().get_first_node_in_group(&"reload_meter") as Control
 	var offset: float = meter.size.y + 8.0 if meter and meter.is_visible_in_tree() else 0.0
-	_panel.position = Vector2(vp.x - W - MARGIN, MARGIN + offset)
+	var pad: Vector4 = Settings.hud_insets
+	_panel.position = Vector2(vp.x - W - MARGIN - pad.z, MARGIN + offset + pad.y)
 	_shown = move_toward(_shown, 1.0 if _want else 0.0, delta * 4.0)
 	_panel.modulate.a = _shown
 	_panel.visible = _shown > 0.001

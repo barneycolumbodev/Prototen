@@ -20,6 +20,7 @@ const VOICES_TAIL: int = 3
 const VOICES_STEP: int = 3
 
 var _banks: Dictionary[StringName, Array] = {}
+var _last_variant: Dictionary[StringName, int] = {}
 var _voices3d: Array[AudioStreamPlayer3D] = []
 var _voices2d: Array[AudioStreamPlayer] = []
 var _voices_shot: Array[AudioStreamPlayer] = []
@@ -150,12 +151,27 @@ func play_weapon(data: WeaponData, name: StringName, volume_db: float = 0.0) -> 
 	play_ui(weapon_bank(data, name), volume_db)
 
 
-func _play_pool(pool: Array[AudioStreamPlayer], index: int, name: StringName, volume_db: float, pitch_rand: float) -> void:
+## Skip the previous take without re-rolling during automatic fire. Remember
+## each bank separately so playing a tail does not reset the shot sequence.
+func next_take(name: StringName) -> AudioStream:
 	var streams: Array = bank(name)
 	if streams.is_empty():
+		return null
+	if streams.size() == 1:
+		return streams[0]
+	var last: int = _last_variant.get(name, -1)
+	var index: int = _rng.randi_range(0, streams.size() - (2 if last >= 0 else 1))
+	if last >= 0 and index >= last:
+		index += 1
+	_last_variant[name] = index
+	return streams[index]
+
+
+func _play_pool(pool: Array[AudioStreamPlayer], index: int, name: StringName, volume_db: float, pitch_rand: float) -> void:
+	var stream: AudioStream = next_take(name)
+	if stream == null:
 		return
 	var p: AudioStreamPlayer = pool[index]
-	var stream: AudioStream = streams[_rng.randi() % streams.size()]
 	p.stream = stream
 	p.volume_db = volume_db
 	p.pitch_scale = TimeControl.player_pitch() * (1.0 + _rng.randf_range(-pitch_rand, pitch_rand))
@@ -194,13 +210,12 @@ func play_ui(name: StringName, volume_db: float = 0.0, pitch_rand: float = 0.03)
 
 
 func play_at(name: StringName, at: Vector3, volume_db: float = 0.0, pitch_rand: float = 0.06) -> void:
-	var streams: Array = bank(name)
-	if streams.is_empty():
+	var stream: AudioStream = next_take(name)
+	if stream == null:
 		return
 	var p: AudioStreamPlayer3D = _voices3d[_next3d]
 	_next3d = (_next3d + 1) % _voices3d.size()
 	p.global_position = at
-	var stream: AudioStream = streams[_rng.randi() % streams.size()]
 	p.stream = stream
 	p.volume_db = volume_db
 	p.pitch_scale = _pitch(pitch_rand)
@@ -255,7 +270,7 @@ func concuss(amount: float) -> void:
 			AudioServer.add_bus_effect(bus, f)
 			_concuss_filters.append(f)
 		_ring = AudioStreamPlayer.new()
-		_ring.bus = &"Master"
+		_ring.bus = &"DirectSFX"
 		add_child(_ring)
 	if a > 0.25:
 		var streams: Array = bank(&"ear_ring")
@@ -354,6 +369,14 @@ const BUS_LEVEL_DB: Array[float] = [-80.0, -12.0, -6.0, 0.0]
 
 
 func _apply_bus_volumes() -> void:
+	# The shell-shock ring, ambience and augment loops used to feed Master
+	# directly. Keep them outside the blast filters, but obey the SFX setting.
+	var level: int = clampi(Settings.effects_level, 0, 3)
+	for bus_name: StringName in [&"SFX", &"Tail", &"DirectSFX"]:
+		var idx: int = AudioServer.get_bus_index(bus_name)
+		if idx >= 0:
+			AudioServer.set_bus_mute(idx, level == 0)
+			AudioServer.set_bus_volume_db(idx, BUS_LEVEL_DB[level])
 	var v_idx: int = AudioServer.get_bus_index(&"Voice")
 	if v_idx >= 0:
 		var vl: int = clampi(Settings.voice_level, 0, 3)
@@ -367,7 +390,7 @@ func _apply_bus_volumes() -> void:
 
 
 func _make_buses() -> void:
-	for bus_name: StringName in [&"SFX", &"Tail", &"Voice", &"Radio"]:
+	for bus_name: StringName in [&"SFX", &"Tail", &"DirectSFX", &"Voice", &"Radio"]:
 		if AudioServer.get_bus_index(bus_name) == -1:
 			AudioServer.add_bus()
 			var idx: int = AudioServer.bus_count - 1

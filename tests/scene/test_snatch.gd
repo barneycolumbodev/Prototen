@@ -145,10 +145,16 @@ func test_every_snatched_firearm_fires_on_first_pull() -> void:
 	# Regression: snatched guns came up with a full magazine but nothing chambered,
 	# so RT only dry-clicked. Each must fire its first round and count down.
 	var w: PlayerWeapon = player.weapon()
-	for id: StringName in [&"type56", &"pump", &"smg", &"magnum44", &"m32"]:
+	# Take the Type 56 again after eviction to check it can reload its model.
+	for id: StringName in [&"type56", &"pump", &"smg", &"magnum44", &"m32", &"type56"]:
 		var sw: SnatchableWeapon = _spawn_popped(id)
 		await wait_physics_frames(2)
 		assert_true(player.snatch.script_snatch(sw), "Should snatch %s" % id)
+		assert_true(w.rig() in w._loaded_rigs, "borrowed guns share the viewmodel budget")
+		assert_true(w.rig().is_loaded(), "the active model is visible even after eviction")
+		for rig: ViewmodelRig in w._snatched_rigs.values():
+			assert_eq(rig.is_loaded(), rig in w._loaded_rigs, "evicted models actually unload")
+		assert_lte(w._loaded_rigs.size(), PlayerWeapon.MAX_RESIDENT_RIGS)
 		var full: int = w.mechanism.loaded()
 		assert_eq(full, w.data.magazine_size, "%s starts with a full magazine" % id)
 		await wait_physics_frames(45)  # out of the draw

@@ -1,4 +1,4 @@
-"""Shared tools for building gun sounds from real recordings (CC0; see CREDITS.md).
+"""Shared tools for building gun sounds from real recordings (see CREDITS.md).
 
 Used by build_real_guns_sfx.py. The same steps the .44 Magnum and SPAS-12
 builds use (build_magnum44_sfx.py, build_spas12_real_sfx.py), in one place:
@@ -105,11 +105,11 @@ def decay(x, start, tau):
     return x * g[:, None]
 
 
-def limit(x, ceiling_db=-0.5, release=0.05):
+def limit(x, ceiling_db=-0.5, release=0.05, lookahead=int(0.002 * SR)):
     """Look-ahead peak limiter."""
     ceil = 10 ** (ceiling_db / 20)
     peak = np.abs(x).max(axis=1)
-    la = int(0.002 * SR)
+    la = lookahead
     # running max over the look-ahead window
     pad = np.concatenate([peak, np.zeros(la)])
     ahead = np.lib.stride_tricks.sliding_window_view(pad, la + 1).max(axis=1)[:len(peak)]
@@ -188,6 +188,41 @@ def weight(x, body_hz=190.0, body_db=4.0, low_drive=3.0, low_gain=0.5, thump_gai
     return np.tanh(mix * sat) / np.tanh(sat)
 
 
+def clip(x, start, length):
+    """Exact cue in seconds, for bursts too dense for automatic peak picking."""
+    a = round(start * SR)
+    n = round(length * SR)
+    if a < 0 or len(x) < a + n:
+        raise ValueError(f"cue {start:.4f} + {length:.4f} exceeds source length {len(x)/SR:.4f}")
+    return x[a:a+n]
+
+
+def echoes(room, reflections):
+    """Build a one-second room decay from a short piece of the same take.
+
+    Each reflection specifies a delay in seconds and linear gain.
+    """
+    out = np.zeros((SR, room.shape[1]))
+    for offset, gain in reflections:
+        start = round(offset * SR)
+        out[start:start + len(room)] += room * gain
+    return out
+
+
+def burst_round(direct, reflection, reflection_db):
+    """Shape one faded cut and carry its own room under it to bridge automatic fire.
+
+    The reflection comes from the end of the same burst, after its last round.
+    This retains natural space without replaying any neighbouring shots.
+    """
+    t = np.arange(len(direct)) / SR
+    attack = direct * (1 + 0.38 * np.exp(-t / 0.004))[:, None]
+    offset = round(0.020 * SR)
+    out = np.pad(attack, ((0, len(reflection) + offset - len(attack)), (0, 0)))
+    out[offset:] += normalize(reflection, reflection_db)
+    return out
+
+
 def shot_at(x, index, length, rel=0.5, gap=0.5):
     """The `index`th shot in recording `x`, from its onset, `length` s long."""
     p = peaks(x, rel=rel, gap=gap)
@@ -201,14 +236,20 @@ def shot_at(x, index, length, rel=0.5, gap=0.5):
     return seg.copy(), a
 
 
-def save(out_dir, name, x, peak_db, mono=False, level=None):
+def save_handling(out_dir, name, x, peak_db):
+    # Original rack and reload masters counted the current sample as the
+    # first of 88. Keep this window for derived Fenrir and HK-09 cues.
+    save(out_dir, name, x, peak_db, mono=x.shape[1] == 1, lookahead=int(0.002 * SR) - 1)
+
+
+def save(out_dir, name, x, peak_db, mono=False, level=None, lookahead=int(0.002 * SR)):
     """`level` = (rms_db, window_s): set the loudness over the first `window_s`
     (the level the sound it replaces was mixed at), then limit to `peak_db`."""
     x = x - x.mean(axis=0)
     if mono:
         x = x.mean(axis=1, keepdims=True)
     x = normalize(x, peak_db + 1.5)
-    y = limit(x, peak_db)
+    y = limit(x, peak_db, lookahead=lookahead)
     if level is not None:
         # The limiter eats some of the gain a real shot's spike needs, so
         # re-level a few times; at most 3 dB more than one pass, to keep the
@@ -218,7 +259,7 @@ def save(out_dir, name, x, peak_db, mono=False, level=None):
         gain = 10 ** ((db - rms_db(x[:n])) / 20)
         first = gain
         for _ in range(4):
-            y = limit(x * gain, peak_db)
+            y = limit(x * gain, peak_db, lookahead=lookahead)
             miss = db - rms_db(y[:n])
             if abs(miss) < 0.2:
                 break

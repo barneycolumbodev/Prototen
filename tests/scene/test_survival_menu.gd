@@ -22,6 +22,8 @@ func test_survival_is_first_and_starts_a_run() -> void:
 	m.open_kit()
 	assert_true(m.kit.visible)
 	m.kit.move(2)
+	assert_string_contains(m.kit._detail.text, "Seen within (m)  5")
+	assert_false(m.kit._detail.text.contains("three metres"), "no contradictory Sandbox stats")
 	m.kit.cycle(1)
 	assert_eq(m.kit.active(), cfg.doctrines[0].starter_actives[1])
 	m.kit.move(-2)
@@ -42,6 +44,13 @@ func test_survival_is_first_and_starts_a_run() -> void:
 func test_kit_back_returns_to_the_menu() -> void:
 	var m: MainMenu = map.menu
 	m.open_kit()
+	var body := m.kit.start_body()
+	m.kit.move(1)
+	m.kit.cycle(1)
+	assert_same(body, m.kit.start_body(), "changing gun keeps the dressed operative")
+	m.kit.move(1)
+	m.kit.cycle(1)
+	assert_ne(body, m.kit.start_body(), "changing an active updates his hardware")
 	m.kit.cancelled.emit()
 	assert_false(m.kit.visible)
 	assert_true(m._panel.visible)

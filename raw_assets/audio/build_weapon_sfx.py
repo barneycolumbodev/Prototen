@@ -134,7 +134,8 @@ def write_all():
     save("mag_in_1", at(0.25, (0, friction * 0.3), (0.09, clack * 1.2), (0.09, slap * 1.4)), -3)
     snap = click(0.12, (2200, 3550, 5300), 0.045, bright=2000)
     thunk = band(noise(0.1), 80, 600) * env(0.1, 0.001, 0.025)
-    save("slide_release_1", at(0.2, (0, snap * 1.2), (0, thunk)), -3)
+    if os.environ.get("SYNTH_SHOT"):  # recorded Five-seveN slide in build_real_guns_sfx.py
+        save("slide_release_1", at(0.2, (0, snap * 1.2), (0, thunk)), -3)
     for v in (1, 2, 3):
         f0 = 3000 + v * 230
         tink = partials(0.18, [f0, f0 * 1.63, f0 * 2.41, f0 * 3.3], [0.07, 0.05, 0.035, 0.02], [1, 0.6, 0.4, 0.25], 0.02)

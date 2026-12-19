@@ -20,6 +20,10 @@ extends Node
 const PRIORITY: int = 100
 
 static var _empty: ArrayMesh = ArrayMesh.new()
+## Loadout rebuilds often instantiate the same arm before its predecessor
+## leaves the camera. A weak reference keeps no unused meshes or rigs alive.
+static var _recent: Dictionary[String, WeakRef] = {}
+var _sources: Array = []
 
 var model: Node3D
 var skeleton: Skeleton3D
@@ -98,10 +102,6 @@ func _build(pieces: Array[MeshInstance3D]) -> void:
 	skeleton.name = "MergedSkeleton"
 	model.add_child(skeleton)
 	var skin: Skin = Skin.new()
-	# Material -> [arrays being built]
-	var groups: Dictionary[Material, Dictionary] = {}
-	var order: Array[Material] = []
-	var null_key: Material = StandardMaterial3D.new()  # stands in for "no material"
 	for mi: MeshInstance3D in pieces:
 		var ci: int = index[mi]
 		var rest: Transform3D = _rel[ci]
@@ -109,28 +109,13 @@ func _build(pieces: Array[MeshInstance3D]) -> void:
 		skeleton.set_bone_rest(bone, rest)
 		skin.add_bind(bone, rest.affine_inverse())
 		_bone_node.append(ci)
-		var mesh: ArrayMesh = mi.mesh as ArrayMesh
-		for s: int in mesh.get_surface_count():
-			var mat: Material = mesh.surface_get_material(s)
-			var key: Material = mat if mat else null_key
-			if not groups.has(key):
-				groups[key] = _new_group()
-				order.append(key)
-			_append(groups[key], mesh.surface_get_arrays(s), mesh.surface_get_format(s), rest, bone)
-		mi.mesh = _empty
 	_prev_rel.resize(_bone_node.size())
 	_prev_vis.resize(_bone_node.size())
-	var out: ArrayMesh = ArrayMesh.new()
-	for key: Material in order:
-		var g: Dictionary = groups[key]
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _finish(g))
-		var surf: int = out.get_surface_count() - 1
-		if key != null_key:
-			out.surface_set_material(surf, key)
-			out.surface_set_name(surf, key.resource_name)
 	merged = MeshInstance3D.new()
 	merged.name = "MergedMesh"
-	merged.mesh = out
+	merged.mesh = _geometry(pieces)
+	for mi: MeshInstance3D in pieces:
+		mi.mesh = _empty
 	merged.skin = skin
 	merged.layers = pieces[0].layers
 	merged.cast_shadow = pieces[0].cast_shadow
@@ -139,124 +124,158 @@ func _build(pieces: Array[MeshInstance3D]) -> void:
 	sync()
 
 
-static func _new_group() -> Dictionary:
-	return {
-		"v": PackedVector3Array(), "n": PackedVector3Array(), "t": PackedFloat32Array(),
-		"c": PackedColorArray(), "uv": PackedVector2Array(), "uv2": PackedVector2Array(),
-		"b": PackedInt32Array(), "w": PackedFloat32Array(), "i": PackedInt32Array(),
-		"has_t": false, "has_c": false, "has_uv": false, "has_uv2": false,
-	}
+## Only the geometry is shared. The new rig owns its skeleton, skin and all
+## material overrides, including the player's suit colours and charge LEDs.
+func _geometry(pieces: Array[MeshInstance3D]) -> ArrayMesh:
+	var path: String = model.scene_file_path
+	if path.ends_with(".gltf") or path.ends_with(".glb"):
+		for bone: int in pieces.size():
+			# Lazily loaded scenes can get fresh resource IDs on each equip.
+			# Match imported subresources by path and order, runtime pieces
+			# by identity, and require the exact same bind transforms.
+			var mesh: Mesh = pieces[bone].mesh
+			_sources.append(mesh.get_instance_id() if mesh.resource_path.is_empty() else mesh.resource_path)
+			_sources.append(_rel[_bone_node[bone]])
+		var last: WeakRef = _recent.get(path)
+		_recent[path] = weakref(self)
+		var prior: RigidMerge = last.get_ref() if last else null
+		if prior and is_instance_valid(prior.merged) and _sources == prior._sources:
+			return prior.merged.mesh as ArrayMesh
+
+	var groups: Dictionary[Material, Surface] = {}
+	var order: Array[Material] = []
+	var null_key: Material = StandardMaterial3D.new()  # stands in for "no material"
+	for bone: int in pieces.size():
+		var mi: MeshInstance3D = pieces[bone]
+		var rest: Transform3D = _rel[_bone_node[bone]]
+		var mesh: ArrayMesh = mi.mesh as ArrayMesh
+		for s: int in mesh.get_surface_count():
+			var mat: Material = mesh.surface_get_material(s)
+			var key: Material = mat if mat else null_key
+			if not groups.has(key):
+				groups[key] = Surface.new()
+				order.append(key)
+			groups[key].append(mesh.surface_get_arrays(s), mesh.surface_get_format(s), rest, bone)
+	var out: ArrayMesh = ArrayMesh.new()
+	for key: Material in order:
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, groups[key].finish())
+		var surf: int = out.get_surface_count() - 1
+		if key != null_key:
+			out.surface_set_material(surf, key)
+			out.surface_set_name(surf, key.resource_name)
+	return out
 
 
-static func _append(g: Dictionary, a: Array, fmt: int, rest: Transform3D, bone: int) -> void:
-	var verts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
-	var count: int = verts.size()
-	var existing: PackedVector3Array = g["v"]
-	var base: int = existing.size()
-	# An attribute only some pieces have: earlier pieces get a neutral value.
-	var flags: Dictionary[String, int] = {"has_t": Mesh.ARRAY_FORMAT_TANGENT, "has_c": Mesh.ARRAY_FORMAT_COLOR,
-			"has_uv": Mesh.ARRAY_FORMAT_TEX_UV, "has_uv2": Mesh.ARRAY_FORMAT_TEX_UV2}
-	for key: String in flags:
-		if (fmt & flags[key]) and not g[key]:
-			g[key] = true
-			_backfill(g, key, base)
-	var nb: Basis = rest.basis.inverse().transposed()
-	var mirrored: bool = rest.basis.determinant() < 0.0
-	var v: PackedVector3Array = g["v"]
-	var nrm: PackedVector3Array = g["n"]
-	var tan: PackedFloat32Array = g["t"]
-	var col: PackedColorArray = g["c"]
-	var uv: PackedVector2Array = g["uv"]
-	var uv2: PackedVector2Array = g["uv2"]
-	var bones: PackedInt32Array = g["b"]
-	var weights: PackedFloat32Array = g["w"]
-	var idx: PackedInt32Array = g["i"]
-	var src_n: PackedVector3Array = a[Mesh.ARRAY_NORMAL] if fmt & Mesh.ARRAY_FORMAT_NORMAL else PackedVector3Array()
-	var src_t: PackedFloat32Array = a[Mesh.ARRAY_TANGENT] if fmt & Mesh.ARRAY_FORMAT_TANGENT else PackedFloat32Array()
-	var src_c: PackedColorArray = a[Mesh.ARRAY_COLOR] if fmt & Mesh.ARRAY_FORMAT_COLOR else PackedColorArray()
-	var src_uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV] if fmt & Mesh.ARRAY_FORMAT_TEX_UV else PackedVector2Array()
-	var src_uv2: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2] if fmt & Mesh.ARRAY_FORMAT_TEX_UV2 else PackedVector2Array()
-	for k: int in count:
-		v.append(rest * verts[k])
-		nrm.append((nb * src_n[k]).normalized() if not src_n.is_empty() else Vector3.UP)
-		if g["has_t"]:
-			if not src_t.is_empty():
-				var t: Vector3 = (rest.basis * Vector3(src_t[k * 4], src_t[k * 4 + 1], src_t[k * 4 + 2])).normalized()
-				tan.append_array([t.x, t.y, t.z, src_t[k * 4 + 3] * (-1.0 if mirrored else 1.0)])
-			else:
-				tan.append_array([1.0, 0.0, 0.0, 1.0])
-		if g["has_c"]:
-			col.append(src_c[k] if not src_c.is_empty() else Color.WHITE)
-		if g["has_uv"]:
-			uv.append(src_uv[k] if not src_uv.is_empty() else Vector2.ZERO)
-		if g["has_uv2"]:
-			uv2.append(src_uv2[k] if not src_uv2.is_empty() else Vector2.ZERO)
-		bones.append_array([bone, 0, 0, 0])
-		weights.append_array([1.0, 0.0, 0.0, 0.0])
-	var src_i: PackedInt32Array = a[Mesh.ARRAY_INDEX] if fmt & Mesh.ARRAY_FORMAT_INDEX else PackedInt32Array()
-	if src_i.is_empty():
-		for k: int in count:
-			src_i.append(k)
-	# A mirrored piece's triangles are wound the other way once its transform
-	# is baked in: flip them so they still face out.
-	for k: int in range(0, src_i.size() - 2, 3):
-		idx.append(base + src_i[k])
-		if mirrored:
-			idx.append(base + src_i[k + 2])
-			idx.append(base + src_i[k + 1])
+## Own the packed arrays for the entire build. Fetching them from a Dictionary
+## each piece used to copy the entire accumulated surface on first write.
+class Surface:
+	var vertices: PackedVector3Array
+	var normals: PackedVector3Array
+	var tangents: PackedFloat32Array
+	var colors: PackedColorArray
+	var uv: PackedVector2Array
+	var uv2: PackedVector2Array
+	var bones: PackedInt32Array
+	var weights: PackedFloat32Array
+	var indices: PackedInt32Array
+
+	func append(a: Array, fmt: int, rest: Transform3D, bone: int) -> void:
+		var src: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var base: int = vertices.size()
+		var end: int = base + src.size()
+		vertices.append_array(rest * src)
+		if fmt & Mesh.ARRAY_FORMAT_NORMAL:
+			var nb: Basis = rest.basis.inverse().transposed()
+			var src_n: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+			for n: Vector3 in src_n:
+				normals.append((nb * n).normalized())
 		else:
-			idx.append(base + src_i[k + 1])
-			idx.append(base + src_i[k + 2])
-	g["v"] = v
-	g["n"] = nrm
-	g["t"] = tan
-	g["c"] = col
-	g["uv"] = uv
-	g["uv2"] = uv2
-	g["b"] = bones
-	g["w"] = weights
-	g["i"] = idx
+			for i: int in src.size():
+				normals.append(Vector3.UP)
+		# Four slots per vertex, only the first carries weight. resize()
+		# initializes the unused slots to zero without allocating temporary
+		# four-element arrays for every vertex.
+		bones.resize(end * 4)
+		weights.resize(end * 4)
+		for i: int in range(base * 4, end * 4, 4):
+			bones[i] = bone
+			weights[i] = 1.0
 
+		# Backfill an optional attribute if a later piece introduces it.
+		if fmt & Mesh.ARRAY_FORMAT_COLOR:
+			if colors.is_empty() and base:
+				colors.resize(base)
+				colors.fill(Color.WHITE)
+			var src_c: PackedColorArray = a[Mesh.ARRAY_COLOR]
+			colors.append_array(src_c)
+		elif not colors.is_empty():
+			for i: int in src.size():
+				colors.append(Color.WHITE)
+		if fmt & Mesh.ARRAY_FORMAT_TEX_UV:
+			uv.resize(base)
+			var src_uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+			uv.append_array(src_uv)
+		elif not uv.is_empty():
+			uv.resize(end)
+		if fmt & Mesh.ARRAY_FORMAT_TEX_UV2:
+			uv2.resize(base)
+			var src_uv2: PackedVector2Array = a[Mesh.ARRAY_TEX_UV2]
+			uv2.append_array(src_uv2)
+		elif not uv2.is_empty():
+			uv2.resize(end)
+		var mirrored: bool = rest.basis.determinant() < 0.0
+		if fmt & Mesh.ARRAY_FORMAT_TANGENT:
+			if tangents.is_empty() and base:
+				_default_tangents(base)
+			var src_t: PackedFloat32Array = a[Mesh.ARRAY_TANGENT]
+			var sign_w: float = -1.0 if mirrored else 1.0
+			for i: int in range(0, src_t.size(), 4):
+				var t: Vector3 = (rest.basis * Vector3(src_t[i], src_t[i + 1], src_t[i + 2])).normalized()
+				tangents.append(t.x)
+				tangents.append(t.y)
+				tangents.append(t.z)
+				tangents.append(src_t[i + 3] * sign_w)
+		elif not tangents.is_empty():
+			_default_tangents(src.size())
 
-static func _backfill(g: Dictionary, which: String, count: int) -> void:
-	match which:
-		"has_t":
-			var t: PackedFloat32Array = g["t"]
-			for k: int in count:
-				t.append_array([1.0, 0.0, 0.0, 1.0])
-			g["t"] = t
-		"has_c":
-			var c: PackedColorArray = g["c"]
-			for k: int in count:
-				c.append(Color.WHITE)
-			g["c"] = c
-		"has_uv":
-			var u: PackedVector2Array = g["uv"]
-			u.resize(count)
-			g["uv"] = u
-		"has_uv2":
-			var u2: PackedVector2Array = g["uv2"]
-			u2.resize(count)
-			g["uv2"] = u2
+		# Reverse the winding when baking a mirrored piece into the surface.
+		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX] if fmt & Mesh.ARRAY_FORMAT_INDEX else PackedInt32Array()
+		if idx.is_empty():
+			for i: int in src.size():
+				idx.append(i)
+		if mirrored:
+			for i: int in range(0, idx.size() - 2, 3):
+				indices.append(base + idx[i])
+				indices.append(base + idx[i + 2])
+				indices.append(base + idx[i + 1])
+		else:
+			for index: int in idx:
+				indices.append(base + index)
 
+	func _default_tangents(count: int) -> void:
+		var start: int = tangents.size()
+		tangents.resize(start + count * 4)
+		for i: int in range(start, tangents.size(), 4):
+			tangents[i] = 1.0
+			tangents[i + 3] = 1.0
 
-static func _finish(g: Dictionary) -> Array:
-	var arrays: Array = []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = g["v"]
-	arrays[Mesh.ARRAY_NORMAL] = g["n"]
-	if g["has_t"]:
-		arrays[Mesh.ARRAY_TANGENT] = g["t"]
-	if g["has_c"]:
-		arrays[Mesh.ARRAY_COLOR] = g["c"]
-	if g["has_uv"]:
-		arrays[Mesh.ARRAY_TEX_UV] = g["uv"]
-	if g["has_uv2"]:
-		arrays[Mesh.ARRAY_TEX_UV2] = g["uv2"]
-	arrays[Mesh.ARRAY_BONES] = g["b"]
-	arrays[Mesh.ARRAY_WEIGHTS] = g["w"]
-	arrays[Mesh.ARRAY_INDEX] = g["i"]
-	return arrays
+	func finish() -> Array:
+		var arrays: Array = []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		if not tangents.is_empty():
+			arrays[Mesh.ARRAY_TANGENT] = tangents
+		if not colors.is_empty():
+			arrays[Mesh.ARRAY_COLOR] = colors
+		if not uv.is_empty():
+			arrays[Mesh.ARRAY_TEX_UV] = uv
+		if not uv2.is_empty():
+			arrays[Mesh.ARRAY_TEX_UV2] = uv2
+		arrays[Mesh.ARRAY_BONES] = bones
+		arrays[Mesh.ARRAY_WEIGHTS] = weights
+		arrays[Mesh.ARRAY_INDEX] = indices
+		return arrays
 
 
 ## Transforms and visibility of every chain node relative to the model.

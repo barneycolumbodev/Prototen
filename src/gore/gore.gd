@@ -215,13 +215,16 @@ func flesh_hit(hit: BallisticHit, scale: float, headshot: bool) -> void:
 	var floor_y: float = _floor_y(hit.point)
 	var through: bool = hit.result == BallisticHit.Result.PENETRATED
 	var c: float = drops.clock
-	bursts_fx.emit(c, hit.point, back, (0.07 + 0.025 * k) * (1.0 if through else 1.35), 0.11, 0.022, false)
-	drops.cone(hit.point, back, roundi(6.0 * k), 1.2, 3.2 + 1.0 * k, 30.0, 0.004, 0.012, 2.0,
+	# A brief, broad kick on the near side. A stopped round deposits all
+	# its energy here. Keep the silhouette bounded even at Maximum.
+	var entry: float = config.entry_reach * clampf(0.64 + 0.36 * k, 0.65, 1.6)
+	bursts_fx.emit(c, hit.point, back, entry * (1.0 if through else 1.2), config.entry_life, 0.032, false)
+	drops.cone(hit.point, back, roundi(6.0 * k), 2.1, 5.0 + 1.7 * k, config.entry_cone_deg, 0.004, 0.013, 2.0,
 			1 if k > 1.0 else 0, Vector3.ZERO, floor_y, 0.9)
 	if through:
 		var fast: float = sqrt(k)
 		var reach: float = clampf(0.22 + 0.1 * k, 0.22, 0.6)
-		bursts_fx.emit(c, hit.exit_point, hit.direction, reach, 0.2 + 0.04 * fast, 0.045, true)
+		bursts_fx.emit(c, hit.exit_point, hit.direction, reach, config.exit_life + 0.04 * fast, 0.052, true)
 		drops.cone(hit.exit_point, hit.direction, mini(roundi(12.0 * k), 40), 2.0, 5.0 + 4.5 * fast, 16.0, 0.006, 0.022,
 				0.9, clampi(roundi(3.0 * k), 2, 8), Vector3.ZERO, floor_y)
 		# Bits of tissue: few, heavy, dark; they carry and leave their own marks.
