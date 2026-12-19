@@ -561,6 +561,9 @@ func _process(delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	# A hidden menu preview has no player. Let MainMenu handle View on the title screen.
+	if not visible and player == null:
+		return
 	if event.is_action_pressed(&"body_status"):
 		if visible:
 			close()
@@ -624,6 +627,10 @@ func select_preset(i: int) -> void:
 
 ## The part under the cursor (null on a preset).
 func selected_part() -> PartData:
+	# A Survival installation can have a different mark, capacity and
+	# requirements from the corresponding Sandbox part.
+	if locked and working and working.has_part(selected):
+		return working.find(selected)
 	return library.find(selected) if selected != &"" else null
 
 
@@ -868,7 +875,7 @@ func _refresh() -> void:
 	_text.text = describe(preview_body, working_body, _card())
 	var p: PartData = selected_part()
 	if locked:
-		_act_button.text = "Survival: parts come from drops"
+		_act_button.text = "Edit your kit at the Field Terminal"
 	elif selected_preset >= 0:
 		_act_button.text = "A  Apply preset"
 	elif p and working.has_part(p.id):
@@ -936,9 +943,10 @@ func _header_text() -> String:
 		acts.append("[color=%s]%s %s[/color]" % [C_BAD if off else C_ACTIVE, Augments.SLOT_ARROWS[working.slot_of(a.id) - 1], a.display_name.get_slice(" ", 0)])
 	var off_n: int = working_body.offline.size()
 	var warn: String = "   [color=%s]%d offline: RB finds the fix[/color]" % [C_BAD, off_n] if off_n > 0 else ""
-	return "[b]LOADOUT[/b]  [color=%s]%s[/color]   [color=%s]capacity %d / %d · %.0f kg[/color]   %s%s\n[color=%s]D-pad: move   A: install / remove   X: active's D-pad slot   RB: go to fix   LB: colours   Y: helmet   B: done[/color]" % [
+	var controls: String = "D-pad   Browse    RB   Find fix    LB   Colours    Y   Helmet    B   Done" if locked else "D-pad   Move    A   Install / remove    X   Active slot    RB   Find fix    LB   Colours    Y   Helmet    B   Done"
+	return "[b]LOADOUT[/b]  [color=%s]%s[/color]   [color=%s]capacity %d / %d · %.0f kg[/color]   %s%s\n[color=%s]%s[/color]" % [
 		C_NAME, working.display_name, C_DIM, working_body.capacity_used, working_body.capacity_total(), working_body.mass_kg,
-		"  ".join(acts), warn, C_DIM]
+		"  ".join(acts), warn, C_DIM, controls]
 
 
 # ------------------------------------------------------------------ text
@@ -948,7 +956,7 @@ func _card() -> String:
 	var lines: PackedStringArray = PackedStringArray()
 	if selected_preset >= 0:
 		var lo: BodyLoadout = _presets[selected_preset]
-		lines.append("[b][color=%s]PRESET: %s[/color][/b]   [color=%s]A: apply[/color]" % [C_NAME, lo.display_name, C_DIM])
+		lines.append("[b][color=%s]PRESET: %s[/color][/b]   [color=%s]%s[/color]" % [C_NAME, lo.display_name, C_DIM, "Sandbox preview" if locked else "A   Apply"])
 		lines.append(lo.description)
 		return "\n".join(lines)
 	var c: PartData = selected_part()
@@ -974,7 +982,13 @@ func _card() -> String:
 			for q: PartData in out:
 				names.append(q.display_name)
 			lines.append("[color=%s]Installing it takes out: %s[/color]" % [C_BAD, ", ".join(names)])
-	lines.append(c.description)
+	var description: String = c.description
+	if locked and c.is_active():
+		var cfg := load("res://data/run/survival.tres") as SurvivalConfig
+		var it: RunItem = cfg.item_by_id(c.id)
+		if it:
+			description = it.description()
+	lines.append(description)
 	var effects: PackedStringArray = PackedStringArray()
 	for m: StatModifier in c.modifiers:
 		var sgn: int = Stats.modifier_sign(m)

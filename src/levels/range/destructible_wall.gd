@@ -118,9 +118,10 @@ func _build() -> void:
 	_mm.instance_count = cols * rows
 	var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	mmi.multimesh = _mm
-	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.9
+	var mat: ShaderMaterial = PenPanel.sheet_material()
+	mat.set_shader_parameter("cell_size", Vector2(cw, ch))
+	mat.set_shader_parameter("grid", Vector2i(cols, rows))
+	mat.set_shader_parameter("pattern", 1 if surface == &"wood" else 0)
 	mmi.material_override = mat
 	add_child(mmi)
 	var shape: BoxShape3D = BoxShape3D.new()

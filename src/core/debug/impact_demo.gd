@@ -11,6 +11,7 @@ extends Node
 ## `--impact-zone=<zone>` where it goes in (default chest),
 ## `--impact-normal` runs at normal speed instead, `--impact-cam=shooter`
 ## watches from beside the gun (what the player sees).
+## `--impact-seed=<n>` repeats the wardrobe and spray in side-by-side checks.
 
 const MAN_AT: Vector3 = Vector3(0.0, 0.0, -2.0)
 const WALL_Z: float = -3.3
@@ -22,6 +23,7 @@ var room: TestRoom
 var _frame: int = 0
 var _dir: String = ""
 var _gun: String = "pistol_57"
+var _seed: int = -1
 var _zone: StringName = &"chest"
 var _slow: bool = true
 ## Watch from just beside the gun (what the player sees) instead of side-on.
@@ -40,6 +42,8 @@ func _ready() -> void:
 			_gun = arg.trim_prefix("--impact-gun=")
 		elif arg.begins_with("--impact-zone="):
 			_zone = StringName(arg.trim_prefix("--impact-zone="))
+		elif arg.begins_with("--impact-seed="):
+			_seed = arg.trim_prefix("--impact-seed=").to_int()
 		elif arg == "--impact-normal":
 			_slow = false
 		elif arg == "--impact-cam=shooter":
@@ -56,6 +60,11 @@ func _ready() -> void:
 	_man = Enemy.new()
 	_man.config = load("res://data/enemies/gunman.tres") as EnemyConfig
 	_man.passive = true
+	if _seed >= 0:
+		_man.look_seed = _seed
+		Gore.bursts_fx._rng.seed = _seed
+		Gore.drops._rng.seed = _seed
+		Gore._rng.seed = _seed
 	_man.name = "ImpactMan"
 	room.add_child(_man)
 	_man.position = MAN_AT

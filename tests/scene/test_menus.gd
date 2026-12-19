@@ -69,3 +69,77 @@ func test_tuning_slider_moves_with_dpad_and_b_goes_back() -> void:
 	await _pad(JOY_BUTTON_B)
 	assert_false(TuningMenu.is_open(), "B closes tuning")
 	assert_true(PauseMenu.is_open(), "B returns to the pause menu")
+
+
+func test_all_pause_pages_fit_and_sound_can_be_stepped_both_ways() -> void:
+	await _pad(JOY_BUTTON_START)
+	for first: String in ["resume", "music", "fps", "recording"]:
+		assert_eq(get_viewport().gui_get_focus_owner(), PauseMenu._buttons[first])
+		var viewport: Rect2 = get_viewport().get_visible_rect()
+		for b: Button in PauseMenu._buttons.values():
+			if b.is_visible_in_tree():
+				assert_true(viewport.encloses(b.get_global_rect()), "%s fits on screen" % b.text)
+		if first == "music":
+			var level: int = Settings.music_level
+			var step_down: bool = level > 0
+			await _pad(JOY_BUTTON_DPAD_LEFT if step_down else JOY_BUTTON_DPAD_RIGHT)
+			assert_eq(Settings.music_level, level - 1 if step_down else level + 1)
+			await _pad(JOY_BUTTON_DPAD_RIGHT if step_down else JOY_BUTTON_DPAD_LEFT)
+			assert_eq(Settings.music_level, level)
+		if first == "recording":
+			var effects: int = Settings.effects_level
+			Settings.effects_level = 3
+			Settings.apply()
+			for entry: Dictionary in PauseMenu.RECORDINGS.ENTRIES:
+				var sample: StringName = entry.sample
+				assert_eq(PauseMenu._source_link.uri, str(entry.source))
+				assert_true(PauseMenu._license_link.uri.begins_with("https://"))
+				assert_true(viewport.encloses(PauseMenu._license_link.get_global_rect()))
+				await _pad(JOY_BUTTON_DPAD_DOWN)
+				await _pad(JOY_BUTTON_A)
+				assert_true(PauseMenu._sample_player.stream in Sfx.bank(sample), str(entry.title))
+				assert_false(PauseMenu._sample_player.stream_paused, "preview plays while paused")
+				await _pad(JOY_BUTTON_DPAD_UP)
+				await _pad(JOY_BUTTON_DPAD_RIGHT)
+			Settings.effects_level = effects
+			Settings.apply()
+		await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	assert_eq(get_viewport().gui_get_focus_owner(), PauseMenu._buttons["resume"], "tabs wrap")
+	await _pad(JOY_BUTTON_B)
+	assert_false(PauseMenu.is_open())
+
+
+func test_interruption_and_leaving_a_session_default_to_safety() -> void:
+	PauseMenu._pause_interrupted_session("Controller lost")
+	assert_true(get_tree().paused)
+	assert_eq(PauseMenu._notice.text, "Controller lost")
+	PauseMenu._buttons["main_menu"].grab_focus()
+	await _pad(JOY_BUTTON_A)
+	PauseMenu._pause_interrupted_session("Application in background")
+	assert_eq(get_viewport().gui_get_focus_owner(), PauseMenu._cancel)
+	await _pad(JOY_BUTTON_B)
+	assert_true(get_tree().paused)
+	assert_eq(get_viewport().gui_get_focus_owner(), PauseMenu._buttons["main_menu"])
+
+
+func test_pad_disconnect_preserves_focus_and_requires_explicit_resume() -> void:
+	# An extra controller connected to the test host keeps the game live.
+	PauseMenu._on_pad_change(0, false)
+	if not Input.get_connected_joypads().is_empty():
+		assert_false(get_tree().paused)
+		await _pad(JOY_BUTTON_START)
+	else:
+		assert_true(get_tree().paused)
+		assert_string_contains(PauseMenu._notice.text, "disconnected")
+		assert_eq(get_viewport().gui_get_focus_owner(), PauseMenu._buttons["resume"])
+	PauseMenu._on_pad_change(0, true)
+	assert_true(get_tree().paused, "reconnecting must not resume play on its own")
+	await _pad(JOY_BUTTON_RIGHT_SHOULDER)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	PauseMenu._on_pad_change(0, false)
+	assert_true(PauseMenu.is_open())
+	assert_eq(get_viewport().gui_get_focus_owner(), PauseMenu._buttons["effects"])
+	PauseMenu._on_pad_change(0, true)
+	await _pad(JOY_BUTTON_B)
+	assert_false(PauseMenu.is_open())
+	assert_false(get_tree().paused)

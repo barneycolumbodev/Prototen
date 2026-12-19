@@ -8,13 +8,13 @@ firearms need to have distinct, realistic, real sounds."
 
 The MG42, the SPAS-12 and the .44 Magnum already had real shots
 (build_mg42_real_sfx.py, build_spas12_real_sfx.py, build_magnum44_sfx.py).
-This does the rest. Each gun gets the recording of the closest real gun that
-could be found under CC0, and no two guns share a source take:
+The following banks use CC0 recordings. Snatched and enemy versions of the
+same gun can share reports, with handling and reflections mixed separately.
 
   gun (prefix)          recording(s)
   Five-seveN (shared)   SIG Sauer P226, suppressed, 9 mm (areniporgen)
-  MP5/SD-L (mp5_)       FN FNX-45 + SilencerCo Osprey, and a Springfield 1911
-                        Operator, suppressed, .45 ACP (areniporgen)
+                        with an FN Five-seveN slide release (vabadus)
+  MP5/SD-L (mp5_)       MP5A3, firing blanks (Franki-01234), darkened for the can
   M14/P (m14_)          Tikka T3 .30-06 bolt gun (library), with a can's
                         effect applied (no usable suppressed .308 recording)
   Glock 22 (glock_)     a Walther PPQ's range report (Free Firearm Sound
@@ -22,8 +22,8 @@ could be found under CC0, and no two guns share a source take:
                         limiter squashed its crack), a little lower for .40;
                         the tail a 9 mm pistol 15 m out on a range (johanwestling)
   AUG (aug_)            AR-15, 5.56 (library)
-  Saiga-12K (saiga_)    Winchester Model 12, 12-gauge (library)
-    Dragon's Breath     the Model 12's other take, the bang held lower, with a
+  Saiga-12K (saiga_)    Saiga-12K, 12-gauge 00 buckshot (Kobrakon47)
+    Dragon's Breath     the same Saiga report, the bang held lower, with a
                         synthesized roar of the burning jet over it (no
                         recording of a real Dragon's Breath round was found)
   Governor (governor_)  Marlin 336 lever action (library) over a Mosin-Nagant's
@@ -31,10 +31,12 @@ could be found under CC0, and no two guns share a source take:
   M32A1 (m32_)          M203 40 mm launches: a US Navy training video (public
                         domain, via qubodup) and LeMudCrab's recording
   Enemy Type 56         AK-47, 7.62x39 (library): a Type 56 is a Chinese AK
-  Enemy Type 85 SMG     PPSh-41 (library): the same 7.62x25 Tokarev round
-  Enemy pump shotgun    Benelli Nova and Mossberg near takes (library; the
-                        SPAS-12 uses the mid-distance takes), racked after
+  Enemy SMG             Uzi, matching the Red Pole model. The Type 85 name
+                        and 7.62x25 ballistics in smg.tres are unchanged.
+  Enemy pump shotgun    Benelli Nova and Mossberg near takes, racked after
                         each shot with the SPAS-12's real Remington 870 strokes
+  Snatched Ithaca       same as the enemy pump, but the rack is separate
+  Snatched Uzi          Uzi burst (FilmmakersManual, Freesound 522544)
 
 Processing (raw_assets/audio/_real_gun.py): each shot is cut from its onset,
 its 1 ms spike held down so the blast and body come up (a phone plays those),
@@ -68,12 +70,11 @@ LIB = os.path.join(FA, "oga_Prepared_SFX_Library")
 LIB_OLD = os.path.join(HERE, "fetched", "oga_Prepared_SFX_Library")
 
 P226 = (FA, "fs_828790_*")
-FNX = (FA, "fs_693855_*")
-M1911S = (FA, "fs_827945_*")
 JW9 = (FA, "fs_377789_*")
 # The SPAS-12's real pump strokes, already cut (for the enemy pump gun's rack).
 OUT_REF = os.path.join(HERE, "..", "..", "assets", "audio", "sfx")
 G19X = (FA, "fs_828786_*")
+SAIGA = (FA, "fs_569309_*.ogg")
 M203_Q = (FA, "fs_162402_*")
 M203_L = (FA, "fs_163458_*")
 
@@ -103,6 +104,8 @@ LEVELS = {
     "saiga_db_shot": (-16.4, 0.25), "saiga_db_tail": (-23.2, 1.0),
     "governor_shot": (-13.0, 0.25), "governor_tail": (-21.5, 1.0),
     "m32_shot": (-13.0, 0.25), "m32_tail": (-22.5, 1.0),
+    "enemy_t56_tail": (-26.1, 1.0), "uzi_tail": (-27.5, 1.0), "ithaca37_tail": (-25.8, 1.0),
+    "uzi_shot": (-21.5, 0.25), "ithaca37_shot": (-17.1, 0.25),
     "enemy_t56_shot": (-21.9, 0.25), "enemy_smg_shot": (-24.4, 0.25), "enemy_pump_shot": (-17.1, 0.25),
 }
 
@@ -198,23 +201,36 @@ W_LAUNCH = dict(body_hz=150, body_db=6.0, low_drive=3.0, low_gain=0.7, thump_gai
 
 def five_seven():
     print("Five-seveN (suppressed; the shared shot bank):")
-    for v, i in enumerate((0, 1, 2), 1):
-        put(f"shot_{v}", shot([L(P226, i, gap=0.5, hp=80)], 0.42, 4.0, None, W_SUPP, (0.06, 0.06), 0.15), -1.0)
+    # The recorded slide locks at 50 ms. Use the same mechanism on an
+    # empty reload and under the suppressed pistol's still-proxy report.
+    raw = g.load(FA, "fs_151074_FN57_slide_by_vabadus.flac")
+    slide = g.fade(g.lowpass(g.highpass(raw, 165), 9500), 0.0015, 0.03)
+    weight = g.lowpass(g.pitch(slide, 1.55)[:len(slide)], 1850)
+    slide += g.normalize(weight, -9)
+    g.save(OUT, "slide_release_1", slide, -4, mono=True, level=(-22.5, 0.09))
+    for v, ratio in enumerate((1., 0.985, 1.018), 1):
+        blast = shot([L(P226, v - 1, gap=0.5, hp=80)], 0.42, 4.0, None, W_SUPP, (0.06, 0.06), 0.15)
+        mechanism = g.normalize(g.pitch(slide, ratio), -14)
+        blast[:len(mechanism)] += mechanism
+        put(f"shot_{v}", blast, -1)
     # The third shot's own decay (the P226 was fired outdoors, by a building).
     put("tail_1", tail(P226, 2, 0.7, lp=3000, fade_in=0.06, gap=0.5), -6.0)
 
 
 def mp5():
-    print("MP5/SD-L (suppressed .45s for the SD's low thump):")
-    specs = [
-        [L(FNX, 0, hp=90)],
-        [L(FNX, 0, hp=90, pitch=1.04)],
-        [L(M1911S, 0, hp=90)],
-        [L(M1911S, 0, hp=90, pitch=0.96)],
-    ]
-    for v, s in enumerate(specs, 1):
-        put(f"mp5_shot_{v}", shot(s, 0.32, 4.0, None, W_SUPP, (0.07, 0.06), 0.08), -1.0)
-    put("mp5_tail_1", tail(M1911S, 0, 0.6, lp=2400, fade_in=0.08), -8.0)
+    # MP5A3 firing blanks on a film set, Freesound 201672. Darken the muzzle
+    # report for the SD-L and cut before the following shot (75 ms cadence).
+    raw = g.load(os.path.join(HERE, "fetched", "mp40"), "fs_201672_*.mp3")
+    reflected = g.fade(g.highpass(g.clip(raw, 1.714, 0.25), 65), 0.022, 0.14)
+    for v, start in enumerate((0.2357, 0.3138, 0.3885, 1.2173), 1):
+        x = g.normalize(g.highpass(g.clip(raw, start, 0.070), 65), -1)
+        x = 0.78 * g.lowpass(x, 1750) + 0.22 * x
+        x += g.lowpass(g.pitch(x, 1.5)[:len(x)], 225) * 1.2
+        x = g.weight(x, body_hz=180, body_db=5.5, low_drive=2.5, low_gain=0.46, sat=1.1)
+        x = g.fade(g.decay(x, 0.003, 0.036), 0.0003, 0.012)
+        put(f"mp5_shot_{v}", g.burst_round(x, reflected, -24), -1, mono=True)
+    room = g.lowpass(g.highpass(g.clip(raw, 1.698, 0.58), 65), 2400)
+    put("mp5_tail_1", g.fade(room, 0.045, 0.32), -6, mono=True)
 
 
 def m14():
@@ -259,24 +275,34 @@ def aug():
     put("aug_tail_1", tail(lib("AR-15__D_24P"), 1, 1.5, gap=2.0), -5.0)
 
 
+def saiga_report(raw, ratio, length, body_hz):
+    # The recording ramps up into the limiter. Start on the first
+    # strong transient, then contour the sustained blast behind it.
+    cut = g.clip(raw, 0.1376, length / ratio + 0.01)
+    x = g.highpass(g.pitch(cut, ratio)[:round(length * SR)], 45)
+    sub = g.lowpass(g.pitch(x, 1.9)[:len(x)], 160)
+    x = g.normalize(x, -1) + 0.66 * g.normalize(sub, -1)
+    x = g.weight(x, body_hz=body_hz, body_db=4, low_gain=0.55, low_drive=3.0)
+    t = np.arange(len(x)) / SR
+    x *= (1 + 2.1 * np.exp(-t / 0.011))[:, None]
+    return g.fade(g.duck_echo(x, 0.024, 0.095, 12), 0.0004, 0.21)
+
+
 def saiga():
-    print("Saiga-12K (Winchester Model 12, 12-gauge):")
-    specs = [
-        [L(lib("Model_12__K_22P"), 0, gap=2.0)],
-        [L(lib("Model_12__K_22P"), 1, gap=2.0)],
-        [L(lib("Model_12__K_17P"), 0, gap=2.0)],
-    ]
-    for v, s in enumerate(specs, 1):
-        put(f"saiga_shot_{v}", shot(s, 0.7, 15.0, (0.06, 0.08, 6.0), W_SHOTGUN, None, 0.25), -1.0)
-    put("saiga_tail_1", tail(lib("Model_12__K_17P"), 1, 2.2, gap=2.0), -3.0)
-    print("  Dragon's Breath (the other take under a synthesized jet):")
-    for v, (src, i) in enumerate(((lib("Model_12__K_17P"), 1), (lib("Model_12__K_22P"), 1)), 1):
-        bang = shot([L(src, i, gap=2.0)], 1.1, 15.0, (0.06, 0.08, 6.0), W_SHOTGUN, None, 0.35)
-        mix = bang * 0.7 + roar(len(bang), v) * 0.55
-        put(f"saiga_db_shot_{v}", g.fade(mix, 0.0005, 0.3), -1.0)
-    rt = tail(lib("Model_12__K_17P"), 1, 2.2, gap=2.0)
-    crack = roar(len(rt), 7) * np.exp(-np.arange(len(rt)) / SR / 0.6)[:, None]
-    put("saiga_db_tail_1", g.fade(rt + g.highpass(crack, 1500) * 0.15, 0.0, 0.8), -4.0)
+    # One real 00-buck shot, three masters. Both special loads use the
+    # Saiga report too. Only the incendiary jet is synthesized.
+    raw = g.load(*SAIGA)
+    for v, (ratio, body) in enumerate(((1., 165), (0.975, 180), (1.025, 155)), 1):
+        put(f"saiga_shot_{v}", saiga_report(raw, ratio, 0.63, body), -1, mono=True)
+    room = g.lowpass(g.highpass(g.clip(raw, 0.282, 1.48), 55), 2800)
+    room = g.fade(room, 0.068, 0.52)
+    put("saiga_tail_1", room, -3, mono=True)
+    for v, ratio in enumerate((1.02, 0.99), 1):
+        bang = saiga_report(raw, ratio, 1.05, 165)
+        mix = g.normalize(bang, -1) * 0.7 + roar(len(bang), v) * 0.55
+        put(f"saiga_db_shot_{v}", g.fade(mix, 0.0005, 0.3), -1)
+    crack = roar(len(room), 7) * np.exp(-np.arange(len(room)) / SR / 0.6)[:, None]
+    put("saiga_db_tail_1", g.fade(room + g.highpass(crack, 1500) * 0.06, 0.0, 0.52), -4)
 
 
 def governor():
@@ -327,10 +353,7 @@ def enemies():
     for v, s in enumerate(t56, 1):
         put(f"enemy_t56_shot_{v}", shot([s], 0.5, 12.0, (0.06, 0.08, 4.0), W_RIFLE, (0.12, 0.12), 0.12), -2.0,
             mono=True)
-    smg = [L(lib("PPSh__P_30P"), 0, gap=2.0), L(lib("PPSh__P_30P"), 1, gap=2.0), L(lib("PPSh__P_30P"), 2, gap=2.0)]
-    for v, s in enumerate(smg, 1):
-        put(f"enemy_smg_shot_{v}", shot([s], 0.32, 12.0, (0.05, 0.05, 5.0), W_PISTOL, (0.07, 0.06), 0.06), -4.0,
-            mono=True)
+    uzi(enemy=True)
     pump = [L(lib("Nova__O_21P", True), 0, gap=2.0), L(lib("Nova__O_21P", True), 1, gap=2.0),
             L(lib("Mossberg__N_30P", True), 0, gap=2.0)]
     for v, s in enumerate(pump, 1):
@@ -338,8 +361,44 @@ def enemies():
         put(f"enemy_pump_shot_{v}", x + rack(len(x)), -1.0, mono=True)
 
 
+def snatched():
+    # Enemy banks are mono and can bake in the pump stroke. In first person
+    # the Ithaca calls the rack cues separately on the animation timeline.
+    # No snatched gun should play the shared suppressed pistol's tail.
+    put("enemy_t56_tail_1", tail(lib("AK-47__C_28P"), 2, 1.2, gap=2.0), -6)
+    nova = lib("Nova__O_21P", True)
+    mossberg = lib("Mossberg__N_30P", True)
+    for v, (src, i) in enumerate(((nova, 0), (nova, 1), (mossberg, 0)), 1):
+        x = shot([L(src, i, gap=2.0)], 0.48, 14.0, (0.06, 0.08, 5.0), W_SHOTGUN, (0.15, 0.1), 0.2)
+        put(f"ithaca37_shot_{v}", x, -3.0)
+    put("ithaca37_tail_1", tail(mossberg, 1, 1.3, gap=2.0), -6)
+    uzi(enemy=False)
+
+
+def uzi(enemy):
+    # Three distinct reports in a single Uzi burst. The source identifies
+    # the model, with no details on ammunition or recording conditions.
+    raw = g.load(FA, "fs_522544_Uzi_by_FilmmakersManual.wav")
+    room = g.fade(g.highpass(g.clip(raw, 0.292, 0.245), 70), 0.028, 0.125)
+    for v, start in enumerate((0.0547, 0.1482, 0.2508), 1):
+        x = g.normalize(g.highpass(g.clip(raw, start, 0.084), 74), -1.)
+        x = g.peaking(x, 190, 2)
+        x += g.lowpass(g.pitch(x, 1.64)[:len(x)], 210) * 0.82
+        x = g.weight(x, body_hz=205, body_db=2.5, low_drive=2.4, low_gain=0.32)
+        x = g.fade(g.decay(x, 0.009, 0.030), 0.0006, 0.018)
+        cut = g.burst_round(x, room, -25)
+        if enemy:
+            put(f"enemy_smg_shot_{v}", cut, -4, mono=True)
+        else:
+            put(f"uzi_shot_{v}", cut, -1)
+    if enemy:
+        return
+    decay = g.lowpass(g.highpass(g.clip(raw, 0.287, 0.575), 75), 3400)
+    put("uzi_tail_1", g.fade(decay, 0.078, 0.26), -6)
+
+
 GUNS = {"shot": five_seven, "mp5": mp5, "m14": m14, "glock": glock, "aug": aug, "saiga": saiga,
-        "governor": governor, "m32": m32, "enemy": enemies}
+        "governor": governor, "m32": m32, "enemy": enemies, "snatched": snatched}
 
 if __name__ == "__main__":
     for k, f in GUNS.items():

@@ -29,7 +29,7 @@ Axes: +X = muzzle, +Z = up, -Y = the gun's RIGHT side. Origin = bore axis
 above the grip. Units: metres.
 
 Run:
-  tools/blender.sh raw_assets/weapons/m14p/build.py --out assets/weapons/m14p/m14p.gltf --tex 4096 \
+  tools/blender.sh raw_assets/weapons/m14p/build.py --out assets/weapons/m14p/m14p.gltf --tex 2048 \
       --preview /tmp/m14p.png
   Fast look at the procedural HIGH model (no bake): --preview /tmp/m14p.png
 """
@@ -50,7 +50,7 @@ import hardsurface as hs  # noqa: E402
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="", help=".gltf path; enables bake + export")
-ap.add_argument("--tex", type=int, default=4096)
+ap.add_argument("--tex", type=int, default=2048)
 ap.add_argument("--emission-size", type=int, default=512)
 ap.add_argument("--preview", default="", help="preview stem; renders <stem>_side/_beauty/_left/_detail/_fp.png")
 ap.add_argument("--samples", type=int, default=96)
@@ -80,8 +80,12 @@ M_GLASS = mat("readout_glass", (0.01, 0.012, 0.014), 0.08, 0.0)
 M_AMBER = mat("readout_amber", (1.0, 0.45, 0.08), 0.4, 0.0, emission=((1.0, 0.42, 0.06), 6.0))
 M_MARK = mat("engraving", (0.3, 0.31, 0.32), 0.45, 1.0)
 M_RUBBER = mat("rubber", (0.018, 0.018, 0.019), 0.85, 0.0, bump_scale=600, bump_strength=0.3)
+M_OXIDE = mat("manganese", (0.092, 0.108, 0.124), 0.41, 0.73, wear=(0.36, 0.38, 0.4),
+              wear_rough=0.26, brushed=0.09)
+M_LACQUER = mat("witness_paint", (0.88, 0.58, 0.16), 0.58, 0.02, wear=(0.32, 0.2, 0.04))
+M_ENAMEL = mat("sight_enamel", (0.72, 0.7, 0.61), 0.58, 0.02)
 MATERIALS = [M_POLY, M_GRIPTEX, M_PARK, M_BLUED, M_STEEL, M_CAN, M_DARK, M_BRASS, M_COPPER, M_GLASS, M_AMBER,
-             M_MARK, M_RUBBER]
+             M_MARK, M_RUBBER, M_OXIDE, M_LACQUER, M_ENAMEL]
 
 PART_IDS = {"body": 0, "slide": 1, "magazine": 2, "stock": 3}
 CURRENT = ["body"]
@@ -154,6 +158,41 @@ def axis_loft(name, top, axis, st, power=2.3):
     return hs.loft(name, [(V(top) + axis * h, fwd, right, hd, hw) for h, hd, hw in st], power=power)
 
 
+def captive_pin(name, x, y, z, radius):
+    """Turned shoulder with an inset socket. The dark socket bakes into the head."""
+    sy = 1 if y > 0 else -1
+    finish(hs.cyl_y(name, radius, 0.0018, (x, y, z), verts=20), M_OXIDE, bevel=0.0004)
+    if high():
+        finish(hs.cyl_y(f"{name}_hex", radius * 0.57, 0.0004, (x, y + sy * 0.0009, z), verts=6),
+               M_DARK, bevel=0.0001)
+
+
+def sight_dial(sy, radius, out_y):
+    """Two-tone fluted drums near the player's eye. Real silhouette even at the lowest texture setting."""
+    x, z = -0.108, 0.026
+    finish(hs.cyl_y("dial_boss", radius + 0.0007, 0.003, (x, sy * 0.014, z), verts=32),
+           M_OXIDE, bevel=0.0005)
+    finish(hs.cyl_y("dial_seal", radius - 0.0008, 0.002, (x, sy * 0.016, z), verts=32),
+           M_DARK, bevel=0)
+    center = (0.0166 + out_y) * 0.5
+    depth = out_y - 0.0166
+    finish(hs.cyl_y("dial_drum", radius, depth, (x, sy * center, z), verts=40), M_BLUED, bevel=0.0005)
+    for i in range(20):
+        a = math.tau * i / 20
+        r = radius + 0.00008
+        grip = hs.box("dial_flute", (0.00135, depth - 0.00065, 0.00095),
+                      (x + r * math.sin(a), sy * center, z + r * math.cos(a)), rot=(0, a, 0))
+        finish(grip, M_LACQUER if i == 17 else M_OXIDE, bevel=0.00024, lb=False)
+    finish(hs.cyl_y("dial_face", radius * 0.81, 0.0009, (x, sy * out_y, z), verts=32), M_OXIDE, bevel=0.0003)
+    if high():
+        for i in range(12):
+            a, r = math.tau * i / 12, radius * 0.64
+            finish(hs.box("dial_mark", (0.0006, 0.0003, 0.0012 if i % 3 else 0.002),
+                          (x + r * math.sin(a), sy * (out_y + 0.0005), z + r * math.cos(a)),
+                          rot=(0, a, 0)), M_ENAMEL, bevel=0)
+    captive_pin("dial_screw", x, sy * (out_y + 0.0008), z, 0.0032)
+
+
 # ---------------------------------------------------------------- stock and grips
 def build_stock():
     # Butt section and fore section are separate parts so the butt can hide while aiming.
@@ -166,13 +205,34 @@ def build_stock():
     finish(hs.box("trap_door", (0.002, 0.024, 0.05), (-0.3335, 0, -0.06)), M_PARK, bevel=0.0006)
     finish(hs.cyl_y("trap_hinge", 0.0024, 0.026, (-0.3345, 0, -0.033), verts=16), M_PARK, bevel=0.0004)
     # Raised cheek comb line and a stippled panel on each side of the butt.
+    finish(hs.loft_x("comb", [(-0.302, 0.009, -0.016, 0.0198), (-0.291, 0.014, -0.019, 0.0215),
+                              (-0.192, 0.015, -0.017, 0.022), (-0.177, 0.010, -0.010, 0.019)],
+                     power=3.3), M_RUBBER, bevel=0.001)
     for sy in (1, -1):
         finish(hs.side_profile(f"butt_panel{sy}", [(-0.29, -0.03), (-0.19, -0.022), (-0.19, -0.07), (-0.29, -0.095)],
                                0.0012, y=sy * 0.0213), M_GRIPTEX, bevel=0.0004)
+        captive_pin("butt_stud", -0.279, sy * 0.022, -0.049, 0.0046)
+        captive_pin("butt_stud", -0.202, sy * 0.022, -0.042, 0.0046)
     finish(hs.cyl_y("swivel_rear", 0.0062, 0.0055, (-0.26, 0.0, -0.119), verts=20), M_PARK, bevel=0.0008)
     part("body")
     finish(hs.loft_x("stock_fore", between(STOCK, BUTT_SPLIT, STOCK[-1][0]), power=4.0), M_POLY, bevel=0.0016,
            angle=40)
+    for sy in (1, -1):
+        # Recessed side plates break up the large untextured flat between the grip and magazine.
+        finish(hs.side_profile("bedding", [(-0.100, -0.020), (-0.069, -0.015), (0.116, -0.015),
+                                            (0.140, -0.023), (0.118, -0.041), (0.040, -0.041),
+                                            (0.019, -0.036), (-0.062, -0.036), (-0.082, -0.043)],
+                               0.003, sy * 0.0202), M_GRIPTEX, bevel=0.0008)
+        for x in (-0.074, 0.047, 0.106):
+            captive_pin("crossbolt", x, sy * 0.0219, -0.026, 0.0048)
+        # The side rail tapers into the handguard instead of running through the supporting hand.
+        finish(hs.side_profile("stiffener", [(0.134, -0.010), (0.236, -0.010), (0.242, -0.016),
+                                             (0.231, -0.020), (0.152, -0.020)],
+                               0.003, sy * 0.0190), M_OXIDE, bevel=0.0007)
+        for i in range(4):
+            finish(hs.box("side_slot", (0.013, 0.001, 0.0035), (0.16 + i * 0.021, sy * 0.0205, -0.015)),
+                   M_DARK, bevel=0.00035, lb=False)
+    text("stock_mark", "M14/P    7.62", 0.009, (0.016, 0.0218, -0.029), (math.pi / 2, 0, math.pi), M_MARK)
     # Stock ferrule at the nose, receiver channel liner.
     finish(hs.loft_x("ferrule", [(0.425, 0.001, -0.031, 0.0158), (0.433, 0.0, -0.030, 0.0153)], power=4.0),
            M_PARK, bevel=0.0006)
@@ -232,28 +292,62 @@ def build_receiver():
                                   (REC_X1 - 0.01, 0.017, -0.012, 0.0135), (REC_X1, 0.015, -0.012, 0.012)],
                      power=5.0), M_PARK, bevel=0.0009)
     # Top opening (dark) where the bolt rides, and the ejection side cut.
-    finish(hs.box("bolt_well", (0.105, 0.017, 0.006), (0.02, 0, 0.0158)), M_DARK, bevel=0)
+    finish(hs.box("bolt_well", (0.115, 0.020, 0.006), (0.017, 0, 0.0155)), M_DARK, bevel=0)
+    for sy in (1, -1):
+        finish(hs.side_profile("charging_track", [(-0.041, 0.013), (-0.041, 0.020), (0.042, 0.020),
+                                                   (0.058, 0.017), (0.079, 0.017), (0.086, 0.013)],
+                               0.0037, sy * 0.0111), M_OXIDE, bevel=0.00065)
+    finish(hs.loft_x("barrel_ring", [(0.076, 0.017, -0.009, 0.0131), (0.082, 0.020, -0.010, 0.0142),
+                                     (0.109, 0.020, -0.010, 0.0142), (0.116, 0.016, -0.011, 0.0132)],
+                     power=3.2), M_OXIDE, bevel=0.0007)
+    finish(hs.loft_x("retainer", [(0.115, 0.016, -0.007, 0.0135), (0.124, 0.017, -0.007, 0.0145)],
+                     power=3.2), M_BLUED, bevel=0.0007)
+    text("chamber_mark", "7.62", 0.007, (0.092, -0.002, 0.02005), (0, 0, 0), M_MARK)
     # Receiver heel ribs and the clip guide in front of the rear sight.
     for sy in (1, -1):
         finish(hs.box(f"heel_rib{sy}", (0.05, 0.002, 0.008), (-0.10, sy * 0.0136, 0.006)), M_PARK, bevel=0.0005)
-    finish(hs.box("clip_guide", (0.008, 0.02, 0.008), (-0.045, 0, 0.022)), M_PARK, bevel=0.0007)
-    # Rear sight: base, protective ears, aperture disc with the peep hole, knobs.
-    finish(hs.box("rs_base", (0.03, 0.022, 0.012), (-0.108, 0, 0.023)), M_PARK, bevel=0.0009)
+    finish(hs.section("clip_guide", [(-0.013, 0.014), (-0.013, 0.023), (-0.009, 0.027), (-0.006, 0.027),
+                                     (-0.005, 0.0225), (0.005, 0.0225), (0.006, 0.027), (0.009, 0.027),
+                                     (0.013, 0.023), (0.013, 0.014)], -0.051, -0.041), M_PARK, bevel=0.0005)
     for sy in (1, -1):
-        ear = hs.side_profile(f"rs_ear{sy}", [(-0.122, 0.028), (-0.096, 0.028), (-0.100, SIGHT_Z + 0.007),
-                                              (-0.116, SIGHT_Z + 0.007)], 0.003, y=sy * 0.0115)
-        finish(ear, M_PARK, bevel=0.0005)
-    ap_disc = hs.cyl_x("rs_aperture", 0.0075, -0.110, -0.106, verts=32, z=SIGHT_Z)
+        finish(hs.box("stripper_slot", (0.0032, 0.0032, 0.0012), (-0.046, sy * 0.0077, 0.0268)),
+               M_DARK, bevel=0.00025, lb=False)
+    # Rear sight: base, protective ears, aperture disc with the peep hole, knobs.
+    finish(hs.side_profile("rs_base", [(-0.125, 0.015), (-0.125, 0.025), (-0.121, 0.029), (-0.100, 0.029),
+                                       (-0.092, 0.023), (-0.082, 0.018), (-0.082, 0.015)], 0.025), M_PARK,
+           bevel=0.00075)
+    # Rear-facing windage scale and centre witness. Kept below the peep and front post.
+    finish(hs.box("scale_inlay", (0.0012, 0.021, 0.0065), (-0.125, 0, 0.0210)), M_BLUED, bevel=0.00045)
+    for i in range(-4, 5):
+        finish(hs.box("windage_tick", (0.0004, 0.00092, 0.0035 if i % 2 == 0 else 0.0018),
+                      (-0.1257, i * 0.00215, 0.0212)), M_ENAMEL if i else M_LACQUER, bevel=0, smooth=False)
+    finish(hs.section("witness", [(-0.0021, 0.026), (0.0021, 0.026), (0.0, 0.0236)],
+                      -0.126, -0.124), M_LACQUER, bevel=0)
+    for sy in (1, -1):
+        ear = hs.side_profile(f"rs_ear{sy}", [(-0.123, 0.023), (-0.094, 0.022), (-0.101, 0.047),
+                                              (-0.104, 0.052), (-0.111, 0.053), (-0.114, 0.052),
+                                              (-0.119, 0.041)], 0.0033, y=sy * 0.0115)
+        finish(ear, M_PARK, bevel=0.00075)
+        finish(hs.side_profile("ear_flute", [(-0.115, 0.031), (-0.101, 0.031), (-0.105, 0.046),
+                                              (-0.111, 0.046)], 0.0011, sy * 0.0131), M_OXIDE, bevel=0.0005)
+    ap_disc = hs.cyl_x("rs_aperture", 0.0075, -0.110, -0.106, verts=64, z=SIGHT_Z)
     hs.cut(ap_disc, hs.cyl_x("rs_peep", 0.0024, -0.12, -0.09, verts=20, z=SIGHT_Z, fixed=True))
-    finish(ap_disc, M_PARK, bevel=0.0004)
+    finish(ap_disc, M_BLUED, bevel=0.00035)
+    aperture_rim = hs.cyl_x("rs_rim", 0.0063, -0.1108, -0.1099, verts=64, z=SIGHT_Z)
+    hs.cut(aperture_rim, hs.cyl_x("rim_opening", 0.0056, -0.12, -0.09, verts=64, z=SIGHT_Z))
+    finish(aperture_rim, M_OXIDE, bevel=0.0002)
     # Stem below the disc only: it must not reach into the peep hole.
     stem_top = SIGHT_Z - 0.0050
-    finish(hs.box("rs_stem", (0.004, 0.006, stem_top - 0.026), (-0.108, 0, (stem_top + 0.026) / 2)), M_PARK,
-           bevel=0.0003)
-    finish(hs.cyl_y("rs_knob_elev", 0.0085, 0.006, (-0.108, 0.0175, 0.025), verts=24), M_PARK, bevel=0.0008)
-    finish(hs.cyl_y("rs_knob_wind", 0.0068, 0.005, (-0.108, -0.0165, 0.025), verts=24), M_PARK, bevel=0.0008)
+    finish(hs.section("rs_stem", [(-0.0058, 0.028), (0.0058, 0.028), (0.0032, stem_top), (-0.0032, stem_top)],
+                      -0.1097, -0.1063), M_BLUED, bevel=0.00035)
+    finish(hs.box("rs_carriage", (0.010, 0.015, 0.005), (-0.108, 0.0, 0.031)), M_OXIDE, bevel=0.0011)
+    sight_dial(1, 0.0085, 0.022)
+    sight_dial(-1, 0.0068, 0.021)
     # Bolt stop on the left.
     finish(hs.box("bolt_stop", (0.014, 0.003, 0.007), (0.03, 0.0148, 0.002)), M_PARK, bevel=0.0005)
+    for i in range(4):
+        finish(hs.box("bolt_stop_rib", (0.001, 0.0008, 0.0055), (0.0255 + 0.003 * i, 0.0164, 0.002)),
+               M_OXIDE, bevel=0.00018, lb=False)
     # Fire-Control Link readout clipped to the left of the receiver heel.
     finish(hs.box("fcl_glass", (0.028, 0.0014, 0.009), (-0.085, 0.0145, -0.002)), M_GLASS, bevel=0.0004)
     for i, w in enumerate((0.004, 0.007, 0.003, 0.005)):
@@ -264,6 +358,12 @@ def build_receiver():
     # Moving parts: bolt (top), op rod along the right, charging handle.
     part("slide")
     finish(hs.cyl_x("bolt", 0.0078, -0.035, 0.068, verts=24, z=0.012), M_STEEL, bevel=0.0008)
+    finish(hs.loft_x("bolt_shoe", [(-0.033, 0.019, 0.013, 0.0059), (-0.022, 0.0217, 0.013, 0.0088),
+                                    (0.015, 0.0217, 0.013, 0.0088), (0.022, 0.0196, 0.013, 0.007)],
+                     power=4), M_OXIDE, bevel=0.0005)
+    finish(hs.box("bolt_channel", (0.034, 0.0055, 0.0008), (-0.002, -0.0005, 0.0216)), M_BLUED, bevel=0.0003)
+    finish(hs.cyl_z("extractor_pin", 0.0025, 0.001, (0.007, -0.0005, 0.022), verts=24), M_PARK, bevel=0.00025)
+    finish(hs.cyl_x("bolt_head", 0.0092, 0.047, 0.066, verts=32, z=0.012), M_OXIDE, bevel=0.0005)
     finish(hs.box("bolt_lug", (0.012, 0.006, 0.006), (0.055, 0.007, 0.018)), M_STEEL, bevel=0.0005)
     finish(hs.box("bolt_roller", (0.01, 0.005, 0.005), (-0.02, -0.0085, 0.017)), M_STEEL, bevel=0.0005)
     oprod = hs.cyl_between("op_rod", (0.092, -0.0175, -0.0005), (0.45, -0.0155, -0.0045), 0.0042, verts=16)
@@ -271,7 +371,8 @@ def build_receiver():
     handle = hs.side_profile("op_handle", [(0.060, -0.006), (0.104, -0.006), (0.104, 0.008), (0.084, 0.010),
                                            (0.060, 0.004)], 0.007, y=-0.0185)
     finish(handle, M_PARK, bevel=0.0008)
-    finish(hs.cyl_y("op_knob", 0.0055, 0.012, (0.071, -0.0265, 0.006), verts=20), M_PARK, bevel=0.0012)
+    finish(hs.cyl_y("op_knob", 0.0055, 0.012, (0.071, -0.0265, 0.006), verts=24), M_PARK, bevel=0.0012)
+    finish(hs.cyl_y("op_knob_lip", 0.0065, 0.003, (0.071, -0.0325, 0.006), verts=24), M_OXIDE, bevel=0.0006)
     part("body")
 
 
@@ -282,12 +383,19 @@ def build_barrel():
     # Upper handguard: ventilated polymer over the barrel, receiver to front band.
     hg = [(0.122, 0.0168, -0.003, 0.0138), (0.14, 0.0182, -0.003, 0.0150), (0.40, 0.0172, -0.003, 0.0143),
           (0.425, 0.0160, -0.003, 0.0132)]
-    finish(hs.loft_x("handguard", hg, power=3.0), M_POLY, bevel=0.0012, angle=40)
-    for i in range(6):
-        x = 0.17 + i * 0.038
-        for sy in (1, -1):
-            finish(hs.box(f"hg_vent{i}{sy}", (0.022, 0.003, 0.0055), (x, sy * 0.0132, 0.0095)), M_DARK, bevel=0.0012,
-                   segments=2, lb=False)
+    shield = hs.loft_x("handguard", hg, power=3.0)
+    # The old vent rectangles sank into the curved surface towards the receiver.
+    # Open slots reveal the dark barrel. Narrow ribs catch highlights in the hip view.
+    slot = hs.side_profile("louvre", [(0.150, 0.0085), (0.152, 0.0075), (0.172, 0.0075), (0.175, 0.010),
+                                      (0.172, 0.0145), (0.153, 0.0145), (0.150, 0.0125)], 0.052)
+    hs.linear_array(slot, 8, (0.032, 0, 0))
+    hs.cut(shield, slot)
+    finish(shield, M_POLY, bevel=0.00065, angle=40)
+    for i in range(9):
+        x = 0.146 + i * 0.032
+        _, zt, zb, hw = at_x(hg, x)
+        finish(hs.loft_x("heat_rib", [(u, zt + 0.0012, zb, hw + 0.0009) for u in (x - 0.0014, x + 0.0014)],
+                         power=3.0, n=28 if high() else 14), M_GRIPTEX, bevel=0.00055, lb=False)
     # Front band (clamps barrel, gas cylinder and stock nose), sling swivel.
     finish(hs.loft_x("front_band", [(0.432, 0.013, -0.033, 0.0158), (0.452, 0.013, -0.033, 0.0158)], power=3.5),
            M_PARK, bevel=0.0009)
@@ -301,6 +409,8 @@ def build_barrel():
     finish(hs.box("fs_base", (0.016, 0.014, 0.020), (0.608, 0, 0.012)), M_PARK, bevel=0.0008)
     finish(hs.box("fs_post", (0.0032, 0.0022, SIGHT_Z - 0.021), (0.608, 0, (SIGHT_Z + 0.021) / 2)), M_PARK,
            bevel=0.0003)
+    finish(hs.box("post_insert", (0.0005, 0.00165, 0.006), (0.6064, 0, SIGHT_Z - 0.0034)),
+           M_LACQUER, bevel=0.00012, lb=False)
     for sy in (1, -1):
         ear = hs.side_profile(f"fs_ear{sy}", [(0.600, 0.020), (0.616, 0.020), (0.614, SIGHT_Z + 0.004),
                                               (0.602, SIGHT_Z + 0.004)], 0.002, y=sy * 0.0078)
@@ -315,6 +425,9 @@ def build_barrel():
         x = CAN_X0 + 0.016 + i * 0.008
         finish(hs.lathe_x(f"can_rib{i}", [(x, CAN_R), (x + 0.0006, CAN_R + 0.0011), (x + 0.0034, CAN_R + 0.0011),
                                           (x + 0.004, CAN_R)], verts=48), M_CAN, bevel=0, lb=False)
+    finish(hs.cyl_x("lock_band", CAN_R + 0.0007, CAN_X0 + 0.048, CAN_X0 + 0.056, verts=48), M_OXIDE, bevel=0.0005)
+    finish(hs.cyl_x("end_ring", CAN_R + 0.0006, CAN_X1 - 0.023, CAN_X1 - 0.016, verts=48),
+           M_BLUED, bevel=0.0004)
     finish(hs.cyl_x("can_bore", 0.0052, CAN_X1 - 0.002, CAN_X1 + 0.0002, verts=20), M_DARK, bevel=0)
     text("mark_can", "GRF SR-762", 0.0055, (CAN_X0 + 0.11, CAN_R + 0.0001, -0.002), (math.pi / 2, 0, math.pi), M_MARK)
 
@@ -331,7 +444,16 @@ def build_magazine():
     for sy in (1, -1):
         finish(hs.side_profile(f"mag_rib{sy}", [(MAG_X0 + 0.012, -0.062), (MAG_X1 - 0.010, -0.062),
                                                 (MAG_X1 - 0.006, -0.140), (MAG_X0 + 0.018, -0.142)], 0.0012,
-                               y=sy * 0.0131), M_PARK, bevel=0.0005)
+                               y=sy * 0.0131), M_OXIDE, bevel=0.0005)
+        for i in range(3):
+            x = MAG_X0 + 0.018 + i * 0.015
+            finish(hs.side_profile("mag_swatch", [(x, -0.068), (x + 0.006, -0.068), (x + 0.008, -0.070),
+                                                   (x + 0.013, -0.132), (x + 0.011, -0.135), (x + 0.005, -0.135)],
+                                   0.0018, sy * 0.0139), M_PARK, bevel=0.0006)
+        for i in range(4):
+            x, z = MAG_X1 - 0.018 + i * 0.0015, -0.082 - i * 0.016
+            finish(hs.cyl_y("mag_window", 0.0025, 0.0009, (x, sy * 0.0138, z), verts=18),
+                   M_DARK, bevel=0.0003, lb=False)
     finish(hs.side_profile("mag_floor", [(MAG_X0 + 0.006, -0.156), (MAG_X1 + 0.009, -0.153),
                                          (MAG_X1 + 0.009, -0.164), (MAG_X0 + 0.006, -0.166)], 0.029), M_PARK,
            bevel=0.0010)
@@ -492,8 +614,9 @@ def render_previews(stem):
 if args.out:
     high_ob = build(hs.HIGH, "m14p_high")
     low = build(hs.LOW, "m14p_low")
-    bakeutil.unwrap(low, boost={M_POLY.name: 0.85, M_PARK.name: 1.25, M_STEEL.name: 1.3, M_MARK.name: 1.5,
-                                M_CAN.name: 0.9, M_BRASS.name: 1.3})
+    bakeutil.unwrap(low, boost={M_POLY.name: 0.85, M_PARK.name: 1.3, M_STEEL.name: 1.3, M_OXIDE.name: 1.55,
+                                M_CAN.name: 0.8, M_BRASS.name: 1.3, M_BLUED.name: 1.4, M_LACQUER.name: 2.0,
+                                M_ENAMEL.name: 2.0, M_GLASS.name: 1.8, M_AMBER.name: 2.1}, margin=0.0022)
     tex_dir = os.path.join(os.path.dirname(os.path.abspath(args.out)), "textures")
     tex = bakeutil.bake_textures(high_ob, low, MATERIALS, args.tex, tex_dir, "m14p", cage=0.0012, ray=0.004,
                                  ao_distance=0.025, grime=0.35, log=print)

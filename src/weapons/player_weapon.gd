@@ -561,6 +561,8 @@ func equip_snatched(id: StringName, p_data: WeaponData, model_paths: PackedStrin
 	slot.mechanism.chambered = true
 	slot.mechanism.reserve = 0
 	_snatched = slot
+	# Count a borrowed model against the same residency limit as owned guns.
+	_touch_rig(rig_node)
 	_snatched_id = id
 	_snatched_empty_t = -1.0
 	_melee_stowed = false

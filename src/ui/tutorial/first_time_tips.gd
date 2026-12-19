@@ -7,11 +7,11 @@ extends Node
 ## knows about (a drop, a new gun); the node watches the rest itself (the
 ## director's spawns, the last man, low health).
 ##
-## Pause → Options → "Tips: show again" brings them all back.
+## Pause → Preferences → "Show first-time tips again" brings them all back.
 
 ## id → [title, text]. Button names as on the pad (CLAUDE.md §9.4).
 const TIPS: Dictionary[StringName, Array] = {
-	&"run_start": ["SURVIVAL", "Clear each wave. A supply drop comes after every one, and a boss every fifth. Die and the run is over."],
+	&"run_start": ["SURVIVAL", "A boss arrives every fifth wave. Clear wave 20 to extract or keep fighting in Endless. Death ends your run."],
 	&"mark_one": ["MK I", "RX-9 is built in on D-pad left. Your starter is on down. Upgrade either at the bench or save your Creds."],
 	&"last_man": ["LAST HOSTILE", "The last man of a wave is marked on your HUD. Go and get him."],
 	&"drop": ["FIELD TERMINAL", "Your first pick is free. Buy another with Creds or press Y to pin a part for later."],

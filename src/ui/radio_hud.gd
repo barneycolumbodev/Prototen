@@ -58,8 +58,15 @@ func _init(inline: bool = false) -> void:
 
 
 func _ready() -> void:
+	if not _inline:
+		Settings.hud_insets_changed.connect(_move_panel)
+		_move_panel()
 	RadioDirector.subtitle_changed.connect(_update_message)
 	_update_message(RadioDirector.subtitle)
+
+
+func _move_panel() -> void:
+	position.x = 24 + Settings.hud_insets.x
 
 
 func _update_message(text: String) -> void:

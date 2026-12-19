@@ -435,3 +435,20 @@ func test_kestrel_bakes_six_parts_to_one_atlas() -> void:
 		assert_same(part.mesh.surface_get_material(0), parts[0].mesh.surface_get_material(0))
 		assert_lt(part.get_aabb().size.z, 0.16, "no stray parts along the flank")
 	gun.free()
+
+
+func test_first_person_blades_keep_one_textured_blood_surface_after_merge() -> void:
+	for path: String in ["knife/knife_fp", "snatched/fire_axe_fp", "snatched/cleaver_fp"]:
+		var model: Node3D = (load("res://assets/weapons/%s.gltf" % path) as PackedScene).instantiate()
+		var mesh: ArrayMesh = RigidMerge.apply(model).merged.mesh as ArrayMesh
+		var blades: int = 0
+		for s: int in mesh.get_surface_count():
+			var mat: StandardMaterial3D = mesh.surface_get_material(s) as StandardMaterial3D
+			if mat and mat.resource_name.begins_with("blade_"):
+				blades += 1
+				assert_not_null(mat.albedo_texture, path)
+				assert_not_null(mat.normal_texture, path)
+				assert_not_null(mat.roughness_texture, path)
+				assert_true((mesh.surface_get_format(s) & Mesh.ARRAY_FORMAT_TEX_UV) != 0, path)
+		assert_eq(blades, 1, "%s uses a single blood pass" % path)
+		model.free()

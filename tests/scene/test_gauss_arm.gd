@@ -56,6 +56,19 @@ func test_it_is_installed_on_d_pad_down() -> void:
 	assert_eq(player.augments.selected, 1, "D-pad left goes back to RX-9")
 
 
+func test_loadout_rebuild_reuses_geometry_and_releases_the_old_camera_rig() -> void:
+	var old_rig: Node3D = arm.rig
+	var first: RigidMerge = arm.model.get_node(^"RigidMerge") as RigidMerge
+	player.apply_loadout(player.loadout.copy())
+	var next: GaussArm = player.augments.part(2) as GaussArm
+	var second: RigidMerge = next.model.get_node(^"RigidMerge") as RigidMerge
+	assert_eq(first.merged.mesh, second.merged.mesh)
+	assert_ne(first.skeleton, second.skeleton, "animations still have independent bones")
+	await wait_process_frames(2)
+	assert_false(is_instance_valid(old_rig))
+	assert_true(next.rig.is_inside_tree())
+
+
 func test_lb_transforms_the_arm_and_stows_the_gun() -> void:
 	await _tap(&"active_select_2")
 	await _tap(&"active_use")

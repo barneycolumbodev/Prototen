@@ -514,6 +514,7 @@ func _build_sounds() -> void:
 		if not ResourceLoader.exists(path):
 			continue
 		var a: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+		a.bus = &"DirectSFX"
 		a.stream = load(path)
 		a.volume_db = ChinatownMap.fnum(m, "volume", -8.0)
 		a.unit_size = 4.0
@@ -528,6 +529,7 @@ func _build_sounds() -> void:
 		var path2: String = "res://assets/audio/sfx/amb_%s.wav" % bed
 		if ResourceLoader.exists(path2):
 			var s: AudioStreamPlayer = AudioStreamPlayer.new()
+			s.bus = &"DirectSFX"
 			s.stream = load(path2)
 			s.volume_db = config.bed_volumes[bi] if bi < config.bed_volumes.size() else -10.0
 			s.autoplay = true

@@ -177,17 +177,17 @@ func set_abandoned(is_abandoned: bool, gun_yaw_world: float = 0.0, gun_pitch: fl
 
 
 func play_shot(at: Vector3, volume_db: float = 1.0) -> void:
-	var streams: Array = Sfx.bank(&"mg42_shot")
-	if streams.is_empty():
-		streams = Sfx.bank(&"shot")
-	if streams.is_empty():
+	var stream: AudioStream = Sfx.next_take(&"mg42_shot")
+	if stream == null:
+		stream = Sfx.next_take(&"shot")
+	if stream == null:
 		return
 	var p: AudioStreamPlayer3D = _shot_b if _use_b else _shot_a
 	_use_b = not _use_b
 	if p == null or not p.is_inside_tree():
 		return
 	p.global_position = at
-	p.stream = streams[_rng.randi() % streams.size()]
+	p.stream = stream
 	p.volume_db = volume_db
 	p.pitch_scale = Sfx.world_pitch(0.04)
 	p.play()

@@ -48,7 +48,7 @@ func _ready() -> void:
 	_overlay.visible = false
 	_layer.add_child(_overlay)
 	_hum = AudioStreamPlayer.new()
-	_hum.bus = &"Master"
+	_hum.bus = &"DirectSFX"
 	_hum.volume_db = -14.0
 	var loop: Array = Sfx.bank(&"td_loop")
 	if not loop.is_empty():

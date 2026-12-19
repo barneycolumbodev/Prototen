@@ -11,7 +11,7 @@ extends CanvasLayer
 var augments: Augments
 var _view: View
 var _flash: float = 0.0
-var _last_vp_y: float = -1.0
+var _last_origin := Vector2.INF
 var _last_sel: int = -1
 var _last_flash: float = -1.0
 var _last_sig: PackedInt64Array = PackedInt64Array([-1, -1, -1])
@@ -99,11 +99,12 @@ func flash_selection() -> void:
 func _process(delta: float) -> void:
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash - TimeControl.real_delta(delta) * 3.0)
-	var vp_y: float = get_viewport().get_visible_rect().size.y
+	var pad: Vector4 = Settings.hud_insets
+	var origin := Vector2(26.0 + pad.x, get_viewport().get_visible_rect().size.y - 62.0 - pad.w)
 	var dirty: bool = false
-	if vp_y != _last_vp_y:
-		_last_vp_y = vp_y
-		_view.position = Vector2(26.0, vp_y - 40.0 - 22.0)
+	if origin != _last_origin:
+		_last_origin = origin
+		_view.position = origin
 		dirty = true
 	if absf(_flash - _last_flash) > 0.002:
 		_last_flash = _flash

@@ -53,7 +53,9 @@ var _panel: Control
 var _list: VBoxContainer
 var _buttons: Dictionary[String, Button] = {}
 var _summary: Label
+var _hints: Label
 var _black: ColorRect
+var _loadout_return: Control
 
 
 func _ready() -> void:
@@ -246,16 +248,22 @@ func _build_ui() -> void:
 	gap3.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	gap3.size_flags_stretch_ratio = 0.4
 	box.add_child(gap3)
-	var hints: Label = Label.new()
-	hints.text = "A  select      D-pad  move      ‹ ›  change map      View  loadout"
-	hints.add_theme_font_size_override("font_size", 13)
-	hints.add_theme_color_override("font_color", C_DIM)
-	box.add_child(hints)
+	_hints = Label.new()
+	_hints.add_theme_font_size_override("font_size", 15)
+	box.add_child(_hints)
+	Input.joy_connection_changed.connect(_update_hints)
+	_update_hints()
 	_black = ColorRect.new()
 	_black.color = Color(0, 0, 0, 0)
 	_black.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui.add_child(_black)
+
+
+func _update_hints(_device: int = -1, _connected: bool = false) -> void:
+	var missing: bool = OS.has_feature("mobile") and Input.get_connected_joypads().is_empty()
+	_hints.text = "Connect a controller to play." if missing else "A   Select     D-pad   Move     ‹ ›   Map     View   Loadout"
+	_hints.add_theme_color_override("font_color", RunUi.C_WARN if missing else C_DIM)
 
 
 func _add(id: String, text: String, cb: Callable) -> void:
@@ -339,6 +347,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func open_loadout() -> void:
 	if status.visible or _starting:
 		return
+	_loadout_return = get_viewport().gui_get_focus_owner()
 	_panel.visible = false
 	_framing_to = 1.0
 	status.open_for_menu(smoker.appearance, loadout, colors)
@@ -350,7 +359,10 @@ func _on_loadout_closed() -> void:
 	_panel.visible = true
 	_framing_to = 0.0
 	_refresh()
-	_focus()
+	if is_instance_valid(_loadout_return):
+		_loadout_return.grab_focus()
+	else:
+		_focus()
 
 
 ## Survival: the kit screen over the scene (a doctrine, a gun, an active).
@@ -366,8 +378,8 @@ func open_kit() -> void:
 		kit.cancelled.connect(_on_kit_cancelled)
 		kit.preview.connect(_dress)
 		add_child(kit)
-	var active_map: String = map_name() if map_path() in ChinatownMap.SURVIVAL_MAPS else String(MAPS[0][1])
-	kit.set_map_name(active_map)
+	var range_selected: bool = map_path() not in ChinatownMap.SURVIVAL_MAPS
+	kit.set_map_name(String(MAPS[0][1]) if range_selected else map_name(), range_selected)
 	kit.visible = true
 	_dress(kit.start_body())
 	_panel.visible = false
@@ -390,7 +402,7 @@ func _on_kit_cancelled() -> void:
 	_dress(loadout)
 	kit.visible = false
 	_panel.visible = true
-	_focus()
+	_buttons["survival"].grab_focus()
 
 
 func _on_kit_confirmed(doctrine: Doctrine, gun: WeaponData, active: ActivePartData) -> void:

@@ -36,7 +36,7 @@ var _reticle: Reticle
 var _whip_hud := WhipHUD.new()
 var _wheel: WeaponWheelView
 var _gauge: RailGauge
-var _last_gauge_vp: Vector2 = Vector2(-1.0, -1.0)
+var _readouts := Control.new()
 var _last_shell_text: String = ""
 
 
@@ -260,6 +260,10 @@ class Reticle:
 	var marker_time: float = 0.0
 	var marker_color: Color = Color.WHITE
 	var marker_scale: float = 1.0
+	var marker_kind: StringName = &""
+	var _marker_volley: int = 0
+	var _marker_weight: float = 0.0
+	const MARKER_PRIORITY: Dictionary[StringName, int] = {&"armor": 1, &"hit": 2, &"headshot": 3, &"kill": 4}
 	## Aim point relative to the screen centre, pixels (guns whose rounds follow the gun).
 	var aim_offset: Vector2 = Vector2.ZERO
 	## Launchers: where the round would land (screen pixels; INF = none), its
@@ -403,14 +407,39 @@ class Reticle:
 			var k: float = marker_time / MARKER_SEC
 			var m: Color = marker_color
 			m.a = clampf(k * 1.5, 0.0, 1.0)
-			var r0: float = (8.0 + (1.0 - k) * 4.0) * marker_scale
-			var r1: float = r0 + 9.0 * marker_scale
+			# Kick out on contact and settle quickly, leaving the aim point
+			# open. The energy changes only the first 80 ms of the stroke.
+			var age: float = MARKER_SEC - marker_time
+			var punch: float = (1.0 - smoothstep(0.0, 0.08, age)) * _marker_weight
+			var r0: float = (8.0 + (1.0 - k) * 4.0 + 3.0 * punch) * marker_scale
+			var r1: float = r0 + (9.0 + 3.0 * punch) * marker_scale
+			var width: float = 2.5 + 1.1 * punch
+			var edge: Color = Color(0, 0, 0, m.a * 0.67)
 			for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 				var n: Vector2 = d.normalized()
-				draw_line(c + n * r0, c + n * r1, Color(0, 0, 0, m.a * 0.6), 4.0)
-				draw_line(c + n * r0, c + n * r1, m, 2.5)
+				var a: Vector2 = c + n * r0
+				var b: Vector2 = c + n * r1
+				if marker_kind == &"armor":
+					# A squared corner for a blocked round also reads without colour.
+					var corner := PackedVector2Array([Vector2(a.x, b.y), b, Vector2(b.x, a.y)])
+					draw_polyline(corner, edge, width + 2.0, true)
+					draw_polyline(corner, m, width, true)
+				else:
+					draw_line(a, b, edge, width + 2.0, true)
+					draw_line(a, b, m, width, true)
 
-	func show_marker(kind: StringName) -> void:
+	func show_marker(kind: StringName, hit: BallisticHit = null) -> void:
+		# Pellets and pass-throughs can produce several results. A later
+		# grazing hit from the same shot mustn't erase a kill or headshot.
+		var volley: int = hit.volley_id if hit else 0
+		var weight: float = clampf(sqrt(hit.deposited() / 600.0), 0.4, 1.25) if hit else 0.0
+		if volley > 0 and volley == _marker_volley and marker_time > 0.0:
+			if MARKER_PRIORITY.get(kind, 0) < MARKER_PRIORITY.get(marker_kind, 0):
+				return
+			weight = maxf(weight, _marker_weight)
+		_marker_volley = volley
+		_marker_weight = weight
+		marker_kind = kind
 		marker_time = MARKER_SEC
 		match kind:
 			&"headshot":
@@ -440,7 +469,12 @@ func _ready() -> void:
 	_reticle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_whip_hud)
 	add_child(_reticle)
-	add_child(_reload_view)
+	_readouts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_readouts.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_readouts)
+	Settings.hud_insets_changed.connect(_layout_readouts)
+	_layout_readouts()
+	_readouts.add_child(_reload_view)
 	_wheel = WeaponWheelView.new()
 	_wheel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_wheel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -466,7 +500,9 @@ func _ready() -> void:
 	_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_gauge.size = Vector2(RailGauge.W, 14)
 	_gauge.visible = false
-	add_child(_gauge)
+	_readouts.add_child(_gauge)
+	_gauge.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_gauge.position = _readouts.size - Vector2(RailGauge.W + 26.0, 118.0)
 	Input.joy_connection_changed.connect(func(_device: int, _connected: bool) -> void: _update_pad_notice())
 	EventBus.target_hit.connect(_on_target_hit)
 	EventBus.clinch_kill.connect(func(_n: Node, _move: StringName) -> void: _reticle.show_marker(&"kill"))
@@ -503,10 +539,6 @@ func _process(delta: float) -> void:
 			_gauge.visible = show_gauge
 		_gauge.plasma = weapon.data.plasma != null
 		if show_gauge:
-			var vp_g: Vector2 = get_viewport().get_visible_rect().size
-			if vp_g != _last_gauge_vp:
-				_last_gauge_vp = vp_g
-				_gauge.position = Vector2(vp_g.x - RailGauge.W - 26.0, vp_g.y - 118.0)
 			if _gauge.plasma:
 				_gauge.charge = weapon.plasma_charge()
 				_gauge.heat = weapon.plasma_strain()
@@ -785,8 +817,8 @@ func _on_weapon_changed(data: WeaponData) -> void:
 
 
 func _on_target_hit(kind: StringName, hit: BallisticHit) -> void:
-	if hit.shooter and hit.shooter.is_in_group(&"player"):
-		_reticle.show_marker(kind)
+	if hit and is_instance_valid(hit.shooter) and hit.shooter.is_in_group(&"player"):
+		_reticle.show_marker(kind, hit)
 
 
 func _on_dropkick_impact(victim: Node, _push: float) -> void:
@@ -804,6 +836,14 @@ func _update_pad_notice() -> void:
 	_pad_notice.visible = Input.get_connected_joypads().is_empty() and OS.has_feature("mobile")
 
 
+func _layout_readouts() -> void:
+	var pad: Vector4 = Settings.hud_insets
+	_readouts.offset_left = pad.x
+	_readouts.offset_top = pad.y
+	_readouts.offset_right = -pad.z
+	_readouts.offset_bottom = -pad.w
+
+
 func _make_label(preset: Control.LayoutPreset, size: int) -> Label:
 	var label: Label = Label.new()
 	label.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_KEEP_SIZE, 24)
@@ -812,5 +852,5 @@ func _make_label(preset: Control.LayoutPreset, size: int) -> Label:
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 4)
-	add_child(label)
+	_readouts.add_child(label)
 	return label

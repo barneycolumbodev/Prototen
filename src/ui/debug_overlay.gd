@@ -23,7 +23,8 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_hist.resize(HIST_SIZE)
 	_panel = PanelContainer.new()
-	_panel.position = Vector2(8, 8)
+	Settings.hud_insets_changed.connect(_move_panel)
+	_move_panel()
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style: StyleBoxFlat = StyleBoxFlat.new()
 	style.bg_color = Color(0, 0, 0, 0.55)
@@ -40,6 +41,10 @@ func _ready() -> void:
 	_sync_visibility()
 
 
+func _move_panel() -> void:
+	_panel.position = Vector2(8 + Settings.hud_insets.x, 8 + Settings.hud_insets.y)
+
+
 func _reset_history() -> void:
 	_hist_idx = 0
 	_hist_count = 0
@@ -54,8 +59,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		Settings.set_overlay_visible(not Settings.overlay_visible)
 
 
-func _process(delta: float) -> void:
-	if not _panel.visible:
+func _process(_delta: float) -> void:
+	# Use the same wall clock as FrameBench, including during slow motion.
+	var delta: float = Settings.adaptive.frame_seconds
+	if not visible or not _panel.visible or delta <= 0.0:
 		return
 	_frames += 1
 	_frame_sum += delta
@@ -86,9 +93,8 @@ func _build_text() -> String:
 		for i: int in _hist_count:
 			_scratch[i] = _hist[i]
 		_scratch.sort()
-		p95_ms = _scratch[mini(int(_hist_count * 0.95), _hist_count - 1)]
-		var p99_ms: float = _scratch[mini(int(_hist_count * 0.99), _hist_count - 1)]
-		low1_fps = roundi(1000.0 / maxf(p99_ms, 0.1))
+		p95_ms = _scratch[ceili(_hist_count * 0.95) - 1]
+		low1_fps = roundi(FrameBench.low_1pct_fps(_scratch))
 	var lines: PackedStringArray = PackedStringArray()
 	lines.append("GRAFT %s  %s/%s  %s" % [
 		ProjectSettings.get_setting("application/config/version"),
@@ -132,11 +138,8 @@ static func format_bench(result: Variant) -> String:
 
 
 func _sync_visibility() -> void:
+	if _panel.visible == Settings.overlay_visible:
+		return
 	_panel.visible = Settings.overlay_visible
 	if _panel.visible:
-		_hist_idx = 0
-		_hist_count = 0
-		_since_refresh = 0.0
-		_frames = 0
-		_frame_sum = 0.0
-		_frame_max = 0.0
+		_reset_history()

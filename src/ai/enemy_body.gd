@@ -1244,6 +1244,9 @@ const BODY_DIR: String = "res://assets/characters/triad_tripo/%s/%s"
 static var _bodies_loaded: Dictionary[String, bool] = {}
 ## A whole body's textures by mesh id: [base, orm, normal].
 static var _body_tex: Dictionary[StringName, Array] = {}
+## Outstanding threaded requests owned by this map. Several looks can share
+## a texture while it's still loading, before has_cached() becomes true.
+static var _body_requests: Dictionary[String, bool] = {}
 
 
 ## Reads a whole body's meshes (w_tp_<id>, w_tp_<id>__<part>) into the wardrobe. Main thread.
@@ -1277,8 +1280,12 @@ static func request_body_textures(mesh_id: StringName) -> void:
 	var id: String = String(mesh_id).trim_prefix("tp_")
 	for suffix: String in ["_basecolor.png", "_orm.png", "_normal.png"]:
 		var path: String = BODY_DIR % [id, id + suffix]
-		if not ResourceLoader.has_cached(path):
-			ResourceLoader.load_threaded_request(path)
+		if _body_requests.has(path):
+			continue
+		if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_body_requests[path] = true  # reclaim an in-flight request from the previous map
+		elif not ResourceLoader.has_cached(path) and ResourceLoader.load_threaded_request(path) == OK:
+			_body_requests[path] = true
 
 
 ## A whole body's textures [base, orm, normal] (loaded once, kept; waits for
@@ -1290,6 +1297,7 @@ static func body_textures(mesh_id: StringName) -> Array:
 		var out: Array = []
 		for suffix: String in ["_basecolor.png", "_orm.png", "_normal.png"]:
 			var path: String = BODY_DIR % [id, id + suffix]
+			_body_requests.erase(path)
 			if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 				out.append(ResourceLoader.load_threaded_get(path) as Texture2D)
 			else:
@@ -1298,11 +1306,27 @@ static func body_textures(mesh_id: StringName) -> Array:
 	return _body_tex[mesh_id]
 
 
+## A round can end before the prefetched enemy spawns. Pair the request
+## with a get without blocking the new map or stealing a reused texture.
+static func _discard_body_request(path: String) -> void:
+	while not _body_requests.has(path):
+		var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(path)
+		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			if status != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+				ResourceLoader.load_threaded_get(path)
+			return
+		await (Engine.get_main_loop() as SceneTree).process_frame
+
+
 ## Drops static texture and merged-mesh caches between maps so a 4 GB phone
 ## doesn't keep every Tripo body from the previous map resident in VRAM.
 ## Resources still referenced by live enemies in the new scene stay alive via RefCount.
 static func clear_caches() -> void:
 	_body_tex.clear()
+	var old_paths: Array[String] = _body_requests.keys()
+	_body_requests.clear()
+	for path: String in old_paths:
+		_discard_body_request(path)
 	_intact.clear()
 	_split_cache.clear()
 	_gib_meshes.clear()

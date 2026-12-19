@@ -111,7 +111,11 @@ func test_begin_starts_chinatown_here() -> void:
 
 
 func test_options_opens_the_settings_only() -> void:
+	PauseMenu._on_pad_change(0, false)
+	assert_false(PauseMenu.is_open(), "there is no game to pause on the title screen")
 	PauseMenu.open_options()
+	PauseMenu._on_pad_change(0, false)
+	PauseMenu._on_pad_change(0, true)
 	assert_true(PauseMenu.is_open())
 	assert_true(PauseMenu.options_only)
 	PauseMenu.close()
@@ -125,3 +129,37 @@ func test_boot_camp_comes_first_until_it_is_done() -> void:
 	menu._focus()
 	assert_eq(get_viewport().gui_get_focus_owner(), menu._buttons["survival"], "after: on Survival")
 	TutorialStore.clear_for_tests()
+
+
+func _pad(button: JoyButton) -> void:
+	for pressed: bool in [true, false]:
+		var ev := InputEventJoypadButton.new()
+		ev.device = 0
+		ev.button_index = button
+		ev.pressed = pressed
+		ev.pressure = 1.0 if pressed else 0.0
+		Input.parse_input_event(ev)
+		for i: int in 3:
+			await get_tree().process_frame
+
+
+func test_view_opens_loadout_and_options_does_not_control_the_kit_underneath() -> void:
+	menu._buttons["loadout"].grab_focus()
+	await _pad(JOY_BUTTON_BACK)
+	assert_true(menu.status.visible, "View reaches the loadout even before the first visit")
+	await _pad(JOY_BUTTON_B)
+	assert_false(menu.status.visible)
+	assert_eq(get_viewport().gui_get_focus_owner(), menu._buttons["loadout"])
+	menu.cycle_map(-1)
+	menu.open_kit()
+	assert_true(menu.kit._range_notice.visible, "test range falls back to Chinatown")
+	await _pad(JOY_BUTTON_START)
+	assert_true(PauseMenu.is_open())
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	assert_eq(menu.kit.row, 0, "the kit cursor cannot move behind Options")
+	await _pad(JOY_BUTTON_B)
+	assert_false(PauseMenu.is_open())
+	assert_true(menu.kit.visible)
+	await _pad(JOY_BUTTON_B)
+	assert_false(menu.kit.visible)
+	assert_eq(get_viewport().gui_get_focus_owner(), menu._buttons["survival"])

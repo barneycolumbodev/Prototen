@@ -44,6 +44,10 @@ extends Node3D
 @export var model_paths: PackedStringArray = PackedStringArray()
 
 var _loaded: bool = false
+## Only the most recent wheel choice needs its uninstantiated scenes.
+## Hold them on that rig so leaving the map also releases the preview.
+static var _preview: WeakRef
+var _prefetched: Dictionary[String, PackedScene] = {}
 var _model_nodes: Array[Node] = []
 var _rim: ShaderMaterial
 var _rim_meshes: Array[GeometryInstance3D] = []
@@ -154,11 +158,36 @@ func is_loaded() -> bool:
 ## Starts loading the gun and arm glTFs on a worker thread (called while the
 ## previous gun holsters so switching incurs no main-thread load hitch).
 func preload_async() -> void:
-	if _loaded:
+	var previous: ViewmodelRig = _preview.get_ref() if _preview else null
+	if previous != self:
+		if previous:
+			previous._prefetched.clear()
+		_preview = weakref(self)
+	if _loaded or not is_inside_tree():
 		return
 	for p: String in model_paths:
-		if not p.is_empty() and not ResourceLoader.has_cached(p):
-			ResourceLoader.load_threaded_request(p)
+		if not p.is_empty() and not ResourceLoader.has_cached(p) \
+				and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_prefetch_scene(get_tree(), p)
+
+
+## Every successful threaded request must be collected, even if the player
+## skips past it or changes maps before it finishes. Poll from the tree so
+## an outgoing rig cannot strand the job. A fast switch may already have
+## collected it synchronously in ensure_loaded().
+static func _prefetch_scene(tree: SceneTree, path: String) -> void:
+	if ResourceLoader.load_threaded_request(path) != OK:
+		return
+	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(path)
+	while status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		await tree.process_frame
+		status = ResourceLoader.load_threaded_get_status(path)
+	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		return
+	var scene: PackedScene = ResourceLoader.load_threaded_get(path) as PackedScene
+	var rig: ViewmodelRig = _preview.get_ref()
+	if scene and rig and not rig._loaded and path in rig.model_paths:
+		rig._prefetched[path] = scene
 
 
 ## Instantiates the gun and arm models if they haven't been loaded yet.
@@ -173,12 +202,15 @@ func ensure_loaded() -> void:
 			if p.is_empty():
 				continue
 			var ps: PackedScene
-			if ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			if _prefetched.has(p):
+				ps = _prefetched[p]
+			elif ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 				ps = ResourceLoader.load_threaded_get(p) as PackedScene
 			else:
 				ps = load(p) as PackedScene
 			if ps:
 				scenes.append(ps)
+	_prefetched.clear()
 	if scenes.is_empty():
 		return
 	_loaded = true

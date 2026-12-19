@@ -285,7 +285,7 @@ func _ready() -> void:
 	_build_needles()
 	_build_hud()
 	_hum = AudioStreamPlayer.new()
-	_hum.bus = &"Master"
+	_hum.bus = &"DirectSFX"
 	_hum.volume_db = -12.0
 	var loop: Array = Sfx.bank(&"sx8_loop")
 	if not loop.is_empty():
