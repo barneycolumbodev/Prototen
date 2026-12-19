@@ -1,6 +1,5 @@
 """Blender 5.2. Run from the project root with bpy. Forearm coordinates in mm
 (out to the robot's left, along the wrist, up). The elbow is the origin.
-The lift frame uses chest coordinates with the same axes.
 Each moving part exports as one vertex-painted mesh with its own pivot.
 """
 from math import cos, pi, sin
@@ -213,78 +212,3 @@ for x in [-158, -150]:
         box(x, 699+i*9, 28, 1, 4, 18, "545960", 0, -0.45)
 assembly("Disc", (-154, 631, 0), arm, 0.21)
 export("folding_saw")
-
-# HK-09F. The spine bolts to Thorax, just behind the shoulder sockets.
-# The twin turbine cradles pitch independently about the cross-shaft.
-box(0, -247, 222, 302, 224, 564, frame, 28)
-plate(0, 217, [(-340, -8), (-420, 86), (-420, 409), (-353, 532),
-               (-297, 501), (-290, 4)], armor, 9)
-for i in range(6):
-    box(0, -424, 150+42*i, 168, 28, 23, black, 3, -0.35)
-for sign in [-1, 1]:
-    box(sign*117, -372, 212, 24, 59, 419, steel, 4)
-    box(sign*171, -302, 217, 37, 110, 541, black, 5)
-    for z in (44, 381):
-        box(sign*171, -311, z, 51, 125, 32, copper, 3)
-    box(sign*306, -334, 331, 315, 173, 172, frame, 15)
-    roundel(sign*347, -355, 327, 63, 382, steel, True)
-    for x in [223, 397]:
-        box(sign*x, -342, 332, 60, 210, 210, armor, 8)
-    for z in [219, 451]:
-        roundel(sign*316, -343, z, 19, 278, copper, True, 10)
-    # Canted stabilizers with clipped tips, a dark inset and a safety band.
-    for x, length, z, w, h, color, roll in [
-            (346, 184, 615, 96, 695, frame, 0.29),
-            (350, 198, 609, 55, 624, armor, 0.29),
-            (414, 210, 813, 66, 54, amber, 0.29),
-            (438, 195, 895, 99, 59, black, 0.29)]:
-        box(sign*x, -445, z, w, length, h, color, 6)
-        parts[-1].rotation_euler.y = sign*roll
-spine = assembly("Spine")
-
-for sign, side in [(1, "L"), (-1, "R")]:
-    x = sign*598
-    # Annular variable-area exhaust with bronze cooling rings and shroud.
-    for z, radius, height, color in [
-            (201, 137, 590, black), (145, 155, 224, frame),
-            (85, 158, 22, steel), (20, 144, 42, copper),
-            (-7, 153, 21, black), (-31, 148, 28, armor),
-            (-54, 134, 15, amber), (-93, 142, 60, frame),
-            (-133, 136, 18, steel), (-145, 126, 12, black)]:
-        bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=radius/1000,
-            depth=height/1000, location=xyz(x, -355, z))
-        finish(bpy.context.object, color, 3)
-    # Overlapping petals of the hot section catch the light as it vectors.
-    for i in range(12):
-        a = i*pi/6
-        box(x + 141*cos(a), -355 + 141*sin(a), -94, 11, 53, 64, armor, 2)
-        parts[-1].rotation_euler.z = -a
-    profile = [(-536, 142), (-535, 483), (-432, 670), (-241, 624),
-               (-169, 561), (-169, 292), (-205, 175), (-442, 114)]
-    plate(x, 284, profile, armor, 18)
-    plate(x+sign*135, 27, [(-510, 235), (-505, 451), (-429, 591),
-                           (-227, 534), (-219, 296), (-251, 195)], frame, 5)
-    for r, depth, color in [(109, 43, black), (86, 55, steel), (71, 66, frame),
-                            (39, 77, copper), (25, 84, black)]:
-        roundel(x+sign*139, -355, 327, r, depth, color, True, bevel=2)
-    # Two reinforced rails over a raked intake.
-    for edge in [-1, 1]:
-        plate(x+edge*114, 23, [(-488, 546), (-434, 688), (-231, 642),
-                              (-159, 570), (-159, 538), (-416, 588)], frame, 3)
-        box(x+edge*114, -275, 638, 19, 67, 11, steel, 1, 0.22)
-        roundel(x+edge*117, -174, 325, 11, 18, steel, segments=6)
-    for i in range(4):
-        box(x, -399+i*34, 665-i*8, 144, 20, 12, black, 1, 0.22)
-    # A recessed, louvred intake on each shoulder. Three service marks.
-    box(x, -173, 442, 225, 36, 219, black, 9)
-    for i in range(5):
-        box(x, -148, 365+38*i, 195, 43, 16, frame if i%2 else armor, 2, -0.39)
-    box(x, -170, 301, 214, 21, 26, amber, 3)
-    for i in range(3):
-        box(x+sign*(73-i*32), -169, 249, 16, 23, 41, white, 1, 0.32)
-    for z in [286, 312, 338, 364, 390, 416]:
-        box(x, -534, z, 181, 24, 15, black, 2, -0.3)
-    box(x, -529, 450, 195, 29, 19, amber)
-    assembly("Vector"+side, (x, -355, 327), spine)
-
-export("lift_frame")

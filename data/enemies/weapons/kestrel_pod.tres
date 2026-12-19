@@ -1,0 +1,30 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/weapons/weapon_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/weapons/grenade_data.gd" id="2"]
+
+[sub_resource type="Resource" id="warhead"]
+script = ExtResource("2")
+display_name = "Kestrel HE"
+blast_radius = 7.4
+blast_damage = 360.0
+self_blast_scale = 0.38
+fragment_count = 240
+fragment_mass_g = 0.24
+fragment_velocity = 1000.0
+fragment_range = 7.4
+fragment_max_per_body = 3
+fragment_scatter = 10
+fireball_radius = 2.35
+shake_strength = 1.45
+shake_range = 35.0
+concussion_range = 10.0
+
+[resource]
+script = ExtResource("1")
+display_name = "HK-09K wing pod"
+grenade = SubResource("warhead")
+charge_time = 0.8
+fire_interval = 0.92
+muzzle_velocity = 50.0
+max_range = 62.0

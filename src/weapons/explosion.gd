@@ -124,14 +124,21 @@ static func detonate(world: Node3D, at: Vector3, radius: float, damage: float, s
 ## Returns how many it killed.
 static func grenade(world: Node3D, at: Vector3, normal: Vector3, g: GrenadeData, weapon: WeaponData, shooter: Node,
 		airburst: bool) -> int:
+	var kills := burst(world, at, normal, g, weapon, shooter, airburst)
+	Sfx.play_at(&"grenade_blast", at, 8.0, 0.07)
+	Sfx.play_ui(&"grenade_blast_far", -10.0, 0.05)
+	return kills
+
+
+## Shared blast, fragmentation and feedback. The launcher supplies its own sound.
+static func burst(world: Node3D, at: Vector3, normal: Vector3, g: GrenadeData, weapon: WeaponData, shooter: Node,
+		airburst: bool) -> int:
 	var n: Vector3 = normal.normalized() if normal.length() > 0.01 else Vector3.UP
 	var kills: int = detonate(world, at, g.blast_radius, g.blast_damage, shooter, weapon, g.self_blast_scale, false)
 	kills += fragments(world, at, n, g, shooter, airburst)
 	if Fx.enabled:
 		Fx.explosion(at, n, g.fireball_radius, airburst)
 	_feel(world, at, g)
-	Sfx.play_at(&"grenade_blast", at, 8.0, 0.07)
-	Sfx.play_ui(&"grenade_blast_far", -10.0, 0.05)
 	return kills
 
 

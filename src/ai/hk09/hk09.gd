@@ -34,6 +34,7 @@ var _height := 0.0
 var _upright: Array[Transform3D] = []
 var _folded: Array[Transform3D] = []
 var _shell: MeshInstance3D
+var _powered_finish: Material
 var _finish: StandardMaterial3D
 var _scan: ShaderMaterial
 var _shutters: Array[MeshInstance3D] = []
@@ -112,7 +113,8 @@ func _prepare_finish() -> void:
 	if not _shell:
 		_shell = _model.find_child("HK-09 Baseline", true, false) as MeshInstance3D
 		# Only this unit's optic and chest cells go dark.
-		_finish = _shell.get_active_material(0).duplicate() as StandardMaterial3D
+		_powered_finish = _shell.material_override
+		_finish = _shell.mesh.surface_get_material(0).duplicate() as StandardMaterial3D
 		_finish.emission_enabled = false
 		_scan = ShaderMaterial.new()
 		_scan.shader = preload("res://src/ai/hk09/nanites.gdshader")
@@ -194,8 +196,8 @@ func fold(delta: float) -> void:
 
 func rise(progress: float) -> void:
 	_blend_fold(1.0 - smoothstep(0.0, 1.0, progress))
-	if progress >= 0.5 and _shell.material_override:
-		_shell.material_override = null
+	if progress >= 0.5 and _shell.material_override == _finish:
+		_shell.material_override = _powered_finish
 		_vent()
 
 

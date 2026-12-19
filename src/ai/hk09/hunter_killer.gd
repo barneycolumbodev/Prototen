@@ -1,14 +1,15 @@
 class_name HunterKiller
 extends CharacterBody3D
-## Combat wrapper for the baseline spring chassis. No human morale, carry,
+## Shared HK-09 chassis and ground combat controller. No human morale, carry,
 ## dismemberment or launch states. The combatant owns the rig's travel clock.
 
 signal died
 
-enum State { SUPPORT, PURSUIT, CUT, STRUGGLE, STAGGER, DOWN, RESTART, DEAD, FLIGHT }
+enum State { SUPPORT, PURSUIT, CUT, STRUGGLE, STAGGER, DOWN, RESTART, DEAD, HOVER, STRAFE }
 
 const RIG := preload("res://src/ai/hk09/hk09.tscn")
 const ROLE := "hk09"
+# Keep the existing airborne slot in wave lists and custom encounters.
 const AIR_ROLE := "hk09f"
 const COVER := Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS
 const CONTACT := 1.14
@@ -44,22 +45,15 @@ var chest: HitboxPart
 
 static func spawn(level: Node3D, team: Squad, at: Vector3, role := ROLE) -> HunterKiller:
 	var robot := HunterKiller.new()
+	if role == AIR_ROLE:
+		robot.flight = HK09Flight.new()
 	robot.player = team.player()
 	robot.squad = team
-	level.add_child(robot)
-	robot.global_position = at
+	robot.position = level.to_local(at)
 	var offset := robot.player.global_position - at
-	robot.rotation.y = atan2(offset.x, offset.z)
-	if role == AIR_ROLE:
-		robot.fit_turbines()
+	level.add_child(robot)
+	robot.global_rotation = Vector3(0, atan2(offset.x, offset.z), 0)
 	return robot
-
-
-func fit_turbines() -> void:
-	flight = HK09Flight.new(chest, kit.skeleton)
-	for side: int in [-1, 1]:
-		_zone("Thorax", Vector3(side * 0.598, 0.28, -0.355), Vector3(0.30, 0.77, 0.33))
-	_enter(State.FLIGHT)
 
 
 func _ready() -> void:
@@ -71,7 +65,7 @@ func _ready() -> void:
 	collision_mask = COVER | Ballistics.LAYER_CLIP | Ballistics.LAYER_ENEMY | Ballistics.LAYER_PLAYER
 	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.41
-	capsule.height = 2.38
+	capsule.height = 2.72 if flight else 2.38
 	var shape := CollisionShape3D.new()
 	shape.shape = capsule
 	shape.position.y = capsule.height * 0.5
@@ -84,7 +78,6 @@ func _ready() -> void:
 	rig = RIG.instantiate() as HK09
 	add_child(rig)
 	rig.set_physics_process(false)
-	kit = HK09Armament.new(rig._skeleton)
 	_eye = _zone("Scanner", Vector3(0, 0.04, 0.04), Vector3(0.29, 0.35, 0.33))
 	chest = _zone("Thorax", Vector3(0, 0.20, 0), Vector3(0.64, 0.5, 0.39))
 	_zone("Pelvis", Vector3(0, 0.09, 0), Vector3(0.38, 0.51, 0.28))
@@ -93,15 +86,30 @@ func _ready() -> void:
 		_zone("Forearm" + side, Vector3(0, -0.26, 0.05), Vector3(0.2, 0.55, 0.24))
 		_zone("Thigh" + side, Vector3(0, -0.30, 0), Vector3(0.21, 0.62, 0.22))
 		_zone("Shin" + side, Vector3(0, -0.20, 0), Vector3(0.18, 0.46, 0.24))
-	for cue: StringName in [&"hk09_coil", &"hk09_cannon", &"hk09_saw", &"hk09_order", &"hk09_ripcord"]:
+	Sfx.bank(&"hk09_ripcord")
+	Sfx.bank(&"hk09_order")
+	if flight:
+		state = State.HOVER
+		motion_mode = MOTION_MODE_FLOATING
+		flight.fit(self)
+		return
+	kit = HK09Armament.new(rig._skeleton)
+	for cue: StringName in [&"hk09_coil", &"hk09_cannon", &"hk09_saw"]:
 		Sfx.bank(cue)
 
 
 func _zone(bone: String, center: Vector3, size: Vector3) -> HitboxPart:
-	var sk := kit.skeleton
+	var sk := rig._skeleton
 	var mount := BoneAttachment3D.new()
 	sk.add_child(mount)
 	mount.bone_name = bone
+	var part := attach_box(mount, bone, center, size)
+	var inverse := sk.get_bone_global_rest(mount.bone_idx).basis.inverse()
+	part.transform = Transform3D(inverse, inverse * center)
+	return part
+
+
+func attach_box(mount: Node3D, bone: String, center: Vector3, size: Vector3) -> HitboxPart:
 	var part := HitboxPart.new()
 	part.target = self
 	part.collision_layer = Ballistics.LAYER_HITBOX
@@ -110,8 +118,7 @@ func _zone(bone: String, center: Vector3, size: Vector3) -> HitboxPart:
 	part.set_meta(&"zone", &"head" if bone == "Scanner" else &"armor")
 	part.set_meta(&"surface", &"armor_plate")
 	part.set_meta(&"stops_rounds", true)
-	var rest := sk.get_bone_global_rest(mount.bone_idx)
-	part.transform = Transform3D(rest.basis.inverse(), rest.basis.inverse() * center)
+	part.position = center
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = size
@@ -164,6 +171,8 @@ func on_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 			_die(hit)
 			return
 		_shutdown(hit)
+	elif flight:
+		flight.on_hit(part, hit.damage.amount)
 	EventBus.target_hit.emit(&"headshot" if part == _eye else &"armor", hit)
 
 
@@ -200,7 +209,8 @@ func _shutdown(hit: BallisticHit) -> void:
 	remove_from_group(&"enemies")
 	remove_from_group(&"aim_assist_targets")
 	velocity = Vector3.ZERO
-	kit.power_off()
+	if kit:
+		kit.power_off()
 	_shield_push = Vector3.ZERO
 	_shutdown_hit = hit
 	_enter(State.DOWN)
@@ -237,7 +247,9 @@ func _recover(delta: float) -> void:
 			rig.fold(delta)
 			var expired := _time >= config.shutdown_seconds or (_time >= config.ripcord_seconds and
 					(not is_instance_valid(squad) or squad.fighting_count() == 0))
-			if expired or ripcord.step(delta):
+			# An airborne goal can send the runner to an adjacent upper floor.
+			# Dispatch once the falling chassis has a definite landing spot.
+			if expired or ((not flight or is_on_floor()) and ripcord.step(delta)):
 				ripcord.release()
 				ripcord.queue_free()
 				ripcord = null
@@ -257,27 +269,23 @@ func _recover(delta: float) -> void:
 				_repath = 0.0
 				add_to_group(&"enemies")
 				add_to_group(&"aim_assist_targets")
-				_enter(State.SUPPORT)
+				_enter(State.HOVER if flight else State.SUPPORT)
 
 
 func _enter(next: State) -> void:
-	if state == State.FLIGHT:
-		flight.cut_power()
-		floor_snap_length = 0.38
-		if next not in [State.DOWN, State.DEAD]:
-			rig.walk()
 	state = next
 	_time = 0.0
 	_charge = 0.0
 	_lock = Vector3.INF
+	if state == State.DEAD:
+		rig.blackout()
+	if flight:
+		flight.enter(next)
+		return
 	kit.motor.stop()
 	if rig.mode != HK09.Mode.WALK and state not in [State.RESTART, State.DEAD]:
 		rig.walk()
 	match state:
-		State.FLIGHT:
-			floor_snap_length = 0.0
-			flight.launch()
-			Sfx.play_at(&"hk09_purge", global_position + Vector3.UP * 1.8, 0.0)
 		State.SUPPORT:
 			_orders = 0.0
 		State.PURSUIT:
@@ -286,7 +294,6 @@ func _enter(next: State) -> void:
 			kit.sound(&"hk09_saw", config.struggle_seconds + 0.3)
 		State.DEAD:
 			kit.power_off()
-			rig.blackout()
 		State.STAGGER:
 			Sfx.play_at(&"impact_metal", chest_position(), 2.0)
 
@@ -300,7 +307,7 @@ func dropkick(away: Vector3, mass: float, strength: float, impact: float) -> boo
 
 
 func struggle(pressure: float) -> void:
-	if not operational():
+	if flight or not operational():
 		return
 	if state != State.STRUGGLE:
 		_enter(State.STRUGGLE)
@@ -342,12 +349,12 @@ func _steer(target: Vector3, delta: float) -> Vector3:
 func _physics_process(delta: float) -> void:
 	_time += TimeControl.real_delta(delta) if state == State.STRUGGLE else delta
 	if not alive:
-		if flight and not is_on_floor():
-			velocity.y = minf(0.0, velocity.y) - 22.0 * delta
-			move_and_slide()
+		if flight:
+			flight.crash(delta)
+			return
 		rig.rotation.x = -smoothstep(0.0, 0.72, _time) * PI * 0.5
 		rig.position.y = 0.24 * absf(sin(rig.rotation.x))
-		if _time >= 0.72 and (not flight or is_on_floor() or _time >= 3.0):
+		if _time >= 0.72:
 			Sfx.play_at(&"hk09_run", global_position, 4.0)
 			set_physics_process(false)
 			get_tree().create_timer(6.0).timeout.connect(queue_free)
@@ -357,11 +364,11 @@ func _physics_process(delta: float) -> void:
 		return
 	_regenerate(delta)
 	if not is_instance_valid(player) or player.dead:
+		if flight:
+			flight.disengage()
+			return
 		if state != State.SUPPORT or _charge > 0:
 			_enter(State.SUPPORT)
-		if flight and not is_on_floor():
-			velocity = Vector3.DOWN * (maxf(0.0, -velocity.y) + 22.0 * delta)
-			move_and_slide()
 		kit.update(delta, Vector3.INF, 0.0, Vector3.INF)
 		return
 
@@ -380,13 +387,17 @@ func _physics_process(delta: float) -> void:
 		_last_known = squad.intel
 	elif not hidden:
 		_last_known = target
+	if state in [State.SUPPORT, State.HOVER, State.STRAFE]:
+		_orders -= delta
+		if visible_now and _orders <= 0.0 and squad and squad.hunt:
+			_orders = config.command_interval
+			if squad.direct_attack(global_position, target, config.command_radius):
+				Sfx.play_at(&"hk09_order", head_position(), 1.0)
+	if flight:
+		flight.tick(delta, visible_now)
+		return
 	var dir := Vector3.ZERO
-	if flight and state == State.SUPPORT and distance > 5.0 and _time > 1.0 and _charge <= 0.0:
-		_enter(State.FLIGHT)
-	if state == State.FLIGHT:
-		if _last_known.is_finite():
-			dir = (_last_known - global_position).slide(Vector3.UP).normalized()
-	elif state == State.STRUGGLE:
+	if state == State.STRUGGLE:
 		dir = offset.normalized()
 	elif _last_known.is_finite():
 		dir = _steer(_last_known, delta)
@@ -403,19 +414,7 @@ func _physics_process(delta: float) -> void:
 	if state in [State.SUPPORT, State.PURSUIT] and in_reach and facing > 0.64:
 		_enter(State.CUT)
 
-	if state in [State.SUPPORT, State.FLIGHT]:
-		_orders -= delta
-		if visible_now and _orders <= 0.0 and squad and squad.hunt:
-			_orders = config.command_interval
-			if squad.direct_attack(global_position, target, config.command_radius):
-				Sfx.play_at(&"hk09_order", head_position(), 1.0)
-
 	match state:
-		State.FLIGHT:
-			var destination := _last_known if _last_known.is_finite() else global_position
-			motion = flight.steer(self, destination, visible_now, delta)
-			shoot = _charge_cannon(delta, visible_now and facing > 0.88 and not flight.diving,
-					eye - Vector3.UP * 0.29)
 		State.SUPPORT:
 			if _time >= config.support_seconds and _charge <= 0.0 and dir != Vector3.ZERO:
 				_enter(State.PURSUIT)
@@ -447,29 +446,20 @@ func _physics_process(delta: float) -> void:
 			if _time >= config.stagger_seconds:
 				_enter(State.SUPPORT)
 
-	if state != State.FLIGHT:
-		motion.y = minf(velocity.y, 0.0) - 22.0 * delta
+	motion.y = minf(velocity.y, 0.0) - 22.0 * delta
 	velocity = motion + _shield_push
 	_shield_push = _shield_push.move_toward(Vector3.ZERO, 13.0 * delta)
 	move_and_slide()
 	var pace := clampf(get_real_velocity().slide(Vector3.UP).length() / maxf(HK09.SPEED[rig.mode], 0.1), 0, 1)
 	if rig.mode == HK09.Mode.BRACE or state == State.STAGGER:
 		pace = 1.0
-	if state == State.FLIGHT:
-		flight.pose(rig, global_basis.inverse() * velocity)
-		if flight.diving and is_on_floor():
-			_enter(State.PURSUIT)
-			shoot = false
-	else:
-		rig.advance_gait(delta * pace)
+	rig.advance_gait(delta * pace)
 	var flinch := sin(PI * _time / config.stagger_seconds) if state == State.STAGGER else 0.0
 	rig.rotation.x = flinch * 0.19
 	var motor_delta := TimeControl.real_delta(delta) if state == State.STRUGGLE else delta
 	kit.update(motor_delta, _lock, _charge / config.cannon.charge_time, blade)
 	if shoot:
 		_fire()
-		if state == State.FLIGHT:
-			flight.fired()
 
 
 func _charge_cannon(delta: float, can_track: bool, at: Vector3) -> bool:

@@ -385,6 +385,13 @@ def market():
     k.detail = False
     for side in (-1, 1):
         ye = MK_Y0 - 0.8 if side < 0 else MK_Y1 + 0.8
+        # Match both corrugated slopes so aircraft and incoming rounds
+        # cannot cross the visible roof between the columns.
+        rise = ridge + 0.1 - eave
+        run = abs(yr - ye)
+        k.collider(((MK_X0 + MK_X1) / 2, (yr + ye) / 2, eave + 0.1 + rise / 2),
+                   (MK_X1 - MK_X0 + 1.6, math.hypot(run, rise), 0.12), 0, "thin_metal")
+        k.colliders[-1]["rx"] = round(-side * math.degrees(math.atan2(rise, run)), 2)
         for t in np.linspace(0.0, 1.0, 7):
             y = ye + (yr - ye) * t
             z = eave + (ridge - eave) * t * ((yr - ye) / (yr - (MK_Y0 if side < 0 else MK_Y1))) - 0.05

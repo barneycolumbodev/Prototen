@@ -351,38 +351,44 @@ func test_mass_and_usable_strength_needed_to_stagger() -> void:
 	assert_lt(robot.global_position.z, z - 3.0)
 
 
-func test_flight_variant_climbs_banks_and_dives_after_a_rail_shot() -> void:
+func test_restarted_flight_variant_relaunches_with_missiles() -> void:
+	player.invulnerable = true
 	var waves := room.wave_mode
+	waves._build_navigation()
 	waves.squad = team
-	assert_has(WaveMode.composition(5), HunterKiller.ROLE)
-	assert_has(WaveMode.composition(6), HunterKiller.AIR_ROLE)
-	assert_does_not_have(WaveMode.composition(6), HunterKiller.ROLE)
 	waves._spawn(HunterKiller.AIR_ROLE)
 	var robot := waves.hunter
-	robot.global_position = player.global_position + Vector3.FORWARD * 11.0
+	robot.global_position = player.global_position + Vector3.FORWARD * 10.0
 	robot.rotation.y = 0.0
-	var shots: Array[Vector3] = []
-	EventBus.shot_fired.connect(func(who: Node, at: Vector3, _dir: Vector3) -> void:
-		if who == robot:
-			shots.append(at), CONNECT_ONE_SHOT)
-	var hp := player.health
+	await wait_physics_frames(57)
+	assert_not_null(robot.flight.pending)
+	_prepare_rescue(robot)
+	robot._regenerate(13.0)
+	assert_not_null(robot.rig._shell.material_overlay)
+	var powered := robot.rig._shell.material_override
+	var runner := waves._spawn_one("gunman", robot.global_position.slide(Vector3.UP) + Vector3.RIGHT * 2.0)
+	_hit(robot, 140)
+	assert_eq(robot.state, HunterKiller.State.DOWN)
+	assert_null(robot.flight.pending)
+	assert_null(robot.rig._shell.material_overlay)
+	assert_ne(robot.rig._shell.material_override, powered)
+	await wait_physics_frames(18)
+	assert_false(robot.is_on_floor())
+	assert_null(runner.ripcord, "route the runner to the landing spot, not the air")
+	await wait_until(func() -> bool: return robot.restarted, 6.0)
+	assert_true(robot.operational())
+	assert_eq(robot.state, HunterKiller.State.HOVER)
+	assert_eq(robot.rig._shell.material_override, powered)
+	assert_eq(robot.health, 350.0)
+	assert_null(runner.ripcord)
+	assert_eq(waves.kills, 0)
 	await wait_physics_frames(60)
-	assert_eq(robot.state, HunterKiller.State.FLIGHT)
-	assert_gt(robot.global_position.y, 2.5)
-	assert_gt(absf(robot.global_position.x), 1.0)
-	assert_true(robot.flight._exhausts[0].is_visible_in_tree())
-	assert_true(shots.is_empty())
-	await wait_physics_frames(40)
-	assert_eq(shots.size(), 1)
-	if not shots.is_empty():
-		assert_gt(shots[0].y, player.camera().global_position.y + 2.0)
-	assert_lt(player.health, hp)
-	player.invulnerable = true
-	await wait_until(func() -> bool: return robot.state == HunterKiller.State.CUT, 5.0)
-	assert_eq(robot.state, HunterKiller.State.CUT)
-	assert_true(robot.is_on_floor())
-	assert_false(robot.flight._exhausts[0].visible)
-	assert_eq(waves._alive(), 1)
+	assert_gt(robot.global_position.y, 3.5)
+	assert_true(robot.flight.kit.flames[0].is_visible_in_tree())
+	assert_not_null(robot.flight.pending)
+	_hit(robot, 360)
+	assert_eq(robot.state, HunterKiller.State.DEAD)
+	assert_eq(waves.kills, 1)
 
 
 func test_flight_variant_loses_thrust_and_holds_slot_until_burnout() -> void:
@@ -397,8 +403,8 @@ func test_flight_variant_loses_thrust_and_holds_slot_until_burnout() -> void:
 	_prepare_rescue(robot)
 	_hit(robot, 115)
 	assert_eq(robot.state, HunterKiller.State.DOWN)
-	assert_false(robot.flight._engine.playing)
-	assert_false(robot.flight._exhausts[1].visible)
+	assert_false(robot.flight.kit.motor.playing)
+	assert_false(robot.flight.kit.flames[1].visible)
 	await wait_physics_frames(48)
 	assert_true(robot.is_on_floor())
 	assert_not_null(robot.ripcord)

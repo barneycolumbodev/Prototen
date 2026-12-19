@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cjugyotwpkf4w"
-path="res://.godot/imported/lift_frame.glb-2a891f7b86c71b67e638553cc3174360.scn"
+uid="uid://b4ufdvb5vd5o8"
+path="res://.godot/imported/kestrel.glb-0e3c6832d2f1669372427d8ad3b0d9ba.scn"
 
 [deps]
 
-source_file="res://assets/characters/hk09/lift_frame.glb"
-dest_files=["res://.godot/imported/lift_frame.glb-2a891f7b86c71b67e638553cc3174360.scn"]
+source_file="res://assets/characters/hk09/kestrel.glb"
+dest_files=["res://.godot/imported/kestrel.glb-0e3c6832d2f1669372427d8ad3b0d9ba.scn"]
 
 [params]
 

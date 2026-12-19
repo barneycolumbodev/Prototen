@@ -393,6 +393,11 @@ func _start_game(survival_mode: bool = false) -> void:
 			var hd: HuntDemo = HuntDemo.new()
 			hd.map = self
 			add_child(hd)
+		if arg == "--demo=hk09k":
+			spawns_on = false
+			var kd := HK09KDemo.new()
+			kd.map = self
+			add_child(kd)
 		if arg == "--demo=dogs":
 			spawns_on = false
 			var dd: DogDemo = DogDemo.new()

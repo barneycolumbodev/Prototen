@@ -12,7 +12,7 @@ The baseline keeps the single red optic, three amber chest cells and exposed cla
 
 The [combat controller](../../../src/ai/hk09/hunter_killer.gd) drives the existing locomotion rig. The [arm poses](../../../src/ai/hk09/armament.gd) use elbow hardpoints on `Forearm.L` and `Forearm.R`. The left cannon carries six copper stages around a split muzzle. The right cassette conceals a 308 mm black titanium–tungsten composite disc with a continuous ground edge. The hinge swings out and the spindle reaches roughly 12,800 rpm. Keep `Hinge` and `Disc` as separate pivots and `Induction` as a separate mesh so the charge shader can address it.
 
-Run these commands from the project root with Blender 5.2's Python module and the audio dependencies below. The generator writes the two weapon GLBs and the HK-09F lift frame in `assets/characters/hk09/` without rebuilding the body or changing the Blender master.
+Run these commands from the project root with Blender 5.2's Python module and the audio dependencies below. The generator writes the two weapon GLBs in `assets/characters/hk09/` without rebuilding the body or changing the Blender master.
 
 ```sh
 python raw_assets/characters/hunter_killer_baseline/armament.py
@@ -20,9 +20,20 @@ python raw_assets/audio/build_hk09_combat.py
 bash tools/check.sh -gselect=test_hk09
 ```
 
-## Flight variant
+## HK-09K Kestrel
 
-[Compare the two Hunters on page 10 of the field guide](../../../docs/previews/graft_enemy_guide.pdf#page=10). The flight unit uses the baseline rig and both weapon hardpoints. The additional `lift_frame.glb` bolts to the thorax. Keep `VectorL` and `VectorR` separate so each turbine rotates around the shaft. The exhaust cones start 478 mm below the pivots. [HK09Flight](../../../src/ai/hk09/flight.gd) inherits the rig’s neutral pose, then banks the pelvis and solves the knees before the cannon tracks the player.
+[Hover over the docks](previews/kestrel.jpg) · [Two live missile passes in Godot](../../../docs/previews/hk09k_attack.mp4)
+
+[Portrait 30 in the field guide](../../../docs/previews/graft_enemy_guide.pdf#page=10) shows the flight unit. The Kestrel uses the same skinned body, carbon blades and scanner. [The flight rig](../../../src/ai/hk09/kestrel_rig.gd) poses the limbs, sweeps the wings in tight spaces and aims each pod independently as the chassis banks. Keep the `WingL/R`, `EngineL/R` and `PodL/R` pivots intact. The separate missile faces local +Z. The alloy shader reads the flight hardware’s vertex colors and uses the original baked maps on the body.
+
+Run from the project root with Blender 5.2’s Python module, NumPy and SciPy. The scripts rebuild the two flight GLBs and four sound cues. The demo uses two live passes with an invulnerable player and a scripted dodge on the second pass.
+
+```sh
+python raw_assets/characters/hunter_killer_baseline/kestrel.py
+python raw_assets/audio/build_kestrel.py
+godot --headless --import
+godot --rendering-method mobile --resolution 1280x720 --disable-vsync --fixed-fps 30 --write-movie hk09k.avi -- --demo=hk09k
+```
 
 ## Scale
 

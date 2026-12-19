@@ -1298,7 +1298,7 @@ Both land hard, lift off and can fly boots first at the operative. A hit launche
 
 ### 8.8h Baseline HK-09 Hunter Killer
 
-In Sandbox, Chinatown, the Golden Dragon hotel and Red Teak reserve the first hidden spot with enough headroom after the opening jet trooper for a flying HK-09F. Ground and flight units alternate after that. Both share one living slot with at least 15 arrivals between deployments. In the Range, wave 5 introduces the ground HK-09 and wave 6 introduces the HK-09F. They alternate every wave from there. Survival uses its own roster.
+In Sandbox, Chinatown, the Golden Dragon hotel and Red Teak reserve the first hidden spot with enough headroom after the opening jet trooper for the HK-09K Kestrel. Ground and flight units alternate after that. Both share one living slot with at least 15 arrivals between deployments. In the Range, wave 5 introduces the ground HK-09 and wave 6 introduces the HK-09K. They alternate every wave from there. Survival uses its own roster.
 
 During its 0.78 m/s walk the HK-09 calls nearby humans into the fight and shares your position every 2.2 seconds. Watch the six stages light up on its left forearm. The cannon takes 1.4 seconds to accelerate an 18 g slug, commits to its aim for the final 0.32 seconds and can fire once every 3.6 seconds. Sidestep late or break sight early. After 4.8 seconds of support and any shot in progress it loads the springs, vents and pursues at 10 m/s for up to 3.6 seconds. Aim for the red scanner. The chassis takes 21% of incoming damage and the scanner takes 85%.
 
@@ -1314,13 +1314,17 @@ An ordinary dropkick throws you up and back into dive fire. Activate **RX-9** an
 
 Tune the encounter in `data/enemies/hk09.tres` and `data/enemies/weapons/rail_cannon.tres`. See [Blender parts and first-person captures](../raw_assets/characters/hunter_killer_baseline/README.md#armament) and `tests/scene/test_hk09_combat.gd`.
 
-### 8.8i HK-09F airborne Hunter Killer
+### 8.8i HK-09K Kestrel
 
-Compare [portraits 29 and 30](previews/graft_enemy_guide.pdf#page=10) and [watch the HK-09F attack](previews/hk09f_attack.mp4). The HK-09F carries two armoured turbines behind its shoulders. They swivel as it banks, with the spring legs tucked up behind it. Listen for the low turbine note under the rail charge.
+Compare [portraits 29 and 30](previews/graft_enemy_guide.pdf#page=10) and [watch two passes on the docks](previews/hk09k_attack.mp4). The Kestrel carries two swivelling turbines and a missile pod under each wing. It shares the ground Hunter’s 1,000 HP, armour, red scanner, squad orders and nanite recovery.
 
-It skims through covered routes at up to 9 m/s, climbs to about 3.8 m above open ground and strafes for a shot. A low ceiling or a narrow firing lane can keep it below that height. It dives 0.85 seconds after the shot or when you close inside 4 m. On landing it loads the springs for the standard pursuit and saw attack. The HK-09F can take off again if you open the gap. Both variants use the same armour, scanner, health and rescue rules. A disabled airborne unit cuts thrust and falls before a squadmate can restart it.
+It tries to hover 5.4 m above your footing and 16 m away. After acquiring a target it banks into a 20 m/s strafing run. The first missile forces a dodge. The opposite pod tries to catch the end of that dodge with a fresh lock 0.92 seconds after the first. Break sight to deny it that second lock. A new salvo can start after 5.1 seconds.
 
-The [flight controller](../src/ai/hk09/flight.gd) drives the lift frame and the in-air pose. The [Blender generator](../raw_assets/characters/hunter_killer_baseline/armament.py) builds the cross-shaft and both pivoting turbines along with the shared weapons.
+Two chirps mark a fixed patch of ground. Get outside the red perimeter while the inner ring contracts. The lock gives you 0.8 seconds before launch and at least 0.72 seconds of flight. Solid cover can intercept the missile and shield you from its blast. The pod reaches 62 m with a 7.4 m blast radius, compared with 38 m and 3.4 m for the Grenadier.
+
+Deal 100 damage after armour to either turbine to cut thrust for 1.1 seconds and cancel the pending launch. A lethal scanner hit destroys the drone outright. A salvageable unit falls to the ground before it calls for a ripcord pull. A successful restart returns it to flight. Missiles already airborne keep coming.
+
+Tune flight and timing in `data/enemies/kestrel.tres` and the launcher and warhead in `data/enemies/weapons/kestrel_pod.tres`. See the [flight controller](../src/ai/hk09/flight.gd), [hardware and rebuild instructions](../raw_assets/characters/hunter_killer_baseline/README.md#hk-09k-kestrel), `tests/scene/test_hk09_kestrel.gd` and `tests/scene/test_hk09_combat.gd`.
 
 ### 8.9 What was built first (2026-11-15)
 
