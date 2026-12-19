@@ -13,6 +13,7 @@ var _view: View
 var _flash: float = 0.0
 var _last_origin := Vector2.INF
 var _last_sel: int = -1
+var _last_swap: int = -1
 var _last_flash: float = -1.0
 var _last_sig: PackedInt64Array = PackedInt64Array([-1, -1, -1])
 var _last_name: PackedStringArray = PackedStringArray(["", "", ""])
@@ -30,6 +31,15 @@ class View:
 	func _draw() -> void:
 		var parts: Dictionary[int, ActivePart] = hud.augments.parts
 		var i: int = 0
+		var swap := hud.augments.switchback
+		if swap.charge_fraction() < 1.0 or swap.is_offline():
+			var base := Vector2(0, -ROW * parts.size() - 4.0)
+			var ink := Color(0.38, 0.94, 1)
+			var note := swap.offline_reason() if swap.is_offline() else "SWAP"
+			draw_string_outline(font, base, "XS-4   " + note, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 3, Color.BLACK)
+			draw_string(font, base, "XS-4   " + note, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ink)
+			draw_rect(Rect2(base + Vector2(100, -8), Vector2(116, 4)), Color(0, 0, 0, 0.55))
+			draw_rect(Rect2(base + Vector2(100, -8), Vector2(116 * swap.charge_fraction(), 4)), ink)
 		for slot: int in [3, 2, 1]:
 			if not parts.has(slot):
 				continue
@@ -111,6 +121,10 @@ func _process(delta: float) -> void:
 		dirty = true
 	if augments == null:
 		return
+	var swap := floori(augments.switchback.charge_fraction() * 116) + ceili(augments.player.body.emp_left * 10.0) * 117
+	if swap != _last_swap:
+		_last_swap = swap
+		dirty = true
 	if augments.selected != _last_sel:
 		_last_sel = augments.selected
 		dirty = true

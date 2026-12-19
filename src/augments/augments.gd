@@ -18,6 +18,8 @@ const SLOT_ARROWS: Array[String] = ["<", "v", ">"]
 signal selected_changed(slot: int)
 
 var player: Player
+## Hardwired to the suit. Rebuilding the D-pad loadout never resets its cell.
+var switchback: Switchback
 var parts: Dictionary[int, ActivePart] = {}
 ## The slot LB fires (0 = no actives installed).
 var selected: int = 0
@@ -31,6 +33,9 @@ var status: BodyStatus
 
 func _ready() -> void:
 	player = get_parent() as Player
+	switchback = Switchback.new()
+	switchback.setup(preload("res://data/player/xs4_switchback.tres"), player.body, player)
+	add_child(switchback)
 	_build_parts()
 	player.died.connect(_on_died)
 	status = BodyStatus.new()
@@ -97,6 +102,13 @@ func _capture_setup() -> void:
 			status.set_zoom(true)
 		elif a == "--capture-jump":
 			status.jump_to_fix()
+
+
+## Suit-wide effects reach both installed actives and the built-in cuff.
+func all_actives() -> Array[ActivePart]:
+	var out: Array[ActivePart] = [switchback]
+	out.append_array(parts.values())
+	return out
 
 
 ## The loadout changed (loadout screen): rebuild the active parts. A part
@@ -238,7 +250,7 @@ func emp(seconds: float, drain_j: float) -> void:
 		return
 	player.body.emp_left = maxf(player.body.emp_left, seconds)
 	player.body.power_j = maxf(0.0, player.body.power_j - drain_j)
-	for part_node: ActivePart in parts.values():
+	for part_node: ActivePart in all_actives():
 		part_node.interrupt()
 
 
@@ -262,5 +274,5 @@ func _process(_delta: float) -> void:
 
 
 func _on_died() -> void:
-	for p: ActivePart in parts.values():
+	for p: ActivePart in all_actives():
 		p.interrupt()

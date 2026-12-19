@@ -182,6 +182,19 @@ Owner (2026-11-24): "a self-heal augmentation for a quick chunk of health, but i
 - Code: `src/augments/active/hive/` (`HarvesterHive`, `HarvesterHiveData`), `src/vfx/harvester_swarm.gd`, `src/gore/flay.gdshaderinc`, `Enemy.engulf`/`swarm_kill`, `AttackDog.engulf`/`set_flay`, `Player.heal`; tuning in `data/body/parts/hv3_harvester_hive.tres` (defaults in `harvester_hive_data.gd`). Tests: `tests/scene/test_hive.gd`. Cloud captures: `-- --demo=active:hv3_harvester_hive --act=out|feed|flayed|home`.
 - Not yet: no Survival enemy resists it; hair and hats keep their shape (the flaying recolours the surface, it doesn't remove geometry).
 
+### 3.4f XS-4 Switchback
+
+[Watch two live swaps](previews/xs4_switchback.mp4) · [See the forearm mechanism](previews/xs4_switchback.png)
+
+The XS-4 is built into the left cuff. It costs no capacity, uses no mount or D-pad slot and leaves both triggers and the selected active alone. The wrist turns up and the two illuminated arrows trade places. When a weapon or another augment needs the arm, the dial stays down and the exchange still works.
+
+Aim near a hostile's chest or head at 2.3–36 m. Cyan and amber chevrons mark the target. Tap **RB** (**F** on keyboard) to trade places. The view lands facing the target with movement still relative to your stick. The target staggers, giving you a moment to act. Close interactions, executions and weapon snatches keep priority. You need clear sight and room at both ends. Blocked attempts cost nothing. Bosses, surrendered or restrained enemies and crews operating a fixed gun are excluded.
+
+- **INCOMING** means you're in a grenadier's landing circle. Wait for the shell to come down, then swap the grenadier into his own blast.
+- **RAIL LOCK** means an HK-09 is charging on your position. Swap with a guard and the cannon finishes its shot at the old lock. Swap with the flying HK-09F itself to interrupt the shot and take its altitude.
+
+One charge takes about four real seconds to recover. Recharge bonuses and Survival refills apply. EMP interrupts the cuff and recharge jamming pauses the refill. Tune it in `data/player/xs4_switchback.tres`. The tests in `tests/scene/test_switchback.gd` use the live projectile and blast simulation in Range 7.
+
 ### 3.4a Parts system and the operative (built 2026-11-05)
 
 - **The operative** (owner, 2026-11-05): "a dude in a black synth suit... a really sleek-looking black carapace over his body. That's what our baseline augmented soldiers should look like. The different passives and actives can change the look." First pass rejected the same day ("technically viable, but zero artistic inspiration... looks like a crash test dummy"; the owner wants "sleek, baseline, polymer, badass"). Second pass: a gloss carapace (owner: "a mix of what I genuinely want with... Imperial Death Troopers... not Star Wars... substantially less armor and more of a sleek interface for the rest of the augmentations"). Third pass: an undersuit with interface hardware only. Armour is a loadout part that goes on top of the suit.

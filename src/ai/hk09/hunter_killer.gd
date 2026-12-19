@@ -36,6 +36,8 @@ var _last_known := Vector3.INF
 var _charge := 0.0
 var _cooldown := 0.0
 var _lock := Vector3.INF
+var _committed := false
+var _displaced_tick := -1
 var _stagger := Vector3.ZERO
 var _pressure := 0.0
 var _eye: HitboxPart
@@ -73,6 +75,7 @@ func _ready() -> void:
 	capsule.radius = 0.41
 	capsule.height = 2.38
 	var shape := CollisionShape3D.new()
+	shape.name = "Capsule"
 	shape.shape = capsule
 	shape.position.y = capsule.height * 0.5
 	add_child(shape)
@@ -270,6 +273,7 @@ func _enter(next: State) -> void:
 	_time = 0.0
 	_charge = 0.0
 	_lock = Vector3.INF
+	_committed = false
 	kit.motor.stop()
 	if rig.mode != HK09.Mode.WALK and state not in [State.RESTART, State.DEAD]:
 		rig.walk()
@@ -340,6 +344,10 @@ func _steer(target: Vector3, delta: float) -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
+	# This chassis collides with the player. Jolt keeps the old player
+	# capsule until the end of the exchange tick, so resume motion next tick.
+	if _displaced_tick == Engine.get_physics_frames():
+		return
 	_time += TimeControl.real_delta(delta) if state == State.STRUGGLE else delta
 	if not alive:
 		if flight and not is_on_floor():
@@ -472,11 +480,30 @@ func _physics_process(delta: float) -> void:
 			flight.fired()
 
 
+func tracking(at: Vector3) -> bool:
+	return _charge > 0.0 and _lock.distance_squared_to(at) < 1.0
+
+
+## The XS-4 leaves the old signature in a charging cannon's sights.
+## Finish that shot on its existing aim point, at the normal firing time.
+func commit_tracking() -> void:
+	if _charge > 0.0:
+		_committed = true
+
+
+func displace() -> void:
+	_displaced_tick = Engine.get_physics_frames()
+	_repath = 0.0
+	_shield_push = Vector3.ZERO
+	_stagger = Vector3.ZERO
+	_enter(State.STAGGER)
+
+
 func _charge_cannon(delta: float, can_track: bool, at: Vector3) -> bool:
 	if _cooldown > 0:
 		return false
 	var weapon := config.cannon
-	if _charge < weapon.charge_time - config.lock_seconds:
+	if not _committed and _charge < weapon.charge_time - config.lock_seconds:
 		if not can_track:
 			_charge = 0.0
 			_lock = Vector3.INF
@@ -495,6 +522,7 @@ func _fire() -> void:
 	var dir := (_lock - muzzle).normalized()
 	_charge = 0
 	_lock = Vector3.INF
+	_committed = false
 	_cooldown = weapon.fire_interval - weapon.charge_time
 	# Don't let a long barrel poke through cover and spawn a round on the far side.
 	if not clear_path(chest_position(), muzzle):
