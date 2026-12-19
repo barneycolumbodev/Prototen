@@ -308,7 +308,7 @@ func cut_out() -> void:
 
 func _fly(delta: float) -> void:
 	_t += delta
-	var p: Player = _player()
+	var p := e.combat_target()
 	var pos: Vector3 = e.global_position
 	_probe -= delta
 	if _probe <= 0.0:
@@ -655,10 +655,11 @@ func _pack_worn() -> bool:
 
 # ------------------------------------------------------------------ the flying dropkick
 
-func _kick_ready(p: Player) -> bool:
-	if p == null or p.dead or not e.sees_player or e.state != Enemy.State.COMBAT or e.passive:
+func _kick_ready(p: CharacterBody3D) -> bool:
+	if not Enemy.target_alive(p) or not e.sees_player or e.state != Enemy.State.COMBAT or e.passive:
 		return false
-	if p.clinch and (p.clinch.is_holding() or p.clinch.phase == PlayerClinch.Phase.STRUGGLE):
+	var player := p as Player
+	if player and player.clinch and (player.clinch.is_holding() or player.clinch.phase == PlayerClinch.Phase.STRUGGLE):
 		return false
 	var d: float = e.body.chest_position().distance_to(p.global_position + Vector3.UP)
 	if d < cfg.kick_range.x or d > cfg.kick_range.y:
@@ -685,8 +686,8 @@ func _windup(delta: float) -> void:
 	e.body.set_aim(0.0, 0.0, 0.0)
 	_pitch_body(0.25, delta)
 	if _t >= cfg.kick_windup:
-		var p: Player = _player()
-		if p == null or p.dead:
+		var p := e.combat_target()
+		if not Enemy.target_alive(p):
 			_kick_end()
 			return
 		phase = Phase.KICK
@@ -697,8 +698,8 @@ func _windup(delta: float) -> void:
 
 func _kick(delta: float) -> void:
 	_t += delta
-	var p: Player = _player()
-	if p == null or p.dead:
+	var p := e.combat_target()
+	if not Enemy.target_alive(p):
 		_kick_end()
 		return
 	var target: Vector3 = p.global_position + Vector3.UP * 1.0
@@ -725,11 +726,22 @@ func _kick(delta: float) -> void:
 		_kick_end()
 
 
-func _kick_hit(p: Player) -> void:
+func _kick_hit(p: CharacterBody3D) -> void:
 	kick_hits += 1
 	var flat: Vector3 = _flat(_kick_dir).normalized()
 	if flat.length_squared() < 0.01:
 		flat = _flat(p.global_position - e.global_position).normalized()
+	if p is HunterKiller:
+		Enemy.hit_hunter(p as HunterKiller, e, cfg.kick_damage, flat)
+		Sfx.play_at(&"impact_steel", p.global_position + Vector3.UP)
+	else:
+		_kick_player(p as Player, flat)
+	# He rebounds off the boots, back up into the air.
+	vel = -flat * 6.0 + Vector3.UP * 4.0
+	_kick_end()
+
+
+func _kick_player(p: Player, flat: Vector3) -> void:
 	# A stronger frame takes it better; the armour is in on_melee_hit.
 	var strength: float = p.body.usable_strength() if p.body else 1.0
 	var f: float = clampf(cfg.kick_strength_ref / maxf(strength, 0.2), 0.55, 1.5)
@@ -745,9 +757,6 @@ func _kick_hit(p: Player) -> void:
 		var roll: float = 1.0 if side.dot(p.global_basis.x) >= 0.0 else -1.0
 		var v: Vector3 = flat * cfg.kick_push * clampf(f, 0.7, 1.3) + Vector3.UP * cfg.kick_up
 		p.enter_dive_stance(&"jet_kick", roll, v, cfg.kick_beat, cfg.kick_air)
-	# He rebounds off the boots, back up into the air.
-	vel = -flat * 6.0 + Vector3.UP * 4.0
-	_kick_end()
 
 
 func _kick_end() -> void:
@@ -788,14 +797,14 @@ func _can_fly() -> bool:
 	return e.state == Enemy.State.COMBAT or e.state == Enemy.State.ALERT or e.state == Enemy.State.FLEE or e.state == Enemy.State.IDLE
 
 
-func _aim_and_fire(p: Player, delta: float) -> void:
+func _aim_and_fire(p: CharacterBody3D, delta: float) -> void:
 	e._reloading = maxf(0.0, e._reloading - delta)
 	e._shot_timer -= delta
 	if p == null:
 		e.body.set_aim(0.0, 0.0, 0.0)
 		return
 	_face_player(delta)
-	var look: Vector3 = p.camera().global_position - Vector3.UP * 0.3 if e.sees_player else (
+	var look: Vector3 = Enemy.aim_point(p, 0.3) if e.sees_player else (
 			e.last_known + Vector3.UP * 1.3 if e.last_known != Vector3.INF else p.global_position)
 	var to: Vector3 = look - e.body.chest_position()
 	var rel: float = wrapf(atan2(to.x, to.z) - e.rotation.y, -PI, PI)
@@ -815,10 +824,10 @@ func _aim_and_fire(p: Player, delta: float) -> void:
 
 
 ## Two switched Glocks, right then left: no waiting for a fire token.
-func _akimbo_fire(p: Player) -> void:
+func _akimbo_fire(p: CharacterBody3D) -> void:
 	if e._reloading > 0.0 or not e.sees_player or e._seen_for < e.config.reaction_time:
 		return
-	if p.clinch and p.clinch.squad_holds_fire():
+	if Enemy.hold_fire(p):
 		return
 	if e.ammo <= 0:
 		e._reloading = e.config.reload_time
@@ -833,7 +842,7 @@ func _akimbo_fire(p: Player) -> void:
 	var right: bool = _gun_turn % 2 == 0 or hw.left_gun == null
 	_gun_turn += 1
 	var m: Transform3D = e.body.muzzle_transform() if right else hw.left_muzzle_transform()
-	var target: Vector3 = p.camera().global_position - Vector3.UP * _rng.randf_range(0.15, 0.7)
+	var target: Vector3 = Enemy.aim_point(p, _rng.randf_range(0.15, 0.7))
 	e._fire_from(m, target, e._aim_error(p), _gun_turn % 2 == 1)
 	shots += 1
 	e._burst_left -= 1
@@ -843,7 +852,7 @@ func _akimbo_fire(p: Player) -> void:
 
 
 func _face_player(delta: float) -> void:
-	var p: Player = _player()
+	var p := e.combat_target()
 	if p == null:
 		return
 	var to: Vector3 = p.global_position - e.global_position
@@ -876,7 +885,7 @@ func _shockwave(at: Vector3) -> void:
 		Fx.explosion_fx().shockwave(at + Vector3.UP * 0.05, Vector3.UP, cfg.land_radius)
 		Fx.debris(at + Vector3.UP * 0.1, Vector3.UP * 4.0, Color(0.35, 0.33, 0.3), 0.05, 12, 2.0)
 	var p: Player = _player()
-	if p and not p.dead:
+	if p and not p.dead and not p.piloting:
 		var d: float = _flat(p.global_position - at).length()
 		var shake: float = clampf(1.4 - d / (cfg.land_radius * 3.0), 0.2, 1.4)
 		p.add_shake(shake)
@@ -889,6 +898,13 @@ func _shockwave(at: Vector3) -> void:
 				out = _flat(e.global_basis.z).normalized()
 			p.on_melee_hit(e, lerpf(cfg.land_near_damage, cfg.land_far_damage, f), out, cfg.land_push * (1.0 - f * 0.6))
 			p.velocity.y = maxf(p.velocity.y, cfg.land_lift * (1.0 - f * 0.5))
+	for node: Node in e.get_tree().get_nodes_in_group(&"hacked_hunters"):
+		var bot := node as HunterKiller
+		var offset := bot.global_position - at
+		var d := _flat(offset).length()
+		if d <= cfg.land_radius and absf(offset.y) < 1.2:
+			var damage := lerpf(cfg.land_near_damage, cfg.land_far_damage, d / cfg.land_radius)
+			Enemy.hit_hunter(bot, e, damage, offset.normalized())
 	for node: Node in e.get_tree().get_nodes_in_group(&"enemies"):
 		var o: Enemy = node as Enemy
 		if o == null or o == e or not o.alive or o.boss:

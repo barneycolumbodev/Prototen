@@ -41,3 +41,9 @@ extends Resource
 @export var stagger_seconds: float
 @export var bounce_back: float
 @export var bounce_up: float
+@export_group("Scanner")
+@export var scanner_height: float
+@export var step_dip: float
+@export var impact_pitch: float
+@export var focus_degrees: float
+@export var focus_sensitivity: float

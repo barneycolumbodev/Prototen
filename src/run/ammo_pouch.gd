@@ -64,7 +64,7 @@ func _physics_process(delta: float) -> void:
 	rotate_y(delta * 2.1)
 	if player == null or not is_instance_valid(player):
 		player = get_tree().get_first_node_in_group(&"player") as Player
-	if player == null or player.dead:
+	if player == null or player.dead or player.piloting:
 		return
 	var target: Vector3 = player.global_position + Vector3.UP * 0.9
 	var dist: float = global_position.distance_to(target)

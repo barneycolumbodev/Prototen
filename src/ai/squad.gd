@@ -466,7 +466,7 @@ func find_cover(e: Enemy, threat: Vector3) -> Vector3:
 	var best: Vector3 = Vector3.INF
 	var best_score: float = INF
 	var best_i: int = -1
-	var p: Player = player()
+	var p := e.combat_target()
 	for i: int in cover_points.size():
 		var c: Vector3 = cover_points[i]
 		var holder: Enemy = _holder(i)
@@ -499,10 +499,10 @@ func _claim(i: int, e: Enemy) -> void:
 
 
 ## A crouched man at `c` is hidden from the player but can rise to shoot over it.
-func cover_hides(c: Vector3, p: Player) -> bool:
+func cover_hides(c: Vector3, p: CharacterBody3D) -> bool:
 	if c == Vector3.INF or p == null:
 		return false
-	var eye: Vector3 = p.camera().global_position
+	var eye := Enemy.aim_point(p, 0.0)
 	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
 	var low: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, c + Vector3.UP * 0.8, Ballistics.LAYER_WORLD))
 	if low.is_empty():
@@ -566,7 +566,7 @@ func _physics_process(delta: float) -> void:
 	for e: Enemy in members:
 		if is_instance_valid(e) and e.alive and e.sees_player:
 			seen_at = clock
-			intel = p.global_position
+			intel = e.combat_target().global_position
 			_pack_engaged[e.pack] = clock
 	var few: bool = fighting_count() <= hunt.last_count
 	var refresh: float = hunt.last_refresh if few else hunt.intel_refresh
@@ -712,7 +712,7 @@ func assign_roles() -> void:
 		# Even a two-man detail can cover a restart while it has contact.
 		gunmen[0].set_squad_role(Role.PIN if rescuing else Role.PUSH)
 		return
-	var at: Vector3 = p.global_position
+	var at: Vector3 = intel if intel.is_finite() else p.global_position
 	# Pinners first: keep the ones who already pin and still see him or did
 	# moments ago; then whoever has eyes on him, nearest first. Melee men
 	# can't pin.
@@ -809,7 +809,7 @@ func _officer_or(e: Enemy) -> Enemy:
 ## a short run away. INF if there's none.
 func find_cover_nearer(e: Enemy, threat: Vector3, step: float) -> Vector3:
 	_prune()
-	var p: Player = player()
+	var p := e.combat_target()
 	var now: float = _flat(e.global_position - threat).length()
 	var best: Vector3 = Vector3.INF
 	var best_score: float = INF

@@ -334,7 +334,7 @@ func on_can_hit(hit: BallisticHit) -> void:
 
 	# 5. Nearby player feel (shake + rumble) + alert nearby enemies.
 	var p: Player = _player()
-	if p and not p.dead:
+	if p and not p.dead and not p.piloting:
 		var pd: float = p.camera().global_position.distance_to(at)
 		if pd < 16.0:
 			var k: float = 1.0 - pd / 16.0
@@ -413,7 +413,7 @@ func _splash_fireball(at: Vector3, radius: float, source_hit: BallisticHit) -> v
 		splash_ignited += 1
 	# Point-blank risk/reward: shooting the can right in your own face singes you.
 	var p: Player = _player()
-	if p and not p.dead:
+	if p and not p.dead and not p.piloting:
 		var eye: Vector3 = p.camera().global_position
 		var pd: float = eye.distance_to(at)
 		var p_rad: float = radius * 0.72
@@ -432,14 +432,14 @@ func decide() -> void:
 	if not e.has_gun or not has_lighter or can_detonated:
 		e._enter(Enemy.State.FLEE)
 		return
-	var p: Player = _player()
+	var p := e.combat_target()
 	if p == null or phase == Phase.IGNITE or phase == Phase.SPRAY:
 		return
 	var to_p: Vector3 = _flat(p.global_position - e.global_position)
 	var d: float = to_p.length()
 	if not _side_picked:
 		_side_picked = true
-		var fwd: Vector3 = _flat(-p.camera().global_basis.z)
+		var fwd: Vector3 = _flat(Enemy.target_forward(p))
 		var c: float = fwd.cross(-to_p).y
 		if absf(c) > 0.01:
 			side = -signf(c)
@@ -480,13 +480,13 @@ func act(delta: float) -> void:
 	if not e.has_gun or not has_lighter or can_detonated:
 		_stop_flame()
 		return
-	var p: Player = _player()
+	var p := e.combat_target()
 	_t += delta
 	_weave += delta * 3.8
 	if p:
 		var to_e: Vector3 = _flat(e.global_position - p.global_position)
 		if to_e.length_squared() > 0.01:
-			var watched: bool = _flat(-p.camera().global_basis.z).normalized().dot(to_e.normalized()) > cos(deg_to_rad(22.0))
+			var watched: bool = _flat(Enemy.target_forward(p)).normalized().dot(to_e.normalized()) > cos(deg_to_rad(22.0))
 			_watched_for = _watched_for + delta if watched and e.sees_player else maxf(0.0, _watched_for - delta * 2.0)
 	match phase:
 		Phase.IGNITE:
@@ -508,7 +508,7 @@ func act(delta: float) -> void:
 	var fast: bool = p == null or _flat(p.global_position - e.global_position).length() > cfg.flamer_engage_range + 0.5
 	e.body.set_stance(&"run" if fast and not e.limping else &"loco")
 	_look(p, 0.35 if fast else 0.85, delta, not fast)
-	if p and e.sees_player and not p.dead:
+	if e.sees_player and Enemy.target_alive(p):
 		var d: float = _flat(p.global_position - e.global_position).length()
 		if d <= cfg.flamer_engage_range and absf(p.global_position.y - e.global_position.y) < 2.2:
 			_start_ignite(p)
@@ -518,7 +518,7 @@ func act(delta: float) -> void:
 func want_velocity() -> Vector3:
 	if phase != Phase.IGNITE and phase != Phase.SPRAY:
 		return Vector3.INF
-	var p: Player = _player()
+	var p := e.combat_target()
 	if p == null:
 		return Vector3.ZERO
 	var to_p: Vector3 = _flat(p.global_position - e.global_position)
@@ -543,12 +543,12 @@ func speed() -> float:
 
 # ------------------------------------------------------------------ ignite & spray
 
-func _start_ignite(p: Player) -> void:
+func _start_ignite(p: CharacterBody3D) -> void:
 	if pilot_flame and has_lighter:
 		pilot_flame.show()
 	_enter(Phase.IGNITE, cfg.flamer_ignite_time)
 	_damage_in_burst = 0.0
-	var to: Vector3 = _target_point(p) - nozzle_position()
+	var to: Vector3 = Enemy.aim_point(p) - nozzle_position()
 	_spray_yaw = atan2(to.x, to.z)
 	_spray_pitch = clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.6, 0.6)
 	e._stop()
@@ -557,10 +557,10 @@ func _start_ignite(p: Player) -> void:
 	e._callout(&"flamer_spray")
 
 
-func _act_ignite(p: Player, delta: float) -> void:
+func _act_ignite(p: CharacterBody3D, delta: float) -> void:
 	e.body.set_stance(&"loco")
 	if p:
-		var to: Vector3 = _target_point(p) - nozzle_position()
+		var to: Vector3 = Enemy.aim_point(p) - nozzle_position()
 		var want_yaw: float = atan2(to.x, to.z)
 		_spray_yaw = rotate_toward(_spray_yaw, want_yaw, deg_to_rad(cfg.turn_speed_deg) * delta)
 		_spray_pitch = move_toward(_spray_pitch, clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.6, 0.6), delta * 3.0)
@@ -578,10 +578,10 @@ func _start_spray() -> void:
 	_play_spray_audio()
 
 
-func _act_spray(p: Player, delta: float) -> void:
+func _act_spray(p: CharacterBody3D, delta: float) -> void:
 	e.body.set_stance(&"loco")
-	if p and not p.dead:
-		var to: Vector3 = _target_point(p) - nozzle_position()
+	if Enemy.target_alive(p):
+		var to: Vector3 = Enemy.aim_point(p) - nozzle_position()
 		var want_yaw: float = atan2(to.x, to.z)
 		var want_pitch: float = clampf(atan2(to.y, Vector2(to.x, to.z).length()), -0.6, 0.6)
 		# Limited tracking speed while spraying so agile dodging works!
@@ -604,7 +604,7 @@ func _act_spray(p: Player, delta: float) -> void:
 		_tick_cd = TICK_INTERVAL
 		_apply_flame_tick(p, origin, dir, _jet_reach)
 	# Stop spraying if burst ends or the player got well out of range/sight.
-	var far_out: bool = p == null or p.dead or _flat(p.global_position - e.global_position).length() > cfg.flamer_range + 3.2
+	var far_out: bool = not Enemy.target_alive(p) or _flat(p.global_position - e.global_position).length() > cfg.flamer_range + 3.2
 	if _t >= _len or (far_out and _t > 0.45):
 		_stop_flame()
 		side = -side if _rng.randf() < 0.65 else side
@@ -613,10 +613,10 @@ func _act_spray(p: Player, delta: float) -> void:
 		e._think = 0.0
 
 
-func _apply_flame_tick(p: Player, origin: Vector3, dir: Vector3, reach: float) -> void:
-	if p == null or p.dead:
+func _apply_flame_tick(p: CharacterBody3D, origin: Vector3, dir: Vector3, reach: float) -> void:
+	if not Enemy.target_alive(p):
 		return
-	var target: Vector3 = _target_point(p)
+	var target: Vector3 = Enemy.aim_point(p)
 	var to: Vector3 = target - origin
 	var dist: float = to.length()
 	if dist > reach + 0.55 or dist < 0.05:
@@ -633,10 +633,15 @@ func _apply_flame_tick(p: Player, origin: Vector3, dir: Vector3, reach: float) -
 	# Closer = hotter (1.0 up to 55% reach, tapering gently to 0.72 at the far tip).
 	var falloff: float = lerpf(1.0, 0.72, clampf((dist / maxf(cfg.flamer_range, 0.1) - 0.55) / 0.45, 0.0, 1.0))
 	var dmg: float = cfg.flamer_dps * TICK_INTERVAL * falloff
-	var dealt: float = p.on_fire_hit(e, dmg, dir, cfg.flamer_burn_time, cfg.flamer_burn_dps)
+	if p is HunterKiller:
+		Enemy.hit_hunter(p as HunterKiller, e, dmg, dir, DamageInfo.Type.FIRE)
+		fire_ticks += 1
+		return
+	var player := p as Player
+	var dealt: float = player.on_fire_hit(e, dmg, dir, cfg.flamer_burn_time, cfg.flamer_burn_dps)
 	if dealt > 0.0:
 		fire_ticks += 1
-		p.add_shake(0.11)
+		player.add_shake(0.11)
 
 
 func _probe_reach(origin: Vector3, dir: Vector3, max_range: float) -> float:
@@ -673,15 +678,15 @@ func _play_spray_audio() -> void:
 
 # ------------------------------------------------------------------ navigation helpers
 
-func _flank_point(p: Player, d: float) -> Vector3:
-	var fwd: Vector3 = _flat(-p.camera().global_basis.z).normalized()
+func _flank_point(p: CharacterBody3D, d: float) -> Vector3:
+	var fwd: Vector3 = _flat(Enemy.target_forward(p)).normalized()
 	if fwd.length_squared() < 0.01:
 		fwd = Vector3.FORWARD
 	var dir: Vector3 = fwd.rotated(Vector3.UP, -side * deg_to_rad(cfg.flank_angle_deg))
 	return p.global_position + dir * clampf(d * 0.55, 3.8, 10.5)
 
 
-func _pick_reposition(p: Player, d: float) -> void:
+func _pick_reposition(p: CharacterBody3D, d: float) -> void:
 	var to_me: Vector3 = _flat(e.global_position - p.global_position)
 	var radial: Vector3 = to_me.normalized() if to_me.length_squared() > 0.01 else Vector3.FORWARD
 	var tangent: Vector3 = Vector3.UP.cross(radial) * side
@@ -693,20 +698,16 @@ func _pick_reposition(p: Player, d: float) -> void:
 	_reposition_to = candidate
 
 
-func _look(p: Player, weight: float, delta: float, turn: bool) -> void:
+func _look(p: CharacterBody3D, weight: float, delta: float, turn: bool) -> void:
 	if p == null:
 		e.body.set_aim(0.0, 0.0, 0.0)
 		return
-	var to: Vector3 = _target_point(p) - e.body.chest_position()
+	var to: Vector3 = Enemy.aim_point(p) - e.body.chest_position()
 	var want_yaw: float = atan2(to.x, to.z)
 	if turn:
 		e._turn_toward(want_yaw, delta)
 	var rel: float = wrapf(want_yaw - e._yaw, -PI, PI)
 	e.body.set_aim(rel, atan2(to.y, Vector2(to.x, to.z).length()), weight)
-
-
-func _target_point(p: Player) -> Vector3:
-	return p.camera().global_position - Vector3.UP * 0.35
 
 
 func _enter(ph: Phase, length: float) -> void:

@@ -54,6 +54,10 @@ static func detonate(world: Node3D, at: Vector3, radius: float, damage: float, s
 		self_scale: float = 0.45, with_effects: bool = true, exclude: Node = null) -> int:
 	var tree: SceneTree = world.get_tree()
 	var space: PhysicsDirectSpaceState3D = world.get_world_3d().direct_space_state
+	# Snapshot before damage. A lethal hit to the chassis may return its
+	# pilot synchronously, but one blast cannot strike both bodies.
+	var p := tree.get_first_node_in_group(&"player") as Player
+	var exposed := p != null and not p.piloting and self_scale > 0.0
 	var kills: int = 0
 	for n: Node in tree.get_nodes_in_group(&"overwatch"):
 		var drone := n as OverwatchDrone
@@ -106,8 +110,7 @@ static func detonate(world: Node3D, at: Vector3, radius: float, damage: float, s
 		Gore.spray(c, (ddir + Vector3.UP * 0.4).normalized(), 1.0 + ff, 6)
 		if not dg.alive:
 			kills += 1
-	var p: Player = tree.get_first_node_in_group(&"player") as Player
-	if p and not p.dead:
+	if exposed and not p.dead:
 		var eye: Vector3 = p.camera().global_position
 		var pd: float = eye.distance_to(at)
 		if pd < radius and _clear(space, at, eye):

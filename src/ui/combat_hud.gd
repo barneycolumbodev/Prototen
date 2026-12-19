@@ -661,6 +661,7 @@ var _scan: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group(&"operative_hud")
 	layer = 5
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)

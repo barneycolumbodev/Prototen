@@ -194,7 +194,7 @@ func _cancel() -> void:
 
 ## Called on the enemy's think tick while he's in COMBAT.
 func decide() -> void:
-	var p: Player = _player()
+	var p := e.combat_target()
 	if p == null or phase != Phase.HUNT:
 		return
 	var d: float = _flat(p.global_position - e.global_position).length()
@@ -205,7 +205,7 @@ func decide() -> void:
 
 
 ## Starts an attack if one fits. True if it did.
-func _pick_attack(p: Player, d: float) -> bool:
+func _pick_attack(p: CharacterBody3D, d: float) -> bool:
 	var dy: float = absf(p.global_position.y - e.global_position.y)
 	if d <= cfg.pound_trigger and _cool_pound <= 0.0 and (_close_for >= cfg.pound_after_close or (d > cfg.swing_commit and dy < 2.5 and _rng.randf() < 0.35)):
 		_start_pound()
@@ -220,7 +220,7 @@ func _pick_attack(p: Player, d: float) -> bool:
 
 
 func speed() -> float:
-	var p: Player = _player()
+	var p := e.combat_target()
 	var k: float = cfg.rage_speed if enraged else 1.0
 	if phase != Phase.HUNT:
 		return 0.0
@@ -234,7 +234,7 @@ func want_velocity() -> Vector3:
 		Phase.HUNT:
 			return Vector3.INF
 		Phase.SWING:
-			var p: Player = _player()
+			var p := e.combat_target()
 			if p and _t < cfg.swing_windup * 0.9 and _flat(p.global_position - e.global_position).length() > cfg.swing_reach * 0.6:
 				return e.global_basis.z * 2.4
 	return Vector3.ZERO
@@ -254,7 +254,7 @@ func _tick_timers(delta: float) -> void:
 
 func act(delta: float) -> void:
 	_tick_timers(delta)
-	var p: Player = _player()
+	var p := e.combat_target()
 	var d: float = 99.0
 	if p:
 		d = _flat(p.global_position - e.global_position).length()
@@ -281,11 +281,11 @@ func act(delta: float) -> void:
 				e._think = 0.0
 
 
-func _look(p: Player, weight: float, delta: float, turn: bool) -> void:
+func _look(p: CharacterBody3D, weight: float, delta: float, turn: bool) -> void:
 	if p == null:
 		e.body.set_aim(0.0, 0.0, 0.0)
 		return
-	var to: Vector3 = p.camera().global_position - e.body.chest_position()
+	var to: Vector3 = Enemy.aim_point(p, 0.0) - e.body.chest_position()
 	var want_yaw: float = atan2(to.x, to.z)
 	if turn:
 		e._yaw = rotate_toward(e._yaw, want_yaw, deg_to_rad(cfg.turn_deg) * delta)
@@ -294,7 +294,7 @@ func _look(p: Player, weight: float, delta: float, turn: bool) -> void:
 	e.body.set_aim(rel, atan2(to.y, Vector2(to.x, to.z).length()), weight)
 
 
-func _turn_to(p: Player, deg_per_s: float, delta: float) -> void:
+func _turn_to(p: CharacterBody3D, deg_per_s: float, delta: float) -> void:
 	if p == null:
 		return
 	var to: Vector3 = _flat(p.global_position - e.global_position)
@@ -302,8 +302,8 @@ func _turn_to(p: Player, deg_per_s: float, delta: float) -> void:
 	e.rotation.y = e._yaw
 
 
-func _clear_to(p: Player) -> bool:
-	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(e.body.chest_position(), p.camera().global_position - Vector3.UP * 0.4, Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS)
+func _clear_to(p: CharacterBody3D) -> bool:
+	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(e.body.chest_position(), Enemy.aim_point(p, 0.4), Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS)
 	return e.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
 
@@ -319,7 +319,7 @@ func _start_swing() -> void:
 	e.vocal(&"enemy_pain", 2.0, 0.08)
 
 
-func _swing_frame(p: Player, delta: float) -> void:
+func _swing_frame(p: CharacterBody3D, delta: float) -> void:
 	e.body.set_aim(0.0, 0.0, 0.0)
 	if not _struck:
 		_turn_to(p, cfg.turn_deg * 0.9, delta)
@@ -336,7 +336,7 @@ func _swing_frame(p: Player, delta: float) -> void:
 
 
 ## True if the operative is inside the haymaker's reach and arc now.
-func swing_lands_on(p: Player) -> bool:
+func swing_lands_on(p: CharacterBody3D) -> bool:
 	var to: Vector3 = _flat(p.global_position - e.global_position)
 	if to.length() > cfg.swing_reach or absf(p.global_position.y - e.global_position.y) > 1.9:
 		return false
@@ -346,21 +346,27 @@ func swing_lands_on(p: Player) -> bool:
 	return _clear_to(p)
 
 
-func _resolve_swing(p: Player) -> void:
+func _resolve_swing(p: CharacterBody3D) -> void:
 	last_damage = 0.0
-	if p == null or p.dead or not swing_lands_on(p):
+	if not Enemy.target_alive(p) or not swing_lands_on(p):
 		return
 	var fwd: Vector3 = _flat(e.global_basis.z).normalized()
 	var across: Vector3 = fwd.cross(Vector3.UP)  # the fist travels to his left
 	var dir: Vector3 = (fwd * 0.6 - across * 0.8).normalized()
-	last_damage = p.on_melee_hit(e, cfg.swing_damage, dir, cfg.swing_push)
-	var at: Vector3 = p.camera().global_position - Vector3.UP * 0.3
+	var at := Enemy.aim_point(p, 0.3)
+	if p is HunterKiller:
+		last_damage = Enemy.hit_hunter(p as HunterKiller, e, cfg.swing_damage, dir)
+		Sfx.play_at(&"impact_steel", at)
+		swing_hits += 1
+		return
+	var player := p as Player
+	last_damage = player.on_melee_hit(e, cfg.swing_damage, dir, cfg.swing_push)
 	if last_damage > 0.0:
 		swing_hits += 1
 		p.velocity.y = maxf(p.velocity.y, cfg.swing_lift)
 		Sfx.play_at(&"exec_punch", at, 4.0, 0.08)
 		Sfx.play_at(&"kr5_hit", at, 0.0, 0.08)
-		p.add_shake(1.1)
+		player.add_shake(1.1)
 		_rumble(1.0, 1.0, 0.35)
 	else:
 		Sfx.play_at(&"impact_steel", at, 2.0, 0.1)
@@ -377,7 +383,7 @@ func _start_pound() -> void:
 	e.body.play_pound(cfg.pound_windup)
 
 
-func _pound_frame(p: Player, delta: float) -> void:
+func _pound_frame(p: CharacterBody3D, delta: float) -> void:
 	e.body.set_aim(0.0, 0.0, 0.0)
 	if _t < cfg.pound_windup * 0.6:
 		_turn_to(p, cfg.turn_deg * 0.5, delta)
@@ -389,7 +395,7 @@ func _pound_frame(p: Player, delta: float) -> void:
 		e.vocal(&"death_scream", 2.0, 0.02)
 	if not _struck and _t >= cfg.pound_windup:
 		_struck = true
-		_resolve_pound(p)
+		_resolve_pound(_player())
 	if _t >= cfg.pound_windup + 0.75:
 		_cool_pound = cfg.pound_cooldown * (cfg.rage_cooldown_scale if enraged else 1.0)
 		_close_for = 0.0
@@ -422,7 +428,7 @@ func _resolve_pound(p: Player) -> void:
 func shockwave(at: Vector3, n: Vector3, radius: float, near: float, far: float, lift: float, push: float, p: Player) -> void:
 	Fx.explosion_fx().shockwave(at, n, radius)
 	Fx.debris(at + Vector3.UP * 0.1, Vector3.UP * 4.0, Color(0.35, 0.33, 0.3), 0.05, 14, 2.0)
-	if p and not p.dead:
+	if p and not p.dead and not p.piloting:
 		var d: float = _flat(p.global_position - at).length()
 		var shake: float = clampf(1.6 - d / (radius * 2.0), 0.3, 1.6)
 		p.add_shake(shake)
@@ -437,6 +443,13 @@ func shockwave(at: Vector3, n: Vector3, radius: float, near: float, far: float, 
 				if last_damage > 0.0:
 					pound_hits += 1
 					p.velocity.y = maxf(p.velocity.y, lift * (1.0 - f * 0.5))
+	for node: Node in e.get_tree().get_nodes_in_group(&"hacked_hunters"):
+		var bot := node as HunterKiller
+		var offset := bot.global_position - at
+		var d := _flat(offset).length()
+		if near > 0.0 and d <= radius and not _in_air(bot, at):
+			last_damage = Enemy.hit_hunter(bot, e, lerpf(near, far, d / radius), offset.normalized())
+			pound_hits += 1
 	for node: Node in e.get_tree().get_nodes_in_group(&"enemies"):
 		var o: Enemy = node as Enemy
 		if o == null or o == e or not o.alive:
@@ -463,7 +476,7 @@ func shockwave(at: Vector3, n: Vector3, radius: float, near: float, far: float, 
 
 
 ## Off the ground at the moment the shock goes through (jumped it).
-func _in_air(p: Player, at: Vector3) -> bool:
+func _in_air(p: CharacterBody3D, at: Vector3) -> bool:
 	return not p.is_on_floor() and p.global_position.y - at.y > cfg.pound_air
 
 
@@ -523,15 +536,15 @@ func wrench(by: Node3D, deg: float, side: float) -> bool:
 
 ## Where he wants the slug to go: the operative's chest if he sees him, else where he last was.
 func _aim_point() -> Vector3:
-	var p: Player = _player()
+	var p := e.combat_target()
 	if p == null:
 		return e.global_position + e.global_basis.z * 10.0 + Vector3.UP * 1.4
 	if e.sees_player:
-		return p.camera().global_position - Vector3.UP * 0.35
+		return Enemy.aim_point(p)
 	return (e.last_known if e.last_known != Vector3.INF else p.global_position) + Vector3.UP * 1.3
 
 
-func _cannon_frame(p: Player, delta: float) -> void:
+func _cannon_frame(p: CharacterBody3D, delta: float) -> void:
 	e.body.set_stance(&"cannon")
 	var charge: float = cfg.cannon_charge * (0.75 if enraged else 1.0)
 	if not _locked:

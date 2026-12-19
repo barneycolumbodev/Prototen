@@ -200,6 +200,7 @@ var laser: WeaponLaser
 var smoke: BarrelSmoke
 ## The trigger is held this physics tick (sprint fire keeps the gun up while it is).
 var trigger_held: bool = false
+var _wait_for_trigger_release := false
 ## The line of sight is on a live enemy; `enemy_amount` eases 0..1 for colour.
 var over_enemy: bool = false
 var enemy_amount: float = 0.0
@@ -488,6 +489,27 @@ var stowed: bool = false
 ## The part holding the hands while stowed (the HUD shows its rounds).
 var stowed_by: ActivePart
 var _stow_left: float = 0.0
+
+
+## The laser and smoke have their own world-space roots outside the viewmodel.
+## Cancel charge-on-release too, so dropping RT in the Hunter can't fire a cell.
+func suspend_for_hunter() -> void:
+	stow()
+	_y_down_ms = -1
+	trigger_held = false
+	aim_held = false
+	ads = 0.0
+	plasma_charging = false
+	plasma_held = 0.0
+	_stop_plasma_voice()
+	laser.hide_laser()
+	smoke.hide()
+
+
+func resume_from_hunter() -> void:
+	_wait_for_trigger_release = Input.is_action_pressed(&"fire")
+	smoke.show()
+	unstow()
 
 
 func stow() -> void:
@@ -1360,6 +1382,10 @@ func _physics_process(delta: float) -> void:
 	elif active:
 		pull = Input.is_action_just_pressed(&"fire")
 		held = Input.is_action_pressed(&"fire")
+		if _wait_for_trigger_release:
+			_wait_for_trigger_release = held
+			pull = false
+			held = false
 		if held and data.progressive_trigger and not full_auto_pull():
 			held = false  # a light pull on the AUG's trigger: one round per pull
 		reload = Input.is_action_just_pressed(&"reload")
@@ -2151,7 +2177,7 @@ func _fire(secondary: bool = false) -> void:
 
 
 func _on_target_hit(kind: StringName, hit: BallisticHit) -> void:
-	if hit.shooter != _player:
+	if hit.shooter != _player or _player.piloting:
 		return
 	if hit.shot_id == mechanism.followup_shot_id and hit.weapon == data:
 		# Targets also include steel plates and props. Only enemies prime Double Punch.

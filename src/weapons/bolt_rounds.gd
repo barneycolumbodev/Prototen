@@ -674,29 +674,22 @@ func _draw_trails(cam: Camera3D) -> void:
 	for t: Trail in trails:
 		t.trim(_clock)
 		if t.points.size() >= 2:
-			any_smoke = true
+			any_smoke = _ribbon(t, eye, false, any_smoke)
 	if not any_smoke:
 		return
-	_trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _smoke_mat)
-	for t: Trail in trails:
-		_ribbon(t, eye, false)
 	_trail_mesh.surface_end()
 	var hot: bool = false
 	for t: Trail in trails:
-		if t.laying and t.hot.size() > 0 and t.hot[t.hot.size() - 1] == 1:
-			hot = true
+		if t.laying and t.hot.size() >= 2 and t.hot[-1] == 1:
+			hot = _ribbon(t, eye, true, hot)
 	if hot:
-		_trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _exhaust_mat)
-		for t: Trail in trails:
-			if t.laying:
-				_ribbon(t, eye, true)
 		_trail_mesh.surface_end()
 
 
-func _ribbon(t: Trail, eye: Vector3, exhaust: bool) -> void:
+func _ribbon(t: Trail, eye: Vector3, exhaust: bool, started: bool) -> bool:
 	var n: int = t.points.size()
 	if n < 2 or t.bd == null:
-		return
+		return started
 	var bd: BoltData = t.bd
 	var life: float = maxf(bd.trail_time, 0.01)
 	for i: int in n - 1:
@@ -734,6 +727,11 @@ func _ribbon(t: Trail, eye: Vector3, exhaust: bool) -> void:
 		var side: Vector3 = seg.cross(mid - eye).normalized()
 		if not side.is_finite() or side.length_squared() < 0.5:
 			continue
+		# A fresh pod can light while only the previous rocket has a trail.
+		# Open each shared surface at its first drawable segment.
+		if not started:
+			_trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _exhaust_mat if exhaust else _smoke_mat)
+			started = true
 		var a0: Vector3 = a - side * wa
 		var a1: Vector3 = a + side * wa
 		var c0: Vector3 = c - side * wc
@@ -744,6 +742,7 @@ func _ribbon(t: Trail, eye: Vector3, exhaust: bool) -> void:
 		_vert(a0, ca, Vector2(0.0, 0.0))
 		_vert(c1, cc, Vector2(1.0, 1.0))
 		_vert(c0, cc, Vector2(1.0, 0.0))
+	return started
 
 
 func _vert(p: Vector3, c: Color, uv: Vector2) -> void:

@@ -351,8 +351,23 @@ func test_mass_and_usable_strength_needed_to_stagger() -> void:
 	assert_lt(robot.global_position.z, z - 3.0)
 
 
+func test_ground_variant_stomps_a_close_target_while_the_cannon_cools() -> void:
+	var robot := _spawn(2.6)
+	robot._cooldown = 1.5
+	var hp := player.health
+	await wait_physics_frames(10)
+	assert_eq(robot.state, HunterKiller.State.STOMP)
+	assert_eq(player.health, hp)
+	await wait_physics_frames(34)
+	assert_lt(player.health, hp)
+	assert_gt(player.global_position.y, 0.05)
+	assert_gt(robot.ground.stomp_left, 0.0)
+
+
 func test_flight_variant_climbs_banks_and_dives_after_a_rail_shot() -> void:
 	var waves := room.wave_mode
+	var pool := BoltRounds.get_for(room)
+	var previous := pool.launched
 	waves.squad = team
 	assert_has(WaveMode.composition(5), HunterKiller.ROLE)
 	assert_has(WaveMode.composition(6), HunterKiller.AIR_ROLE)
@@ -380,6 +395,7 @@ func test_flight_variant_climbs_banks_and_dives_after_a_rail_shot() -> void:
 	player.invulnerable = true
 	await wait_until(func() -> bool: return robot.state == HunterKiller.State.CUT, 5.0)
 	assert_eq(robot.state, HunterKiller.State.CUT)
+	assert_eq(pool.launched - previous, 5)
 	assert_true(robot.is_on_floor())
 	assert_false(robot.flight._exhausts[0].visible)
 	assert_eq(waves._alive(), 1)

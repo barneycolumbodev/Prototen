@@ -1,0 +1,146 @@
+class_name HK09Pilot
+extends Node
+## The scanner has its own traverse. The hull slews after it, so the pilot
+## can look around during a committed run without steering on a dime.
+
+var robot: HunterKiller
+var aim := Vector3.INF
+var contact: Node
+var shock := 0.0
+var direction := Vector3.ZERO
+var move := Vector3.ZERO
+var lift := 0.0
+var rail := false
+var secondary := false
+var saw := false
+var boost := false
+
+var _cam: Camera3D
+var _home: Transform3D
+var _fov: float
+var _shell: MeshInstance3D
+var _optics: HK09Optics
+var _sight := PhysicsRayQueryParameters3D.new()
+var _mouse := Vector2.ZERO
+var _yaw := 0.0
+var _pitch := 0.0
+var _bank := 0.0
+var _tilt := 0.0
+var _clock := 0.0
+var _heave := 0.0
+var _kick := 0.0
+
+
+func _ready() -> void:
+	var player := robot.player
+	_cam = player.camera()
+	_home = _cam.transform
+	_fov = _cam.fov
+	_yaw = robot.rotation.y + PI
+	_pitch = -atan2(maxf(0.0, robot.global_position.y - player.global_position.y) + 0.8, 10.0)
+	_sight.collision_mask = Ballistics.BULLET_MASK
+	_sight.exclude = robot.ballistic_exclude()
+	# Keep the actual hardpoints in view. Only the skinned shell surrounds
+	# the camera, and its hitboxes remain live (including the scanner).
+	_shell = robot.rig._model.find_child("HK-09 Baseline", true, false) as MeshInstance3D
+	_shell.hide()
+	player.enter_hunter(robot)
+	robot.rig.footfall.connect(_step)
+	frame(0.0)
+	_optics = HK09Optics.new()
+	_optics.robot = robot
+	add_child(_optics)
+	Sfx.play_ui(&"hk09_order", -2.0, 0.0)
+
+
+func release() -> void:
+	set_process_unhandled_input(false)
+	robot.rig.footfall.disconnect(_step)
+	_shell.show()
+	if is_instance_valid(_optics) and _optics.is_inside_tree():
+		_optics.free()
+	if is_instance_valid(_cam):
+		_cam.transform = _home
+		_cam.fov = _fov
+	if is_instance_valid(robot.player) and robot.player.piloting == robot:
+		robot.player.leave_hunter()
+		Sfx.play_ui(&"hk09_purge", -5.0, 0.0)
+	if is_inside_tree():
+		queue_free()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not robot.player.input_enabled:
+		return
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_mouse += (event as InputEventMouseMotion).relative
+	elif event is InputEventMouseButton and event.is_pressed() and not CaptureDirector.is_capturing():
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func read(delta: float) -> void:
+	var enabled := robot.player.input_enabled
+	var raw := Input.get_vector(&"look_left", &"look_right", &"look_up", &"look_down", 0.0)
+	var look := Settings.look_config()
+	_tilt = _tilt + delta if look.is_full_tilt(raw) else 0.0
+	var turn := look.look_rate(raw, _tilt) * Settings.look_sensitivity * delta + _mouse * look.mouse_deg_per_pixel
+	_mouse = Vector2.ZERO
+	if enabled:
+		var scale := robot.config.focus_sensitivity if robot._charge > 0.0 else 1.0
+		_yaw -= deg_to_rad(turn.x * scale)
+		_pitch = clampf(_pitch - deg_to_rad(turn.y * scale), -1.49, 1.40)
+	var basis := Basis(Vector3.UP, _yaw)
+	direction = -basis.z
+	var stick := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back", 0.0)
+	var cfg := robot.player.movement
+	stick = Stick.shape(stick, cfg.move_inner_deadzone, cfg.move_outer_deadzone, 1.0)
+	move = basis * Vector3(stick.x, 0, stick.y) if enabled else Vector3.ZERO
+	lift = Input.get_axis(&"slide", &"jump") if enabled else 0.0
+	rail = enabled and Input.is_action_pressed(&"fire")
+	secondary = enabled and Input.is_action_just_pressed(&"aim")
+	saw = enabled and (Input.is_action_just_pressed(&"clinch") or Input.is_action_just_pressed(&"melee"))
+	boost = enabled and Input.is_action_just_pressed(&"sprint")
+	# Aim through the scanner, then converge the actual left elbow gun on
+	# the first solid surface. The muzzle has a second cover check at fire.
+	_sight.from = _cam.global_position
+	_sight.to = _sight.from + (direction * cos(_pitch) + Vector3.UP * sin(_pitch)) * robot.config.cannon.max_range
+	var hit := robot.get_world_3d().direct_space_state.intersect_ray(_sight)
+	aim = hit.get("position", _sight.to)
+	var collider: Object = hit.get("collider")
+	var part := collider as HitboxPart
+	contact = part.target if part else null
+
+
+func _step(gait: HK09.Mode, _left: bool, _point: Vector3) -> void:
+	_heave = 1.0 if gait == HK09.Mode.SPRINT else 0.52
+	for pad: int in Input.get_connected_joypads():
+		Input.start_joy_vibration(pad, 0.06, 0.22 * _heave, 0.07)
+
+
+func impulse(amount: float) -> void:
+	shock = maxf(shock, amount)
+	_kick = maxf(_kick, amount)
+	for pad: int in Input.get_connected_joypads():
+		Input.start_joy_vibration(pad, amount * 0.64, amount, 0.16)
+
+
+func frame(delta: float) -> void:
+	var cfg := robot.config
+	_clock += delta
+	shock = move_toward(shock, 0.0, delta * 3.0)
+	_heave = move_toward(_heave, 0.0, delta * 5.0)
+	_kick *= exp(-delta * 12.0)
+	var speed := robot.get_real_velocity()
+	var air := robot.state == HunterKiller.State.FLIGHT
+	var cant := clampf(speed.dot(Basis(Vector3.UP, _yaw).x) * -0.009, -0.09, 0.09) if air else 0.0
+	_bank = lerpf(_bank, cant, 1.0 - exp(-7.0 * delta))
+	var y := cfg.scanner_height - cfg.step_dip * _heave
+	if robot.rig.mode == HK09.Mode.BRACE:
+		y -= 0.20 * sin(PI * clampf(robot.rig._elapsed, 0.0, 1.0))
+	var shake := sin(_clock * 84.0) * shock * 0.014
+	var angle := Vector3(_pitch + _kick * cfg.impact_pitch + shake, _yaw, _bank + shake * 0.6)
+	robot.player.global_position = robot.global_position
+	_cam.global_transform = Transform3D(Basis.from_euler(angle), robot.global_position + Vector3.UP * y)
+	var focus := clampf(robot._charge / cfg.cannon.charge_time, 0, 1)
+	var zoom := Settings.vertical_fov + clampf(speed.length() - 3.0, 0.0, 9.0) - cfg.focus_degrees * focus
+	_cam.fov = lerpf(_cam.fov, zoom, 1.0 if delta == 0 else 1.0 - exp(-8.0 * delta))

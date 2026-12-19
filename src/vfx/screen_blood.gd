@@ -23,6 +23,7 @@ var _view: Control
 
 
 func _ready() -> void:
+	add_to_group(&"operative_hud")
 	layer = 40
 	_view = Control.new()
 	_view.set_anchors_preset(Control.PRESET_FULL_RECT)

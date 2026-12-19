@@ -13,6 +13,7 @@ const HELP: Dictionary[String, String] = {
 	"tuning": "Adjust individual weapons, movement and assistance.",
 	"map": "Leave this session and start the next map in Sandbox.",
 	"waves": "Switch enemy spawns on or off.",
+	"drill": "Borrow an RK-8. Aim at the scanner and tap LB to take over. Stop Wave mode to end the drill.",
 	"bench": "Measure frame times during a camera sweep. This moves your character.",
 	"sweep": "Compare the cost of each visual effect. This moves your character.",
 	"main_menu": "Return to the title screen. Your current session will end.",
@@ -105,6 +106,7 @@ func open() -> void:
 	_buttons["skip_step"].visible = camp
 	_buttons["map"].visible = not survival
 	_buttons["waves"].visible = not survival and not camp
+	_buttons["drill"].visible = not camp and not survival and scene != null and _scene_path() == "res://src/levels/test_room.tscn"
 	# Running a second benchmark would overwrite the first one's saved settings.
 	_buttons["bench"].visible = not Settings.adaptive.held
 	_buttons["sweep"].visible = not survival and not Settings.adaptive.held and scene != null and scene.has_node(^"FeatureSweep")
@@ -257,6 +259,7 @@ func _build() -> void:
 	_add(Page.SESSION, "tuning", "Gun tuning", _on_tuning)
 	_add(Page.SESSION, "map", "Switch map", _on_map)
 	_add(Page.SESSION, "waves", "Enemies", _on_waves)
+	_add(Page.SESSION, "drill", "Hunter-Killer drill", _on_drill)
 	_add(Page.SESSION, "bench", "Run benchmark", _on_bench)
 	_add(Page.SESSION, "sweep", "Map cost test", _on_sweep)
 	_add(Page.SESSION, "main_menu", "Main menu", _ask_to_leave.bind("main_menu"))
@@ -463,6 +466,9 @@ func _refresh() -> void:
 	_values["map"].text = MAPS[maps[(maps.find(_scene_path()) + 1) % maps.size()]]
 	_buttons["waves"].text = "Enemies" if wm is RollingSpawner else "Wave mode"
 	_values["waves"].text = "Stop" if running == true else "Start"
+	if wm and wm.has_method(&"start_drill"):
+		_buttons["drill"].visible = _buttons["drill"].visible and running != true
+		_values["drill"].text = "HK-09F   /   Flight" if wm.get(&"air_drill") else "HK-09   /   Ground"
 	_values["bench"].text = "%d s" % roundi(BENCH_SECONDS)
 	_values["sweep"].text = "%d s" % roundi(FeatureSweep.total_seconds())
 	_value("gore", Settings.gore_name())
@@ -544,6 +550,13 @@ func _on_skip_step() -> void:
 func _on_tips() -> void:
 	TutorialStore.reset_tips()
 	_notice.text = "Every Survival tip will show again, once each."
+
+
+func _on_drill() -> void:
+	close()
+	var waves := get_tree().current_scene.get_node_or_null(^"WaveMode")
+	if waves and waves.has_method(&"start_drill"):
+		waves.call(&"start_drill")
 
 
 func _on_waves() -> void:

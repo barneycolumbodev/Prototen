@@ -146,7 +146,7 @@ func begin() -> void:
 ## True if the operative could start it now: close, looking at him, alive.
 func can_start() -> bool:
 	var p: Player = _player()
-	if p == null or p.dead or not is_instance_valid(boss) or not boss.boss or not boss.boss.is_down():
+	if p == null or p.dead or p.piloting or not is_instance_valid(boss) or not boss.boss or not boss.boss.is_down():
 		return false
 	var to: Vector3 = boss.body.head_position() - p.camera().global_position
 	var flat: Vector3 = Vector3(to.x, 0.0, to.z)

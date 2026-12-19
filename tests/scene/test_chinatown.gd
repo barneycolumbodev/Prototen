@@ -66,6 +66,9 @@ func test_walls_stop_bullets_but_clip_walls_do_not() -> void:
 
 
 func test_spawns_start_with_eight_out_of_sight() -> void:
+	# The HK-09F can finish an unmoving player before the last arrival,
+	# which pauses the spawn clock for respawn. Keep the observer alive.
+	map.player.invulnerable = true
 	var seen: Array[bool] = []
 	var dist: Array[float] = []
 	var space: PhysicsDirectSpaceState3D = map.get_world_3d().direct_space_state
@@ -119,6 +122,7 @@ func test_flying_and_ground_hunters_share_the_cooldown_and_living_slot() -> void
 
 
 func test_three_more_when_fewer_than_four_fight() -> void:
+	map.player.invulnerable = true
 	map.wave_mode.start()
 	await wait_seconds(cfg.spawn_gap * cfg.start_count + 1.5)
 	assert_eq(map.wave_mode.spawned_total, 8)

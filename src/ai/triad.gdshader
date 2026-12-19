@@ -57,6 +57,7 @@ uniform vec3 rim_color : source_color = vec3(0.62, 0.72, 0.85);
 uniform float rim_strength = 0.8;
 uniform float rim_alive : hint_range(0.0, 1.0) = 1.0;
 uniform float fill_light = 0.3;
+#include "res://src/ui/hk09/heat.gdshaderinc"
 // Severed pieces (EnemyBody.SEGMENT_ORDER): bit i hides segment i + 1.
 uniform int severed_mask = 0;
 // The body (slot 0, not the head or hands) is drawn this much inside its
@@ -299,6 +300,7 @@ void fragment() {
 	// Fill: as if lit softly from the viewer, a little more with distance.
 	float fill = fill_light * (0.35 + 0.65 * facing) * (0.5 + 0.5 * smoothstep(3.0, 20.0, dist)) * (0.35 + 0.65 * rim_alive);
 	EMISSION = rim_color * rim + col * fill * (1.0 - c);
+	hk09_signature(facing, ALBEDO, EMISSION);
 	ROUGHNESS = mix(mix(rough, 0.18, wet), 0.95, c);
 	METALLIC = metal * (1.0 - wet);
 	SPECULAR = mix(0.5, 0.65, wet);

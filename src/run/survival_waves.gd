@@ -62,7 +62,9 @@ static func compose(wave: int, cfg: SurvivalConfig, rng: RandomNumberGenerator) 
 			left -= cost_of(r, cfg)
 	# Debuts first.
 	for e: WaveEnemy in cfg.roster:
-		if e.first_wave == wave and not counts.has(e.role):
+		# Both chassis share a single wave slot. Introduce the turbines next.
+		var flight_debut := e.role == HunterKiller.ROLE and wave == e.first_wave + 1
+		if (e.first_wave == wave or flight_debut) and not counts.has(e.role):
 			out.append(e.role)
 			counts[e.role] = 1
 			left -= e.cost

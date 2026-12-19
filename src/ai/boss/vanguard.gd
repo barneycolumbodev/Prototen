@@ -23,7 +23,7 @@ func status_text() -> String:
 
 
 func decide() -> void:
-	var p: Player = _player()
+	var p := e.combat_target()
 	if not p or phase != Phase.HUNT:
 		return
 	if e.sees_player:
@@ -41,7 +41,7 @@ func decide() -> void:
 
 func act(delta: float) -> void:
 	_tick_timers(delta)
-	var p: Player = _player()
+	var p := e.combat_target()
 	e.body.set_stance(&"loco")
 	match phase:
 		Phase.HUNT:

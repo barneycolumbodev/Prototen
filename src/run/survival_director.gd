@@ -24,6 +24,7 @@ var objective_completed: bool = false
 ## Plays his entrance (off in tests that drive the fight directly).
 var boss_intro: bool = true
 var _last_left: int = -2
+var _tall_retries := 0
 
 
 ## Sets up the squad and cover; no one comes until begin_wave().
@@ -36,7 +37,7 @@ func start() -> void:
 	spawned_total = 0
 	wave = 0
 	for e: WaveEnemy in survival.roster:
-		if e.role != AttackDog.ROLE:
+		if e.role not in [AttackDog.ROLE, HunterKiller.ROLE]:
 			enemy_config(e.role)
 		if e.first_wave <= 2:
 			_fill_looks(e.role, LOOKS_AHEAD + 2)
@@ -57,6 +58,7 @@ func begin_wave(n: int) -> void:
 	queue = SurvivalWaves.compose(n, survival, _rng)
 	in_wave = true
 	_timer = 1.2
+	_tall_retries = 0
 	_last_left = -2
 	# Looks for this wave's roles start baking now.
 	var seen: Array[String] = []
@@ -144,9 +146,20 @@ func _process(delta: float) -> void:
 		_timer -= delta
 		var need: int = 2 if queue[0] == "mg42_gunner" else 1
 		if _timer <= 0.0 and alive() + need <= config.max_alive:
-			var i: int = pick_spawn()
+			var tall := queue[0] == HunterKiller.ROLE
+			var i := pick_spawn(true, tall)
+			# A concealed doorway can fit a man but never a turbine frame.
+			# Keep sending the rest of the squad while waiting for a tall slot.
+			if tall and i < 0:
+				_tall_retries += 1
+				if queue.size() > 1:
+					queue.append(queue.pop_front())
+				elif _tall_retries >= 12:
+					queue[0] = "enforcer"
 			if i >= 0:
 				var role: String = queue.pop_front()
+				if tall and wave % 2 == 1:
+					role = HunterKiller.AIR_ROLE
 				_spawn_role(role, spawn_points[i])
 				_timer = config.spawn_gap
 			else:
@@ -169,6 +182,10 @@ func _process(delta: float) -> void:
 
 ## End of a wave: the surrendered and crawling go, bodies beyond the cap go.
 func clear_out() -> void:
+	if _hunter_alive() and hunter.hacked:
+		hunter.end_hack()
+		hunter.queue_free()
+		hunter = null
 	_clear_objective()
 	for e: Enemy in enemies.duplicate():
 		if is_instance_valid(e) and e.alive and e.state in [Enemy.State.SURRENDER, Enemy.State.CRAWL]:

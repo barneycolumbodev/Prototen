@@ -23,6 +23,8 @@ var switchback: Switchback
 var parts: Dictionary[int, ActivePart] = {}
 ## The slot LB fires (0 = no actives installed).
 var selected: int = 0
+## The LB press that returned from a Hunter was handled in the physics tick.
+var skip_use := false
 ## Last selected trigger-using hand. Selecting RX-9, a dash, etc. leaves it alone.
 var _prefer_left: bool = false
 var _recon_layer: CanvasLayer
@@ -285,8 +287,9 @@ func _process(_delta: float) -> void:
 	for i: int in SELECT.size():
 		if Input.is_action_just_pressed(SELECT[i]):
 			select(i + 1)
-	if Input.is_action_just_pressed(USE):
+	if not skip_use and Input.is_action_just_pressed(USE):
 		use_selected()
+	skip_use = false
 
 
 func _on_died() -> void:
