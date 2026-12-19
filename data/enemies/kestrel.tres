@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="KestrelConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/ai/hk09/kestrel_config.gd" id="1"]
+[ext_resource type="Resource" path="res://data/enemies/weapons/kestrel_pod.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+launcher = ExtResource("2")
+altitude = 5.4
+standoff = 16.0
+climb_speed = 8.5
+approach_speed = 12.0
+strafe_speed = 20.0
+acceleration = 56.0
+bank_degrees = 32.0
+pass_seconds = 1.75
+hover_seconds = 0.65
+engine_interrupt_damage = 100.0
+salvo_interval = 5.1
+lead_seconds = 0.23
+min_flight_seconds = 0.72
+loft = 2.6

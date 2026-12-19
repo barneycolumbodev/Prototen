@@ -57,6 +57,15 @@ func test_walls_stop_bullets_but_clip_walls_do_not() -> void:
 	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
 		ChinatownMap.b2g([-30.0, 6.0, 1.2]), ChinatownMap.b2g([-30.0, -2.0, 1.2]), Ballistics.LAYER_WORLD)
 	assert_false(space.intersect_ray(q).is_empty(), "warehouse wall blocks bullets")
+	# The market has two sloping roof panels. A Kestrel should be able
+	# to fire through the open ends, but never through the corrugated sheet.
+	for z: float in [2.1, 9.9]:
+		var roof := PhysicsRayQueryParameters3D.create(Vector3(1, 4, z), Vector3(1, 9, z), HunterKiller.COVER)
+		var hit := space.intersect_ray(roof)
+		assert_false(hit.is_empty())
+		if not hit.is_empty():
+			var point: Vector3 = hit["position"]
+			assert_almost_eq(point.y, 6.25, 0.1)
 	# Out over the water: only a clip wall, invisible to bullets
 	var w: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
 		ChinatownMap.b2g([0.0, -20.0, 1.5]), ChinatownMap.b2g([0.0, -40.0, 1.5]), Ballistics.LAYER_WORLD)
@@ -66,6 +75,7 @@ func test_walls_stop_bullets_but_clip_walls_do_not() -> void:
 
 
 func test_spawns_start_with_eight_out_of_sight() -> void:
+	map.player.invulnerable = true
 	var seen: Array[bool] = []
 	var dist: Array[float] = []
 	var space: PhysicsDirectSpaceState3D = map.get_world_3d().direct_space_state
@@ -119,6 +129,8 @@ func test_flying_and_ground_hunters_share_the_cooldown_and_living_slot() -> void
 
 
 func test_three_more_when_fewer_than_four_fight() -> void:
+	# A lethal salvo would restart the round and reset the arrival count.
+	map.player.invulnerable = true
 	map.wave_mode.start()
 	await wait_seconds(cfg.spawn_gap * cfg.start_count + 1.5)
 	assert_eq(map.wave_mode.spawned_total, 8)

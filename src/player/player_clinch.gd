@@ -474,7 +474,7 @@ func target() -> Node3D:
 	var best_score: float = INF
 	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
 		var robot := n as HunterKiller
-		if robot and robot.alive and player.hand_free(&"right", self):
+		if robot and not robot.flight and robot.operational() and player.hand_free(&"right", self):
 			var gap := robot.global_position - me
 			if absf(gap.y) > 1.25:
 				continue
@@ -657,7 +657,7 @@ func _press() -> void:
 ## This is a counter, never a hold. Stowing the gun reserves both hands and
 ## keeps every RT edge out of weapon fire, including a charged shot.
 func _start_struggle(robot: HunterKiller) -> void:
-	if not robot.operational() or not player.hand_free(&"right", self) or not player.hand_free(&"left", self):
+	if robot.flight or not robot.operational() or not player.hand_free(&"right", self) or not player.hand_free(&"left", self):
 		return
 	player.claim_hand(&"left", self)
 	player.claim_hand(&"right", self)
