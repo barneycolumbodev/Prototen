@@ -72,7 +72,8 @@
 						"POSITION":0,
 						"NORMAL":1,
 						"TEXCOORD_0":2,
-						"TANGENT":3
+						"TANGENT":3,
+						"TEXCOORD_1":15
 					},
 					"indices":4,
 					"material":0
@@ -87,7 +88,8 @@
 						"POSITION":5,
 						"NORMAL":6,
 						"TEXCOORD_0":7,
-						"TANGENT":8
+						"TANGENT":8,
+						"TEXCOORD_1":16
 					},
 					"indices":9,
 					"material":0
@@ -102,7 +104,8 @@
 						"POSITION":10,
 						"NORMAL":11,
 						"TEXCOORD_0":12,
-						"TANGENT":13
+						"TANGENT":13,
+						"TEXCOORD_1":17
 					},
 					"indices":14,
 					"material":0
@@ -270,6 +273,24 @@
 			"componentType":5123,
 			"count":1176,
 			"type":"SCALAR"
+		},
+		{
+			"bufferView":15,
+			"count":2896,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":16,
+			"count":642,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":17,
+			"count":686,
+			"componentType":5126,
+			"type":"VEC2"
 		}
 	],
 	"bufferViews":[
@@ -362,6 +383,24 @@
 			"byteLength":2352,
 			"byteOffset":218424,
 			"target":34963
+		},
+		{
+			"buffer":0,
+			"byteOffset":220776,
+			"byteLength":23168,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteOffset":243944,
+			"byteLength":5136,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteOffset":249080,
+			"byteLength":5488,
+			"target":34962
 		}
 	],
 	"samplers":[
@@ -372,7 +411,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":220776,
+			"byteLength":254568,
 			"uri":"dl1_dorsal_load_frame.bin"
 		}
 	]

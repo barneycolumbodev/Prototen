@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="PartData" load_steps=9 format=3]
+[gd_resource type="Resource" script_class="PartData" load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://src/body/part_data.gd" id="1"]
 [ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
@@ -25,12 +25,9 @@ mul = 1.05
 
 [sub_resource type="Resource" id="vis_0"]
 script = ExtResource("3")
-socket = &"head"
-shape = 1
-size = Vector3(0.07, 0.012, 0.05)
-offset = Vector3(0.0, 0.15, -0.03)
-rotation_deg = Vector3(0.0, 0.0, 0.0)
-finish = "hardware"
+socket = &"root"
+scene_path = "res://assets/augments/passives/tg6_threat_graph/tg6_threat_graph.gltf"
+model_space = true
 
 [resource]
 script = ExtResource("1")

@@ -43,21 +43,9 @@ mul = 0.92
 
 [sub_resource type="Resource" id="vis_0"]
 script = ExtResource("3")
-socket = &"thigh.L"
-shape = 1
-size = Vector3(0.02, 0.38, 0.02)
-offset = Vector3(0.07, 0.2, 0.0)
-rotation_deg = Vector3(0.0, 0.0, 0.0)
-finish = "hardware"
-
-[sub_resource type="Resource" id="vis_1"]
-script = ExtResource("3")
-socket = &"thigh.R"
-shape = 1
-size = Vector3(0.02, 0.38, 0.02)
-offset = Vector3(-0.07, 0.2, 0.0)
-rotation_deg = Vector3(0.0, 0.0, 0.0)
-finish = "hardware"
+socket = &"root"
+scene_path = "res://assets/augments/passives/lf8_leg_frame/lf8_leg_frame.gltf"
+model_space = true
 
 [resource]
 script = ExtResource("1")
@@ -72,4 +60,4 @@ capacity = 2
 modifiers = Array[ExtResource("2")]([SubResource("mod_0"), SubResource("mod_1"), SubResource("mod_2"), SubResource("mod_3"), SubResource("mod_4"), SubResource("mod_5")])
 requirements = Array[ExtResource("4")]([])
 synergy = ""
-visuals = Array[ExtResource("3")]([SubResource("vis_0"), SubResource("vis_1")])
+visuals = Array[ExtResource("3")]([SubResource("vis_0")])

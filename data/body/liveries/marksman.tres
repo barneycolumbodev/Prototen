@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="BodyColors" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/body/body_colors.gd" id="1"]
+
+[resource]
+resource_name = "Marksman"
+script = ExtResource("1")
+colors = Dictionary[StringName, Color]({
+&"helmet": Color(0.52157, 0.58431, 0.60392, 1),
+&"visor": Color(0.14902, 0.25882, 0.31765, 1),
+&"undersuit": Color(0.14510, 0.18824, 0.21176, 1),
+&"torso": Color(0.27843, 0.34902, 0.38039, 1),
+&"arms": Color(0.41176, 0.48627, 0.50980, 1),
+&"hands": Color(0.23529, 0.29412, 0.32157, 1),
+&"legs": Color(0.27451, 0.32549, 0.35686, 1),
+&"boots": Color(0.14118, 0.16471, 0.18824, 1),
+&"trim": Color(0.63922, 0.70196, 0.70980, 1),
+&"lights": Color(0.43137, 0.86275, 1.00000, 1),
+&"hardware": Color(0.27843, 0.34902, 0.38039, 1)
+})
+finishes = Dictionary[StringName, int]({
+&"visor": 3,
+&"helmet": 2,
+&"arms": 2,
+&"trim": 4
+})

@@ -26,7 +26,8 @@ extends CanvasLayer
 ## LB switches to the Colours page (docs/design.md §3.7): one row per suit
 ## piece and per installed part with hardware. Left/right steps through the
 ## palette, A opens the sliders (hue, saturation, brightness, finish), X
-## puts the piece back the way it was built.
+## puts the piece back the way it was built. RB previews a livery for the
+## outfit, just the suit or just the hardware. A applies, B cancels.
 
 const STUDIO_SKY: Shader = preload("res://src/ui/studio_sky.gdshader")
 ## Passive rows, top to bottom.
@@ -40,6 +41,16 @@ const ORDER: Array[int] = [
 const COLUMNS: int = 4
 enum Page { LOADOUT, COLOURS }
 const SLIDERS: Array[String] = ["Hue", "Saturation", "Brightness", "Finish"]
+const LIVERIES: Array[BodyColors] = [
+	preload("res://data/body/liveries/ghost.tres"),
+	preload("res://data/body/liveries/juggernaut.tres"),
+	preload("res://data/body/liveries/marksman.tres"),
+	preload("res://data/body/liveries/reaper.tres"),
+	preload("res://data/body/liveries/handler.tres"),
+	preload("res://data/body/liveries/wraith.tres"),
+]
+const SCOPES: Array[String] = ["Whole outfit", "Suit only", "Hardware only"]
+const COLOUR_ROWS: int = 22
 const C_GOOD: String = "#5cdcc6"
 const C_BAD: String = "#e0705a"
 const C_DIM: String = "#7d8b8b"
@@ -81,6 +92,10 @@ var editing: bool = false
 var slider: int = 0
 var _channels: Array[StringName] = []
 var _channel_labels: Array[String] = []
+## A separate preview keeps browsing, cancelling and closing non-destructive.
+var _livery_preview: BodyColors
+var _livery_index: int = 0
+var _scope: BodyColors.Scope = BodyColors.Scope.OUTFIT
 
 var _presets: Array[BodyLoadout] = []
 var _viewport: SubViewport
@@ -342,8 +357,8 @@ func _build_stage() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0, 0, 0, 0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.25, 0.28, 0.33)
-	env.ambient_light_energy = 0.6
+	env.ambient_light_color = Color(0.48, 0.53, 0.58)
+	env.ambient_light_energy = 0.95
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.glow_enabled = true
 	# A studio sky that is only reflected (the background stays transparent):
@@ -362,8 +377,8 @@ func _build_stage() -> void:
 	_viewport.add_child(_cam)
 	_place_camera()
 	# Key (warm, front right), two cool rims from behind, a faint fill.
-	for spec: Array in [[Vector3(-35, 35, 0), Color(1.0, 0.94, 0.87), 0.5], [Vector3(-20, 145, 0), Color(0.55, 0.85, 1.0), 0.75],
-			[Vector3(-15, -140, 0), Color(0.8, 0.9, 1.0), 0.55], [Vector3(-5, -50, 0), Color(0.85, 0.85, 1.0), 0.1]]:
+	for spec: Array in [[Vector3(-35, 35, 0), Color(1.0, 0.94, 0.87), 1.6], [Vector3(-20, 145, 0), Color(0.55, 0.85, 1.0), 1.2],
+			[Vector3(-15, -140, 0), Color(0.8, 0.9, 1.0), 0.95], [Vector3(-5, -50, 0), Color(0.85, 0.85, 1.0), 0.35]]:
 		var l: DirectionalLight3D = DirectionalLight3D.new()
 		l.rotation_degrees = spec[0]
 		l.light_color = spec[1]
@@ -451,6 +466,8 @@ func open() -> void:
 		return
 	if appearance == null:
 		_build_stage()
+	if player:
+		appearance.sync_weapon(player.weapon())
 	var src_lo: BodyLoadout = player.loadout if player else _menu_loadout
 	var src_colors: BodyColors = player.colors if player else _menu_colors
 	working = src_lo.copy()
@@ -458,6 +475,7 @@ func open() -> void:
 	appearance.colors = working_colors
 	colors_changed = false
 	editing = false
+	_livery_preview = null
 	changed = false
 	page = Page.LOADOUT
 	# Start where the trouble is: an offline part (the HUD said it needs
@@ -500,6 +518,7 @@ func toggle_helmet() -> void:
 
 func close() -> void:
 	visible = false
+	_livery_preview = null
 	if menu_mode:
 		# The figure goes back to what was built (not the last tile browsed).
 		_menu_loadout = working
@@ -528,7 +547,7 @@ func close() -> void:
 	closed.emit()
 
 
-## Whole body, or (zoom 1) close on the chest and shoulders.
+## Whole body or LT close-up. On the Colours page frame the piece being painted.
 func _place_camera() -> void:
 	if _cam == null:
 		return
@@ -536,8 +555,22 @@ func _place_camera() -> void:
 	# Both shoulder hardpoints must fit side by side in the narrow preview.
 	var part: PartData = library.find(selected)
 	var distance: float = 2.92 if part and part.location == PartData.Location.BACK else 2.15
-	var pos: Vector3 = Vector3(0, 1.02, 5.6).lerp(Vector3(0, 1.36, distance), z)
-	var look: Vector3 = Vector3(0, 0.98, 0).lerp(Vector3(0, 1.3, 0), z)
+	var height: float = 1.3
+	if page == Page.COLOURS:
+		distance = 2.65 if _livery_preview or channel() not in BodyColors.SUIT_CHANNELS else 2.35
+		if not _livery_preview:
+			match channel():
+				&"helmet", &"visor":
+					height = 1.55
+				&"hands":
+					height = 0.9
+				&"legs":
+					height = 0.62
+				&"boots":
+					height = 0.38
+	var full: float = 4.35 if page == Page.COLOURS else 5.6
+	var pos: Vector3 = Vector3(0, 1.02, full).lerp(Vector3(0, height + 0.06, distance), z)
+	var look: Vector3 = Vector3(0, 0.98, 0).lerp(Vector3(0, height, 0), z)
 	_cam.look_at_from_position(pos, look)
 
 
@@ -739,6 +772,7 @@ func remove_selected() -> bool:
 func set_page(p: Page) -> void:
 	page = p
 	editing = false
+	_livery_preview = null
 	Sfx.play_ui(&"wheel_tick", -8.0, 0.02)
 	_refresh()
 	if page == Page.LOADOUT:
@@ -854,7 +888,8 @@ func _refresh() -> void:
 		return
 	working_body = BodyModel.new(body_config(), working)
 	preview = _make_preview()
-	_place_camera()
+	if _pivot:
+		_stage_box.size_flags_stretch_ratio = 0.97 if page == Page.COLOURS else 0.45
 	preview_body = BodyModel.new(body_config(), preview)
 	preview_body.heat_j = player.body.heat_j if player else 0.0
 	if appearance:
@@ -864,11 +899,13 @@ func _refresh() -> void:
 	_grid_page.visible = page == Page.LOADOUT
 	_list_box.visible = page == Page.COLOURS
 	_button_bar.visible = page == Page.LOADOUT
+	_text.add_theme_font_size_override("normal_font_size", 14 if page == Page.COLOURS else 12)
+	_text.add_theme_font_size_override("bold_font_size", 15 if page == Page.COLOURS else 13)
 	if page == Page.COLOURS:
 		_build_channels()
-		_list.text = _colour_list_text()
-		_text.text = _colour_card()
+		_refresh_colour_text()
 		return
+	_place_camera()
 	_update_fix_ids()
 	_paint_tiles()
 	_header.text = _header_text()
@@ -1109,13 +1146,19 @@ func _is_light(ch: StringName) -> bool:
 ## Puts a colour on the channel under the cursor.
 func paint(c: Color) -> void:
 	working_colors.set_color(channel(), c)
+	_apply_colours()
+
+
+func _apply_colours() -> void:
 	colors_changed = true
 	if appearance:
-		appearance.rebuild()
+		appearance.colors = working_colors
+		appearance.repaint()
 	_refresh_colour_text()
 
 
 func _refresh_colour_text() -> void:
+	_place_camera()
 	_list.text = _colour_list_text()
 	_text.text = _colour_card()
 
@@ -1139,13 +1182,10 @@ func _palette_index(ch: StringName) -> int:
 ## Left/right on a channel: the next palette colour ("as built" sits before the first).
 func step_palette(step: int) -> void:
 	var ch: StringName = channel()
-	var i: int = _palette_index(ch) + step
-	if i < 0 or i >= BodyColors.PALETTE.size():
+	var i: int = wrapi(_palette_index(ch) + step, -1, BodyColors.PALETTE.size())
+	if i < 0:
 		working_colors.colors.erase(ch)
-		colors_changed = true
-		if appearance:
-			appearance.rebuild()
-		_refresh_colour_text()
+		_apply_colours()
 		return
 	var swatch: Color = BodyColors.PALETTE[i][1]
 	paint(swatch)
@@ -1158,10 +1198,7 @@ func step_slider(step: int) -> void:
 		if _is_light(ch):
 			return
 		working_colors.set_finish(ch, wrapi(working_colors.finish(ch) + step, 0, BodyColors.FINISH_NAMES.size()))
-		colors_changed = true
-		if appearance:
-			appearance.rebuild()
-		_refresh_colour_text()
+		_apply_colours()
 		return
 	var c: Color = _start_color(ch)
 	var h: float = c.h
@@ -1182,10 +1219,7 @@ func step_slider(step: int) -> void:
 ## X: the channel goes back to the way it was built.
 func reset_channel() -> void:
 	working_colors.clear(channel())
-	colors_changed = true
-	if appearance:
-		appearance.rebuild()
-	_refresh_colour_text()
+	_apply_colours()
 
 
 func _colour_input(event: InputEvent) -> bool:
@@ -1193,6 +1227,16 @@ func _colour_input(event: InputEvent) -> bool:
 		toggle_helmet()
 	elif event.is_action_pressed(&"pause"):
 		close()
+	elif _livery_preview:
+		return _livery_input(event)
+	elif event.is_action_pressed(&"menu_jump"):
+		editing = false
+		_scope = BodyColors.Scope.OUTFIT
+		for i: int in LIVERIES.size():
+			if LIVERIES[i].resource_name == working.display_name:
+				_livery_index = i
+				break
+		_preview_livery(_livery_index)
 	elif event.is_action_pressed(&"ui_cancel"):
 		if editing:
 			editing = false
@@ -1210,7 +1254,7 @@ func _colour_input(event: InputEvent) -> bool:
 	elif event.is_action_pressed(&"ui_up", true) or event.is_action_pressed(&"ui_down", true):
 		var step: int = -1 if event.is_action_pressed(&"ui_up", true) else 1
 		if editing:
-			slider = wrapi(slider + step, 0, SLIDERS.size())
+			slider = wrapi(slider + step, 0, 3 if _is_light(channel()) else SLIDERS.size())
 		else:
 			color_row = wrapi(color_row + step, 0, _channels.size())
 		Sfx.play_ui(&"wheel_tick", -12.0, 0.02)
@@ -1227,27 +1271,149 @@ func _colour_input(event: InputEvent) -> bool:
 	return true
 
 
-func _chip(ch: StringName) -> String:
-	if not working_colors.has(ch):
-		return "[color=%s][ -- ][/color]" % C_DIM
-	return "[bgcolor=#%s]      [/bgcolor]" % working_colors.color(ch).to_html(false)
+func _livery_input(event: InputEvent) -> bool:
+	if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"menu_jump"):
+		_livery_preview = null
+		appearance.colors = working_colors
+		appearance.repaint()
+		_refresh_colour_text()
+	elif event.is_action_pressed(&"ui_accept"):
+		working_colors = _livery_preview
+		_livery_preview = null
+		colors_changed = true
+		_refresh_colour_text()
+		Sfx.play_ui(&"draw", -8.0)
+	elif event.is_action_pressed(&"reload"):
+		_preview_livery(LIVERIES.size())
+	elif event.is_action_pressed(&"ui_up", true) or event.is_action_pressed(&"ui_down", true):
+		var step: int = -1 if event.is_action_pressed(&"ui_up", true) else 1
+		_preview_livery(wrapi(_livery_index + step, 0, LIVERIES.size() + 1))
+	elif event.is_action_pressed(&"ui_left", true) or event.is_action_pressed(&"ui_right", true):
+		var step: int = -1 if event.is_action_pressed(&"ui_left", true) else 1
+		_scope = wrapi(_scope + step, 0, SCOPES.size()) as BodyColors.Scope
+		_preview_livery(_livery_index)
+	else:
+		return false
+	return true
 
 
-func _colour_list_text() -> String:
+func _preview_livery(index: int) -> void:
+	_livery_index = index
+	var livery: BodyColors = LIVERIES[index] if index < LIVERIES.size() else null
+	_livery_preview = working_colors.with_livery(livery, _channels, _scope)
+	_place_camera()
+	appearance.colors = _livery_preview
+	appearance.repaint()
+	_list.text = _livery_list()
+	_text.text = _livery_card(livery)
+	Sfx.play_ui(&"wheel_tick", -10.0, 0.02)
+
+
+func _livery_list() -> String:
 	var lines: PackedStringArray = PackedStringArray()
-	lines.append("[b]COLOURS[/b]  [color=%s]%s[/color]" % [C_NAME, working.display_name])
-	lines.append("[color=%s]Each piece keeps the look it was built with until you paint it.[/color]" % C_DIM)
+	lines.append("[font_size=21][b]LIVERIES[/b][/font_size]     [color=%s]LOADOUT   %s[/color]" % [C_DIM, working.display_name.to_upper()])
+	lines.append("")
+	var scopes: PackedStringArray = PackedStringArray()
+	for i: int in SCOPES.size():
+		scopes.append("[color=%s]%s[/color]" % [C_GOOD if i == _scope else C_DIM, SCOPES[i].to_upper()])
+	lines.append("‹    " + "      ".join(scopes) + "    ›")
+	lines.append("")
+	var table: String = "[table=3]"
+	for i: int in LIVERIES.size() + 1:
+		var selected_row: bool = _livery_index == i
+		var ink: String = C_GOOD if selected_row else C_DIM
+		var cell: String = "[cell padding=6,10,6,10" + (" bg=#173a36" if selected_row else "") + "]"
+		var label: String = "As built"
+		var swatches: String = "[color=%s]Restore original materials[/color]" % C_DIM
+		if i < LIVERIES.size():
+			var livery: BodyColors = LIVERIES[i]
+			label = livery.resource_name
+			swatches = ""
+			for ch: StringName in [&"undersuit", &"torso", &"arms", &"helmet", &"trim", &"lights"]:
+				swatches += "[bgcolor=#%s]         [/bgcolor]" % livery.color(ch).to_html(false)
+		var marker: String = ">" if selected_row else " "
+		table += "%s[color=%s]%s  %02d[/color][/cell]" % [cell, ink, marker, i + 1]
+		table += "%s[b][color=%s]%s[/color][/b]    [/cell]" % [cell, C_GOOD if selected_row else "#ffffff", label.to_upper()]
+		table += "%s%s[/cell]" % [cell, swatches]
+	lines.append(table + "[/table]")
+	lines.append("")
+	lines.append("[color=%s]Up/down   Livery      Left/right   What to paint      X   As built[/color]" % C_DIM)
+	lines.append("[b]A   Apply      B   Cancel[/b]      Y   Helmet" + ("" if menu_mode else "      LT   Zoom      RS   Turn"))
+	return "\n".join(lines)
+
+
+func _livery_card(livery: BodyColors) -> String:
+	var lines: PackedStringArray = PackedStringArray()
+	var name_text: String = livery.resource_name if livery else "As built"
+	lines.append("[font_size=21][b][color=%s]%s[/color][/b][/font_size]    [color=%s]PREVIEW[/color]" % [C_NAME, name_text.to_upper(), C_GOOD])
+	lines.append("[color=%s]%s[/color]" % [C_DIM, SCOPES[_scope]])
 	lines.append("")
 	var table: String = "[table=3]"
 	for i: int in _channels.size():
 		var ch: StringName = _channels[i]
+		var suit: bool = ch in BodyColors.SUIT_CHANNELS
+		if not BodyColors.in_scope(ch, _scope):
+			continue
+		var label: String = _channel_labels[i]
+		if not suit:
+			# The same shell and lamp paints are applied to every mounted part.
+			label = "Part lights" if _is_light(ch) else "Hardware"
+		var finish: int = _livery_preview.finish(ch)
+		var detail: String = "as built"
+		if _livery_preview.has(ch):
+			detail = "#" + _livery_preview.color(ch).to_html(false).to_upper()
+			if finish != BodyColors.Finish.DEFAULT:
+				detail += "   " + BodyColors.FINISH_NAMES[finish]
+		table += "[cell padding=0,3,0,3]%s  [/cell][cell]%s  [/cell][cell][color=%s]%s[/color][/cell]" % [
+			label, _chip(ch), C_DIM, detail]
+		if not suit and _is_light(ch):
+			break
+	lines.append(table + "[/table]")
+	lines.append("")
+	if _scope == BodyColors.Scope.HARDWARE and _channels.size() == BodyColors.SUIT_CHANNELS.size():
+		lines.append("No paintable hardware fitted.")
+	else:
+		lines.append("Apply to replace these colours and finishes. You can still edit each piece separately.")
+	lines.append("")
+	lines.append("[color=%s]To mix families, apply one to the suit and another to the hardware. Your equipped parts stay in place.[/color]" % C_DIM)
+	return "\n".join(lines)
+
+
+func _chip(ch: StringName) -> String:
+	var shown: BodyColors = _livery_preview if _livery_preview else working_colors
+	if not shown.has(ch):
+		return "[color=%s][ -- ][/color]" % C_DIM
+	return "[bgcolor=#%s]      [/bgcolor]" % shown.color(ch).to_html(false)
+
+
+## Recognise the exact swatch even after saving to eight-bit channels.
+## Mixing families needs no separate preset state in the save file.
+func _colour_name(ch: StringName) -> String:
+	var c: Color = working_colors.color(ch)
+	var key: StringName = BodyColors.livery_key(ch)
+	for livery: BodyColors in LIVERIES:
+		if livery.color(key).to_rgba32() == c.to_rgba32():
+			return livery.resource_name
+	var pi: int = _palette_index(ch)
+	var q: Color = BodyColors.PALETTE[pi][1]
+	if Vector3(c.r - q.r, c.g - q.g, c.b - q.b).length() < 0.02:
+		return BodyColors.PALETTE[pi][0]
+	return "#" + c.to_html(false).to_upper()
+
+
+func _colour_list_text() -> String:
+	var lines: PackedStringArray = PackedStringArray()
+	lines.append("[b]COLOURS[/b]    [color=%s]%s[/color]    [color=%s]%02d / %02d[/color]" % [
+		C_NAME, working.display_name, C_DIM, color_row + 1, _channels.size()])
+	lines.append("[b][color=%s]RB   LIVERIES[/color][/b]     Preview suit and hardware colours." % C_GOOD)
+	lines.append("")
+	var table: String = "[table=3]"
+	# The list can be longer than the phone screen with a full loadout.
+	var start: int = maxi(0, color_row - COLOUR_ROWS + 1)
+	for i: int in range(start, mini(start + COLOUR_ROWS, _channels.size())):
+		var ch: StringName = _channels[i]
 		var sel: bool = i == color_row
-		var what: String = "as built"
-		if working_colors.has(ch):
-			var pi: int = _palette_index(ch)
-			var q: Color = BodyColors.PALETTE[pi][1]
-			var c: Color = working_colors.color(ch)
-			what = BodyColors.PALETTE[pi][0] if Vector3(c.r - q.r, c.g - q.g, c.b - q.b).length() < 0.02 else "custom #" + c.to_html(false)
+		var what: String = _colour_name(ch) if working_colors.has(ch) else "as built"
 		var fin: int = working_colors.finish(ch)
 		if fin != BodyColors.Finish.DEFAULT:
 			what += ", " + BodyColors.FINISH_NAMES[fin]
@@ -1261,10 +1427,11 @@ func _colour_list_text() -> String:
 	lines.append(table + "[/table]")
 	lines.append("")
 	if editing:
-		lines.append("[color=%s]Up/down: slider   Left/right: change   A or B: back   X: as built[/color]" % C_DIM)
+		lines.append("[color=%s]Up/down   Slider    Left/right   Change    A or B   Back    X   As built[/color]" % C_DIM)
 	else:
-		lines.append("[color=%s]Up/down: piece   Left/right: palette   A: sliders   X: as built[/color]" % C_DIM)
-	lines.append("[color=%s]LB: loadout   Y: helmet   LT: zoom   RS: turn   B: done[/color]" % C_DIM)
+		lines.append("[color=%s]Up/down   Piece    Left/right   Palette    A   Sliders    X   As built[/color]" % C_DIM)
+	var view: String = "" if menu_mode else "    LT   Zoom    RS   Turn"
+	lines.append("[color=%s]LB   Loadout    Y   Helmet%s    B   Done[/color]" % [C_DIM, view])
 	return "\n".join(lines)
 
 
@@ -1274,9 +1441,10 @@ func _colour_card() -> String:
 	if ch == &"":
 		return ""
 	var c: Color = _start_color(ch)
-	lines.append("[b][color=%s]%s[/color][/b]   %s" % [C_NAME, _channel_labels[color_row].to_upper(), _chip(ch)])
+	var hex: String = "#" + c.to_html(false).to_upper() if working_colors.has(ch) else ""
+	lines.append("[b][color=%s]%s[/color][/b]   %s   %s" % [C_NAME, _channel_labels[color_row].to_upper(), _chip(ch), hex])
 	if not working_colors.has(ch):
-		lines.append("[color=%s]As built. Left/right picks a palette colour; A opens the sliders.[/color]" % C_DIM)
+		lines.append("[color=%s]As built. Use left or right to pick a colour or A to open the sliders.[/color]" % C_DIM)
 	lines.append("")
 	var values: Array[float] = [c.h, c.s, c.v]
 	for i: int in SLIDERS.size():
@@ -1310,5 +1478,5 @@ func _colour_card() -> String:
 	if row_text != "":
 		lines.append(row_text)
 	lines.append("")
-	lines.append("[color=%s]The suit's plates, weave, trim and lights are painted piece by piece; the first-person arms follow the arm, hand, undersuit and light colours. Hardware on installed parts takes one paint and one light colour each.[/color]" % C_DIM)
+	lines.append("[color=%s]Your first-person arms use the suit's arm, hand, undersuit, trim and light colours. Each fitted part has its own hardware and light colours.[/color]" % C_DIM)
 	return "\n".join(lines)

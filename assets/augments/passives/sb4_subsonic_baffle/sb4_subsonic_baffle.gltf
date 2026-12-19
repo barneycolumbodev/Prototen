@@ -1,33 +1,57 @@
 {
 	"asset":{
-		"generator":"Khronos glTF Blender I/O v5.2.41",
-		"version":"2.0"
+		"version":"2.0",
+		"generator":"GRAFT fittings.py"
 	},
-	"extensionsUsed":[
-		"KHR_materials_emissive_strength"
-	],
 	"scene":0,
-	"scenes":[
-		{
-			"name":"Scene",
-			"nodes":[
-				0,
-				1
-			]
-		}
-	],
 	"nodes":[
 		{
 			"mesh":0,
-			"name":"B_hand_L__sb4_subsonic_baffle"
+			"name":"B_hand_R__sb4_subsonic_baffle"
 		},
 		{
 			"mesh":1,
-			"name":"B_hand_R__sb4_subsonic_baffle"
+			"name":"B_hand_L__sb4_subsonic_baffle"
 		}
+	],
+	"meshes":[
+		{
+			"name":"B_hand_R__sb4_subsonic_baffle",
+			"primitives":[
+				{
+					"attributes":{
+						"POSITION":0,
+						"NORMAL":1,
+						"TEXCOORD_0":2,
+						"TEXCOORD_1":3
+					},
+					"material":0,
+					"indices":4
+				}
+			]
+		},
+		{
+			"name":"B_hand_L__sb4_subsonic_baffle",
+			"primitives":[
+				{
+					"attributes":{
+						"POSITION":5,
+						"NORMAL":6,
+						"TEXCOORD_0":7,
+						"TEXCOORD_1":8
+					},
+					"material":0,
+					"indices":9
+				}
+			]
+		}
+	],
+	"extensionsUsed":[
+		"KHR_materials_emissive_strength"
 	],
 	"materials":[
 		{
+			"name":"sb4_subsonic_baffle",
 			"emissiveFactor":[
 				1,
 				1,
@@ -38,10 +62,9 @@
 			},
 			"extensions":{
 				"KHR_materials_emissive_strength":{
-					"emissiveStrength":3
+					"emissiveStrength":2.8
 				}
 			},
-			"name":"sb4_subsonic_baffle",
 			"normalTexture":{
 				"index":1
 			},
@@ -56,56 +79,6 @@
 					"index":2
 				}
 			}
-		}
-	],
-	"meshes":[
-		{
-			"name":"B_hand_L__sb4_subsonic_baffle",
-			"primitives":[
-				{
-					"attributes":{
-						"POSITION":0,
-						"NORMAL":1,
-						"TEXCOORD_0":2,
-						"TANGENT":3
-					},
-					"indices":4,
-					"material":0
-				}
-			]
-		},
-		{
-			"name":"B_hand_R__sb4_subsonic_baffle",
-			"primitives":[
-				{
-					"attributes":{
-						"POSITION":5,
-						"NORMAL":6,
-						"TEXCOORD_0":7,
-						"TANGENT":8
-					},
-					"indices":9,
-					"material":0
-				}
-			]
-		}
-	],
-	"textures":[
-		{
-			"sampler":0,
-			"source":0
-		},
-		{
-			"sampler":0,
-			"source":1
-		},
-		{
-			"sampler":0,
-			"source":2
-		},
-		{
-			"sampler":0,
-			"source":3
 		}
 	],
 	"images":[
@@ -130,159 +103,196 @@
 			"uri":"textures/sb4_subsonic_baffle_basecolor.png"
 		}
 	],
-	"accessors":[
+	"textures":[
 		{
-			"bufferView":0,
-			"componentType":5126,
-			"count":642,
-			"max":[
-				0.5429064035415649,
-				0.9964184165000916,
-				0.04312720522284508
-			],
-			"min":[
-				0.5048514604568481,
-				0.9363179802894592,
-				-0.012715663760900497
-			],
-			"type":"VEC3"
+			"source":0
 		},
 		{
-			"bufferView":1,
-			"componentType":5126,
-			"count":642,
-			"type":"VEC3"
+			"source":1
 		},
 		{
-			"bufferView":2,
-			"componentType":5126,
-			"count":642,
-			"type":"VEC2"
+			"source":2
 		},
 		{
-			"bufferView":3,
-			"componentType":5126,
-			"count":642,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":4,
-			"componentType":5123,
-			"count":1116,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":5,
-			"componentType":5126,
-			"count":640,
-			"max":[
-				-0.5048515796661377,
-				0.9964184761047363,
-				0.04312719777226448
-			],
-			"min":[
-				-0.5429065227508545,
-				0.936318039894104,
-				-0.01271567028015852
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":6,
-			"componentType":5126,
-			"count":640,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":7,
-			"componentType":5126,
-			"count":640,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":8,
-			"componentType":5126,
-			"count":640,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":9,
-			"componentType":5123,
-			"count":1116,
-			"type":"SCALAR"
+			"source":3
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":7704,
 			"byteOffset":0,
+			"byteLength":13152,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":7704,
-			"byteOffset":7704,
+			"byteOffset":13152,
+			"byteLength":13152,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":5136,
-			"byteOffset":15408,
+			"byteOffset":26304,
+			"byteLength":8768,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":10272,
-			"byteOffset":20544,
+			"byteOffset":35072,
+			"byteLength":8768,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":2232,
-			"byteOffset":30816,
+			"byteOffset":43840,
+			"byteLength":3768,
 			"target":34963
 		},
 		{
 			"buffer":0,
-			"byteLength":7680,
-			"byteOffset":33048,
+			"byteOffset":47608,
+			"byteLength":13152,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":7680,
-			"byteOffset":40728,
+			"byteOffset":60760,
+			"byteLength":13152,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":5120,
-			"byteOffset":48408,
+			"byteOffset":73912,
+			"byteLength":8768,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":10240,
-			"byteOffset":53528,
+			"byteOffset":82680,
+			"byteLength":8768,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":2232,
-			"byteOffset":63768,
+			"byteOffset":91448,
+			"byteLength":3768,
 			"target":34963
 		}
 	],
-	"samplers":[
+	"accessors":[
 		{
-			"magFilter":9729,
-			"minFilter":9987
+			"bufferView":0,
+			"count":1096,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.5650240182876587,
+				0.9362990856170654,
+				-0.03057156875729561
+			],
+			"max":[
+				-0.5001594424247742,
+				1.0240386724472046,
+				0.040635354816913605
+			]
+		},
+		{
+			"bufferView":1,
+			"count":1096,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.9972200989723206,
+				-0.972106397151947,
+				-0.9870726466178894
+			],
+			"max":[
+				0.9763240814208984,
+				0.9229734539985657,
+				0.9693693518638611
+			]
+		},
+		{
+			"bufferView":2,
+			"count":1096,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":3,
+			"count":1096,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":4,
+			"count":1884,
+			"componentType":5123,
+			"type":"SCALAR"
+		},
+		{
+			"bufferView":5,
+			"count":1096,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				0.5001594424247742,
+				0.9362990856170654,
+				-0.03057156875729561
+			],
+			"max":[
+				0.5650240182876587,
+				1.0240386724472046,
+				0.040635354816913605
+			]
+		},
+		{
+			"bufferView":6,
+			"count":1096,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.9745794534683228,
+				-0.972106397151947,
+				-0.9870726466178894
+			],
+			"max":[
+				0.9917289018630981,
+				0.9229734539985657,
+				0.9693693518638611
+			]
+		},
+		{
+			"bufferView":7,
+			"count":1096,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":8,
+			"count":1096,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":9,
+			"count":1884,
+			"componentType":5123,
+			"type":"SCALAR"
+		}
+	],
+	"scenes":[
+		{
+			"name":"Scene",
+			"nodes":[
+				0,
+				1
+			]
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":66000,
+			"byteLength":95216,
 			"uri":"sb4_subsonic_baffle.bin"
 		}
 	]

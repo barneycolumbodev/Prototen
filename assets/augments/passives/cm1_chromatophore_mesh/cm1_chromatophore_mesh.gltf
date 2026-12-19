@@ -72,7 +72,8 @@
 						"POSITION":0,
 						"NORMAL":1,
 						"TEXCOORD_0":2,
-						"TANGENT":3
+						"TANGENT":3,
+						"TEXCOORD_1":15
 					},
 					"indices":4,
 					"material":0
@@ -87,7 +88,8 @@
 						"POSITION":5,
 						"NORMAL":6,
 						"TEXCOORD_0":7,
-						"TANGENT":8
+						"TANGENT":8,
+						"TEXCOORD_1":16
 					},
 					"indices":9,
 					"material":0
@@ -102,7 +104,8 @@
 						"POSITION":10,
 						"NORMAL":11,
 						"TEXCOORD_0":12,
-						"TANGENT":13
+						"TANGENT":13,
+						"TEXCOORD_1":17
 					},
 					"indices":14,
 					"material":0
@@ -156,14 +159,14 @@
 			"componentType":5126,
 			"count":590,
 			"max":[
-				0.20495641231536865,
+				0.210956409573555,
 				1.3451290130615234,
-				-0.04027094691991806
+				-0.04327094554901123
 			],
 			"min":[
-				-0.20550598204135895,
+				-0.2115059792995453,
 				1.2346264123916626,
-				-0.10016708076000214
+				-0.1031670793890953
 			],
 			"type":"VEC3"
 		},
@@ -196,14 +199,14 @@
 			"componentType":5126,
 			"count":252,
 			"max":[
-				0.370649129152298,
+				0.3766491413116455,
 				1.4407093524932861,
-				0.010969158262014389
+				0.011969158425927162
 			],
 			"min":[
-				0.30830803513526917,
+				0.3143080472946167,
 				1.3504747152328491,
-				-0.04640736058354378
+				-0.045407362282276154
 			],
 			"type":"VEC3"
 		},
@@ -236,14 +239,14 @@
 			"componentType":5126,
 			"count":281,
 			"max":[
-				-0.3083494007587433,
+				-0.3143494129180908,
 				1.4406170845031738,
-				0.010968852788209915
+				0.011968852952122688
 			],
 			"min":[
-				-0.37137582898139954,
+				-0.37737584114074707,
 				1.3503190279006958,
-				-0.046244386583566666
+				-0.04524438828229904
 			],
 			"type":"VEC3"
 		},
@@ -270,6 +273,24 @@
 			"componentType":5123,
 			"count":840,
 			"type":"SCALAR"
+		},
+		{
+			"bufferView":15,
+			"count":590,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":16,
+			"count":252,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":17,
+			"count":281,
+			"componentType":5126,
+			"type":"VEC2"
 		}
 	],
 	"bufferViews":[
@@ -362,6 +383,24 @@
 			"byteLength":1680,
 			"byteOffset":59412,
 			"target":34963
+		},
+		{
+			"buffer":0,
+			"byteOffset":61092,
+			"byteLength":4720,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteOffset":65812,
+			"byteLength":2016,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteOffset":67828,
+			"byteLength":2248,
+			"target":34962
 		}
 	],
 	"samplers":[
@@ -372,7 +411,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":61092,
+			"byteLength":70076,
 			"uri":"cm1_chromatophore_mesh.bin"
 		}
 	]

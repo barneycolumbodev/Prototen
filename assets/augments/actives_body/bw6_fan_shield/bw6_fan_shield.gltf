@@ -1,28 +1,38 @@
 {
 	"asset":{
-		"generator":"Khronos glTF Blender I/O v5.2.41",
-		"version":"2.0"
+		"version":"2.0",
+		"generator":"GRAFT fittings.py"
 	},
-	"extensionsUsed":[
-		"KHR_materials_emissive_strength"
-	],
 	"scene":0,
-	"scenes":[
-		{
-			"name":"Scene",
-			"nodes":[
-				0
-			]
-		}
-	],
 	"nodes":[
 		{
 			"mesh":0,
 			"name":"B_forearm_L__bw6_fan_shield"
 		}
 	],
+	"meshes":[
+		{
+			"name":"B_forearm_L__bw6_fan_shield",
+			"primitives":[
+				{
+					"attributes":{
+						"POSITION":0,
+						"NORMAL":1,
+						"TEXCOORD_0":2,
+						"TEXCOORD_1":3
+					},
+					"material":0,
+					"indices":4
+				}
+			]
+		}
+	],
+	"extensionsUsed":[
+		"KHR_materials_emissive_strength"
+	],
 	"materials":[
 		{
+			"name":"bw6_fan_shield",
 			"emissiveFactor":[
 				1,
 				1,
@@ -33,10 +43,9 @@
 			},
 			"extensions":{
 				"KHR_materials_emissive_strength":{
-					"emissiveStrength":3
+					"emissiveStrength":2.8
 				}
 			},
-			"name":"bw6_fan_shield",
 			"normalTexture":{
 				"index":1
 			},
@@ -51,41 +60,6 @@
 					"index":2
 				}
 			}
-		}
-	],
-	"meshes":[
-		{
-			"name":"B_forearm_L__bw6_fan_shield",
-			"primitives":[
-				{
-					"attributes":{
-						"POSITION":0,
-						"NORMAL":1,
-						"TEXCOORD_0":2,
-						"TANGENT":3
-					},
-					"indices":4,
-					"material":0
-				}
-			]
-		}
-	],
-	"textures":[
-		{
-			"sampler":0,
-			"source":0
-		},
-		{
-			"sampler":0,
-			"source":1
-		},
-		{
-			"sampler":0,
-			"source":2
-		},
-		{
-			"sampler":0,
-			"source":3
 		}
 	],
 	"images":[
@@ -110,89 +84,115 @@
 			"uri":"textures/bw6_fan_shield_basecolor.png"
 		}
 	],
-	"accessors":[
+	"textures":[
 		{
-			"bufferView":0,
-			"componentType":5126,
-			"count":318,
-			"max":[
-				0.7568480968475342,
-				1.236871361732483,
-				0.11422192305326462
-			],
-			"min":[
-				0.45447203516960144,
-				0.8442533612251282,
-				-0.06294611096382141
-			],
-			"type":"VEC3"
+			"source":0
 		},
 		{
-			"bufferView":1,
-			"componentType":5126,
-			"count":318,
-			"type":"VEC3"
+			"source":1
 		},
 		{
-			"bufferView":2,
-			"componentType":5126,
-			"count":318,
-			"type":"VEC2"
+			"source":2
 		},
 		{
-			"bufferView":3,
-			"componentType":5126,
-			"count":318,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":4,
-			"componentType":5123,
-			"count":624,
-			"type":"SCALAR"
+			"source":3
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":3816,
 			"byteOffset":0,
+			"byteLength":16128,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":3816,
-			"byteOffset":3816,
+			"byteOffset":16128,
+			"byteLength":16128,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":2544,
-			"byteOffset":7632,
+			"byteOffset":32256,
+			"byteLength":10752,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":5088,
-			"byteOffset":10176,
+			"byteOffset":43008,
+			"byteLength":10752,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":1248,
-			"byteOffset":15264,
+			"byteOffset":53760,
+			"byteLength":4536,
 			"target":34963
 		}
 	],
-	"samplers":[
+	"accessors":[
 		{
-			"magFilter":9729,
-			"minFilter":9987
+			"bufferView":0,
+			"count":1344,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				0.4418826699256897,
+				1.0317397117614746,
+				-0.07029388099908829
+			],
+			"max":[
+				0.6029313802719116,
+				1.270058035850525,
+				0.05965547636151314
+			]
+		},
+		{
+			"bufferView":1,
+			"count":1344,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.8657506108283997,
+				-0.8568360209465027,
+				-0.9955939650535583
+			],
+			"max":[
+				0.9981703758239746,
+				0.9493945240974426,
+				0.9827410578727722
+			]
+		},
+		{
+			"bufferView":2,
+			"count":1344,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":3,
+			"count":1344,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":4,
+			"count":2268,
+			"componentType":5123,
+			"type":"SCALAR"
+		}
+	],
+	"scenes":[
+		{
+			"name":"Scene",
+			"nodes":[
+				0
+			]
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":16512,
+			"byteLength":58296,
 			"uri":"bw6_fan_shield.bin"
 		}
 	]

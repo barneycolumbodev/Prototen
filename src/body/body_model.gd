@@ -296,12 +296,13 @@ func remove_active_load(key: Object) -> void:
 		_sum_active_loads()
 
 
-## One anonymous load (tests, simple callers): replaces the last one set this way.
+## One anonymous load for simple callers. A null key avoids having this
+## reference-counted model keep itself and the whole loadout alive.
 func set_active_load(draw_w: float, heat: float) -> void:
 	if draw_w == 0.0 and heat == 0.0:
-		remove_active_load(self)
+		remove_active_load(null)
 	else:
-		add_active_load(self, draw_w, heat)
+		add_active_load(null, draw_w, heat)
 
 
 func _sum_active_loads() -> void:

@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="BodyColors" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/body/body_colors.gd" id="1"]
+
+[resource]
+resource_name = "Juggernaut"
+script = ExtResource("1")
+colors = Dictionary[StringName, Color]({
+&"helmet": Color(0.42745, 0.41961, 0.31373, 1),
+&"visor": Color(0.40392, 0.27059, 0.17255, 1),
+&"undersuit": Color(0.16078, 0.15686, 0.13333, 1),
+&"torso": Color(0.34118, 0.34118, 0.25098, 1),
+&"arms": Color(0.39608, 0.37255, 0.28235, 1),
+&"hands": Color(0.21961, 0.21961, 0.19608, 1),
+&"legs": Color(0.27451, 0.27843, 0.22745, 1),
+&"boots": Color(0.16078, 0.16471, 0.15294, 1),
+&"trim": Color(0.60784, 0.50196, 0.30588, 1),
+&"lights": Color(1.00000, 0.64314, 0.27451, 1),
+&"hardware": Color(0.34118, 0.34118, 0.25098, 1)
+})
+finishes = Dictionary[StringName, int]({
+&"visor": 3,
+&"trim": 4
+})

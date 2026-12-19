@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="PartData" load_steps=8 format=3]
+[gd_resource type="Resource" script_class="PartData" load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://src/body/part_data.gd" id="1"]
 [ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
@@ -19,12 +19,9 @@ reason = "the bus needs a co-processor to arbitrate it"
 
 [sub_resource type="Resource" id="vis_0"]
 script = ExtResource("3")
-socket = &"spine"
-shape = 1
-size = Vector3(0.02, 0.3, 0.012)
-offset = Vector3(0.0, 0.12, -0.12)
-rotation_deg = Vector3(0.0, 0.0, 0.0)
-finish = "glow"
+socket = &"root"
+scene_path = "res://assets/augments/passives/sb2_spinal_bus/sb2_spinal_bus.gltf"
+model_space = true
 
 [resource]
 script = ExtResource("1")

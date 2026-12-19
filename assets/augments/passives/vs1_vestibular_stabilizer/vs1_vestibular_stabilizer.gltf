@@ -62,7 +62,8 @@
 						"POSITION":0,
 						"NORMAL":1,
 						"TEXCOORD_0":2,
-						"TANGENT":3
+						"TANGENT":3,
+						"TEXCOORD_1":5
 					},
 					"indices":4,
 					"material":0
@@ -150,6 +151,12 @@
 			"componentType":5123,
 			"count":2832,
 			"type":"SCALAR"
+		},
+		{
+			"bufferView":5,
+			"count":1200,
+			"componentType":5126,
+			"type":"VEC2"
 		}
 	],
 	"bufferViews":[
@@ -182,6 +189,12 @@
 			"byteLength":5664,
 			"byteOffset":57600,
 			"target":34963
+		},
+		{
+			"buffer":0,
+			"byteOffset":63264,
+			"byteLength":9600,
+			"target":34962
 		}
 	],
 	"samplers":[
@@ -192,7 +205,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":63264,
+			"byteLength":72864,
 			"uri":"vs1_vestibular_stabilizer.bin"
 		}
 	]

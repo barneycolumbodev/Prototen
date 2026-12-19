@@ -8,7 +8,7 @@ extends Node
 ##
 ## Extra user args:
 ##   --capture-warmup=<frames>  frames to wait before each shot (default 30)
-##   --capture-only=<name>      only shoot the camera with this node name
+##   --capture-only=<name>      camera name, "active", or "operative" for the live body
 ##   --capture-pause            open the pause menu before shooting
 ##   --capture-tuning           open the gun tuning menu before shooting
 ##   --capture-strike=<frames>  R3 strike, then the active shot that many frames later
@@ -80,7 +80,11 @@ func _run() -> void:
 		cam.make_current()
 		await _frames(_warmup)
 		shots += _save("%s_%s.png" % [scene_name, cam.name])
-	if start_cam and (_only.is_empty() or _only == "active"):
+	if _only == "operative":
+		var subject: Player = get_tree().get_first_node_in_group(&"player") as Player
+		if subject and subject.operative:
+			shots += await _capture_operative(subject, scene_name)
+	elif start_cam and (_only.is_empty() or _only == "active"):
 		start_cam.make_current()
 		var player: Player = get_tree().get_first_node_in_group(&"player") as Player
 		if player and not _weapon.is_empty():
@@ -102,6 +106,37 @@ func _run() -> void:
 		Input.action_release(&"aim")
 	print("capture: %d screenshots in %s (renderer %s)" % [shots, _dir, RenderingServer.get_current_rendering_method()])
 	get_tree().quit(0 if shots > 0 else 1)
+
+
+## Switch the current camera exactly as an observer would. These shots
+## exercise the real player, equipped weapon and camera visibility rules.
+func _capture_operative(player: Player, scene_name: String) -> int:
+	player.input_enabled = false
+	if not _weapon.is_empty():
+		var weapon: PlayerWeapon = player.weapon()
+		weapon.select_now(weapon.index_of(_weapon))
+	player.camera().make_current()
+	player.set_view(player.yaw, -Player.PITCH_LIMIT)
+	await _frames(_warmup)
+	var shots: int = _save(scene_name + "_look_down.png")
+	player.set_view(player.yaw, 0.0)
+	var observer: Camera3D = Camera3D.new()
+	player.get_parent().add_child(observer)
+	observer.fov = 40.0
+	observer.make_current()
+	var views: Dictionary[String, Vector3] = {
+		"front": Vector3(1.7, 1.05, -2.37),
+		"carrier": Vector3(1.24, 1.34, -1.38),
+		"back": Vector3(-1.45, 1.12, 2.54),
+	}
+	for view: String in views:
+		observer.global_position = player.to_global(views[view])
+		observer.look_at(player.to_global(Vector3(0.0, 1.26 if view == "carrier" else 0.95, -0.07)))
+		await _frames(_warmup)
+		shots += _save("%s_%s.png" % [scene_name, view])
+	player.camera().make_current()
+	observer.queue_free()
+	return shots
 
 
 func _save(file_name: String) -> int:

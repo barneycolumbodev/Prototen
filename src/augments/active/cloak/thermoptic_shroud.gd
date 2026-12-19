@@ -135,7 +135,7 @@ func _on_blend(a: float) -> void:
 		_overlay.visible = false
 
 
-## Shared glassy cloak material (also applied to ShrikeDrone's operative stand-in).
+## Shared by the first-person arms and the live GS-2 body.
 func ghost_material() -> ShaderMaterial:
 	return _ghost
 
@@ -192,6 +192,8 @@ func _set_arms(t: float) -> void:
 	if ghost == _ghosted:
 		return
 	_ghosted = ghost
+	if is_instance_valid(player):
+		player.cloak_changed.emit(_ghost if ghost else null)
 	if ghost:
 		_was.clear()
 		for g: GeometryInstance3D in _geo:

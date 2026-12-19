@@ -37,6 +37,10 @@ P = []
 
 
 def part(id, name, loc, mass, power, heat, cap, mods, desc, reqs=(), synergy="", vis=(), fixed=False):
+    # All removable passives use a single fitted model in the GS-2 rest pose.
+    # Keep the simple shapes available while rebuilding a missing export.
+    if not fixed and (not vis or vis[0][0] is not None):
+        vis = scene(f"res://assets/augments/passives/{id}/{id}.gltf", *vis)
     P.append(dict(id=id, name=name, loc=loc, mass=mass, power=power, heat=heat, cap=cap, mods=mods, desc=desc,
                   reqs=reqs, synergy=synergy, vis=list(vis), fixed=fixed))
 

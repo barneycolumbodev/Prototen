@@ -1,33 +1,57 @@
 {
 	"asset":{
-		"generator":"Khronos glTF Blender I/O v5.2.41",
-		"version":"2.0"
+		"version":"2.0",
+		"generator":"GRAFT fittings.py"
 	},
-	"extensionsUsed":[
-		"KHR_materials_emissive_strength"
-	],
 	"scene":0,
-	"scenes":[
-		{
-			"name":"Scene",
-			"nodes":[
-				0,
-				1
-			]
-		}
-	],
 	"nodes":[
 		{
 			"mesh":0,
-			"name":"B_forearm_L__ql2_mag_holsters"
+			"name":"B_forearm_R__ql2_mag_holsters"
 		},
 		{
 			"mesh":1,
-			"name":"B_forearm_R__ql2_mag_holsters"
+			"name":"B_forearm_L__ql2_mag_holsters"
 		}
+	],
+	"meshes":[
+		{
+			"name":"B_forearm_R__ql2_mag_holsters",
+			"primitives":[
+				{
+					"attributes":{
+						"POSITION":0,
+						"NORMAL":1,
+						"TEXCOORD_0":2,
+						"TEXCOORD_1":3
+					},
+					"material":0,
+					"indices":4
+				}
+			]
+		},
+		{
+			"name":"B_forearm_L__ql2_mag_holsters",
+			"primitives":[
+				{
+					"attributes":{
+						"POSITION":5,
+						"NORMAL":6,
+						"TEXCOORD_0":7,
+						"TEXCOORD_1":8
+					},
+					"material":0,
+					"indices":9
+				}
+			]
+		}
+	],
+	"extensionsUsed":[
+		"KHR_materials_emissive_strength"
 	],
 	"materials":[
 		{
+			"name":"ql2_mag_holsters",
 			"emissiveFactor":[
 				1,
 				1,
@@ -38,10 +62,9 @@
 			},
 			"extensions":{
 				"KHR_materials_emissive_strength":{
-					"emissiveStrength":3
+					"emissiveStrength":2.8
 				}
 			},
-			"name":"ql2_mag_holsters",
 			"normalTexture":{
 				"index":1
 			},
@@ -56,56 +79,6 @@
 					"index":2
 				}
 			}
-		}
-	],
-	"meshes":[
-		{
-			"name":"B_forearm_L__ql2_mag_holsters",
-			"primitives":[
-				{
-					"attributes":{
-						"POSITION":0,
-						"NORMAL":1,
-						"TEXCOORD_0":2,
-						"TANGENT":3
-					},
-					"indices":4,
-					"material":0
-				}
-			]
-		},
-		{
-			"name":"B_forearm_R__ql2_mag_holsters",
-			"primitives":[
-				{
-					"attributes":{
-						"POSITION":5,
-						"NORMAL":6,
-						"TEXCOORD_0":7,
-						"TANGENT":8
-					},
-					"indices":9,
-					"material":0
-				}
-			]
-		}
-	],
-	"textures":[
-		{
-			"sampler":0,
-			"source":0
-		},
-		{
-			"sampler":0,
-			"source":1
-		},
-		{
-			"sampler":0,
-			"source":2
-		},
-		{
-			"sampler":0,
-			"source":3
 		}
 	],
 	"images":[
@@ -130,159 +103,196 @@
 			"uri":"textures/ql2_mag_holsters_basecolor.png"
 		}
 	],
-	"accessors":[
+	"textures":[
 		{
-			"bufferView":0,
-			"componentType":5126,
-			"count":642,
-			"max":[
-				0.5480502843856812,
-				1.1640703678131104,
-				0.03367212042212486
-			],
-			"min":[
-				0.4624943137168884,
-				1.0438652038574219,
-				-0.053413283079862595
-			],
-			"type":"VEC3"
+			"source":0
 		},
 		{
-			"bufferView":1,
-			"componentType":5126,
-			"count":642,
-			"type":"VEC3"
+			"source":1
 		},
 		{
-			"bufferView":2,
-			"componentType":5126,
-			"count":642,
-			"type":"VEC2"
+			"source":2
 		},
 		{
-			"bufferView":3,
-			"componentType":5126,
-			"count":642,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":4,
-			"componentType":5123,
-			"count":876,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":5,
-			"componentType":5126,
-			"count":634,
-			"max":[
-				-0.46249425411224365,
-				1.1640703678131104,
-				0.03367213159799576
-			],
-			"min":[
-				-0.5480502247810364,
-				1.0438652038574219,
-				-0.0534132719039917
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":6,
-			"componentType":5126,
-			"count":634,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":7,
-			"componentType":5126,
-			"count":634,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":8,
-			"componentType":5126,
-			"count":634,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":9,
-			"componentType":5123,
-			"count":876,
-			"type":"SCALAR"
+			"source":3
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":7704,
 			"byteOffset":0,
+			"byteLength":8160,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":7704,
-			"byteOffset":7704,
+			"byteOffset":8160,
+			"byteLength":8160,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":5136,
-			"byteOffset":15408,
+			"byteOffset":16320,
+			"byteLength":5440,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":10272,
-			"byteOffset":20544,
+			"byteOffset":21760,
+			"byteLength":5440,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":1752,
-			"byteOffset":30816,
+			"byteOffset":27200,
+			"byteLength":2208,
 			"target":34963
 		},
 		{
 			"buffer":0,
-			"byteLength":7608,
-			"byteOffset":32568,
+			"byteOffset":29408,
+			"byteLength":8160,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":7608,
-			"byteOffset":40176,
+			"byteOffset":37568,
+			"byteLength":8160,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":5072,
-			"byteOffset":47784,
+			"byteOffset":45728,
+			"byteLength":5440,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":10144,
-			"byteOffset":52856,
+			"byteOffset":51168,
+			"byteLength":5440,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":1752,
-			"byteOffset":63000,
+			"byteOffset":56608,
+			"byteLength":2208,
 			"target":34963
 		}
 	],
-	"samplers":[
+	"accessors":[
 		{
-			"magFilter":9729,
-			"minFilter":9987
+			"bufferView":0,
+			"count":680,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.552895188331604,
+				1.043554425239563,
+				-0.03863082826137543
+			],
+			"max":[
+				-0.4586537778377533,
+				1.1509830951690674,
+				0.047986727207899094
+			]
+		},
+		{
+			"bufferView":1,
+			"count":680,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.9916852712631226,
+				-0.8508086800575256,
+				-0.9406569004058838
+			],
+			"max":[
+				0.8624219298362732,
+				0.9728502035140991,
+				0.9406569004058838
+			]
+		},
+		{
+			"bufferView":2,
+			"count":680,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":3,
+			"count":680,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":4,
+			"count":1104,
+			"componentType":5123,
+			"type":"SCALAR"
+		},
+		{
+			"bufferView":5,
+			"count":680,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				0.4586537778377533,
+				1.043554425239563,
+				-0.03863082826137543
+			],
+			"max":[
+				0.552895188331604,
+				1.1509830951690674,
+				0.047986727207899094
+			]
+		},
+		{
+			"bufferView":6,
+			"count":680,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.8624219298362732,
+				-0.8508086800575256,
+				-0.9406569004058838
+			],
+			"max":[
+				0.993085503578186,
+				0.9728502035140991,
+				0.9406569004058838
+			]
+		},
+		{
+			"bufferView":7,
+			"count":680,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":8,
+			"count":680,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":9,
+			"count":1104,
+			"componentType":5123,
+			"type":"SCALAR"
+		}
+	],
+	"scenes":[
+		{
+			"name":"Scene",
+			"nodes":[
+				0,
+				1
+			]
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":64752,
+			"byteLength":58816,
 			"uri":"ql2_mag_holsters.bin"
 		}
 	]

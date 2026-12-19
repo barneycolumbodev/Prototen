@@ -1,183 +1,172 @@
-"""W3 passive hardware. Bake one atlas per implant using the operative mesh as a fitting jig.
-tools/blender.sh raw_assets/augments/passives/field_hardware.py --part kd4_gyro_knees --tex 256 \
-    --out assets/augments/passives/kd4_gyro_knees/kd4_gyro_knees.gltf
+"""W3 field hardware. Rebuild the 11 fitted 256² models with NumPy and Pillow.
+
+    python3 raw_assets/augments/passives/field_hardware.py [short code ...]
 """
-import math
-import os
+from collections import defaultdict
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import _common as C
-from _common import V
+from finish import PARTS
+from fittings import Suit, X, Y, Z, limb, mount, export
 
-i = sys.argv.index("--part")
-part = sys.argv[i + 1]
-del sys.argv[i:i + 2]
-args = C.args_parser()
-C.TAG = part[:3]
-body = C.body_once()
-X, Y, Z = V((1, 0, 0)), V((0, 1, 0)), V((0, 0, 1))
-black = C.mat_ceramic(part + "_graphite", base=(0.019, 0.022, 0.026))
-steel = C.mat_metal(part + "_steel", base=(0.27, 0.30, 0.32), rough=0.28)
-alloy = C.mat_metal(part + "_alloy")
-brass = C.hs.material(part + "_brass", (0.88, 0.47, 0.21), 0.31, 1.0)
-glass = C.mat_glow(part + "_gauge", strength=4.0)
-rubber = C.mat_rubber(part + "_pad")
-materials = [black, steel, alloy, brass, glass, rubber]
+FIELD = 'af1 cb4 dt2 fr2 kd4 km1 pc5 ql2 sb4 sr7 sv3'.split()
 
 
-def surface(center, normal, shell="suit"):
-    loc, _ = body.cast(center + normal * 0.24, -normal, (shell,), 0.48)
-    return loc if loc is not None else center
+def torso(mesh, suit, code):
+    if code == 'cb4':  # Heat exchanger. A cold fluid line through three cartridges.
+        p = mount(mesh, suit, 'spine', (-96, 1157, -69), -Z - X * .42)
+        p.box(0, 0, -5, 106, 131, 38, 'plate', 14, 3)
+        p.box(0, 0, 14, 91, 103, 5, 'seal', 10)
+        for x in (-29, 0, 29):
+            p.rod(x, 0, 20, 13, 94, 'steel')
+            for y in (-37, 37):
+                p.rod(x, y, 19, 15, 13, 'alloy')
+                p.rod(x, y, 19, 16, 4, 'brass')
+            p.box(x, 0, 33, 11, 51, 3, 'gauge')
+        for y in (-50, 50):
+            p.box(0, y, 19, 101, 15, 30, 'plate', 5, 2)
+            p.bolts(39, y, 35, 9)
+        p.box(0, 50, 35, 34, 14, 2, 'label')
+        p.light(0, -50, 35, 44, 4)
+
+    elif code == 'km1':
+        # Outboard rim bolts, spokes and an inspection glass sit over the dynamo wheel.
+        p = mount(mesh, suit, 'spine', (69, 1108, -85), -Z - .1 * X)
+        p.box(0, 0, -4, 114, 117, 47, 'plate', 29, 4)
+        for z, r, h, mat in [(21, 61, 12, 'alloy'), (29, 55, 8, 'plate'), (35, 45, 7, 'seal'),
+                              (40, 39, 4, 'brass'), (43, 34, 4, 'lamp'), (46, 31, 5, 'alloy'),
+                              (51, 19, 7, 'steel'), (56, 14, 5, 'glass')]:
+            p.disk(0, 0, z, r, h, mat, 24)
+        for a in range(0, 360, 45):
+            p.rotated(a).box(0, 27, 48, 6, 25, 6, 'plate')
+            p.rotated(a).box(0, 50, 34, 9, 9, 3, 'bolt')
+
+    elif code == 'sr7':
+        p = mount(mesh, suit, 'chest', (-93, 1407, 94), Z - .15 * X + .19 * Y, offset=16)
+        p.box(0, 0, -7, 93, 103, 39, 'plate', 13, 3)
+        for x in (-26, 0, 26):
+            p.rod(x, 0, 18, 11, 76, 'steel')
+            p.rod(x, 0, 18, 12, 44, 'stripe')
+            p.light(x, -1, 30, 4, 28)
+            for y in (-31, 31):
+                p.rod(x, y, 18, 13, 8, 'alloy')
+        for y in (-40, 40):
+            p.box(0, y, 16, 84, 16, 30, 'plate', 5, 2)
+            p.bolts(32, y, 32)
+        p.box(0, 40, 32, 33, 14, 3, 'label')
+        p.box(0, -40, 32, 39, 9, 3, 'caution')
+
+    elif code == 'pc5':
+        # Clear the fuel pouch at the hip and the holster above.
+        p = mount(mesh, suit, 'spine', (-34, 1104, 90), Z - .15 * X, offset=6)
+        p.box(0, 0, -2, 142, 93, 38, 'plate', 12, 4)
+        p.box(0, 0, 16, 103, 81, 6, 'seal', 5)
+        for i in range(-3, 4):
+            p.box(0, i * 11, 25, 101, 6, 18, 'brass', 2)
+            p.box(0, i * 11, 34, 87, 4, 3, 'steel')
+        for x in (-55, 55):
+            p.box(x, 0, 23, 21, 91, 30, 'plate', 6, 2)
+            p.box(x, 7, 39, 12, 46, 3, 'gauge')
+        p.bolts(55, -31, 39, 13)
 
 
-def piece(bone, p, u, v, normal):
-    # Local depth follows the surface normal. The face stays attached when the limb bends.
-    def point(x, y, z):
-        return p + u * x + v * y + normal * z
+def paired(mesh, suit, code, s):
+    if code == 'sv3':  # Offset knurled focus turret and lamp behind a guard rail.
+        p = mount(mesh, suit, 'head', (s * 47, 1775, 83), Z + s * X * .44)
+        p.box(0, 0, -2, 62, 48, 29, 'plate', 8, 2)
+        for z, r, mat in [(14, 22, 'alloy'), (19, 21, 'brass'), (24, 20, 'plate'),
+                          (29, 18, 'seal'), (34, 16, 'steel'), (37, 14, 'glass')]:
+            p.disk(0, 0, z, r, 6, mat, 16)
+        p.light(s * 25, 0, 14, 3, 26)
+        p.box(-s * 24, 0, 14, 6, 32, 5, 'vent')
 
-    levels = []
-    for detailed in (True, False):
-        items = []
+    elif code == 'dt2':
+        p = mount(mesh, suit, 'chest', (s * 90, 1510, -91), -Z + s * X * .24, offset=21)
+        p.box(0, 0, -7, 64, 93, 47, 'plate', 11, 3)
+        for x, length in ((-16 * s, 118), (16 * s, 72)):
+            p.rod(x, 0, 21, 13, 66, 'alloy')
+            p.rod(x, 31, 21, 14, 9, 'brass')
+            p.rod(x, 35 + length / 2, 21, 4, length, 'steel')
+            p.rod(x, 32 + length, 21, 6, 15, 'lamp')
+            for i in range(3):
+                p.rod(x, i * 10 - 24, 21, 14, 5, 'seal')
+        p.box(0, -34, 24, 58, 17, 22, 'label', 4)
 
-        def block(x, y, z, width, height, depth, mat):
-            items.append(C.slab("plate", point(x, y, z), (u, v, normal), (width, height, depth),
-                                mat, detailed, min(0.002, depth * 0.23)))
+    elif code == 'af1':
+        p = mount(mesh, suit, 'chest', (s * 112, 1385, 98), Z + s * X * .57)
+        p.box(0, 0, -10, 84, 181, 45, 'weave', 15)
+        for j in range(5):
+            y = j * 31 - 62
+            w = 73 + 8 * j
+            p.box(0, y, 14, w, 37, 17, 'plate', 9, 3)
+            p.box(0, y + 11, 23, w - 12, 5, 4, 'steel')
+            p.bolts(w / 2 - 11, y - 6, 23, 9)
+            if j == 4:
+                p.box(0, y - 3, 23, 44, 19, 3, 'label')
+            elif j == 0:
+                p.light(0, y - 3, 23, 26, 4)
+            else:
+                p.box(0, y - 3, 23, w - 41, 13, 3, 'vent')
 
-        def disk(x, y, z, radius, depth, mat, sides=24):
-            items.append(C.cyl("disc", point(x, y, z), point(x, y, z + depth), radius, mat, detailed, sides))
+    elif code == 'kd4':
+        p = limb(mesh, suit, 'shin', 'foot', s, .045, s * X + .43 * Z)
+        p.box(0, -15, -6, 66, 114, 36, 'plate', 17, 3)
+        for z, r, h, mat in [(12, 48, 16, 'alloy'), (22, 43, 7, 'plate'), (27, 33, 4, 'steel'),
+                             (30, 30, 4, 'seal'), (33, 25, 3, 'lamp'), (37, 20, 6, 'brass'),
+                             (41, 14, 4, 'bolt')]:
+            p.disk(0, 0, z, r, h, mat, 16)
+        for a in range(0, 360, 45):
+            p.rotated(a).box(0, 38, 26, 9, 9, 3, 'bolt')
+        p.box(0, -56, 13, 39, 17, 4, 'label')
 
-        def rod(x, y, z, radius, length, mat):
-            items.append(C.cyl("tube", point(x, y - length / 2, z), point(x, y + length / 2, z),
-                               radius, mat, detailed, 16))
+    elif code == 'fr2':
+        p = limb(mesh, suit, 'thigh', 'shin', s, .55, s * X - .46 * Z)
+        p.box(0, 0, -9, 54, 280, 38, 'alloy', 10)
+        for x in (-26, 26):
+            p.rod(x, 0, 9, 7, 267, 'steel')
+            for y in (-108, 108):
+                p.rod(x, y, 10, 10, 35, 'brass')
+        for i in range(-5, 6):
+            p.box(0, 21 * i, 13, 43, 13, 12, 'plate', 4)
+            p.box(0, 21 * i, 20, 26, 5, 3, 'lamp' if i == 5 else 'alloy')
+        for y in (-130, 130):
+            p.box(0, y, 11, 69, 21, 22, 'plate', 6, 2)
+            p.bolts(22, y, 23, 11)
 
-        if part == "kd4_gyro_knees":
-            block(0, -0.018, -0.007, 0.058, 0.108, 0.036, black)
-            for z, r, d, mat in [(0, 0.047, 0.014, alloy), (0.014, 0.042, 0.005, steel),
-                                 (0.019, 0.034, 0.004, black), (0.023, 0.022, 0.003, glass),
-                                 (0.026, 0.017, 0.006, brass), (0.032, 0.009, 0.002, alloy)]:
-                disk(0, 0, z, r, d, mat, 32)
-            for j in range(8):
-                a = math.tau * j / 8
-                disk(math.cos(a) * 0.038, math.sin(a) * 0.038, 0.019, 0.003, 0.003, black, 12)
-        elif part == "fr2_modular_rails":
-            for x in (-0.022, 0.022):
-                rod(x, 0, 0.003, 0.009, 0.275, steel)
-                for y in (-0.107, 0.107):
-                    rod(x, y, 0.003, 0.012, 0.039, brass)
-            block(0, 0, -0.007, 0.044, 0.26, 0.027, black)
-            for j in range(-5, 6):
-                block(0, j * 0.022, 0.009, 0.052, 0.012, 0.009, alloy)
-                block(0, j * 0.022, 0.014, 0.024, 0.004, 0.002, steel)
-        elif part == "ql2_mag_holsters":
-            block(0, 0, -0.004, 0.068, 0.108, 0.032, black)
-            for x in (-0.026, 0.026):
-                rod(x, 0, 0.012, 0.007, 0.099, steel)
-                rod(x, 0.023, 0.012, 0.009, 0.027, alloy)
-            for j in range(-3, 4):
-                block(0, j * 0.012, 0.016, 0.037, 0.009, 0.007, brass)
-                block(-0.009, j * 0.012, 0.02, 0.008, 0.004, 0.002, glass if j > 0 else black)
-        elif part == "sb4_subsonic_baffle":
-            block(0, 0, 0, 0.047, 0.057, 0.008, rubber)
-            for x in (-0.015, 0, 0.015):
-                for y in (-0.019, 0, 0.019):
-                    disk(x, y, 0.004, 0.007, 0.002, brass, 12)
-                    disk(x, y, 0.006, 0.005, 0.002, black, 12)
-        elif part == "sv3_salvage_optics":
-            block(0, 0, 0, 0.053, 0.038, 0.023, black)
-            for j, r in enumerate((0.018, 0.016, 0.018, 0.015, 0.012, 0.008)):
-                disk(0, 0, 0.01 + 0.004 * j, r, 0.004, (steel, alloy, black, brass, glass, black)[j], 32)
-            for x in (-0.022, 0.022):
-                block(x, 0, 0.013, 0.003, 0.022, 0.003, glass)
-        elif part == "cb4_cryo_baffle":
-            block(0, 0, -0.009, 0.096, 0.119, 0.044, black)
-            for x in (-0.03, 0, 0.03):
-                rod(x, 0, 0.014, 0.014, 0.106, steel)
-                for y in (-0.041, 0.041):
-                    rod(x, y, 0.014, 0.016, 0.014, alloy)
-                    rod(x, y, 0.014, 0.017, 0.003, glass)
-                block(x, 0, 0.028, 0.007, 0.05, 0.002, glass)
-        elif part == "km1_kinetic_dynamo":
-            block(0, 0, -0.009, 0.106, 0.105, 0.043, black)
-            for j, r in enumerate((0.063, 0.056, 0.054, 0.042, 0.034, 0.021, 0.014)):
-                disk(0, 0, 0.01 + j * 0.005, r, 0.005, (alloy, glass, black, brass, alloy, steel, black)[j], 32)
-            for j in range(12):
-                a = math.tau * j / 12
-                disk(math.cos(a) * 0.048, math.sin(a) * 0.048, 0.025, 0.004, 0.004, steel, 12)
-        elif part == "dt2_dual_band_relay":
-            block(0, 0, -0.007, 0.059, 0.092, 0.032, black)
-            for x, length in ((-0.015, 0.092), (0.015, 0.053)):
-                rod(x, 0, 0.012, 0.013, 0.068, alloy)
-                rod(x, 0.026, 0.012, 0.014, 0.008, brass)
-                rod(x, 0.031 + length * 0.5, 0.012, 0.005, length, steel)
-                rod(x, 0.027 + length, 0.012, 0.006, 0.012, glass)
-                for y in (-0.023, -0.014, -0.005):
-                    rod(x, y, 0.012, 0.014, 0.004, rubber)
-        elif part == "af1_aero_shroud":
-            block(0, 0, -0.013, 0.072, 0.166, 0.053, rubber)
-            for j in range(5):
-                q = point(0, 0.031 * j - 0.066, 0.013)
-                axes = (u, v * 0.94 + normal * 0.342, normal * 0.94 - v * 0.342)
-                w = 0.083 + 0.008 * j
-                items.append(C.slab("fin", q, axes, (w, 0.042, 0.007), black, detailed, 0.002))
-                items.append(C.slab("edge", q + axes[1] * 0.018, axes, (w, 0.005, 0.008), steel, detailed))
-                for x in (-0.024, 0.024):
-                    disk(x, j * 0.031 - 0.066, 0.016, 0.003, 0.004, brass, 12)
-        elif part == "sr7_stim_reservoir":
-            block(0, 0, 0, 0.089, 0.087, 0.026, black)
-            for x in (-0.029, 0, 0.029):
-                rod(x, 0, 0.016, 0.012, 0.077, alloy)
-                rod(x, 0, 0.016, 0.013, 0.045, brass)
-                block(x, 0, 0.029, 0.005, 0.035, 0.003, glass)
-                for y in (-0.031, 0.031):
-                    rod(x, y, 0.016, 0.014, 0.007, steel)
-            block(0, 0.042, 0.013, 0.094, 0.009, 0.039, black)
-        elif part == "pc5_phase_sink":
-            block(0, 0, -0.011, 0.145, 0.102, 0.048, black)
-            for x in (-0.066, 0.066):
-                rod(x, 0, 0.012, 0.011, 0.109, alloy)
-            for j in range(-4, 5):
-                block(0, j * 0.011, 0.024, 0.114, 0.005, 0.022, steel)
-                block(0, j * 0.011, 0.035, 0.082, 0.004, 0.002, brass)
-            for x in (-0.053, 0.053):
-                rod(x, 0, 0.03, 0.008, 0.108, black)
-                rod(x, 0.032, 0.03, 0.009, 0.012, glass)
-        else:
-            raise ValueError(part)
-        levels.append(C.join(items, part + "_" + bone))
-    C.add_piece(part[:3], bone, *levels)
+    elif code == 'ql2':
+        p = limb(mesh, suit, 'forearm', 'hand', s, .73, s * X + .36 * Z)
+        p.box(0, 0, -3, 69, 109, 29, 'plate', 11, 3)
+        for x in (-25, 25):
+            p.rod(x, 0, 11, 6, 91, 'steel')
+            p.rod(x, 23, 11, 8, 31, 'alloy')
+        for j in range(-3, 4):
+            p.box(0, 11 * j, 14, 34, 8, 9, 'brass')
+            p.box(-6, 11 * j, 19, 13, 4, 2, 'lamp' if j > 0 else 'seal')
+        p.box(0, -42, 14, 37, 13, 7, 'label')
+
+    elif code == 'sb4':
+        p = limb(mesh, suit, 'hand', 'fingers', s, .5, -s * X - .25 * Z)
+        p.box(0, 0, 1, 52, 62, 9, 'plate', 8, 1)
+        for x in (-15, 0, 15):
+            for y in (-17, 0, 17):
+                p.disk(x, y, 6, 7, 4, 'brass', 8)
+                p.disk(x, y, 9, 5.5, 4, 'tread', 8)
+        p.light(0, 27, 6, 22, 2)
+        # Attenuator index at the heel, visible with the hand closed.
+        p = limb(mesh, suit, 'hand', 'fingers', s, .22, s * X - .78 * Z)
+        p.box(0, 0, -1, 39, 26, 13, 'plate', 7, 2)
+        p.box(0, 0, 6, 28, 13, 3, 'gauge')
 
 
-# Torso fittings occupy separate service ports so the two organ sockets can stack.
-ports = {
-    "cb4_cryo_baffle": ("spine", -0.102, 1.155, Y),
-    "km1_kinetic_dynamo": ("spine", 0.097, 1.116, Y),
-    "pc5_phase_sink": ("spine", 0.012, 1.211, -Y),
-    "sr7_stim_reservoir": ("chest", -0.092, 1.407, -Y),
-}
-for side, sign in (("L", 1), ("R", -1)):
-    if part in ports:
-        bone, x, z, n = ports[part]
-        piece(bone, surface(V((x, 0, z)), n), Z.cross(n), Z, n)
-        break
-    elif part == "dt2_dual_band_relay":
-        piece("chest", surface(V((sign * 0.065, 0, 1.531)), Y), -X, Z, Y)
-    elif part == "af1_aero_shroud":
-        n = V((0.58 * sign, -0.815, 0)).normalized()
-        piece("chest", surface(V((0.082 * sign, -0.04, 1.382)), n), Z.cross(n), Z, n)
-    elif part == "sv3_salvage_optics":
-        piece("head", surface(V((0.048 * sign, -0.09, 1.777)), -Y, "helmet"), X, Z, -Y)
-    else:
-        bone, end, fraction = {
-            "kd4_gyro_knees": ("shin", "foot", 0.04),
-            "fr2_modular_rails": ("thigh", "shin", 0.55),
-            "sb4_subsonic_baffle": ("hand", "fingers", 0.5),
-            "ql2_mag_holsters": ("forearm", "hand", 0.70),
-        }[part]
-        a, b = body.joint(bone + "." + side), body.joint(end + "." + side)
-        v = (a - b).normalized()
-        axis = -V((sign, 0, 0.25)) if bone == "hand" else X * sign
-        n = (axis - v * axis.dot(v)).normalized()
-        piece(bone + "." + side, surface(a.lerp(b, fraction), n), v.cross(n), v, n)
+def build(codes):
+    suit = Suit()
+    for code in codes:
+        mesh = defaultdict(list)
+        name = next(PARTS.glob(code + '_*.tres')).stem
+        torso(mesh, suit, code)
+        for s in (-1, 1):
+            paired(mesh, suit, code, s)
+        export(name, mesh)
 
-C.run(part, args, materials, (("front", (1.9, -2.8, 1.45), (0, 0, 1.15), 65),))
+
+if __name__ == '__main__':
+    build(sys.argv[1:] or FIELD)

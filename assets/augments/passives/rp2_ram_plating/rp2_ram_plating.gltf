@@ -72,7 +72,8 @@
 						"POSITION":0,
 						"NORMAL":1,
 						"TEXCOORD_0":2,
-						"TANGENT":3
+						"TANGENT":3,
+						"TEXCOORD_1":15
 					},
 					"indices":4,
 					"material":0
@@ -87,7 +88,8 @@
 						"POSITION":5,
 						"NORMAL":6,
 						"TEXCOORD_0":7,
-						"TANGENT":8
+						"TANGENT":8,
+						"TEXCOORD_1":16
 					},
 					"indices":9,
 					"material":0
@@ -102,7 +104,8 @@
 						"POSITION":10,
 						"NORMAL":11,
 						"TEXCOORD_0":12,
-						"TANGENT":13
+						"TANGENT":13,
+						"TEXCOORD_1":17
 					},
 					"indices":14,
 					"material":0
@@ -196,14 +199,14 @@
 			"componentType":5126,
 			"count":740,
 			"max":[
-				0.31360435485839844,
-				1.5873935222625732,
-				0.07030916213989258
+				0.32660436630249023,
+				1.5953935384750366,
+				0.07430916279554367
 			],
 			"min":[
-				0.17957310378551483,
-				1.4694868326187134,
-				-0.09300060570240021
+				0.19257310032844543,
+				1.4774868488311768,
+				-0.08900060504674911
 			],
 			"type":"VEC3"
 		},
@@ -236,14 +239,14 @@
 			"componentType":5126,
 			"count":742,
 			"max":[
-				-0.18582984805107117,
-				1.587045431137085,
-				0.07055075466632843
+				-0.19882984459400177,
+				1.5950454473495483,
+				0.07455075532197952
 			],
 			"min":[
-				-0.3140983283519745,
-				1.4669185876846313,
-				-0.09299524128437042
+				-0.3270983397960663,
+				1.4749186038970947,
+				-0.08899524062871933
 			],
 			"type":"VEC3"
 		},
@@ -270,6 +273,24 @@
 			"componentType":5123,
 			"count":1578,
 			"type":"SCALAR"
+		},
+		{
+			"bufferView":15,
+			"count":430,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":16,
+			"count":740,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":17,
+			"count":742,
+			"componentType":5126,
+			"type":"VEC2"
 		}
 	],
 	"bufferViews":[
@@ -362,6 +383,24 @@
 			"byteLength":3156,
 			"byteOffset":96636,
 			"target":34963
+		},
+		{
+			"buffer":0,
+			"byteOffset":99792,
+			"byteLength":3440,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteOffset":103232,
+			"byteLength":5920,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteOffset":109152,
+			"byteLength":5936,
+			"target":34962
 		}
 	],
 	"samplers":[
@@ -372,7 +411,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":99792,
+			"byteLength":115088,
 			"uri":"rp2_ram_plating.bin"
 		}
 	]

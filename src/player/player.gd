@@ -16,6 +16,8 @@ extends CharacterBody3D
 @export var loadout: BodyLoadout = preload("res://data/body/loadout_default.tres")
 ## The body as numbers: frame + parts (stats, mass, power, heat).
 var body: BodyModel
+## The visible suit. Bare controller tests omit the weapon rig and avatar.
+var operative: OperativeBody
 ## Active parts on LB/RB/D-pad up.
 var augments: Augments
 ## R3 strike.
@@ -48,6 +50,7 @@ var aug_move_scale: float = 1.0
 ## Suit and hardware colours (the loadout screen's Colours page).
 var colors: BodyColors
 signal colors_changed
+signal cloak_changed(material: Material)
 
 signal landed(fall_speed: float)
 signal dropkicked
@@ -294,6 +297,10 @@ func _ready() -> void:
 	gait = Gait.new(movement)
 	_tick_prev = global_position
 	_tick_now = global_position
+	if weapon():
+		operative = OperativeBody.new()
+		operative.name = "Operative"
+		add_child(operative)
 
 
 func _make_dropkick_view() -> void:
@@ -1303,6 +1310,8 @@ func apply_loadout(lo: BodyLoadout) -> void:
 	health = max_health() * frac
 	if augments:
 		augments.rebuild()
+	if operative:
+		operative.rebuild()
 
 
 func _side_wall() -> Dictionary:

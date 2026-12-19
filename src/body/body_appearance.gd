@@ -7,9 +7,8 @@ extends Node3D
 ## The model has three meshes: the suit, the helmet and the bare head; set
 ## `helmet_on` to swap the helmet for the head, and `balaclava_on` to put the
 ## open-face wool balaclava over the bare head.
-## `rebuild()` after the loadout changes. Used by the body-status screen
-## now; later by the player's full body (shadows, reflections) and the
-## loadout screen.
+## Shared by the live player, the loadout screen and the menu portrait.
+## Rebuild after a loadout change. Paint and sidearm changes reuse the rig.
 
 const MODEL_PATH: String = "res://assets/characters/operative/operative.gltf"
 ## The balaclava (raw_assets/characters/operative/balaclava.py): the wool and
@@ -21,6 +20,7 @@ const WOOL_RIM_TINT: float = 0.65
 
 var loadout: BodyLoadout
 var skeleton: Skeleton3D
+var carrier: CarrierHolster
 ## Helmet on (default) or off (the operative's own head and hair).
 var helmet_on: bool = true:
 	set(v):
@@ -55,12 +55,19 @@ func _ready() -> void:
 		"hardware": _mat(Color(0.09, 0.095, 0.1), 0.38, 0.85, Color.BLACK),
 		"glow": _mat(Color(0.36, 0.86, 0.78), 0.4, 0.0, Color(0.36, 0.86, 0.78) * 3.0),
 	}
+	carrier = CarrierHolster.new()
+	carrier.setup(self)
 	_relax_arms()
 	_apply_helmet()
 	rebuild()
 
 
-## The helmet and the bare head (mesh nodes in the model), or null.
+func sync_weapon(weapon: PlayerWeapon) -> void:
+	if carrier:
+		carrier.sync_weapon(weapon)
+
+
+## One of the base model's skinned meshes, or null.
 func part_mesh(part_name: String) -> MeshInstance3D:
 	if _model == null:
 		return null
@@ -116,9 +123,12 @@ static func _mat(albedo: Color, rough: float, metal: float, emission: Color) -> 
 ## Clears and re-mounts every part's visible hardware.
 func rebuild() -> void:
 	for n: Node3D in mounted:
+		n.hide()
 		n.queue_free()
 	mounted.clear()
 	mounted_ids.clear()
+	if carrier:
+		carrier.refit(loadout)
 	if loadout == null or skeleton == null:
 		return
 	for p: PartData in loadout.parts:

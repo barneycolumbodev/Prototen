@@ -23,7 +23,8 @@ uniform bool use_normal = true;
 uniform int single_region = -1;
 // rgb: colour (linear), a: how much of it (0 = keep the texture).
 uniform vec4 paint[12];
-// x: roughness (< 0 keeps the baked value), y: metallic (< 0 keeps it), z: the channel's reference luminance.
+// x: roughness, y: metallic (negative keeps the bake), z: reference luminance,
+// w: part with UV2.x protection mask and UV2.y plate reference luminance.
 uniform vec4 surf[12];
 // Lights: rgb = colour (linear), a = 1 when set.
 uniform vec4 glow_paint = vec4(0.0);
@@ -74,16 +75,24 @@ void fragment() {
 	id = clamp(id, 0, 11);
 	vec4 p = paint[id];
 	vec4 s = surf[id];
+	float coat = 1.0;
+	if (s.w > 0.0) {
+		// Leave polished fittings, seals and exposed workings as built.
+		coat = 1.0 - clamp(UV2.x, 0.0, 1.0);
+		s.z = UV2.y;
+	}
 	if (p.a > 0.0) {
 		float lum = dot(a.rgb, vec3(0.2126, 0.7152, 0.0722));
 		float d = clamp(lum / max(s.z, 0.0004), 0.0, 2.5);
-		a.rgb = mix(a.rgb, p.rgb * d, p.a);
+		a.rgb = mix(a.rgb, min(p.rgb * d, vec3(1.0)), p.a * coat);
 	}
 	if (s.x >= 0.0) {
-		rough = s.x;
+		// Keep fine variations in polish from the wear and weave maps.
+		float finish = clamp(s.x + 0.3 * (rough - 0.42), 0.06, 1.0);
+		rough = mix(rough, finish, coat);
 	}
 	if (s.y >= 0.0) {
-		metal = s.y;
+		metal = mix(metal, s.y, coat);
 	}
 	vec3 em = vec3(0.0);
 	if (emission_energy > 0.0) {

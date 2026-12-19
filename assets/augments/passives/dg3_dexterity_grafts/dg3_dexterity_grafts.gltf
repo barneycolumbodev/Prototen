@@ -67,7 +67,8 @@
 						"POSITION":0,
 						"NORMAL":1,
 						"TEXCOORD_0":2,
-						"TANGENT":3
+						"TANGENT":3,
+						"TEXCOORD_1":10
 					},
 					"indices":4,
 					"material":0
@@ -82,7 +83,8 @@
 						"POSITION":5,
 						"NORMAL":6,
 						"TEXCOORD_0":7,
-						"TANGENT":8
+						"TANGENT":8,
+						"TEXCOORD_1":11
 					},
 					"indices":9,
 					"material":0
@@ -210,6 +212,18 @@
 			"componentType":5123,
 			"count":1512,
 			"type":"SCALAR"
+		},
+		{
+			"bufferView":10,
+			"count":824,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":11,
+			"count":816,
+			"componentType":5126,
+			"type":"VEC2"
 		}
 	],
 	"bufferViews":[
@@ -272,6 +286,18 @@
 			"byteLength":3024,
 			"byteOffset":81744,
 			"target":34963
+		},
+		{
+			"buffer":0,
+			"byteOffset":84768,
+			"byteLength":6592,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteOffset":91360,
+			"byteLength":6528,
+			"target":34962
 		}
 	],
 	"samplers":[
@@ -282,7 +308,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":84768,
+			"byteLength":97888,
 			"uri":"dg3_dexterity_grafts.bin"
 		}
 	]

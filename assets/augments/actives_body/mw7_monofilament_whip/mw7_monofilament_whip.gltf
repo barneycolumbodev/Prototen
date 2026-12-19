@@ -1,28 +1,38 @@
 {
 	"asset":{
-		"generator":"Khronos glTF Blender I/O v5.2.41",
-		"version":"2.0"
+		"version":"2.0",
+		"generator":"GRAFT fittings.py"
 	},
-	"extensionsUsed":[
-		"KHR_materials_emissive_strength"
-	],
 	"scene":0,
-	"scenes":[
-		{
-			"name":"Scene",
-			"nodes":[
-				0
-			]
-		}
-	],
 	"nodes":[
 		{
 			"mesh":0,
 			"name":"B_forearm_R__mw7_monofilament_whip"
 		}
 	],
+	"meshes":[
+		{
+			"name":"B_forearm_R__mw7_monofilament_whip",
+			"primitives":[
+				{
+					"attributes":{
+						"POSITION":0,
+						"NORMAL":1,
+						"TEXCOORD_0":2,
+						"TEXCOORD_1":3
+					},
+					"material":0,
+					"indices":4
+				}
+			]
+		}
+	],
+	"extensionsUsed":[
+		"KHR_materials_emissive_strength"
+	],
 	"materials":[
 		{
+			"name":"mw7_monofilament_whip",
 			"emissiveFactor":[
 				1,
 				1,
@@ -33,10 +43,9 @@
 			},
 			"extensions":{
 				"KHR_materials_emissive_strength":{
-					"emissiveStrength":3
+					"emissiveStrength":2.8
 				}
 			},
-			"name":"mw7_monofilament_whip",
 			"normalTexture":{
 				"index":1
 			},
@@ -51,41 +60,6 @@
 					"index":2
 				}
 			}
-		}
-	],
-	"meshes":[
-		{
-			"name":"B_forearm_R__mw7_monofilament_whip",
-			"primitives":[
-				{
-					"attributes":{
-						"POSITION":0,
-						"NORMAL":1,
-						"TEXCOORD_0":2,
-						"TANGENT":3
-					},
-					"indices":4,
-					"material":0
-				}
-			]
-		}
-	],
-	"textures":[
-		{
-			"sampler":0,
-			"source":0
-		},
-		{
-			"sampler":0,
-			"source":1
-		},
-		{
-			"sampler":0,
-			"source":2
-		},
-		{
-			"sampler":0,
-			"source":3
 		}
 	],
 	"images":[
@@ -110,89 +84,115 @@
 			"uri":"textures/mw7_monofilament_whip_basecolor.png"
 		}
 	],
-	"accessors":[
+	"textures":[
 		{
-			"bufferView":0,
-			"componentType":5126,
-			"count":518,
-			"max":[
-				-0.49009278416633606,
-				1.1463358402252197,
-				0.03144170343875885
-			],
-			"min":[
-				-0.6014164686203003,
-				0.9851589798927307,
-				-0.04960104450583458
-			],
-			"type":"VEC3"
+			"source":0
 		},
 		{
-			"bufferView":1,
-			"componentType":5126,
-			"count":518,
-			"type":"VEC3"
+			"source":1
 		},
 		{
-			"bufferView":2,
-			"componentType":5126,
-			"count":518,
-			"type":"VEC2"
+			"source":2
 		},
 		{
-			"bufferView":3,
-			"componentType":5126,
-			"count":518,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":4,
-			"componentType":5123,
-			"count":984,
-			"type":"SCALAR"
+			"source":3
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":6216,
 			"byteOffset":0,
+			"byteLength":16032,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":6216,
-			"byteOffset":6216,
+			"byteOffset":16032,
+			"byteLength":16032,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":4144,
-			"byteOffset":12432,
+			"byteOffset":32064,
+			"byteLength":10688,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":8288,
-			"byteOffset":16576,
+			"byteOffset":42752,
+			"byteLength":10688,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":1968,
-			"byteOffset":24864,
+			"byteOffset":53440,
+			"byteLength":4824,
 			"target":34963
 		}
 	],
-	"samplers":[
+	"accessors":[
 		{
-			"magFilter":9729,
-			"minFilter":9987
+			"bufferView":0,
+			"count":1336,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.5735803842544556,
+				1.063189148902893,
+				-0.08121778815984726
+			],
+			"max":[
+				-0.4464934468269348,
+				1.2102996110916138,
+				0.009847387671470642
+			]
+		},
+		{
+			"bufferView":1,
+			"count":1336,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.9701478481292725,
+				-0.9007281064987183,
+				-0.944430410861969
+			],
+			"max":[
+				0.8633267879486084,
+				0.9084776639938354,
+				0.944430410861969
+			]
+		},
+		{
+			"bufferView":2,
+			"count":1336,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":3,
+			"count":1336,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":4,
+			"count":2412,
+			"componentType":5123,
+			"type":"SCALAR"
+		}
+	],
+	"scenes":[
+		{
+			"name":"Scene",
+			"nodes":[
+				0
+			]
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":26832,
+			"byteLength":58264,
 			"uri":"mw7_monofilament_whip.bin"
 		}
 	]

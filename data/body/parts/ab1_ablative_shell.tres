@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="PartData" load_steps=10 format=3]
+[gd_resource type="Resource" script_class="PartData" load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://src/body/part_data.gd" id="1"]
 [ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
@@ -31,12 +31,9 @@ mul = 1.0
 
 [sub_resource type="Resource" id="vis_0"]
 script = ExtResource("3")
-socket = &"chest"
-shape = 1
-size = Vector3(0.32, 0.22, 0.02)
-offset = Vector3(0.0, 0.1, 0.12)
-rotation_deg = Vector3(0.0, 0.0, 0.0)
-finish = "plate"
+socket = &"root"
+scene_path = "res://assets/augments/passives/ab1_ablative_shell/ab1_ablative_shell.gltf"
+model_space = true
 
 [resource]
 script = ExtResource("1")

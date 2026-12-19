@@ -62,7 +62,8 @@
 						"POSITION":0,
 						"NORMAL":1,
 						"TEXCOORD_0":2,
-						"TANGENT":3
+						"TANGENT":3,
+						"TEXCOORD_1":5
 					},
 					"indices":4,
 					"material":0
@@ -150,6 +151,12 @@
 			"componentType":5123,
 			"count":8640,
 			"type":"SCALAR"
+		},
+		{
+			"bufferView":5,
+			"count":4800,
+			"componentType":5126,
+			"type":"VEC2"
 		}
 	],
 	"bufferViews":[
@@ -182,6 +189,12 @@
 			"byteLength":17280,
 			"byteOffset":230400,
 			"target":34963
+		},
+		{
+			"buffer":0,
+			"byteOffset":247680,
+			"byteLength":38400,
+			"target":34962
 		}
 	],
 	"samplers":[
@@ -192,7 +205,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":247680,
+			"byteLength":286080,
 			"uri":"mr1_mesh_relay.bin"
 		}
 	]
