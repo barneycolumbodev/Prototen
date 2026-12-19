@@ -77,7 +77,8 @@
 						"POSITION":0,
 						"NORMAL":1,
 						"TEXCOORD_0":2,
-						"TANGENT":3
+						"TANGENT":3,
+						"TEXCOORD_1":20
 					},
 					"indices":4,
 					"material":0
@@ -92,7 +93,8 @@
 						"POSITION":5,
 						"NORMAL":6,
 						"TEXCOORD_0":7,
-						"TANGENT":8
+						"TANGENT":8,
+						"TEXCOORD_1":21
 					},
 					"indices":9,
 					"material":0
@@ -107,7 +109,8 @@
 						"POSITION":10,
 						"NORMAL":11,
 						"TEXCOORD_0":12,
-						"TANGENT":13
+						"TANGENT":13,
+						"TEXCOORD_1":22
 					},
 					"indices":14,
 					"material":0
@@ -122,7 +125,8 @@
 						"POSITION":15,
 						"NORMAL":16,
 						"TEXCOORD_0":17,
-						"TANGENT":18
+						"TANGENT":18,
+						"TEXCOORD_1":23
 					},
 					"indices":19,
 					"material":0
@@ -330,6 +334,30 @@
 			"componentType":5123,
 			"count":1884,
 			"type":"SCALAR"
+		},
+		{
+			"bufferView":20,
+			"count":72,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":21,
+			"count":72,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":22,
+			"count":910,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":23,
+			"count":911,
+			"componentType":5126,
+			"type":"VEC2"
 		}
 	],
 	"bufferViews":[
@@ -452,6 +480,30 @@
 			"byteLength":3768,
 			"byteOffset":98664,
 			"target":34963
+		},
+		{
+			"buffer":0,
+			"byteOffset":102432,
+			"byteLength":576,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteOffset":103008,
+			"byteLength":576,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteOffset":103584,
+			"byteLength":7280,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteOffset":110864,
+			"byteLength":7288,
+			"target":34962
 		}
 	],
 	"samplers":[
@@ -462,7 +514,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":102432,
+			"byteLength":118152,
 			"uri":"sp6_sprint_pistons.bin"
 		}
 	]

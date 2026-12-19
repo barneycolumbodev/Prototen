@@ -67,7 +67,8 @@
 						"POSITION":0,
 						"NORMAL":1,
 						"TEXCOORD_0":2,
-						"TANGENT":3
+						"TANGENT":3,
+						"TEXCOORD_1":10
 					},
 					"indices":4,
 					"material":0
@@ -82,7 +83,8 @@
 						"POSITION":5,
 						"NORMAL":6,
 						"TEXCOORD_0":7,
-						"TANGENT":8
+						"TANGENT":8,
+						"TEXCOORD_1":11
 					},
 					"indices":9,
 					"material":0
@@ -210,6 +212,18 @@
 			"componentType":5123,
 			"count":2664,
 			"type":"SCALAR"
+		},
+		{
+			"bufferView":10,
+			"count":1605,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":11,
+			"count":1558,
+			"componentType":5126,
+			"type":"VEC2"
 		}
 	],
 	"bufferViews":[
@@ -272,6 +286,18 @@
 			"byteLength":5328,
 			"byteOffset":157188,
 			"target":34963
+		},
+		{
+			"buffer":0,
+			"byteOffset":162516,
+			"byteLength":12840,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteOffset":175356,
+			"byteLength":12464,
+			"target":34962
 		}
 	],
 	"samplers":[
@@ -282,7 +308,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":162516,
+			"byteLength":187820,
 			"uri":"hs5_heat_sinks.bin"
 		}
 	]

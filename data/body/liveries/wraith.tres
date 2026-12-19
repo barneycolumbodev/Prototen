@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="BodyColors" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/body/body_colors.gd" id="1"]
+
+[resource]
+resource_name = "Wraith"
+script = ExtResource("1")
+colors = Dictionary[StringName, Color]({
+&"helmet": Color(0.20000, 0.21176, 0.27843, 1),
+&"visor": Color(0.15686, 0.18824, 0.29020, 1),
+&"undersuit": Color(0.11765, 0.12549, 0.16078, 1),
+&"torso": Color(0.21961, 0.23922, 0.30196, 1),
+&"arms": Color(0.18824, 0.20784, 0.27451, 1),
+&"hands": Color(0.14510, 0.16471, 0.22353, 1),
+&"legs": Color(0.18039, 0.19216, 0.23922, 1),
+&"boots": Color(0.11373, 0.12157, 0.14510, 1),
+&"trim": Color(0.47451, 0.52549, 0.61176, 1),
+&"lights": Color(0.59216, 0.72941, 1.00000, 1),
+&"hardware": Color(0.21961, 0.23922, 0.30196, 1)
+})
+finishes = Dictionary[StringName, int]({
+&"visor": 3,
+&"helmet": 2,
+&"arms": 2,
+&"legs": 2,
+&"trim": 4
+})

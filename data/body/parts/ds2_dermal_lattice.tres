@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="PartData" load_steps=9 format=3]
+[gd_resource type="Resource" script_class="PartData" load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://src/body/part_data.gd" id="1"]
 [ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
@@ -29,6 +29,12 @@ stat = &"agility"
 add = 0.0
 mul = 0.97
 
+[sub_resource type="Resource" id="vis_0"]
+script = ExtResource("3")
+socket = &"root"
+scene_path = "res://assets/augments/passives/ds2_dermal_lattice/ds2_dermal_lattice.gltf"
+model_space = true
+
 [resource]
 script = ExtResource("1")
 id = &"ds2_dermal_lattice"
@@ -42,4 +48,4 @@ capacity = 1
 modifiers = Array[ExtResource("2")]([SubResource("mod_0"), SubResource("mod_1"), SubResource("mod_2"), SubResource("mod_3")])
 requirements = Array[ExtResource("4")]([])
 synergy = ""
-visuals = Array[ExtResource("3")]([])
+visuals = Array[ExtResource("3")]([SubResource("vis_0")])

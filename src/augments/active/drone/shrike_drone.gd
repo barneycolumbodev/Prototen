@@ -5,8 +5,8 @@ extends ActivePart
 ## Deploying (deploy_time): the drone leaves the pod over the left shoulder,
 ## flies out in front of the operative and unfolds (the model's clip,
 ## scrubbed from the blend). Active: the view is the drone's camera and the
-## operative's controls are off; his body (BodyAppearance, in his colours
-## and hardware) stands where he was, and enemies still shoot at it. The
+## operative's controls are off. The drone sees the same live OperativeBody
+## as other external cameras and enemies can still shoot at him. The
 ## drone is a small CharacterBody3D flown with the sticks. It ends by
 ## detonating (RT, a hard impact, or touching an enemy: Explosion), by the
 ## link dropping (LB, out of range, battery flat, the operative badly
@@ -53,8 +53,6 @@ var _clip_len: float = 1.0
 var _flight_time: float = 0.0
 var _yaw: float = 0.0
 var _pitch: float = 0.0
-var _stand_in: BodyAppearance
-var _hidden: Array[Node3D] = []
 var _layer: CanvasLayer
 var _shade: ColorRect
 var _view: DroneView
@@ -191,8 +189,6 @@ func is_piloting() -> bool:
 const DRONE_MAX_HP: float = 25.0
 
 var drone_hp: float = DRONE_MAX_HP
-var _stand_in_cloaked: bool = false
-var _stand_in_was: Dictionary[GeometryInstance3D, Material] = {}
 
 
 func _on_start() -> void:
@@ -299,28 +295,6 @@ func _on_state_changed(s: State) -> void:
 func _take_control() -> void:
 	_input_was = player.input_enabled
 	player.input_enabled = false
-	_hidden.clear()
-	for c: Node in player.camera().get_children():
-		var n3: Node3D = c as Node3D
-		if n3 and n3.visible:
-			n3.visible = false
-			_hidden.append(n3)
-	# The operative, standing where he was.
-	if _stand_in == null:
-		_stand_in = BodyAppearance.new()
-		_stand_in.name = "OperativeStandIn"
-		_stand_in.loadout = player.loadout
-		_stand_in.colors = player.colors
-		player.add_child(_stand_in)
-		_stand_in.rotation.y = PI
-	else:
-		_stand_in.loadout = player.loadout
-		_stand_in.colors = player.colors
-		_stand_in.rebuild()
-	_stand_in_cloaked = false
-	_stand_in_was.clear()
-	_sync_stand_in_cloak()
-	_stand_in.visible = true
 	cam.make_current()
 	_layer.visible = true
 	if _rotor.stream:
@@ -328,40 +302,11 @@ func _take_control() -> void:
 	Sfx.play_ui(&"sd3_link", -4.0, 0.0)
 
 
-func _sync_stand_in_cloak() -> void:
-	if _stand_in == null or not is_instance_valid(_stand_in):
-		return
-	var cloaked: bool = body != null and body.cloak > 0.5
-	if cloaked == _stand_in_cloaked:
-		return
-	_stand_in_cloaked = cloaked
-	if cloaked:
-		var shroud: ThermopticShroud = player.augments.find(&"tc4_thermoptic_shroud") as ThermopticShroud if (player and player.augments) else null
-		var mat: ShaderMaterial = shroud.ghost_material() if shroud else null
-		if mat == null:
-			mat = ShaderMaterial.new()
-			var sh: Shader = Shader.new()
-			sh.code = ThermopticShroud.BODY_SHADER
-			mat.shader = sh
-		_stand_in_was.clear()
-		for n: Node in _stand_in.find_children("*", "GeometryInstance3D", true, false):
-			var g: GeometryInstance3D = n as GeometryInstance3D
-			if g:
-				_stand_in_was[g] = g.material_override
-				g.material_override = mat
-	else:
-		for g: GeometryInstance3D in _stand_in_was:
-			if is_instance_valid(g):
-				g.material_override = _stand_in_was[g]
-		_stand_in_was.clear()
-
-
 func _on_active(real: float) -> void:
 	if craft == null:
 		stop()
 		return
 	_alarm = maxf(0.0, _alarm - real)
-	_sync_stand_in_cloak()
 	# Looking is real time, like the operative's own view.
 	if not get_tree().paused:
 		var look: Vector2 = Input.get_vector(&"look_left", &"look_right", &"look_up", &"look_down", 0.12)
@@ -456,17 +401,6 @@ func _end_flight(why: StringName, blast: bool) -> void:
 	_rotor.stop()
 	if _layer:
 		_layer.visible = false
-	if _stand_in:
-		_stand_in.visible = false
-		for g: GeometryInstance3D in _stand_in_was:
-			if is_instance_valid(g):
-				g.material_override = _stand_in_was[g]
-		_stand_in_was.clear()
-		_stand_in_cloaked = false
-	for n: Node3D in _hidden:
-		if is_instance_valid(n):
-			n.visible = true
-	_hidden.clear()
 	if craft and is_instance_valid(craft):
 		if cam and cam.current and player and is_instance_valid(player):
 			player.camera().make_current()

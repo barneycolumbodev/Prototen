@@ -62,7 +62,8 @@
 						"POSITION":0,
 						"NORMAL":1,
 						"TEXCOORD_0":2,
-						"TANGENT":3
+						"TANGENT":3,
+						"TEXCOORD_1":5
 					},
 					"indices":4,
 					"material":0
@@ -116,12 +117,12 @@
 			"componentType":5126,
 			"count":2314,
 			"max":[
-				0.26880404353141785,
+				0.08940024673938751,
 				1.6080000400543213,
 				0.05473492294549942
 			],
 			"min":[
-				-0.2688015401363373,
+				-0.08939997106790543,
 				1.5460635423660278,
 				-0.11343450844287872
 			],
@@ -150,6 +151,12 @@
 			"componentType":5123,
 			"count":4968,
 			"type":"SCALAR"
+		},
+		{
+			"bufferView":5,
+			"count":2314,
+			"componentType":5126,
+			"type":"VEC2"
 		}
 	],
 	"bufferViews":[
@@ -182,6 +189,12 @@
 			"byteLength":9936,
 			"byteOffset":111072,
 			"target":34963
+		},
+		{
+			"buffer":0,
+			"byteOffset":121008,
+			"byteLength":18512,
+			"target":34962
 		}
 	],
 	"samplers":[
@@ -192,7 +205,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":121008,
+			"byteLength":139520,
 			"uri":"sa2_synaptic_accelerator.bin"
 		}
 	]

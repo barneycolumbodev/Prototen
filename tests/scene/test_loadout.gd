@@ -17,6 +17,8 @@ func before_each() -> void:
 func after_each() -> void:
 	if player and player.augments and player.augments.status and player.augments.status.is_open():
 		player.augments.status.close()
+		# Closing can retire the equipped actives and their socket meshes.
+		await wait_process_frames(1)
 	get_tree().paused = false
 	TimeControl.set_dilation(1.0, 1.0)
 

@@ -1,28 +1,38 @@
 {
 	"asset":{
-		"generator":"Khronos glTF Blender I/O v5.2.41",
-		"version":"2.0"
+		"version":"2.0",
+		"generator":"GRAFT fittings.py"
 	},
-	"extensionsUsed":[
-		"KHR_materials_emissive_strength"
-	],
 	"scene":0,
-	"scenes":[
-		{
-			"name":"Scene",
-			"nodes":[
-				0
-			]
-		}
-	],
 	"nodes":[
 		{
 			"mesh":0,
 			"name":"B_chest__af1_aero_shroud"
 		}
 	],
+	"meshes":[
+		{
+			"name":"B_chest__af1_aero_shroud",
+			"primitives":[
+				{
+					"attributes":{
+						"POSITION":0,
+						"NORMAL":1,
+						"TEXCOORD_0":2,
+						"TEXCOORD_1":3
+					},
+					"material":0,
+					"indices":4
+				}
+			]
+		}
+	],
+	"extensionsUsed":[
+		"KHR_materials_emissive_strength"
+	],
 	"materials":[
 		{
+			"name":"af1_aero_shroud",
 			"emissiveFactor":[
 				1,
 				1,
@@ -33,10 +43,9 @@
 			},
 			"extensions":{
 				"KHR_materials_emissive_strength":{
-					"emissiveStrength":3
+					"emissiveStrength":2.8
 				}
 			},
-			"name":"af1_aero_shroud",
 			"normalTexture":{
 				"index":1
 			},
@@ -51,41 +60,6 @@
 					"index":2
 				}
 			}
-		}
-	],
-	"meshes":[
-		{
-			"name":"B_chest__af1_aero_shroud",
-			"primitives":[
-				{
-					"attributes":{
-						"POSITION":0,
-						"NORMAL":1,
-						"TEXCOORD_0":2,
-						"TANGENT":3
-					},
-					"indices":4,
-					"material":0
-				}
-			]
-		}
-	],
-	"textures":[
-		{
-			"sampler":0,
-			"source":0
-		},
-		{
-			"sampler":0,
-			"source":1
-		},
-		{
-			"sampler":0,
-			"source":2
-		},
-		{
-			"sampler":0,
-			"source":3
 		}
 	],
 	"images":[
@@ -110,89 +84,115 @@
 			"uri":"textures/af1_aero_shroud_basecolor.png"
 		}
 	],
-	"accessors":[
+	"textures":[
 		{
-			"bufferView":0,
-			"componentType":5126,
-			"count":1278,
-			"max":[
-				0.17896124720573425,
-				1.4649999141693115,
-				0.14375753700733185
-			],
-			"min":[
-				-0.17896124720573425,
-				1.2950630187988281,
-				0.03799469769001007
-			],
-			"type":"VEC3"
+			"source":0
 		},
 		{
-			"bufferView":1,
-			"componentType":5126,
-			"count":1278,
-			"type":"VEC3"
+			"source":1
 		},
 		{
-			"bufferView":2,
-			"componentType":5126,
-			"count":1278,
-			"type":"VEC2"
+			"source":2
 		},
 		{
-			"bufferView":3,
-			"componentType":5126,
-			"count":1278,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":4,
-			"componentType":5123,
-			"count":1992,
-			"type":"SCALAR"
+			"source":3
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":15336,
 			"byteOffset":0,
+			"byteLength":22848,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":15336,
-			"byteOffset":15336,
+			"byteOffset":22848,
+			"byteLength":22848,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":10224,
-			"byteOffset":30672,
+			"byteOffset":45696,
+			"byteLength":15232,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":20448,
-			"byteOffset":40896,
+			"byteOffset":60928,
+			"byteLength":15232,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":3984,
-			"byteOffset":61344,
+			"byteOffset":76160,
+			"byteLength":6000,
 			"target":34963
 		}
 	],
-	"samplers":[
+	"accessors":[
 		{
-			"magFilter":9729,
-			"minFilter":9987
+			"bufferView":0,
+			"count":1904,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.16357475519180298,
+				1.2944999933242798,
+				0.042488113045692444
+			],
+			"max":[
+				0.16357475519180298,
+				1.4754999876022339,
+				0.1362682729959488
+			]
+		},
+		{
+			"bufferView":1,
+			"count":1904,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.9644797444343567,
+				-1.0,
+				-0.8687772750854492
+			],
+			"max":[
+				0.9644797444343567,
+				1.0,
+				0.9644797444343567
+			]
+		},
+		{
+			"bufferView":2,
+			"count":1904,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":3,
+			"count":1904,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":4,
+			"count":3000,
+			"componentType":5123,
+			"type":"SCALAR"
+		}
+	],
+	"scenes":[
+		{
+			"name":"Scene",
+			"nodes":[
+				0
+			]
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":65328,
+			"byteLength":82160,
 			"uri":"af1_aero_shroud.bin"
 		}
 	]

@@ -905,6 +905,7 @@ func _slot_data_for(g: WeaponData, finite: bool) -> WeaponData:
 ## Guns that aren't in `loadout` are skipped.
 func set_guns(guns: Array[WeaponData], finite_ammo: bool = false) -> void:
 	survival_finite_ammo = finite_ammo
+	_last_sidearm = -1
 	if wheel_open:
 		_close_wheel(false)
 	clear_snatched_silent()
@@ -955,6 +956,11 @@ func drop_gun(slot_index: int) -> WeaponData:
 	if is_instance_valid(removed.rig):
 		removed.rig.visible = false
 	slots.remove_at(slot_index)
+	# The chest holster and Clinch share the last owned sidearm.
+	if _last_sidearm == slot_index:
+		_last_sidearm = -1
+	elif _last_sidearm > slot_index:
+		_last_sidearm -= 1
 	_category_pick.clear()
 	previous = -1
 	switching_to = -1
@@ -1636,6 +1642,10 @@ func _process(delta: float) -> void:
 	var hand_k: float = _player.clinch.hand_amount() if _player.clinch else 0.0
 	var h_e: float = hand_k * hand_k * (3.0 - 2.0 * hand_k)
 	var hip_x: Transform3D = s.hip_xform
+	# Ease the hip-fired gun clear of the carrier on a steep look down.
+	# The sight transform and aim ray are unchanged.
+	if not paired and _player.pitch < -1.0:
+		hip_x.origin.x += _player.body_config.look_down_outset * smoothstep(1.0, 1.5, -_player.pitch)
 	if h_e > 0.001 and data.sidearm:
 		var cc: ClinchConfig = _player.clinch.cfg
 		hip_x = s.hip_xform.interpolate_with(s.ads_xform, cc.shield_ads_share * h_e)

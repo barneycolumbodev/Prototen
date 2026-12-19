@@ -1,28 +1,38 @@
 {
 	"asset":{
-		"generator":"Khronos glTF Blender I/O v5.2.41",
-		"version":"2.0"
+		"version":"2.0",
+		"generator":"GRAFT fittings.py"
 	},
-	"extensionsUsed":[
-		"KHR_materials_emissive_strength"
-	],
 	"scene":0,
-	"scenes":[
-		{
-			"name":"Scene",
-			"nodes":[
-				0
-			]
-		}
-	],
 	"nodes":[
 		{
 			"mesh":0,
 			"name":"B_spine__km1_kinetic_dynamo"
 		}
 	],
+	"meshes":[
+		{
+			"name":"B_spine__km1_kinetic_dynamo",
+			"primitives":[
+				{
+					"attributes":{
+						"POSITION":0,
+						"NORMAL":1,
+						"TEXCOORD_0":2,
+						"TEXCOORD_1":3
+					},
+					"material":0,
+					"indices":4
+				}
+			]
+		}
+	],
+	"extensionsUsed":[
+		"KHR_materials_emissive_strength"
+	],
 	"materials":[
 		{
+			"name":"km1_kinetic_dynamo",
 			"emissiveFactor":[
 				1,
 				1,
@@ -33,10 +43,9 @@
 			},
 			"extensions":{
 				"KHR_materials_emissive_strength":{
-					"emissiveStrength":3
+					"emissiveStrength":2.8
 				}
 			},
-			"name":"km1_kinetic_dynamo",
 			"normalTexture":{
 				"index":1
 			},
@@ -51,41 +60,6 @@
 					"index":2
 				}
 			}
-		}
-	],
-	"meshes":[
-		{
-			"name":"B_spine__km1_kinetic_dynamo",
-			"primitives":[
-				{
-					"attributes":{
-						"POSITION":0,
-						"NORMAL":1,
-						"TEXCOORD_0":2,
-						"TANGENT":3
-					},
-					"indices":4,
-					"material":0
-				}
-			]
-		}
-	],
-	"textures":[
-		{
-			"sampler":0,
-			"source":0
-		},
-		{
-			"sampler":0,
-			"source":1
-		},
-		{
-			"sampler":0,
-			"source":2
-		},
-		{
-			"sampler":0,
-			"source":3
 		}
 	],
 	"images":[
@@ -110,89 +84,115 @@
 			"uri":"textures/km1_kinetic_dynamo_basecolor.png"
 		}
 	],
-	"accessors":[
+	"textures":[
 		{
-			"bufferView":0,
-			"componentType":5126,
-			"count":912,
-			"max":[
-				0.1599999964237213,
-				1.1790000200271606,
-				-0.0374641939997673
-			],
-			"min":[
-				0.03400000184774399,
-				1.0530000925064087,
-				-0.1129642054438591
-			],
-			"type":"VEC3"
+			"source":0
 		},
 		{
-			"bufferView":1,
-			"componentType":5126,
-			"count":912,
-			"type":"VEC3"
+			"source":1
 		},
 		{
-			"bufferView":2,
-			"componentType":5126,
-			"count":912,
-			"type":"VEC2"
+			"source":2
 		},
 		{
-			"bufferView":3,
-			"componentType":5126,
-			"count":912,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":4,
-			"componentType":5123,
-			"count":2016,
-			"type":"SCALAR"
+			"source":3
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":10944,
 			"byteOffset":0,
+			"byteLength":19392,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":10944,
-			"byteOffset":10944,
+			"byteOffset":19392,
+			"byteLength":19392,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":7296,
-			"byteOffset":21888,
+			"byteOffset":38784,
+			"byteLength":12928,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":14592,
-			"byteOffset":29184,
+			"byteOffset":51712,
+			"byteLength":12928,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":4032,
-			"byteOffset":43776,
+			"byteOffset":64640,
+			"byteLength":5832,
 			"target":34963
 		}
 	],
-	"samplers":[
+	"accessors":[
 		{
-			"magFilter":9729,
-			"minFilter":9987
+			"bufferView":0,
+			"count":1616,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				0.004114743787795305,
+				1.0475218296051025,
+				-0.16479741036891937
+			],
+			"max":[
+				0.12643280625343323,
+				1.1684781312942505,
+				-0.07217136770486832
+			]
+		},
+		{
+			"bufferView":1,
+			"count":1616,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.9950371980667114,
+				-1.0,
+				-0.9950371980667114
+			],
+			"max":[
+				0.9950371980667114,
+				1.0,
+				0.9950371980667114
+			]
+		},
+		{
+			"bufferView":2,
+			"count":1616,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":3,
+			"count":1616,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":4,
+			"count":2916,
+			"componentType":5123,
+			"type":"SCALAR"
+		}
+	],
+	"scenes":[
+		{
+			"name":"Scene",
+			"nodes":[
+				0
+			]
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":47808,
+			"byteLength":70472,
 			"uri":"km1_kinetic_dynamo.bin"
 		}
 	]

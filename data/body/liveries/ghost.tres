@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="BodyColors" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/body/body_colors.gd" id="1"]
+
+[resource]
+resource_name = "Ghost"
+script = ExtResource("1")
+colors = Dictionary[StringName, Color]({
+&"helmet": Color(0.32157, 0.38039, 0.32941, 1),
+&"visor": Color(0.14118, 0.23137, 0.20392, 1),
+&"undersuit": Color(0.13725, 0.17647, 0.16471, 1),
+&"torso": Color(0.27451, 0.32549, 0.28627, 1),
+&"arms": Color(0.25490, 0.28627, 0.25490, 1),
+&"hands": Color(0.20392, 0.24314, 0.22353, 1),
+&"legs": Color(0.22353, 0.26667, 0.23137, 1),
+&"boots": Color(0.14510, 0.17255, 0.16078, 1),
+&"trim": Color(0.47059, 0.51765, 0.47059, 1),
+&"lights": Color(0.54510, 1.00000, 0.81569, 1),
+&"hardware": Color(0.27451, 0.32549, 0.28627, 1)
+})
+finishes = Dictionary[StringName, int]({
+&"helmet": 1,
+&"torso": 1,
+&"arms": 1,
+&"legs": 1,
+&"visor": 3
+})

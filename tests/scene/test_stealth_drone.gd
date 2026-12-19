@@ -117,6 +117,10 @@ func test_drone_detonation_preserves_cloak_and_suppressed_fire_costs_less() -> v
 	# Launch drone while cloaked and detonate it far away (> 2.5 m).
 	await _deploy(drone)
 	assert_true(drone.is_piloting())
+	assert_true(player.operative.external)
+	assert_false(player.camera().visible, "only the world body should be visible from the drone")
+	var suit: MeshInstance3D = player.operative.appearance.part_mesh("operative")
+	assert_eq(suit.material_override, shroud.ghost_material(), "the shroud covers the live body")
 	var witness: Enemy = _spawn_enemy("res://data/enemies/gunman.tres", Vector3(2.0, 0.0, -6.0), PI)
 	# Give the witness time to hear the blast. Shootdown has a separate test below.
 	witness._shot_timer = 1.0
@@ -125,6 +129,8 @@ func test_drone_detonation_preserves_cloak_and_suppressed_fire_costs_less() -> v
 	var charge_before: float = shroud.charge
 	drone.detonate()
 	await wait_physics_frames(4)
+	assert_false(player.operative.external)
+	assert_true(player.camera().visible)
 	assert_true(shroud.is_hidden(), "remote drone detonation must NOT break TC-4 cloak")
 	assert_almost_eq(player.body.cloak, 1.0, 0.01)
 	assert_gt(shroud.charge, charge_before - 0.5, "remote detonation must NOT drain cloak shot_cost")

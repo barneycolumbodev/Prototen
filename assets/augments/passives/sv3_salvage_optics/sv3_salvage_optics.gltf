@@ -1,28 +1,38 @@
 {
 	"asset":{
-		"generator":"Khronos glTF Blender I/O v5.2.41",
-		"version":"2.0"
+		"version":"2.0",
+		"generator":"GRAFT fittings.py"
 	},
-	"extensionsUsed":[
-		"KHR_materials_emissive_strength"
-	],
 	"scene":0,
-	"scenes":[
-		{
-			"name":"Scene",
-			"nodes":[
-				0
-			]
-		}
-	],
 	"nodes":[
 		{
 			"mesh":0,
 			"name":"B_head__sv3_salvage_optics"
 		}
 	],
+	"meshes":[
+		{
+			"name":"B_head__sv3_salvage_optics",
+			"primitives":[
+				{
+					"attributes":{
+						"POSITION":0,
+						"NORMAL":1,
+						"TEXCOORD_0":2,
+						"TEXCOORD_1":3
+					},
+					"material":0,
+					"indices":4
+				}
+			]
+		}
+	],
+	"extensionsUsed":[
+		"KHR_materials_emissive_strength"
+	],
 	"materials":[
 		{
+			"name":"sv3_salvage_optics",
 			"emissiveFactor":[
 				1,
 				1,
@@ -33,10 +43,9 @@
 			},
 			"extensions":{
 				"KHR_materials_emissive_strength":{
-					"emissiveStrength":3
+					"emissiveStrength":2.8
 				}
 			},
-			"name":"sv3_salvage_optics",
 			"normalTexture":{
 				"index":1
 			},
@@ -51,41 +60,6 @@
 					"index":2
 				}
 			}
-		}
-	],
-	"meshes":[
-		{
-			"name":"B_head__sv3_salvage_optics",
-			"primitives":[
-				{
-					"attributes":{
-						"POSITION":0,
-						"NORMAL":1,
-						"TEXCOORD_0":2,
-						"TANGENT":3
-					},
-					"indices":4,
-					"material":0
-				}
-			]
-		}
-	],
-	"textures":[
-		{
-			"sampler":0,
-			"source":0
-		},
-		{
-			"sampler":0,
-			"source":1
-		},
-		{
-			"sampler":0,
-			"source":2
-		},
-		{
-			"sampler":0,
-			"source":3
 		}
 	],
 	"images":[
@@ -110,89 +84,115 @@
 			"uri":"textures/sv3_salvage_optics_basecolor.png"
 		}
 	],
-	"accessors":[
+	"textures":[
 		{
-			"bufferView":0,
-			"componentType":5126,
-			"count":1008,
-			"max":[
-				0.07450000196695328,
-				1.7960000038146973,
-				0.12014399468898773
-			],
-			"min":[
-				-0.07450000196695328,
-				1.7579998970031738,
-				0.07464398443698883
-			],
-			"type":"VEC3"
+			"source":0
 		},
 		{
-			"bufferView":1,
-			"componentType":5126,
-			"count":1008,
-			"type":"VEC3"
+			"source":1
 		},
 		{
-			"bufferView":2,
-			"componentType":5126,
-			"count":1008,
-			"type":"VEC2"
+			"source":2
 		},
 		{
-			"bufferView":3,
-			"componentType":5126,
-			"count":1008,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":4,
-			"componentType":5123,
-			"count":2376,
-			"type":"SCALAR"
+			"source":3
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":12096,
 			"byteOffset":0,
+			"byteLength":17472,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":12096,
-			"byteOffset":12096,
+			"byteOffset":17472,
+			"byteLength":17472,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":8064,
-			"byteOffset":24192,
+			"byteOffset":34944,
+			"byteLength":11648,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":16128,
-			"byteOffset":32256,
+			"byteOffset":46592,
+			"byteLength":11648,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":4752,
-			"byteOffset":48384,
+			"byteOffset":58240,
+			"byteLength":5280,
 			"target":34963
 		}
 	],
-	"samplers":[
+	"accessors":[
 		{
-			"magFilter":9729,
-			"minFilter":9987
+			"bufferView":0,
+			"count":1456,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.08103498071432114,
+				1.7510000467300415,
+				0.05866573005914688
+			],
+			"max":[
+				0.08103498071432114,
+				1.7990000247955322,
+				0.1283959299325943
+			]
+		},
+		{
+			"bufferView":1,
+			"count":1456,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.9320046901702881,
+				-1.0,
+				-0.9153150320053101
+			],
+			"max":[
+				0.9320046901702881,
+				1.0,
+				0.9320046901702881
+			]
+		},
+		{
+			"bufferView":2,
+			"count":1456,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":3,
+			"count":1456,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":4,
+			"count":2640,
+			"componentType":5123,
+			"type":"SCALAR"
+		}
+	],
+	"scenes":[
+		{
+			"name":"Scene",
+			"nodes":[
+				0
+			]
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":53136,
+			"byteLength":63520,
 			"uri":"sv3_salvage_optics.bin"
 		}
 	]

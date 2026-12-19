@@ -59,3 +59,11 @@ extends Resource
 @export var heat_signature: float = 1.0
 ## At full stored heat (overheated) health stops regenerating.
 @export var overheat_stops_regen: bool = true
+
+@export_group("First person")
+## Visual offset from the heel line to the eye, when looking down (metres).
+@export_range(0.12, 0.45) var eye_setback: float = 0.35
+## Extra clearance for the collar when leaning into a run or mantle.
+@export_range(0.0, 0.2) var lean_clearance: float = 0.11
+## Extra space for the supporting elbow beside the carrier at low ready.
+@export_range(0.0, 0.12) var look_down_outset: float = 0.055

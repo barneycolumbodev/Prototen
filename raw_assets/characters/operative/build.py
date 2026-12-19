@@ -35,8 +35,8 @@ Construction (all procedural, rebuildable):
   photo can be trusted; its colour is computed per texel (photo inside the face, procedural skin and hair
   elsewhere).
 - Three meshes, two materials: suit + helmet share one baked atlas (the helmet is its own mesh so it can be
-  hidden), the head has its own (base colour, ORM, normal). Suit skinned with analytic weights; plates
-  rigid on one bone each; helmet rigid on the head; head blends head/neck.
+  hidden), the head has its own (base colour, ORM, normal). Suit skinned with analytic weights. The knee
+  pads flex with the suit. Other plates and the helmet are rigid. The head blends head/neck.
 
 Run:
   tools/blender.sh raw_assets/characters/operative/build.py --out assets/characters/operative/operative.gltf \
@@ -1566,6 +1566,8 @@ def write_weights(ob, W):
     W2[rows, order[:, :4]] = W[rows, order[:, :4]]
     W2[W2 < 0.01] = 0
     W2 /= np.maximum(W2.sum(1, keepdims=True), 1e-9)
+    if ob == SUIT_LOW:
+        fit_lower_legs(ob, W2)
     ob.vertex_groups.clear()
     for j, b in enumerate(BONE_NAMES):
         vg = ob.vertex_groups.new(name=b)
@@ -1577,6 +1579,28 @@ def verts(ob):
     P = np.empty(len(ob.data.vertices) * 3)
     ob.data.vertices.foreach_get("co", P)
     return P.reshape(-1, 3)
+
+
+def fit_lower_legs(ob, weights):
+    """Keep the fabric under the plates after smoothing the suit weights."""
+    p = verts(ob)
+    # The shin chain projects past the ankle. The toe cap and sole
+    # must follow the foot all the way out to its tip. Keep a soft cuff.
+    cap = ss((-p[:, 1] - 0.015) / 0.031)
+    sole = 1.0 - ss((p[:, 2] - 0.067) / 0.035)
+    boot = np.maximum(cap, sole) * (p[:, 2] < 0.135)
+    for side, _ in SIDES:
+        shin = BONE_NAMES.index(f"shin.{side}")
+        foot = BONE_NAMES.index(f"foot.{side}")
+        shift = boot * weights[:, shin]
+        weights[:, shin] -= shift
+        weights[:, foot] += shift
+        # Sink the knit just inside the diamond. The coarse undersuit and
+        # hard shell have different topology and flex a few mm apart.
+        x, y, z = (p - A[f"knee.{side}"]).T
+        edge = np.abs(x) / 0.042 + np.abs(z - 0.004) / 0.062
+        p[:, 1] += 0.008 * (1.0 - ss((edge - 0.62) / 0.78)) * (y < -0.02)
+    ob.data.vertices.foreach_set("co", p.astype(np.float32).ravel())
 
 
 def suit_weights(ob):
@@ -1641,13 +1665,29 @@ def rigid(ob, bone):
     vg.add(list(range(len(ob.data.vertices))), 1.0, "REPLACE")
 
 
+def knee_pad(ob, side):
+    """Follow the sleeve through a deep squat. On the shin alone the upper
+    lip of the pad peels off the knee. Fit the sleeve's smoothed transition
+    directly so the result doesn't depend on the pad's own edge density."""
+    height = verts(ob)[:, 2] - A[f"knee.{side}"][2]
+    thigh = ss((height + 0.079) / 0.146)
+    ob.vertex_groups.clear()
+    for name, weights in (("thigh", thigh), ("shin", 1.0 - thigh)):
+        group = ob.vertex_groups.new(name=f"{name}.{side}")
+        for i, weight in enumerate(weights):
+            group.add([i], float(weight), "REPLACE")
+
+
 log("weights")
 suit_weights(SUIT_LOW)
 rigid(HELMET_LOW, "head")
 head_weights(HEAD_LOW)
 rigid(HAIR_LOW, "head")
 for ob, bone in RIGID_LOW:
-    rigid(ob, bone)
+    if ob.name.startswith("knee_"):
+        knee_pad(ob, bone[-1])
+    else:
+        rigid(ob, bone)
 
 
 # ====================================================================== join, unwrap, bake

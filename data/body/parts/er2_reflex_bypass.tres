@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="PartData" load_steps=10 format=3]
+[gd_resource type="Resource" script_class="PartData" load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://src/body/part_data.gd" id="1"]
 [ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
@@ -31,12 +31,9 @@ mul = 1.08
 
 [sub_resource type="Resource" id="vis_0"]
 script = ExtResource("3")
-socket = &"spine"
-shape = 1
-size = Vector3(0.03, 0.12, 0.012)
-offset = Vector3(0.0, 0.06, -0.11)
-rotation_deg = Vector3(0.0, 0.0, 0.0)
-finish = "glow"
+socket = &"root"
+scene_path = "res://assets/augments/passives/er2_reflex_bypass/er2_reflex_bypass.gltf"
+model_space = true
 
 [resource]
 script = ExtResource("1")

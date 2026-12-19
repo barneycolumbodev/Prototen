@@ -72,7 +72,8 @@
 						"POSITION":0,
 						"NORMAL":1,
 						"TEXCOORD_0":2,
-						"TANGENT":3
+						"TANGENT":3,
+						"TEXCOORD_1":15
 					},
 					"indices":4,
 					"material":0
@@ -87,7 +88,8 @@
 						"POSITION":5,
 						"NORMAL":6,
 						"TEXCOORD_0":7,
-						"TANGENT":8
+						"TANGENT":8,
+						"TEXCOORD_1":16
 					},
 					"indices":9,
 					"material":0
@@ -102,7 +104,8 @@
 						"POSITION":10,
 						"NORMAL":11,
 						"TEXCOORD_0":12,
-						"TANGENT":13
+						"TANGENT":13,
+						"TEXCOORD_1":17
 					},
 					"indices":14,
 					"material":0
@@ -270,6 +273,24 @@
 			"componentType":5123,
 			"count":912,
 			"type":"SCALAR"
+		},
+		{
+			"bufferView":15,
+			"count":477,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":16,
+			"count":472,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":17,
+			"count":330,
+			"componentType":5126,
+			"type":"VEC2"
 		}
 	],
 	"bufferViews":[
@@ -362,6 +383,24 @@
 			"byteLength":1824,
 			"byteOffset":64752,
 			"target":34963
+		},
+		{
+			"buffer":0,
+			"byteOffset":66576,
+			"byteLength":3816,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteOffset":70392,
+			"byteLength":3776,
+			"target":34962
+		},
+		{
+			"buffer":0,
+			"byteOffset":74168,
+			"byteLength":2640,
+			"target":34962
 		}
 	],
 	"samplers":[
@@ -372,7 +411,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":66576,
+			"byteLength":76808,
 			"uri":"nl3_cortical_uplink.bin"
 		}
 	]

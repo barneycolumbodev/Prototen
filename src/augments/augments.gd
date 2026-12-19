@@ -41,7 +41,8 @@ func _ready() -> void:
 	status = BodyStatus.new()
 	status.player = player
 	add_child(status)
-	if "--capture-body" in OS.get_cmdline_user_args():
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if "--capture-body" in args or (CaptureDirector.is_capturing() and "--capture-only=operative" in args):
 		_capture_setup.call_deferred()
 	if not CaptureDirector.is_capturing():
 		hud = AugmentHud.new()
@@ -57,6 +58,8 @@ func _ready() -> void:
 ## that part; --capture-colors=channel:rrggbb[:finish],...: paint and show
 ## the Colours page ("part+<id>" for a part's hardware);
 ## --capture-color-row=N: the sliders open on row N.
+## --capture-only=operative uses the preset and parts in game. Optional
+## --capture-livery=Ghost (or another family) paints the equipped pieces.
 func _capture_setup() -> void:
 	var lib: PartLibrary = LoadoutStore.LIBRARY
 	for a: String in OS.get_cmdline_user_args():
@@ -69,6 +72,19 @@ func _capture_setup() -> void:
 				if p:
 					lo.install(p)
 			player.apply_loadout(lo)
+	if "--capture-only=operative" in OS.get_cmdline_user_args():
+		for a: String in OS.get_cmdline_user_args():
+			if a == "--capture-bare":
+				player.operative.appearance.helmet_on = false
+			elif a.begins_with("--capture-livery="):
+				for livery: BodyColors in BodyStatus.LIVERIES:
+					if livery.resource_name.nocasecmp_to(a.get_slice("=", 1)) == 0:
+						var channels: Array[StringName] = BodyColors.SUIT_CHANNELS.duplicate()
+						for part: PartData in player.loadout.parts:
+							channels.append(BodyColors.part_key(part.id))
+							channels.append(BodyColors.glow_key(part.id))
+						player.set_colors(player.colors.with_livery(livery, channels, BodyColors.Scope.OUTFIT))
+		return
 	status.open()
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--capture-browse="):

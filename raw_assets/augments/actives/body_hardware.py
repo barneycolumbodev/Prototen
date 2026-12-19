@@ -8,14 +8,13 @@ exported as B_<bone>__<part> meshes that BodyAppearance mounts on the bones).
   ad2_arc_projector     the emitter head stowed nose-down behind the right shoulder on its mast and base block
   kr5_ram_thrusters     two thruster nacelles on the shoulder blades, a bell nozzle under each, a gas bottle between
   tc4_thermoptic_shroud hexagonal emitter studs across the chest, back, shoulders, arms and legs
-  mw7_monofilament_whip the reel and its folded boom on the back of the right wrist
   nt5_mesh_arm          the braid sleeved over the left forearm between a driver collar and a slip ring
-  bw6_fan_shield        the seven leaves folded in a stack along the outer left forearm on their hub
   sx8_urticating_setae  the setae bank on the back of the left forearm: 24 ceramic ports, gill plates, feed lines
   lc6_lorentz_catcher   the drive ring at the left wrist and its eight coil petals folded back along the forearm
   hv3_harvester_hive    the closed hex iris in the left palm, six cells on the back of the hand, the windowed
                         canister of sleeping harvesters along the inner left forearm
 
+For the folded BW-6 and MW-7 use folded_gauntlets.py.
 Run (one part per run; they bake independently):
   tools/blender.sh raw_assets/augments/actives/body_hardware.py --part sd3_shrike_drone \\
       --out assets/augments/actives_body/sd3_shrike_drone/sd3_shrike_drone.gltf --preview docs/previews/sd3_shrike_drone_body
@@ -211,28 +210,6 @@ elif PART == "tc4_thermoptic_shroud":
         C.add_piece("studs_" + bone.replace(".", "_"), bone, hi, lo)
     views = (("front", (0.9, -3.6, 1.5), (0.0, 0.0, 1.1), 85), ("back", (-0.9, 3.6, 1.5), (0.0, 0.0, 1.1), 85))
 
-# ====================================================================== MW-7 whip reel
-elif PART == "mw7_monofilament_whip":
-    o, d, w, n = arm_frame("R", 0.78)
-
-    def build(det, out):
-        out.append(C.slab("saddle", o + n * 0.004, (d, w, n), (0.1, 0.06, 0.012), METAL, det, 0.002))
-        c = o + n * 0.034
-        out.append(C.cyl("drum", c - w * 0.024, c + w * 0.024, 0.021, COPPER, det, 24, 0.0006))
-        for s in (-1, 1):
-            out.append(C.cyl("flange", c + w * s * 0.024, c + w * s * 0.028, 0.026, METAL, det, 24, 0.0008))
-            out.append(C.slab("cheek", c + w * s * 0.0315 - n * 0.006, (d, w, n), (0.066, 0.004, 0.05), GRAFT, det, 0.0012))
-            out.append(C.cyl("cap", c + w * s * 0.0335, c + w * s * 0.0365, 0.009, STEEL, det, 12, 0.0008))
-            out.append(C.cyl("ring", c + w * s * 0.0282, c + w * s * 0.0286, 0.0235, GLOW, False, 20, 0.0))
-        b0 = o + d * 0.02 + n * 0.018
-        out.append(C.slab("boom", b0 + d * 0.035, (d, w, n), (0.1, 0.012, 0.008), METAL, det, 0.0014))
-        out.append(C.cyl("nozzle", b0 + d * 0.083, b0 + d * 0.104, 0.008, STEEL, det, 14, 0.0008))
-        out.append(C.slab("boom_glow", b0 + d * 0.035 + n * 0.0046, (d, w, n), (0.07, 0.0016, 0.0012), GLOW, False))
-
-    hi, lo = both(build)
-    C.add_piece("reel", "forearm.R", hi, lo)
-    views = (("side", (-1.3, -1.3, 1.25), (-0.47, 0.0, 1.08), 60), ("front", (-1.0, -3.4, 1.7), (0.0, 0.0, 1.3), 85))
-
 # ====================================================================== NT-5 mesh arm
 elif PART == "nt5_mesh_arm":
     a, b = body.joint("forearm.L"), body.joint("hand.L")
@@ -269,30 +246,6 @@ elif PART == "nt5_mesh_arm":
     hi, lo = both(build)
     C.add_piece("braid", "forearm.L", hi, lo)
     views = (("side", (1.3, -1.3, 1.25), (0.45, 0.0, 1.13), 60), ("front", (1.0, -3.4, 1.7), (0.0, 0.0, 1.3), 85))
-
-# ====================================================================== BW-6 fan shield, folded
-elif PART == "bw6_fan_shield":
-    o, d, w, n = arm_frame("L", 0.45)
-
-    def build(det, out):
-        hub = o + n * 0.02
-        out.append(C.slab("mount", o + n * 0.008, (d, w, n), (0.11, 0.05, 0.016), METAL, det, 0.003))
-        out.append(C.cyl("hub", hub, hub + n * 0.05, 0.034, METAL, det, 28, 0.0016))
-        out.append(C.cyl("hub_cap", hub + n * 0.05, hub + n * 0.056, 0.026, GRAFT, det, 28, 0.001))
-        out.append(C.cyl("hub_ring", hub + n * 0.056, hub + n * 0.0575, 0.031, GLOW, False, 24, 0.0))
-        # The folded leaves: a stack of blades pointing past the hand.
-        count = 7 if det else 1
-        for k in range(count):
-            thick = 0.004 if det else 0.004 * 7 + 0.0008 * 6
-            lift = 0.012 + k * 0.0048 if det else 0.012 + 0.0145
-            pts = [(0.03, -0.022), (0.36, -0.085), (0.4, -0.05), (0.412, 0.0), (0.4, 0.05), (0.36, 0.085), (0.03, 0.022)]
-            out.append(C.prism("leaf", pts, (hub + n * lift, d, w, n), thick, GRAFT, det, 0.0012))
-        out.append(C.slab("rim", hub + n * 0.0475 + d * 0.385, (d, w, n), (0.004, 0.1, 0.002), GLOW, False))
-        out.append(C.slab("rib", hub + n * 0.0478 + d * 0.2, (d, w, n), (0.28, 0.012, 0.003), METAL, det, 0.001))
-
-    hi, lo = both(build)
-    C.add_piece("shield", "forearm.L", hi, lo)
-    views = (("side", (1.5, -1.5, 1.2), (0.5, 0.0, 1.05), 60), ("front", (1.0, -3.4, 1.7), (0.0, 0.0, 1.3), 85))
 
 # ====================================================================== SX-8 setae bank
 elif PART == "sx8_urticating_setae":

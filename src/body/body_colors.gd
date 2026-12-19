@@ -9,11 +9,12 @@ extends Resource
 ##
 ## The suit and the first-person arms are baked texture sets: they're
 ## recoloured by the paint shader with a region map
-## (`<name>_regions.png`, tools/colors/build_regions.py). Part hardware is
-## painted as one piece. Models with plain named materials (the active
+## (`<name>_regions.png`, tools/colors/build_regions.py). A part can protect
+## bare metal and fittings from paint with UV2. Plain materials (the active
 ## parts' first-person arms) are painted by material name.
 
 enum Finish { DEFAULT, MATTE, SATIN, GLOSS, METAL }
+enum Scope { OUTFIT, SUIT, HARDWARE }
 
 const SHADER: Shader = preload("res://src/body/suit_paint.gdshader")
 const SUIT_CHANNELS: Array[StringName] = [&"helmet", &"visor", &"undersuit", &"torso", &"arms", &"hands", &"legs", &"boots", &"trim", &"lights"]
@@ -23,10 +24,10 @@ const FINISH_NAMES: Array[String] = ["as built", "matte", "satin", "gloss", "met
 const FINISH_SURF: Array[Vector2] = [Vector2(-1, -1), Vector2(0.8, 0.0), Vector2(0.42, 0.0), Vector2(0.14, 0.0), Vector2(0.28, 1.0)]
 ## Luminance (linear) of each suit channel's own base colour: the baked
 ## albedo divided by this is the detail the new colour keeps.
-const SUIT_REF: Array[float] = [0.009, 0.03, 0.017, 0.009, 0.009, 0.009, 0.009, 0.014, 0.125, 0.72]
+const SUIT_REF: Array[float] = [0.026, 0.030, 0.014, 0.027, 0.028, 0.029, 0.027, 0.023, 0.124, 0.72]
 ## The arms' texture sets were baked from their own materials (the prosthetic
 ## arms, raw_assets/_lib/prosthetic.py: weave, forearm shell, hand shell, chassis).
-const ARMS_REF: Array[float] = [0.024, 0.03, 0.027, 0.024, 0.036, 0.032, 0.024, 0.024, 0.115, 0.55]
+const ARMS_REF: Array[float] = [0.024, 0.03, 0.017, 0.024, 0.028, 0.027, 0.024, 0.024, 0.112, 0.60]
 ## Material names on unbaked models (the actives' arms, first-person legs) -> suit channel.
 const NAME_CHANNEL: Dictionary[String, StringName] = {
 	"graft": &"arms", "weave": &"undersuit", "polymer": &"hands", "hand_shell": &"hands", "gunmetal": &"trim",
@@ -49,7 +50,7 @@ const PALETTE: Array[Array] = [
 @export var finishes: Dictionary[StringName, int] = {}
 
 var _region_cache: Dictionary[String, Texture2D] = {}
-var _lum_cache: Dictionary[String, float] = {}
+static var _lum_cache: Dictionary[String, float] = {}
 
 
 static func part_key(id: StringName) -> StringName:
@@ -97,7 +98,35 @@ func copy() -> BodyColors:
 	var c: BodyColors = BodyColors.new()
 	c.colors = colors.duplicate()
 	c.finishes = finishes.duplicate()
+	c._region_cache = _region_cache # Immutable textures shared across the previews.
 	return c
+
+
+static func in_scope(ch: StringName, scope: Scope) -> bool:
+	return scope == Scope.OUTFIT or (ch in SUIT_CHANNELS) == (scope == Scope.SUIT)
+
+
+static func livery_key(ch: StringName) -> StringName:
+	if ch in SUIT_CHANNELS:
+		return ch
+	return &"lights" if String(ch).begins_with("glow:") else &"hardware"
+
+
+## A livery expands into the same channels as hand painting. Only touch
+## channels shown for this loadout, so stowed parts retain their colours.
+## A null livery restores the original materials in the chosen scope.
+func with_livery(livery: BodyColors, channels: Array[StringName], scope: Scope) -> BodyColors:
+	var result: BodyColors = copy()
+	for ch: StringName in channels:
+		if not in_scope(ch, scope):
+			continue
+		result.clear(ch)
+		if livery:
+			var source: StringName = livery_key(ch)
+			if livery.has(source):
+				result.set_color(ch, livery.color(source))
+			result.set_finish(ch, livery.finish(source))
+	return result
 
 
 # ------------------------------------------------------------------ applying
@@ -118,7 +147,13 @@ func apply_to_model(root: Node, named: bool = true) -> void:
 			var regions: Texture2D = _regions_for(src)
 			if regions:
 				var arms: bool = src.albedo_texture.resource_path.contains("fp_arms")
-				mi.set_surface_override_material(i, _suit_material(src, regions, ARMS_REF if arms else SUIT_REF))
+				# Preserve the current weapon's lever-hand bend when repainting.
+				var m: ShaderMaterial = mi.get_surface_override_material(i) as ShaderMaterial
+				if m == null or m.shader != SHADER:
+					m = _base_material(src)
+					m.set_shader_parameter(&"tex_region", regions)
+					mi.set_surface_override_material(i, m)
+				_paint_suit(m, ARMS_REF if arms else SUIT_REF)
 			elif named and src.albedo_texture == null and NAME_CHANNEL.has(src.resource_name):
 				var ch: StringName = NAME_CHANNEL[src.resource_name]
 				if has(ch) or finish(ch) != Finish.DEFAULT:
@@ -131,8 +166,7 @@ func apply_to_model(root: Node, named: bool = true) -> void:
 func apply_to_part(node: Node, id: StringName) -> void:
 	var key: StringName = part_key(id)
 	var gkey: StringName = glow_key(id)
-	if not has(key) and not has(gkey) and finish(key) == Finish.DEFAULT:
-		return
+	var painted: bool = has(key) or has(gkey) or finish(key) != Finish.DEFAULT
 	var meshes: Array[Node] = node.find_children("*", "MeshInstance3D", true, false)
 	if node is MeshInstance3D:
 		meshes.append(node)
@@ -140,25 +174,54 @@ func apply_to_part(node: Node, id: StringName) -> void:
 		var mi: MeshInstance3D = n as MeshInstance3D
 		if mi.mesh == null:
 			continue
+		# Primitives share a material_override. Always paint from the original,
+		# never a previous preview, and restore it on reset.
+		if mi.material_override:
+			if not painted:
+				if mi.has_meta(&"_unpainted"):
+					var original: Material = mi.get_meta(&"_unpainted")
+					mi.material_override = original
+					mi.remove_meta(&"_unpainted")
+				continue
+			var original: Material = mi.get_meta(&"_unpainted", mi.material_override)
+			var base: BaseMaterial3D = original as BaseMaterial3D
+			if base:
+				mi.set_meta(&"_unpainted", base)
+				mi.material_override = _part_surface(base, key, gkey, false, mi.material_override)
+			continue
 		for i: int in mi.mesh.get_surface_count():
 			var src: BaseMaterial3D = mi.mesh.surface_get_material(i) as BaseMaterial3D
 			if src == null:
-				src = mi.material_override as BaseMaterial3D
-			if src == null:
 				continue
-			if src.albedo_texture:
-				mi.set_surface_override_material(i, _part_material(src, key, gkey))
-			else:
-				var lit: bool = src.emission_enabled
-				var m: StandardMaterial3D = src.duplicate() as StandardMaterial3D
-				if lit and has(gkey):
-					m.emission = color(gkey)
-					m.albedo_color = color(gkey)
-				elif not lit:
-					m = _plain(src, key, false)
-				mi.set_surface_override_material(i, m)
-				if mi.material_override:
-					mi.material_override = m
+			var previous: Material = mi.get_surface_override_material(i)
+			if not painted:
+				if previous:
+					mi.set_surface_override_material(i, null)
+				continue
+			var mesh: ArrayMesh = mi.mesh as ArrayMesh
+			var masked: bool = mesh != null and (mesh.surface_get_format(i) & Mesh.ARRAY_FORMAT_TEX_UV2) != 0
+			var updated: Material = _part_surface(src, key, gkey, masked, previous)
+			if updated != previous:
+				mi.set_surface_override_material(i, updated)
+
+
+func _part_surface(src: BaseMaterial3D, key: StringName, gkey: StringName, masked: bool, previous: Material) -> Material:
+	if src.albedo_texture:
+		# Reuse the surface and its texture bindings as the cursor moves.
+		var shader: ShaderMaterial = previous as ShaderMaterial
+		if shader == null or shader.shader != SHADER:
+			shader = _base_material(src)
+			shader.set_shader_parameter(&"single_region", 1)
+		_paint_part(shader, src.albedo_texture, key, gkey, masked)
+		return shader
+	if not src.emission_enabled:
+		return _plain(src, key, false)
+	if not has(gkey):
+		return src
+	var m: BaseMaterial3D = src.duplicate() as BaseMaterial3D
+	m.emission = color(gkey)
+	m.albedo_color = color(gkey)
+	return m
 
 
 func _regions_for(src: BaseMaterial3D) -> Texture2D:
@@ -196,9 +259,7 @@ func _base_material(src: BaseMaterial3D) -> ShaderMaterial:
 	return m
 
 
-func _suit_material(src: BaseMaterial3D, regions: Texture2D, ref: Array[float]) -> ShaderMaterial:
-	var m: ShaderMaterial = _base_material(src)
-	m.set_shader_parameter(&"tex_region", regions)
+func _paint_suit(m: ShaderMaterial, ref: Array[float]) -> void:
 	var paint: PackedVector4Array = PackedVector4Array()
 	var surf: PackedVector4Array = PackedVector4Array()
 	paint.resize(12)
@@ -213,13 +274,9 @@ func _suit_material(src: BaseMaterial3D, regions: Texture2D, ref: Array[float]) 
 			paint[k + 1] = Vector4(c.r, c.g, c.b, 1.0)
 	m.set_shader_parameter(&"paint", paint)
 	m.set_shader_parameter(&"surf", surf)
-	if not _any_suit_channel():
-		# Nothing painted: every region keeps the baked look, so the shader
-		# can skip the region map (optimization overhaul C-04).
-		m.set_shader_parameter(&"single_region", 0)
-	if has(&"lights"):
-		m.set_shader_parameter(&"glow_paint", _glow(color(&"lights")))
-	return m
+	# An unpainted suit can skip the region lookup (optimization C-04).
+	m.set_shader_parameter(&"single_region", -1 if _any_suit_channel() else 0)
+	m.set_shader_parameter(&"glow_paint", _glow(color(&"lights")) if has(&"lights") else Vector4.ZERO)
 
 
 func _any_suit_channel() -> bool:
@@ -229,36 +286,35 @@ func _any_suit_channel() -> bool:
 	return false
 
 
-func _part_material(src: BaseMaterial3D, key: StringName, gkey: StringName) -> ShaderMaterial:
-	var m: ShaderMaterial = _base_material(src)
-	m.set_shader_parameter(&"single_region", 1)
+func _paint_part(m: ShaderMaterial, albedo: Texture2D, key: StringName, gkey: StringName, masked: bool) -> void:
 	var paint: PackedVector4Array = PackedVector4Array()
 	var surf: PackedVector4Array = PackedVector4Array()
 	paint.resize(12)
 	surf.resize(12)
 	var f: Vector2 = FINISH_SURF[finish(key)]
-	surf.fill(Vector4(f.x, f.y, _average_luminance(src.albedo_texture), 0.0))
+	# The plate reference is in UV2.y on masked hardware. Only older
+	# single-colour bakes need a luminance estimate from the atlas.
+	var ref: float = _average_luminance(albedo) if not masked and has(key) else 1.0
+	surf[1] = Vector4(f.x, f.y, ref, 1.0 if masked else 0.0)
 	if has(key):
 		var c: Color = color(key).srgb_to_linear()
 		# Mostly the new paint; a little of the baked colour stays so mixed materials still read.
-		paint[1] = Vector4(c.r, c.g, c.b, 0.88)
+		paint[1] = Vector4(c.r, c.g, c.b, 1.0 if masked else 0.88)
 	m.set_shader_parameter(&"paint", paint)
 	m.set_shader_parameter(&"surf", surf)
-	if has(gkey):
-		m.set_shader_parameter(&"glow_paint", _glow(color(gkey)))
-	return m
+	m.set_shader_parameter(&"glow_paint", _glow(color(gkey)) if has(gkey) else Vector4.ZERO)
 
 
 ## A plain (untextured) material in a channel's colour. `exact`: the colour
 ## as picked; otherwise scaled by how light the material was, so a part's
 ## dark and bright pieces stay apart.
-func _plain(src: BaseMaterial3D, ch: StringName, exact: bool) -> StandardMaterial3D:
-	var m: StandardMaterial3D = src.duplicate() as StandardMaterial3D
+func _plain(src: BaseMaterial3D, ch: StringName, exact: bool) -> BaseMaterial3D:
+	var m: BaseMaterial3D = src.duplicate() as BaseMaterial3D
 	if has(ch):
 		var c: Color = color(ch)
 		if not exact:
 			var k: float = clampf(sqrt(maxf(src.albedo_color.get_luminance(), 0.001) / 0.06), 0.45, 1.8)
-			c = Color(c.r * k, c.g * k, c.b * k)
+			c = Color(minf(c.r * k, 1.0), minf(c.g * k, 1.0), minf(c.b * k, 1.0))
 		m.albedo_color = c
 	var f: Vector2 = FINISH_SURF[finish(ch)]
 	if f.x >= 0.0:
@@ -279,8 +335,9 @@ func _average_luminance(tex: Texture2D) -> float:
 		var lum: float = 0.08
 		var img: Image = tex.get_image()
 		if img:
-			if img.is_compressed():
-				img.decompress()
+			if img.is_compressed() and img.decompress() != OK:
+				_lum_cache[key] = lum
+				return lum
 			img.resize(8, 8, Image.INTERPOLATE_LANCZOS)
 			var sum: float = 0.0
 			var n: int = 0

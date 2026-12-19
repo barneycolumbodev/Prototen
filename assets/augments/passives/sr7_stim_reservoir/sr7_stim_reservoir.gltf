@@ -1,28 +1,38 @@
 {
 	"asset":{
-		"generator":"Khronos glTF Blender I/O v5.2.41",
-		"version":"2.0"
+		"version":"2.0",
+		"generator":"GRAFT fittings.py"
 	},
-	"extensionsUsed":[
-		"KHR_materials_emissive_strength"
-	],
 	"scene":0,
-	"scenes":[
-		{
-			"name":"Scene",
-			"nodes":[
-				0
-			]
-		}
-	],
 	"nodes":[
 		{
 			"mesh":0,
 			"name":"B_chest__sr7_stim_reservoir"
 		}
 	],
+	"meshes":[
+		{
+			"name":"B_chest__sr7_stim_reservoir",
+			"primitives":[
+				{
+					"attributes":{
+						"POSITION":0,
+						"NORMAL":1,
+						"TEXCOORD_0":2,
+						"TEXCOORD_1":3
+					},
+					"material":0,
+					"indices":4
+				}
+			]
+		}
+	],
+	"extensionsUsed":[
+		"KHR_materials_emissive_strength"
+	],
 	"materials":[
 		{
+			"name":"sr7_stim_reservoir",
 			"emissiveFactor":[
 				1,
 				1,
@@ -33,10 +43,9 @@
 			},
 			"extensions":{
 				"KHR_materials_emissive_strength":{
-					"emissiveStrength":3
+					"emissiveStrength":2.8
 				}
 			},
-			"name":"sr7_stim_reservoir",
 			"normalTexture":{
 				"index":1
 			},
@@ -51,41 +60,6 @@
 					"index":2
 				}
 			}
-		}
-	],
-	"meshes":[
-		{
-			"name":"B_chest__sr7_stim_reservoir",
-			"primitives":[
-				{
-					"attributes":{
-						"POSITION":0,
-						"NORMAL":1,
-						"TEXCOORD_0":2,
-						"TANGENT":3
-					},
-					"indices":4,
-					"material":0
-				}
-			]
-		}
-	],
-	"textures":[
-		{
-			"sampler":0,
-			"source":0
-		},
-		{
-			"sampler":0,
-			"source":1
-		},
-		{
-			"sampler":0,
-			"source":2
-		},
-		{
-			"sampler":0,
-			"source":3
 		}
 	],
 	"images":[
@@ -110,89 +84,115 @@
 			"uri":"textures/sr7_stim_reservoir_basecolor.png"
 		}
 	],
-	"accessors":[
+	"textures":[
 		{
-			"bufferView":0,
-			"componentType":5126,
-			"count":600,
-			"max":[
-				-0.04500000178813934,
-				1.4535000324249268,
-				0.1253722459077835
-			],
-			"min":[
-				-0.13899999856948853,
-				1.3634999990463257,
-				0.0798722505569458
-			],
-			"type":"VEC3"
+			"source":0
 		},
 		{
-			"bufferView":1,
-			"componentType":5126,
-			"count":600,
-			"type":"VEC3"
+			"source":1
 		},
 		{
-			"bufferView":2,
-			"componentType":5126,
-			"count":600,
-			"type":"VEC2"
+			"source":2
 		},
 		{
-			"bufferView":3,
-			"componentType":5126,
-			"count":600,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":4,
-			"componentType":5123,
-			"count":1188,
-			"type":"SCALAR"
+			"source":3
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":7200,
 			"byteOffset":0,
+			"byteLength":14976,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":7200,
-			"byteOffset":7200,
+			"byteOffset":14976,
+			"byteLength":14976,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":4800,
-			"byteOffset":14400,
+			"byteOffset":29952,
+			"byteLength":9984,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":9600,
-			"byteOffset":19200,
+			"byteOffset":39936,
+			"byteLength":9984,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":2376,
-			"byteOffset":28800,
+			"byteOffset":49920,
+			"byteLength":4248,
 			"target":34963
 		}
 	],
-	"samplers":[
+	"accessors":[
 		{
-			"magFilter":9729,
-			"minFilter":9987
+			"bufferView":0,
+			"count":1248,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.14357657730579376,
+				1.3542171716690063,
+				0.06821200251579285
+			],
+			"max":[
+				-0.044247787445783615,
+				1.4622548818588257,
+				0.15356861054897308
+			]
+		},
+		{
+			"bufferView":1,
+			"count":1248,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.9889363646507263,
+				-0.9828012585639954,
+				-0.9719279408454895
+			],
+			"max":[
+				0.9889363646507263,
+				0.9828012585639954,
+				0.9719279408454895
+			]
+		},
+		{
+			"bufferView":2,
+			"count":1248,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":3,
+			"count":1248,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":4,
+			"count":2124,
+			"componentType":5123,
+			"type":"SCALAR"
+		}
+	],
+	"scenes":[
+		{
+			"name":"Scene",
+			"nodes":[
+				0
+			]
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":31176,
+			"byteLength":54168,
 			"uri":"sr7_stim_reservoir.bin"
 		}
 	]

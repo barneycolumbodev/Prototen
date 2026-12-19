@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="OperativePoseConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/player/operative_pose_config.gd" id="1_pose"]
+
+[resource]
+script = ExtResource("1_pose")
+stance_width = 0.38
+stance_stagger = 0.20
+ready_drop = 0.058
+crouch_setback = 0.20
+crouch_drop = 0.55
+slide_drop = 0.835
+ready_lean_deg = 8.0
+shoulder_turn_deg = 10.0
+aim_share = 0.28
+breath_hz = 0.24
+forward_reach = 0.30
+lateral_reach = 0.17
+walk_lift = 0.14
+sprint_lift = 0.30
+weight_shift = 0.032
+pelvis_twist_deg = 9.0

@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="PartData" load_steps=11 format=3]
+[gd_resource type="Resource" script_class="PartData" load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://src/body/part_data.gd" id="1"]
 [ext_resource type="Script" path="res://src/body/stat_modifier.gd" id="2"]
@@ -41,6 +41,12 @@ stat = &"max_health"
 add = -15.0
 mul = 1.0
 
+[sub_resource type="Resource" id="vis_0"]
+script = ExtResource("3")
+socket = &"root"
+scene_path = "res://assets/augments/passives/ft1_fast_twitch/ft1_fast_twitch.gltf"
+model_space = true
+
 [resource]
 script = ExtResource("1")
 id = &"ft1_fast_twitch"
@@ -54,4 +60,4 @@ capacity = 1
 modifiers = Array[ExtResource("2")]([SubResource("mod_0"), SubResource("mod_1"), SubResource("mod_2"), SubResource("mod_3"), SubResource("mod_4"), SubResource("mod_5")])
 requirements = Array[ExtResource("4")]([])
 synergy = ""
-visuals = Array[ExtResource("3")]([])
+visuals = Array[ExtResource("3")]([SubResource("vis_0")])

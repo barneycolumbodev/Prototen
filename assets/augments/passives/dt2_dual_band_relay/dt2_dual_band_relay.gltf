@@ -1,28 +1,38 @@
 {
 	"asset":{
-		"generator":"Khronos glTF Blender I/O v5.2.41",
-		"version":"2.0"
+		"version":"2.0",
+		"generator":"GRAFT fittings.py"
 	},
-	"extensionsUsed":[
-		"KHR_materials_emissive_strength"
-	],
 	"scene":0,
-	"scenes":[
-		{
-			"name":"Scene",
-			"nodes":[
-				0
-			]
-		}
-	],
 	"nodes":[
 		{
 			"mesh":0,
 			"name":"B_chest__dt2_dual_band_relay"
 		}
 	],
+	"meshes":[
+		{
+			"name":"B_chest__dt2_dual_band_relay",
+			"primitives":[
+				{
+					"attributes":{
+						"POSITION":0,
+						"NORMAL":1,
+						"TEXCOORD_0":2,
+						"TEXCOORD_1":3
+					},
+					"material":0,
+					"indices":4
+				}
+			]
+		}
+	],
+	"extensionsUsed":[
+		"KHR_materials_emissive_strength"
+	],
 	"materials":[
 		{
+			"name":"dt2_dual_band_relay",
 			"emissiveFactor":[
 				1,
 				1,
@@ -33,10 +43,9 @@
 			},
 			"extensions":{
 				"KHR_materials_emissive_strength":{
-					"emissiveStrength":3
+					"emissiveStrength":2.8
 				}
 			},
-			"name":"dt2_dual_band_relay",
 			"normalTexture":{
 				"index":1
 			},
@@ -51,41 +60,6 @@
 					"index":2
 				}
 			}
-		}
-	],
-	"meshes":[
-		{
-			"name":"B_chest__dt2_dual_band_relay",
-			"primitives":[
-				{
-					"attributes":{
-						"POSITION":0,
-						"NORMAL":1,
-						"TEXCOORD_0":2,
-						"TANGENT":3
-					},
-					"indices":4,
-					"material":0
-				}
-			]
-		}
-	],
-	"textures":[
-		{
-			"sampler":0,
-			"source":0
-		},
-		{
-			"sampler":0,
-			"source":1
-		},
-		{
-			"sampler":0,
-			"source":2
-		},
-		{
-			"sampler":0,
-			"source":3
 		}
 	],
 	"images":[
@@ -110,89 +84,115 @@
 			"uri":"textures/dt2_dual_band_relay_basecolor.png"
 		}
 	],
-	"accessors":[
+	"textures":[
 		{
-			"bufferView":0,
-			"componentType":5126,
-			"count":1168,
-			"max":[
-				0.09449999779462814,
-				1.6560001373291016,
-				-0.07533960044384003
-			],
-			"min":[
-				-0.09449999779462814,
-				1.4850000143051147,
-				-0.12575235962867737
-			],
-			"type":"VEC3"
+			"source":0
 		},
 		{
-			"bufferView":1,
-			"componentType":5126,
-			"count":1168,
-			"type":"VEC3"
+			"source":1
 		},
 		{
-			"bufferView":2,
-			"componentType":5126,
-			"count":1168,
-			"type":"VEC2"
+			"source":2
 		},
 		{
-			"bufferView":3,
-			"componentType":5126,
-			"count":1168,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":4,
-			"componentType":5123,
-			"count":2424,
-			"type":"SCALAR"
+			"source":3
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":14016,
 			"byteOffset":0,
+			"byteLength":23232,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":14016,
-			"byteOffset":14016,
+			"byteOffset":23232,
+			"byteLength":23232,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":9344,
-			"byteOffset":28032,
+			"byteOffset":46464,
+			"byteLength":15488,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":18688,
-			"byteOffset":37376,
+			"byteOffset":61952,
+			"byteLength":15488,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":4848,
-			"byteOffset":56064,
+			"byteOffset":77440,
+			"byteLength":6912,
 			"target":34963
 		}
 	],
-	"samplers":[
+	"accessors":[
 		{
-			"magFilter":9729,
-			"minFilter":9987
+			"bufferView":0,
+			"count":1936,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.13147273659706116,
+				1.4635000228881836,
+				-0.15320518612861633
+			],
+			"max":[
+				0.13150419294834137,
+				1.6675000190734863,
+				-0.07514695823192596
+			]
+		},
+		{
+			"bufferView":1,
+			"count":1936,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.9723873138427734,
+				-1.0,
+				-0.9969114661216736
+			],
+			"max":[
+				0.9723873138427734,
+				1.0,
+				0.9969114661216736
+			]
+		},
+		{
+			"bufferView":2,
+			"count":1936,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":3,
+			"count":1936,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":4,
+			"count":3456,
+			"componentType":5123,
+			"type":"SCALAR"
+		}
+	],
+	"scenes":[
+		{
+			"name":"Scene",
+			"nodes":[
+				0
+			]
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":60912,
+			"byteLength":84352,
 			"uri":"dt2_dual_band_relay.bin"
 		}
 	]

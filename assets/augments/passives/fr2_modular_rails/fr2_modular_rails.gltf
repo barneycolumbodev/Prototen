@@ -1,33 +1,57 @@
 {
 	"asset":{
-		"generator":"Khronos glTF Blender I/O v5.2.41",
-		"version":"2.0"
+		"version":"2.0",
+		"generator":"GRAFT fittings.py"
 	},
-	"extensionsUsed":[
-		"KHR_materials_emissive_strength"
-	],
 	"scene":0,
-	"scenes":[
-		{
-			"name":"Scene",
-			"nodes":[
-				0,
-				1
-			]
-		}
-	],
 	"nodes":[
 		{
 			"mesh":0,
-			"name":"B_thigh_L__fr2_modular_rails"
+			"name":"B_thigh_R__fr2_modular_rails"
 		},
 		{
 			"mesh":1,
-			"name":"B_thigh_R__fr2_modular_rails"
+			"name":"B_thigh_L__fr2_modular_rails"
 		}
+	],
+	"meshes":[
+		{
+			"name":"B_thigh_R__fr2_modular_rails",
+			"primitives":[
+				{
+					"attributes":{
+						"POSITION":0,
+						"NORMAL":1,
+						"TEXCOORD_0":2,
+						"TEXCOORD_1":3
+					},
+					"material":0,
+					"indices":4
+				}
+			]
+		},
+		{
+			"name":"B_thigh_L__fr2_modular_rails",
+			"primitives":[
+				{
+					"attributes":{
+						"POSITION":5,
+						"NORMAL":6,
+						"TEXCOORD_0":7,
+						"TEXCOORD_1":8
+					},
+					"material":0,
+					"indices":9
+				}
+			]
+		}
+	],
+	"extensionsUsed":[
+		"KHR_materials_emissive_strength"
 	],
 	"materials":[
 		{
+			"name":"fr2_modular_rails",
 			"emissiveFactor":[
 				1,
 				1,
@@ -38,10 +62,9 @@
 			},
 			"extensions":{
 				"KHR_materials_emissive_strength":{
-					"emissiveStrength":3
+					"emissiveStrength":2.8
 				}
 			},
-			"name":"fr2_modular_rails",
 			"normalTexture":{
 				"index":1
 			},
@@ -56,56 +79,6 @@
 					"index":2
 				}
 			}
-		}
-	],
-	"meshes":[
-		{
-			"name":"B_thigh_L__fr2_modular_rails",
-			"primitives":[
-				{
-					"attributes":{
-						"POSITION":0,
-						"NORMAL":1,
-						"TEXCOORD_0":2,
-						"TANGENT":3
-					},
-					"indices":4,
-					"material":0
-				}
-			]
-		},
-		{
-			"name":"B_thigh_R__fr2_modular_rails",
-			"primitives":[
-				{
-					"attributes":{
-						"POSITION":5,
-						"NORMAL":6,
-						"TEXCOORD_0":7,
-						"TANGENT":8
-					},
-					"indices":9,
-					"material":0
-				}
-			]
-		}
-	],
-	"textures":[
-		{
-			"sampler":0,
-			"source":0
-		},
-		{
-			"sampler":0,
-			"source":1
-		},
-		{
-			"sampler":0,
-			"source":2
-		},
-		{
-			"sampler":0,
-			"source":3
 		}
 	],
 	"images":[
@@ -130,159 +103,196 @@
 			"uri":"textures/fr2_modular_rails_basecolor.png"
 		}
 	],
-	"accessors":[
+	"textures":[
 		{
-			"bufferView":0,
-			"componentType":5126,
-			"count":824,
-			"max":[
-				0.2109607756137848,
-				0.8820301294326782,
-				0.044523563235998154
-			],
-			"min":[
-				0.1694393754005432,
-				0.6053155660629272,
-				-0.03058801405131817
-			],
-			"type":"VEC3"
+			"source":0
 		},
 		{
-			"bufferView":1,
-			"componentType":5126,
-			"count":824,
-			"type":"VEC3"
+			"source":1
 		},
 		{
-			"bufferView":2,
-			"componentType":5126,
-			"count":824,
-			"type":"VEC2"
+			"source":2
 		},
 		{
-			"bufferView":3,
-			"componentType":5126,
-			"count":824,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":4,
-			"componentType":5123,
-			"count":1332,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":5,
-			"componentType":5126,
-			"count":822,
-			"max":[
-				-0.16943934559822083,
-				0.8820301294326782,
-				0.044523563235998154
-			],
-			"min":[
-				-0.2109607458114624,
-				0.6053155660629272,
-				-0.03058801405131817
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":6,
-			"componentType":5126,
-			"count":822,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":7,
-			"componentType":5126,
-			"count":822,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":8,
-			"componentType":5126,
-			"count":822,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":9,
-			"componentType":5123,
-			"count":1332,
-			"type":"SCALAR"
+			"source":3
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":9888,
 			"byteOffset":0,
+			"byteLength":17472,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":9888,
-			"byteOffset":9888,
+			"byteOffset":17472,
+			"byteLength":17472,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":6592,
-			"byteOffset":19776,
+			"byteOffset":34944,
+			"byteLength":11648,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":13184,
-			"byteOffset":26368,
+			"byteOffset":46592,
+			"byteLength":11648,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":2664,
-			"byteOffset":39552,
+			"byteOffset":58240,
+			"byteLength":4920,
 			"target":34963
 		},
 		{
 			"buffer":0,
-			"byteLength":9864,
-			"byteOffset":42216,
+			"byteOffset":63160,
+			"byteLength":17472,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":9864,
-			"byteOffset":52080,
+			"byteOffset":80632,
+			"byteLength":17472,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":6576,
-			"byteOffset":61944,
+			"byteOffset":98104,
+			"byteLength":11648,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":13152,
-			"byteOffset":68520,
+			"byteOffset":109752,
+			"byteLength":11648,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":2664,
-			"byteOffset":81672,
+			"byteOffset":121400,
+			"byteLength":4920,
 			"target":34963
 		}
 	],
-	"samplers":[
+	"accessors":[
 		{
-			"magFilter":9729,
-			"minFilter":9987
+			"bufferView":0,
+			"count":1456,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.22238518297672272,
+				0.6009523272514343,
+				-0.07413744926452637
+			],
+			"max":[
+				-0.14592091739177704,
+				0.8839753270149231,
+				0.00923612155020237
+			]
+		},
+		{
+			"bufferView":1,
+			"count":1456,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.9929100275039673,
+				-0.9993252754211426,
+				-0.9803306460380554
+			],
+			"max":[
+				0.9929100275039673,
+				0.9993252754211426,
+				0.9803306460380554
+			]
+		},
+		{
+			"bufferView":2,
+			"count":1456,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":3,
+			"count":1456,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":4,
+			"count":2460,
+			"componentType":5123,
+			"type":"SCALAR"
+		},
+		{
+			"bufferView":5,
+			"count":1456,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				0.14592091739177704,
+				0.6009523272514343,
+				-0.07413744926452637
+			],
+			"max":[
+				0.22238518297672272,
+				0.8839753270149231,
+				0.009236117824912071
+			]
+		},
+		{
+			"bufferView":6,
+			"count":1456,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.9929100275039673,
+				-0.9993252754211426,
+				-0.9803306460380554
+			],
+			"max":[
+				0.9929100275039673,
+				0.9993252754211426,
+				0.9803306460380554
+			]
+		},
+		{
+			"bufferView":7,
+			"count":1456,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":8,
+			"count":1456,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":9,
+			"count":2460,
+			"componentType":5123,
+			"type":"SCALAR"
+		}
+	],
+	"scenes":[
+		{
+			"name":"Scene",
+			"nodes":[
+				0,
+				1
+			]
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":84336,
+			"byteLength":126320,
 			"uri":"fr2_modular_rails.bin"
 		}
 	]

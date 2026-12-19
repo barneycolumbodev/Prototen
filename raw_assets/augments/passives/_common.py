@@ -1,6 +1,8 @@
 """Shared helpers for the passive-part hardware (docs/design.md §3.6): pieces modelled on the operative.
 
-Every passive with modelled hardware has raw_assets/augments/passives/<id>/build.py. They all:
+The 20 detailed Blender implants use <id>/build.py, followed by refinish.py.
+The field_hardware.py and service_hardware.py generators use fittings.py directly.
+The Blender scripts:
 - import the finished operative (assets/characters/operative/operative.gltf) so pieces sit on the real suit and
   helmet surfaces in the rest pose (Blender: +Z up, the operative faces -Y, metres);
 - build each piece twice, HIGH (bevels, bolts, grooves, lettering) and LOW (the game mesh), tagging every piece

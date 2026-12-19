@@ -1,33 +1,57 @@
 {
 	"asset":{
-		"generator":"Khronos glTF Blender I/O v5.2.41",
-		"version":"2.0"
+		"version":"2.0",
+		"generator":"GRAFT fittings.py"
 	},
-	"extensionsUsed":[
-		"KHR_materials_emissive_strength"
-	],
 	"scene":0,
-	"scenes":[
-		{
-			"name":"Scene",
-			"nodes":[
-				0,
-				1
-			]
-		}
-	],
 	"nodes":[
 		{
 			"mesh":0,
-			"name":"B_shin_L__kd4_gyro_knees"
+			"name":"B_shin_R__kd4_gyro_knees"
 		},
 		{
 			"mesh":1,
-			"name":"B_shin_R__kd4_gyro_knees"
+			"name":"B_shin_L__kd4_gyro_knees"
 		}
+	],
+	"meshes":[
+		{
+			"name":"B_shin_R__kd4_gyro_knees",
+			"primitives":[
+				{
+					"attributes":{
+						"POSITION":0,
+						"NORMAL":1,
+						"TEXCOORD_0":2,
+						"TEXCOORD_1":3
+					},
+					"material":0,
+					"indices":4
+				}
+			]
+		},
+		{
+			"name":"B_shin_L__kd4_gyro_knees",
+			"primitives":[
+				{
+					"attributes":{
+						"POSITION":5,
+						"NORMAL":6,
+						"TEXCOORD_0":7,
+						"TEXCOORD_1":8
+					},
+					"material":0,
+					"indices":9
+				}
+			]
+		}
+	],
+	"extensionsUsed":[
+		"KHR_materials_emissive_strength"
 	],
 	"materials":[
 		{
+			"name":"kd4_gyro_knees",
 			"emissiveFactor":[
 				1,
 				1,
@@ -38,10 +62,9 @@
 			},
 			"extensions":{
 				"KHR_materials_emissive_strength":{
-					"emissiveStrength":3
+					"emissiveStrength":2.8
 				}
 			},
-			"name":"kd4_gyro_knees",
 			"normalTexture":{
 				"index":1
 			},
@@ -56,56 +79,6 @@
 					"index":2
 				}
 			}
-		}
-	],
-	"meshes":[
-		{
-			"name":"B_shin_L__kd4_gyro_knees",
-			"primitives":[
-				{
-					"attributes":{
-						"POSITION":0,
-						"NORMAL":1,
-						"TEXCOORD_0":2,
-						"TANGENT":3
-					},
-					"indices":4,
-					"material":0
-				}
-			]
-		},
-		{
-			"name":"B_shin_R__kd4_gyro_knees",
-			"primitives":[
-				{
-					"attributes":{
-						"POSITION":5,
-						"NORMAL":6,
-						"TEXCOORD_0":7,
-						"TANGENT":8
-					},
-					"indices":9,
-					"material":0
-				}
-			]
-		}
-	],
-	"textures":[
-		{
-			"sampler":0,
-			"source":0
-		},
-		{
-			"sampler":0,
-			"source":1
-		},
-		{
-			"sampler":0,
-			"source":2
-		},
-		{
-			"sampler":0,
-			"source":3
 		}
 	],
 	"images":[
@@ -130,159 +103,196 @@
 			"uri":"textures/kd4_gyro_knees_basecolor.png"
 		}
 	],
-	"accessors":[
+	"textures":[
 		{
-			"bufferView":0,
-			"componentType":5126,
-			"count":712,
-			"max":[
-				0.1993427574634552,
-				0.5677300691604614,
-				0.058386221528053284
-			],
-			"min":[
-				0.13991571962833405,
-				0.44624537229537964,
-				-0.03562459349632263
-			],
-			"type":"VEC3"
+			"source":0
 		},
 		{
-			"bufferView":1,
-			"componentType":5126,
-			"count":712,
-			"type":"VEC3"
+			"source":1
 		},
 		{
-			"bufferView":2,
-			"componentType":5126,
-			"count":712,
-			"type":"VEC2"
+			"source":2
 		},
 		{
-			"bufferView":3,
-			"componentType":5126,
-			"count":712,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":4,
-			"componentType":5123,
-			"count":1596,
-			"type":"SCALAR"
-		},
-		{
-			"bufferView":5,
-			"componentType":5126,
-			"count":712,
-			"max":[
-				-0.13991571962833405,
-				0.5677300691604614,
-				0.058386221528053284
-			],
-			"min":[
-				-0.1993427574634552,
-				0.44624537229537964,
-				-0.03562459349632263
-			],
-			"type":"VEC3"
-		},
-		{
-			"bufferView":6,
-			"componentType":5126,
-			"count":712,
-			"type":"VEC3"
-		},
-		{
-			"bufferView":7,
-			"componentType":5126,
-			"count":712,
-			"type":"VEC2"
-		},
-		{
-			"bufferView":8,
-			"componentType":5126,
-			"count":712,
-			"type":"VEC4"
-		},
-		{
-			"bufferView":9,
-			"componentType":5123,
-			"count":1596,
-			"type":"SCALAR"
+			"source":3
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":8544,
 			"byteOffset":0,
+			"byteLength":11616,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":8544,
-			"byteOffset":8544,
+			"byteOffset":11616,
+			"byteLength":11616,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":5696,
-			"byteOffset":17088,
+			"byteOffset":23232,
+			"byteLength":7744,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":11392,
-			"byteOffset":22784,
+			"byteOffset":30976,
+			"byteLength":7744,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":3192,
-			"byteOffset":34176,
+			"byteOffset":38720,
+			"byteLength":3432,
 			"target":34963
 		},
 		{
 			"buffer":0,
-			"byteLength":8544,
-			"byteOffset":37368,
+			"byteOffset":42152,
+			"byteLength":11616,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":8544,
-			"byteOffset":45912,
+			"byteOffset":53768,
+			"byteLength":11616,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":5696,
-			"byteOffset":54456,
+			"byteOffset":65384,
+			"byteLength":7744,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":11392,
-			"byteOffset":60152,
+			"byteOffset":73128,
+			"byteLength":7744,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":3192,
-			"byteOffset":71544,
+			"byteOffset":80872,
+			"byteLength":3432,
 			"target":34963
 		}
 	],
-	"samplers":[
+	"accessors":[
 		{
-			"magFilter":9729,
-			"minFilter":9987
+			"bufferView":0,
+			"count":968,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.20586320757865906,
+				0.44330012798309326,
+				-0.010695572942495346
+			],
+			"max":[
+				-0.12561242282390594,
+				0.5640845894813538,
+				0.08517549932003021
+			]
+		},
+		{
+			"bufferView":1,
+			"count":968,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.9283974766731262,
+				-0.9966470003128052,
+				-0.9158378839492798
+			],
+			"max":[
+				0.9191420078277588,
+				0.9966470003128052,
+				0.9256577491760254
+			]
+		},
+		{
+			"bufferView":2,
+			"count":968,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":3,
+			"count":968,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":4,
+			"count":1716,
+			"componentType":5123,
+			"type":"SCALAR"
+		},
+		{
+			"bufferView":5,
+			"count":968,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				0.12561243772506714,
+				0.44330012798309326,
+				-0.01069557387381792
+			],
+			"max":[
+				0.20586320757865906,
+				0.5640845894813538,
+				0.08517549932003021
+			]
+		},
+		{
+			"bufferView":6,
+			"count":968,
+			"componentType":5126,
+			"type":"VEC3",
+			"min":[
+				-0.9191420078277588,
+				-0.9966470003128052,
+				-0.9158378839492798
+			],
+			"max":[
+				0.9283974766731262,
+				0.9966470003128052,
+				0.9256577491760254
+			]
+		},
+		{
+			"bufferView":7,
+			"count":968,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":8,
+			"count":968,
+			"componentType":5126,
+			"type":"VEC2"
+		},
+		{
+			"bufferView":9,
+			"count":1716,
+			"componentType":5123,
+			"type":"SCALAR"
+		}
+	],
+	"scenes":[
+		{
+			"name":"Scene",
+			"nodes":[
+				0,
+				1
+			]
 		}
 	],
 	"buffers":[
 		{
-			"byteLength":74736,
+			"byteLength":84304,
 			"uri":"kd4_gyro_knees.bin"
 		}
 	]
