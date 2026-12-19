@@ -944,7 +944,7 @@ func _header_text() -> String:
 	var off_n: int = working_body.offline.size()
 	var warn: String = "   [color=%s]%d offline: RB finds the fix[/color]" % [C_BAD, off_n] if off_n > 0 else ""
 	var controls: String = "D-pad   Browse    RB   Find fix    LB   Colours    Y   Helmet    B   Done" if locked else "D-pad   Move    A   Install / remove    X   Active slot    RB   Find fix    LB   Colours    Y   Helmet    B   Done"
-	return "[b]LOADOUT[/b]  [color=%s]%s[/color]   [color=%s]capacity %d / %d · %.0f kg[/color]   %s%s\n[color=%s]%s[/color]" % [
+	return "[b]LOADOUT[/b]  [color=%s]%s[/color]   [color=%s]capacity %d / %d · %.0f kg[/color]   %s%s    [color=#83e6ef]XS-4  ·  RB swaps at range  ·  built in[/color]\n[color=%s]%s[/color]" % [
 		C_NAME, working.display_name, C_DIM, working_body.capacity_used, working_body.capacity_total(), working_body.mass_kg,
 		"  ".join(acts), warn, C_DIM, controls]
 

@@ -80,6 +80,8 @@ static func mark(parent: Node, at: Vector3, radius: float, seconds: float, color
 		custom.albedo_color = color
 		ring.material_override = custom
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Warning checks use the full footprint throughout the pulse.
+	ring.set_meta(&"radius_squared", radius * radius)
 	ring.add_to_group(&"lob_markers")
 	parent.add_child(ring)
 	ring.global_position = at + Vector3.UP * 0.04

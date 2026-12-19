@@ -876,6 +876,25 @@ func brace_against(from: Vector3, cfg: ClinchConfig) -> float:
 	return maxf(b, 0.0)
 
 
+## Keep paired actors, scripted flight and anchored hardware intact.
+func can_displace() -> bool:
+	return alive and not boss and not held and not clinched and not engulfed \
+			and not melee_embedded and not launched and _thrown_speed <= 0.0 \
+			and state != State.SURRENDER and not (mg and mg.is_stationary()) \
+			and not (jet and jet.phase in [JetBrain.Phase.LOOP, JetBrain.Phase.SPIN])
+
+
+## Discard motion, fall and trail history belonging to the other position.
+func displace(seconds: float) -> void:
+	_last_pos = global_position
+	_last_drip = global_position
+	_fall_peak = -INF
+	_knock = Vector3.ZERO
+	if jet and jet.flying():
+		jet._to_ground()
+	disorient(seconds)
+
+
 ## Disables perception and actions without pausing burns or movement physics.
 func disorient(seconds: float) -> void:
 	if not alive or (boss and (boss.is_down() or boss.phase == BossBrain.Phase.INTRO)):

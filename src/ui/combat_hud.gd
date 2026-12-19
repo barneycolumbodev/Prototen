@@ -464,7 +464,7 @@ class ClinchPrompt:
 						int(c.grenade_ready()), int(c.launch_ready()), int(_no_sidearm())]
 			elif c.prompt != &"":
 				key = "%s%d" % [c.prompt, int(c.prompt_brace * 50.0)]
-				animate = c.prompt == &"braced" or c.prompt == &"catch" or c.prompt == &"wrench"
+				animate = c.prompt in [&"braced", &"catch", &"wrench", &"swap"]
 		visible = key != ""
 		if key != _key or (visible and animate):
 			_key = key
@@ -553,6 +553,8 @@ class ClinchPrompt:
 				_pill("", "NO SIDEARM", y - 116.0, Color(RED, 0.85))
 			return
 		match c.prompt:
+			&"swap":
+				_swap(c, centre)
 			&"saw":
 				_pill("RB", "CLINCH  /  SAW RISK", y, RED)
 			&"clinch":
@@ -574,6 +576,34 @@ class ClinchPrompt:
 				draw_rect(Rect2(x0, by, w * brace / scale_max, 5.0), Color(RED, 0.9))
 				var gx: float = x0 + w * grip / scale_max
 				draw_line(Vector2(gx, by - 4.0), Vector2(gx, by + 9.0), WHITE, 2.0)
+
+	## Cuff colours flank the actual target, leaving the reticle clear.
+	func _swap(c: PlayerClinch, centre: Vector2) -> void:
+		var part := player.augments.switchback
+		var who := c.prompt_target
+		if not is_instance_valid(who) or who != part.target:
+			return
+		var cam := player.camera()
+		var points: PackedVector3Array = who.call(&"aim_points")
+		if points.size() < 2 or cam.is_position_behind(points[1]):
+			return
+		var at := cam.unproject_position(points[1])
+		var radius := clampf(at.distance_to(cam.unproject_position(points[0])) * 0.94, 20.0, 65.0)
+		var cyan := Color(0.38, 0.94, 1)
+		var alert := part.hazard()
+		var spread := 2.0 * sin(t * 6.0)
+		for side: int in [-1, 1]:
+			var x := Vector2(side, 0.0)
+			var tip := at + x * (radius + spread)
+			var line := PackedVector2Array([tip + x * 6.0 + Vector2.UP * 7.0, tip, tip + x * 6.0 + Vector2.DOWN * 7.0])
+			draw_polyline(line, Color(0, 0, 0, 0.72), 5.0, true)
+			draw_polyline(line, cyan if side < 0 else AMBER, 2.5, true)
+		var y := maxf(centre.y + 64.0, at.y + 40.0)
+		_pill("RB", "SWAP", y, cyan if alert.is_empty() else AMBER)
+		if not alert.is_empty():
+			var base := Vector2(centre.x - 75.0, y + 19.0)
+			draw_string_outline(font, base, alert, HORIZONTAL_ALIGNMENT_CENTER, 150, 13, 4, Color.BLACK)
+			draw_string(font, base, alert, HORIZONTAL_ALIGNMENT_CENTER, 150, 13, AMBER)
 
 	## Holding a man with no sidearm to come up (the gun went away).
 	func _no_sidearm() -> bool:

@@ -399,7 +399,7 @@ func _between_wave_refill() -> void:
 
 func _refill_actives() -> void:
 	if player and player.augments:
-		for p: ActivePart in player.augments.parts.values():
+		for p: ActivePart in player.augments.all_actives():
 			p.charge = p.charge_capacity()
 
 

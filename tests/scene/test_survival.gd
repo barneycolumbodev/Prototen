@@ -78,9 +78,11 @@ func test_a_wave_clears_into_a_drop_then_the_next_wave() -> void:
 	for e: Enemy in run.director.enemies:
 		assert_gte(e.global_position.distance_to(map.player.global_position), run.spawn_config.min_distance - 1.0)
 	gut.p("wave 1: %d men, camera at %s" % [expected, cam])
+	map.player.augments.switchback.charge = 0.0
 	_kill_all(run)
 	await wait_until(func() -> bool: return run.terminal_screen.visible, 6.0)
 	assert_true(run.terminal_screen.visible, "the Field Terminal opens")
+	assert_eq(map.player.augments.switchback.charge_fraction(), 1.0)
 	assert_eq(run.terminal_screen.offers.size(), 3, "always 3 targeted offers")
 	assert_true(get_tree().paused)
 	var o: RunState.Offer = run.terminal_screen.offers[0]

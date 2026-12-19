@@ -227,7 +227,7 @@ func _on_killed(victim: Node, info: DamageInfo) -> void:
 	if clinch and (clinch.victim == victim or clinch.dog == victim):
 		close = true
 	heal(body.stat(&"kill_heal") * (1.5 if close else 1.0))
-	for part: ActivePart in augments.parts.values():
+	for part: ActivePart in augments.all_actives():
 		part.advance_cooldown(1.0)
 
 
@@ -706,6 +706,28 @@ func reset_camera_smoothing() -> void:
 	camera_lag = Vector3.ZERO
 
 
+## Face back through the exchange on the arrival frame. Keep travel relative
+## to the stick and do not feed a half-turn into gun sway or camera smoothing.
+func exchange_position(at: Vector3, focus: Vector3) -> void:
+	if is_wallrunning():
+		_end_wallrun()
+	_step_offset = 0.0
+	_head.position -= global_basis.inverse() * camera_lag
+	global_position = at
+	reset_camera_smoothing()
+	var aim := focus - _head.global_position
+	var next_yaw := atan2(-aim.x, -aim.z)
+	var turn := Basis(Vector3.UP, next_yaw - yaw)
+	velocity = turn * velocity
+	_dash_vel = turn * _dash_vel
+	_dk_dir = turn * _dk_dir
+	set_view(next_yaw, atan2(aim.y, Vector2(aim.x, aim.z).length()))
+	_last_yaw = yaw
+	_last_pitch = pitch
+	look_velocity = Vector2.ZERO
+	reset_physics_interpolation()
+
+
 ## Sets the view directly (radians). Used by the benchmark and spawn points.
 func set_view(new_yaw: float, new_pitch: float) -> void:
 	yaw = new_yaw
@@ -780,7 +802,8 @@ func _process(delta: float) -> void:
 	shot_fov_punch = move_toward(shot_fov_punch, 0.0, (shot_fov_punch * 14.0 + 2.0) * real_dt)
 	fov_clinch_deg = move_toward(fov_clinch_deg, 0.0, (absf(fov_clinch_deg) * 9.0 + 1.0) * real_dt)
 	var melee_fov: float = melee_weapon.fov_scale() if melee_weapon else 1.0
-	_camera.fov = Settings.vertical_fov * fov_scale * fov_extra_scale * melee_fov + fov_add_deg + fov_punch_deg + shot_fov_punch + _move_fov + fov_clinch_deg
+	var pulse := fov_punch_deg + shot_fov_punch + fov_clinch_deg + augments.switchback.feedback.fov
+	_camera.fov = Settings.vertical_fov * fov_scale * fov_extra_scale * melee_fov + fov_add_deg + _move_fov + pulse
 	if delta > 0.0:
 		var measured: Vector2 = Vector2(-angle_difference(_last_yaw, yaw), angle_difference(_last_pitch, pitch)) / delta
 		look_velocity = look_velocity.lerp(Vector2(rad_to_deg(measured.x), rad_to_deg(measured.y)), clampf(delta * 20.0, 0.0, 1.0))
