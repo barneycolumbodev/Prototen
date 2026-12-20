@@ -40,3 +40,29 @@ for i in range(10):
 add(x, .34, plate(.57), .75)
 add(x, .445, sample("fenrir_slam", 1.36), .56)
 save("ripcord", 1, x, .93)
+
+# Inside the chassis the pickup hears the six induction windows collapse,
+# the pressure wave and the carrier slamming home. Keep the midrange present
+# on a phone speaker even when the low winding and sub drop out.
+t = time(1.4)
+x = np.zeros_like(t)
+for i in range(6):
+    add(x, .0032*i, plate(1.78 - .17*i), 1.1)
+x += 2.7 * noise(t, 1400, 13000) * np.exp(-t/.047)
+x += 1.9 * noise(t, 230, 2800) * np.exp(-t/.16)
+x += 2.4 * noise(t, 46, 280) * np.exp(-t/.27)
+
+# Double descending arc under the initial crack. Partials beat against
+# the resonant rails, then decay into a distant metallic ring.
+phase = 2*np.pi * np.cumsum(54 + 73*np.exp(-t/.085) + 164*np.exp(-t/.012)) / SR
+x += (np.sin(phase) + .6*np.sin(2.08*phase) + .44*np.sin(3*phase)) * np.exp(-t/.22)
+for at, base in [(0, 490), (.037, 327)]:
+    sweep = 2*np.pi * np.cumsum(base + 2450*np.exp(-t/.063)) / SR
+    arc = np.sin(sweep + .31*np.sin(2.03*sweep)) + .4*np.sin(1.017*sweep)
+    add(x, at, arc * np.exp(-t/.125), .48)
+for f in (373, 544, 831, 1332):
+    x += .093 * np.sin(2*np.pi*f*t) * np.exp(-t/.35)
+add(x, .132, plate(.53), 1.45)
+add(x, .182, plate(.91), .88)
+add(x, .25, noise(t, 110, 1200) * np.exp(-t/.33), .46)
+save("rail_shot", 1, x * .62, .90)

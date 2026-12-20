@@ -1348,7 +1348,7 @@ The [flight controller](../src/ai/hk09/flight.gd) drives the lift frame and the 
 
 Recovery crews carried these command radios through the war that ravaged China. The crews are gone. A Hunter-Killer still recognises the signal that used to bring it home.
 
-[RK-8 on the harness](previews/rk8_requisition_key.jpg) · [HK-09F over the range](previews/hk09f_requisition.jpg) · [Rocket impacts](previews/hk09f_salvo.jpg) · [HK-09 in saw range](previews/hk09_requisition.jpg)
+[Watch the takeover and rail shot with audio](previews/rk8_transfer.mp4) · [RK-8 on the harness](previews/rk8_requisition_key.jpg) · [HK-09F over the range](previews/hk09f_requisition.jpg) · [Rocket impacts](previews/hk09f_salvo.jpg) · [HK-09 in saw range](previews/hk09_requisition.jpg)
 
 **Try a sortie.** Open the pause menu in the Sandbox test range with Wave mode off. Select **Hunter-Killer drill**. The range loans you a Mk III and holds the machine in the centre lane until you take control. The first drill uses the HK-09F. Stop Wave mode or clear the squad, then start another drill to switch chassis. Your previous loadout returns when the drill ends.
 
@@ -1359,6 +1359,8 @@ Recovery crews carried these command radios through the war that ravaged China. 
 | Mk I | 35 m | 0.85 s | 20 s | The unit fights independently. Keep your gun and move with it. |
 | Mk II | 45 m | 0.60 s | 25 s | Take the scanner and controls. Your body leaves play. |
 | Mk III | 65 m | 0.32 s | 45 s | Faster acquisition and a longer sortie, with the same onboard weapons. |
+
+**Taking control.** With Mk II or III, the gun lowers while the key acquires the target. A successful lock spends one charge. The right index finger presses the illuminated key on the left cuff. A white flash and a brief burst of TV static cover the change to the infrared scanner. An outside camera sees the suit break into nanites and stream into the Hunter’s chest. The press takes 0.36 seconds and the transfer takes 0.46 seconds. The sortie clock and controls start together when the signal clears. Mk I leaves you on foot.
 
 Anyone firing back can still hit the machine. It keeps every dent, its weapon reloads, and any restart already spent. The hull readout tracks the same three power banks as the chest lamps. The infrared camera shows exposed personnel against the cold background. The left tape reads speed on the ground and clearance above the surface in flight.
 
@@ -1373,6 +1375,8 @@ Anyone firing back can still hit the machine. It keeps every dent, its weapon re
 | LT in flight | Right mouse | Place a cross of five explosive rockets. The pods ripple onto the designated point while you bank away. Reload takes 4.5 s. |
 | L3 in flight | Shift | Commit to a powered dive. A drop of at least 1.6 m drives a shock out to 5.25 m. Follow with saw or stomp. |
 | LB | Q | Disconnect. An intact unit staggers, then resumes hostile operation. |
+
+**Rail shot.** The scanner shows a white core and a cyan trail against orange heat signatures. The slug travels at 1,500 m/s. Its visible trace plays out over 0.125 seconds along the same path, so a close hit can register before the glow arrives. The trail lasts 0.72 seconds. A lethal shot throws ordinary fighters downrange and the heat signature stays visible through the fall. The pilot hears the discharge through the chassis pickup. An autonomous Hunter’s cannon still sounds from the muzzle.
 
 **Return.** Loss of the machine, EMP, disconnection or timeout brings you back at the point where you linked, with your own health and ammunition. The radio needs a fresh charge. A turned machine occupies its spawn slot but does not count as hostile. Clearing the last hostile in a finite wave releases the operator and removes the captured chassis without awarding a kill.
 

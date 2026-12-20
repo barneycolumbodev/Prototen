@@ -21,7 +21,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
-	for action: StringName in [&"move_forward", &"sprint", &"clinch", &"aim"]:
+	for action: StringName in [&"move_forward", &"sprint", &"clinch", &"aim", &"fire"]:
 		Input.action_release(action)
 	robot.end_hack()
 	Ballistics.clear()
@@ -37,6 +37,39 @@ func _guard(offset: Vector3) -> Enemy:
 	man.health = 400.0
 	man.set_physics_process(false)
 	return man
+
+
+func test_rail_slug_travels_and_the_hot_body_flies_downrange() -> void:
+	robot.global_position.z = 2.0
+	var guard := _guard(Vector3(0, 0, 8))
+	guard.health = guard.config.health
+	await wait_physics_frames(4)
+	var chest := guard.body.chest_position()
+	var aim := room.player.camera().global_position.direction_to(chest)
+	robot.pilot._pitch = asin(aim.y)
+	robot.pilot._yaw = atan2(-aim.x, -aim.z)
+	var voice := Sfx._voices_shot[Sfx._next_shot]
+	Input.action_press(&"fire")
+	await wait_physics_frames(87)
+	Input.action_release(&"fire")
+	assert_false(guard.alive)
+	assert_true(voice.stream in Sfx.bank(&"hk09_rail_shot"))
+	var trail := Ballistics._trails[Ballistics._trail_next - 1]
+	assert_true(trail.slug.visible)
+	var first := trail.slug.global_position
+	await wait_physics_frames(3)
+	assert_gt(trail.slug.global_position.z, first.z + 0.25)
+	await wait_physics_frames(12)
+	assert_false(trail.slug.visible)
+	assert_true(trail.visible())
+	assert_gt(guard.body.chest_position().z, chest.z + 1.5)
+	assert_gt(guard.body.chest_position().y, chest.y + 0.2)
+	var hot: bool = guard.body.material.get_shader_parameter(&"hk09_ir")
+	assert_true(hot)
+	await wait_physics_frames(40)
+	assert_false(trail.visible())
+	var cold: bool = guard.body.material.get_shader_parameter(&"hk09_ir")
+	assert_false(cold)
 
 
 func test_stride_builds_speed_then_springs_load_before_one_ram() -> void:

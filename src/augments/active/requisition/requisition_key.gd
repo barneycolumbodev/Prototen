@@ -9,6 +9,7 @@ var _linked := false
 var _warned := false
 var _view: RequisitionSight
 var _failure := ""
+var _transfer: RequisitionTransfer
 
 
 func _ready() -> void:
@@ -19,6 +20,10 @@ func _ready() -> void:
 	_view = RequisitionSight.new()
 	_view.part = self
 	add_child(_view)
+	if cfg.mark > 1:
+		_transfer = RequisitionTransfer.new()
+		add_child(_transfer)
+		_transfer.setup(player, cfg)
 	state_changed.connect(_handover)
 
 
@@ -35,6 +40,8 @@ func regen_scale() -> float:
 
 func hud_name() -> String:
 	if _linked and is_instance_valid(target):
+		if target.pilot and not target.piloted:
+			return "%s   LINKING" % data.short_name
 		return "%s   %s   %.1fs" % [data.short_name, "PILOT" if target.piloted else "ALLY", target.link_left]
 	return data.short_name
 
@@ -100,6 +107,10 @@ func toggle() -> void:
 
 func _on_start() -> void:
 	_warned = false
+	# Ease the gun down during acquisition so the hands can come back up
+	# on the cuff. Never displace a melee weapon or another active part.
+	if _transfer and player.hands.is_empty() and not player.weapon().is_melee_stowed() and not player.weapon().stowed:
+		player.claim_hand(&"right", self)
 	_view.notify("")
 	Sfx.play_ui(&"sr1_scan", -5.0, 0.0)
 	rumble(0.18, 0.08, cfg.deploy_time)
@@ -117,7 +128,7 @@ func _process(delta: float) -> void:
 func _handover(next: State) -> void:
 	if next != State.ACTIVE:
 		return
-	if not is_instance_valid(target) or not target.hack(cfg.mark, cfg.duration):
+	if not is_instance_valid(target) or not target.hack(cfg.mark, cfg.duration, _transfer):
 		_lost_lock()
 		return
 	_linked = true
@@ -155,4 +166,6 @@ func _release() -> void:
 	_linked = false
 	if cut:
 		target.end_hack()
+	if is_instance_valid(player):
+		player.release_hand(&"right", self)
 	target = null

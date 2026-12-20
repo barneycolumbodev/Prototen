@@ -2108,6 +2108,10 @@ func _try_burst(zone: StringName, hit: BallisticHit) -> bool:
 	# A concentrated volley opens one irregular wound. Keep the ragdoll
 	# intact so the airborne reaction remains visible.
 	var gun: WeaponData = hit.weapon
+	# A through-shot carries the torso away intact, even at maximum gore.
+	# Limb cuts, wounds and later hits from other weapons still apply.
+	if gun and gun.kill_throw != Vector2.ZERO:
+		return false
 	if gun and gun.tear_radius > 0.0 and hit.distance <= gun.tear_range and hit.shot_id != _tear_last_shot:
 		_tear_last_shot = hit.shot_id
 		_tear_hits += 1
@@ -2192,6 +2196,10 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot", attac
 		impulse = (hit.direction * heavy * 1.4 + Vector3.UP * heavy * 0.15) * TimeControl.impact_multiplier()
 		point = hit.point
 	body.ragdoll(impulse + velocity * 40.0, point, zone)
+	if cause == &"shot" and hit and hit.weapon and hit.weapon.kill_throw != Vector2.ZERO:
+		var launch := hit.weapon.kill_throw
+		var away := hit.direction.slide(Vector3.UP)
+		body.fling_spin(away * launch.x + Vector3.UP * launch.y, Vector3.UP.cross(away) * launch.y)
 	body.ragdoll_frozen.connect(_on_frozen, CONNECT_ONE_SHOT)
 	create_tween().tween_method(body.set_rim, 1.0, 0.0, 0.8)
 	Sfx.play_at(&"body_fall", global_position + Vector3.UP * 0.5, -2.0, 0.1)

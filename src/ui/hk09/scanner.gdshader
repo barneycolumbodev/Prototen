@@ -17,7 +17,7 @@ void fragment() {
 	float line = floor(FRAGCOORD.y);
 	float clock = floor(age * 24.0);
 	float row = fract(52.982 * fract(0.005837 * floor(line * 0.33) + clock * 0.0061));
-	float sync = max(kick, max(startup, damage)) + loss * 0.25;
+	float sync = max(0.44 * kick, max(startup, damage)) + loss * 0.25;
 	vec2 uv = SCREEN_UV;
 	uv.x += (row - 0.92) * step(0.84, row) * sync * edge.y * SCREEN_PIXEL_SIZE.x * 155.0;
 	vec3 src = texture(feed, uv).rgb;
@@ -38,11 +38,17 @@ void fragment() {
 	hot += vec3(0.0, 0.23, 0.65) * smoothstep(0.56, 1.0, heat);
 	ir = mix(ir, hot, response);
 
+	// Separate the saturated cyan of an ion wake from the warm personnel
+	// band. The existing world pass still handles depth, smoke and cover.
+	float ion = min(src.g, src.b);
+	float arc = smoothstep(0.16, 0.40, ion - src.r) * smoothstep(0.54, 0.88, ion);
+	ir = mix(ir, vec3(0.03 + src.r * 1.78, 0.83 + src.r * 0.38, 1.0), arc);
+
 	float roll = fract(SCREEN_UV.y - age * 0.28);
 	float grain = fract(52.982 * fract(dot(FRAGCOORD.xy, vec2(0.06711, 0.005837)) + clock * 0.009));
 	ir *= 1.0 - 0.048 * step(0.66, fract(line / 3.0));
 	ir += (grain - 0.5) * (0.029 + 0.17 * sync) + 0.019 * smoothstep(0.91, 1.0, roll);
-	ir += vec3(0.16, 0.12, 0.075) * kick * kick;
+	ir += vec3(0.095, 0.07, 0.042) * kick * kick;
 	ir *= 1.0 - 0.35 * startup;
 
 	// Recessed viewer with a cropped aperture. The two dark rails keep

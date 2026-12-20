@@ -322,6 +322,9 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 ## (m/s; 0 = only the usual flinch).
 @export_range(0.5, 4.0) var ragdoll_push: float = 1.0
 @export_range(0.0, 12.0) var stagger_push: float = 0.0
+## A lethal shot throws the whole body along the shot (horizontal speed,
+## lift in m/s). Zero keeps the normal impulse on just the struck bone.
+@export var kill_throw := Vector2.ZERO
 
 ## Special gore for this round (Gore.special_hit): &"gauss" = the GX-4 arm
 ## cannon's corkscrew wound and electrocution. Empty = the normal wounds.
@@ -510,6 +513,9 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 @export_range(0.0, 3.0) var beam_trail_time: float = 0.0
 @export_range(0.001, 0.1) var beam_trail_width: float = 0.012
 @export var beam_trail_color: Color = Color(0.55, 0.85, 1.0)
+## Visible transit of the luminous core along the simulated path. Zero
+## draws the full trail immediately, as on the RC-6.
+@export_range(0.0, 0.4) var beam_slug_time := 0.0
 ## Impact particles and hole size, relative to the surface defaults.
 @export_range(0.5, 4.0) var impact_fx_scale: float = 1.0
 

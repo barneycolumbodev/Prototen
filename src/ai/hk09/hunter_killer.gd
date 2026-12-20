@@ -27,7 +27,7 @@ var link_mark := 0
 var hacked: bool:
 	get: return link_mark > 0
 var piloted: bool:
-	get: return pilot != null
+	get: return pilot != null and not pilot.transfer
 var _focus: CharacterBody3D
 var _scan_in := 0.0
 var nav := NavigationAgent3D.new()
@@ -107,7 +107,7 @@ func _ready() -> void:
 		_zone("Forearm" + side, Vector3(0, -0.26, 0.05), Vector3(0.2, 0.55, 0.24))
 		_zone("Thigh" + side, Vector3(0, -0.30, 0), Vector3(0.21, 0.62, 0.22))
 		_zone("Shin" + side, Vector3(0, -0.20, 0), Vector3(0.18, 0.46, 0.24))
-	for cue: StringName in [&"hk09_coil", &"hk09_cannon", &"hk09_saw", &"hk09_order", &"hk09_ripcord"]:
+	for cue: StringName in [&"hk09_coil", &"hk09_cannon", &"hk09_rail_shot", &"hk09_saw", &"hk09_order", &"hk09_ripcord"]:
 		Sfx.bank(cue)
 
 
@@ -143,7 +143,7 @@ func hackable() -> bool:
 
 ## Replace the operator in the existing chassis. Keep its damage, spent
 ## restart and weapon cooldowns. A held enemy lock must never carry across.
-func hack(mark: int, duration: float) -> bool:
+func hack(mark: int, duration: float, transfer: RequisitionTransfer = null) -> bool:
 	if not hackable() or mark < 1 or mark > 3 or duration <= 0.0:
 		return false
 	link_mark = mark
@@ -157,6 +157,7 @@ func hack(mark: int, duration: float) -> bool:
 	if mark > 1:
 		pilot = HK09Pilot.new()
 		pilot.robot = self
+		pilot.transfer = transfer
 		add_child(pilot)
 	else:
 		Sfx.play_at(&"hk09_order", head_position(), 2.0)
@@ -490,9 +491,14 @@ func _physics_process(delta: float) -> void:
 		_recover(delta)
 		return
 	if hacked:
-		link_left -= delta
-		if link_left <= 0.0 or not is_instance_valid(player) or player.dead or (piloted and Input.is_action_just_pressed(&"active_use")):
+		if not pilot or piloted:
+			link_left -= delta
+		if link_left <= 0.0 or not is_instance_valid(player) or player.dead or (pilot and Input.is_action_just_pressed(&"active_use")):
 			end_hack()
+		elif pilot and pilot.transfer:
+			# The operator has left play. Neither AI nor pilot owns the
+			# actuators until the last packet arrives.
+			return
 	_regenerate(delta)
 	if not is_instance_valid(player) or player.dead:
 		if state != State.SUPPORT or _charge > 0:
@@ -698,7 +704,13 @@ func _fire() -> void:
 		return
 	Ballistics.fire(weapon, muzzle, dir, self, muzzle)
 	Fx.muzzle_flash(Transform3D(Basis(Quaternion(Vector3.RIGHT, dir)), muzzle), weapon)
-	Sfx.play_at(&"hk09_cannon", muzzle, 4.0, 0.03)
+	if piloted:
+		# The chassis pickup uses the pilot's dedicated gun voices. A volley
+		# of impacts can't steal the voice or pan it away with the elbow.
+		# The report already contains its own metallic decay.
+		Sfx.play_shot(weapon, false)
+	else:
+		Sfx.play_at(&"hk09_cannon", muzzle, 4.0, 0.03)
 	EventBus.shot_fired.emit(self, muzzle, dir)
 	kit.recoil()
 	impulse(1.0)

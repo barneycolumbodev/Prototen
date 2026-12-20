@@ -16,7 +16,7 @@ var _cam: Camera3D
 var _feed := ShaderMaterial.new()
 var _glass := Control.new()
 var _hidden: Array[CanvasLayer] = []
-var _warm: Array[ShaderMaterial] = []
+var _warm: Dictionary[ShaderMaterial, float] = {}
 var _scan_left := 0.0
 var _age := 0.0
 var _health := 0.0
@@ -77,19 +77,22 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	for material: ShaderMaterial in _warm:
-		material.set_shader_parameter(&"hk09_ir", false)
+	_clear_signatures()
 	for hud: CanvasLayer in _hidden:
 		if is_instance_valid(hud):
 			hud.show()
 	_hidden.clear()
+
+
+func _clear_signatures() -> void:
+	for material: ShaderMaterial in _warm:
+		material.set_shader_parameter(&"hk09_ir", false)
 	_warm.clear()
 
 
 ## Each body already has its own material. Only send a uniform on entry or
 ## exit. No extra skinned draws, outline meshes or camera pass.
 func _refresh_signatures() -> void:
-	var next: Array[ShaderMaterial] = []
 	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
 		var surface: ShaderMaterial
 		if n is Enemy:
@@ -101,11 +104,13 @@ func _refresh_signatures() -> void:
 		if surface:
 			if not _warm.has(surface):
 				surface.set_shader_parameter(&"hk09_ir", true)
-			next.append(surface)
-	for surface: ShaderMaterial in _warm:
-		if not next.has(surface):
+			# Hold the last heat signature through the wake. A rail kill
+			# leaves the enemies group before its first frame in flight.
+			_warm[surface] = _age + robot.config.cannon.beam_trail_time
+	for surface: ShaderMaterial in _warm.keys():
+		if _age >= _warm[surface]:
 			surface.set_shader_parameter(&"hk09_ir", false)
-	_warm = next
+			_warm.erase(surface)
 
 
 func _confirm(kind: StringName, hit: BallisticHit) -> void:
@@ -118,6 +123,16 @@ func _confirm(kind: StringName, hit: BallisticHit) -> void:
 func _process(delta: float) -> void:
 	if not robot.pilot:
 		return
+	# The infrared pass belongs to the pilot's camera alone. A cutaway
+	# camera must still see the intact shell and natural target materials.
+	if not _cam.current:
+		if visible:
+			hide()
+			_clear_signatures()
+		return
+	if not visible:
+		show()
+		_scan_left = 0.0
 	_age += delta
 	_scan_left -= delta
 	if _scan_left <= 0.0:

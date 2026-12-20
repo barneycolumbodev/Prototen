@@ -25,7 +25,8 @@ func notify(message: String) -> void:
 
 func update_sight(real: float) -> void:
 	_left = maxf(0.0, _left - real)
-	visible = not part.player.piloting and part.can_input() and (_left > 0.0 or is_instance_valid(part.target))
+	visible = part.player.camera().current and not part.player.piloting and part.can_input() \
+			and (_left > 0.0 or is_instance_valid(part.target))
 	if visible:
 		_ink.queue_redraw()
 

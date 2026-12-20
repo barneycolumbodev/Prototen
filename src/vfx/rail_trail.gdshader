@@ -11,6 +11,8 @@ render_mode unshaded, blend_mix, cull_disabled, depth_draw_never, shadows_disabl
 uniform vec4 color : source_color = vec4(0.55, 0.85, 1.0, 1.0);
 uniform float fade = 1.0;
 uniform float age = 0.0;
+uniform bool slug = false;
+uniform vec3 muzzle;
 
 varying vec3 world_pos;
 
@@ -34,4 +36,12 @@ void fragment() {
 	vec3 hue = color.rgb * vec3(0.45, 0.8, 1.0);
 	ALBEDO = mix(hue, vec3(1.0), clamp(core, 0.0, 1.0));
 	ALPHA = clamp(max(halo, 0.0) * 0.9 * beads + core, 0.0, 1.0) * fade;
+	if (slug) {
+		// The ion sheath breaks into two rippling filaments as it cools.
+		float wave = sin(distance(world_pos, muzzle) * 11.0 - age * 28.0);
+		float thread = 1.0 - smoothstep(0.0, 0.11, abs(d - 0.57 - wave * 0.16));
+		float spine = 1.0 - smoothstep(0.04, 0.25, d);
+		ALBEDO = color.rgb * (1.35 + thread * 0.65) + vec3(0.21, 1.6, 1.8) * spine;
+		ALPHA = clamp(halo * 0.72 + spine + 0.65 * thread * beads, 0.0, 1.0) * fade;
+	}
 }

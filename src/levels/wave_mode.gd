@@ -187,7 +187,7 @@ func _process(delta: float) -> void:
 	if not running:
 		return
 	if _awaiting_link:
-		if is_instance_valid(hunter) and not hunter.hacked and hunter.operational():
+		if is_instance_valid(hunter) and not hunter.piloted and hunter.operational():
 			return
 		_awaiting_link = false
 		if is_instance_valid(hunter):

@@ -393,7 +393,10 @@ func die(hit: BallisticHit = null, struck_by: Node = null, kind: DamageInfo.Type
 	remove_from_group(&"aim_assist_targets")
 	collision_layer = 0
 	collision_mask = Ballistics.LAYER_WORLD | Ballistics.LAYER_CLIP
-	if hit:
+	if hit and hit.weapon and hit.weapon.kill_throw != Vector2.ZERO:
+		_knock = _flat(hit.direction) * hit.weapon.kill_throw.x
+		velocity = Vector3.UP * hit.weapon.kill_throw.y
+	elif hit:
 		_knock += _flat(hit.direction) * clampf(hit.damage.impulse * 0.12, 0.5, 4.0)
 	_play(&"death", 0.06)
 	if coat:

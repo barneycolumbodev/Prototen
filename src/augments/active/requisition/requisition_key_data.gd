@@ -15,3 +15,8 @@ extends ActivePartData
 @export var warning_s: float = 4.0
 @export var link_color := Color(0.33, 1.0, 0.82)
 @export var lock_color := Color(1.0, 0.74, 0.27)
+
+@export_group("Pilot transfer")
+@export var viewmodel: ViewmodelConfig
+@export var press_s: float = 0.36
+@export var transfer_s: float = 0.46

@@ -670,7 +670,8 @@ active("rk8_requisition_key", "RK-8 Requisition Key", "RK-8", BACK,
        [("processing", 1.05, "the command feed needs a co-processor")],
        "Recovery crews used this radio to bring strays home during the war that ravaged China. The machines still answer. Processing speeds recharge.",
        (0.32, 0.1, 0.15), (1, 0, 0.08, 0.5, 1), (60, 55),
-       extra=["mark = 3", "duration = 45.0", "reach = 65.0", "cone_deg = 12.0", "retain_deg = 7.0", "lock_radius_m = 0.32",
+       scene="res://assets/augments/rk8_requisition_key/rk8.gltf", view=vm((-0.25, 0.34, 0.25), (-0.032, 0.166, -0.015)),
+       extra=["press_s = 0.36", "transfer_s = 0.46", "mark = 3", "duration = 45.0", "reach = 65.0", "cone_deg = 12.0", "retain_deg = 7.0", "lock_radius_m = 0.32",
               "warning_s = 4.0", "link_color = Color(0.33, 1.0, 0.82, 1)", "lock_color = Color(1.0, 0.74, 0.27, 1)"])
 
 

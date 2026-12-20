@@ -88,10 +88,12 @@ var _trails: Array[Trail] = []
 var _trail_next: int = 0
 
 
-## One ionized-air trail: a chain of glowing cylinders sharing a material.
+## One ionized-air trail: a chain of glowing ribbons sharing a material.
 class Trail:
 	extends RefCounted
 	var segments: Array[MeshInstance3D] = []
+	var slug: MeshInstance3D
+	var slug_time := 0.0
 	## Segment ends (start, end) in use, for re-widening as the trail ages.
 	var ends: PackedVector3Array = PackedVector3Array()
 	var used: int = 0
@@ -205,8 +207,18 @@ func _ready() -> void:
 	# Camera-facing ribbon (turned in rail_trail.gdshader), 1 m long along Y.
 	var tube: QuadMesh = QuadMesh.new()
 	tube.size = Vector2.ONE
+	var core := ShaderMaterial.new()
+	core.shader = preload("res://src/vfx/rail_slug.gdshader")
+	core.render_priority = 1
 	for i: int in TRAIL_POOL:
 		var trail: Trail = Trail.new()
+		trail.slug = MeshInstance3D.new()
+		trail.slug.mesh = tube
+		trail.slug.material_override = core
+		trail.slug.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		trail.slug.extra_cull_margin = 1.0
+		trail.slug.hide()
+		add_child(trail.slug)
 		trail.material = ShaderMaterial.new()
 		trail.material.shader = TRAIL_SHADER
 		for k: int in TRAIL_SEGMENTS:
@@ -344,9 +356,13 @@ func _claim_trail(id: int, weapon: WeaponData, from: Vector3) -> Trail:
 	t.length = 0.0
 	t.life = weapon.beam_trail_time
 	t.width = weapon.beam_trail_width
+	t.slug.hide()
+	t.slug_time = weapon.beam_slug_time
 	t.owner_id = id
 	t.last = from
 	t.material.set_shader_parameter(&"color", weapon.beam_trail_color)
+	t.material.set_shader_parameter(&"slug", t.slug_time > 0.0)
+	t.material.set_shader_parameter(&"muzzle", from)
 	t.material.set_shader_parameter(&"fade", 1.0)
 	t.material.set_shader_parameter(&"age", 0.0)
 	return t
@@ -375,7 +391,6 @@ func _extend_trail(p: Projectile) -> void:
 				t.ends[(t.used - 1) * 2 + 1] = point
 				t.length += span.length()
 				t.last = point
-				_place_segment(t, t.used - 1)
 				continue
 		if t.used >= t.segments.size():
 			break
@@ -384,17 +399,39 @@ func _extend_trail(p: Projectile) -> void:
 		t.used += 1
 		t.length += span.length()
 		t.last = point
-		_place_segment(t, t.used - 1)
 	if not p.alive:
 		p.trail = null
 
 
-func _place_segment(t: Trail, i: int) -> void:
-	var a: Vector3 = t.ends[i * 2]
-	var b: Vector3 = t.ends[i * 2 + 1]
+## At 1500 m/s a slug crosses a room within a single physics tick. Advance
+## its visible head in perspective over the actual traced segments, so it
+## moves across the sight for several frames without delaying a hit.
+func _draw_trail(t: Trail) -> void:
+	t.slug.visible = t.age < t.slug_time
+	var left := INF
+	if t.slug.visible:
+		var k := t.age / t.slug_time
+		left = t.length * k / (1.0 + 0.5 * t.length * (1.0 - k))
+	for i: int in t.used:
+		var a := t.ends[i * 2]
+		var b := t.ends[i * 2 + 1]
+		if left <= 0.0:
+			t.segments[i].hide()
+			continue
+		if t.slug.visible:
+			var span := a.distance_to(b)
+			if left <= span:
+				b = a.move_toward(b, left)
+				t.slug.global_position = b
+			left -= span
+		_place_segment(t, i, a, b)
+
+
+func _place_segment(t: Trail, i: int, a: Vector3, b: Vector3) -> void:
 	var span: Vector3 = b - a
 	var length: float = span.length()
 	if length < 0.001:
+		t.segments[i].hide()
 		return
 	var y: Vector3 = span / length
 	var helper: Vector3 = Vector3.UP if absf(y.y) < 0.95 else Vector3.RIGHT
@@ -414,15 +451,15 @@ func _process(delta: float) -> void:
 			continue
 		t.age += delta
 		if t.age >= t.life:
+			t.slug.hide()
 			for seg: MeshInstance3D in t.segments:
 				seg.visible = false
 			t.used = 0
 			continue
 		var k: float = t.age / t.life
-		t.material.set_shader_parameter(&"fade", (1.0 - k) * (1.0 - k))
+		t.material.set_shader_parameter(&"fade", 1.0 - k if t.slug_time > 0.0 else (1.0 - k) * (1.0 - k))
 		t.material.set_shader_parameter(&"age", t.age)
-		for i: int in t.used:
-			_place_segment(t, i)
+		_draw_trail(t)
 
 
 ## Live tracer streaks (debug overlay / tests).
@@ -535,6 +572,7 @@ func clear() -> void:
 	_tracer_fading.clear()
 	for tr: Trail in _trails:
 		tr.used = 0
+		tr.slug.hide()
 		tr.age = tr.life
 		tr.ends.clear()
 		for seg: MeshInstance3D in tr.segments:

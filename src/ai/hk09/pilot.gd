@@ -4,6 +4,7 @@ extends Node
 ## can look around during a committed run without steering on a dime.
 
 var robot: HunterKiller
+var transfer: RequisitionTransfer
 var aim := Vector3.INF
 var contact: Node
 var shock := 0.0
@@ -43,8 +44,23 @@ func _ready() -> void:
 	# Keep the actual hardpoints in view. Only the skinned shell surrounds
 	# the camera, and its hitboxes remain live (including the scanner).
 	_shell = robot.rig._model.find_child("HK-09 Baseline", true, false) as MeshInstance3D
-	_shell.hide()
+	if transfer:
+		transfer.begin(player)
 	player.enter_hunter(robot)
+	set_process(transfer != null)
+	if not transfer:
+		_connect_scanner()
+
+
+func _process(delta: float) -> void:
+	if transfer.advance(robot, TimeControl.real_delta(delta)):
+		transfer.clear()
+		transfer = null
+		set_process(false)
+		_connect_scanner()
+
+
+func _connect_scanner() -> void:
 	robot.rig.footfall.connect(_step)
 	frame(0.0)
 	_optics = HK09Optics.new()
@@ -55,7 +71,12 @@ func _ready() -> void:
 
 func release() -> void:
 	set_process_unhandled_input(false)
-	robot.rig.footfall.disconnect(_step)
+	set_process(false)
+	if transfer:
+		transfer.clear()
+		transfer = null
+	else:
+		robot.rig.footfall.disconnect(_step)
 	_shell.show()
 	if is_instance_valid(_optics) and _optics.is_inside_tree():
 		_optics.free()
@@ -70,7 +91,7 @@ func release() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not robot.player.input_enabled:
+	if transfer or not robot.player.input_enabled:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_mouse += (event as InputEventMouseMotion).relative
@@ -125,6 +146,7 @@ func impulse(amount: float) -> void:
 
 
 func frame(delta: float) -> void:
+	_shell.visible = not _cam.current
 	var cfg := robot.config
 	_clock += delta
 	shock = move_toward(shock, 0.0, delta * 3.0)
