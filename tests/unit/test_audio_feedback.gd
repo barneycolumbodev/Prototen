@@ -62,6 +62,29 @@ func test_every_firearm_has_its_own_shot() -> void:
 		assert_gt(Sfx.bank(StringName("enemy_" + data.sound_prefix + "shot")).size(), 0, "enemy %s shot loads" % gun)
 
 
+func test_rail_discharge_mechanism_and_pass_through_sounds_load() -> void:
+	var gun: WeaponData = preload("res://data/weapons/rail_carbine.tres")
+	for cue: StringName in [&"shot", &"tail", &"charge", &"ready", &"punch", &"overheat", &"vent", &"dry_fire",
+			&"reload_start", &"mag_out", &"mag_in", &"reload_cancel"]:
+		var bank := Sfx.weapon_bank(gun, cue)
+		assert_eq(String(bank), "rail_" + String(cue))
+		var expected: int = 3 if cue == &"shot" else (2 if cue == &"punch" else 1)
+		assert_eq(Sfx.bank(bank).size(), expected, String(cue))
+
+
+func test_output_limiter_catches_stacked_hits_after_the_dilation_filter() -> void:
+	Sfx.set_muffle(0.5)
+	var bus := AudioServer.get_bus_index(&"Master")
+	var last := AudioServer.get_bus_effect_count(bus) - 1
+	var limiter := AudioServer.get_bus_effect(bus, last) as AudioEffectHardLimiter
+	Sfx.set_muffle(0.0)
+	assert_not_null(limiter)
+	assert_true(AudioServer.is_bus_effect_enabled(bus, last))
+	if limiter:
+		assert_lte(limiter.ceiling_db, -0.5)
+		assert_eq(limiter.pre_gain_db, 0.0)
+
+
 func test_kestrel_does_not_fall_back_to_shared_sounds() -> void:
 	var rifle: WeaponData = preload("res://data/weapons/kestrel.tres")
 	for cue: StringName in [&"shot", &"tail", &"back", &"slam", &"slide_release", &"dry_fire",

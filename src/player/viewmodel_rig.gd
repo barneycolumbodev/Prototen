@@ -66,6 +66,7 @@ var _vent: Node3D
 var _vent_rest: Vector3
 var _glow: GeometryInstance3D
 var _glow_mat: StandardMaterial3D
+var _rail_lamps: ShaderMaterial
 var _lens: GeometryInstance3D
 var _reticle: GeometryInstance3D
 var _reticle_mat: StandardMaterial3D
@@ -329,7 +330,11 @@ func ensure_loaded() -> void:
 		lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		lit.albedo_color = Color(0.45, 1.0, 0.5)
 		_laser.material_override = lit
-	if _glow:
+	if _glow and _vent:
+		_rail_lamps = ShaderMaterial.new()
+		_rail_lamps.shader = preload("res://src/weapons/rail_lamps.gdshader")
+		_glow.material_override = _rail_lamps
+	elif _glow:
 		# Self-lit strips: no texture needed, the game sets colour and energy.
 		_glow_mat = StandardMaterial3D.new()
 		_glow_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
@@ -415,6 +420,7 @@ func unload_models() -> void:
 	_vent = null
 	_glow = null
 	_glow_mat = null
+	_rail_lamps = null
 	_lens = null
 	_reticle = null
 	_reticle_mat = null
@@ -681,8 +687,12 @@ func set_vent(lift: float) -> void:
 
 
 ## Glow strips: emission colour and energy.
-func set_glow(color: Color, energy: float) -> void:
-	if _glow_mat:
+func set_glow(color: Color, energy: float, charge: float = 1.0) -> void:
+	if _rail_lamps:
+		_rail_lamps.set_shader_parameter(&"tint", color)
+		_rail_lamps.set_shader_parameter(&"energy", energy)
+		_rail_lamps.set_shader_parameter(&"charge", charge)
+	elif _glow_mat:
 		_glow_mat.emission = color
 		_glow_mat.emission_energy_multiplier = energy
 
@@ -703,6 +713,8 @@ func reticle_color() -> Color:
 
 
 func glow_energy() -> float:
+	if _rail_lamps:
+		return _rail_lamps.get_shader_parameter(&"energy")
 	return _glow_mat.emission_energy_multiplier if _glow_mat else 0.0
 ## Mounts or removes the optic.
 func set_optic(mounted: bool) -> void:

@@ -1,160 +1,127 @@
 #!/usr/bin/env python3
-"""Synthesizes the RC-6 rail carbine sounds (no third-party audio; see CREDITS.md).
+"""RC-6 Lance. Run python3 raw_assets/audio/build_rail_sfx.py [out_dir].
 
-A railgun has no propellant, so there is no muzzle blast in the usual sense.
-What you hear instead (grounded in what real electromagnetic launchers do):
-- the capacitor bank dumping into the rails: a hard electrical snap, and the
-  plasma armature arcing at the muzzle (crackle, fizz);
-- the magnetic shock through the gun: a deep metallic "thwack" with a short
-  pitch drop, and the rails ringing afterwards;
-- the slug leaving at Mach 7.6: a violent supersonic crack and a long, low
-  rolling boom down range (the room tail);
-- then the capacitors recharging: a rising whine that ends in a ready tone.
-
-Files (Sfx bank prefix "rail_"): shot x3, tail, charge, ready, vent,
-overheat, dry_fire, reload_start, mag_out, mag_in, reload_cancel.
-Shares helpers with build_weapon_sfx.py (imported, not copied).
-
-Usage: python3 raw_assets/audio/build_rail_sfx.py [out_dir]  (default assets/audio/sfx)
+Reuse the game's CC0 field recordings and handling Foley (see CREDITS.md).
+A short pressure crack and a heavy steel frame sit over the capacitor
+discharge. The six contactors pull in during recharge and a mechanical
+lock replaces the old ready chime. Only the impact is positional.
 """
-import os
+from pathlib import Path
 import sys
 
 import numpy as np
+from scipy.io import wavfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.argv = sys.argv[:2]
-import build_weapon_sfx as w  # noqa: E402
+import _real_gun as rg
+import build_weapon_sfx as w
 
-w.rng = np.random.default_rng(2600)
-SR = w.SR
-rng = w.rng
-
-
-def sweep(sec, f0, f1, curve=1.0):
-    """Sine whose frequency moves from f0 to f1 (exponential when curve>1)."""
-    x = np.linspace(0, 1, int(sec * SR)) ** curve
-    f = f0 * (f1 / f0) ** x
-    return np.sin(2 * np.pi * np.cumsum(f) / SR)
+SOURCE = Path(__file__).resolve().parents[2] / "assets/audio/sfx"
+SR = rg.SR
 
 
-def crackle(sec, density, lo, hi, decay):
-    """Sparse random impulses (electrical arcing), band limited, decaying."""
-    n = int(sec * SR)
-    imp = (rng.random(n) < density) * rng.standard_normal(n)
-    return w.band(imp, lo, hi) * w.env(sec, 0.0002, decay)
+def take(name, stretch=1., variant=1, start=0.):
+    sr, x = wavfile.read(SOURCE / f"{name}_{variant}.wav")
+    assert sr == SR and x.dtype == np.int16
+    x = x[round(start * SR):].astype(float) / 32768
+    return rg.pitch(x[:, None] if x.ndim == 1 else x, stretch)
 
 
-def shot(v):
-    sec = 0.9
-    # Capacitor dump: the hard electrical snap at t=0.
-    snap = w.band(w.noise(0.012), 3000, 16000) * w.env(0.012, 0.00005, 0.0012)
-    zap = sweep(0.05, 9000 - 400 * v, 1400, 0.6) * w.env(0.05, 0.0002, 0.012)
-    arc = crackle(0.09, 0.08, 1800, 12000, 0.025)
-    # Magnetic thwack: body of the gun hit by the field, short pitch drop.
-    thwack = w.partials(0.18, (172 + 9 * v, 410, 930, 1610), (0.06, 0.045, 0.03, 0.018), (1.0, 0.8, 0.55, 0.3), 0.02)
-    thwack *= np.linspace(1.0, 0.85, len(thwack))
-    body = w.band(w.noise(0.08), 90, 1800) * w.env(0.08, 0.0003, 0.012)
-    # Slug at Mach 7.6: strong N-wave and crack.
-    nwave = np.concatenate([np.linspace(1, -1, int(0.0016 * SR)), np.zeros(10)])
-    crack = w.band(w.noise(0.035), 1500, 13000) * w.env(0.035, 0.0002, 0.0045)
-    # Sub punch you feel more than hear.
-    sub = sweep(0.32, 62 + 3 * v, 26, 1.0) * w.env(0.32, 0.001, 0.09)
-    boom = w.band(w.noise(0.4), 28, 220) * w.env(0.4, 0.002, 0.08)
-    # Rails singing after the shot (inharmonic, beating pairs).
-    ring = w.partials(0.85, (2210 + 30 * v, 2223 + 30 * v, 3710, 5930, 7480),
-                      (0.22, 0.2, 0.14, 0.08, 0.05), (0.5, 0.4, 0.35, 0.2, 0.12), 0.0)
-    # Plasma fizz at the muzzle trailing off.
-    fizz = w.band(w.noise(0.25), 4000, 14000) * w.env(0.25, 0.002, 0.05) * (0.6 + 0.4 * np.sin(2 * np.pi * 37 * w.t(0.25)))
-    return w.at(sec, (0.0, snap * 1.4), (0.0, nwave * 1.1), (0.0005, crack * 1.3), (0.0, zap * 0.35), (0.001, arc * 0.9),
-                (0.002, thwack * 0.9), (0.001, body * 1.2), (0.0, sub * 1.3), (0.0, boom * 1.4), (0.006, ring * 0.16),
-                (0.004, fizz * 0.35))
+def mix(seconds, *layers):
+    out = np.zeros((round(seconds * SR), 2))
+    for at, x, gain in layers:
+        i = round(at * SR)
+        n = min(len(x), len(out) - i)
+        y = rg.normalize(x[:n], 0.)
+        out[i:i+n] += gain * (y[:, None] if y.ndim == 1 else y)
+    return rg.fade(out, .00025, min(.08, seconds * .22))
+
+
+def grit(sec, lo, hi, decay, attack=.0005):
+    return w.band(w.noise(sec), lo, hi) * w.env(sec, attack, decay)
+
+
+def contact(k=1, stretch=1.):
+    # Isolate the hard stop in a Remington 870 pump recording.
+    return rg.decay(take("spas12_pump_forward", stretch, k, .091), .023, .032)
+
+
+def shot(k):
+    # Keep the supersonic transient in front of the main recoil sound.
+    snap = rg.highpass(take("spas12_shot", .85, k), 1900)
+    rifle = take("kestrel_shot", 1.08 + .025*k, k)
+    # Short, irregular arcs. No pitched laser sweep.
+    arc = w.noise(.095) * (w.rng.random(int(.095 * SR)) < .084)
+    arc = w.band(arc, 1600, 12800) * w.env(.095, .00015, .019)
+    shock = np.linspace(1, -1, round(.00155 * SR))
+    ring = w.partials(.56, (337, 586, 619, 1211, 1960, 2670),
+                      (.12, .17, .15, .11, .063, .027), (1, .57, .46, .34, .28, .2), .014)
+    y = mix(.69, (0, shock, .56), (0, arc, .81), (0, rg.decay(snap, .009, .015), .84),
+            (.003, rg.decay(rifle, .075, .095), 1.), (.008, contact(k, 1.48), .64),
+            (.013, grit(.25, 85, 1140, .046), .6), (.018, ring, .16),
+            (.092, contact(4-k, 1.17), .23), (.148, take("slide_release", .82), .12))
+    # Preserve the punch on the small speaker, with a lower thump for headphones.
+    return rg.weight(y, body_hz=181, body_db=3., low_gain=.38, thump_gain=.45,
+                     thump_hz=56., thump_tau=.073, sat=1.13)
 
 
 def tail():
-    # Rolling boom down range with ionized-air crackle on top.
-    sec = 2.6
-    roll = w.band(w.noise(sec), 30, 300) * w.env(sec, 0.03, 0.7)
-    roll *= 0.75 + 0.25 * np.sin(2 * np.pi * 3.1 * w.t(sec) + 1.0)
-    mid = w.band(w.noise(sec), 250, 2600) * w.env(sec, 0.012, 0.32)
-    refl = w.at(sec, *[(d, w.band(w.noise(0.05), 700, 6000) * w.env(0.05, 0.0005, 0.014) * g)
-                       for d, g in ((0.018, 0.7), (0.041, 0.55), (0.066, 0.42), (0.1, 0.3), (0.15, 0.22), (0.23, 0.15),
-                                    (0.33, 0.1))])
-    sizzle = crackle(sec, 0.004, 3000, 12000, 0.35) * 0.6
-    return roll * 0.9 + mid * 0.45 + refl + sizzle
+    room = rg.lowpass(take("m14_tail", 1.22), 3300)
+    field = rg.lowpass(take("kestrel_tail", .97), 2100)
+    # Offset the two wall reflections slightly across the stereo field.
+    slap = rg.decay(rg.highpass(take("kestrel_shot", 1.24), 440), .022, .058)
+    return mix(2.55, (.037, slap * [.72, .23], .29), (.094, slap * [.25, .64], .17),
+               (.018, room, .62), (0, field, .67), (0, grit(1.75, 58, 320, .33, .08), .55))
 
 
 def charge():
-    # Capacitors recharging: rising whine (with a sub-harmonic and a little warble) over a mains-like hum.
-    sec = 0.95
-    rise = 0.62
-    n = int(sec * SR)
-    x = np.arange(n) / SR
-    k = np.clip(x / rise, 0, 1) ** 0.7
-    f = 700 * (4600 / 700) ** k
-    f *= 1 + 0.004 * np.sin(2 * np.pi * 23 * x)
-    ph = 2 * np.pi * np.cumsum(f) / SR
-    tone = np.sin(ph) + 0.35 * np.sin(2 * ph + 0.4) + 0.25 * np.sin(0.5 * ph)
-    amp = np.clip(x / 0.04, 0, 1) * (0.35 + 0.65 * k)
-    amp *= np.where(x > rise, np.exp(-(x - rise) / 0.12), 1.0)
-    hum = w.band(np.sign(np.sin(2 * np.pi * 120 * x)), 100, 2400) * 0.12 * np.clip(x / 0.03, 0, 1) * np.exp(-x / 0.5)
-    return tone * amp * 0.5 + hum
-
-
-def ready():
-    # Relay click and a clean two-note tone: capacitor full.
-    click = w.click(0.03, (2400, 3800, 5600), 0.006, bright=2500)
-    t1 = w.partials(0.09, (2637,), (0.05,), (1.0,)) * w.env(0.09, 0.002, 0.04)
-    t2 = w.partials(0.14, (3520, 7040), (0.07, 0.03), (1.0, 0.2)) * w.env(0.14, 0.002, 0.06)
-    return w.at(0.25, (0, click * 0.6), (0.004, t1 * 0.5), (0.06, t2 * 0.55))
+    # The bank comes back online at 200 ms, reaches full charge at 750 ms.
+    t = w.t(.76)
+    u = np.clip((t - .2) / .55, 0, 1)
+    phase = np.cumsum(113 + 205*u + 2*np.sin(118*t)) * 2*np.pi/SR
+    winding = sum(np.sin(i*phase) / i for i in (1, 2, 3, 5, 7))
+    winding += .32 * w.band(w.noise(.76), 300, 2200)
+    winding *= np.interp(t, [0, .14, .23, .62, .73, .76], [0, 0, .52, .9, 1, 0])
+    relays = [(.20 + i*.089, contact(i%3+1, .70 - .046*i), .22 + .019*i) for i in range(6)]
+    return mix(.78, (0, winding, 1.), *relays)
 
 
 def vent():
-    # Overheat vent: shroud unlocks (clunk), coolant hiss, fan, metal ticking as it cools.
-    sec = 1.7
-    clunk = w.click(0.1, (520, 1150, 2300), 0.035, bright=900)
-    thud = w.band(w.noise(0.08), 60, 500) * w.env(0.08, 0.001, 0.02)
-    hiss = w.band(w.noise(sec), 1800, 11000) * w.env(sec, 0.02, 0.45)
-    hiss *= 0.85 + 0.15 * np.sin(2 * np.pi * 11 * w.t(sec))
-    fan = w.band(np.sign(np.sin(2 * np.pi * np.cumsum(np.linspace(90, 210, int(sec * SR))) / SR)), 150, 3000)
-    fan *= np.sin(np.pi * w.t(sec) / sec) ** 0.8 * 0.08
-    ticks = w.at(sec, *[(rng.uniform(0.3, 1.6), w.click(0.02, (rng.uniform(3500, 7000), 9000), 0.004, bright=4000)
-                         * rng.uniform(0.2, 0.5)) for _ in range(9)])
-    return w.at(sec, (0, clunk * 0.9), (0, thud), (0.03, hiss * 0.55), (0.0, fan), (0, ticks))
+    t = w.t(1.6)
+    hiss = w.band(w.noise(1.6), 670, 8800) * np.interp(
+        t, [0, .03, .095, .19, .57, 1.24, 1.46], [0, 0, 1, .68, .55, .24, 0])
+    fan = w.band(w.noise(1.6), 150, 590) * (.72 + .28*np.sin(145*t)) * np.sin(np.pi*t/1.6)
+    return mix(1.7, (0, take("spas12_pump_back", 1.41), .96), (0, hiss, .83),
+               (0, fan, .48), (1.34, contact(2, 1.55), .87), (1.41, contact(), .44))
 
 
-def overheat():
-    beep = w.partials(0.07, (1568, 3136), (0.05, 0.03), (1.0, 0.3)) * w.env(0.07, 0.002, 0.04)
-    return w.at(0.3, (0, beep), (0.09, beep), (0.18, beep))
-
-
-def write_all():
-    out = sys.argv[1] if len(sys.argv) > 1 else "assets/audio/sfx"
-    w.OUT = out
-    os.makedirs(out, exist_ok=True)
-    for v in (1, 2, 3):
-        w.save(f"rail_shot_{v}", shot(v))
-    w.save("rail_tail_1", tail(), -2)
-    w.save("rail_charge_1", charge(), -9)
-    w.save("rail_ready_1", ready(), -10)
-    w.save("rail_vent_1", vent(), -4)
-    w.save("rail_overheat_1", overheat(), -9)
-    # Dry fire / denied: relay clicks, a weak fizz (no charge to dump).
-    fizz = w.band(w.noise(0.12), 3000, 9000) * w.env(0.12, 0.001, 0.03)
-    w.save("rail_dry_fire_1", w.at(0.2, (0, w.click(0.04, (1900, 3300, 5100), 0.008)), (0.01, fizz * 0.3)), -8)
-    # Reload: latch, magazine slides back off the top, new one seats, slugs indexed by a solenoid chirp.
-    latch = w.click(0.06, (1700, 2900, 4400), 0.015, bright=1800)
-    w.save("rail_reload_start_1", w.at(0.15, (0, latch)), -6)
-    slide = w.band(w.noise(0.22), 500, 4500) * np.sin(np.pi * w.t(0.22) / 0.22) ** 2
-    w.save("rail_mag_out_1", w.at(0.35, (0, latch * 0.7), (0.03, slide * 0.45)), -4)
-    seat = w.click(0.1, (900, 1750, 3100), 0.03, bright=1200)
-    thunk = w.band(w.noise(0.1), 50, 600) * w.env(0.1, 0.001, 0.025)
-    chirp = sweep(0.12, 1200, 5200, 1.5) * w.env(0.12, 0.004, 0.05)
-    w.save("rail_mag_in_1", w.at(0.4, (0, seat * 1.1), (0, thunk * 1.2), (0.11, chirp * 0.25),
-                                 (0.11, w.click(0.03, (4200, 6100), 0.005) * 0.4)), -2)
-    w.save("rail_reload_cancel_1", w.at(0.15, (0, latch * 0.6)), -9)
-    print(f"wrote rail carbine sounds to {out}")
+def write_all(out):
+    w.rng = np.random.default_rng(2600)
+    for k in range(1, 4):
+        rg.save(out, f"rail_shot_{k}", shot(k), -.9, level=(-9.7, .100))
+    rg.save(out, "rail_tail_1", tail(), -4.)
+    rg.save(out, "rail_charge_1", charge(), -6.)
+    lock = take("slide_release", 1.32)
+    pawl = take("magnum44_dry_fire", 1.18)
+    rg.save(out, "rail_ready_1", mix(.23, (0, lock, .8), (.045, contact(3, .8), .69)), -6.)
+    rg.save(out, "rail_vent_1", vent(), -3.)
+    trip = mix(.28, (0, contact(2, 1.8), 1.), (.04, grit(.2, 92, 580, .046), .76),
+               (.078, contact(1, 1.53), .66))
+    rg.save(out, "rail_overheat_1", trip, -4.)
+    rg.save(out, "rail_dry_fire_1", mix(.22, (0, pawl, .88), (.042, grit(.09, 760, 6100, .01), .25)), -6.)
+    rg.save(out, "rail_reload_start_1", mix(.21, (0, lock, 1.), (.046, contact(2), .47)), -5.)
+    scrape = w.band(w.noise(.33), 430, 3800) * np.sin(np.pi * w.t(.33)/.33)**2
+    mag_out = mix(.49, (0, take("spas12_pump_back", 1.55, 3), .74), (.02, scrape, .4),
+                  (.23, take("magnum44_mag_out", 1.19), .62))
+    rg.save(out, "rail_mag_out_1", mag_out, -4.)
+    seat = mix(.54, (0, scrape, .36), (.057, take("spas12_pump_forward", 1.26, 2), .88),
+               (.171, grit(.19, 97, 630, .04), .71), (.24, lock, .63))
+    rg.save(out, "rail_mag_in_1", seat, -2.)
+    rg.save(out, "rail_reload_cancel_1", mix(.19, (0, pawl, .65), (.047, contact(), .39)), -7.)
+    for k in (1, 2):
+        punch = mix(.34, (0, take("impact_flesh", 1.22, k), .91), (0, grit(.12, 800, 5900, .013), .53),
+                    (.009, grit(.25, 91, 850, .055), .95), (.024, take("impact_flesh", .73, 3-k), .45))
+        rg.save(out, f"rail_punch_{k}", rg.weight(punch, body_hz=227, low_gain=.23), -1., mono=True)
 
 
 if __name__ == "__main__":
-    write_all()
+    write_all(sys.argv[1] if len(sys.argv) > 1 else SOURCE)

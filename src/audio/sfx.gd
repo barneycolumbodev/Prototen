@@ -237,7 +237,7 @@ func set_muffle(amount: float, cutoff_hz: float = 2400.0) -> void:
 	if _muffle == null:
 		_muffle = AudioEffectLowPassFilter.new()
 		_muffle.resonance = 0.6
-		AudioServer.add_bus_effect(bus, _muffle)
+		AudioServer.add_bus_effect(bus, _muffle, 0)  # Keep the output limiter last.
 	var idx: int = -1
 	for i: int in AudioServer.get_bus_effect_count(bus):
 		if AudioServer.get_bus_effect(bus, i) == _muffle:
@@ -334,6 +334,9 @@ func _on_hit(hit: BallisticHit) -> void:
 	if hit.weapon.pellets > 1:
 		vol -= 5.0
 	var sound: StringName = &"impact_" + String(hit.surface.impact_sound)
+	if hit.weapon.gore_style == &"rail" and hit.surface.is_flesh and hit.result == BallisticHit.Result.PENETRATED:
+		sound = &"rail_punch"
+		vol -= 6.0  # Several pass-throughs can land under one muzzle crack.
 	play_at(sound, hit.point, vol)
 	# A glancing round: the surface's own impact plus a short whine (not the
 	# range's steel ping, which every grazing street hit used to play).
@@ -390,6 +393,11 @@ func _apply_bus_volumes() -> void:
 
 
 func _make_buses() -> void:
+	# A close rail shot can sum the crack, multiple impacts, kill confirm,
+	# voice and reflections across different buses on the same frame.
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.ceiling_db = -1.0
+	AudioServer.add_bus_effect(AudioServer.get_bus_index(&"Master"), limiter)
 	for bus_name: StringName in [&"SFX", &"Tail", &"DirectSFX", &"Voice", &"Radio"]:
 		if AudioServer.get_bus_index(bus_name) == -1:
 			AudioServer.add_bus()

@@ -696,6 +696,21 @@ func fling_spin(velocity: Vector3, spin: Vector3) -> void:
 		pb.angular_velocity = spin
 
 
+## Let the rear boot slip back while the other catches. Rotate the shin
+## about the knee so its joint still moves with the thigh at release.
+func buckle_knee(back: Vector3, rate: float) -> void:
+	if not ragdolling or rate <= 0.0:
+		return
+	var left := _bones[&"shin.L"]
+	var right := _bones[&"shin.R"]
+	if left.collision_layer == 0 or right.collision_layer == 0:
+		return  # No two-footed stance after a leg cut.
+	var shin := left if back.dot(left.global_position - right.global_position) > 0.0 else right
+	var bend := back.cross(Vector3.UP) * rate
+	shin.linear_velocity += bend.cross(shin.global_basis * shin.body_offset.origin)
+	shin.angular_velocity += bend
+
+
 ## The ragdoll passes through the world for `seconds` (a thrown man going
 ## over a balustrade's handrail once its glass has burst).
 func ghost_world(seconds: float) -> void:

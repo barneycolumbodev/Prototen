@@ -40,9 +40,9 @@ Every third-party file in the repository, with its source and license (CLAUDE.md
 | Prior MG42 source recordings, retained for reference | `raw_assets/audio/fetched/mg42/` | “Machine Gun Burst” by qubodup (Freesound 482121) and “Authentic M60 Firing” by FranklinRook1984 (Freesound 538302), CC0. |
 | MG42 belt reload beats, dry fire, draw/holster (9) | `assets/audio/sfx/mg42_*` (the rest), `draw_1`, `holster_1` | Synthesized by `raw_assets/audio/build_mg42_sfx.py` (numpy/scipy); its synthesized shot and tail only with `--synth-shot`. |
 | Bullet hole, flash and particle textures | generated at runtime | `src/vfx/fx.gd` |
-| RC-6 rail carbine (model, 4K baked textures, magazine/vent/glow/lens parts) | `assets/weapons/rail_carbine/` | `raw_assets/weapons/rail_carbine/build.py` (Blender/bpy, procedural materials, high→low bake). |
+| RC-6 rail carbine (six rail sections, 4K baked materials, magazine, vent covers, status lamps, reflex optic and wheel icon) | `assets/weapons/rail_carbine/` | `raw_assets/weapons/rail_carbine/build.py` (Blender/bpy, procedural materials, high→low bake), `src/weapons/rail_lamps.gdshader` and `raw_assets/ui/weapon_icons/build.py`. |
 | First-person arms holding the rail carbine | `assets/characters/fp_arms_rail/` | `raw_assets/characters/fp_arms_rail/build.py`. |
-| Rail carbine sounds (13: shots, tail, charge, ready, vent, overheat, reload beats, dry fire) | `assets/audio/sfx/rail_*` | Synthesized by `raw_assets/audio/build_rail_sfx.py` (numpy/scipy). |
+| RC-6 rail carbine sounds (15 including two pass-through impacts) | `assets/audio/sfx/rail_*` | Mixed by `raw_assets/audio/build_rail_sfx.py` from the CC0 Kestrel, SPAS-12, M14/P, Remington 870, Five-seveN slide and .44 handling recordings credited below, with original electrical, mechanical, pressure and flesh layers. |
 | Railgun trail shader | `src/vfx/rail_trail.gdshader` | Written for this project. |
 | Saiga-12K shotgun with PSO-pattern 1x optic (model, 4K baked textures, moving parts, tinted shell markers) | `assets/weapons/saiga12k/` | `raw_assets/weapons/saiga12k/build.py` (Blender/bpy, procedural materials, high→low bake). |
 | First-person arms holding the Saiga-12K | `assets/characters/fp_arms_saiga/` | `raw_assets/characters/fp_arms_saiga/build.py`. |

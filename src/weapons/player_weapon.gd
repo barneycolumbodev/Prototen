@@ -1869,7 +1869,7 @@ func laser_on() -> bool:
 	return laser != null and laser.on_surface
 
 
-## Glow strips follow the capacitor (dim after a shot, bright when full) and
+## The six pairs of telltales follow the capacitor (dim after a shot, bright when full) and
 ## heat (toward orange, pulsing while venting); the vent shroud lifts and
 ## steams while the rails vent.
 func _update_rail_visuals(delta: float, s: Slot) -> void:
@@ -1879,10 +1879,13 @@ func _update_rail_visuals(delta: float, s: Slot) -> void:
 	var energy: float = lerpf(data.glow_energy.x, data.glow_energy.y, charge * charge)
 	energy *= 1.0 + 0.8 * m.heat
 	# Discharge flash on the shot itself.
-	energy += data.glow_energy.y * 2.5 * exp(-m.since_shot() * 22.0)
+	var discharge := exp(-m.since_shot() * 22.0)
+	energy += data.glow_energy.y * 2.5 * discharge
+	var lamps := maxf(charge, minf(1.0, 4.0 * discharge))
 	if m.venting:
+		lamps = 1.0
 		energy *= 0.75 + 0.25 * sin(_glow_time * 14.0)
-	s.rig.set_glow(data.glow_color.lerp(data.glow_hot_color, pow(m.heat, 0.8)), energy)
+	s.rig.set_glow(data.glow_color.lerp(data.glow_hot_color, pow(m.heat, 0.8)), energy, lamps)
 	var p: float = m.vent_progress()
 	var open: float = smoothstep(0.0, 0.1, p) * (1.0 - smoothstep(0.85, 1.0, p)) if m.venting else 0.0
 	s.rig.set_vent(open * data.vent_lift)
@@ -2069,6 +2072,14 @@ func _fire(secondary: bool = false) -> void:
 	var trail_from: Vector3 = muzzle.origin if tracer or r.embers else Vector3.INF
 	# Railguns: the capacitor's charge sets this shot's energy (1 for other guns).
 	var power: float = mechanism.last_power
+	# A close kill can start hit-stop inside Ballistics.fire. Sample the
+	# player's speed at discharge so the crack and relays keep time with the
+	# capacitor instead of playing the entire cycle at quarter speed.
+	if r.is_rail():
+		_play_report(r, power, secondary, paired)
+		_stop_charge_whine()
+		if not mechanism.venting:
+			_charge_voice = Sfx.play_ui(Sfx.weapon_bank(r, &"charge"), -10.0, 0.0)
 	if r.plasma:
 		# Use the shot snapshot so the last bolt still gets full power.
 		if powered and data.overdrive_plasma_shots > 0:
@@ -2161,19 +2172,20 @@ func _fire(secondary: bool = false) -> void:
 		if (secondary or data.bolt) and r.shotshell:
 			hull = r.hull_color
 		Fx.eject_shell(gun * r.ejection_point, eject_vel, gun.basis, hull)
-	var loud: float = lerpf(0.35, 1.0, plasma_shot_charge) if r.plasma else lerpf(0.55, 1.0, power)
-	Sfx.play_shot(r, secondary or _tail_cooldown <= 0.0, linear_to_db(loud) + (r.akimbo_report_db if paired else 0.0))
+	if not r.is_rail():
+		_play_report(r, power, secondary, paired)
 	if r.plasma:
 		_plasma_flash = 1.0
-	if _tail_cooldown <= 0.0:
-		_tail_cooldown = data.tail_interval
-	if data.is_rail():
-		_stop_charge_whine()
-		if not mechanism.venting:
-			_charge_voice = Sfx.play_ui(Sfx.weapon_bank(data, &"charge"), -10.0, 0.0)
 	var pulse: Vector3 = r.akimbo_rumble if paired else r.rumble_fire
 	_rumble(pulse * Vector3(strength, strength, 1.0))
 	fired.emit()
+
+
+func _play_report(r: WeaponData, power: float, secondary: bool, paired: bool) -> void:
+	var loud: float = lerpf(0.35, 1.0, plasma_shot_charge) if r.plasma else lerpf(0.55, 1.0, power)
+	Sfx.play_shot(r, secondary or _tail_cooldown <= 0.0, linear_to_db(loud) + (r.akimbo_report_db if paired else 0.0))
+	if _tail_cooldown <= 0.0:
+		_tail_cooldown = data.tail_interval
 
 
 func _on_target_hit(kind: StringName, hit: BallisticHit) -> void:
