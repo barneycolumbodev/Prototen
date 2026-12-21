@@ -243,7 +243,7 @@ func _attack_point(who: CharacterBody3D) -> Vector3:
 	if who is HunterKiller:
 		var other := who as HunterKiller
 		return other.chest_position() if other.operational() and other.hacked != hacked else Vector3.INF
-	if who is Enemy and (who as Enemy).state in [Enemy.State.CRAWL, Enemy.State.SURRENDER]:
+	if who is Enemy and (who as Enemy).out_of_fight():
 		return Vector3.INF
 	return FieldImpact.center(who)
 

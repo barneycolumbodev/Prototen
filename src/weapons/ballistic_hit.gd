@@ -28,6 +28,8 @@ var energy_out: float = 0.0
 ## Surfaces crossed before this one.
 var prior_penetrations: int = 0
 var distance: float = 0.0
+## Intersected WoundTrack.Tissue flags on human contacts.
+var tissues: int = 0
 var damage: DamageInfo
 
 

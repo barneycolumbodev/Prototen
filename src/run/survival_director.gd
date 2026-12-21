@@ -188,7 +188,7 @@ func clear_out() -> void:
 		hunter = null
 	_clear_objective()
 	for e: Enemy in enemies.duplicate():
-		if is_instance_valid(e) and e.alive and e.state in [Enemy.State.SURRENDER, Enemy.State.CRAWL]:
+		if is_instance_valid(e) and e.alive and e.out_of_fight():
 			enemies.erase(e)
 			e.queue_free()
 	if is_inside_tree():

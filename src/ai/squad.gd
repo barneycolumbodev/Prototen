@@ -169,7 +169,7 @@ func update_packs() -> void:
 	var hidden: bool = p.body != null and p.body.cloak > 0.6
 	var nearest: Dictionary[int, float] = {}
 	for e: Enemy in members:
-		if not is_instance_valid(e) or not e.alive or e.passive or e.state == Enemy.State.SURRENDER or e.state == Enemy.State.CRAWL:
+		if not is_instance_valid(e) or not e.alive or e.passive or e.out_of_fight():
 			continue
 		var ref_pos: Vector3 = decoy_pos if has_active_decoy() else (intel if (hidden and intel.is_finite()) else p.global_position)
 		var d: float = e.global_position.distance_to(ref_pos)
@@ -259,7 +259,7 @@ func fighting_count() -> int:
 	_prune()
 	var n: int = 0
 	for e: Enemy in members:
-		if is_instance_valid(e) and e.alive and e.state != Enemy.State.SURRENDER and e.state != Enemy.State.CRAWL:
+		if is_instance_valid(e) and e.alive and not e.out_of_fight():
 			n += 1
 	return n
 
@@ -383,7 +383,7 @@ func witness_callout(situation: StringName, at: Vector3, victim: Enemy, index: i
 	for e: Enemy in members:
 		if not is_instance_valid(e) or e == victim or not e.alive or e.boss or e.held or e.clinched or e.engulfed:
 			continue
-		if e.state in [Enemy.State.SURRENDER, Enemy.State.COWER]:
+		if e.out_of_fight() or e.state == Enemy.State.COWER:
 			continue
 		var d: float = e.global_position.distance_squared_to(at)
 		if d < best and d <= e.config.sight_range ** 2 and _can_see(e, at):
@@ -616,7 +616,7 @@ func _lookout_tip(p: Player, noise: float) -> void:
 	intel = anchor + Vector3(cos(a), 0.0, sin(a)) * scatter_r * sqrt(_rng.randf())
 	var spoke: bool = false
 	for e: Enemy in members:
-		if not is_instance_valid(e) or not e.alive or e.passive or e.state == Enemy.State.SURRENDER or e.state == Enemy.State.CRAWL or e.state == Enemy.State.GUT:
+		if not is_instance_valid(e) or not e.alive or e.passive or e.out_of_fight() or e.state == Enemy.State.GUT:
 			continue
 		if e.sees_player:
 			continue

@@ -837,7 +837,7 @@ func marked_hostiles() -> Array[Node3D]:
 			out.append(n as HunterKiller)
 			continue
 		var e: Enemy = n as Enemy
-		if e and e.alive and not e.passive and e.state != Enemy.State.SURRENDER and e.state != Enemy.State.CRAWL:
+		if e and e.alive and not e.passive and not e.out_of_fight():
 			if e.boss is StrawSandal and (e.boss as StrawSandal).cloaked:
 				continue
 			out.append(e)
