@@ -147,12 +147,44 @@ func electrocute(body: EnemyBody) -> void:
 
 func special_hit(hit: BallisticHit, body: EnemyBody) -> void:
 	match hit.weapon.gore_style:
+		&"rail":
+			_rail_hit(hit, body)
 		&"gauss":
 			if gauss == null:
 				gauss = GaussGore.new()
 				gauss.name = "GaussGore"
 				add_child(gauss)
 			gauss.hit(hit, body)
+
+
+## A small entry kick, then the bulk of the displaced material follows the
+## slug out. Only a measured exit cuts a tunnel. Use the existing torn edge
+## so the wound follows the bone and never glows like a plasma burn.
+func _rail_hit(hit: BallisticHit, body: EnemyBody) -> void:
+	if not is_on():
+		return
+	if hit.result != BallisticHit.Result.PENETRATED:
+		flesh_hit(hit, sqrt(maxf(hit.deposited(), 30.0) / 300.0), hit.zone() in [&"head", &"neck"])
+		return
+	var speed := clampf(hit.speed_out / hit.weapon.muzzle_velocity, 0.0, 1.0)
+	var size := lerpf(0.55, 1.0, speed)
+	body.add_hole(hit.zone(), hit.point.lerp(hit.exit_point, 0.5), hit.direction, hit.weapon.tear_radius * size, true)
+	sprays_fired += 1
+	var c := drops.clock
+	var floor_y := _floor_y(hit.point)
+	var back := (hit.normal - hit.direction).normalized()
+	bursts_fx.emit(c, hit.point, back, config.entry_reach * 0.48, config.entry_life * 0.6, 0.018, false)
+	drops.cone(hit.point, back, roundi(6 * _amount()), 2.0, 6.0, 32.0, 0.003, 0.009, 2.0, 0, Vector3.ZERO, floor_y)
+	var out := hit.exit_point
+	var axis := hit.direction
+	# Keep the sheet close to the exit. The narrow, individually moving
+	# droplets carry the visible spray the rest of the way.
+	bursts_fx.emit(c, out, axis, 0.19 * size, config.exit_life * 0.45, 0.019, true)
+	drops.cone(out, axis, roundi(26 * _amount()), 8.0 * size, 22.0 * size, 8.0, 0.004, 0.014, 0.55,
+			5, Vector3.ZERO, floor_y)
+	drops.cone(out, axis, roundi(15 * _amount()), 3.0, 11.0 * size, 23.0, 0.003, 0.007, 1.8,
+			1, Vector3.ZERO, floor_y)
+	drops.emit(out, axis * 19.0 * size, 0.021, 0.3, true, floor_y, BloodDrops.MAX_FLIGHT, 0.68 * size)
 
 
 func level() -> int:

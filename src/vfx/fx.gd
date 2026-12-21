@@ -277,6 +277,9 @@ func muzzle_flash(muzzle: Transform3D, data: WeaponData) -> void:
 		_light.visible = true
 		_light_time = data.flash_light_time
 		_light_full = data.flash_light_time
+	if data.spall_count > 0:
+		# The RC-6 spits a few hot flecks from the ends of the rails.
+		_emit(&"spall", muzzle.origin, muzzle.basis.x, Color(1.0, 0.69, 0.38), data.spall_count, 0.85)
 	if data.embers:
 		# Dragon's Breath: a jet of burning metal a couple of metres long, then the embers fly on.
 		# Its own emitter: the embers' impact sparks would recycle a pooled one the same frame.
@@ -426,7 +429,10 @@ func _on_hit(hit: BallisticHit) -> void:
 			_emit(s.particle_kind, hit.point, spray, s.particle_color, count, k)
 			if s.particle_kind == &"dust" or s.particle_kind == &"chalk":
 				_emit(&"sparks" if s.id == &"concrete" else &"chalk", hit.point, spray, s.particle_color.lightened(0.3), roundi(3 * k), 0.6 * k)
-	if k > 1.5 and not s.is_flesh:
+	if hit.weapon.spall_count > 0 and not s.is_flesh and hit.result == BallisticHit.Result.PENETRATED:
+		# A tight cone of spall leaves the far face, clear of the dust.
+		_emit(&"spall", hit.exit_point, hit.direction, Color(1.0, 0.77, 0.52), hit.weapon.spall_count, k)
+	elif k > 1.5 and not s.is_flesh:
 		# Impact flash: the slug's energy turns part of the target to glowing vapour.
 		_emit(&"sparks", hit.point, hit.normal, Color(0.8, 0.95, 1.0), 14, k * 0.8)
 	if hit.result == BallisticHit.Result.PENETRATED:
@@ -643,6 +649,15 @@ func _emit_on(e: CPUParticles3D, kind: StringName, at: Vector3, dir: Vector3, co
 	e.damping_max = 0.0
 	e.scale_amount_curve = null
 	match kind:
+		&"spall":
+			e.lifetime = 0.14
+			e.spread = 11.0
+			e.initial_velocity_min = 5.0 * strength
+			e.initial_velocity_max = 14.0 * strength
+			e.scale_amount_min = 0.003
+			e.scale_amount_max = 0.009
+			e.damping_min = 12.0
+			e.damping_max = 24.0
 		&"sparks":
 			e.lifetime = 0.35
 			e.spread = 55.0
@@ -733,7 +748,7 @@ func _particle_material(kind: StringName) -> StandardMaterial3D:
 	m.vertex_color_use_as_albedo = true
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.albedo_texture = _soft_dot()
-	if kind == &"sparks":
+	if kind == &"sparks" or kind == &"spall":
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		m.albedo_color = Color(2.5, 2.0, 1.4)
 	elif kind == &"flame" or kind == &"fire":

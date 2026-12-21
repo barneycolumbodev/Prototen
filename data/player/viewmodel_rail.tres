@@ -4,5 +4,5 @@
 
 [resource]
 script = ExtResource("1_vm")
-eye_position = Vector3(-0.62, 0.19, -0.2)
-look_target = Vector3(0.7, -0.02, -0.03)
+eye_position = Vector3(-0.485, 0.215, -0.225)
+look_target = Vector3(0.78, 0.016, -0.041)

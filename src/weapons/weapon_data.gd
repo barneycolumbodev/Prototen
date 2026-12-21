@@ -79,7 +79,8 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 @export_range(0.03, 0.3) var cant_time: float = 0.09
 ## Use a two-stop reciprocating animation with separate impact sounds.
 @export var slide_slam: bool = false
-## A tight volley can leave one ragged through-wound at maximum gore.
+## Torn tissue radius for a tight volley at Maximum or an RC-6 perforation.
+## tear_range applies only to the volley.
 @export_range(0.0, 0.15) var tear_radius: float = 0.0
 @export_range(0.0, 20.0) var tear_range: float = 0.0
 
@@ -326,8 +327,12 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 ## lift in m/s). Zero keeps the normal impulse on just the struck bone.
 @export var kill_throw := Vector2.ZERO
 
-## Special gore for this round (Gore.special_hit): &"gauss" = the GX-4 arm
-## cannon's corkscrew wound and electrocution. Empty = the normal wounds.
+## Pitch about the chest (rad/s). A low throw with more pitch leaves the
+## feet behind. Zero uses the lift value, as on the HK-09.
+@export_range(0.0, 10.0) var kill_pitch := 0.0
+
+## Gore.special_hit: "gauss" for electrocution, "rail" for a kinetic
+## through-wound. Empty keeps the standard sprays.
 @export var gore_style: StringName = &""
 
 @export_group("Capacitor and heat")
@@ -508,6 +513,9 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 ## A revolver's cylinder gap (weapon space): the flash and smoke that spit
 ## out sideways between the cylinder and the barrel (ZERO = none).
 @export var cylinder_gap_point: Vector3 = Vector3.ZERO
+## Hot flecks stripped from the shoe at the muzzle and from penetrated
+## hard surfaces. Zero disables both.
+@export_range(0, 40) var spall_count: int = 0
 ## Ionized-air trail along the whole path of every round, seconds it lingers
 ## (0 = none). Drawn from the muzzle through every wall it crosses.
 @export_range(0.0, 3.0) var beam_trail_time: float = 0.0

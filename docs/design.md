@@ -406,11 +406,13 @@ The owner described two combinations. They are benchmarks for the systems, built
 ### 4.4 RC-6 "Lance" personal rail carbine
 
 - Owner (2026-11-02): "a personal rail carbine. Sleek industrial bullpup design, unique sound. It needs to function with the enhanced lethality and insane ballistic power of a railgun in real life. Imagine a P90 crossed with the Halo 4 railgun, and maybe the design of Tau weaponry. This could be (but doesn't have to be) the signature weapon of the game."
-- Look *(Claude's reading)*: P90 layout (compact bullpup, top magazine with a window onto slugs lying across the gun, integrated reflex optic, support grip joined to the trigger guard by a loop); Halo 4 railgun (two exposed rails forming an open fork at the muzzle, a top shroud that lifts to vent); Tau (pale ceramic plates layered over a dark graphite frame, glowing seams, swept side vanes). Real railgun hardware: copper-tungsten rails heat-tinted toward the muzzle, a capacitor bank with heat-sink fins in the stock, a power cell in the butt.
+- The bullpup carries three finned capacitor packs in the stock. Six bolted frames clamp the copper-tungsten contacts against ceramic insulators. A coolant return runs below each copper bus and the exposed rail ends show heat tint. The top magazine has four inspection windows per side. A six-segment charge gauge on the reflex hood mirrors the lamps on the frame. Each section lights as the capacitor recovers. Heat shifts the lamps from cold white to orange.
 - Physics *(Claude's reading of "like a real railgun")*: no propellant, no case. A 7 g tungsten-core slug at 2,600 m/s (≈24 kJ, 8× the MG42, 56× the pistol); drop over 100 m is under 1 cm. Long-rod penetrator (`penetration_scale` 1.8): through AR500 plate, ~20 cm of concrete, several bodies. In flesh the drag grows with v² above 900 m/s (`SurfaceMaterial.drag_scaling_speed`), so a slug dumps over 1 kJ into a torso and still exits at ~2,500 m/s: any torso hit kills. Recoil is the slug's momentum (≈18 N·s).
-- Capacitor: after a shot the bank recharges over 0.75 s. Fire early and you get as little as half the energy (velocity ∝ √energy, recoil and sound scale with it); wait and you get the full hammer. Rising whine while charging, a tone when full.
+- Capacitor: after a shot the bank recharges over 0.75 s. Fire early and you get as little as half the energy (velocity ∝ √energy, recoil and sound scale with it); wait and you get the full hammer. A low electrical buzz and six relay clicks build to the mechanical lock at full charge.
 - Heat: every shot heats the rails in proportion to its energy. Spamming (~15 rapid shots) overheats them: the top shroud lifts, the rails steam and the gun can't fire for 1.6 s (reloading still works). Paced full-power fire never overheats.
-- Every shot leaves an ionized-air trail through everything it crossed; blue-white arc flash; bigger impact effects. Values in `data/weapons/rail_carbine.tres`.
+- Each shot leaves a thin white streak that breaks into a faint 0.29 s vapour trail. Hot fragments follow the slug from the muzzle and out of cover. The crack and rolling decay use field recordings mixed with arc noise and the steel frame ringing. A separate impact plays at the target on a pass-through.
+- A penetrating slug opens a ragged wound along the entry-to-exit line, with a small kick at entry and a narrow jet out the far side. Gore Off hides both. On a lethal hit, the ragdoll tips along the shot, chest first and feet trailing (3.4 m/s forward, 0.38 m/s lift, 2.5 rad/s pitch). When falling backwards the rear knee folds as the other boot catches. As on the HK-09, the torso stays together at Maximum so the fall remains visible. Head and limb cuts still apply. Values live in `data/weapons/rail_carbine.tres`.
+- The discharge and relay sounds use the player's speed at trigger time. A close kill can start hit-stop during the same physics tick. The shared output has a −1 dB limiter after the time-dilation filter to catch peaks when the shot, reflections, impacts and voices overlap.
 
 ### 4.5 M14/P battle rifle
 
@@ -569,7 +571,8 @@ The table tracks the actual recording behind each shot. **Proxy** means the sour
 | AMR-50 Kestrel | Fictional rifle using the report and reflections of a suppressed McMillan TAC-50 in .50 BMG (Freesound 737570). |
 | SCAR-UH Fenrir | Fictional rifle. The standard report combines MG42, M14/P and .44 recordings. The 10-gauge load combines SPAS-12, AUG and .44 recordings. |
 | Bolter | Fictional weapon with a .44 black-powder launch and a synthesized motor. |
-| RC-6, SL-9 and GX-4 | Fictional rail, plasma and Gauss weapons with synthesized sounds. |
+| RC-6 | Kestrel and SPAS-12 attack, M14/P and Kestrel reflections, mechanical Foley and synthesized electrical layers (§4.4). |
+| SL-9 and GX-4 | Fictional plasma and Gauss weapons with synthesized sounds. |
 
 `raw_assets/audio/build_real_guns_sfx.py` and the individual gun scripts cut and level the reports offline. The mixes preserve upper bass for small speakers and shorten the decay for automatic fire. `Sfx` skips the last take when a bank has alternatives. The shot and room buses use separate voice pools. The Effects setting also covers sounds that bypass the blast filter, including ringing, ambient beds and continuous augment sounds.
 

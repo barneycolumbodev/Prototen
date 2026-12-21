@@ -2105,14 +2105,14 @@ func _try_burst(zone: StringName, hit: BallisticHit) -> bool:
 	var cfg: GoreConfig = Gore.config
 	var type: DamageInfo.Type = hit.damage.type if hit.damage else DamageInfo.Type.BALLISTIC
 	var v: float = Dismemberment.violence(cfg, hit.deposited(), hit.energy_in, type)
-	# A concentrated volley opens one irregular wound. Keep the ragdoll
-	# intact so the airborne reaction remains visible.
 	var gun: WeaponData = hit.weapon
-	# A through-shot carries the torso away intact, even at maximum gore.
-	# Limb cuts, wounds and later hits from other weapons still apply.
-	if gun and gun.kill_throw != Vector2.ZERO:
+	var rail := gun != null and gun.gore_style == &"rail"
+	# The HK-09 carries the torso away intact. The RC-6 still counts
+	# toward the same lethal thresholds it had before the throw.
+	if gun and gun.kill_throw != Vector2.ZERO and not rail:
 		return false
-	if gun and gun.tear_radius > 0.0 and hit.distance <= gun.tear_range and hit.shot_id != _tear_last_shot:
+	# Only a concentrated shotgun volley needs to combine pellet wounds.
+	if gun and not rail and gun.tear_radius > 0.0 and hit.distance <= gun.tear_range and hit.shot_id != _tear_last_shot:
 		_tear_last_shot = hit.shot_id
 		_tear_hits += 1
 		if _tear_hits == ceili(gun.pellets * 0.25):
@@ -2123,19 +2123,27 @@ func _try_burst(zone: StringName, hit: BallisticHit) -> bool:
 	_torso_total += v
 	if _torso_volley < cfg.gib_volley_j * cfg.toughness and (alive or _torso_total < cfg.gib_corpse_j * cfg.toughness):
 		return false
-	burst(hit.direction * Dismemberment.fling_speed(cfg, _torso_volley), hit, zone)
+	if rail:
+		# Keep the perforated torso on the ragdoll so it can tip back.
+		_kill_from_burst(hit, zone)
+	else:
+		burst(hit.direction * Dismemberment.fling_speed(cfg, _torso_volley), hit, zone)
 	return true
+
+
+func _kill_from_burst(hit: BallisticHit, zone: StringName) -> void:
+	if alive:
+		health = 0.0
+		die(hit, zone)
+		if hit:
+			EventBus.target_hit.emit(&"kill", hit)
 
 
 ## Blown apart (a huge hit, a blast up close, a corpse shot to pieces).
 func burst(push: Vector3, hit: BallisticHit = null, zone: StringName = &"chest") -> void:
 	if body.gibbed or (boss and not boss.executed):
 		return
-	if alive:
-		health = 0.0
-		die(hit, zone)
-		if hit:
-			EventBus.target_hit.emit(&"kill", hit)
+	_kill_from_burst(hit, zone)
 	_bleeders.clear()
 	body.burst(push)
 	Sfx.play_at(&"gore_sever", body.global_position + Vector3.UP, 3.0, 0.1)
@@ -2199,7 +2207,11 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot", attac
 	if cause == &"shot" and hit and hit.weapon and hit.weapon.kill_throw != Vector2.ZERO:
 		var launch := hit.weapon.kill_throw
 		var away := hit.direction.slide(Vector3.UP)
-		body.fling_spin(away * launch.x + Vector3.UP * launch.y, Vector3.UP.cross(away) * launch.y)
+		var pitch := hit.weapon.kill_pitch if hit.weapon.kill_pitch > 0.0 else launch.y
+		body.fling_spin(away * launch.x + Vector3.UP * launch.y, Vector3.UP.cross(away) * pitch)
+		if hit.weapon.kill_pitch > 0.0:
+			var back := -global_basis.z
+			body.buckle_knee(back, pitch * back.dot(away))
 	body.ragdoll_frozen.connect(_on_frozen, CONNECT_ONE_SHOT)
 	create_tween().tween_method(body.set_rim, 1.0, 0.0, 0.8)
 	Sfx.play_at(&"body_fall", global_position + Vector3.UP * 0.5, -2.0, 0.1)

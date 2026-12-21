@@ -1,34 +1,8 @@
 """RC-6 "Lance" personal rail carbine: a bullpup electromagnetic railgun.
 
-Owner brief (2026-11-02): "a personal rail carbine. Sleek industrial bullpup
-design, unique sound, functions with the enhanced lethality and insane
-ballistic power of a railgun in real life. Imagine a P90 crossed with the
-Halo 4 railgun, and maybe the design of Tau weaponry. Possibly the signature
-weapon of the game."
-
-Design reading:
-- P90: compact bullpup, smooth organic shell, a top-mounted magazine running
-  front to back with a window onto slugs lying across the gun, an integrated
-  reflex optic, a forward support grip joined to the trigger guard by a loop.
-- Halo 4 railgun: the barrel is two exposed rails forming an open fork at the
-  muzzle; the rails glow; a top shroud lifts to vent heat.
-- Tau: layered pale ceramic armour plates over a dark frame, separated by
-  seams, some of which glow; swept sensor vanes on the sides.
-- Real railgun hardware: copper-tungsten rails that heat-tint toward the
-  muzzle, a capacitor bank (in the stock, with heat-sink fins), heat fins
-  along the rails, tungsten slugs in discarding sabots, no case, no gas.
-
-Parts (per-face part id, split after the bake):
-  body      everything that doesn't move
-  magazine  the top magazine (pulls back and up during a reload)
-  vent      the top rail shroud (lifts while the rails vent heat)
-  glow      emissive faces: rail faces, seams, heat fins. The game
-            drives their brightness and colour from capacitor charge and heat.
-  lens      optic glass (the game gives it a transparent material)
-  reticle   the reflex ring and dot (the game colours it: seaglass, crimson over an enemy)
-
-The pistol grip is the Pistol 57 / MG42 grip profile at the same place, so
-the firing hand from the existing arms fits it exactly.
+The six pressure frames, exposed bus and armoured capacitor packs
+surround the existing bore, hand poses and sight line. Body, magazine,
+vent, glow (status windows), lens and reticle share one baked atlas.
 
 Axes: +X = muzzle, +Z = up, -Y = the gun's RIGHT side. Origin = bore axis
 above the grip. Units: metres.
@@ -69,27 +43,24 @@ V = Vector
 mat = hs.material
 
 # ---------------------------------------------------------------- materials
-M_CER = mat("ceramic", (0.13, 0.128, 0.12), 0.5, 0.0, wear=(0.055, 0.055, 0.053), wear_rough=0.6,
-            bump_scale=900, bump_strength=0.06)
-M_CER2 = mat("ceramic_dark", (0.045, 0.047, 0.05), 0.48, 0.1, wear=(0.36, 0.36, 0.35), wear_rough=0.5,
-             bump_scale=900, bump_strength=0.05)
-M_GRAPH = mat("graphite", (0.045, 0.048, 0.053), 0.36, 0.85, wear=(0.4, 0.41, 0.43), wear_rough=0.22,
-              brushed=0.03, bump_scale=900, bump_strength=0.03)
-M_POLY = mat("polymer", (0.028, 0.029, 0.031), 0.62, 0.0, bump_scale=1600, bump_strength=0.2)
-M_SMOKE = mat("smoked_polymer", (0.03, 0.045, 0.055), 0.14, 0.0, coat=0.6)
-M_SABOT = mat("sabot", (0.4, 0.5, 0.56), 0.42, 0.0)
-M_TUNG = mat("tungsten", (0.32, 0.32, 0.33), 0.28, 1.0)
-M_GLOW = mat("glow", (0.3, 0.85, 1.0), 0.3, 0.0, emission=((0.35, 0.85, 1.0), 8.0))
-M_GLASS = mat("glass", (0.01, 0.015, 0.02), 0.05, 0.0)
-M_AMBER = mat("readout_amber", (1.0, 0.45, 0.08), 0.4, 0.0, emission=((1.0, 0.42, 0.06), 6.0))
-M_PAINT = mat("hazard_paint", (0.85, 0.6, 0.07), 0.55, 0.0, wear=(0.1, 0.1, 0.1), wear_rough=0.5)
-M_MARK = mat("print", (0.1, 0.1, 0.1), 0.55, 0.0)
-M_RUBBER = mat("rubber", (0.02, 0.02, 0.021), 0.85, 0.0, bump_scale=600, bump_strength=0.3)
+M_CER = mat("field_grey", (.054, .071, .063), .49, .23, wear=(.48,.48,.44), wear_rough=.29,
+            bump_scale=1200, bump_strength=.15)
+M_CER2 = mat("phosphate", (.043,.054,.060), .44, .45, wear=(.35,.37,.38), brushed=.08)
+M_GRAPH = mat("gunmetal", (.049,.056,.066), .34, .80, wear=(.55,.57,.6), wear_rough=.24,
+              brushed=.09, bump_scale=900, bump_strength=.04)
+M_POLY = mat("polymer", (.021,.024,.025), .6, 0, bump_scale=1600, bump_strength=.25)
+M_SABOT = mat("ceramic", (.24,.225,.19), .48, .12)
+M_TUNG = mat("tungsten", (.35,.345,.32), .31, .87, brushed=.11)
+M_GLOW = mat("status", (.18,.3,.31), .3, 0, emission=((.55,.82,.85), 1.65))
+M_GLASS = mat("glass", (.007,.01,.012), .24, .35)
+M_PAINT = mat("ochre", (.64,.34,.06), .58, 0)
+M_MARK = mat("stencil", (.68,.67,.55), .52, 0)
+M_RUBBER = mat("rubber", (.014,.015,.016), .85, 0, bump_scale=600, bump_strength=.3)
 
 
 def rail_material():
     """Copper-tungsten rail that heat-tints straw -> purple -> blue toward the muzzle."""
-    m = mat("rail_copper", (0.8, 0.46, 0.3), 0.24, 1.0, wear=(0.95, 0.72, 0.55), wear_rough=0.15)
+    m = mat("rail_copper", (0.55, 0.205, 0.085), 0.24, 1.0, wear=(0.95, 0.72, 0.55), wear_rough=0.15)
     nt = m.node_tree
     N, L = nt.nodes, nt.links
     bsdf = N["Principled BSDF"]
@@ -110,9 +81,9 @@ def rail_material():
     L.new(add.outputs[0], mr.inputs["Value"])
     ramp = N.new("ShaderNodeValToRGB")
     els = ramp.color_ramp.elements
-    els[0].position, els[0].color = 0.0, (0.8, 0.46, 0.3, 1)
-    els[1].position, els[1].color = 1.0, (0.16, 0.24, 0.55, 1)
-    for pos, c in ((0.35, (0.86, 0.64, 0.3)), (0.62, (0.5, 0.24, 0.42))):
+    els[0].position, els[0].color = 0.0, (0.55, 0.205, 0.085, 1)
+    els[1].position, els[1].color = 1.0, (0.13, 0.16, 0.22, 1)
+    for pos, c in ((0.35, (0.44, 0.29, 0.14)), (0.62, (0.23, 0.14, 0.16))):
         e = els.new(pos)
         e.color = (*c, 1)
     L.new(mr.outputs["Result"], ramp.inputs["Fac"])
@@ -131,7 +102,7 @@ def rail_material():
 
 
 M_RAIL = rail_material()
-MATERIALS = [M_CER, M_CER2, M_GRAPH, M_POLY, M_SMOKE, M_SABOT, M_TUNG, M_GLOW, M_GLASS, M_AMBER, M_PAINT, M_MARK,
+MATERIALS = [M_CER, M_CER2, M_GRAPH, M_POLY, M_SABOT, M_TUNG, M_GLOW, M_GLASS, M_PAINT, M_MARK,
              M_RUBBER, M_RAIL]
 
 PART_IDS = {"body": 0, "magazine": 1, "vent": 2, "glow": 3, "lens": 4, "reticle": 5}
@@ -139,27 +110,6 @@ CURRENT = ["body"]
 PART_OF = {}
 
 SIGHT_Z = 0.088  # optic axis (reticle centre) above the bore
-MUZZLE_X = 0.402
-POWER = 3.2      # superellipse power of the shell sections (2 = ellipse, higher = boxier)
-
-# Core shell: (x, top z, bottom z, half width), butt to muzzle. The bottom
-# stays high behind the grip so the firing hand's wrist clears it.
-CORE = [
-    (-0.432, 0.027, -0.094, 0.021),
-    (-0.425, 0.031, -0.1, 0.025),
-    (-0.40, 0.032, -0.102, 0.027),
-    (-0.30, 0.033, -0.098, 0.0285),
-    (-0.22, 0.033, -0.078, 0.029),
-    (-0.165, 0.033, -0.054, 0.029),
-    (-0.12, 0.033, -0.037, 0.029),
-    (-0.06, 0.033, -0.033, 0.029),
-    (0.00, 0.034, -0.034, 0.029),
-    (0.045, 0.037, -0.037, 0.0285),
-    (0.12, 0.037, -0.04, 0.0275),
-    (0.22, 0.032, -0.036, 0.025),
-    (0.28, 0.026, -0.03, 0.021),
-    (0.312, 0.021, -0.026, 0.018),
-]
 
 
 def part(name):
@@ -186,7 +136,7 @@ def high():
 
 
 # ---------------------------------------------------------------- shape helpers
-def se_point(a_deg, hw, zt, zb, off=0.0, power=POWER):
+def se_point(a_deg, hw, zt, zb, off=0.0, power=3.5):
     """Point on a superellipse section at angle a (0 = left/+Y, 90 = top, 180 = right, 270 = bottom)."""
     a = math.radians(a_deg)
     c, s = math.cos(a), math.sin(a)
@@ -195,18 +145,6 @@ def se_point(a_deg, hw, zt, zb, off=0.0, power=POWER):
     y = (hw + off) * math.copysign(abs(c) ** (2 / power), c)
     z = zc + (hh + off) * math.copysign(abs(s) ** (2 / power), s)
     return y, z
-
-
-def stations_between(stations, x0, x1):
-    """Core stations clipped to [x0, x1], with interpolated end stations."""
-    def at(x):
-        for a, b in zip(stations[:-1], stations[1:]):
-            if a[0] <= x <= b[0]:
-                t = (x - a[0]) / (b[0] - a[0]) if b[0] > a[0] else 0.0
-                return tuple(a[i] + (b[i] - a[i]) * t if i else x for i in range(4))
-        return stations[0] if x < stations[0][0] else stations[-1]
-    inner = [s for s in stations if x0 < s[0] < x1]
-    return [at(x0)] + inner + [at(x1)]
 
 
 def loft_rings(name, rings, cap=True):
@@ -225,22 +163,11 @@ def loft_rings(name, rings, cap=True):
     return hs.mesh_object(name, bm)
 
 
-def shell(name, stations, power=POWER, n=None):
+def shell(name, stations, power=3.5, n=None):
     n = n or hs.nverts(44)
     rings = []
     for x, zt, zb, hw in stations:
         rings.append([(x, *se_point(360 * i / n, hw, zt, zb, 0, power)) for i in range(n)])
-    return loft_rings(name, rings)
-
-
-def band(name, x0, x1, a0, a1, off_in, off_out, stations=CORE, power=POWER, steps=None):
-    """A plate following the core between angles a0..a1, off_in..off_out above its surface."""
-    steps = steps or max(3, int(abs(a1 - a0) / (6 if high() else 12)))
-    rings = []
-    for x, zt, zb, hw in stations_between(stations, x0, x1):
-        outer = [(x, *se_point(a0 + (a1 - a0) * i / steps, hw, zt, zb, off_out, power)) for i in range(steps + 1)]
-        inner = [(x, *se_point(a1 - (a1 - a0) * i / steps, hw, zt, zb, off_in, power)) for i in range(steps + 1)]
-        rings.append(outer + inner)
     return loft_rings(name, rings)
 
 
@@ -282,202 +209,216 @@ def bar_xz(name, pts, thick, width, y=0.0):
     return hs.side_profile(name, outline, width, y)
 
 
-# ---------------------------------------------------------------- body shell
+# ---------------------------------------------------------------- receiver
+# Dimensioned in mm here. The extrusion follows the bore, with clipped
+# shoulders to catch the light on the otherwise very dark steel.
+def block(name, x0, x1, w, bottom, top, m, corner=3, y=0, edge=0.0006, lb=True):
+    a, b = y - w/2, y + w/2
+    r = min(corner, w*.45, (top-bottom)*.45)
+    section = [(a+r, bottom), (b-r, bottom), (b, bottom+r), (b, top-r),
+               (b-r, top), (a+r, top), (a, top-r), (a, bottom+r)]
+    ob = hs.section(name, [(u*.001, v*.001) for u, v in section], x0*.001, x1*.001)
+    finish(ob, m, bevel=edge, lb=lb)
+
+
+def slab(name, loc, size, m, bevel=0.00035, lb=False):
+    finish(hs.box(name, V(size)*.001, V(loc)*.001), m, bevel=bevel, lb=lb)
+
+
+def bolt(x, y, z, radius=3.1):
+    side = 1 if y > 0 else -1
+    finish(hs.cyl_y("seat", radius*.001, .0014, (x*.001, y*.001, z*.001), verts=20),
+           M_TUNG, bevel=.00025, lb=False)
+    finish(hs.cyl_y("socket", radius*.00053, .0004, (x*.001, (y+side*.8)*.001, z*.001), verts=6),
+           M_GLASS, bevel=0, smooth=False)
+
+
 def build_shell():
-    finish(shell("core", CORE), M_GRAPH, bevel=0.0012, angle=40)
-    # Butt pad.
-    finish(shell("butt_pad", [(-0.4445, 0.024, -0.091, 0.019), (-0.432, 0.026, -0.093, 0.0205)]),
-           M_RUBBER, bevel=0.0015, angle=40)
-
-    # Rear: cheek plate behind the magazine, two stock side panels around the capacitor vents.
-    finish(band("cheek_plate", -0.428, -0.342, 32, 148, 0.0004, 0.0032), M_CER, bevel=0.0009)
-    for side, (a0, a1) in (("l", (-72, 27)), ("r", (153, 252))):
-        finish(band(f"stock_rear_{side}", -0.426, -0.374, a0, a1, 0.0004, 0.0034), M_CER, bevel=0.0009)
-        finish(band(f"stock_front_{side}", -0.238, -0.128, a0 + (16 if side == "l" else 0),
-                    a1 - (0 if side == "l" else 16), 0.0004, 0.0034), M_CER, bevel=0.0009)
-    # Capacitor bank vents between the stock panels: a glowing well with heat-sink fins across it.
-    part("glow")
-    for side, (a0, a1) in (("l", (-40, 10)), ("r", (170, 220))):
-        finish(band(f"cap_glow_{side}", -0.370, -0.242, a0, a1, -0.0006, 0.0004), M_GLOW, bevel=0)
-    part("body")
-    # Dark well around the glow, then the fins.
-    for side, (a0, a1) in (("l", (-62, -40)), ("l", (10, 22)), ("r", (158, 170)), ("r", (220, 242))):
-        finish(band(f"cap_well_{side}{a0}", -0.372, -0.238, a0, a1, -0.0004, 0.0008), M_GRAPH, bevel=0)
-    for i in range(17):
-        x = -0.369 + i * 0.0078
-        for side, (a0, a1) in (("l", (-62, 22)), ("r", (158, 242))):
-            finish(band(f"cap_fin_{side}{i}", x, x + 0.0046, a0, a1, 0.0, 0.0044, steps=None if high() else 3), M_GRAPH,
-                       bevel=0.0005, lb=False)
-    # Second layer of plates (Tau style): dark inset plates on the stock and shroud.
-    for side, (a0, a1) in (("l", (-26, 16)), ("r", (164, 206))):
-        finish(band(f"stock_layer_{side}", -0.226, -0.152, a0, a1, 0.0034, 0.0056), M_CER2, bevel=0.0008)
-        finish(band(f"stock_rear_layer_{side}", -0.421, -0.392, a0 - 20 if side == "l" else a0, a1 if side == "l" else a1 + 20,
-                    0.0034, 0.0052), M_CER2, bevel=0.0008)
-    for side, (a0, a1) in (("l", (-38, -14)), ("r", (194, 218))):
-        finish(band(f"shroud_layer_{side}", 0.07, 0.165, a0, a1, 0.0034, 0.0054), M_CER2, bevel=0.0008)
-    # Power cell in the butt: end cap with a charge indicator.
-    finish(hs.cyl_x("cell_cap", 0.0135, -0.4475, -0.4415, verts=32, z=-0.056), M_GRAPH, bevel=0.0012)
-    finish(hs.cyl_x("cell_knurl", 0.0105, -0.4495, -0.4475, verts=12, z=-0.056), M_POLY, bevel=0.0006)
-    for k in range(4):
-        finish(hs.box(f"cell_led{k}", (0.0006, 0.0028, 0.0016), (-0.4449, -0.006 + k * 0.004, -0.032)), M_AMBER, bevel=0)
-    # Spine over the vents, under the magazine edge.
-    for side, (a0, a1) in (("l", (24, 31)), ("r", (149, 156))):
-        finish(band(f"spine_{side}", -0.376, -0.236, a0, a1, 0.0, 0.0036), M_CER, bevel=0.0007)
-
-    # Receiver plates above the grip (left one carries the Fire-Control Link readout).
-    finish(band("rec_plate_l", -0.124, 0.040, -16, 24, 0.0004, 0.0032), M_CER, bevel=0.0009)
-    finish(band("rec_plate_r", -0.124, 0.040, 156, 196, 0.0004, 0.0032), M_CER, bevel=0.0009)
-    # Accent line along the upper edges, just under the magazine.
-    part("glow")
-    for side, (a0, a1) in (("l", (27.5, 30.5)), ("r", (149.5, 152.5))):
-        finish(band(f"accent_{side}", -0.336, 0.040, a0, a1, -0.0004, 0.0009), M_GLOW, bevel=0)
-    part("body")
-
-    # Front shroud: upper and lower side plates, bottom plate, the top plate under the optic.
-    finish(band("shroud_top_rear", 0.042, 0.112, 37, 143, 0.0004, 0.0032), M_CER, bevel=0.0009)
-    finish(band("shroud_up_l", 0.044, 0.302, 9, 34, 0.0004, 0.0032), M_CER, bevel=0.0009)
-    finish(band("shroud_up_r", 0.044, 0.302, 146, 171, 0.0004, 0.0032), M_CER, bevel=0.0009)
-    finish(band("shroud_lo_l", 0.044, 0.294, -44, 1, 0.0004, 0.0034), M_CER, bevel=0.0009)
-    finish(band("shroud_lo_r", 0.044, 0.294, 179, 224, 0.0004, 0.0034), M_CER, bevel=0.0009)
-    finish(band("shroud_bottom", 0.044, 0.272, 230, 310, 0.0004, 0.0030), M_CER, bevel=0.0009)
-    # Glowing seam between the upper and lower side plates: the rails showing through.
-    part("glow")
-    for side, (a0, a1) in (("l", (2.5, 7.5)), ("r", (172.5, 177.5))):
-        finish(band(f"rail_seam_{side}", 0.06, 0.288, a0, a1, -0.0005, 0.0010), M_GLOW, bevel=0)
-    # Hot well under the vent shroud, with fins across it.
-    finish(band("vent_glow", 0.12, 0.296, 40, 140, -0.0005, 0.0006), M_GLOW, bevel=0)
-    part("body")
-    for i in range(14):
-        x = 0.126 + i * 0.0122
-        finish(band(f"vent_fin{i}", x, x + 0.0042, 38, 142, 0.0, 0.0024, steps=None if high() else 4), M_GRAPH,
-               bevel=0.0004, lb=False)
-    # Vent shroud: the top plate, floating over the fins. Lifts while venting.
-    part("vent")
-    finish(band("vent_shroud", 0.114, 0.302, 36, 144, 0.0042, 0.0072), M_CER, bevel=0.0010)
-    for i, x in enumerate((0.13, 0.285)):
-        finish(band(f"vent_strap{i}", x, x + 0.006, 50, 130, 0.0072, 0.0085), M_GRAPH, bevel=0.0005)
-    part("body")
-
-    # Tau-style sensor vanes, swept back along each side of the shroud.
-    for sy in (1, -1):
-        pts = [(0.168, sy * 0.024, -0.0055), (0.292, sy * 0.018, -0.0055), (0.300, sy * 0.0335, -0.0055),
-               (0.214, sy * 0.0375, -0.0055)]
-        if sy < 0:
-            pts = list(reversed(pts))
-        finish(hs.prism(f"vane{sy}", pts, (0, 0, 0.0032)), M_CER, bevel=0.0008)
-        finish(hs.prism(f"vane_root{sy}", [(0.17, sy * 0.020, -0.0075), (0.24, sy * 0.020, -0.0075),
-                                            (0.24, sy * 0.031, -0.0075), (0.19, sy * 0.031, -0.0075)][::sy],
-                        (0, 0, 0.0072)), M_GRAPH, bevel=0.0006)
+    # A sloping stock clears the wrist. Its lower cavity carries three
+    # armoured capacitor packs with separate end caps and cooling ribs.
+    finish(hs.side_profile("chassis", [(-.435, .029), (.107, .029), (.110, -.033),
+                  (-.119, -.033), (-.247, -.093), (-.435, -.093)], .052), M_GRAPH, bevel=.003)
+    block("butt", -448, -433, 56, -99, 32, M_RUBBER, 7, edge=.002)
+    block("cheek", -428, -345, 61, -8, 36, M_CER, 9, edge=.002)
+    block("comb", -423, -346, 48, 34, 39, M_RUBBER)
+    block("keel", -431, -244, 52, -100, -87, M_CER, 4)
+    block("feed_bed", -344, 43, 62, 18, 34, M_GRAPH)
+    block("trunnion", 38, 108, 66, -36, 39, M_CER, 8, edge=.0014)
+    for s in (-1, 1):
+        for i in range(3):
+            x = -424 + 61*i
+            block("pack", x, x+58, 11, -86, -11, M_CER2, y=s*28, lb=False)
+            slab("cap_band", (x+29, s*33, -20), (47, 3, 10), M_GRAPH)
+            for k in range(6):
+                slab("radiator", (x+29, s*34, -32-k*8), (46, 4, 3.8), M_GRAPH)
+            bolt(x+10, s*34.5, -20)
+            bolt(x+48, s*34.5, -20)
+        # Insulated feeder pipe and couplings under the magazine.
+        finish(hs.cyl_x("line", .005, -.393, .046, y=s*.032, z=.009, verts=20), M_POLY, bevel=.0003)
+        for x in (-.347, -.245, -.131, -.018, .03):
+            finish(hs.cyl_x("union", .0065, x, x+.010, y=s*.032, z=.009, verts=12),
+                   M_TUNG, bevel=.00045, lb=False)
+        plate = [(-.237,.001), (.034,.001), (.034,-.020), (.025,-.029), (-.122,-.029),
+                 (-.223,-.076), (-.237,-.076)]
+        finish(hs.side_profile("lock_plate", plate, .007, s*.028), M_CER, bevel=.0012)
+        for x, z in ((-227,-63), (-227,-9), (-119,-18), (21,-11), (49,25), (96,-22)):
+            bolt(x, s*(33 if x > 35 else 31.5), z)
+        for i in range(6):
+            slab("flute", (-210+i*10, s*31.5, -19), (4, 1.3, 26), M_GRAPH)
+        slab("jumper", (70,s*33,9), (62,4,9), M_RAIL)
+        for x in (47,94):
+            slab("terminal", (x,s*35,8), (12,7,18), M_GRAPH, .001, True)
+            bolt(x,s*38.5,8)
+        # Recessed plate and faded electrical hazard marking on the trunnion.
+        slab("warning", (70,s*33,-13), (32,1.5,15), M_CER2)
+        text("warning_text", "18 kV", .009, (.059 if s < 0 else .081, s*.03385, -.016),
+             (math.pi/2, 0, math.pi if s > 0 else 0), M_PAINT)
+        for x in (40,100):
+            slab("witness", (x,s*33,9), (2,4.5,9), M_PAINT)
+        slab("id_plate", (-72, s*32, -14), (78, 1.7, 20), M_GRAPH)
+        text("plate", "RC-6   /   LANCE", .009, (-.103 if s < 0 else -.041, s*.03295, -.014),
+             (math.pi/2, 0, math.pi if s > 0 else 0), M_MARK)
+        text("serial", "W   7G     06 - 3178", .005, (-.103 if s < 0 else -.041, s*.03295, -.021),
+             (math.pi/2, 0, math.pi if s > 0 else 0), M_MARK)
 
 
-# ---------------------------------------------------------------- rails and muzzle fork
+# ---------------------------------------------------------------- accelerator
 def build_rails():
-    # Two rails along the bore: copper-tungsten bars in graphite housings, open fork at the muzzle.
-    for sz in (1, -1):
-        rail = hs.box(f"rail{sz}", (MUZZLE_X - 0.006 - 0.24, 0.014, 0.0105),
-                      ((MUZZLE_X - 0.006 + 0.24) / 2, 0, sz * 0.0088))
-        finish(rail, M_RAIL, bevel=0.0005)
-        outline = [(0.296, 0.0138), (MUZZLE_X - 0.011, 0.0138), (MUZZLE_X, 0.0176), (MUZZLE_X - 0.008, 0.0246),
-                   (0.352, 0.0262), (0.330, 0.0292), (0.296, 0.0292)]
-        housing = hs.side_profile(f"prong{sz}", [(x, sz * z) for x, z in outline][::sz], 0.0215)
-        finish(housing, M_GRAPH, bevel=0.0008)
-        # Hazard stripes on the outer side of each prong.
-        for k in range(3):
-            for sy in (1, -1):
-                s = hs.box(f"stripe{sz}{k}{sy}", (0.0028, 0.0006, 0.013),
-                           (0.322 + k * 0.012, sy * 0.01085, sz * 0.020), (0, math.radians(35 * sz), 0))
-                finish(s, M_PAINT, bevel=0)
-        # Bolts holding rail to housing.
-        for x in (0.312, 0.345, 0.378):
-            for sy in (1, -1):
-                finish(hs.cyl_y(f"bolt{sz}{x}{sy}", 0.0019, 0.0016, (x, sy * 0.0112, sz * 0.0195), verts=12),
-                       M_GRAPH, bevel=0.0004, segments=2, lb=False)
-    part("glow")
-    for sz in (1, -1):
-        finish(hs.box(f"rail_face{sz}", (MUZZLE_X - 0.31, 0.0085, 0.0008), ((MUZZLE_X + 0.31) / 2, 0, sz * 0.0039)),
-               M_GLOW, bevel=0)
+    # The clear slot continues all the way through the muzzle. Opposed
+    # contact strips, insulating shoes and replaceable, heat-blued tips.
+    for s in (-1, 1):
+        block("contact", 104, 400, 20, 8*s-4.5, 8*s+4.5, M_RAIL, 1)
+        block("insulator", 105, 389, 26, 15*s-3, 15*s+3, M_SABOT, 1)
+        block("backing", 105, 353, 36, 23*s-6, 23*s+6, M_GRAPH)
+        shoe = [(352,13), (402,13), (402,22), (395,29), (362,32), (352,29)]
+        finish(hs.side_profile("shoe", [(x*.001, z*s*.001) for x,z in shoe], .036), M_GRAPH, bevel=.001)
+        for side in (-1, 1):
+            for x in (364,390):
+                bolt(x, side*18, s*22)
+    block("hand_stop", 107, 219, 44, -39, -26, M_POLY, 5)
+    for s in (-1, 1):
+        finish(hs.cyl_x("coolant", .0045, .094, .35, y=s*.025, z=-.021, verts=16), M_TUNG, bevel=.0005)
+        finish(hs.cyl_x("bus", .0055, .104, .35, y=s*.025, z=.021, verts=16), M_RAIL, bevel=.0005)
+
+    # A steel pressure frame straddles each pair of opposing shoes.
+    # Gaps expose the contact rails, coolant return and two copper buses.
+    for i in range(6):
+        x = 128 + 40*i
+        hw = 36 if i in (0,5) else 33
+        block("yoke", x-11, x+11, hw*2, -32, 33, M_GRAPH, 9, edge=.0011)
+        for s in (-1,1):
+            block("cheek", x-9, x+9, 7, -23, 23, M_CER, 2, y=s*hw, lb=False)
+            for z in (-15,15):
+                bolt(x, s*(hw+3.5), z, 3.6)
+            text("stage", "0%d" % (i+1), .0065,
+                 ((x-4 if s < 0 else x+4)*.001, s*(hw+3.6)*.001, .005),
+                 (math.pi/2,0,math.pi if s > 0 else 0), M_MARK)
+            slab("key", (x,s*(hw+3.5),0), (13,1.5,7), M_CER2)
+            # One protected window on each side of each station.
+            part("glow")
+            slab("lamp", (x,s*(hw+4.3),0), (8,1,2.8), M_GLOW, 0)
+            part("body")
+        # The six vent covers lift together on their guide pins.
+        for s in (-1,1):
+            finish(hs.cyl_z("ram", .0032, .018, (x*.001,s*.015,.034), verts=16), M_TUNG, bevel=0)
+        part("vent")
+        block("cap", x-15, x+15, 46, 33, 45, M_CER, 4, edge=.001)
+        for j in (-1,0,1):
+            slab("slot", (x+j*6,0,45), (3,28,.65), M_GLASS, .0002)
+        part("body")
+        if i < 5:
+            for j in (-1,1):
+                slab("fin", (x+20+j*2.7,0,32), (2.7,34,14), M_TUNG)
+    part("vent")
+    for s in (-1,1):
+        slab("tie", (228,s*21,36), (232,5,5), M_GRAPH, .0007, True)
     part("body")
-    # Breech face of the fork with the bore.
-    finish(hs.box("fork_face", (0.006, 0.034, 0.05), (0.311, 0, -0.001)), M_GRAPH, bevel=0.0012)
-    finish(hs.cyl_x("bore_dark", 0.0034, 0.306, 0.3152, verts=20), M_TUNG, bevel=0)
 
 
-# ---------------------------------------------------------------- magazine (top, P90 style)
-MAG_X0, MAG_X1 = -0.336, 0.038
-MAG_ZB, MAG_ZT, MAG_HW = 0.0315, 0.067, 0.0255
-WIN_X0, WIN_X1 = -0.282, -0.036
-WIN_Z0, WIN_Z1 = 0.0385, 0.0590
-
-
+# ---------------------------------------------------------------- top feed
 def build_magazine():
     part("magazine")
-    p = 4.0
-    # Ends: rear cap and tapered front cap, full height.
-    finish(shell("mag_rear", [(MAG_X0, MAG_ZT - 0.004, MAG_ZB, MAG_HW - 0.003), (MAG_X0 + 0.004, MAG_ZT, MAG_ZB, MAG_HW),
-                              (WIN_X0, MAG_ZT, MAG_ZB, MAG_HW)], power=p), M_SMOKE, bevel=0.0011)
-    finish(shell("mag_front", [(WIN_X1, MAG_ZT, MAG_ZB, MAG_HW), (MAG_X1 - 0.016, MAG_ZT, MAG_ZB, MAG_HW),
-                               (MAG_X1, MAG_ZT - 0.009, MAG_ZB, MAG_HW - 0.005)], power=p), M_SMOKE, bevel=0.0011)
-    # Top and bottom rails of the clear body, a dark spine in the middle.
-    finish(shell("mag_top", [(WIN_X0, MAG_ZT, WIN_Z1, MAG_HW), (WIN_X1, MAG_ZT, WIN_Z1, MAG_HW)], power=p),
-           M_SMOKE, bevel=0.0009)
-    finish(hs.box("mag_tray", (WIN_X1 - WIN_X0, 2 * MAG_HW, WIN_Z0 - MAG_ZB),
-                  ((WIN_X0 + WIN_X1) / 2, 0, (WIN_Z0 + MAG_ZB) / 2)), M_SMOKE, bevel=0.0009)
-    finish(hs.box("mag_spine", (WIN_X1 - WIN_X0, 0.020, WIN_Z1 - WIN_Z0 + 0.001),
-                  ((WIN_X0 + WIN_X1) / 2, 0, (WIN_Z0 + WIN_Z1) / 2)), M_GRAPH, bevel=0)
-    # Slugs lying across the gun in two staggered columns (P90 style), seen through the windows.
-    pitch = 0.0099
-    count = 0
-    for row, z in enumerate((0.0435, 0.0538)):
-        x = WIN_X0 + 0.006 + row * pitch / 2
-        while x < WIN_X1 - 0.005:
-            for sy in (1, -1):
-                y0, y1 = 0.0098, 0.0232
-                slug = hs.cyl_y(f"slug{row}_{count}_{sy}", 0.0046, y1 - y0, (x, sy * (y0 + y1) / 2, z), verts=12)
-                finish(slug, M_SABOT, bevel=0.0004, segments=2, lb=False)
-                if high():
-                    finish(hs.cyl_y(f"slug_core{row}_{count}_{sy}", 0.0019, 0.0016, (x, sy * (y1 + 0.0004), z),
-                                    verts=12), M_TUNG, bevel=0.0002)
-            x += pitch
-            count += 1
-    # Latch at the rear, and the round count printed on top.
-    finish(hs.box("mag_latch", (0.008, 0.026, 0.016), (MAG_X0 - 0.002, 0, 0.049)), M_GRAPH, bevel=0.0012)
-    finish(hs.box("mag_latch_grip", (0.003, 0.028, 0.004), (MAG_X0 - 0.0055, 0, 0.055)), M_POLY, bevel=0.0008)
-    text("mag_count", "40 x 7G W", 0.006, (-0.31, -0.0105, MAG_ZT + 0.0001), (0, 0, 0), M_PAINT)
+    block("tray", -335, 36, 52, 33, 42, M_GRAPH)
+    block("feed", -336, 37, 38, 40, 63, M_CER2)
+    block("lid", -336, 36, 53, 56, 66, M_CER, 3, edge=.001)
+    block("catch", -343, -304, 57, 33, 67, M_POLY, 5, edge=.0013)
+    block("nose", -35, 37, 56, 33, 63, M_GRAPH, 4, edge=.001)
+    for s in (-1,1):
+        # A short inspection window shows the cross-fed W-core slugs.
+        for x in (-285,-218,-151,-84):
+            block("shield", x-17, x+17, 9, 39, 61, M_CER, 2, y=s*23, lb=False)
+            bolt(x,s*27.5,49,2.8)
+            for j in range(3):
+                cx = (x+23+j*10)*.001
+                finish(hs.cyl_y("sabot", .0047, .007, (cx,s*.022,.049), verts=16),
+                       M_SABOT, bevel=.0004, lb=False)
+                finish(hs.cyl_y("slug", .0025, .0016, (cx,s*.0256,.049), verts=14),
+                       M_TUNG, bevel=.0003, lb=False)
+        for x in (-328,-319,-310,-26,-17,-8,1,10,19):
+            slab("grip_rib", (x,s*28,50), (4,3,17), M_POLY)
+        slab("skid", (-167,s*17,66), (256,4,3), M_GRAPH, .0005, True)
     part("body")
-    return count
+    for x in (-414,-359):
+        slab("cheek_groove", (x,0,39), (3,36,1.6), M_POLY)
+    part("magazine")
+    slab("latch", (-344,0,51), (6,31,14), M_GRAPH, .001, True)
+    for i in range(3):
+        slab("latch_rib", (-347,0,47+i*4), (2,28,1.8), M_TUNG)
+    # Read from the butt, visible as the player lowers the carbine.
+    slab("placard", (-226,0,66), (92,25,1.2), M_CER2)
+    slab("bar", (-265,0,66.7), (4,22,.4), M_PAINT)
+    text("count", "40", .020, (-.256,-.007,.0668), (0,0,0), M_MARK)
+    text("class", "W CORE    7 G", .007, (-.228,-.002,.0668), (0,0,0), M_MARK)
+    text("feed", "FEED  >>>", .007, (-.228,-.011,.0668), (0,0,0), M_PAINT)
+    for j in range(7):
+        slab("top_rib", (-154+j*17,0,66), (5,27,2.8), M_CER)
+    part("body")
 
 
 # ---------------------------------------------------------------- optic
 def build_optic():
-    # Mount on the shroud top.
-    finish(shell("optic_base", [(0.048, 0.066, 0.030, 0.0105), (0.056, 0.068, 0.030, 0.0125),
-                                (0.098, 0.068, 0.030, 0.0125), (0.106, 0.064, 0.030, 0.0105)]), M_GRAPH, bevel=0.0009)
-    # Housing: a hood, flared at the front.
-    hood = ring_loft("optic_hood", [(0.026, SIGHT_Z, 0.0235, 0.0225, 0.0185, 0.0170),
-                                    (0.032, SIGHT_Z, 0.0250, 0.0240, 0.0185, 0.0170),
-                                    (0.100, SIGHT_Z + 0.001, 0.0265, 0.0255, 0.0195, 0.0180),
-                                    (0.114, SIGHT_Z + 0.0015, 0.0270, 0.0262, 0.0215, 0.0200)])
-    finish(hood, M_GRAPH, bevel=0.0008)
-    # Ceramic cap plate along the top of the hood.
-    hood_st = [(0.032, SIGHT_Z + 0.0240, SIGHT_Z - 0.0240, 0.0250), (0.100, SIGHT_Z + 0.0265, SIGHT_Z - 0.0245, 0.0265)]
-    finish(band("optic_cap", 0.036, 0.098, 30, 150, 0.0003, 0.0028, stations=hood_st, power=3.5), M_CER, bevel=0.0008)
-    # Rangefinder pod on the left, controls on the right.
-    finish(hs.cyl_x("rf_pod", 0.0062, 0.046, 0.094, verts=24, y=0.0305, z=SIGHT_Z - 0.006), M_GRAPH, bevel=0.0009)
-    finish(hs.cyl_x("rf_ring", 0.0067, 0.088, 0.093, verts=24, y=0.0305, z=SIGHT_Z - 0.006), M_CER, bevel=0.0005)
-    for i, x in enumerate((0.054, 0.066)):
-        finish(hs.box(f"optic_btn{i}", (0.008, 0.004, 0.005), (x, -0.0275, SIGHT_Z - 0.004)), M_POLY, bevel=0.0009)
+    block("bridge", 47, 106, 41, 38, 62, M_GRAPH)
+    block("mount", 39, 109, 54, 56, 67, M_CER2)
+    for s in (-1,1):
+        slab("clamp", (75, s*23, 48), (54,8,11), M_TUNG, .001, True)
+        for x in (54,96):
+            bolt(x,s*27,48)
+    # Rubber ocular lip inside a separate steel crash cage. The reticle
+    # still sits on the original 88 mm sight line.
+    def hood(name, x0, x1, outer, inner, material):
+        a,b = outer
+        c,d = inner
+        stations = [(x*.001,SIGHT_Z,a*.001,b*.001,c*.001,d*.001) for x in (x0,x1)]
+        finish(ring_loft(name, stations, power=3.5), material, bevel=.00065, angle=38)
+    hood("ocular", 21, 34, (24,22), (18.5,17), M_RUBBER)
+    hood("tube", 31, 113, (25,24), (18.8,17.3), M_GRAPH)
+    hood("rim", 23, 28, (25,23), (23,21), M_TUNG)
+    hood("shield", 33, 80, (29,28), (24,23), M_CER)
+    hood("sunshade", 100, 123, (26,25), (21,20), M_GRAPH)
+    for i in range(4):
+        slab("hood_rib", (40+i*11,0,116), (4,33,2.1), M_CER2)
+    for s in (-1,1):
+        finish(hs.cyl_y("turret", .011, .009, (.059,s*.030,.089), verts=32), M_GRAPH, bevel=.0007)
+        finish(hs.cyl_y("knurl", .009, .004, (.059,s*.035,.089), verts=24), M_TUNG, bevel=.0004)
+        slab("driver", (59,s*37,89), (13,1,2), M_GLASS)
+        for x in (39,74):
+            bolt(x,s*29,83,2.3)
+    # Ocular-side charge gauge, with individual recessed panes.
+    slab("gauge", (36,0,114), (15,38,9), M_GRAPH, .001, True)
+    slab("bezel", (28,0,114), (2,33,6), M_GLASS)
     part("glow")
-    finish(hs.cyl_x("rf_lens", 0.0042, 0.0935, 0.0950, verts=20, y=0.0305, z=SIGHT_Z - 0.006), M_GLOW, bevel=0)
+    for i in range(6):
+        slab("charge", (26.9,12.5-5*i,114), (1,3.5,2.6), M_GLOW, 0)
     # Reflex reticle: ring and centre dot just behind the front glass. Its own part: the game
     # colours it like every reticle (seaglass, crimson over an enemy).
     part("reticle")
-    reticle = ring_loft("reticle_ring", [(0.1035, SIGHT_Z, 0.0058, 0.0058, 0.0047, 0.0047),
-                                         (0.1043, SIGHT_Z, 0.0058, 0.0058, 0.0047, 0.0047)], n=hs.nverts(48), power=2.0)
+    reticle = ring_loft("reticle_ring", [(0.1035, SIGHT_Z, 0.0046, 0.0046, 0.0041, 0.0041),
+                                         (0.1043, SIGHT_Z, 0.0046, 0.0046, 0.0041, 0.0041)], n=hs.nverts(48), power=2.0)
     finish(reticle, M_GLOW, bevel=0, smooth=False)
-    finish(hs.cyl_x("reticle_dot", 0.0009, 0.1035, 0.1043, verts=12, z=SIGHT_Z), M_GLOW, bevel=0, smooth=False)
+    finish(hs.cyl_x("reticle_dot", 0.00065, 0.1035, 0.1043, verts=12, z=SIGHT_Z), M_GLOW, bevel=0, smooth=False)
     for k in range(4):  # short ticks at 12/3/6/9 o'clock outside the ring
         a = math.radians(90 * k)
-        cy, cz = math.cos(a) * 0.0078, math.sin(a) * 0.0078
+        cy, cz = math.cos(a) * 0.0064, math.sin(a) * 0.0064
         size = (0.0008, 0.0024 if k % 2 == 0 else 0.0007, 0.0007 if k % 2 == 0 else 0.0024)
         finish(hs.box(f"reticle_tick{k}", size, (0.1039, cy, SIGHT_Z + cz)), M_GLOW, bevel=0, smooth=False)
     part("lens")
@@ -505,7 +446,7 @@ def build_lower():
     finish(grip, M_POLY, bevel=0.0012)
     finish(hs.side_profile("grip_cap", [(-0.058, -0.137), (-0.105, -0.137), (-0.108, -0.1445), (-0.055, -0.1445)], 0.027),
            M_GRAPH, bevel=0.0008)
-    # Ceramic side panels on the grip (inset, above the hand).
+    # Painted side panels on the grip (inset, above the hand).
     for sy in (1, -1):
         panel = hs.side_profile(f"grip_panel{sy}", [(-0.084, -0.046), (-0.040, -0.046), (-0.046, -0.058), (-0.079, -0.058)],
                                 0.0012, y=sy * 0.0153)
@@ -533,7 +474,7 @@ def build_lower():
     fg = hs.loft("foregrip", st, power=2.4)
     finish(fg, M_POLY, bevel=0.0015, angle=40)
     finish(hs.box("fg_mount", (0.05, 0.026, 0.012), (0.172, 0, -0.040)), M_GRAPH, bevel=0.0012)
-    # Ceramic strip down the front of the support grip.
+    # Painted strip down the front of the support grip.
     strip = []
     for h in (0.004, 0.09):
         c = top + axis * h + fwd * 0.0172
@@ -545,35 +486,6 @@ FORE_TOP = V((0.168, 0.0, -0.036))
 FORE_AXIS = V((0.022, 0.0, -0.094)).normalized()
 
 
-# ---------------------------------------------------------------- details, readouts, markings
-def build_details():
-    # Fire-Control Link readout on the left of the receiver (the player sees this side).
-    y = 0.0322
-    finish(hs.box("fcl_glass", (0.040, 0.0016, 0.0115), (-0.064, y + 0.0002, 0.0085)), M_GLASS, bevel=0.0004)
-    for i, w in enumerate((0.005, 0.008, 0.003, 0.006, 0.004)):
-        finish(hs.box(f"fcl_seg{i}", (w, 0.0004, 0.0014), (-0.081 + i * 0.0068 + w / 2, y + 0.0011, 0.0112)),
-               M_AMBER, bevel=0)
-    finish(hs.box("fcl_bar", (0.026, 0.0004, 0.0009), (-0.071, y + 0.0011, 0.0062)), M_AMBER, bevel=0)
-    # Sling points.
-    finish(hs.cyl_y("qd_rear", 0.0058, 0.006, (-0.41, 0.0, -0.096), verts=20), M_GRAPH, bevel=0.0008)
-    for sy in (1, -1):
-        finish(hs.cyl_y(f"qd_front{sy}", 0.0045, 0.004, (0.07, sy * 0.0325, -0.022), verts=20), M_GRAPH, bevel=0.0007)
-    # Hex bolts on the shroud plates and stock.
-    for x, z in ((0.07, -0.012), (0.255, -0.010), (-0.40, -0.040), (-0.15, -0.012)):
-        for sy in (1, -1):
-            cz = z
-            finish(hs.cyl_y(f"hex{x}{sy}", 0.0024, 0.0016, (x, sy * 0.0328, cz), verts=6), M_GRAPH, bevel=0.0003,
-                   segments=1, lb=False)
-    # Markings (HIGH only; LOW gets them through the bake).
-    yl = 0.0324
-    text("mark_name", "RC-6  LANCE", 0.0068, (-0.135, yl, -0.028), (math.pi / 2, 0, math.pi), M_MARK)
-    text("mark_spec", "7 G  W-CORE    2600 M/S", 0.0042, (0.262, 0.0318, -0.019), (math.pi / 2, 0, math.pi), M_MARK)
-    text("mark_serial", "GRF 0611", 0.0038, (-0.135, yl, -0.0365), (math.pi / 2, 0, math.pi), M_MARK)
-    text("mark_right", "DANGER  HV  18 kV", 0.0045, (0.08, -0.0318, -0.019), (math.pi / 2, 0, 0), M_PAINT)
-    text("mark_cap", "CAP BANK  // NO STEP", 0.004, (-0.236, -yl, -0.06), (math.pi / 2, 0, 0), M_MARK)
-    text("mark_sel", "S   1", 0.004, (-0.024, 0.0335, -0.033), (math.pi / 2, 0, math.pi), M_MARK)
-
-
 # ---------------------------------------------------------------- build
 def build(detail, name):
     hs.set_detail(detail)
@@ -581,10 +493,9 @@ def build(detail, name):
     part("body")
     build_shell()
     build_rails()
-    slugs = build_magazine()
+    build_magazine()
     build_optic()
     build_lower()
-    build_details()
     bpy.ops.object.select_all(action="DESELECT")
     for ob in hs.PARTS:
         ob.select_set(True)
@@ -595,7 +506,7 @@ def build(detail, name):
         attr = ob.data.attributes.new("part_id", "INT", "FACE")
         attr.data.foreach_set("value", [pid] * len(ob.data.polygons))
     joined = hs.join_parts(name)
-    print(f"rail_carbine {detail['name']}: {bakeutil.tri_count(joined)} tris, {slugs} slug columns")
+    print(f"rail_carbine {detail['name']}: {bakeutil.tri_count(joined)} tris")
     return joined
 
 
@@ -707,8 +618,8 @@ def render_previews(stem):
     cam = setup_render(args.samples, args.res)
     shots = {
         "side": ((-0.03, -1.75, 0.0), (-0.03, 0, -0.025), 55, 0.0),
-        "beauty": ((0.62, -0.78, 0.36), (-0.02, 0, -0.02), 45, 8.0),
-        "left": ((-0.3, 0.85, 0.32), (0.0, 0, -0.02), 42, 8.0),
+        "beauty": ((0.63, -0.91, 0.35), (0.03, 0, -0.02), 45, 8.0),
+        "left": ((-0.3, 1.01, 0.37), (-0.055, 0, -0.02), 42, 8.0),
         "detail": ((0.52, 0.2, 0.16), (0.24, 0.0, 0.01), 50, 4.0),
         "top": ((-0.38, 0.12, 0.2), (0.12, 0.0, 0.03), 40, 5.0),
         # Roughly the player's hip view: eye behind and left of the gun, above it.
@@ -725,11 +636,13 @@ def render_previews(stem):
 
 
 # ---------------------------------------------------------------- run
-if args.out:
+if not args.out and not args.preview:
+    build(hs.LOW, "rail_low")
+elif args.out:
     high_ob = build(hs.HIGH, "rail_high")
     low = build(hs.LOW, "rail_low")
     bakeutil.unwrap(low, boost={M_CER.name: 1.15, M_GRAPH.name: 1.0, M_POLY.name: 0.7, M_SABOT.name: 1.3,
-                                M_SMOKE.name: 1.1, M_RAIL.name: 1.4, M_PAINT.name: 1.4, M_MARK.name: 1.4})
+                                M_RAIL.name: 1.4, M_PAINT.name: 1.4, M_MARK.name: 1.4})
     tex_dir = os.path.join(os.path.dirname(os.path.abspath(args.out)), "textures")
     tex = bakeutil.bake_textures(high_ob, low, MATERIALS, args.tex, tex_dir, "rail_carbine", cage=0.0012, ray=0.004,
                                  ao_distance=0.025, grime=0.35, log=print)
@@ -737,7 +650,7 @@ if args.out:
     em = tex["emission"]
     em.scale(args.emission_size, args.emission_size)
     em.save()
-    bakeutil.apply_baked_material(low, tex, "rail_carbine", emission_strength=4.0)
+    bakeutil.apply_baked_material(low, tex, "rail_carbine", emission_strength=1.6)
     objs = split_parts(low)
     export(objs, args.out)
     print(f"rail_carbine: exported {args.out}")

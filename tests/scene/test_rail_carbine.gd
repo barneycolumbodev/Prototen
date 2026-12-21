@@ -8,9 +8,11 @@ var room: TestRoom
 var player: Player
 var weapon: PlayerWeapon
 var rail: WeaponData
+var _gore: int
 
 
 func before_each() -> void:
+	_gore = Settings.gore_level
 	Fx.enabled = false
 	room = (load("res://src/levels/test_room.tscn") as PackedScene).instantiate() as TestRoom
 	add_child_autofree(room)
@@ -23,6 +25,7 @@ func before_each() -> void:
 func after_each() -> void:
 	for action: StringName in [&"aim", &"fire", &"reload", &"switch_weapon"]:
 		Input.action_release(action)
+	Settings.gore_level = _gore
 	Fx.enabled = true
 	Engine.time_scale = 1.0
 
@@ -47,8 +50,12 @@ func test_shot_leaves_a_trail_and_no_casing() -> void:
 	GunplayDemo.aim_at(player, room.shooting_range.targets[0].parts[&"chest"].global_position)
 	await wait_physics_frames(2)
 	var shells: int = Fx.live_shells()
+	var report: AudioStreamPlayer = Sfx._voices_shot[Sfx._next_shot]
 	await _press(&"fire")
 	assert_eq(weapon.mechanism.loaded(), 39)
+	assert_true(report.stream in Sfx.bank(&"rail_shot"))
+	assert_between(report.pitch_scale, 0.95, 1.05, "kill hit-stop must not stretch the report")
+	assert_almost_eq(weapon._charge_voice.pitch_scale, 1.0, 0.01, "the relays keep time with the charge")
 	assert_gt(Ballistics.trail_count(), 0, "ionized trail drawn")
 	await wait_physics_frames(3)
 	assert_gt(Ballistics.newest_trail_length(), 5.0, "the trail follows the slug down range")
@@ -89,11 +96,57 @@ func test_one_torso_hit_kills_and_the_slug_keeps_going() -> void:
 	assert_true(through_body, "the slug passed through the dummy")
 
 
+func test_lethal_pass_through_tips_the_chest_downrange_without_launching_the_body() -> void:
+	Settings.gore_level = Gore.Level.MAXIMUM
+	var d: Enemy = room.shooting_range.targets[0]
+	d.face(0.0)
+	var chest := d.body.chest_position()
+	var from := chest + Vector3(1.2, 0, 5.0)
+	var axis := from.direction_to(chest)
+	Ballistics.fire(rail, from, axis, player)
+	await wait_physics_frames(12)
+	var travel := d.body.chest_position() - chest
+	assert_true(d.dead)
+	assert_false(d.body.gibbed)
+	assert_gt(d.body.hole_count(), 0, "the exit opens a tunnel along the shot")
+	assert_between(travel.dot(axis), 0.22, 0.95, "short recoil downrange: %s" % travel)
+	assert_lt(absf(travel.dot(axis.cross(Vector3.UP))), 0.2, "little sideways drift")
+	assert_lt(travel.y, 0.12, "no HK-09 launch")
+	var left := d.body.bone_position(&"foot.L") - d.body.bone_position(&"shin.L")
+	var right := d.body.bone_position(&"foot.R") - d.body.bone_position(&"shin.R")
+	assert_gt(absf((left - right).dot(axis)), 0.06, "one knee gives as the other foot catches")
+
+
+func test_no_through_wound_for_a_stopped_slug_or_with_gore_off() -> void:
+	for i: int in 2:
+		Settings.gore_level = Gore.Level.STANDARD if i == 0 else Gore.Level.OFF
+		rail.max_penetrations = 0 if i == 0 else 16
+		var d: Enemy = room.shooting_range.targets[i]
+		var chest := d.body.chest_position()
+		Ballistics.fire(rail, chest + Vector3.BACK * 4.0, Vector3.FORWARD, player)
+		await wait_physics_frames(4)
+		assert_true(d.dead)
+		assert_eq(d.body.hole_count(), 0)
+
+
+func test_intact_torso_preserves_the_existing_lethal_energy_threshold() -> void:
+	Settings.gore_level = Gore.Level.MAXIMUM
+	var d: Enemy = room.shooting_range.targets[0]
+	d.health = 10000.0  # Isolate the torso threshold from ordinary damage.
+	rail.max_penetrations = 0
+	var chest := d.body.chest_position()
+	Ballistics.fire(rail, chest + Vector3.BACK * 4.0, Vector3.FORWARD, player)
+	await wait_physics_frames(4)
+	assert_true(d.dead, "the full energy deposited would have burst the torso")
+	assert_false(d.body.gibbed)
+	assert_eq(d.body.hole_count(), 0)
+
+
 func test_spamming_rt_overheats_and_the_shroud_lifts() -> void:
 	await _to_rail()
 	var rig: ViewmodelRig = weapon.rig()
 	assert_true(rig.has_part(&"vent"), "rail model has the vent shroud")
-	assert_true(rig.has_part(&"glow"), "and glow strips")
+	assert_true(rig.has_part(&"glow"), "and charge lamps")
 	var vent: Node3D = rig.find_child("vent", true, false) as Node3D
 	var rest_y: float = vent.position.y
 	var max_lift: float = 0.0
