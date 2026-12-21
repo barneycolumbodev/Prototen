@@ -19,6 +19,8 @@ var aim_pitch: float = 0.0
 var aim_weight: float = 1.0
 ## A world-space handle, only while physically cranking a downed HK-09.
 var grip := Vector3.INF
+## Allocated only on a wound or surrender.
+var injury: InjuryPose
 ## Spring rotations (radians, skeleton-space axis × angle).
 var torso_flinch: Spring = Spring.new(3.2, 0.42)
 var head_flinch: Spring = Spring.new(4.0, 0.38)
@@ -46,16 +48,18 @@ func _bind() -> void:
 
 ## A hit: `dir` is the round's direction in skeleton space, `torso`/`head`
 ## how hard (radians) each part is knocked.
-func flinch(dir: Vector3, torso: float, head: float) -> void:
+func flinch(dir: Vector3, torso: float, head: float, twist: float = 0.0) -> void:
 	var axis: Vector3 = Vector3.UP.cross(Vector3(dir.x, 0.0, dir.z).normalized())
 	if axis.length_squared() < 0.01:
 		axis = Vector3.RIGHT
-	torso_flinch.kick(axis.normalized() * torso + Vector3.UP * randf_range(-0.5, 0.5) * torso)
-	head_flinch.kick(axis.normalized() * head + Vector3.UP * randf_range(-0.6, 0.6) * head)
+	torso_flinch.kick(axis.normalized() * torso + Vector3.UP * twist * torso)
+	head_flinch.kick(axis.normalized() * head + Vector3.UP * twist * head * 0.65)
 	_springs_active = true
 
 
 func step_springs(delta: float) -> void:
+	if injury:
+		injury.step(delta)
 	if not _springs_active:
 		return
 	torso_flinch.step(delta)
@@ -70,7 +74,7 @@ func step_springs(delta: float) -> void:
 func _process_modification() -> void:
 	var yaw: float = aim_yaw * aim_weight
 	var pitch: float = aim_pitch * aim_weight
-	if not grip.is_finite() and not _springs_active and absf(yaw) < 1e-4 and absf(pitch) < 1e-4:
+	if not injury and not grip.is_finite() and not _springs_active and absf(yaw) < 1e-4 and absf(pitch) < 1e-4:
 		return
 	var sk: Skeleton3D = get_skeleton()
 	if sk == null:
@@ -106,5 +110,7 @@ func _process_modification() -> void:
 				parent_basis = new_global
 			else:
 				parent_basis = sk.get_bone_global_pose(_parent_ids[k + 1]).basis.orthonormalized()
+	if injury:
+		injury.apply(sk)
 	if grip.is_finite():
 		LimbPose.reach(sk, sk.find_bone("hand.L"), sk.to_local(grip), Vector3(1, -0.65, -0.5))

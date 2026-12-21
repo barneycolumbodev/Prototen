@@ -46,6 +46,19 @@ extends Resource
 @export var entry_cone_deg: float = 52.0
 @export var entry_life: float = 0.15
 @export var exit_life: float = 0.22
+@export_group("Wound tracks and reactions")
+## Deposited joules, minimum path and entry radius in metres.
+@export var channel_min_j: float = 165.0
+@export var channel_min_m: float = 0.055
+@export var channel_radius: float = 0.008
+@export var heart_bleed: float = 22.0
+@export var artery_bleed: float = 11.0
+@export var organ_bleed: float = 5.0
+@export var lung_bleed: float = 3.0
+@export var support_loss_j: float = 92.0
+@export var buckling_time: float = 0.38
+@export var panic_run_time: float = 3.4
+@export var crawl_speed: float = 0.45
 @export_group("Cut thresholds (J)")
 @export var head_j: float = 600.0
 @export var upper_arm_j: float = 1000.0

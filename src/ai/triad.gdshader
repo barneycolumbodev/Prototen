@@ -45,11 +45,7 @@ uniform int tattoo_bits[3];
 uniform vec3 ink_color : source_color = vec3(0.035, 0.05, 0.06);
 // 0 clean, 1 stubble, 2 stubble with a goatee and moustache.
 uniform int beard = 0;
-// xyz = rest position, w = radius (negative = exit wound).
-uniform vec4 wounds[8];
-// Seconds since each wound (blood soaks out and runs).
-uniform float wound_age[8];
-uniform int wound_count = 0;
+#include "res://src/gore/wound_surface.gdshaderinc"
 uniform float char_amount : hint_range(0.0, 1.0) = 0.0;
 // Overall blood on the body (heavy hits, lying in a pool).
 uniform float bloodied : hint_range(0.0, 1.0) = 0.0;
@@ -220,65 +216,8 @@ void fragment() {
 	}
 	vec3 blood = vec3(0.22, 0.008, 0.008);
 	float wet = 0.0;
-	// Wounds are solid shapes (owner, 2026-11-13: "a solid little wound...
-	// without that pattern"): a black hole, a hard rim, a smooth soak and a
-	// run below. No noise in them. Entries are round with a dark bruised
-	// rim; exits are torn open into a few smooth lobes with raw meat round
-	// the hole. Each pops a little bigger for a moment as it opens.
-	for (int i = 0; i < 8; i++) {
-		if (i >= wound_count) {
-			break;
-		}
-		vec4 w = wounds[i];
-		float r = abs(w.w);
-		bool exit_w = w.w < 0.0;
-		float age = wound_age[i];
-		vec3 d = rest_pos - w.xyz;
-		float len = length(d);
-		float soak_r = r * (exit_w ? (1.7 + 1.6 * clamp(age / 3.0, 0.0, 1.0)) : (1.5 + 1.4 * clamp(age / 3.0, 0.0, 1.0)))
-				* mix(1.35, 1.0, m.a);
-		float pop = 1.0 + 0.45 * (1.0 - smoothstep(0.0, 0.12, age));
-		float below = w.y - rest_pos.y;
-		float run_len = r * (2.5 + 9.0 * clamp(age / 5.0, 0.0, 1.0));
-		// Early out: past the soak (its uneven edge reaches 1.2 soak_r) and the
-		// torn edge (lobes reach 1.34 r),
-		// and not in the run below the wound.
-		if (len >= max(soak_r * 1.2, r * 1.34 * pop) && (below < 0.0 || below >= run_len || length(d.xz) >= r * 0.5 + 0.006)) {
-			continue;
-		}
-		// Angle round the wound on the skin, for the torn lobes.
-		vec3 tn = normalize(cross(rest_nrm, vec3(0.0, 1.0, 0.0)) + vec3(0.0, 0.0, 0.001));
-		vec3 bn = cross(rest_nrm, tn);
-		float ang = atan(dot(d, bn), dot(d, tn));
-		float seed = fract(w.x * 91.7 + w.z * 37.3) * 6.2832;
-		float lobe = exit_w ? 1.0 + 0.22 * sin(5.0 * ang + seed) + 0.12 * sin(9.0 * ang + 2.0 * seed)
-				: 1.0 + 0.07 * sin(3.0 * ang + seed);
-		float dist = len / (lobe * pop);
-		// Blood soaked out round it (wider on cloth than skin), its edge a
-		// little uneven but smooth, and a run below.
-		float wick = 1.0 + 0.13 * sin(4.0 * ang + seed * 1.7) + 0.07 * sin(7.0 * ang + seed * 3.1);
-		float soak = 1.0 - smoothstep(soak_r * 0.8, soak_r, len / wick);
-		float wob = length(d.xz + vec2(0.004 * sin(rest_pos.y * 120.0), 0.0));
-		float run = (1.0 - smoothstep(r * 0.22, r * 0.45, wob)) * step(0.0, below) * (1.0 - smoothstep(run_len * 0.7, run_len, below));
-		// All blood where it has soaked through: a part-mix with bright
-		// cloth comes out pink or purple.
-		float stain = max(soak, run * 0.9);
-		// Thick and dark close to the wound, redder where it has spread
-		// thin, so it reads as a soaked patch and not a red disc.
-		vec3 soaked = mix(vec3(0.07, 0.003, 0.003), blood, smoothstep(r * 0.8, soak_r, len));
-		col = mix(col, soaked, stain);
-		wet = max(wet, stain);
-		// The rim: bruised and dark on an entry, raw red meat on an exit.
-		float rim = 1.0 - smoothstep(r * 0.92, r, dist);
-		col = mix(col, exit_w ? vec3(0.42, 0.035, 0.03) : vec3(0.15, 0.012, 0.012), rim);
-		if (exit_w) {
-			// Darker meat toward the hole.
-			col = mix(col, vec3(0.2, 0.01, 0.012), (1.0 - smoothstep(r * 0.55, r * 0.75, dist)) * rim);
-		}
-		float hole_r = r * (exit_w ? 0.42 : 0.5);
-		float hole = 1.0 - smoothstep(hole_r * 0.85, hole_r, dist);
-		col = mix(col, vec3(0.015, 0.0, 0.0), hole);
-		wet = max(wet, rim);
+	if (wound_count > 0) {
+		paint_wounds(rest_pos, rest_nrm, mix(1.35, 1.0, m.a), col, wet);
 	}
 	col = mix(col, blood * (0.8 + 0.4 * n1), bloodied * smoothstep(0.35, 0.75, n1) * 0.8);
 	wet = max(wet, bloodied * 0.6);

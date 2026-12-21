@@ -3,10 +3,10 @@ extends CharacterBody3D
 ## A triad member (docs/design.md §5.1, §5.6). Unaugmented: slower, weaker
 ## and far more fragile than the player, and they know it.
 ##
-## Damage: 19 zones with their own multipliers and reactions. Legs: stumble,
-## limp, crawl. Arms and hands: aim ruined, weapon dropped (and often a
-## surrender). Gut: doubled over. Head and neck: kill. Pass-through wounds
-## bleed. Plates (Enforcer) stop what Ballistics says they stop.
+## Damage: 17 zones with their own multipliers and reactions. Legs: stumble,
+## limp, crawl. Wounded arms spoil aim. A lost arm forces a retreat, then
+## collapse. Internal tracks drive breathing, blood loss and loss of support.
+## Gut: doubled over. Head and neck: kill. Plates (Enforcer) stop what Ballistics says they stop.
 ## Gore at Maximum (docs/design.md §5.5, GoreConfig): a hit takes the body
 ## apart at the cut nearest where it landed, if it was violent enough
 ## (energy left + a share of what arrived): heads, arms at the upper arm,
@@ -77,6 +77,15 @@ var _drone_scatter_cd: float = 0.0
 var _ambush_volley: int = -1
 var zone_damage: Dictionary[StringName, float] = {}
 var bleed_dps: float = 0.0
+var injured_tissues := 0
+var arm_lost := false
+var _panic_left := 0.0
+var _panic_turn := 0.0
+var _buckle_left := 0.0
+var _bleed_zone: StringName = &""
+var _bleed_at := Vector3.ZERO
+var _bleed_cut: StringName = &""
+var _bleed_hit: BallisticHit
 var has_gun: bool = true
 var ammo: int = 30
 var limping: bool = false
@@ -133,6 +142,7 @@ var _torso_total: float = 0.0
 var _tear_hits: int = 0
 var _tear_last_shot: int = -1
 var _bleeders: Array[Bleeder] = []
+var _pulse := 0.0
 var _drip_dist: float = 0.0
 var _last_drip: Vector3
 var _last_pos: Vector3
@@ -285,6 +295,10 @@ static var _flash_mat: StandardMaterial3D
 class Bleeder:
 	extends RefCounted
 	var part: StringName
+	## A vessel wound follows a point and direction on the moving hitbox.
+	var zone: StringName = &""
+	var local_point := Vector3.ZERO
+	var local_dir := Vector3.ZERO
 	var age: float = 0.0
 	var strength: float = 1.0
 	## Drops owed (fractions carry over between frames).
@@ -394,6 +408,12 @@ func ballistic_exclude() -> Array[RID]:
 	return body.ballistic_exclude()
 
 
+## Includes the brief stumbling retreat before an amputee falls. These
+## men cannot reclaim a firing slot or hold up the end of a wave.
+func out_of_fight() -> bool:
+	return arm_lost or state == State.CRAWL or state == State.SURRENDER
+
+
 func is_threat() -> bool:
 	return alive and (has_gun or (mg != null and mg.is_deployed())) and (state == State.COMBAT or state == State.ALERT or state == State.BLIND)
 
@@ -440,19 +460,8 @@ func _resolve_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 	var dep: float = hit.deposited()
 	_volley_dep[zone] = _volley_dep.get(zone, 0.0) + dep
 	var head: bool = zone == &"head" or zone == &"neck"
-	# Wounds and blood (also on corpses).
-	# Drawn a little bigger than life so a hit reads at a distance on a
-	# 720p phone (owner, 2026-11-13: more feedback the moment a round hits).
-	var entry_r: float = clampf(0.011 + dep * 0.000006, 0.011, 0.024)
-	body.add_wound(zone, hit.point, entry_r, false)
-	if hit.result == BallisticHit.Result.PENETRATED:
-		body.add_wound(zone, hit.exit_point, clampf(0.02 + hit.energy_out * 0.000005, 0.02, 0.05), true)
-	var violence: float = sqrt(maxf(dep, 30.0) / 300.0)
-	if hit.weapon and hit.weapon.gore_style != &"":
-		# Its own effect replaces the usual sprays (the GX-4's corkscrew).
-		Gore.special_hit(hit, body)
-	else:
-		Gore.flesh_hit(hit, violence, head)
+	hit.tissues = WoundTrack.trace(part, zone, hit)
+	Gore.wound(hit, body, zone, head)
 	var impulse: Vector3 = hit.direction * hit.damage.impulse * TimeControl.impact_multiplier()
 	if not alive:
 		body.push_bone(zone, impulse * 1.2, hit.point)
@@ -483,9 +492,8 @@ func _resolve_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 		_boss_hit(zone, dmg, hit, head)
 		return
 	health -= dmg
-	if hit.result == BallisticHit.Result.PENETRATED:
-		bleed_dps = minf(bleed_dps + 1.5, 6.0)
-	body.flinch(hit.direction, clampf(hit.damage.impulse / 3.0 * TimeControl.impact_multiplier(), 0.3, 3.5), head)
+	_record_injury(zone, part, hit)
+	body.flinch(hit.direction, clampf(hit.damage.impulse / 3.0 * TimeControl.impact_multiplier(), 0.3, 3.5), head, hit.point)
 	if melee:
 		melee.on_hurt(dmg)
 	if flamer:
@@ -1361,7 +1369,7 @@ func _update_clinched(delta: float) -> void:
 	if bleed_dps > 0.0:
 		health -= bleed_dps * delta
 		if health <= 0.0:
-			die(last_hit, &"stomach", &"bleed")
+			_bleed_out()
 			return
 	_clinch_thrash -= delta
 	if _clinch_thrash <= 0.0:
@@ -1710,20 +1718,69 @@ func _alerted_by(shooter: Node) -> void:
 		_enter(State.COMBAT)
 
 
+func _record_injury(zone: StringName, part: HitboxPart, hit: BallisticHit) -> void:
+	var through := hit.result == BallisticHit.Result.PENETRATED
+	var mask := hit.tissues
+	injured_tissues |= mask
+	var rate := WoundTrack.bleed_rate(injured_tissues, Gore.config)
+	if through:
+		rate = maxf(rate, minf(bleed_dps + 1.5, 6.0))
+	if rate > bleed_dps:
+		bleed_dps = rate
+		_bleed_zone = zone
+		_bleed_hit = hit
+		_bleed_at = part.to_local(hit.exit_point if through else hit.point)
+		_bleed_cut = &""
+	if mask & WoundTrack.LUNGS:
+		body.injury_pose().breath_side = 1.0 if mask & WoundTrack.Tissue.LEFT_LUNG else -1.0
+	if not Gore.is_on() or not (mask & WoundTrack.VASCULAR):
+		return
+	# At most one pressure source per hitbox. A later cut supersedes it.
+	for prior: Bleeder in _bleeders:
+		if prior.zone == zone:
+			return
+	var b := Bleeder.new(&"")
+	b.zone = zone
+	b.strength = 0.53 if mask & WoundTrack.Tissue.ARTERY else 0.39
+	b.local_point = part.to_local(hit.exit_point if through else hit.point)
+	var axis := hit.direction if through else -hit.direction
+	var normal := hit.exit_normal if through else hit.normal
+	b.local_dir = (part.global_basis.inverse() * (axis + normal * 0.6)).normalized()
+	_bleeders.append(b)
+
+
 func _react(zone: StringName, dmg: float, hit: BallisticHit) -> void:
+	# A sever, a spinal hit or a failed knee takes precedence over disarm,
+	# morale and wound clips, including later pellets of the same volley.
+	if state == State.CRAWL:
+		if hit.tissues & WoundTrack.Tissue.SPINE and hit.deposited() >= Gore.config.support_loss_j:
+			body.injury_pose().spinal = true
+		return
+	if hit.tissues & WoundTrack.Tissue.SPINE and hit.deposited() >= Gore.config.support_loss_j:
+		body.injury_pose().spinal = true
+		_collapse()
+		return
 	var leg_hits: int = 0
 	for z: StringName in LEG_ZONES:
 		if zone_damage.get(z, 0.0) > config.limb_cripple:
 			leg_hits += 1
 	if zone in LEG_ZONES:
-		if leg_hits >= 2 or (leg_hits == 1 and health < config.health * 0.45):
-			_enter(State.CRAWL)
-			_callout(&"legs")
+		var pose := body.injury_pose()
+		var knee := (hit.tissues & WoundTrack.Tissue.KNEE) != 0
+		if knee or not limping or zone_damage[zone] > config.limb_cripple:
+			pose.leg_side = 1.0 if zone.begins_with("l_") else -1.0
+		if (knee and hit.deposited() >= Gore.config.support_loss_j) or leg_hits >= 2 \
+				or (leg_hits == 1 and health < config.health * 0.45):
+			_collapse()
 			return
-		if leg_hits == 1:
+		if knee or leg_hits == 1:
 			limping = true
+			pose.limping = true
 		body.play_stumble()
+	elif arm_lost:
+		return
 	elif zone in ARM_ZONES:
+		body.injury_pose().arm_side = 1.0 if zone.begins_with("l_") else -1.0
 		arm_hurt = arm_hurt or zone_damage.get(zone, 0.0) > config.limb_cripple * 0.6
 		var drop: float = {&"r_hand": 0.8, &"l_hand": 0.55, &"r_forearm": 0.5, &"l_forearm": 0.35}.get(zone, 0.15)
 		if has_gun and _rng.randf() < drop:
@@ -1749,8 +1806,15 @@ func _react(zone: StringName, dmg: float, hit: BallisticHit) -> void:
 			else:
 				_enter(State.FLEE)
 			return
-	elif (zone == &"stomach" or zone == &"pelvis") and dmg > 20.0 and health < config.health * 0.7:
+	elif hit.tissues & WoundTrack.ABDOMEN or ((zone == &"stomach" or zone == &"pelvis") and dmg > 20.0 and health < config.health * 0.7):
 		_enter(State.GUT)
+		return
+	elif hit.tissues & (WoundTrack.LUNGS | WoundTrack.Tissue.HEART):
+		body.play_stumble()
+		_shot_timer = maxf(_shot_timer, 0.7)
+		if _pain_cooldown <= 0.0:
+			_pain_cooldown = 2.0
+			vocal(&"death_choke", -5.0)
 		return
 	elif dmg > 35.0 and _rng.randf() < 0.5:
 		body.play_stumble()
@@ -1762,16 +1826,52 @@ func _react(zone: StringName, dmg: float, hit: BallisticHit) -> void:
 		vocal(&"enemy_pain", -4.0)
 
 
+## Stop fighting immediately. Sink on the bad knee before blending to prone.
+func _collapse() -> void:
+	if state == State.CRAWL:
+		return
+	_buckle_left = Gore.config.buckling_time
+	_enter(State.CRAWL)
+	_pain_cooldown = 2.0
+	speak(&"legs")
+
+
+func _update_trauma(delta: float) -> void:
+	if _buckle_left > 0.0:
+		_buckle_left = maxf(0.0, _buckle_left - delta)
+		body.injury_pose().buckle = smoothstep(0.0, 1.0, 1.0 - _buckle_left / Gore.config.buckling_time)
+		if _buckle_left <= 0.0:
+			body.set_stance(&"crawl")
+	if not arm_lost or state == State.CRAWL or agony > 0.0:
+		return
+	_panic_left -= delta
+	_panic_turn -= delta
+	if _panic_left <= 0.0:
+		_enter(State.CRAWL)
+		return
+	if _panic_turn <= 0.0:
+		_panic_turn = _rng.randf_range(0.52, 1.05)
+		if not passive:
+			_pick_flee_point()
+		body.flinch(global_basis.x * body.injury_pose().arm_side, 0.57, false)
+	if _pain_cooldown <= 0.0:
+		_pain_cooldown = _rng.randf_range(1.6, 2.5)
+		if Sfx.claim_death_voice():
+			vocal(&"death_scream", -1.0, 0.1)
+		else:
+			speak(&"cower", 1)
+
+
 ## Maximum gore: takes the body apart at the cut nearest the hit when the
 ## volley is violent enough there, or enough has added up (GoreConfig).
 ## Returns whether something came off.
 func _try_sever(zone: StringName, hit: BallisticHit) -> bool:
-	if not Gore.is_maximum() or body.gibbed or (boss and not boss.executed):
+	if not Gore.is_maximum() or body.gibbed or zone in Dismemberment.TORSO or (boss and not boss.executed):
 		return false
 	var cfg: GoreConfig = Gore.config
 	var type: DamageInfo.Type = hit.damage.type if hit.damage else DamageInfo.Type.BALLISTIC
 	var v: float = Dismemberment.violence(cfg, hit.deposited(), hit.energy_in, type)
-	var pick: Array = Dismemberment.nearest_cut(cfg, zone, hit.point, body.cut_points(), body.severed)
+	var pick: Array = Dismemberment.nearest_cut(cfg, zone, hit.point, body.cut_points(zone), body.severed)
 	var seg: StringName = pick[0]
 	if seg == &"":
 		return false
@@ -1806,6 +1906,25 @@ func sever(seg: StringName, velocity_out: Vector3, destroy: bool, hit: Ballistic
 		flamer.on_sever(group)
 	if mg:
 		mg.on_sever(group)
+	# Cutting above an earlier wound must not leave it pumping from midair.
+	for i: int in range(_bleeders.size() - 1, -1, -1):
+		var b := _bleeders[i]
+		# attached() only contains pieces still present. Walk the old
+		# wound's parents as well, including already severed descendants.
+		var ancestor := b.part
+		while ancestor != &"" and ancestor != seg:
+			ancestor = EnemyBody.SEGMENTS[ancestor][2]
+		if b.zone != &"":
+			var source := body.hitboxes[b.zone]
+			# Upper arms and thighs keep a proximal hitbox. A wound below
+			# the cut can no longer emit blood from the attached body.
+			if source.collision_layer == 0 or (source.get_meta(&"bone") == EnemyBody.SEGMENTS[seg][3] \
+					and b.local_point.y >= source.to_local(body.cut_point(seg)).y):
+				_bleeders.remove_at(i)
+		elif ancestor == seg:
+			if _bleed_cut == b.part:
+				_bleed_cut = seg
+			_bleeders.remove_at(i)
 	if not cauterize:
 		_bleeders.append(Bleeder.new(seg))
 	set_physics_process(true)
@@ -1817,17 +1936,39 @@ func sever(seg: StringName, velocity_out: Vector3, destroy: bool, hit: Ballistic
 		die(hit, zone)
 		if hit:
 			EventBus.target_hit.emit(&"kill", hit)
-	elif seg.begins_with("thigh") or seg.begins_with("shin"):
-		_enter(State.CRAWL)
-		morale = 0.0
-		speak(&"legs")
+		return true
+	morale = 0.0
+	if seg.begins_with("thigh") or seg.begins_with("shin"):
+		body.injury_pose().leg_side = 1.0 if seg.ends_with("_L") else -1.0
+		_collapse()
 	else:
-		has_gun = has_gun and not (&"hand_R" in group)
-		morale = 0.0
-		_enter(State.COWER if _rng.randf() < 0.5 else State.FLEE)
+		arm_lost = true
+		arm_hurt = true
+		var pose := body.injury_pose()
+		pose.arm_side = 1.0 if seg.ends_with("_L") else -1.0
+		pose.cut = seg
+		pose.both_hands = body.is_severed(&"hand_L") and body.is_severed(&"hand_R")
+		has_gun = false
+		if flamer:
+			flamer.on_death()
+		if body.gun:
+			body.drop_gun(velocity_out * 0.3 + Vector3.UP)
+		if jet:
+			jet.cut_out()
+		_panic_left = Gore.config.panic_run_time * _rng.randf_range(0.8, 1.2)
+		_pain_cooldown = 1.35
+		_enter(State.FLEE)
+		if state == State.FLEE:
+			body.set_stance(&"flee")
+			remove_from_group(&"enemies")
 		speak(&"limb_off")
 	if not cauterize:
-		bleed_dps = maxf(bleed_dps, 14.0 if seg.begins_with("upper_arm") or seg.begins_with("thigh") else 9.0)
+		var rate := 14.0 if seg.begins_with("upper_arm") or seg.begins_with("thigh") else 9.0
+		if rate >= bleed_dps:
+			_bleed_cut = seg
+			_bleed_hit = hit
+			_bleed_zone = zone
+			bleed_dps = rate
 	return true
 
 
@@ -1935,7 +2076,7 @@ func ignite(part: HitboxPart, hit: BallisticHit, seconds: float, dps: float, ago
 ## Takes off the piece nearest a plasma hit, cauterised: whole and burning,
 ## or (a full charge, or the head) burned to charred pieces.
 func _plasma_sever(zone: StringName, hit: BallisticHit, charge: float, pd: PlasmaData) -> void:
-	var pick: Array = Dismemberment.nearest_cut(Gore.config, zone, hit.point, body.cut_points(), body.severed)
+	var pick: Array = Dismemberment.nearest_cut(Gore.config, zone, hit.point, body.cut_points(zone), body.severed)
 	var seg: StringName = pick[0]
 	if seg == &"":
 		return
@@ -2025,7 +2166,7 @@ func _bolt_gore(zone: StringName, hit: BallisticHit, bd: BoltData) -> bool:
 		Gore.spray(hit.point + hit.direction * 0.2, hit.direction, 2.6, 40)
 		body.push_bone(zone, throw * 10.0, hit.point)
 		return false
-	var pick: Array = Dismemberment.nearest_cut(Gore.config, zone, hit.point, body.cut_points(), body.severed)
+	var pick: Array = Dismemberment.nearest_cut(Gore.config, zone, hit.point, body.cut_points(zone), body.severed)
 	var seg: StringName = pick[0]
 	if seg == &"":
 		return false
@@ -2145,7 +2286,7 @@ func burst(push: Vector3, hit: BallisticHit = null, zone: StringName = &"chest")
 		return
 	_kill_from_burst(hit, zone)
 	_bleeders.clear()
-	body.burst(push)
+	body.burst(push, hit)
 	Sfx.play_at(&"gore_sever", body.global_position + Vector3.UP, 3.0, 0.1)
 
 
@@ -2355,6 +2496,8 @@ func _physics_process(delta: float) -> void:
 	_update_flash(delta)
 	_update_burn(delta)
 	_update_agony(delta)
+	if alive and (arm_lost or _buckle_left > 0.0):
+		_update_trauma(delta)
 	_update_bleeders(delta)
 	if flamer:
 		flamer.tick(delta)
@@ -2365,19 +2508,25 @@ func _physics_process(delta: float) -> void:
 	if bleed_dps > 0.0:
 		health -= bleed_dps * delta
 		_drip_dist += global_position.distance_to(_last_pos)
-		if _drip_dist > 0.7:
+		if _drip_dist > (0.36 if state == State.CRAWL else 0.7):
 			_drip_dist = 0.0
 			if state == State.CRAWL:
 				# Dragging himself along: wiped across the ground behind him.
-				var back: Vector3 = _last_drip - global_position
-				Gore.smear(global_position + Vector3.UP * 0.01, Vector3.UP, back, 0.75, 0.3)
+				var back := _last_drip - global_position
+				var side := global_basis.x * body.injury_pose().leg_side * 0.115
+				Gore.drag_mark(global_position + side, back)
 			else:
-				Gore.drip(body.chest_position() + Vector3.DOWN * 0.25, 0.01 + 0.0012 * bleed_dps)
+				var at := body.chest_position()
+				if not _bleeders.is_empty():
+					at = _source_point(_bleeders[0])
+				elif _bleed_cut != &"":
+					at = body.cut_point(_bleed_cut)
+				elif body.hitboxes.has(_bleed_zone) and body.hitboxes[_bleed_zone].collision_layer != 0:
+					at = body.hitboxes[_bleed_zone].to_global(_bleed_at)
+				Gore.drip(at, 0.01 + 0.0012 * bleed_dps)
 			_last_drip = global_position
 		if health <= 0.0:
-			die(last_hit, &"stomach", &"bleed")
-			if last_hit:
-				EventBus.target_hit.emit(&"kill", last_hit)
+			_bleed_out()
 			return
 	_last_pos = global_position
 	suppression = maxf(0.0, suppression - delta * 0.22)
@@ -2647,6 +2796,8 @@ func _break() -> void:
 
 
 func _enter(s: State) -> void:
+	if s != State.DEAD and (state == State.CRAWL or (arm_lost and s not in [State.FLEE, State.CRAWL])):
+		return
 	if state == State.DEAD:
 		return
 	if s == state:
@@ -2677,9 +2828,10 @@ func _enter(s: State) -> void:
 		State.FLEE:
 			_release_token()
 			body.set_stance(&"flee")
-			_callout(&"flee")
-			if squad:
-				squad.rally(self)
+			if not arm_lost:
+				_callout(&"flee")
+				if squad:
+					squad.rally(self)
 			_pick_flee_point()
 		State.SURRENDER:
 			_release_token()
@@ -2688,6 +2840,7 @@ func _enter(s: State) -> void:
 			if body.gun:
 				has_gun = false
 				body.drop_gun(global_basis.z * 1.5 + Vector3.UP)
+			body.injury_pose()
 			body.set_stance(&"surrender")
 			remove_from_group(&"enemies")
 			_callout(&"surrender", true)
@@ -2698,13 +2851,19 @@ func _enter(s: State) -> void:
 		State.BLIND:
 			body.set_stance(&"blind_fire")
 		State.CRAWL:
+			_last_drip = global_position
+			_drip_dist = 0.0
 			_release_token()
 			has_gun = false
 			if flamer:
 				flamer.on_death()
 			if body.gun:
 				body.drop_gun(Vector3.UP)
-			body.set_stance(&"crawl")
+			if jet:
+				jet.cut_out()
+			body.injury_pose()
+			if _buckle_left <= 0.0:
+				body.set_stance(&"crawl")
 			remove_from_group(&"enemies")
 			_pick_flee_point()
 		State.GUT:
@@ -2743,6 +2902,8 @@ func _decide() -> void:
 			if _state_time > 3.5 and health > config.health * 0.3 and has_gun and not passive:
 				_enter(State.COMBAT)
 		State.FLEE:
+			if arm_lost:
+				return
 			if passive:
 				body.set_stance(&"cower")
 				return
@@ -3281,12 +3442,21 @@ func _move(delta: float, rescue_velocity: Vector3 = Vector3.INF) -> void:
 					speed = config.run_speed if run else config.walk_speed
 			State.FLEE:
 				speed = config.run_speed * 1.1
+				if arm_lost:
+					var reserve := clampf(_panic_left / maxf(0.01, Gore.config.panic_run_time), 0.0, 1.0)
+					speed *= (0.28 + 0.72 * reserve) * (0.87 + 0.13 * sin(_state_time * 10.0))
 				run = true
 			State.CRAWL:
-				speed = 0.45
+				var pose := body.injury_pose()
+				var pull := 0.5 - 0.5 * cos(2.0 * pose.stride)
+				speed = Gore.config.crawl_speed * (0.24 + 1.52 * pull)
+				if pose.spinal or arm_lost:
+					speed *= 0.54
+				if _buckle_left > 0.0 or pose.both_hands:
+					speed = 0.0
 			_:
 				speed = 0.0
-		if limping:
+		if limping and state != State.CRAWL:
 			speed *= 0.5
 	var want: Vector3 = Vector3.ZERO
 	if speed > 0.0 and not nav.is_navigation_finished():
@@ -3394,7 +3564,7 @@ func _move(delta: float, rescue_velocity: Vector3 = Vector3.INF) -> void:
 		return
 	var flamer_locked: bool = flamer != null and (flamer.is_spraying() or flamer.is_igniting())
 	var mg_locked: bool = mg != null and mg.is_stationary()
-	if horizontal.length() > 0.3 and (run or state == State.FLEE or state == State.CRAWL or not sees_player) and not (boss and boss.is_busy()) and not flamer_locked and not mg_locked:
+	if horizontal.length() > (0.05 if state == State.CRAWL else 0.3) and (run or state == State.FLEE or state == State.CRAWL or not sees_player) and not (boss and boss.is_busy()) and not flamer_locked and not mg_locked:
 		_turn_toward(atan2(horizontal.x, horizontal.z), delta)
 	var local: Vector3 = global_basis.inverse() * horizontal
 	body.set_motion(local)
@@ -3438,18 +3608,34 @@ const BLEED_PRESSURE_TIME_DEAD: float = 0.55
 const BLEED_TIME: float = 5.0
 
 
+func _bleed_out() -> void:
+	var hit := _bleed_hit if _bleed_hit else last_hit
+	die(hit, _bleed_zone if _bleed_zone != &"" else &"stomach", &"bleed")
+	if hit:
+		EventBus.target_hit.emit(&"kill", hit)
+
+
+func _source_point(b: Bleeder) -> Vector3:
+	if b.zone != &"":
+		return body.hitboxes[b.zone].to_global(b.local_point)
+	return body.cut_point(b.part)
+
+
 func _update_bleeders(delta: float) -> void:
 	if _bleeders.is_empty():
+		_pulse = 0.0
 		return
-	var still: Array[Bleeder] = []
+	# All wounds share one heartbeat, even when opened by different volleys.
+	_pulse = fposmod(_pulse + delta * BLEED_HEART_HZ, 1.0)
+	var push: float = sin(_pulse / 0.35 * PI) if _pulse < 0.35 else 0.0
 	var floor_y: float = global_position.y
-	for b: Bleeder in _bleeders:
+	for i: int in range(_bleeders.size() - 1, -1, -1):
+		var b := _bleeders[i]
 		b.age += delta
-		var t: Transform3D = body.stump(b.part)
+		if b.age >= BLEED_TIME:
+			_bleeders.remove_at(i)
+			continue
 		var pressure: float = b.strength * exp(-b.age / (BLEED_PRESSURE_TIME if alive else BLEED_PRESSURE_TIME_DEAD))
-		# Systole: the first third of each beat pushes; between beats it only runs.
-		var beat: float = fposmod(b.age * BLEED_HEART_HZ, 1.0)
-		var push: float = sin(beat / 0.35 * PI) if beat < 0.35 else 0.0
 		var flow: float = pressure * push
 		if flow > 0.04:
 			b.owed += delta * (20.0 + 150.0 * flow) * Gore.config.blood_amount
@@ -3458,15 +3644,22 @@ func _update_bleeders(delta: float) -> void:
 				b.owed -= float(n)
 				b.count += n
 				# One in six is traced: they mark where the stream comes down.
-				Gore.spurt(t.origin, t.basis.y, 1.0 + 3.8 * flow, n, 1 if b.count % 6 < n else 0, velocity, floor_y)
-		elif b.age < BLEED_TIME:
+				var point: Vector3
+				var axis: Vector3
+				if b.zone == &"":
+					var t := body.stump(b.part)
+					point = t.origin
+					axis = t.basis.y
+				else:
+					var part := body.hitboxes[b.zone]
+					point = part.to_global(b.local_point)
+					axis = (part.global_basis * b.local_dir).normalized()
+				Gore.spurt(point, axis, 1.0 + 3.8 * flow, n, 1 if b.count % 6 < n else 0, velocity, floor_y)
+		else:
 			b.owed += delta * 2.5 * b.strength * Gore.config.blood_amount
 			if b.owed >= 1.0:
 				b.owed -= 1.0
-				Gore.drip(t.origin, 0.012)
-		if b.age < BLEED_TIME:
-			still.append(b)
-	_bleeders = still
+				Gore.drip(_source_point(b), 0.012)
 
 
 func _show_flash(m: Transform3D) -> void:

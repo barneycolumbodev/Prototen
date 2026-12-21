@@ -34,6 +34,7 @@ const SHADER: Shader = preload("res://src/gore/blood_drop.gdshader")
 ## lumpy; owner, 2026-11-13).
 const KIND_BLOOD: int = 0
 const KIND_CHUNK: int = 1
+const KIND_STREAM: int = 2
 
 
 ## A drop reaching a surface.

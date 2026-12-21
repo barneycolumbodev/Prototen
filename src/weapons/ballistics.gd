@@ -716,6 +716,11 @@ func _contact(p: Projectile, res: Dictionary, space: PhysicsDirectSpaceState3D) 
 	var point: Vector3 = res["position"]
 	var dir: Vector3 = p.velocity.normalized()
 
+	# Start the next ray just inside the convex shape. As for other rays,
+	# hit_from_inside is false, so overlapping hitboxes still get their turn.
+	if collider is HitboxPart and (collider as HitboxPart).clears_channel(point, dir, p.volley):
+		return point + dir * 0.002
+
 	var hit: BallisticHit = BallisticHit.new()
 	hit.shot_id = p.id
 	hit.weapon = w

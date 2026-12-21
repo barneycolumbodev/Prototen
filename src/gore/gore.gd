@@ -58,6 +58,7 @@ const DECAL_SHADER: Shader = preload("res://src/gore/blood_decal.gdshader")
 const SPLAT_TEX: Texture2D = preload("res://assets/gore/splat_atlas.png")
 const POOL_TEX: Texture2D = preload("res://assets/gore/pool.png")
 const GIBS_SCENE: PackedScene = preload("res://assets/gore/gibs.gltf")
+const FRAGMENTS: Array[StringName] = [&"gib_meat_a", &"gib_meat_b", &"gib_meat_c"]
 const TORSO_GIBS: Array[StringName] = [&"gib_ribs", &"gib_spine", &"gib_pelvis", &"gib_organ_a", &"gib_organ_b",
 		&"gib_gut", &"gib_meat_a", &"gib_meat_b", &"gib_meat_c", &"gib_ribs"]
 
@@ -97,6 +98,7 @@ var _gib_age: Dictionary[RigidBody3D, float] = {}
 ## Modelled gib pieces by name, and their shared wet material.
 var _gib_lib: Dictionary[StringName, Mesh] = {}
 var _gib_mat: StandardMaterial3D
+var _bone_mat: StandardMaterial3D
 
 
 class Pool:
@@ -145,6 +147,33 @@ func electrocute(body: EnemyBody) -> void:
 	gauss.electrocute(body)
 
 
+## All human ballistic contacts use the same track. Special ammunition
+## replaces the flow and the size of the channel, never paints a second one.
+func wound(hit: BallisticHit, body: EnemyBody, zone: StringName, head: bool) -> void:
+	var gun := hit.weapon
+	var dep := hit.deposited()
+	var through := hit.result == BallisticHit.Result.PENETRATED
+	if is_on():
+		var entry := clampf(0.011 + dep * 0.000006, 0.011, 0.024)
+		body.add_wound(zone, hit.point, entry, false)
+		if through:
+			var size := clampf(0.02 + hit.energy_out * 0.000005, 0.02, 0.05)
+			if hit.tissues & WoundTrack.VASCULAR:
+				size *= 1.18
+			body.add_wound(zone, hit.exit_point, size, true)
+			# A shell opens one combined tear in Enemy._try_burst. Small
+			# grazes and low-energy shots stay on the cheaper wound shader.
+			if is_maximum() and gun and gun.pellets == 1 and gun.gore_style == &"" \
+					and hit.damage.type == DamageInfo.Type.BALLISTIC and dep >= config.channel_min_j \
+					and hit.point.distance_to(hit.exit_point) >= config.channel_min_m:
+				var radius := config.channel_radius * clampf(sqrt(dep / 250.0), 0.8, 2.4)
+				body.add_channel(zone, hit, radius)
+	if gun and gun.gore_style != &"":
+		special_hit(hit, body)
+	else:
+		flesh_hit(hit, sqrt(maxf(dep, 30.0) / 300.0), head)
+
+
 func special_hit(hit: BallisticHit, body: EnemyBody) -> void:
 	match hit.weapon.gore_style:
 		&"rail":
@@ -168,7 +197,7 @@ func _rail_hit(hit: BallisticHit, body: EnemyBody) -> void:
 		return
 	var speed := clampf(hit.speed_out / hit.weapon.muzzle_velocity, 0.0, 1.0)
 	var size := lerpf(0.55, 1.0, speed)
-	body.add_hole(hit.zone(), hit.point.lerp(hit.exit_point, 0.5), hit.direction, hit.weapon.tear_radius * size, true)
+	body.add_channel(hit.zone(), hit, hit.weapon.tear_radius * size)
 	sprays_fired += 1
 	var c := drops.clock
 	var floor_y := _floor_y(hit.point)
@@ -243,7 +272,12 @@ func flesh_hit(hit: BallisticHit, scale: float, headshot: bool) -> void:
 		return
 	sprays_fired += 1
 	var k: float = clampf(scale, 0.3, 4.0) * _amount()
-	var back: Vector3 = (hit.normal * 0.75 - hit.direction * 0.25).normalized()
+	var vascular := (hit.tissues & WoundTrack.VASCULAR) != 0
+	if vascular:
+		k *= 1.2
+	var incidence := clampf(-hit.normal.dot(hit.direction), 0.0, 1.0)
+	# A graze shears along the skin. A square impact kicks back at the source.
+	var back := (hit.normal * 0.76 + hit.direction * (0.46 - 0.72 * incidence)).normalized()
 	var floor_y: float = _floor_y(hit.point)
 	var through: bool = hit.result == BallisticHit.Result.PENETRATED
 	var c: float = drops.clock
@@ -254,19 +288,24 @@ func flesh_hit(hit: BallisticHit, scale: float, headshot: bool) -> void:
 	drops.cone(hit.point, back, roundi(6.0 * k), 2.1, 5.0 + 1.7 * k, config.entry_cone_deg, 0.004, 0.013, 2.0,
 			1 if k > 1.0 else 0, Vector3.ZERO, floor_y, 0.9)
 	if through:
-		var fast: float = sqrt(k)
+		var axis := hit.point.direction_to(hit.exit_point)
+		if axis.is_zero_approx():
+			axis = hit.direction
+		var carry := clampf(hit.speed_out / maxf(hit.speed_in, 1.0), 0.0, 1.0)
+		var fast := sqrt(k) * lerpf(0.76, 1.16, carry)
+		var cone := lerpf(24.0, 11.0, carry)
 		var reach: float = clampf(0.22 + 0.1 * k, 0.22, 0.6)
-		bursts_fx.emit(c, hit.exit_point, hit.direction, reach, config.exit_life + 0.04 * fast, 0.052, true)
-		drops.cone(hit.exit_point, hit.direction, mini(roundi(12.0 * k), 40), 2.0, 5.0 + 4.5 * fast, 16.0, 0.006, 0.022,
+		bursts_fx.emit(c, hit.exit_point, axis, reach, config.exit_life + 0.04 * fast, 0.052, true)
+		drops.cone(hit.exit_point, axis, mini(roundi(12.0 * k), 40), 2.0, 5.0 + 4.5 * fast, cone, 0.006, 0.022,
 				0.9, clampi(roundi(3.0 * k), 2, 8), Vector3.ZERO, floor_y)
 		# Bits of tissue: few, heavy, dark; they carry and leave their own marks.
-		drops.cone(hit.exit_point, hit.direction, clampi(roundi(1.5 * k), 1, 5), 3.0, 4.0 + 3.0 * fast, 12.0, 0.016,
+		drops.cone(hit.exit_point, axis, clampi(roundi(1.5 * k), 1, 5), 3.0, 4.0 + 3.0 * fast, 12.0, 0.016,
 				0.026, 0.35, clampi(roundi(1.5 * k), 1, 5), Vector3.ZERO, floor_y, BloodDrops.MAX_FLIGHT,
 				BloodDrops.KIND_CHUNK)
 		if headshot or k > 1.6:
-			mist(hit.exit_point, hit.direction, k)
+			mist(hit.exit_point, axis, k)
 		# The gout: the bulk of what leaves, in one piece, to the wall behind.
-		var out: Vector3 = (hit.direction + Vector3(0, _rng.randf_range(-0.03, 0.1), 0)).normalized()
+		var out: Vector3 = (axis + Vector3(0, _rng.randf_range(-0.03, 0.1), 0)).normalized()
 		drops.emit(hit.exit_point, out * (6.5 + 2.5 * fast), 0.028 + 0.006 * k, 0.3, true, floor_y, BloodDrops.MAX_FLIGHT,
 				clampf(0.38 + 0.2 * k, 0.38, 0.95))
 	elif _rng.randf() < 0.5:
@@ -295,7 +334,8 @@ func spurt(at: Vector3, dir: Vector3, speed: float, count: int, stains: int, inh
 		floor_y: float = -INF) -> void:
 	if not is_on() or count <= 0:
 		return
-	drops.cone(at, dir, count, speed * 0.85, speed * 1.1, 4.5, 0.009, 0.017, 0.5, stains, inherit, floor_y)
+	drops.cone(at, dir, count, speed * 0.94, speed * 1.04, 2.2, 0.005, 0.012, 0.36,
+			stains, inherit, floor_y, BloodDrops.MAX_FLIGHT, BloodDrops.KIND_STREAM)
 
 
 ## A fine spray: drops so small the air stops them within half a metre and
@@ -341,6 +381,19 @@ func smear(point: Vector3, normal: Vector3, along: Vector3, length: float, width
 		return
 	x = x.normalized()
 	_stain(_spots, point + x * length * 0.3, n, x, length, width, CELLS_SMEAR[_rng.randi() % CELLS_SMEAR.size()], 0.0)
+
+
+## Contact beneath the injured side, including ramps and steps. Never
+## leave a floating streak between landings or at a ledge.
+func drag_mark(at: Vector3, back: Vector3) -> void:
+	if not is_on():
+		return
+	var floor_hit := _ray(at + Vector3.UP * 0.25, at + Vector3.DOWN * 0.36)
+	if floor_hit.is_empty():
+		return
+	var point: Vector3 = floor_hit.position
+	var normal: Vector3 = floor_hit.normal
+	smear(point, normal, back, clampf(back.length() * 1.25, 0.23, 0.75), _rng.randf_range(0.17, 0.27))
 
 
 ## A drop reached a surface: the stain it leaves there. Its shape comes from
@@ -592,13 +645,17 @@ func burst_head(at: Vector3, velocity: Vector3) -> void:
 
 ## A torso blown apart: ribs, spine, pelvis, organs, gut and meat flung out,
 ## blood thrown all round (it lands on everything near), a pool where it stood.
-func burst_torso(at: Vector3, velocity: Vector3) -> void:
+func burst_torso(at: Vector3, velocity: Vector3, track: BallisticHit = null) -> void:
 	if not is_on():
 		return
 	bursts += 1
 	sprays_fired += 1
 	var push: Vector3 = velocity.limit_length(8.0)
 	if is_maximum():
+		var twist := track != null and track.weapon != null and track.weapon.gore_style == &"gauss" \
+				and track.result == BallisticHit.Result.PENETRATED
+		var axis := track.point.direction_to(track.exit_point) if twist else Vector3.ZERO
+		var radial := _any_tangent(axis) if not axis.is_zero_approx() else Vector3.ZERO
 		var n: int = mini(config.gib_torso_pieces, TORSO_GIBS.size())
 		for i: int in n:
 			var m: Mesh = gib_piece(TORSO_GIBS[i])
@@ -607,8 +664,17 @@ func burst_torso(at: Vector3, velocity: Vector3) -> void:
 			var out: Vector3 = Vector3(_rng.randf_range(-1, 1), _rng.randf_range(0.1, 1.0), _rng.randf_range(-1, 1)).normalized()
 			var v: Vector3 = push * 0.5 + out * config.gib_speed * _rng.randf_range(0.5, 1.2)
 			var at_i: Vector3 = at + out * 0.12 + Vector3.DOWN * 0.1 * float(i % 3)
+			var spin := _spin(14.0)
+			if twist and not axis.is_zero_approx():
+				# Carry the actual rib, organ and gut meshes round the same
+				# axis as the GX-4 wake, then let gravity separate them.
+				var t := (float(i) + 0.5) / float(n)
+				var r := radial.rotated(axis, t * TAU * 1.5)
+				at_i = track.point.lerp(track.exit_point, t) + r * 0.095
+				v = axis * (4.0 + 4.0 * t) + axis.cross(r) * 4.6 + r * 1.7 + Vector3.UP * 1.6
+				spin = axis * 19.0 + spin * 0.35
 			throw_gib(m, Transform3D(Basis.from_euler(Vector3(_rng.randf() * TAU, _rng.randf() * TAU, _rng.randf() * TAU)), at_i),
-					v, _spin(14.0), _gib_radius(m), _gib_mat)
+					v, spin, _gib_radius(m), _gib_mat)
 		burst_chunks(at, push.normalized() + Vector3.UP * 0.4, 4, config.gib_speed)
 	var k: float = _amount()
 	var floor_y: float = _floor_y(at)
@@ -633,23 +699,23 @@ func _spin(k: float) -> Vector3:
 func burst_chunks(at: Vector3, dir: Vector3, count: int, speed: float) -> void:
 	if not is_maximum():
 		return
-	var box: BoxMesh = BoxMesh.new()
+	# Reuse the torn fragment meshes. The pale chips pick up a bone
+	# material without allocating a box mesh on every impact.
+	if not _bone_mat:
+		_bone_mat = StandardMaterial3D.new()
+		_bone_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
+		_bone_mat.albedo_color = Color(0.72, 0.56, 0.45)
+		_bone_mat.roughness = 0.37
 	for i: int in count:
-		box = BoxMesh.new()
-		var sz: float = _rng.randf_range(0.015, 0.04)
-		box.size = Vector3(sz, sz * _rng.randf_range(0.5, 1.0), sz * _rng.randf_range(0.6, 1.2))
-		var v: Vector3 = (dir.normalized() + Vector3(_rng.randf_range(-0.8, 0.8), _rng.randf_range(-0.2, 1.0), _rng.randf_range(-0.8, 0.8))).normalized()
-		var mat: StandardMaterial3D = _chunk_material(i % 3 == 0)
-		var mesh: Mesh = box
-		var scale: float = 1.0
-		if i % 3 == 1 and gib_piece(&"gib_meat_b"):
-			# Every third a torn piece of meat, shrunk to the chunk's size.
-			var meat: Array[StringName] = [&"gib_meat_a", &"gib_meat_b", &"gib_meat_c"]
-			mesh = gib_piece(meat[i % 3 + (i / 3) % 2])
-			mat = _gib_mat
-			scale = sz / 0.05
-		throw_gib(mesh, Transform3D(Basis.from_euler(Vector3(_rng.randf() * TAU, _rng.randf() * TAU, 0)), at),
-				v * speed * _rng.randf_range(0.4, 1.0), Vector3(_rng.randf_range(-20, 20), _rng.randf_range(-20, 20), 0), sz, mat, scale)
+		var mesh := gib_piece(FRAGMENTS[_rng.randi() % FRAGMENTS.size()])
+		if not mesh:
+			continue
+		var bone := i % 3 == 0
+		var sz := _rng.randf_range(0.014, 0.024 if bone else 0.042)
+		var scale := sz / maxf(mesh.get_aabb().size.length() * 0.5, 0.001)
+		var v := (dir.normalized() + Vector3(_rng.randf_range(-0.8, 0.8), _rng.randf_range(-0.2, 1.0), _rng.randf_range(-0.8, 0.8))).normalized()
+		throw_gib(mesh, Transform3D(Basis.from_euler(_spin(PI)), at), v * speed * _rng.randf_range(0.4, 1.0),
+				_spin(20.0), sz, _bone_mat if bone else _gib_mat, scale)
 
 
 # ------------------------------------------------------------------ plasma (docs/design.md §4.9)
@@ -693,10 +759,9 @@ func charred_chunks(at: Vector3, dir: Vector3, count: int, speed: float, burn_s:
 		_char_mat.emission_enabled = true
 		_char_mat.emission = Color(1.0, 0.3, 0.05)
 		_char_mat.emission_energy_multiplier = 0.55
-	var meat: Array[StringName] = [&"gib_meat_a", &"gib_meat_b", &"gib_meat_c"]
 	for i: int in count:
 		var sz: float = _rng.randf_range(0.025, 0.055)
-		var mesh: Mesh = gib_piece(meat[i % 3])
+		var mesh: Mesh = gib_piece(FRAGMENTS[i % FRAGMENTS.size()])
 		var scale: float = sz / 0.05
 		if mesh == null:
 			var box: BoxMesh = BoxMesh.new()
@@ -863,17 +928,3 @@ func _new_gib() -> RigidBody3D:
 	g.top_level = true
 	add_child(g)
 	return g
-
-
-var _chunk_mats: Array[StandardMaterial3D] = []
-
-
-func _chunk_material(bone: bool) -> StandardMaterial3D:
-	if _chunk_mats.is_empty():
-		for c: Color in [Color(0.38, 0.03, 0.03), Color(0.8, 0.74, 0.62)]:
-			var m: StandardMaterial3D = StandardMaterial3D.new()
-			m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
-			m.albedo_color = c
-			m.roughness = 0.3
-			_chunk_mats.append(m)
-	return _chunk_mats[1 if bone else 0]

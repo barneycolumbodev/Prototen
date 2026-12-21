@@ -70,9 +70,13 @@ func _ready() -> void:
 func hit(hit: BallisticHit, body: EnemyBody) -> void:
 	var entry: Vector3 = hit.point
 	var dir: Vector3 = hit.direction.normalized()
-	var exit: Vector3 = hit.exit_point if hit.result == BallisticHit.Result.PENETRATED else entry + dir * 0.3
+	var through := hit.result == BallisticHit.Result.PENETRATED
+	var exit: Vector3 = hit.exit_point if through else entry
 	if Gore.is_on():
-		corkscrew(entry, exit, dir)
+		if through:
+			corkscrew(entry, exit, dir)
+		else:
+			Gore.flesh_hit(hit, 3.0, hit.zone() in [&"head", &"neck"])
 	Fx._emit(&"sparks", entry, -dir, Color(0.6, 0.8, 1.0, 1.0), 14, 1.4)
 	Fx._emit(&"sparks", exit, dir, Color(0.75, 0.9, 1.0, 1.0), 18, 2.0)
 	Fx._emit(&"smoke", exit, Vector3.UP, Color(0.45, 0.45, 0.5, 0.18), 2, 0.4)
@@ -113,7 +117,8 @@ func corkscrew(entry: Vector3, exit: Vector3, dir: Vector3) -> void:
 			if i % 3 == 0:
 				var fine: float = _rng.randf_range(0.003, 0.006)
 				drops.emit(at, v * _rng.randf_range(1.5, 4.0), fine, BloodDrops.drag_for(fine, 3.2), false, floor_y, 0.9)
-	Gore.splat(exit + dir * 0.05, -dir, 0.1)
+	# A travelling clot marks the first surface behind the victim.
+	drops.emit(exit, dir * 15.0, 0.029, 0.35, true, floor_y, BloodDrops.MAX_FLIGHT, 0.68)
 
 
 ## Arcs crawl over `body` for SHOCK_TIME and the corpse jerks.

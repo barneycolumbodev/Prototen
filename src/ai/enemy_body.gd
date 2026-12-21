@@ -197,13 +197,15 @@ var _ghost_masks: Dictionary[PhysicalBone3D, int] = {}
 var _meshes: Dictionary[StringName, MeshInstance3D] = {}
 var _gun_socket: BoneAttachment3D
 var _wounds: PackedVector4Array = PackedVector4Array()
-## Plasma burn-throughs (rest space): centre + radius, axis + glow, and age.
+## Rest channels: centre + radius, axis + glow (or negative half-length), age.
 var _holes: PackedVector4Array = PackedVector4Array()
 var _hole_dirs: PackedVector4Array = PackedVector4Array()
+var _channels: Array[HitboxPart.Channel] = []
+var _cooling: bool = false
 var _hole_age: PackedFloat32Array = PackedFloat32Array()
 const MAX_HOLES: int = 4
 const HOLE_COOL_TIME: float = 7.0
-var _wound_age: PackedFloat32Array = PackedFloat32Array()
+var _wound_flow := PackedVector4Array()
 var _wounds_growing: bool = false
 var _ragdoll_time: float = 0.0
 var _split: bool = false
@@ -287,6 +289,13 @@ const BRUTE_STANCES: Dictionary[StringName, StringName] = {
 var _brute_loco: bool = false
 
 
+func injury_pose() -> InjuryPose:
+	if not pose.injury:
+		pose.injury = InjuryPose.new()
+		pose.injury.stance = stance
+	return pose.injury
+
+
 func set_stance(s: StringName) -> void:
 	if config and config.boss and config.boss.style == BossConfig.Style.BRAWLER:
 		_brute_loco = s == &"loco" or s == &"run"
@@ -307,6 +316,8 @@ func _set_stance(s: StringName) -> void:
 	if ragdolling or (s == stance and _tree.get(&"parameters/stance/current_state") == String(s)):
 		return
 	stance = s
+	if pose.injury:
+		pose.injury.stance = stance
 	_tree.set(&"parameters/stance/transition_request", String(s))
 
 
@@ -315,6 +326,8 @@ func set_motion(local_velocity: Vector3) -> void:
 	if ragdolling:
 		return
 	var speed: float = Vector2(local_velocity.x, local_velocity.z).length()
+	if pose.injury:
+		pose.injury.speed = speed
 	if _brute_loco:
 		var sc: float = config.body_scale
 		var running: bool = speed > (2.6 if stance == &"brute_run" else 3.2)
@@ -526,28 +539,40 @@ func add_wound(zone: StringName, hit_point: Vector3, radius: float, exit_wound: 
 	var spec: Array = ZONES.get(zone, [])
 	if spec.is_empty():
 		return
-	set_process(true)  # a sleeping corpse ages its new wound again
 	var zone_bone: StringName = spec[0]
-	var bi: int = skeleton.find_bone(zone_bone)
-	# Back into the rest pose: rest_global * pose_global⁻¹ * skeleton⁻¹.
-	var to_rest: Transform3D = skeleton.global_transform * skeleton.get_bone_global_rest(bi)
-	to_rest = skeleton.global_transform.affine_inverse() * to_rest * bone_global(zone_bone).affine_inverse()
-	var p: Vector3 = to_rest * hit_point
+	_mark_wound(zone_bone, hit_point, radius, exit_wound)
+
+
+func _mark_wound(bone: StringName, hit_point: Vector3, radius: float, exit_wound: bool) -> void:
+	set_process(true)  # a sleeping corpse ages its new wound again
+	var rest := _to_rest(bone)
+	var p := rest * hit_point
+	var down := (rest.basis * Vector3.DOWN).normalized()
+	var flow := Vector4(down.x, down.y, down.z, 0.0)
 	var w: Vector4 = Vector4(p.x, p.y, p.z, -radius if exit_wound else radius)
 	if _wounds.size() >= MAX_WOUNDS:
-		# Merge into the nearest one instead of dropping it: bigger, fresher.
+		# Merge nearby hits. A distant hit replaces the oldest stain instead
+		# of refreshing an unrelated body part.
 		var best: int = 0
 		var best_d: float = INF
+		var oldest := 0
 		for i: int in _wounds.size():
+			if _wound_flow[i].w > _wound_flow[oldest].w:
+				oldest = i
 			var d: float = Vector3(_wounds[i].x, _wounds[i].y, _wounds[i].z).distance_to(p)
 			if d < best_d:
 				best_d = d
 				best = i
 		var old: Vector4 = _wounds[best]
-		_wounds[best] = Vector4(old.x, old.y, old.z, signf(old.w) * minf(absf(old.w) * 1.15 + radius * 0.3, 0.05))
+		if best_d < absf(old.w) + radius:
+			_wounds[best] = Vector4(old.x, old.y, old.z, signf(old.w) * minf(absf(old.w) * 1.15 + radius * 0.3, 0.075))
+			_wound_flow[best] = flow
+		else:
+			_wounds[oldest] = w
+			_wound_flow[oldest] = flow
 	else:
 		_wounds.append(w)
-		_wound_age.append(0.0)
+		_wound_flow[_wounds.size() - 1] = flow
 	_wounds_growing = true
 	_push_wounds()
 
@@ -556,18 +581,29 @@ func wound_count() -> int:
 	return _wounds.size()
 
 
+## Use the actual chord. This also bounds oblique cuts through adjacent limbs.
+func add_channel(zone: StringName, hit: BallisticHit, radius: float) -> void:
+	if not Gore.is_on() or hit.result != BallisticHit.Result.PENETRATED or not hitboxes.has(zone):
+		return
+	var axis := hit.exit_point - hit.point
+	if axis.length_squared() < 0.000001:
+		return
+	add_hole(zone, hit.point.lerp(hit.exit_point, 0.5), axis.normalized(), radius, true, axis.length() * 0.5)
+	_channels[-1] = HitboxPart.Channel.new(hitboxes[zone], hit, radius)
+
+
 ## A plasma bolt burned clean through: a tunnel of `radius` along `dir`
 ## through `hit_point` (on zone `zone`), drawn as nothing (you see through
 ## him), ringed with char and embers that cool over HOLE_COOL_TIME.
 ## Negative radii in the shader mark cold, torn edges instead of plasma.
-func add_hole(zone: StringName, hit_point: Vector3, dir: Vector3, radius: float, torn: bool = false) -> void:
+func add_hole(zone: StringName, hit_point: Vector3, dir: Vector3, radius: float, torn: bool = false, half_path: float = 0.0) -> void:
 	if not Gore.is_on():
 		return
 	var spec: Array = ZONES.get(zone, [])
 	if spec.is_empty():
 		return
 	set_process(true)
-	if _holes.is_empty():
+	if _holes.is_empty() and material.shader != SHADER_TRIPO_HOLED and material.shader != SHADER_HOLED:
 		material.shader = SHADER_TRIPO_HOLED if look.whole_body() != null else SHADER_HOLED
 	var zone_bone: StringName = spec[0]
 	var to_rest: Transform3D = _to_rest(zone_bone)
@@ -577,18 +613,23 @@ func add_hole(zone: StringName, hit_point: Vector3, dir: Vector3, radius: float,
 		_holes.remove_at(0)
 		_hole_dirs.remove_at(0)
 		_hole_age.remove_at(0)
-	# Centre the tunnel on the body's middle along the path, not the entry.
+		var old: HitboxPart.Channel = _channels.pop_front()
+		if old:
+			old.part.channels.erase(old)
+	_channels.append(null)
+	# Cold channels are static. Only hot plasma needs per-frame uploads.
+	var glow := -half_path * (to_rest.basis * dir).length() if torn else 1.0
 	_holes.append(Vector4(p.x, p.y, p.z, -radius if torn else radius))
-	_hole_dirs.append(Vector4(a.x, a.y, a.z, 1.0))
-	_hole_age.append(0.0)
+	_hole_dirs.append(Vector4(a.x, a.y, a.z, glow))
+	_hole_age.append(HOLE_COOL_TIME if torn else 0.0)
+	_cooling = _cooling or not torn
 	_push_holes()
 
 
 ## World space to rest space (the shaders' CUSTOM0) through `bone`'s current pose.
 func _to_rest(bone: StringName) -> Transform3D:
 	var bi: int = skeleton.find_bone(bone)
-	var rest: Transform3D = skeleton.global_transform * skeleton.get_bone_global_rest(bi)
-	return skeleton.global_transform.affine_inverse() * rest * bone_global(bone).affine_inverse()
+	return skeleton.get_bone_global_rest(bi) * bone_global(bone).affine_inverse()
 
 
 ## Flayed by the HV-3 swarm (docs/design.md §3.4e): 0 = untouched, 1 =
@@ -619,9 +660,12 @@ func _push_holes() -> void:
 	material.set_shader_parameter(&"hole_count", _holes.size())
 
 
-func flinch(dir: Vector3, strength: float, head: bool) -> void:
+func flinch(dir: Vector3, strength: float, head: bool, at: Vector3 = Vector3.INF) -> void:
 	var local_dir: Vector3 = skeleton.global_basis.inverse() * dir
-	pose.flinch(local_dir, (0.12 if head else 0.2) * strength, (0.35 if head else 0.1) * strength)
+	var twist := 0.0
+	if at.is_finite():
+		twist = clampf((at - chest_position()).cross(dir).y * 4.0, -0.95, 0.95)
+	pose.flinch(local_dir, (0.12 if head else 0.2) * strength, (0.35 if head else 0.1) * strength, twist)
 
 
 # ------------------------------------------------------------------ ragdoll
@@ -805,16 +849,20 @@ func _process(delta: float) -> void:
 		_swap_in_baked()
 	if _wounds_growing:
 		var still_growing: bool = false
-		for i: int in _wound_age.size():
-			if _wound_age[i] < WOUND_GROW_TIME:
-				_wound_age[i] += delta
-				if _wound_age[i] < WOUND_GROW_TIME:
+		for i: int in _wounds.size():
+			if _wound_flow[i].w < WOUND_GROW_TIME:
+				_wound_flow[i].w += delta
+				if _wound_flow[i].w < WOUND_GROW_TIME:
 					still_growing = true
 		_wounds_growing = still_growing
-		material.set_shader_parameter(&"wound_age", _wound_age)
-	if not _holes.is_empty() and _hole_age[_hole_age.size() - 1] < HOLE_COOL_TIME:
+		material.set_shader_parameter(&"wound_flow", _wound_flow)
+	if _cooling:
+		_cooling = false
 		for i: int in _hole_age.size():
+			if _hole_age[i] >= HOLE_COOL_TIME:
+				continue
 			_hole_age[i] += delta
+			_cooling = _cooling or _hole_age[i] < HOLE_COOL_TIME
 			var d: Vector4 = _hole_dirs[i]
 			d.w = clampf(1.0 - _hole_age[i] / HOLE_COOL_TIME, 0.0, 1.0)
 			_hole_dirs[i] = d
@@ -828,12 +876,7 @@ func _process(delta: float) -> void:
 ## Frozen, the baked mesh in, and every wound past the age where the shader
 ## stops growing it (triad.gdshader: soak over 4 s, run over 5 s).
 func _can_sleep() -> bool:
-	if _lod_wait or _wounds_growing:
-		return false
-	for age: float in _hole_age:
-		if age < HOLE_COOL_TIME:
-			return false
-	return true
+	return not (_lod_wait or _wounds_growing or _cooling)
 
 
 func _settled() -> bool:
@@ -882,6 +925,12 @@ func sever(segment: StringName, velocity: Vector3, destroy: bool = false, cauter
 	var shown: Transform3D = bone_global(bone)
 	var xform: Transform3D = shown * skeleton.get_bone_global_rest(bi).affine_inverse()
 	var at: Vector3 = cut_point(segment)
+	if not cauterize and Gore.is_on():
+		# Wet the cut edge on the retained sleeve or trouser leg even
+		# when the projectile struck the piece that just came off.
+		var cut_r := 0.032 if segment.begins_with("hand") else 0.046
+		var cut_bone: StringName = spec[3]
+		_mark_wound(cut_bone, at, cut_r, true)
 	for seg: StringName in group:
 		severed[seg] = true
 		_severed_mask |= 1 << SEGMENT_ORDER.find(seg)
@@ -978,10 +1027,11 @@ func cut_point(segment: StringName) -> Vector3:
 	return bone_global(from_bone).origin.lerp(bone_global(to_bone).origin, t)
 
 
-## Every cut that's still there, segment -> where it is (world).
-func cut_points() -> Dictionary[StringName, Vector3]:
+## Cuts still present, optionally only those reachable from the hit zone.
+func cut_points(zone: StringName = &"") -> Dictionary[StringName, Vector3]:
 	var out: Dictionary[StringName, Vector3] = {}
-	for seg: StringName in SEGMENT_ORDER:
+	var candidates: Array = SEGMENT_ORDER if zone == &"" else Dismemberment.ZONE_CUTS.get(zone, [])
+	for seg: StringName in candidates:
 		if not severed.has(seg):
 			out[seg] = cut_point(seg)
 	return out
@@ -1010,7 +1060,7 @@ func stump(segment: StringName) -> Transform3D:
 ## Blows the whole body apart: every limb and the head fly off (some in
 ## pieces), the torso bursts into ribs, spine, organs and meat, blood
 ## everywhere. `velocity`: the push of what did it.
-func burst(velocity: Vector3) -> void:
+func burst(velocity: Vector3, track: BallisticHit = null) -> void:
 	if gibbed:
 		return
 	var centre: Vector3 = chest_position()
@@ -1035,7 +1085,7 @@ func burst(velocity: Vector3) -> void:
 		remove_from_group(&"ragdolls_active")
 		RagdollBudget.stopped(self)
 	_model.visible = false
-	Gore.burst_torso(centre, velocity)
+	Gore.burst_torso(centre, velocity, track)
 
 
 # ------------------------------------------------------------------ split mesh
@@ -1424,6 +1474,7 @@ func _setup_meshes() -> void:
 	material = ShaderMaterial.new()
 	material.shader = SHADER_TRIPO if whole != null else SHADER
 	material.render_priority = RENDER_PRIORITY
+	_wound_flow.resize(MAX_WOUNDS)
 	material.set_shader_parameter(&"wound_count", 0)
 	material.set_shader_parameter(&"severed_mask", 0)
 	material.set_shader_parameter(&"rim_color", config.rim_color)
@@ -1463,10 +1514,8 @@ func _setup_meshes() -> void:
 func _push_wounds() -> void:
 	var w: PackedVector4Array = _wounds.duplicate()
 	w.resize(MAX_WOUNDS)
-	var a: PackedFloat32Array = _wound_age.duplicate()
-	a.resize(MAX_WOUNDS)
 	material.set_shader_parameter(&"wounds", w)
-	material.set_shader_parameter(&"wound_age", a)
+	material.set_shader_parameter(&"wound_flow", _wound_flow)
 	material.set_shader_parameter(&"wound_count", _wounds.size())
 
 
