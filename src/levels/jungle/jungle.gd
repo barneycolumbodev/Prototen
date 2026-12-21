@@ -419,13 +419,13 @@ func _update_player_sun_shade(delta: float) -> void:
 				origin, origin + _sun_dir * 25.0, Ballistics.LAYER_WORLD)
 		q.collide_with_areas = false
 		var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(q)
-		_sun_shade_target = 0.28 if not hit.is_empty() else 1.0
+		_sun_shade_target = 0.51 if not hit.is_empty() else 1.0
 		if first:
 			_sun_shade_cur = _sun_shade_target
 			atmos.sun.light_energy = atmos.config.sun_energy * _sun_shade_cur
 			return
 	if not is_equal_approx(_sun_shade_cur, _sun_shade_target):
-		_sun_shade_cur = lerpf(_sun_shade_cur, _sun_shade_target, minf(delta * 8.0, 1.0))
+		_sun_shade_cur = lerpf(_sun_shade_cur, _sun_shade_target, 1.0 - exp(-delta * 8.0))
 		atmos.sun.light_energy = atmos.config.sun_energy * _sun_shade_cur
 
 

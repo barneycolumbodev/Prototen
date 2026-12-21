@@ -271,6 +271,7 @@ func _ready() -> void:
 	_rng.randomize()
 	weapon = AugHit.weapon_named("SX-8 Urticating Setae")
 	rig = ArmRig.make(player, cfg.scene, cfg.viewmodel, "SetaeRig")
+	rig.physical_socket = true
 	if player == null:
 		add_child(rig)
 	_glow = rig.drive("glow")
@@ -435,9 +436,9 @@ func _on_state_changed(s: State) -> void:
 
 
 func _on_blend(a: float) -> void:
-	rig.seek(a)
+	rig.seek(arm_blend(a))
 	if _glow:
-		_glow.emission_energy_multiplier = 0.3 + 3.5 * a
+		_glow.emission_energy_multiplier = 0.3 + 3.5 * arm_blend(a)
 	# Thrown: the ramp brings time back, not the fold.
 	if _ramp_t < 0.0 and not _released:
 		_apply_deadeye(a * a * (3.0 - 2.0 * a))
@@ -781,7 +782,7 @@ func _process(delta: float) -> void:
 	if released_for >= 0.0:
 		released_for += real
 	if rig.visible:
-		rig.tick(real, blend, player)
+		rig.tick(real, arm_blend(blend), player)
 		_draw_hairs(real)
 	if not needles.is_empty():
 		_fly(delta)

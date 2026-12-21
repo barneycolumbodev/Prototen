@@ -287,6 +287,7 @@ func open() -> void:
 	_snatch = player.snatch_config
 	_build()
 	_root.visible = true
+	RunUi.reveal(_root)
 	DebugOverlay.visible = false
 	get_tree().paused = true
 	if _first_focus:
@@ -294,6 +295,7 @@ func open() -> void:
 
 
 func close() -> void:
+	Sfx.play_menu(&"menu_back")
 	_root.visible = false
 	DebugOverlay.visible = true
 	get_tree().paused = false
@@ -674,18 +676,25 @@ func values_text() -> String:
 func _build() -> void:
 	for c: Node in _root.get_children():
 		c.queue_free()
-	var dim: ColorRect = ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.72)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(dim)
-	var margin: MarginContainer = MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 24)
+	_root.add_child(RunUi.wash(0.9))
+	var margin := RunUi.SafeArea.new(40, 24, 24)
 	_root.add_child(margin)
-	var columns: HBoxContainer = HBoxContainer.new()
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 14)
+	margin.add_child(stack)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 24)
+	var title := RunUi.heading("TUNING   /   " + _weapon.data.display_name.to_upper(), 30)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(title)
+	RunUi.command(heading, "D-PAD", "Navigate")
+	RunUi.command(heading, "‹  ›", "Adjust")
+	RunUi.command(heading, "B", "Back")
+	stack.add_child(heading)
+	var columns := HBoxContainer.new()
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	columns.add_theme_constant_override("separation", 24)
-	margin.add_child(columns)
+	stack.add_child(columns)
 	var scroll: ScrollContainer = ScrollContainer.new()
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.size_flags_stretch_ratio = 1.6
@@ -697,10 +706,6 @@ func _build() -> void:
 	scroll.add_child(_list)
 	_first_focus = null
 
-	var title: Label = Label.new()
-	title.text = "TUNING — %s, movement and gore" % _weapon.data.display_name
-	title.add_theme_font_size_override("font_size", 22)
-	_list.add_child(title)
 	_button("Back (B)", back)
 	_button("Copy values", _on_copy)
 	_toggle("Show bullet paths", Ballistics.show_trajectories, func(on: bool) -> void: Ballistics.show_trajectories = on)
@@ -719,10 +724,8 @@ func _build() -> void:
 		var sec: String = p[0]
 		if sec != section:
 			section = sec
-			var head: Label = Label.new()
-			head.text = sec.to_upper()
-			head.add_theme_color_override("font_color", Color(1.0, 0.75, 0.4))
-			head.add_theme_font_size_override("font_size", 15)
+			var head := RunUi.heading(sec.to_upper(), 19, RunUi.C_FOCUS)
+			head.custom_minimum_size.y = 34
 			_list.add_child(head)
 		var target: Resource = param_target(p, _weapon.data)
 		match sec:
@@ -748,44 +751,60 @@ func _build() -> void:
 	var right: VBoxContainer = VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	columns.add_child(right)
-	var hint: Label = Label.new()
-	hint.text = "Changes apply live. They're saved on this phone.\n\"Copy values\" puts them on the clipboard — paste them into a message to send them back."
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.add_theme_font_size_override("font_size", 13)
-	right.add_child(hint)
+	right.add_theme_constant_override("separation", 9)
+	right.add_child(RunUi.heading("LIVE VALUES", 20, RunUi.C_ACCENT))
+	right.add_child(RunUi.label("Changes apply immediately and save on this device. Use Copy values to share your settings.", 15, RunUi.C_DIM, true))
 	_readout = TextEdit.new()
 	_readout.editable = false
 	_readout.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_readout.add_theme_font_size_override("font_size", 12)
+	_readout.add_theme_font_size_override("font_size", 14)
+	_readout.add_theme_color_override("font_readonly_color", RunUi.C_TEXT)
+	_readout.add_theme_stylebox_override("read_only", RunUi.box(false))
 	_readout.focus_mode = Control.FOCUS_NONE
 	right.add_child(_readout)
 	_readout.text = values_text()
 
 
 func _slider(target: Resource, prop: String, lo: float, hi: float, step: float, text: String) -> void:
-	var row: HBoxContainer = HBoxContainer.new()
-	_list.add_child(row)
-	var name_label: Label = Label.new()
-	name_label.text = text
-	name_label.custom_minimum_size = Vector2(210, 0)
-	name_label.add_theme_font_size_override("font_size", 14)
+	var panel := PanelContainer.new()
+	_list.add_child(panel)
+	var row := HBoxContainer.new()
+	panel.add_child(row)
+	var name_label := RunUi.label(text, 15)
+	name_label.custom_minimum_size.x = 242
 	row.add_child(name_label)
 	var slider: HSlider = HSlider.new()
 	slider.min_value = lo
 	slider.max_value = hi
 	slider.step = step
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	slider.custom_minimum_size = Vector2(160, 28)
+	slider.custom_minimum_size = Vector2(160, 30)
+	slider.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var rail := StyleBoxFlat.new()
+	rail.bg_color = RunUi.C_LINE
+	rail.set_content_margin_all(3)
+	slider.add_theme_stylebox_override("slider", rail)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = RunUi.C_ACCENT
+	slider.add_theme_stylebox_override("grabber_area", fill)
+	var active := StyleBoxFlat.new()
+	active.bg_color = RunUi.C_FOCUS
+	slider.add_theme_stylebox_override("grabber_area_highlight", active)
 	var current: float = target.get(prop)
 	slider.value = current
 	row.add_child(slider)
-	var value_label: Label = Label.new()
-	value_label.custom_minimum_size = Vector2(70, 0)
-	value_label.add_theme_font_size_override("font_size", 14)
+	var value_label := RunUi.heading("", 18, RunUi.C_ACCENT)
+	value_label.custom_minimum_size.x = 72
+	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	value_label.text = _fmt(slider.value, step)
 	row.add_child(value_label)
+	_focus_slider(panel, value_label, false)
+	slider.focus_entered.connect(_focus_slider.bind(panel, value_label, true))
+	slider.focus_exited.connect(_focus_slider.bind(panel, value_label, false))
 	slider.value_changed.connect(func(v: float) -> void:
 		target.set(prop, v)
+		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			Sfx.play_menu(&"wheel_tick", -14)
 		value_label.text = _fmt(v, step)
 		_weapon.apply_tuning()
 		if _readout:
@@ -794,10 +813,23 @@ func _slider(target: Resource, prop: String, lo: float, hi: float, step: float, 
 		_first_focus = slider
 
 
+static func _focus_slider(panel: PanelContainer, value: Label, focused: bool) -> void:
+	var style := RunUi.box(focused)
+	style.set_content_margin_all(4)
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	if not focused:
+		style.set_border_width_all(0)
+	panel.add_theme_stylebox_override("panel", style)
+	value.add_theme_color_override("font_color", RunUi.C_FOCUS if focused else RunUi.C_ACCENT)
+
+
 func _button(text: String, action: Callable) -> void:
 	var b: Button = Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(0, 34)
+	b.custom_minimum_size = Vector2(0, 38)
+	b.add_theme_font_size_override("font_size", 18)
+	RunUi.action(b)
 	b.pressed.connect(action)
 	_list.add_child(b)
 	if _first_focus == null:
@@ -808,6 +840,13 @@ func _toggle(text: String, on: bool, action: Callable) -> void:
 	var c: CheckButton = CheckButton.new()
 	c.text = text
 	c.button_pressed = on
+	c.custom_minimum_size.y = 38
+	c.add_theme_font_size_override("font_size", 16)
+	c.add_theme_color_override("font_focus_color", RunUi.C_FOCUS)
+	c.add_theme_color_override("button_checked_color", RunUi.C_ACCENT)
+	var focus := RunUi.box(true)
+	focus.set_content_margin_all(5)
+	c.add_theme_stylebox_override("focus", focus)
 	c.toggled.connect(action)
 	_list.add_child(c)
 

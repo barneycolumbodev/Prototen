@@ -15,6 +15,20 @@ extends Resource
 @export var firing_hand_offset: Vector3 = Vector3.ZERO
 @export var support_hand_offset: Vector3 = Vector3.ZERO
 
+## Measured palm centres in metres in the gun's frame. The reload hand
+## reaches the second point at the instant a magazine, round or loader seats.
+## Leave both zero for equipment with no separate support hand.
+@export var support_grip: Vector3 = Vector3.ZERO
+@export var reload_grip: Vector3 = Vector3.ZERO
+@export var reload_wrist_deg: Vector3 = Vector3.ZERO
+## Palm position on a left-side charging handle at lock-back.
+@export var release_grip: Vector3 = Vector3.ZERO
+@export var release_wrist_deg: Vector3 = Vector3(-13.0, 5.0, 8.0)
+## Bring the working parts into the frame during a reload. Camera axes,
+## independent of the weapon's aim and spring tuning.
+@export var reload_lift: Vector3 = Vector3.ZERO
+@export var reload_turn_deg: Vector3 = Vector3.ZERO
+
 
 ## Transform of the weapon relative to the camera.
 func weapon_transform() -> Transform3D:

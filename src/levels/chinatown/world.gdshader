@@ -24,6 +24,7 @@ uniform sampler2D lightmap : hint_default_black, filter_linear_mipmap, repeat_di
 uniform float lm_max = 8.0;
 uniform float lm_gain = 1.0;
 uniform float emission_gain = 1.0;
+#include "res://src/levels/chinatown/bounce.gdshaderinc"
 // 0 = dry, 1 = soaked (outdoor surfaces only)
 uniform float rain : hint_range(0.0, 1.0) = 0.85;
 uniform float puddles : hint_range(0.0, 1.0) = 0.55;
@@ -49,7 +50,7 @@ vec2 ripples(vec2 p, float t) {
 		float ph = fract(t * 0.9 + h.r);
 		vec2 d = f - c * 0.6;
 		float r = length(d);
-		float ring = sin((r - ph * 0.45) * 60.0) * smoothstep(0.08, 0.0, abs(r - ph * 0.45)) * (1.0 - ph);
+		float ring = sin((r - ph * 0.45) * 60.0) * (1.0 - smoothstep(0.0, 0.08, abs(r - ph * 0.45))) * (1.0 - ph);
 		acc += d / (r + 1e-4) * ring;
 	}
 	return acc * 0.18;
@@ -86,12 +87,12 @@ void fragment() {
 	if (up * wet > 0.0) {
 		float pn = textureGrad(noise_tex, pp * 0.021, pdx * 0.021, pdy * 0.021).r * 0.65
 				+ textureGrad(noise_tex, pp * 0.1, pdx * 0.1, pdy * 0.1).r * 0.35;
-		puddle = up * wet * smoothstep(0.62 - puddles * 0.3, 0.7 - puddles * 0.3, pn + (1.0 - orm.r) * 0.35);
+		puddle = up * wet * smoothstep(0.60 - puddles * 0.3, 0.765 - puddles * 0.3, pn + (1.0 - orm.r) * 0.33);
 	}
 	float darken = wet * (1.0 - metal) * mix(0.25, 0.45, up);
 	alb *= 1.0 - darken;
-	rough = mix(rough, rough * 0.4, wet);
-	rough = mix(rough, 0.04, puddle);
+	rough = mix(rough, rough * 0.51, wet);
+	rough = mix(rough, 0.105, puddle);
 	if (puddle > 0.02) {
 		nm = mix(nm, vec3(0.5, 0.5, 1.0), puddle * 0.9);
 		if (ripple_amount > 0.0) {
@@ -100,15 +101,22 @@ void fragment() {
 	}
 
 	vec3 lm = texture(lightmap, UV2).rgb;
-	lm = lm * lm * lm_max * lm_gain;
+	lm = bounced_light(lm * lm * lm_max * lm_gain);
 	float micro_ao = mix(1.0, orm.r, 0.85);
+	// Broken reflection of the overcast sky between light probes. Keep
+	// it on the shallow, wet ground and let the dry patches interrupt it.
+	float grazing = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float sheen = up * wet * (0.16 + 0.84 * puddle) * grazing * grazing;
+	// Pick up the hue of the nearest baked light in the specular lobe.
+	vec3 pool = lm / (lm + 0.8);
+	vec3 sky = (vec3(0.026, 0.044, 0.072) + pool * 0.065) * sheen * micro_ao;
 
 	ALBEDO = alb;
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	NORMAL_MAP = nm;
 	SPECULAR = mix(0.5, 0.65, puddle);
-	EMISSION = alb * lm * micro_ao + alb * a.a * v_data.x * emission_gain;
+	EMISSION = sky + alb * lm * micro_ao + alb * a.a * v_data.x * emission_gain;
 	if (debug_view == 1) {
 		EMISSION = alb;
 	} else if (debug_view == 3) {

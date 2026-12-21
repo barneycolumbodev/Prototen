@@ -7,6 +7,8 @@ shader_type spatial;
 // so grime, edge wear and the weave still show. A part with no region map
 // is painted as one piece (`single_region`).
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_schlick_ggx;
+#include "res://src/body/equipment_finish.gdshaderinc"
+uniform bool prosthetic = false;
 
 // Plain trilinear: the arms and the suit face the camera, where anisotropic
 // filtering adds cost and nothing visible (optimization overhaul C-04).
@@ -44,6 +46,8 @@ uniform float bend_max_y = -0.015;
 uniform float bend_min_z = -0.045;
 
 void vertex() {
+	// Project before bending the lever hand so the weave moves with it.
+	service_uv = finish_projection(VERTEX);
 	if (bend_angle != 0.0) {
 		vec3 p = (bend_to_weapon * vec4(VERTEX, 1.0)).xyz;
 		float w = smoothstep(bend_ramp.x, bend_ramp.y, p.x) * (1.0 - smoothstep(bend_ramp.z - 0.02, bend_ramp.z, p.x));
@@ -102,6 +106,10 @@ void fragment() {
 			em = glow_paint.rgb * el;
 		}
 		em *= emission_energy;
+	}
+	if (prosthetic) {
+		float composite = (1.0 - orm.b) * (1.0 - smoothstep(0.41, 0.53, orm.g));
+		em += equipment_finish(a.rgb, rough, metal, orm.r, composite, NORMAL, VIEW, service_uv);
 	}
 	ALBEDO = a.rgb;
 	ROUGHNESS = rough;

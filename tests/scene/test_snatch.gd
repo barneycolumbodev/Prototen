@@ -223,7 +223,9 @@ func test_fire_axe_light_and_power_embed_lt_wrench() -> void:
 
 func test_cleaver_power_rip_and_lt_rt_throw() -> void:
 	# Part A: Chinese Cleaver power attack ribcage embed + LT rip free.
-	var e1: Enemy = _man("res://data/enemies/gunman.tres", 1.75)
+	# Put him inside the sweeping cut, clear of the precise crosshair ray
+	# which can pick out his neck or upper arm as he shifts his weight.
+	var e1: Enemy = _man("res://data/enemies/gunman.tres", 1.75, -0.58)
 	e1.health = 160.0
 	await wait_physics_frames(6)
 	var sw: SnatchableWeapon = _spawn_popped(&"cleaver")

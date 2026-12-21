@@ -8,6 +8,8 @@ extends CanvasLayer
 ## Bright amber while running, seaglass when ready, dim red when it can't
 ## start yet.
 
+const Instrument := preload("res://src/ui/instrument.gd")
+
 var augments: Augments
 var _view: View
 var _flash: float = 0.0
@@ -24,79 +26,86 @@ class View:
 	extends Control
 	var hud: AugmentHud
 	var font: Font
-	const W: float = 240.0
-	const H: float = 6.0
-	const ROW: float = 22.0
+	const W := 252.0
+	const ROW := 31.0
+	const H := 4.0
 
 	func _draw() -> void:
+		if not hud.augments:
+			return
 		var parts: Dictionary[int, ActivePart] = hud.augments.parts
-		var i: int = 0
+		var i := 0
 		var swap := hud.augments.switchback
 		if swap.charge_fraction() < 1.0 or swap.is_offline():
-			var base := Vector2(0, -ROW * parts.size() - 4.0)
-			var ink := Color(0.38, 0.94, 1)
+			var base := Vector2(0, -ROW * parts.size())
 			var note := swap.offline_reason() if swap.is_offline() else "SWAP"
-			draw_string_outline(font, base, "XS-4   " + note, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 3, Color.BLACK)
-			draw_string(font, base, "XS-4   " + note, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ink)
-			draw_rect(Rect2(base + Vector2(100, -8), Vector2(116, 4)), Color(0, 0, 0, 0.55))
-			draw_rect(Rect2(base + Vector2(100, -8), Vector2(116 * swap.charge_fraction(), 4)), ink)
+			var ink := Instrument.ALERT if swap.is_offline() else Color("7ceaff")
+			var title := "XS-4   " + note
+			var track := maxf(121, font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 20)
+			Instrument.plate(self, Rect2(base - Vector2(0, 28), Vector2(track + 131, 26)))
+			draw_rect(Rect2(base + Vector2(track, -17), Vector2(116, 4)), Color(ink, 0.25))
+			draw_rect(Rect2(base + Vector2(track, -17), Vector2(116 * swap.charge_fraction(), 4)), ink)
+			draw_string(font, base + Vector2(10, -10), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ink)
 		for slot: int in [3, 2, 1]:
 			if not parts.has(slot):
 				continue
 			var p: ActivePart = parts[slot]
-			var sel: bool = slot == hud.augments.selected
-			var y: float = -i * ROW
-			var running: bool = p.is_running()
-			var ready: bool = p.charge >= p.data.min_to_start and p.state == ActivePart.State.IDLE
-			var col: Color = Color(1.0, 0.72, 0.3) if running else (Color(0.36, 0.86, 0.78) if ready else Color(0.75, 0.3, 0.25))
-			var alpha: float = 0.95 if sel else 0.45
-			var x0: float = 0.0
-			if sel:
-				var pulse: float = hud._flash
-				draw_rect(Rect2(-6, y - 17, W + 12, ROW + 2), Color(col, 0.10 + 0.25 * pulse))
-				draw_string(font, Vector2(0, y - 3), "LB", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.95))
-			x0 = 24.0
-			var label: String = "%s  %s" % [Augments.SLOT_ARROWS[slot - 1], p.hud_name()]
-			var why: String = p.offline_reason()
-			if why != "":
-				# Requirements not met (or a brown-out): grey, with the reason.
-				col = Color(0.5, 0.52, 0.54)
-				label += "  OFFLINE: " + why
-				var hint: String = BodyStatus.fix_hint(LoadoutStore.LIBRARY, p.data, p.body) if p.body else ""
-				if hint != "":
-					label += " (%s; View)" % hint
-			draw_string(font, Vector2(x0, y - 3), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(col, alpha))
-			if why != "":
-				i += 1
-				continue
-			var w: float = W - x0
-			var pips: int = p.hud_pips()
-			if pips > 0:
-				var gap: float = 3.0
-				var pw: float = (w - gap * (pips - 1)) / pips
-				var full: int = floori(p.charge + 0.001)
-				for k: int in pips:
-					var r: Rect2 = Rect2(x0 + k * (pw + gap), y, pw, H)
-					draw_rect(r, Color(0, 0, 0, 0.45))
-					if k < full:
-						draw_rect(r, Color(col, 0.9 * alpha + 0.05))
-					elif k == full:
-						draw_rect(Rect2(r.position, Vector2(pw * (p.charge - full), H)), Color(col, 0.35 * alpha))
-			else:
-				draw_rect(Rect2(x0, y, w, H), Color(0, 0, 0, 0.45))
-				draw_rect(Rect2(x0, y, w * p.charge_fraction(), H), Color(col, 0.9 * alpha + 0.05))
-				# Where it can start again.
-				var mx: float = x0 + w * p.data.min_to_start / maxf(p.charge_capacity(), 0.01)
-				draw_line(Vector2(mx, y - 1), Vector2(mx, y + H + 1), Color(1, 1, 1, 0.4), 1.0)
-				draw_rect(Rect2(x0, y, w, H), Color(1, 1, 1, 0.3 if sel else 0.15), false, 1.0)
+			var sel := slot == hud.augments.selected
+			var y := -i * ROW
 			i += 1
+			var ready := p.charge >= p.data.min_to_start and p.state == ActivePart.State.IDLE
+			var col := Instrument.AMBER if p.is_running() else (Instrument.SEA if ready else Instrument.ALERT)
+			var label := p.hud_name()
+			var why := p.offline_reason()
+			if not why.is_empty():
+				col = Instrument.ALERT
+				label += "   OFFLINE   " + why
+				var hint := BodyStatus.fix_hint(LoadoutStore.LIBRARY, p.data, p.body) if p.body else ""
+				if not hint.is_empty():
+					label += "  (%s · View)" % hint
+			var alpha := 1.0 if sel or p.is_running() else 0.74
+			var x0 := 61.0
+			var width := maxf(W, x0 + font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 12.0)
+			var flash := hud._flash if sel else 0.0
+			var back := Color(Instrument.INK, 0.87 if sel else 0.63)
+			Instrument.plate(self, Rect2(0, y - 28, width, 28), back.lerp(col, 0.22 * flash), 5)
+			# Light just one arm of a small D-pad silhouette.
+			var centre := Vector2(16, y - 14)
+			for d: int in 4:
+				var arm := Vector2.LEFT.rotated(-d * PI * 0.5).round()
+				var half := Vector2(2.5, 3.0) if d % 2 == 0 else Vector2(3.0, 2.5)
+				draw_rect(Rect2((centre + arm * 6.0 - half).round(), half * 2.0),
+						Instrument.PAPER if slot == d + 1 else Color(Instrument.STEEL, 0.33))
+			if sel:
+				Instrument.key(self, Rect2(30, y - 24, 26, 20), "LB", col.lerp(Instrument.PAPER, flash), 14)
+			if why.is_empty():
+				_charge(p, Vector2(x0, y - 6), width - x0 - 12, Color(col, alpha))
+			draw_string(font, Vector2(x0, y - (10 if why.is_empty() else 8)), label, HORIZONTAL_ALIGNMENT_LEFT,
+					-1, 16, Color((Instrument.PAPER if sel else Instrument.STEEL) if why.is_empty() else col, alpha))
+
+	func _charge(p: ActivePart, at: Vector2, w: float, col: Color) -> void:
+		var pips := p.hud_pips()
+		draw_rect(Rect2(at, Vector2(w, H)), Color(Instrument.STEEL, 0.26))
+		if pips > 0:
+			var gap := 3.0
+			var pw := (w - gap * (pips - 1)) / pips
+			for k: int in pips:
+				var x := at.x + k * (pw + gap)
+				var f := clampf(p.charge - k, 0.0, 1.0)
+				draw_rect(Rect2(x, at.y, pw * f, H), col if f >= 0.999 else Color(col, col.a * 0.48))
+				if k > 0:
+					draw_rect(Rect2(x - gap, at.y, gap, H), Instrument.INK)
+		else:
+			draw_rect(Rect2(at, Vector2(w * p.charge_fraction(), H)), col)
+			var mx := at.x + w * p.data.min_to_start / maxf(p.charge_capacity(), 0.01)
+			draw_rect(Rect2(roundf(mx), at.y - 1, 2, H + 2), Instrument.PAPER)
 
 
 func _ready() -> void:
 	layer = 6
 	_view = View.new()
 	_view.hud = self
-	_view.font = ThemeDB.fallback_font
+	_view.font = Instrument.FACE
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_view)
 
@@ -110,7 +119,7 @@ func _process(delta: float) -> void:
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash - TimeControl.real_delta(delta) * 3.0)
 	var pad: Vector4 = Settings.hud_insets
-	var origin := Vector2(26.0 + pad.x, get_viewport().get_visible_rect().size.y - 62.0 - pad.w)
+	var origin := Vector2(24.0 + pad.x, get_viewport().get_visible_rect().size.y - 80.0 - pad.w)
 	var dirty: bool = false
 	if origin != _last_origin:
 		_last_origin = origin

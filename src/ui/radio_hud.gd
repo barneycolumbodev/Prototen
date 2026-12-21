@@ -27,7 +27,7 @@ func _init(inline: bool = false) -> void:
 	name = "RadioHud"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style: StyleBoxFlat = StyleBoxFlat.new()
-	style.bg_color = Color(0.018, 0.055, 0.065, 0.88)
+	style.bg_color = Color(RunUi.C_INK, 0.9)
 	style.border_color = RunUi.C_ACCENT
 	style.border_width_left = 3
 	style.set_content_margin_all(8.0)
@@ -46,8 +46,8 @@ func _init(inline: bool = false) -> void:
 	_wave.custom_minimum_size = Vector2(24, 16)
 	_wave.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tag.add_child(_wave)
-	tag.add_child(RunUi.label("HANDLER // OVERWATCH", 14, RunUi.C_ACCENT))
-	_body = RunUi.label("", 16, Color.WHITE, true)
+	tag.add_child(RunUi.heading("HANDLER   /   OVERWATCH", 16, RunUi.C_ACCENT))
+	_body = RunUi.label("", 16, RunUi.C_TEXT, true)
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	layout.add_child(_body)
 	if not inline:
@@ -65,8 +65,16 @@ func _ready() -> void:
 	_update_message(RadioDirector.subtitle)
 
 
+func fit_width(available: float) -> void:
+	var w := clampf(available, 219.0, 792.0)
+	_body.custom_minimum_size.x = w - 28.0
+	custom_minimum_size.x = w
+	reset_size()
+
+
 func _move_panel() -> void:
 	position.x = 24 + Settings.hud_insets.x
+	position.y = (192 if Settings.overlay_visible else 172) + Settings.hud_insets.y
 
 
 func _update_message(text: String) -> void:
@@ -75,6 +83,8 @@ func _update_message(text: String) -> void:
 	_body.text = text
 	if visible and not _inline:
 		# The longest boss warning still fits two lines on the 720p canvas.
-		position.y = 192 if Settings.overlay_visible else 172
+		_move_panel()
 		_body.add_theme_font_size_override("font_size", 15 if text.length() > 160 else 16)
 		reset_size()
+		modulate.a = 0.45
+		create_tween().set_ignore_time_scale(true).tween_property(self, "modulate:a", 1.0, 0.12)

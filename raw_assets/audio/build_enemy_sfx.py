@@ -5,9 +5,9 @@
   than the player's own guns): Type 56 (7.62x39, unsuppressed, sharp crack),
   pump shotgun (big low boom plus the pump), Type 85 SMG (light, fast).
 - Rounds going past the player: supersonic crack-snap or a subsonic whizz.
-- Body fall, enemy reload, pain grunt (breath and a voiced "uh", no words).
+- Pain grunt (breath and a voiced "uh", no words).
 - Gore: wet flesh tear with a bone crack for severing.
-- Player movement: slide scrape, mantle grab.
+- Body fall and movement now use build_contact_sfx.py. Enemy reload is in build_handling_sfx.py.
 
 Shares helpers with build_weapon_sfx.py (imported, not copied).
 Usage: python3 raw_assets/audio/build_enemy_sfx.py [out_dir]  (default assets/audio/sfx)
@@ -82,28 +82,6 @@ def sever():
     return w.at(0.6, (0.0, crack * 1.2), (0.0, tear), (0.02, squelch * 1.2), (0.12, splat * 0.6))
 
 
-def reload():
-    latch = w.click(0.05, (1800, 3100, 4900), 0.015)
-    seat = w.click(0.08, (900, 1800, 2900), 0.03, bright=1200)
-    rack = w.at(0.25, (0, w.click(0.06, (1500, 2600, 4200), 0.02)), (0.12, w.click(0.07, (1100, 2100, 3600), 0.025)))
-    return w.at(2.2, (0.3, latch), (1.3, seat * 1.3), (1.9, rack))
-
-
-def slide():
-    sec = 0.7
-    x = w.t(sec)
-    scrape = w.band(w.noise(sec), 400, 5000) * np.clip(x / 0.03, 0, 1) * np.exp(-x / 0.35) * (0.8 + 0.2 * np.sin(2 * np.pi * 37 * x))
-    thud = w.band(w.noise(0.15), 50, 400) * w.env(0.15, 0.002, 0.03)
-    return w.at(sec, (0.0, thud * 0.8), (0.0, scrape * 0.7))
-
-
-def mantle():
-    grab = w.band(w.noise(0.12), 200, 2500) * w.env(0.12, 0.001, 0.03)
-    push = w.band(w.noise(0.3), 60, 600) * np.sin(np.pi * w.t(0.3) / 0.3) ** 2 * 0.5
-    step = w.band(w.noise(0.1), 80, 1500) * w.env(0.1, 0.001, 0.025)
-    return w.at(0.5, (0.0, grab), (0.05, push), (0.32, step * 0.8))
-
-
 def ricochet(variant):
     """A round glancing off concrete or steel: a sharp tick, then a falling whine."""
     sec = 0.55
@@ -135,11 +113,8 @@ def write_all():
                                               mech=(0.012, w.click(0.04, (2400, 3800, 5600), 0.01) * 0.4)), -4)
         w.save(f"enemy_pain_{v}", grunt(v), -6)
         w.save(f"whizz_{v}", whizz(v != 3), -3)
-    w.save("body_fall_1", body_fall(), -3)
+    body_fall()  # Keep the random sequence of sever() unchanged.
     w.save("gore_sever_1", sever(), -1)
-    w.save("enemy_reload_1", reload(), -6)
-    w.save("slide_1", slide(), -6)
-    w.save("mantle_1", mantle(), -6)
     for v in (1, 2, 3):
         w.save(f"ricochet_{v}", ricochet(v), -6)
     print(f"wrote enemy sounds to {out}")

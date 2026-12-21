@@ -123,3 +123,58 @@ func test_effects_mix_covers_guns_reflections_and_unfiltered_effects() -> void:
 		assert_eq(AudioServer.is_bus_mute(voice), muted)
 	Settings.effects_level = previous
 	Settings.changed.emit()
+
+
+func test_menu_latches_and_navigation_stay_crisp_in_a_paused_slow_wheel() -> void:
+	var paused: bool = get_tree().paused
+	var speed: float = TimeControl.slowmo_scale
+	TimeControl.set_slowmo(0.10)
+	get_tree().paused = true
+	var tick: AudioStreamPlayer = Sfx.play_ui(&"wheel_tick", -8.0, 0.0)
+	var accept: AudioStreamPlayer = Sfx.play_menu(&"menu_accept")
+	assert_true(tick.can_process() and accept.can_process())
+	assert_eq(tick.pitch_scale, 1.0)
+	assert_eq(accept.bus, &"DirectSFX")
+	assert_ne(tick, accept)
+	assert_ne(Sfx.play_menu(&"menu_back").stream, accept.stream)
+	get_tree().paused = paused
+	TimeControl.set_slowmo(speed)
+
+
+func test_running_and_switching_gear_do_not_repeat_adjacent_takes() -> void:
+	var step: AudioStream
+	var draw: AudioStream
+	for i: int in 8:
+		var boot: AudioStreamPlayer = Sfx._voices_step[Sfx._next_step]
+		Sfx.play_step(&"step_concrete", -15.0)
+		Sfx.play_step(&"step_gear", -20.0)
+		var gear: AudioStreamPlayer = Sfx.play_ui(&"draw", -4.0)
+		assert_ne(step, boot.stream)
+		assert_ne(draw, gear.stream)
+		step = boot.stream
+		draw = gear.stream
+
+
+func test_pellets_share_contacts_and_only_play_the_strongest_confirm() -> void:
+	var hit := BallisticHit.new()
+	hit.weapon = preload("res://data/weapons/saiga12k.tres")
+	hit.volley_id = -94
+	hit.shooter = Node.new()
+	add_child_autofree(hit.shooter)
+	hit.shooter.add_to_group(&"player")
+	hit.surface = SurfaceLibrary.shared().get_material(&"concrete")
+	var first: int = Sfx._next3d
+	var confirm: int = Sfx._next2d
+	for i: int in hit.weapon.pellets:
+		Sfx._on_hit(hit)
+	hit.surface = SurfaceLibrary.shared().get_material(&"armor_plate")
+	Sfx._on_hit(hit)
+	assert_eq(Sfx._next3d, (first + 2) % Sfx.VOICES_3D, "concrete and armor still sound distinct")
+	for kind: StringName in [&"hit", &"headshot", &"kill", &"hit"]:
+		Sfx._on_target_hit(kind, hit)
+	await get_tree().process_frame
+	assert_eq(Sfx._next2d, (confirm + 1) % Sfx.VOICES_2D)
+	assert_has(Sfx.bank(&"kill"), Sfx._voices2d[confirm].stream)
+	hit.volley_id = 0
+	Sfx._on_target_hit(&"armor", hit)
+	assert_has(Sfx.bank(&"armor_hit"), Sfx._voices2d[(confirm + 1) % Sfx.VOICES_2D].stream)

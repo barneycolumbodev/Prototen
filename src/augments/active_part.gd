@@ -30,6 +30,7 @@ var blend: float = 0.0
 
 var _t: float = 0.0
 var _since_stop: float = 99.0
+var _fold_origin: float = 1.0
 
 
 func setup(p_data: ActivePartData, p_body: BodyModel, p_player: Player) -> void:
@@ -223,6 +224,13 @@ func _drain(real: float) -> void:
 		stop()
 
 
+## The ability keeps its full recovery clock on an early cancel, but the
+## arm should fold from its last visible pose. On the transition tick the
+## first recovery sample has not yet replaced the deployment fraction.
+func arm_blend(amount: float) -> float:
+	return amount * _fold_origin if state == State.RECOVERING and _t > 0.0 else amount
+
+
 func _enter(s: State) -> void:
 	var prev: State = state
 	state = s
@@ -238,6 +246,8 @@ func _enter(s: State) -> void:
 			blend = 1.0
 			_on_blend(1.0)
 		State.RECOVERING, State.COOLDOWN:
+			if s == State.RECOVERING:
+				_fold_origin = blend
 			if prev == State.DEPLOYING or prev == State.ACTIVE:
 				_since_stop = 0.0
 				if body:

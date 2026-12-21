@@ -16,6 +16,8 @@ const ROLE: String = "attack_dog"
 const SCENE: String = "res://assets/characters/attack_dog/attack_dog.glb"
 const GRAVITY: float = 20.0
 const KNOCK_DECAY: float = 10.0
+## Tripo's +X muzzle faces the same way as our +Z character.
+const MODEL_REST := Quaternion(Vector3.UP, -PI / 2.0)
 ## Hit zones, attached to Tripo's bones: [zone, bone, kind, size, rest point
 ## in model space (+X forward, metres)].
 const ZONES: Array = [
@@ -48,6 +50,7 @@ var _throw_lethal: float = 9.0
 var _throw_t: float = 0.0
 var _throw_by: Node
 var _flail_t: float = 0.0
+var _flail_target := MODEL_REST
 var _spin: Vector3 = Vector3.ZERO
 var _engulf_t: float = 0.0
 ## How far the swarm has stripped it (set_flay).
@@ -142,8 +145,7 @@ func _build_model() -> void:
 		ps = load(SCENE) as PackedScene
 	model = ps.instantiate() as Node3D
 	model.name = "Model"
-	# The model faces +X; the dog faces +Z like every other body here.
-	model.rotation_degrees = Vector3(0, -90, 0)
+	model.quaternion = MODEL_REST
 	add_child(model)
 	anim = model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	skeleton = model.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -491,7 +493,6 @@ func _physics_process(delta: float) -> void:
 			if _t > 0.15 and is_on_floor():
 				_enter(State.RECOVER)
 				_cooldown = config.lunge_cooldown
-				_play(&"trot", 0.15)
 		State.RECOVER:
 			# A step back off the operative, then in again.
 			var away: Vector3 = _flat(global_position - _player_pos())
@@ -701,14 +702,21 @@ func _move(want: Vector3, delta: float) -> void:
 	if state == State.CHASE:
 		if spd > 0.3:
 			_turn_toward(atan2(flat.x, flat.z), delta)
-		if spd > config.trot_speed + 1.0:
+		var running := anim.current_animation == &"run"
+		if spd > config.trot_speed + (0.75 if running else 1.15):
 			_play(&"run", 0.15, spd / (config.run_stride / _run_len))
 		elif spd > 0.4:
 			_play(&"trot", 0.15, spd / (config.trot_stride / _trot_len))
 		else:
 			_play(&"idle_snarl", 0.2)
-	elif state == State.RECOVER and spd > 0.4:
-		_play(&"trot", 0.15, maxf(spd / (config.trot_stride / _trot_len), 0.6))
+	elif state == State.RECOVER and _t >= 0.06:
+		# Let the landing compress before backing away. The body faces
+		# the target through recovery, so the paws must step in reverse.
+		if spd > 0.4:
+			var rate := maxf(spd / (config.trot_stride / _trot_len), 0.6)
+			_play(&"trot", 0.12, -rate if flat.dot(global_basis.z) < 0.0 else rate)
+		else:
+			_play(&"idle_snarl", 0.14)
 
 
 func _voice(delta: float) -> void:
@@ -757,12 +765,14 @@ func _restore_layers() -> void:
 		add_to_group(&"enemies")
 		add_to_group(&"aim_assist_targets")
 	if model:
-		model.rotation = Vector3.ZERO
+		model.quaternion = MODEL_REST
 
 
 ## Punted at `v` (m/s): it flies flailing and lands hurt, or dead at `lethal` m/s or more.
 func clinch_throw(v: Vector3, by: Node, lethal: float) -> void:
+	var release := model.quaternion
 	_restore_layers()
+	model.quaternion = release
 	thrown = true
 	_throw_t = 0.0
 	_throw_by = by
@@ -797,16 +807,17 @@ func _flail(delta: float) -> void:
 	if _flail_t <= 0.0:
 		_flail_t = _rng.randf_range(0.14, 0.24)
 		_play(&"flinch", 0.03, _rng.randf_range(1.2, 1.8))
-		if model:
-			model.rotation = Vector3(_rng.randf_range(-0.35, 0.35), _rng.randf_range(-0.3, 0.3), _rng.randf_range(-0.45, 0.45))
+		var tilt := Vector3(_rng.randf_range(-0.35, 0.35), _rng.randf_range(-0.3, 0.3), _rng.randf_range(-0.45, 0.45))
+		_flail_target = Quaternion.from_euler(tilt) * MODEL_REST
 		if _rng.randf() < 0.45:
 			Sfx.play_at(&"dog_yelp", head_position(), 0.0, 0.15)
+	model.quaternion = model.quaternion.slerp(_flail_target, 1.0 - exp(-16.0 * delta))
 
 
 func _thrown_frame(delta: float) -> void:
 	_throw_t += delta
 	if model:
-		model.rotation += _spin * delta
+		model.quaternion = (Quaternion.from_euler(_spin * delta) * model.quaternion).normalized()
 	var vy: float = velocity.y - GRAVITY * delta
 	velocity = Vector3(_knock.x, vy, _knock.z)
 	move_and_slide()
@@ -815,7 +826,7 @@ func _thrown_frame(delta: float) -> void:
 	if (_throw_t > 0.12 and is_on_floor()) or hit_wall or _throw_t > 3.0:
 		thrown = false
 		if model:
-			model.rotation = Vector3.ZERO
+			model.quaternion = MODEL_REST
 		var at: Vector3 = chest_position()
 		Sfx.play_at(&"impact_flesh", at, 2.0, 0.1)
 		Gore.spray(at, Vector3.UP, 0.9, 6)
@@ -839,9 +850,10 @@ func _enter(s: State) -> void:
 func _play(n: StringName, blend: float = 0.15, speed: float = 1.0) -> void:
 	if anim == null or not anim.has_animation(n):
 		return
-	if anim.current_animation != n:
-		anim.play(n, blend)
-	anim.speed_scale = speed
+	var reverse := speed < 0.0
+	if anim.current_animation != n or (anim.get_playing_speed() < 0.0) != reverse:
+		anim.play(n, blend, -1.0 if reverse else 1.0, reverse)
+	anim.speed_scale = absf(speed)
 
 
 func _player_pos() -> Vector3:

@@ -54,6 +54,50 @@ func test_hitboxes_follow_the_bones() -> void:
 	assert_lt(foot.y, 0.2, "feet on the floor")
 
 
+func test_idle_shift_keeps_the_neck_centred() -> void:
+	# A level shot down the centre should still pass between the two
+	# arteries at every phase of the idle, including the weight shift.
+	var body := _target().body
+	var sk := body.skeleton
+	var anim := body.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	body._tree.active = false
+	anim.play(&"idle")
+	var neck := sk.find_bone(&"neck")
+	var deviation := 0.0
+	for i: int in 90:
+		anim.seek(anim.current_animation_length * i / 90.0, true)
+		var centre := sk.get_bone_global_pose(neck) * Vector3(0, 0.05, 0.012)
+		deviation = maxf(deviation, absf(centre.x))
+	assert_lt(deviation, 0.012)
+
+
+func test_strafing_keeps_boots_apart_and_stumbling_lowers_the_gun_smoothly() -> void:
+	var body := _target().body
+	var sk := body.skeleton
+	var anim := body.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	body._tree.active = false
+	var left := sk.find_bone(&"foot.L")
+	var right := sk.find_bone(&"foot.R")
+	for clip: StringName in [&"walk_l", &"walk_r"]:
+		anim.play(clip)
+		var clearance := INF
+		for i: int in 36:
+			anim.seek(anim.current_animation_length * i / 36.0, true)
+			clearance = minf(clearance, sk.get_bone_global_pose(left).origin.x - sk.get_bone_global_pose(right).origin.x)
+		assert_gt(clearance, 0.13, "boots do not cross in " + String(clip))
+	var weapon := sk.find_bone(&"weapon")
+	anim.play(&"stumble")
+	anim.seek(0.0, true)
+	var last := sk.get_bone_global_pose(weapon).origin
+	var jump := 0.0
+	for i: int in 28:
+		anim.seek((i + 1) / 30.0, true)
+		var at := sk.get_bone_global_pose(weapon).origin
+		jump = maxf(jump, last.distance_to(at))
+		last = at
+	assert_lt(jump, 0.11, "no weapon snap on the drop or recovery")
+
+
 func test_chest_hit_paints_entry_and_exit_wounds_and_sprays() -> void:
 	var e: Enemy = _target()
 	var sprays: int = Gore.sprays_fired

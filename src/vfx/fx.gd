@@ -44,10 +44,13 @@ var _static_next: int = 0
 
 var _emitters: Array[CPUParticles3D] = []
 var _emit_next: int = 0
+var _puff_mesh := QuadMesh.new()
+var _impact_meshes: Dictionary[StringName, ArrayMesh] = {}
 var _particle_mats: Dictionary[StringName, StandardMaterial3D] = {}
 
-var _flash: MeshInstance3D
-var _flash_time: float = 0.0
+const Flash = preload("res://src/vfx/muzzle_flash.gd")
+var _flashes: Array[Flash] = []
+var _next_flash: int = 0
 var _light: OmniLight3D
 var _light_time: float = 0.0
 var _light_energy: float = 0.0
@@ -146,15 +149,21 @@ func _ready() -> void:
 	_build_flash()
 	_build_shells()
 	_build_fires()
+	# One shared mesh per material. Narrow hot fragments are brightest at
+	# the leading end. Cold shards keep their hard, uneven broken edges.
+	_impact_meshes[&"sparks"] = _fragment_mesh(6.3, 1.3, true)
+	_impact_meshes[&"spall"] = _fragment_mesh(4.0, 1.0, true)
+	_impact_meshes[&"splinters"] = _fragment_mesh(2.25, 0.47, false)
+	_impact_meshes[&"glass"] = _fragment_mesh(1.6, 0.96, false)
+	_puff_mesh.size = Vector2.ONE
 	for i: int in MAX_EMITTERS:
 		var e: CPUParticles3D = CPUParticles3D.new()
 		e.emitting = false
 		e.one_shot = true
 		e.explosiveness = 0.95
 		e.local_coords = false
-		var q: QuadMesh = QuadMesh.new()
-		q.size = Vector2.ONE
-		e.mesh = q
+		e.mesh = _puff_mesh
+		e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(e)
 		_emitters.append(e)
 	_flame = _emitters[0].duplicate() as CPUParticles3D
@@ -200,8 +209,8 @@ func clear() -> void:
 		e.emitting = false
 	if _flame:
 		_flame.emitting = false
-	_flash_time = 0.0
-	_flash.visible = false
+	for flash: Flash in _flashes:
+		flash.stop()
 	_light_time = 0.0
 	_light.visible = false
 	if _explosions != null:
@@ -261,13 +270,9 @@ func live_beams() -> int:
 func muzzle_flash(muzzle: Transform3D, data: WeaponData) -> void:
 	if not enabled:
 		return
-	_flash.global_transform = muzzle
-	_flash.scale = Vector3.ONE * data.flash_scale * _rng.randf_range(0.8, 1.2)
-	_flash.rotate_object_local(Vector3.RIGHT, _rng.randf() * TAU)
-	_flash.visible = data.flash_scale > 0.0
-	(_flash.material_override as StandardMaterial3D).albedo_color = Color(
-			data.flash_color.r * 2.0, data.flash_color.g * 2.0, data.flash_color.b * 2.0)
-	_flash_time = 0.035
+	var size: float = data.flash_scale * _rng.randf_range(0.8, 1.2)
+	_flashes[_next_flash].fire(muzzle, data.flash_color, size, _rng.randf() * TAU, 0.035)
+	_next_flash = (_next_flash + 1) % _flashes.size()
 	if data.flash_light_energy > 0.0:
 		_light.global_position = muzzle.origin + muzzle.basis.x * 0.05
 		_light_energy = data.flash_light_energy
@@ -390,10 +395,6 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if _flash_time > 0.0:
-		_flash_time -= delta
-		if _flash_time <= 0.0:
-			_flash.visible = false
 	if _light_time > 0.0:
 		_light_time -= delta
 		_light.light_energy = _light_energy * clampf(_light_time / maxf(_light_full, 0.01), 0.0, 1.0)
@@ -643,6 +644,11 @@ func _emit_on(e: CPUParticles3D, kind: StringName, at: Vector3, dir: Vector3, co
 	e.global_basis = _basis_facing(dir)
 	e.color = color
 	e.color_ramp = _fade
+	var aligned := _impact_meshes.has(kind)
+	var shape: Mesh = _impact_meshes[kind] if aligned else _puff_mesh
+	if e.mesh != shape:
+		e.mesh = shape
+	e.particle_flag_align_y = aligned
 	e.material_override = _particle_material(kind)
 	e.gravity = Vector3(0, -9.8, 0)
 	e.damping_min = 0.0
@@ -738,6 +744,24 @@ static func _basis_facing(dir: Vector3) -> Basis:
 	return Basis(x, z.cross(x), z)
 
 
+# Crossed fins stay visible from either side of the trajectory. The CPU
+# emitter points +Y along each fragment's evolving velocity, including gravity.
+static func _fragment_mesh(length: float, width: float, hot: bool) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: Vector3 in [Vector3.RIGHT, Vector3.BACK]:
+		for p: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
+			# Offset the back edge to make a tapered trail or jagged shard.
+			var tip: float = (p.x - 0.5) * width
+			var tail: float = tip * 0.27 + (0.0 if hot else width * 0.13)
+			var y: float = (0.32 - p.y) * length
+			if not hot:
+				y += (p.x - 0.5) * length * 0.38
+			st.set_uv(p)
+			st.add_vertex(Vector3.UP * y + side * lerpf(tip, tail, p.y))
+	return st.commit()
+
+
 func _particle_material(kind: StringName) -> StandardMaterial3D:
 	if _particle_mats.has(kind):
 		return _particle_mats[kind]
@@ -747,7 +771,11 @@ func _particle_material(kind: StringName) -> StandardMaterial3D:
 	m.billboard_keep_scale = true
 	m.vertex_color_use_as_albedo = true
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_texture = _soft_dot()
+	if _impact_meshes.has(kind):
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if kind != &"splinters" and kind != &"glass":
+		m.albedo_texture = _soft_dot()
 	if kind == &"sparks" or kind == &"spall":
 		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 		m.albedo_color = Color(2.5, 2.0, 1.4)
@@ -852,30 +880,12 @@ static func _soft_dot() -> ImageTexture:
 
 
 func _build_flash() -> void:
-	var img: Image = Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
-	for y: int in 64:
-		for x: int in 64:
-			var p: Vector2 = Vector2(x - 31.5, y - 31.5) / 31.5
-			var r: float = p.length()
-			var star: float = absf(cos(atan2(p.y, p.x) * 3.0)) * 0.6 + 0.4
-			var a: float = clampf((1.0 - r / star), 0.0, 1.0) ** 2.0
-			img.set_pixel(x, y, Color(1.0, 0.85, 0.55, a))
-	var m: StandardMaterial3D = StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_texture = ImageTexture.create_from_image(img)
-	m.albedo_color = Color(2.0, 1.6, 1.1)
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	m.no_depth_test = true
-	var q: QuadMesh = QuadMesh.new()
-	q.size = Vector2(0.09, 0.09)
-	_flash = MeshInstance3D.new()
-	_flash.mesh = q
-	_flash.material_override = m
-	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_flash.visible = false
-	add_child(_flash)
+	# Two barrels and a simultaneous drone shot can share the light but
+	# each needs a distinct visible impulse at its own muzzle.
+	for i: int in 3:
+		var flash := Flash.new()
+		_flashes.append(flash)
+		add_child(flash)
 	_light = OmniLight3D.new()
 	_light.light_color = Color(1.0, 0.78, 0.5)
 	_light.omni_range = 4.0

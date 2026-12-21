@@ -30,10 +30,6 @@ const MAPS: Array[Array] = [
 ]
 ## Boot camp's end card picked Survival: the menu opens on the kit screen.
 static var open_kit_on_load: bool = false
-const C_ACCENT: Color = Color(0.36, 0.86, 0.78)
-const C_TEXT: Color = Color(0.86, 0.88, 0.88)
-const C_DIM: Color = Color(0.66, 0.73, 0.75)
-
 var config: MenuSceneConfig
 var smoker: MenuSmoker
 var camera: Camera3D
@@ -52,6 +48,10 @@ var _ui: CanvasLayer
 var _panel: Control
 var _list: VBoxContainer
 var _buttons: Dictionary[String, Button] = {}
+var _selected: String = ""
+var _kit_blend: float = 0.0
+var _context: Label
+var _commands: HBoxContainer
 var _summary: Label
 var _hints: Label
 var _black: ColorRect
@@ -156,11 +156,19 @@ func _place_camera() -> void:
 	var pos: Vector3 = config.main_cam_position.lerp(config.loadout_cam_position, k)
 	var look: Vector3 = config.main_cam_target.lerp(config.loadout_cam_target, k)
 	# Ease into the portrait, keeping the full outfit visible in the kit picker.
-	if kit and kit.visible:
-		pos = config.kit_cam_position
-		look = config.kit_cam_target
-	else:
-		pos += (pos - look) * 0.16 * exp(-_clock * 0.8) * (1.0 - k)
+	var portrait: float = smoothstep(0.0, 1.0, _kit_blend)
+	pos += (pos - look) * 0.16 * exp(-_clock * 0.8) * (1.0 - k)
+	pos = pos.lerp(config.kit_cam_position, portrait)
+	if portrait > 0.0:
+		# Keep the outfit on the right and the street hydrant outside the
+		# frame as landscape displays gain horizontal field of view.
+		var kit_look := config.kit_cam_target
+		var aspect: float = get_viewport().get_visible_rect().size.aspect()
+		var half_height: float = (config.kit_cam_position.z - kit_look.z) * tan(deg_to_rad(camera.fov * 0.5))
+		var extra_width := half_height * clampf(aspect - 16.0 / 9.0, 0, 0.5)
+		# The oblique angle also moves the near boot down the screen.
+		kit_look -= Vector3(0.86, 0.11, 0.0) * extra_width
+		look = look.lerp(kit_look, portrait)
 	var dr: float = config.cam_drift
 	pos += Vector3(sin(_clock * 0.21) * dr, sin(_clock * 0.17 + 1.0) * dr * 0.5, cos(_clock * 0.13) * dr)
 	camera.look_at_from_position(pos, look)
@@ -169,6 +177,8 @@ func _place_camera() -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	if not _starting:
+		_kit_blend = move_toward(_kit_blend, 1.0 if kit and kit.visible else 0.0, delta / 0.42)
 	_sign.light_energy = 3.2 + 0.28 * sin(_clock * 2.3) + 0.12 * sin(_clock * 13.7)
 	if not is_equal_approx(framing, _framing_to):
 		framing = move_toward(framing, _framing_to, delta / maxf(config.cam_move_time, 0.05))
@@ -199,30 +209,23 @@ func _build_ui() -> void:
 	lens.set_anchors_preset(Control.PRESET_FULL_RECT)
 	lens.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(lens)
-	var box: VBoxContainer = VBoxContainer.new()
-	box.anchor_left = 0.0
-	box.anchor_top = 0.0
-	box.anchor_bottom = 1.0
-	box.offset_left = 64.0
-	box.offset_top = 50.0
-	box.offset_bottom = -32.0
-	box.offset_right = 488.0
+	var safe := RunUi.SafeArea.new(64, 48, 32)
+	_panel.add_child(safe)
+	var box := VBoxContainer.new()
+	box.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	box.custom_minimum_size.x = 430
 	box.add_theme_constant_override("separation", 4)
-	_panel.add_child(box)
+	safe.add_child(box)
 	var title := TextureRect.new()
 	title.texture = preload("res://src/ui/main_menu/graft.svg")
 	title.stretch_mode = TextureRect.STRETCH_KEEP
 	box.add_child(title)
-	var sub := Label.new()
-	sub.text = "AUGMENTED INFANTRY"
-	var spaced := FontVariation.new()
-	spaced.base_font = ThemeDB.fallback_font
-	spaced.spacing_glyph = 4
+	var sub := RunUi.heading("AUGMENTED INFANTRY", 17, RunUi.C_FOCUS)
+	var spaced := RunUi.title_font()
+	spaced.spacing_glyph = 5
 	sub.add_theme_font_override("font", spaced)
-	sub.add_theme_font_size_override("font_size", 14)
-	sub.add_theme_color_override("font_color", C_ACCENT)
 	box.add_child(sub)
-	var gap: Control = Control.new()
+	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(gap)
 	_list = VBoxContainer.new()
@@ -236,23 +239,30 @@ func _build_ui() -> void:
 	_buttons["map"].gui_input.connect(_on_map_input)
 	_add("options", "OPTIONS", _on_options)
 	_add("quit", "QUIT", func() -> void: get_tree().quit())
-	var gap2: Control = Control.new()
-	gap2.custom_minimum_size = Vector2(0, 18)
+	var gap2 := Control.new()
+	gap2.custom_minimum_size.y = 14
 	box.add_child(gap2)
-	_summary = Label.new()
-	_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_summary.add_theme_font_size_override("font_size", 14)
-	_summary.add_theme_color_override("font_color", C_DIM)
+	_context = RunUi.heading("", 17, RunUi.C_FOCUS)
+	box.add_child(_context)
+	_summary = RunUi.label("", 16, RunUi.C_TEXT, true)
+	# Keep the list at the same height when the selection changes.
+	_summary.custom_minimum_size.y = 78
 	box.add_child(_summary)
-	var gap3: Control = Control.new()
+	var gap3 := Control.new()
 	gap3.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	gap3.size_flags_stretch_ratio = 0.4
+	gap3.size_flags_stretch_ratio = 0.5
 	box.add_child(gap3)
-	_hints = Label.new()
-	_hints.add_theme_font_size_override("font_size", 15)
+	_commands = HBoxContainer.new()
+	_commands.add_theme_constant_override("separation", 20)
+	box.add_child(_commands)
+	RunUi.command(_commands, "A", "Select")
+	RunUi.command(_commands, "D-PAD", "Move")
+	RunUi.command(_commands, "VIEW", "Loadout")
+	_hints = RunUi.label("Connect a controller to play.", 16, RunUi.C_WARN)
 	box.add_child(_hints)
 	Input.joy_connection_changed.connect(_update_hints)
 	_update_hints()
+	RunUi.reveal(box, 0.4)
 	_black = ColorRect.new()
 	_black.color = Color(0, 0, 0, 0)
 	_black.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -261,35 +271,98 @@ func _build_ui() -> void:
 
 
 func _update_hints(_device: int = -1, _connected: bool = false) -> void:
-	var missing: bool = OS.has_feature("mobile") and Input.get_connected_joypads().is_empty()
-	_hints.text = "Connect a controller to play." if missing else "A   Select     D-pad   Move     ‹ ›   Map     View   Loadout"
-	_hints.add_theme_color_override("font_color", RunUi.C_WARN if missing else C_DIM)
+	_hints.visible = OS.has_feature("mobile") and Input.get_connected_joypads().is_empty()
+	_commands.visible = not _hints.visible
 
 
 func _add(id: String, text: String, cb: Callable) -> void:
-	var b: Button = Button.new()
+	var b := Button.new()
 	b.text = text
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(380, 44)
-	b.add_theme_font_size_override("font_size", 20)
-	b.add_theme_color_override("font_color", C_TEXT)
-	for state: StringName in [&"font_focus_color", &"font_hover_color", &"font_pressed_color", &"font_hover_pressed_color"]:
-		b.add_theme_color_override(state, Color(0.015, 0.06, 0.07))
-	var plain: StyleBoxFlat = StyleBoxFlat.new()
-	plain.bg_color = Color(0, 0, 0, 0)
-	plain.content_margin_left = 18
-	var lit: StyleBoxFlat = StyleBoxFlat.new()
-	lit.bg_color = C_ACCENT
+	b.custom_minimum_size.y = 46
+	b.add_theme_font_override("font", RunUi.title_font())
+	b.add_theme_font_size_override("font_size", 24)
+	var plain := StyleBoxFlat.new()
+	plain.bg_color = Color(RunUi.C_INK, 0.10)
+	plain.content_margin_left = 55
+	var lit := plain.duplicate() as StyleBoxFlat
+	lit.bg_color = RunUi.C_FOCUS
 	lit.skew = Vector2(0.07, 0)
-	lit.content_margin_left = 18
+	# Mouse movement transfers focus. Merely resting the pointer on a
+	# different row must never leave two rows lit when using a controller.
 	b.add_theme_stylebox_override("normal", plain)
-	b.add_theme_stylebox_override("hover", lit)
-	b.add_theme_stylebox_override("focus", lit)
-	b.add_theme_stylebox_override("pressed", lit)
-	b.pressed.connect(cb)
+	b.add_theme_stylebox_override("hover", plain)
+	b.add_theme_color_override("font_color", RunUi.C_TEXT)
+	b.add_theme_color_override("font_hover_color", RunUi.C_TEXT)
+	for state: String in ["focus", "pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(state, lit)
+		b.add_theme_color_override("font_" + state + "_color", RunUi.C_INK)
+	b.pressed.connect(_activate.bind(id, cb))
 	b.mouse_entered.connect(b.grab_focus)
+	b.focus_entered.connect(_select.bind(id))
+	b.draw.connect(_draw_row.bind(b, id))
 	_list.add_child(b)
 	_buttons[id] = b
+
+
+func _activate(id: String, cb: Callable) -> void:
+	if _starting:
+		return
+	if id != "map":
+		Sfx.play_menu(&"menu_accept")
+	cb.call()
+
+
+func _select(id: String) -> void:
+	if _selected != "" and _selected != id:
+		Sfx.play_menu(&"wheel_tick")
+	_selected = id
+	_refresh()
+	RunUi.reveal(_summary)
+
+
+## Stroked silhouettes stay sharp at any canvas scale. The cursor shares
+## the selected row's transform and never lags a rapid D-pad movement.
+func _draw_row(b: Button, id: String) -> void:
+	var lit: bool = b.has_focus()
+	var ink: Color = RunUi.C_INK if lit else RunUi.C_DIM
+	b.draw_set_transform(Vector2(15, roundf(b.size.y * 0.5) - 12))
+	match id:
+		"survival":
+			b.draw_polyline([Vector2(3, 3), Vector2(12, 1), Vector2(21, 3), Vector2(20, 14), Vector2(12, 22), Vector2(4, 14), Vector2(3, 3)], ink, 2, true)
+			b.draw_polyline([Vector2(7, 9), Vector2(12, 14), Vector2(17, 9)], ink, 2, true)
+		"boot_camp":
+			for i: int in 2:
+				var y: float = 5 + i * 7
+				b.draw_polyline([Vector2(2, y), Vector2(12, y + 6), Vector2(22, y)], ink, 3, true)
+		"begin":
+			b.draw_circle(Vector2(12, 12), 8, ink, false, 2, true)
+			for i: int in 4:
+				var axis := Vector2.RIGHT.rotated(i * PI * 0.5)
+				b.draw_line(Vector2(12, 12) + axis * 5, Vector2(12, 12) + axis * 12, ink, 2)
+		"loadout":
+			b.draw_polyline([Vector2(2, 7), Vector2(12, 2), Vector2(22, 7), Vector2(12, 12), Vector2(2, 7)], ink, 2, true)
+			for y: int in [12, 17]:
+				b.draw_polyline([Vector2(2, y), Vector2(12, y + 5), Vector2(22, y)], ink, 2, true)
+		"map":
+			b.draw_polyline([Vector2(2, 6), Vector2(9, 3), Vector2(15, 6), Vector2(22, 3), Vector2(22, 18), Vector2(15, 21), Vector2(9, 18), Vector2(2, 21), Vector2(2, 6)], ink, 2, true)
+			b.draw_line(Vector2(9, 3), Vector2(9, 18), ink, 2)
+			b.draw_line(Vector2(15, 6), Vector2(15, 21), ink, 2)
+		"options":
+			for y: int in [5, 12, 19]:
+				b.draw_line(Vector2(2, y), Vector2(22, y), ink, 2)
+				b.draw_rect(Rect2(14 if y == 12 else 6, y - 3, 4, 6), ink)
+		"quit":
+			b.draw_arc(Vector2(12, 12), 9, -PI * 0.3, PI * 1.3, 24, ink, 2, true)
+			b.draw_line(Vector2(12, 1), Vector2(12, 12), ink, 2)
+	b.draw_set_transform(Vector2.ZERO)
+	if id == "map":
+		b.draw_string(RunUi.DISPLAY, Vector2(123, 30), "‹    %s    ›" % map_name().to_upper(),
+				HORIZONTAL_ALIGNMENT_RIGHT, b.size.x - 142, 19, ink if lit else RunUi.C_ACCENT)
+	elif lit:
+		for i: int in 3:
+			var x: float = b.size.x - 18 - i * 8
+			b.draw_line(Vector2(x, 14), Vector2(x - 6, 32), Color(ink, 1.0 - i * 0.34), 4, true)
 
 
 func _focus() -> void:
@@ -309,14 +382,33 @@ func map_name() -> String:
 
 
 func _refresh() -> void:
-	_buttons["map"].text = "MAP    ‹  %s  ›" % map_name().to_upper()
-	var acts: Array[String] = []
-	for a: ActivePartData in loadout.actives():
-		acts.append(a.display_name)
-	_summary.text = "%s  ·  %d parts\n%s" % [loadout.display_name, loadout.parts.size(),
-			"  ·  ".join(acts) if not acts.is_empty() else "no actives"]
-	if not TutorialStore.boot_camp_done():
-		_summary.text = "New here? Boot camp walks you through the controls in about three minutes.\n\n" + _summary.text
+	_buttons["map"].accessibility_name = "Map, " + map_name()
+	_buttons["map"].queue_redraw()
+	match _selected:
+		"boot_camp":
+			_context.text = "TRAINING   /   3 MIN"
+			_summary.text = "Learn the controls, fire your weapons and try your first augment at Range 7."
+		"begin", "loadout":
+			var acts := PackedStringArray()
+			for a: ActivePartData in loadout.actives():
+				acts.append(a.display_name)
+			_context.text = "%s   /   %d PARTS" % [loadout.display_name.to_upper(), loadout.parts.size()]
+			_summary.text = ("  ·  ".join(acts) if not acts.is_empty() else "No actives installed")
+			if _selected == "begin":
+				_summary.text = "Sandbox at %s\n%s" % [map_name(), _summary.text]
+		"map":
+			_context.text = "LOCATION   /   %02d OF %02d" % [map_index + 1, MAPS.size()]
+			_summary.text = "Use left and right to change maps. The test range is available in Sandbox only."
+		"options":
+			_context.text = "SYSTEM"
+			_summary.text = "Adjust sound, controls and display settings, or listen to weapon recordings."
+		"quit":
+			_context.text = "END SESSION"
+			_summary.text = "Close GRAFT and return to your device."
+		_:
+			var location: String = map_name() if map_path() in ChinatownMap.SURVIVAL_MAPS else String(MAPS[0][1])
+			_context.text = "%s   /   20 WAVES" % location.to_upper()
+			_summary.text = "Choose your starting kit and upgrade between waves. Extract after wave 20 or keep fighting."
 
 
 func _on_map_input(event: InputEvent) -> void:
@@ -327,6 +419,7 @@ func _on_map_input(event: InputEvent) -> void:
 
 func cycle_map(step: int) -> void:
 	map_index = posmod(map_index + step, MAPS.size())
+	Sfx.play_menu(&"wheel_tick")
 	_refresh()
 
 
@@ -354,6 +447,7 @@ func open_loadout() -> void:
 
 
 func _on_loadout_closed() -> void:
+	Sfx.play_menu(&"menu_back")
 	loadout = status.menu_loadout()
 	colors = status.menu_colors()
 	_panel.visible = true
@@ -399,6 +493,7 @@ func _dress(body: BodyLoadout) -> void:
 
 
 func _on_kit_cancelled() -> void:
+	Sfx.play_menu(&"menu_back")
 	_dress(loadout)
 	kit.visible = false
 	_panel.visible = true

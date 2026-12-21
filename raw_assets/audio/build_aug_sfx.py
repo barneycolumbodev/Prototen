@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthesizes the Steyr AUG sounds (no third-party audio; see CREDITS.md).
+"""Build the AUG handling cues from CC0 Foley and optional synthetic reports.
 
 Unsuppressed 5.56x45 from a 508 mm barrel: a sharp, high muzzle blast (the
 small, fast case burns hot: a bright "crack-bang" with less low end than the
@@ -71,24 +71,8 @@ def write_all():
         for v in (1, 2, 3, 4):
             w.save(f"aug_shot_{v}", shot(v), -0.5)
         w.save("aug_tail_1", tail(), -5)
-    catch = w.click(0.04, (1900, 3100, 4700), 0.010, bright=1900)
-    # Clear polymer magazine: a hollow knock and the loose rounds shifting inside.
-    hollow = w.band(w.noise(0.09), 350, 2600) * w.env(0.09, 0.001, 0.025)
-    rattle = w.at(0.14, *[(d, w.click(0.03, (2600 + 300 * i, 4100, 6200), 0.006, bright=2600) * g)
-                          for i, (d, g) in enumerate(((0.0, 0.5), (0.018, 0.35), (0.04, 0.42), (0.066, 0.25)))])
-    w.save("aug_reload_start_1", w.at(0.2, (0, w.band(w.noise(0.15), 250, 2400) * np.hanning(int(0.15 * SR)) * 0.4)), -12)
-    w.save("aug_mag_out_1", w.at(0.32, (0, catch), (0.02, hollow * 0.8), (0.03, rattle * 0.7)), -4)
-    clack = w.click(0.08, (1300, 2400, 3900), 0.022, bright=1500)
-    thud = w.band(w.noise(0.07), 90, 900) * w.env(0.07, 0.001, 0.018)
-    w.save("aug_mag_in_1", w.at(0.34, (0, rattle * 0.3), (0.07, clack * 1.1), (0.07, thud * 1.0),
-                                (0.075, hollow * 0.4)), -2)
-    # Cocking handle pulled back (the carrier rides back on its rods), let go: the carrier slams home.
-    pull = w.band(w.noise(0.12), 900, 5200) * np.sin(np.pi * w.t(0.12) / 0.12) ** 2
-    slam = w.click(0.12, (880, 1700, 3000), 0.04, bright=1200)
-    w.save("aug_slide_release_1", w.at(0.42, (0, catch * 0.5), (0.02, pull * 0.45), (0.19, slam * 1.15),
-                                       (0.19, thud * 0.9)), -2)
-    w.save("aug_dry_fire_1", w.at(0.12, (0, w.click(0.05, (2500, 3900, 6000), 0.008))), -8)
-    w.save("aug_reload_cancel_1", w.at(0.15, (0, w.band(w.noise(0.1), 300, 2200) * np.hanning(int(0.1 * SR)))), -14)
+    from build_handling_sfx import action
+    action(out, "aug_")
     print(f"wrote AUG sounds to {out}")
 
 

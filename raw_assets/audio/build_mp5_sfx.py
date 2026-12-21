@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthesizes the MP5 sounds (no third-party audio; see CREDITS.md).
+"""Build the MP5 handling cues from CC0 Foley and optional synthetic reports.
 
 Suppressed 9x19 at about 400 m/s: just over the speed of sound, so a small,
 dry crack survives, but the can eats the blast and leaves a soft, papery
@@ -61,21 +61,8 @@ def write_all():
         for v in (1, 2, 3, 4):
             w.save(f"mp5_shot_{v}", shot(v), -1)
         w.save("mp5_tail_1", tail(), -8)
-    paddle = w.click(0.04, (2300, 3600, 5400), 0.01, bright=2200)
-    rock = w.band(w.noise(0.1), 800, 4600) * np.sin(np.pi * w.t(0.1) / 0.1) ** 2
-    w.save("mp5_reload_start_1", w.at(0.18, (0, w.band(w.noise(0.13), 300, 2600) * np.hanning(int(0.13 * SR)) * 0.4)), -13)
-    w.save("mp5_mag_out_1", w.at(0.26, (0, paddle), (0.015, rock * 0.55)), -5)
-    seat = w.click(0.08, (1100, 2100, 3600), 0.025, bright=1600)
-    slap = w.band(w.noise(0.06), 80, 900) * w.env(0.06, 0.001, 0.016)
-    w.save("mp5_mag_in_1", w.at(0.3, (0, rock * 0.3), (0.07, seat * 1.1), (0.07, slap * 1.1)), -2)
-    # HK slap: palm hits the handle (dull), handle snaps out of the notch, bolt slams home.
-    palm = w.band(w.noise(0.05), 70, 700) * w.env(0.05, 0.001, 0.014)
-    snap = w.click(0.04, (2600, 4000, 6000), 0.008, bright=2500)
-    slam = w.click(0.11, (820, 1600, 2900), 0.04, bright=1100)
-    w.save("mp5_slide_release_1", w.at(0.3, (0, palm * 1.2), (0.004, snap * 0.8), (0.022, slam * 1.15),
-                                         (0.022, slap * 0.8)), -2)
-    w.save("mp5_dry_fire_1", w.at(0.1, (0, w.click(0.05, (2800, 4300, 6500), 0.007))), -9)
-    w.save("mp5_reload_cancel_1", w.at(0.14, (0, w.band(w.noise(0.1), 300, 2200) * np.hanning(int(0.1 * SR)))), -15)
+    from build_handling_sfx import action
+    action(out, "mp5_")
     print(f"wrote MP5 sounds to {out}")
 
 

@@ -3,6 +3,7 @@ extends Control
 ## Temporary top-right meter. White cursor, seaglass fast zone, violet core.
 ## The confirmation can outlive the bar on a short reload.
 
+const Instrument := preload("res://src/ui/instrument.gd")
 const WIDTH: float = 324.0
 const BAR: float = WIDTH - 32.0
 const SEA: Color = RunUi.C_ACCENT
@@ -71,10 +72,8 @@ func _draw() -> void:
 	var accent: Color = _accent()
 	var bar: bool = _icon.visible
 	var h: float = size.y if bar else 58.0
-	var plate := PackedVector2Array([Vector2(12, 0), Vector2(WIDTH, 0), Vector2(WIDTH, h - 12),
-			Vector2(WIDTH - 12, h), Vector2(0, h), Vector2(0, 12)])
 	var pulse: float = smoothstep(GunMechanism.ACTIVE.banner_seconds - 0.20, GunMechanism.ACTIVE.banner_seconds, _flash)
-	draw_colored_polygon(plate, RunUi.C_GLASS.lerp(Color(0.33, 0.12, 0.58, 0.95), pulse))
+	Instrument.plate(self, Rect2(0, 0, WIDTH, h), RunUi.C_GLASS.lerp(Color(0.33, 0.12, 0.58, 0.95), pulse), 12.0)
 	draw_line(Vector2(13, 1), Vector2(WIDTH, 1), Color(accent, 0.55), 2)
 	draw_line(Vector2(1, 13), Vector2(1, 46), accent, 3)
 	var title: String = "ACTIVE RELOAD"
@@ -89,7 +88,11 @@ func _draw() -> void:
 			title = "RELOAD STALLED" if _gun.stall_left > 0.0 else "RECOVERING"
 			if _gun.stall_left > 0.0:
 				sub = "%.1f s" % (ceilf(_gun.stall_left * 10.0) * 0.1)
-	draw_string(_title, Vector2(16, 25), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, accent.lerp(Color.WHITE, pulse))
+	var waiting := _gun.timing == GunMechanism.Timing.WAITING and bar
+	var title_x := 48 if waiting else 16
+	if waiting:
+		Instrument.key(self, Rect2(16, 7, 24, 22), "X", SEA, 17)
+	draw_string(_title, Vector2(title_x, 25), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, accent.lerp(Color.WHITE, pulse))
 	draw_string(ThemeDB.fallback_font, Vector2(16, 45), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, RunUi.C_TEXT)
 	if not bar:
 		return
@@ -97,7 +100,7 @@ func _draw() -> void:
 	draw_rect(Rect2(15, 60, BAR + 2, 15), Color.BLACK)
 	draw_rect(Rect2(16, 61, BAR, 13), Color("424c54"))
 	draw_rect(Rect2(16, 61, x - 16, 13), Color(accent, 0.4))
-	if _gun.timing == GunMechanism.Timing.WAITING:
+	if waiting:
 		var fast: float = BAR * _gun.fast_window()
 		var perfect: float = BAR * _gun.perfect_window()
 		draw_rect(Rect2(WIDTH * 0.5 - fast, 61, fast * 2, 13), SEA)

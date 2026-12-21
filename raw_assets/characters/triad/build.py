@@ -19,7 +19,7 @@ randomly selected from a bank." Rebuilt from the single bomber-jacket man:
   from every garment with the same planes, so whatever a man wears comes
   off with the limb. Flesh caps close the body's cuts; a sleeve just ends.
 - Animation clips are posed with IK (hands on the gun's grips, feet
-  planted) and baked to FK keys per frame (unchanged).
+  planted) and baked to FK keys per frame.
 
 One atlas: the body (and its tattoo/facial-hair map, triad_skin.png) in
 u < 0.5, the wardrobe in 0.5 < u < 0.95, the flesh-cap disc in the strip.
@@ -38,9 +38,10 @@ Run (about 25 minutes at --tex 4096 on 4 cores):
   tools/blender.sh raw_assets/characters/triad/build.py --out assets/characters/triad/triad.gltf --tex 4096 \
       --preview docs/previews/triad
   Fast check (no bakes, flat textures): add --fast --tex 512
-  Animation only (new or changed clips): --fast --tex 512 --out <scratch>/triad.gltf, then copy
-  triad.gltf and triad.bin into assets/characters/triad/ (the mesh comes out the same; keep the
-  textures and the wardrobe as they are). docs/tooling-status.md, 2026-11-15.
+  Animation only (new or changed clips): --fast --tex 512 --out <scratch>/triad.gltf. Compare
+  the mesh and skin buffers before replacing triad.gltf and triad.bin. Blender versions can
+  produce different meshes. In that case transfer only the changed animation channels and
+  their time samples. Keep the textures and wardrobe as they are.
 """
 import argparse
 import json
@@ -598,24 +599,36 @@ def gait(t, T, direction, stride, duty, lift, width=0.12):
     for s, off, sx in (("L", 0.0, 1.0), ("R", 0.5, -1.0)):
         ph = (phase + off) % 1.0
         base = V((width * sx, 0.0, 0.088))
+        forward = direction[1] < 0
         if ph < duty:
             k = ph / duty
             pos = base + d * (stride / 2 - stride * k)
-            up, pitch = 0.0, 0.0
+            # Roll from the heel onto the sole, then pivot around the
+            # ball of the foot. The ankle rises as the heel comes up.
+            pitch = -9 * (1 - ss_f(k / 0.19)) + 21 * ss_f((k - 0.74) / 0.26) if forward else 0
+            up = 0
         else:
             k = (ph - duty) / (1 - duty)
-            e = k * k * (3 - 2 * k)
+            # Enter and leave the swing travelling backwards so the
+            # planted foot is already moving at the ground's speed.
+            e = ss_f(k) - min(0.8, (1 - duty) / duty) * k * (1 - k) * (1 - 2 * k)
             pos = base + d * (-stride / 2 + stride * e)
-            up = lift * math.sin(math.pi * k)
-            pitch = -22 * math.sin(math.pi * k * 0.8) + 12 * math.sin(math.pi * min(k * 1.4, 1.0)) * (1 - k)
+            up = lift * math.sin(math.pi * k) ** 2
+            pitch = (21 - 30 * ss_f((k - 0.16) / 0.68)) if forward else 0
+        if forward:
+            a = math.radians(pitch)
+            toe = 0.211 if pitch > 0 else -0.052
+            up += toe * math.sin(a) + 0.088 * (math.cos(a) - 1)
+            pos.y += toe * (math.cos(a) - 1) - 0.088 * math.sin(a)
         pos.z += up
-        out[f"foot.{s}"] = ankle_target(s, pos, 0.0, pitch if direction[1] < 0 else -pitch * 0.4)
+        out[f"foot.{s}"] = ankle_target(s, pos, 0.0, pitch)
     bob = math.cos(4 * math.pi * phase)
     sway = math.sin(2 * math.pi * phase)
     return out, bob, sway
 
 
 CLIPS = {}
+GAITS = {"walk_f", "walk_b", "walk_l", "walk_r", "run", "flee", "brute_walk", "brute_run", "melee_run"}
 
 
 def clip(name, seconds, loop=True):
@@ -627,8 +640,15 @@ def clip(name, seconds, loop=True):
 
 @clip("idle", 3.0)
 def _idle(t):
-    b = math.sin(2 * math.pi * t / 3.0)
+    ph = 2 * math.pi * t / 3.0
+    b = math.sin(ph)
     p = low_ready_body(b)
+    # The eyes lead the weight shift. Counterbalance the hips through
+    # the spine to keep the neck centred over the planted feet.
+    p["hips_loc"] = (0.013 * b, 0.004 * math.cos(ph), -0.01)
+    p["spine"] = euler(x=2 + 1.4 * b, y=-1.6 * b, z=3 + 1.5 * math.sin(ph + 0.2))
+    p["neck"] = euler(x=2 - b, z=2.4 * math.sin(ph + 0.5))
+    p["head"] = euler(x=3 + 1.6 * math.cos(2 * ph), y=-1.8 * b, z=1 + 5 * math.sin(ph + 0.85))
     p["gun_chest"] = GUN_LOW_CHEST
     return p
 
@@ -636,28 +656,34 @@ def _idle(t):
 @clip("aim", 2.0)
 def _aim(t):
     b = math.sin(2 * math.pi * t / 2.0)
-    p = aim_body(b)
+    p = aim_body(0.34 * b)
+    p["head"] = euler(x=8 - 1.2 * b, y=-5, z=1)
     p["gun_chest"] = GUN_AIM_CHEST
     return p
 
 
-WALK_T, WALK_SPEED = 0.9, 1.4
+WALK_SPEED = 1.4
 RUN_T, RUN_SPEED = 0.66, 4.6
 
 
 def walk_clip(name, direction, stride):
     duty = 0.6
-    T = stride / (duty * WALK_SPEED)
+    side = direction[0] != 0
+    T = 0.6 if side else stride / (duty * WALK_SPEED)
 
     @clip(name, T)
     def _w(t):
-        f, bob, sway = gait(t, T, direction, stride, duty, 0.075, 0.12 if direction[0] == 0 else 0.15)
+        # A lateral shuffle opens and closes the stance without crossing
+        # the legs. Stay low enough to clear the outside foot at full reach.
+        f, bob, sway = gait(t, T, direction, stride, duty, 0.068, 0.24 if side else 0.12)
         lean = 4 * direction[0]
+        fore = abs(direction[1])
         p = {
-            "hips": euler(z=-8 * sway * abs(direction[1]), y=-lean * 0.5), "hips_loc": (0.015 * sway * abs(direction[1]), 0, -0.03 - 0.016 * bob),
-            "spine": euler(x=5 + 2 * direction[1] * -1, z=6 * sway * abs(direction[1])),
-            "chest": euler(x=2, z=2 * sway * abs(direction[1])),
-            "neck": euler(x=4), "head": euler(x=6),
+            "hips": euler(z=-8 * sway * fore, y=-lean * 0.5),
+            "hips_loc": (0.028 * sway, 0, (-0.076 if side else -0.057) - 0.018 * bob),
+            "spine": euler(x=5 - 2 * direction[1], z=6 * sway * fore, y=1.8 * sway),
+            "chest": euler(x=2 - bob * 0.7, z=2 * sway * fore, y=-1.2 * sway),
+            "neck": euler(x=4), "head": euler(x=6 + bob * 0.5, y=-sway + lean * 0.4),
         }
         p.update(f)
         p["gun_chest"] = GUN_WALK_CHEST
@@ -671,7 +697,7 @@ def _run(t):
     p = {
         "hips": euler(x=12, z=-10 * sway), "hips_loc": (0.012 * sway, -0.02, -0.05 - 0.03 * bob),
         "spine": euler(x=6, z=12 * sway), "chest": euler(x=3, z=5 * sway),
-        "neck": euler(x=-8), "head": euler(x=-6),
+        "neck": euler(x=-8, z=-3 * sway), "head": euler(x=-6 + bob * 1.7, z=-3 * sway),
     }
     p.update(f)
     p["gun_chest"] = GUN_PORT_CHEST
@@ -693,6 +719,8 @@ def kneel(hips_z=0.5, hunch=24.0):
 def _cover(t):
     b = math.sin(2 * math.pi * t / 2.4)
     p = kneel(0.52 + 0.006 * b)
+    p["neck"] = euler(x=-7 - 2.5 * b, z=3.5 * b)
+    p["head"] = euler(x=-5 - 3 * b, y=-2 * b, z=6 * math.sin(2 * math.pi * t / 2.4 + 0.4))
     p["gun_chest"] = GUN_COVER_CHEST
     return p
 
@@ -700,7 +728,8 @@ def _cover(t):
 @clip("crouch_aim", 2.0)
 def _crouch_aim(t):
     b = math.sin(2 * math.pi * t / 2.0)
-    p = aim_body(b, crouch=1.0)
+    p = aim_body(0.34 * b, crouch=1.0)
+    p["head"] = euler(x=8 - 1.2 * b, y=-5, z=1)
     p["gun_chest"] = GUN_AIM_CHEST
     return p
 
@@ -722,7 +751,12 @@ def _reload(t):
     tilt = ss(np.array(t / 0.3)) * (1 - ss(np.array((t - 2.1) / 0.3)))
     tilt = float(tilt)
     g = gun_frame((-0.11, -0.31, 1.33), (0.05, -1, -0.15), (0.45, 0, 1))
-    gun = Matrix.lerp(AIM_GUN_ARM, g, tilt) if hasattr(Matrix, "lerp") else (AIM_GUN_ARM if tilt < 0.5 else g)
+    gun = AIM_GUN_ARM.lerp(g, tilt)
+    # Glance down at the magwell, then reacquire before shouldering
+    # the gun. A brief upward jolt as the support hand seats the magazine.
+    look = ss_f(t / 0.42) * (1 - ss_f((t - 1.6) / 0.4))
+    p["head"] = euler(x=8 + 13 * look, y=-5 + 4 * look, z=1 - 6 * look)
+    gun.translation.z += 0.018 * math.exp(-((t - 1.88) / 0.055) ** 2)
     p["gun"] = gun
     keys = [  # time, left hand in gun space (pos), or 'belt'
         (0.0, None), (0.35, (0.08, 0.05, -0.1)), (0.6, (0.07, 0.07, -0.2)), (1.0, "belt"),
@@ -762,8 +796,8 @@ def _stumble(t):
     p["head"] = euler(x=-15 * k * e, z=10 * k)
     p.update(feet(V((0.11 + 0.15 * k, -0.12 + 0.1 * k, 0.088 + 0.05 * k * (1 - e))), V((-0.16, 0.14 + 0.18 * k, 0.088)),
                   l_yaw=-20, r_yaw=-45))
-    p["gun_chest"] = Matrix.Translation(V((0, 0, 0))) @ GUN_AIM_CHEST
-    p["gun_chest"] = GUN_LOW_CHEST if k > 0.4 else GUN_AIM_CHEST
+    drop = ss_f((t - 0.03) / 0.22) * (1 - ss_f((t - 0.55) / 0.33))
+    p["gun_chest"] = GUN_AIM_CHEST.lerp(GUN_LOW_CHEST, drop)
     return p
 
 
@@ -955,8 +989,13 @@ MELEE_READY = {
 @clip("melee_ready", 1.6)
 def _melee_ready(t):
     b = math.sin(2 * math.pi * t / 1.6 * 2)
+    shift = math.sin(2 * math.pi * t / 1.6)
     k = dict(MELEE_READY)
-    k["hips_loc"] = (0.0, -0.03, -0.1 - 0.012 * b)
+    k["hips_loc"] = (0.022 * shift, -0.03 - 0.024 * shift, -0.1 - 0.012 * b)
+    k["hand_l"] = (0.1 - 0.022 * shift, -0.36 - 0.055 * shift, 1.24 - 0.028 * b)
+    k["hand_r"] = (-0.33 + 0.025 * shift, -0.12 + 0.03 * shift, 1.36 + 0.025 * b)
+    k["handle"] = (-0.3 + 0.1 * shift, 0.15 + 0.08 * b, 1.0)
+    k["head"] = (-6 - 1.2 * b, 2 * shift, 0)
     return melee_pose(k, b)
 
 
@@ -1111,8 +1150,12 @@ BRUTE_READY = {
 def _brute_ready(t):
     b = math.sin(2 * math.pi * t / 1.8)
     k = dict(BRUTE_READY)
-    k["hips_loc"] = (0.0, 0.0, -0.07 - 0.012 * b)
+    load = math.sin(2 * math.pi * t / 1.8 - 0.65)
+    k["hips_loc"] = (0.018 * load, 0.0, -0.07 - 0.012 * b)
     k["chest"] = (8 - 2 * b, 0, 4)
+    k["hand_l"] = (0.17 + 0.018 * b, -0.33 - 0.024 * b, 1.26 - 0.026 * b)
+    k["hand_r"] = (-0.27 + 0.016 * load, -0.28 - 0.025 * load, 1.0 - 0.018 * load)
+    k["head"] = (-14 + b, -2 * load, 1.5 * load)
     return brute_pose(k, b)
 
 
@@ -1283,12 +1326,12 @@ def ss_f(t):
 # ---------------------------------------------------------------- the jet troopers (docs/design.md §8.8g)
 # Hanging under a jetpack: the legs dangle, knees a little bent, toes down; the upper body is the aim.
 def hover_legs(b, tuck=0.0):
-    sway = 0.012 * b
+    sway = 0.023 * b
     # In Blender the boots face -Y. Positive X pitch lets the toes
     # hang down and keeps the heel dampers behind the shins.
-    p = feet(V((0.115, -0.02 - 0.06 * tuck, 0.16 + 0.1 * tuck + sway)),
-             V((-0.105, 0.12 + 0.02 * tuck, 0.22 + 0.12 * tuck - sway)), l_yaw=-6, r_yaw=8,
-             l_pitch=34 + 8 * tuck, r_pitch=49 + 7 * tuck)
+    p = feet(V((0.115 + 0.6 * sway, -0.02 - 0.06 * tuck + sway, 0.16 + 0.1 * tuck + sway)),
+             V((-0.105 + 0.6 * sway, 0.12 + 0.02 * tuck - 1.8 * sway, 0.22 + 0.12 * tuck - sway)), l_yaw=-6, r_yaw=8,
+             l_pitch=34 + 8 * tuck + 4 * b, r_pitch=49 + 7 * tuck - 6 * b)
     p["poles"] = {"foot.L": V((0.14, -1.0, 0.45)), "foot.R": V((-0.14, -1.0, 0.55))}
     return p
 
@@ -1297,10 +1340,10 @@ def hover_legs(b, tuck=0.0):
 @clip("jet_hover", 2.4)
 def _jet_hover(t):
     b = math.sin(2 * math.pi * t / 2.4)
-    p = aim_body(b)
+    p = aim_body(0.3 * b)
     p["hips"] = euler(x=8 + 1.5 * b, z=-10)
     p["hips_loc"] = (0.0, 0.0, 0.0)
-    p.update(hover_legs(b))
+    p.update(hover_legs(math.sin(2 * math.pi * t / 2.4 - 0.72)))
     p["gun_chest"] = GUN_AIM_CHEST
     return p
 
@@ -1327,7 +1370,7 @@ def _jet_akimbo(t):
         "spine": euler(x=4 + 1.5 * b), "chest": euler(x=2 + b),
         "neck": euler(x=2), "head": euler(x=4),
     }
-    p.update(hover_legs(b, tuck=0.6))
+    p.update(hover_legs(math.sin(2 * math.pi * t / 1.6 - 0.9), tuck=0.6))
     c = math.radians(AKIMBO_CANT)
     # Rig space (the man faces -Y, his left is +X): the right pistol out at his right at shoulder height. The game's
     # aim layer turns the chest, and the arms with it, onto the target.
@@ -1422,14 +1465,16 @@ def bake_clips():
     GUN_PORT_CHEST = chest_relative({"hips": euler(x=12), "spine": euler(x=6), "chest": euler(x=3),
                                      "hips_loc": (0, -0.02, -0.05)}, PORT_GUN)
     GUN_COVER_CHEST = chest_relative(kneel(0.52), gun_frame((-0.1, -0.34, 0.86), (0.2, -0.85, -0.3)))
-    for name, d, stride in (("walk_f", (0, -1), 0.74), ("walk_b", (0, 1), 0.62), ("walk_l", (1, 0), 0.5), ("walk_r", (-1, 0), 0.5)):
+    for name, d, stride in (("walk_f", (0, -1), 0.74), ("walk_b", (0, 1), 0.62), ("walk_l", (1, 0), 0.34), ("walk_r", (-1, 0), 0.34)):
         walk_clip(name, d, stride)
     baked = {}
     for name, (seconds, loop, fn) in CLIPS.items():
         frames = max(2, int(round(seconds * FPS)))
         data = []
         for f in range(frames + (0 if loop else 1)):
-            data.append(evaluate(fn(f / FPS)))
+            # Sample the whole gait cycle, even if its duration isn't an
+            # integer frame count. Leave timed attacks on their keys.
+            data.append(evaluate(fn(f * seconds / frames if name in GAITS else f / FPS)))
         baked[name] = (data, loop)
         log(f"clip {name}: {frames} frames")
     # Constraints off, then write keys.
@@ -1445,15 +1490,18 @@ def bake_clips():
         ARM.animation_data.action = act
         prev = {}
         for f, frame_pose in enumerate(data + ([data[0]] if loop else [])):
+            # Starting a loop at frame one inserts an extra held frame
+            # on every footfall cycle in Godot.
+            key = f if name in GAITS else f + 1
             for b, (loc, rot) in frame_pose.items():
                 if b in prev and prev[b].dot(rot) < 0:
                     rot = -rot
                 prev[b] = rot
                 PB[b].rotation_quaternion = rot
-                PB[b].keyframe_insert("rotation_quaternion", frame=f + 1)
+                PB[b].keyframe_insert("rotation_quaternion", frame=key)
                 if b in ("hips", "root"):
                     PB[b].location = loc
-                    PB[b].keyframe_insert("location", frame=f + 1)
+                    PB[b].keyframe_insert("location", frame=key)
     ARM.animation_data.action = None
     for p in PB:
         p.rotation_quaternion = (1, 0, 0, 0)
@@ -2231,7 +2279,7 @@ def preview_poses(prefix, guns):
         if name not in BAKED:
             continue
         ARM.animation_data.action = bpy.data.actions[name]
-        scene.frame_set(frame_no + 1)
+        scene.frame_set(frame_no if name in GAITS else frame_no + 1)
         bpy.context.view_layer.update()
         for g in guns.values():
             g.hide_render = True

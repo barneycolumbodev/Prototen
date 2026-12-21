@@ -39,7 +39,7 @@ var _kick_pos: Spring
 var _kick_rot: Spring
 var _sway: Spring
 var _ripple: float = -1.0
-var _bob_t: float = 0.0
+var _stow_glow: float = 0.0
 var _hum: AudioStreamPlayer
 var _script_fire: bool = false
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
@@ -114,6 +114,8 @@ func _build_rig() -> void:
 			anim.seek(0.0, true)
 	# One draw per material instead of one per piece (optimization overhaul C-07).
 	RigidMerge.apply(model)
+	add_to_group(&"suit_painted")
+	repaint(player.colors if player and player.colors else BodyColors.new())
 	muzzle_tip = model.find_child("muzzle_tip", true, false) as Node3D
 	for k: int in 10:
 		var led: Node3D = model.find_child("led_%d" % k, true, false) as Node3D
@@ -144,6 +146,11 @@ func _build_rig() -> void:
 	_update_leds()
 
 
+func repaint(colors: BodyColors) -> void:
+	if colors and model:
+		colors.apply_to_model(model)
+
+
 # ------------------------------------------------------------------ states
 
 func _on_start() -> void:
@@ -160,6 +167,7 @@ func _on_start() -> void:
 
 
 func _on_stop() -> void:
+	_stow_glow = _glow.emission_energy_multiplier
 	_hum.stop()
 	Sfx.play_ui(&"gx4_stow", -3.0, 0.0)
 
@@ -188,13 +196,12 @@ func _on_state_changed(s: State) -> void:
 
 
 func _on_blend(a: float) -> void:
-	# Deploying: a 0 -> 1 in real time; stowing: 1 -> 0. The animation follows.
-	_seek(a * anim_len)
+	_seek(arm_blend(a) * anim_len)
 	if state == State.DEPLOYING:
-		var g: float = clampf((a - 0.55) / 0.45, 0.0, 1.0)
+		var g := smoothstep(0.55, 1.0, a)
 		_glow.emission_energy_multiplier = lerpf(cfg.glow_folded, cfg.glow_armed, g)
 	elif state == State.RECOVERING:
-		_glow.emission_energy_multiplier = lerpf(cfg.glow_folded, cfg.glow_armed, a)
+		_glow.emission_energy_multiplier = lerpf(cfg.glow_folded, _stow_glow, smoothstep(0.0, 1.0, a))
 
 
 func _seek(t: float) -> void:
@@ -242,25 +249,14 @@ func _on_active(real: float) -> void:
 func _update_rig(real: float) -> void:
 	var dt: float = real * TimeControl.player_scale_now()
 	var base: Transform3D = cfg.viewmodel.weapon_transform()
-	# Raise from below during the first part of the deploy (and drop at the end of stowing).
-	var up: float = clampf(blend / cfg.raise_share, 0.0, 1.0)
-	up = 1.0 - pow(1.0 - up, 3.0)
-	var raise: Vector3 = Vector3(0.0, -cfg.raise_drop * (1.0 - up), 0.06 * (1.0 - up))
-	var tilt: Vector3 = Vector3(deg_to_rad(-25.0) * (1.0 - up), 0.0, deg_to_rad(10.0) * (1.0 - up))
-	# Sway against look speed, a little bob when moving.
 	var lv: Vector2 = player.look_velocity if player else Vector2.ZERO
 	_sway.target = Vector3(clampf(-lv.y * 0.0006, -0.06, 0.06), clampf(lv.x * 0.0008, -0.08, 0.08), 0.0)
 	_sway.step(dt)
-	var speed: float = 0.0
-	if player:
-		speed = Vector2(player.velocity.x, player.velocity.z).length()
-	_bob_t += dt * (1.6 + speed * 0.18)
-	var bob: float = sin(_bob_t * TAU) * clampf(speed / 11.0, 0.0, 1.0) * 0.008
 	_kick_pos.step(dt)
 	_kick_rot.step(dt)
-	var off: Transform3D = Transform3D.IDENTITY
-	off = off.translated(raise + Vector3(0.0, bob, 0.0) + _kick_pos.value)
-	off.basis = Basis.from_euler(tilt + _sway.value + _kick_rot.value)
+	var off := ArmRig.carry(arm_blend(blend), cfg.raise_drop, cfg.raise_share, 1.0, player.gait if player else null, _ads)
+	off.origin += _kick_pos.value
+	off.basis *= Basis.from_euler(_sway.value + _kick_rot.value)
 	# LT pulls the arm in toward the centre a touch.
 	var ads_shift: Transform3D = Transform3D(Basis.IDENTITY, Vector3(-0.06, 0.025, -0.02) * _ads)
 	rig.transform = ads_shift * off * base

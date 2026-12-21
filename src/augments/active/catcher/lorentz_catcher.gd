@@ -402,7 +402,7 @@ func _on_state_changed(s: State) -> void:
 
 
 func _on_blend(a: float) -> void:
-	rig.seek(a)
+	rig.seek(arm_blend(a))
 
 
 func _on_active(real: float) -> void:
@@ -419,7 +419,7 @@ func _process(delta: float) -> void:
 	var real: float = TimeControl.real_delta(delta)
 	if not rig.visible:
 		return
-	rig.tick(real, blend, player)
+	rig.tick(real, arm_blend(blend), player)
 	_flash = maxf(0.0, _flash - real * 4.0)
 	_pulse_age += real
 	_update_catcher()

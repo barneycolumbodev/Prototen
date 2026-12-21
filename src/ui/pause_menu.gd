@@ -53,7 +53,7 @@ var _pending: String = ""
 var _cancel: Button
 var _leave: Button
 var _back: Button
-var _hints: Label
+var _adjust_hint: HBoxContainer
 var _recording: int = 0
 var _credit: Label
 var _changes: Label
@@ -129,6 +129,7 @@ func _open() -> void:
 	_tabs[Page.SESSION].visible = not options_only
 	_refresh()
 	_root.visible = true
+	RunUi.reveal(_root)
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_show_page(Page.PREFERENCES if options_only else Page.SESSION)
@@ -170,13 +171,13 @@ func _show_page(page: int) -> void:
 	_pending = ""
 	_sample_player.stop()
 	_page = page
-	_hints.text = "D-pad   Navigate       A   Select" if page == Page.SESSION else "D-pad   Navigate       ‹  ›   Adjust       A   Select"
+	_adjust_hint.visible = page != Page.SESSION
+	RunUi.reveal(_pages[page])
 	_confirm.visible = false
 	_tab_row.visible = true
 	for i: int in _tabs.size():
 		_pages[i].visible = i == page
-		_tabs[i].add_theme_stylebox_override("normal", _style(i == page))
-		_tabs[i].add_theme_color_override("font_color", RunUi.C_ACCENT if i == page else RunUi.C_DIM)
+		RunUi.action(_tabs[i], i == page)
 	var first: Button = _pages[page].get_child(0) as Button
 	first.grab_focus()
 
@@ -186,6 +187,7 @@ func _ask_to_leave(id: String) -> void:
 	_tab_row.visible = false
 	_pages[_page].visible = false
 	_confirm.visible = true
+	RunUi.reveal(_confirm)
 	_back.text = "B   Cancel"
 	_leave.text = "Quit GRAFT" if id == "quit" else "Return to main menu"
 	_notice.text = "This will end your session. You won’t be able to resume it."
@@ -193,6 +195,7 @@ func _ask_to_leave(id: String) -> void:
 
 
 func _go_back() -> void:
+	Sfx.play_menu(&"menu_back")
 	if _pending.is_empty():
 		close()
 		return
@@ -214,33 +217,41 @@ func _build() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_root)
 	_root.add_child(RunUi.wash(0.62))
+	var safe := RunUi.SafeArea.new(22, 12, 12)
+	_root.add_child(safe)
 	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(center)
+	safe.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(828, 628)
+	panel.custom_minimum_size = Vector2(868, 644)
 	var glass: StyleBoxFlat = RunUi.box(false)
-	glass.bg_color = Color(0.025, 0.045, 0.055, 0.97)
-	glass.set_content_margin_all(24)
+	glass.bg_color = Color(RunUi.C_INK, 0.98)
+	glass.border_width_top = 3
+	glass.border_color = RunUi.C_FOCUS
+	glass.border_width_left = 0
+	glass.border_width_bottom = 0
+	glass.border_width_right = 0
+	glass.shadow_color = Color(0, 0, 0, 0.3)
+	glass.shadow_size = 10
+	glass.set_content_margin_all(22)
 	panel.add_theme_stylebox_override("panel", glass)
 	center.add_child(panel)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12)
+	column.add_theme_constant_override("separation", 10)
 	panel.add_child(column)
 	var heading := HBoxContainer.new()
 	column.add_child(heading)
-	_title = RunUi.label("", 30, Color.WHITE)
+	_title = RunUi.label("", 34)
 	_title.add_theme_font_override("font", RunUi.title_font())
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(_title)
-	_context = RunUi.label("", 15, RunUi.C_ACCENT)
+	_context = RunUi.heading("", 18, RunUi.C_DIM)
 	heading.add_child(_context)
 	_tab_row = HBoxContainer.new()
 	_tab_row.add_theme_constant_override("separation", 10)
 	column.add_child(_tab_row)
-	_tab_row.add_child(RunUi.label("LB", 16))
+	_tab_row.add_child(RunUi.keycap("LB"))
 	for i: int in TABS.size():
-		var tab: Button = _button(TABS[i], 16)
+		var tab: Button = _button(TABS[i], 18)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tab.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tab.focus_mode = Control.FOCUS_NONE
@@ -252,7 +263,7 @@ func _build() -> void:
 		list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		column.add_child(list)
 		_pages.append(list)
-	_tab_row.add_child(RunUi.label("RB", 16))
+	_tab_row.add_child(RunUi.keycap("RB"))
 
 	_add(Page.SESSION, "resume", "Resume", close)
 	_add(Page.SESSION, "skip_step", "Skip this step", _on_skip_step)
@@ -309,7 +320,7 @@ func _build() -> void:
 	_confirm.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_confirm.add_theme_constant_override("separation", 10)
 	column.add_child(_confirm)
-	_confirm.add_child(RunUi.label("END THIS SESSION?", 23, RunUi.C_WARN))
+	_confirm.add_child(RunUi.heading("END THIS SESSION?", 28, RunUi.C_WARN))
 	_cancel = _button("Cancel")
 	_cancel.pressed.connect(_go_back)
 	_confirm.add_child(_cancel)
@@ -317,16 +328,23 @@ func _build() -> void:
 	_leave.pressed.connect(_end_session)
 	_confirm.add_child(_leave)
 
-	_notice = RunUi.label("", 16, RunUi.C_TEXT, true)
+	_notice = RunUi.label("", 16, RunUi.C_DIM, true)
 	column.add_child(_notice)
 	var footer := HBoxContainer.new()
 	column.add_child(footer)
-	_hints = RunUi.label("", 16, RunUi.C_ACCENT)
-	_hints.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	footer.add_child(_hints)
+	footer.add_theme_constant_override("separation", 22)
+	RunUi.command(footer, "D-PAD", "Navigate")
+	RunUi.command(footer, "A", "Select")
+	_adjust_hint = HBoxContainer.new()
+	RunUi.command(_adjust_hint, "‹  ›", "Adjust")
+	footer.add_child(_adjust_hint)
+	var space := Control.new()
+	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(space)
 	_back = _button("", 16)
 	_back.focus_mode = Control.FOCUS_NONE
 	_back.pressed.connect(_go_back)
+	RunUi.action(_back, false, RunUi.C_FOCUS, 12)
 	footer.add_child(_back)
 	Settings.changed.connect(_refresh)
 
@@ -379,8 +397,11 @@ static func _style(lit: bool) -> StyleBoxFlat:
 	style.content_margin_left = 16
 	style.content_margin_right = 16
 	if not lit:
-		style.bg_color = Color(0.055, 0.08, 0.095)
-		style.border_color = Color(0.12, 0.16, 0.18)
+		style.bg_color = Color("121e25")
+		style.set_border_width_all(0)
+	else:
+		style.set_border_width_all(0)
+		style.border_width_left = 4
 	return style
 
 
@@ -391,9 +412,12 @@ static func _button(title: String, font_size: int = 19) -> Button:
 	b.custom_minimum_size = Vector2(0, 43)
 	b.add_theme_font_size_override("font_size", font_size)
 	b.add_theme_color_override("font_color", RunUi.C_TEXT)
-	b.add_theme_color_override("font_focus_color", Color.WHITE)
+	b.add_theme_color_override("font_focus_color", RunUi.C_FOCUS)
+	b.add_theme_color_override("font_hover_color", RunUi.C_TEXT)
+	b.focus_entered.connect(func() -> void: Sfx.play_menu(&"wheel_tick", -12.0))
 	b.add_theme_stylebox_override("normal", _style(false))
-	for state: String in ["focus", "hover", "pressed"]:
+	b.add_theme_stylebox_override("hover", _style(false))
+	for state: String in ["focus", "pressed", "hover_pressed"]:
 		b.add_theme_stylebox_override(state, _style(true))
 	return b
 
@@ -401,11 +425,13 @@ static func _button(title: String, font_size: int = 19) -> Button:
 func _add(page: int, id: String, title: String, action: Callable) -> void:
 	var b: Button = _button(title)
 	b.pressed.connect(action)
-	b.focus_entered.connect(func() -> void: _notice.text = HELP[id])
+	b.focus_entered.connect(func() -> void:
+		_notice.text = HELP[id]
+		RunUi.reveal(_notice, 0.12))
 	b.mouse_entered.connect(b.grab_focus)
 	_pages[page].add_child(b)
 	_buttons[id] = b
-	var value := RunUi.label("", 18, RunUi.C_ACCENT)
+	var value := RunUi.heading("", 20, RunUi.C_ACCENT)
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_values[id] = value
@@ -421,9 +447,21 @@ func _add(page: int, id: String, title: String, action: Callable) -> void:
 	stepper.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	stepper.add_theme_constant_override("separation", 0)
 	stepper.add_child(_arrow(id, action, -1))
+	value.custom_minimum_size.x = 100
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if id in ["music", "effects", "voice", "radio"]:
+		value.draw.connect(_draw_level.bind(value))
 	stepper.add_child(value)
 	stepper.add_child(_arrow(id, action, 1))
 	b.gui_input.connect(_adjust.bind(id, action))
+
+
+func _draw_level(value: Label) -> void:
+	var level: int = ["Off", "Low", "Medium", "Full"].find(value.text)
+	for i: int in 3:
+		var height: float = 7 + i * 5
+		value.draw_rect(Rect2(-84 + i * 9, roundf(value.size.y * 0.5) + 8 - height, 6, height),
+				RunUi.C_ACCENT if i < level else RunUi.C_LINE)
 
 
 func _arrow(id: String, action: Callable, step: int) -> Button:
@@ -447,6 +485,7 @@ func _adjust(event: InputEvent, id: String, action: Callable) -> void:
 
 func _step(id: String, action: Callable, direction: int) -> void:
 	_buttons[id].grab_focus()
+	Sfx.play_menu(&"wheel_tick")
 	if id == "look_speed":
 		Settings.step_look_sensitivity(direction)
 	elif id in ["adaptive", "bloom", "renderer", "overlay"]:
@@ -456,7 +495,10 @@ func _step(id: String, action: Callable, direction: int) -> void:
 
 
 func _value(id: String, value: String) -> void:
-	_values[id].text = value
+	if _values[id].text != value:
+		_values[id].text = value
+		if _values[id].is_visible_in_tree():
+			RunUi.reveal(_values[id], 0.14)
 
 
 func _refresh() -> void:

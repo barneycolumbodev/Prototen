@@ -104,7 +104,10 @@
 					"indices":11,
 					"material":0
 				}
-			]
+			],
+			"extras":{
+				"sight_kit":true
+			}
 		}
 	],
 	"textures":[
@@ -219,14 +222,14 @@
 		{
 			"bufferView":8,
 			"componentType":5126,
-			"count":5506,
+			"count":6687,
 			"max":[
 				0.10429999977350235,
 				0.01708090305328369,
 				0.013142064213752747
 			],
 			"min":[
-				-0.10260089486837387,
+				-0.10404250025749207,
 				-0.01559342909604311,
 				-0.01314157247543335
 			],
@@ -235,19 +238,19 @@
 		{
 			"bufferView":9,
 			"componentType":5126,
-			"count":5506,
+			"count":6687,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":10,
 			"componentType":5126,
-			"count":5506,
+			"count":6687,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":11,
 			"componentType":5123,
-			"count":11532,
+			"count":13167,
 			"type":"SCALAR"
 		}
 	],
@@ -302,26 +305,26 @@
 		},
 		{
 			"buffer":0,
-			"byteLength":66072,
+			"byteLength":80244,
 			"byteOffset":464968,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":66072,
-			"byteOffset":531040,
+			"byteLength":80244,
+			"byteOffset":545212,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":44048,
-			"byteOffset":597112,
+			"byteLength":53496,
+			"byteOffset":625456,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":23064,
-			"byteOffset":641160,
+			"byteLength":26334,
+			"byteOffset":678952,
 			"target":34963
 		}
 	],
@@ -333,7 +336,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":664224,
+			"byteLength":705286,
 			"uri":"pistol_57.bin"
 		}
 	]

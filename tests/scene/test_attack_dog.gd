@@ -84,6 +84,16 @@ func test_it_gallops_in_and_bites() -> void:
 	assert_lt(player.health, health, "the bite hurt")
 
 
+func test_released_dog_still_faces_its_direction_of_travel() -> void:
+	var d := _spawn(Vector3(0, 0, 0))
+	d.set_physics_process(false)
+	d.state = AttackDog.State.LUNGE
+	assert_true(d.clinch_grab(player))
+	d._flail(1.0 / 60)
+	d.clinch_drop()
+	assert_gt(d.model.global_basis.x.dot(d.global_basis.z), 0.99, "local +X still points ahead after release")
+
+
 func test_a_head_shot_kills_it() -> void:
 	_place_player(Vector3(0, 0, 9), Vector3(0, 0.4, 0))
 	var d: AttackDog = _spawn(Vector3(0, 0, 0))

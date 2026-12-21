@@ -47,6 +47,25 @@ func test_pistol_uses_baked_pbr_textures() -> void:
 	gun.free()
 
 
+func test_held_finish_reuses_the_atlas_without_repainting_the_world_model() -> void:
+	var scene := load(PISTOL) as PackedScene
+	var held: Node = scene.instantiate()
+	var world: Node = scene.instantiate()
+	preload("res://src/body/equipment_finish.gd").apply_weapon(held)
+	var finish := _meshes(held)[0].get_active_material(0) as ShaderMaterial
+	assert_not_null(finish)
+	for mi: MeshInstance3D in _meshes(held):
+		assert_eq(mi.mesh.get_surface_count(), 1, "the sight hardware has no separate draw")
+		assert_eq(mi.get_active_material(0), finish)
+	var original := _meshes(world)[0].get_active_material(0) as StandardMaterial3D
+	var albedo: Texture2D = finish.get_shader_parameter(&"tex_albedo")
+	var emission: Texture2D = finish.get_shader_parameter(&"tex_emission")
+	assert_eq(albedo, original.albedo_texture)
+	assert_eq(emission, original.emission_texture)
+	held.free()
+	world.free()
+
+
 func test_textures_are_vram_compressed() -> void:
 	for prefix: String in ["res://assets/weapons/pistol_57/textures/pistol_57", "res://assets/characters/fp_arms/textures/fp_arms",
 			"res://assets/weapons/mg42/textures/mg42", "res://assets/characters/fp_arms_mg42/textures/fp_arms_mg42",

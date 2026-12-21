@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthesizes the MG42's belt reload beats, dry fire and draw/holster (no third-party audio).
+"""Build the MG42 handling cues from CC0 Foley and optional synthetic reports.
 
 Since 2026-11-23 the shot and the room tail are real recordings
 (build_mg42_real_sfx.py); the synthesized ones below are kept behind --synth-shot.
@@ -52,10 +52,6 @@ def tail():
     return base * 0.55 + low * 0.6 + refl
 
 
-def metal(sec, freqs, decay, bright=1200):
-    return w.click(sec, freqs, decay, bright=bright)
-
-
 def write_all():
     out = sys.argv[1] if len(sys.argv) > 1 else "assets/audio/sfx"
     w.OUT = out
@@ -66,24 +62,8 @@ def write_all():
         for v in (1, 2, 3, 4):
             w.save(f"mg42_shot_{v}", shot(v))
         w.save("mg42_tail_1", tail(), -3)
-    # Reload beats (names match GunMechanism events through WeaponData.sound_prefix).
-    latch = metal(0.06, (1900, 3300, 5100), 0.02)
-    hinge = w.band(w.noise(0.18), 900, 3000) * np.sin(np.pi * w.t(0.18) / 0.18) ** 2 * (0.5 + 0.5 * np.sin(2 * np.pi * 31 * w.t(0.18)))
-    w.save("mg42_reload_start_1", w.at(0.3, (0, latch), (0.05, hinge * 0.3)), -5)
-    slide = w.band(w.noise(0.2), 600, 4000) * np.sin(np.pi * w.t(0.2) / 0.2) ** 2
-    w.save("mg42_mag_out_1", w.at(0.35, (0, metal(0.05, (1300, 2500, 3900), 0.03)), (0.04, slide * 0.4)), -4)
-    thunk = w.band(w.noise(0.12), 50, 600) * w.env(0.12, 0.001, 0.03)
-    rattle = w.at(0.3, *[(0.02 + 0.028 * i, metal(0.03, (2400 + 90 * i, 3900, 6100), 0.008) * (0.6 - 0.05 * i))
-                         for i in range(8)])
-    w.save("mg42_mag_in_1", w.at(0.45, (0, thunk * 1.3), (0.0, metal(0.08, (900, 1700, 2900), 0.04)), (0.1, rattle * 0.6)), -2)
-    slam = metal(0.12, (700, 1450, 2600), 0.05, bright=900)
-    w.save("mg42_slide_release_1", w.at(0.4, (0, slam), (0, thunk * 1.1), (0.12, metal(0.06, (1800, 3000, 4700), 0.015) * 0.5)), -1)
-    w.save("mg42_reload_cancel_1", w.at(0.2, (0, latch * 0.7)), -8)
-    w.save("mg42_dry_fire_1", w.at(0.15, (0, metal(0.08, (1100, 2200, 3600), 0.02))), -6)
-    # Weapon switch: sling rattle + grip slap.
-    for name, base in (("draw_1", 1.0), ("holster_1", 0.8)):
-        rustle = w.band(w.noise(0.25), 250, 2200) * np.sin(np.pi * w.t(0.25) / 0.25) ** 1.5
-        w.save(name, w.at(0.35, (0, rustle * 0.5), (0.18, metal(0.05, (1600 * base, 2900, 4400), 0.015) * 0.6)), -9)
+    from build_handling_sfx import action
+    action(out, "mg42_")
     print(f"wrote MG42 sounds to {out}")
 
 

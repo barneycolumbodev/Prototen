@@ -6,6 +6,7 @@ extends CanvasLayer
 ## (through walls) and an arrow at the screen edge when he's off screen
 ## (owner, 2026-11-16; HuntConfig.mark_when_left).
 
+const Instrument := preload("res://src/ui/instrument.gd")
 const CALLOUT_TIME: float = 2.6
 const MAX_CALLOUTS: int = 3
 const INDICATOR_TIME: float = 1.4
@@ -17,11 +18,11 @@ var _vignette: Vignette
 var _health: HealthBar
 var _telemetry: BodyTelemetryBar
 var _callouts: VBoxContainer
-var _wave: Label
-var _wave_sub: Label
+var _radio: RadioHud
+var _last_picking := false
+var _banner: Banner
 var _down: Label
 var _hits: Array[Indicator] = []
-var _banner_time: float = 0.0
 var _last_vp: Vector2 = Vector2(-1.0, -1.0)
 var _last_insets: Vector4 = Vector4.ZERO
 var _last_boss_vis: bool = false
@@ -90,7 +91,11 @@ class Vignette:
 		var rad: float = minf(r.size.x, r.size.y) * 0.24
 		for arc: Vector2 in arcs:
 			var ang: float = arc.x - PI * 0.5
-			draw_arc(c, rad, ang - 0.32, ang + 0.32, 18, Color(1.0, 0.18, 0.12, arc.y), 7.0, true)
+			# Dark keyline on bright ground, a luminous core at the exact bearing.
+			var core := Color(1.0, 0.24, 0.14, arc.y)
+			draw_arc(c, rad, ang - 0.32, ang + 0.32, 24, Color(Instrument.INK, arc.y * 0.78), 9.0, true)
+			draw_arc(c, rad, ang - 0.32, ang + 0.32, 24, core, 5.0, true)
+			draw_arc(c, rad, ang - 0.11, ang + 0.11, 9, core.lerp(Color(Instrument.PAPER, arc.y), 0.5), 7.0, true)
 
 	## Alpha across a strip (x = 0 at the screen edge, 1 at its inner side)
 	## for overall alpha `a`: layer i covered the outer (1 - i/STEPS) of it at
@@ -133,8 +138,8 @@ class HealthBar:
 	var heal_glow: float = 0.0
 	var heal_from: float = 1.0
 	var heal_color: Color = Color(1.0, 0.3, 0.22)
-	const W: float = 240.0
-	const H: float = 10.0
+	const W: float = 208.0
+	const H: float = 12.0
 	var _drawn_frac: float = -1.0
 	var _drawn_shown: float = -1.0
 	var _drawn_glow: float = -1.0
@@ -155,9 +160,12 @@ class HealthBar:
 		heal_glow = 1.0
 
 	func _draw() -> void:
-		draw_rect(Rect2(0, 0, W, H), Color(0, 0, 0, 0.45))
-		draw_rect(Rect2(0, 0, W * shown, H), Color(0.85, 0.25, 0.2, 0.7))
-		var col: Color = Color(0.36, 0.86, 0.78) if fraction > 0.35 else Color(1.0, 0.35, 0.3)
+		Instrument.plate(self, Rect2(-34, -13, 252, 54))
+		var col := Instrument.SEA if fraction > 0.35 else Instrument.ALERT
+		draw_rect(Rect2(-25, 3, 17, 6), col)
+		draw_rect(Rect2(-20, -2, 7, 16), col)
+		draw_rect(Rect2(0, 0, W, H), Color(Instrument.STEEL, 0.22))
+		draw_rect(Rect2(0, 0, W * shown, H), Color(Instrument.ALERT, 0.8))
 		draw_rect(Rect2(0, 0, W * fraction, H), col)
 		if heal_glow > 0.0 and fraction > heal_from:
 			# What came back, bright, cooling into the bar.
@@ -165,11 +173,13 @@ class HealthBar:
 			g.a = heal_glow
 			draw_rect(Rect2(W * heal_from, 0, W * (fraction - heal_from), H), g)
 			draw_rect(Rect2(-2, -2, W + 4, H + 4), Color(heal_color, 0.6 * heal_glow), false, 2.0)
+		for i: int in range(1, 5):
+			draw_rect(Rect2(roundf(W * i * 0.2) - 1, 0, 2, H), Instrument.INK)
 		if overshield_fraction > 0.001:
 			var sw: float = W * clampf(overshield_fraction, 0.0, 1.0)
 			draw_rect(Rect2(0, 0, sw, 4.0), Color(1.0, 0.84, 0.34, 0.95))
 			draw_rect(Rect2(-1, -1, W + 2, H + 2), Color(1.0, 0.82, 0.36, 0.65), false, 1.5)
-		draw_rect(Rect2(0, 0, W, H), Color(1, 1, 1, 0.35), false, 1.0)
+		draw_rect(Rect2(0, 0, W * fraction, 2), Color(Instrument.PAPER, 0.29))
 
 
 ## Power Reserve & Stored Heat micro-bars directly beneath HealthBar (Plan 2026 W1.5).
@@ -234,29 +244,76 @@ class BodyTelemetryBar:
 			queue_redraw()
 
 	func _draw() -> void:
-		var pulse: float = 0.55 + 0.45 * sin(pulse_t * 10.0)
-		# Row 0: Power Reserve
-		var a_p: float = alpha_power()
-		var bw: bool = is_brownout_flagged()
-		draw_rect(Rect2(0, 0, W, BAR_H), Color(0, 0, 0, 0.45 * a_p))
-		var p_col: Color = C_WARN if bw else C_POWER
-		var p_a: float = (0.55 + 0.45 * pulse) if bw else a_p
-		draw_rect(Rect2(0, 0, W * power_fraction, BAR_H), Color(p_col, p_a))
-		draw_rect(Rect2(0, 0, W, BAR_H), Color(1, 1, 1, 0.22 * a_p), false, 1.0)
-		if bw and font:
-			draw_string(font, Vector2(W + 8.0, BAR_H + 2.0), "BROWNOUT", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(C_WARN, pulse))
-		# Row 1: Stored Heat
-		var y1: float = BAR_H + GAP
-		var a_h: float = alpha_heat()
-		var ow: bool = is_overheat_flagged()
-		draw_rect(Rect2(0, y1, W, BAR_H), Color(0, 0, 0, 0.45 * a_h))
-		var h_col: Color = C_HEAT_LOW.lerp(C_HEAT_MID, clampf(heat_fraction * 2.0, 0.0, 1.0)) if heat_fraction < 0.5 \
+		var pulse := 0.8 + 0.2 * sin(pulse_t * 10.0)
+		var bw := is_brownout_flagged()
+		var ow := is_overheat_flagged()
+		var p_col := C_WARN if bw else C_POWER
+		var h_col := C_HEAT_LOW.lerp(C_HEAT_MID, clampf(heat_fraction * 2.0, 0.0, 1.0)) if heat_fraction < 0.5 \
 				else C_HEAT_MID.lerp(C_HEAT_HIGH, clampf((heat_fraction - 0.5) * 2.0, 0.0, 1.0))
-		var h_a: float = (0.55 + 0.45 * pulse) if ow else a_h
-		draw_rect(Rect2(0, y1, W * heat_fraction, BAR_H), Color(h_col, h_a))
-		draw_rect(Rect2(0, y1, W, BAR_H), Color(1, 1, 1, 0.22 * a_h), false, 1.0)
-		if ow and font:
-			draw_string(font, Vector2(W + 8.0, y1 + BAR_H + 2.0), "OVERHEAT — NO REGEN", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(C_HEAT_HIGH, pulse))
+		for i: int in 2:
+			var x := i * 121.0
+			var f := power_fraction if i == 0 else heat_fraction
+			var alpha := alpha_power() if i == 0 else alpha_heat()
+			var color := p_col if i == 0 else h_col
+			var flagged := bw if i == 0 else ow
+			draw_rect(Rect2(x + 17, 0, 92, BAR_H), Color(Instrument.STEEL, 0.2))
+			draw_rect(Rect2(x + 17, 0, 92 * f, BAR_H), Color(color, pulse if flagged else alpha))
+			var icon := Color(color, pulse if flagged else maxf(alpha, 0.76))
+			if i == 0:
+				# A lightning bolt for reserve.
+				draw_colored_polygon(PackedVector2Array([Vector2(7, -5), Vector2(1, 4), Vector2(6, 4),
+						Vector2(4, 10), Vector2(12, 0), Vector2(7, 0), Vector2(11, -5)]), icon)
+			else:
+				# A thermometer for heat.
+				draw_rect(Rect2(x + 5, -4, 3, 11), icon)
+				draw_circle(Vector2(x + 6.5, 6), 3.5, icon, true, -1, true)
+		if bw or ow:
+			var warning := "BROWNOUT   " if bw else ""
+			if ow:
+				warning += "OVERHEAT — NO REGEN"
+			var span := font.get_string_size(warning, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 20.0
+			Instrument.plate(self, Rect2(246, -19, span, 28))
+			draw_string(font, Vector2(256, 1), warning, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(Instrument.ALERT, pulse))
+
+
+## Keep the live count in the same place through the arrival, fight and
+## all-clear. The two headings share the same measure in Sandbox and Survival.
+class Banner:
+	extends Control
+	var heading := ""
+	var detail := ""
+	var tint := Instrument.AMBER
+	var _arrival := 0.0
+
+	func display(title: String, value: String, color: Color, announce: bool = false) -> void:
+		if title == heading and value == detail and tint == color:
+			return
+		visible = not title.is_empty()
+		heading = title
+		detail = value
+		tint = color
+		if announce:
+			_arrival = 1.0
+			set_process(true)
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		_arrival = maxf(0.0, _arrival - 4.0 * TimeControl.real_delta(delta))
+		set_process(_arrival > 0.0)
+		queue_redraw()
+
+	func _draw() -> void:
+		if heading.is_empty():
+			return
+		var font := Instrument.FACE
+		var lhs := maxf(90, font.get_string_size(heading, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 24)
+		var rhs := maxf(106, font.get_string_size(detail, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x + 24)
+		var origin := Vector2(-roundf((lhs + rhs) * 0.5), -roundf(9 * _arrival * _arrival))
+		Instrument.plate(self, Rect2(origin, Vector2(lhs + rhs, 32)))
+		draw_rect(Rect2(origin + Vector2(lhs - 1, 6), Vector2(2, 20)), Color(Instrument.STEEL, 0.42))
+		draw_string(font, origin + Vector2(0, 23), heading, HORIZONTAL_ALIGNMENT_CENTER, lhs, 20, Instrument.PAPER)
+		draw_string(font, origin + Vector2(lhs, 22), detail, HORIZONTAL_ALIGNMENT_CENTER, rhs, 18,
+				tint.lerp(Instrument.PAPER, _arrival))
 
 
 ## A boss's name and health across the top (docs/design.md §8.7a), and
@@ -287,10 +344,11 @@ class BossBar:
 		var b: BossBrain = boss.boss
 		var w: float = vp.x * W_SHARE
 		var x0: float = (vp.x - w) * 0.5
-		var y0: float = 40.0
-		var gold: Color = Color(1.0, 0.82, 0.42)
-		draw_string(font, Vector2(x0 + 1.0, 33.0), b.cfg.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0, 0, 0, 0.7))
-		draw_string(font, Vector2(x0, 32.0), b.cfg.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, gold)
+		var y0: float = 40.0 + Settings.hud_insets.y
+		var gold: Color = RunUi.C_GOLD
+		Instrument.plate(self, Rect2(x0 - 9, y0 - 33, w + 18, 51))
+		draw_string(font, Vector2(x0 + 1.0, y0 - 7), b.cfg.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0, 0, 0, 0.7))
+		draw_string(font, Vector2(x0, y0 - 8), b.cfg.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, gold)
 		var f: float = b.health_fraction()
 		draw_rect(Rect2(x0 - 2.0, y0 - 2.0, w + 4.0, 14.0), Color(0, 0, 0, 0.55))
 		draw_rect(Rect2(x0, y0, w * shown, 10.0), Color(0.85, 0.25, 0.2, 0.75))
@@ -324,9 +382,8 @@ class BossBar:
 			var total: float = bw + 12.0 + tw
 			var cx: float = (vp.x - total) * 0.5
 			var pulse: float = 0.75 + 0.25 * sin(t * 8.0)
-			draw_rect(Rect2(cx, cy - 20.0, bw, 28.0), Color(0, 0, 0, 0.6))
-			draw_rect(Rect2(cx, cy - 20.0, bw, 28.0), Color(gold, pulse), false, 2.0)
-			draw_string(font, Vector2(cx, cy + 1.0), "RB", HORIZONTAL_ALIGNMENT_CENTER, bw, 18, Color(gold, pulse))
+			Instrument.plate(self, Rect2(cx - 5, cy - 25, total + 17, 38))
+			Instrument.key(self, Rect2(cx, cy - 20, bw, 28), "RB", Color(gold, pulse), 18)
 			draw_string(font, Vector2(cx + bw + 13.0, cy + 3.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(0, 0, 0, 0.7))
 			draw_string(font, Vector2(cx + bw + 12.0, cy + 2.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(1, 1, 1, pulse))
 
@@ -352,7 +409,9 @@ class HostileMarker:
 		var at := head + Vector3.UP * 0.45
 		var local: Vector3 = cam.global_transform.affine_inverse() * at
 		var sp: Vector2 = cam.unproject_position(at)
-		var inner: Rect2 = Rect2(Vector2(MARGIN, MARGIN), vp - Vector2(MARGIN, MARGIN) * 2.0)
+		var pad := Settings.hud_insets
+		var origin := Vector2(MARGIN + pad.x, MARGIN + pad.y)
+		var inner := Rect2(origin, vp - origin - Vector2(MARGIN + pad.z, MARGIN + pad.w))
 		if local.z < -0.1 and inner.has_point(sp):
 			return [sp, true, Vector2.ZERO]
 		var dir: Vector2 = Vector2(local.x, -local.y)
@@ -362,7 +421,8 @@ class HostileMarker:
 		if dir.length_squared() < 0.0001:
 			dir = Vector2(0.0, 1.0)
 		dir = dir.normalized()
-		var half: Vector2 = vp * 0.5 - Vector2(MARGIN, MARGIN)
+		var half := Vector2(pad.z if dir.x > 0 else pad.x, pad.w if dir.y > 0 else pad.y)
+		half = vp * 0.5 - half - Vector2(MARGIN, MARGIN)
 		var kx: float = half.x / absf(dir.x) if absf(dir.x) > 0.0001 else INF
 		var ky: float = half.y / absf(dir.y) if absf(dir.y) > 0.0001 else INF
 		return [vp * 0.5 + dir * minf(kx, ky), false, dir]
@@ -384,8 +444,8 @@ class HostileMarker:
 			var on_screen: bool = where[1]
 			if on_screen:
 				# A chevron over his head, bobbing, with the distance above it.
-				var s: float = 17.0
-				var tip: Vector2 = pos + Vector2(0.0, sin(t * 4.0) * 4.0)
+				var s: float = 14.0
+				var tip: Vector2 = pos + Vector2(0.0, sin(t * 4.0) * 2.5)
 				var pts: PackedVector2Array = PackedVector2Array([tip + Vector2(-s, -s * 1.5), tip + Vector2(0.0, -s * 0.9), tip + Vector2(s, -s * 1.5), tip])
 				_shape(pts, col, shade)
 				_label(dist, tip + Vector2(-tw * 0.5, -s * 1.5 - 10.0), col, shade)
@@ -406,7 +466,7 @@ class HostileMarker:
 		ring.append(pts[0])
 		draw_polyline(ring, shade, 6.0, true)
 		draw_colored_polygon(pts, col)
-		draw_polyline(ring, Color(TEXT, col.a), 2.0, true)
+		draw_polyline(ring, Color(TEXT, col.a), 1.4, true)
 
 	func _label(text: String, at: Vector2, col: Color, shade: Color) -> void:
 		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, 6, shade)
@@ -631,9 +691,7 @@ class ClinchPrompt:
 		for i: int in items.size():
 			var it: PackedStringArray = items[i]
 			var bw: float = 28.0 if it[0].length() < 2 else 32.0
-			draw_rect(Rect2(x, y - 13.0, bw, 18.0), Color(0, 0, 0, 0.55))
-			draw_rect(Rect2(x, y - 13.0, bw, 18.0), col, false, 1.5)
-			draw_string(font, Vector2(x, y), it[0], HORIZONTAL_ALIGNMENT_CENTER, bw, 12, col)
+			Instrument.key(self, Rect2(x, y - 14, bw, 19), it[0], col, 14)
 			draw_string_outline(font, Vector2(x + bw + 6.0, y + 0.5), it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(0, 0, 0, 0.75))
 			draw_string(font, Vector2(x + bw + 6.0, y + 0.5), it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 			x += widths[i] + gap
@@ -646,10 +704,9 @@ class ClinchPrompt:
 		var pad: float = 8.0 if button != "" else 0.0
 		var total: float = bw + pad + tw
 		var x: float = (vp.x - total) * 0.5
+		Instrument.plate(self, Rect2(x - 5, y - 20, total + 17, 30))
 		if button != "":
-			draw_rect(Rect2(x, y - 16.0, bw, 22.0), Color(0, 0, 0, 0.6))
-			draw_rect(Rect2(x, y - 16.0, bw, 22.0), col, false, 2.0)
-			draw_string(font, Vector2(x, y + 0.5), button, HORIZONTAL_ALIGNMENT_CENTER, bw, 14, col)
+			Instrument.key(self, Rect2(x, y - 16, bw, 22), button, col, 16)
 		draw_string_outline(font, Vector2(x + bw + pad, y + 1.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, 5, Color(0, 0, 0, 0.75))
 		draw_string(font, Vector2(x + bw + pad, y + 1.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, col)
 
@@ -671,13 +728,14 @@ func _ready() -> void:
 	_vignette.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_vignette)
-	_root.add_child(RadioHud.new())
+	_radio = RadioHud.new()
+	_root.add_child(_radio)
 	_health = HealthBar.new()
 	_health.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_health.size = Vector2(HealthBar.W, HealthBar.H)
 	_root.add_child(_health)
 	_telemetry = BodyTelemetryBar.new()
-	_telemetry.font = ThemeDB.fallback_font
+	_telemetry.font = Instrument.FACE
 	_telemetry.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_telemetry.size = Vector2(BodyTelemetryBar.W + 220.0, BodyTelemetryBar.BAR_H * 2.0 + BodyTelemetryBar.GAP + 4.0)
 	_root.add_child(_telemetry)
@@ -685,24 +743,25 @@ func _ready() -> void:
 	_callouts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_callouts.alignment = BoxContainer.ALIGNMENT_END
 	_root.add_child(_callouts)
-	_wave = _label(30)
-	_wave_sub = _label(16)
+	_banner = Banner.new()
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_banner)
 	_down = _label(40)
 	_down.text = "DOWN"
 	_down.visible = false
 	_boss_bar = BossBar.new()
-	_boss_bar.font = ThemeDB.fallback_font
+	_boss_bar.font = Instrument.FACE
 	_boss_bar.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_boss_bar.visible = false
 	_root.add_child(_boss_bar)
 	_marker = HostileMarker.new()
-	_marker.font = ThemeDB.fallback_font
+	_marker.font = Instrument.FACE
 	_marker.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_marker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_marker)
 	_clinch = ClinchPrompt.new()
-	_clinch.font = ThemeDB.fallback_font
+	_clinch.font = Instrument.FACE
 	_clinch.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_clinch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_clinch.visible = false
@@ -741,20 +800,21 @@ func _process(delta: float) -> void:
 		_clinch.step(delta)
 	var vp: Vector2 = _root.get_viewport_rect().size
 	var pad: Vector4 = Settings.hud_insets
-	if vp != _last_vp or _boss_bar.visible != _last_boss_vis or pad != _last_insets:
+	var picking := player != null and player.weapon() != null and player.weapon().wheel_open
+	if vp != _last_vp or _boss_bar.visible != _last_boss_vis or pad != _last_insets or picking != _last_picking:
+		_last_picking = picking
 		_last_insets = pad
 		_last_vp = vp
 		_last_boss_vis = _boss_bar.visible
-		_health.position = Vector2(26.0 + pad.x, vp.y - 40.0 - pad.w)
-		_telemetry.position = Vector2(26.0 + pad.x, vp.y - 27.0 - pad.w)
-		_callouts.position = Vector2(vp.x * 0.5 - 320.0, vp.y - 170.0 - pad.w)
-		_callouts.size = Vector2(640.0, 120.0)
+		_health.position = Vector2(58.0 + pad.x, vp.y - 61.0 - pad.w)
+		_telemetry.position = Vector2(36.0 + pad.x, vp.y - 36.0 - pad.w)
+		# Keep dialogue readable beside an open wheel without covering the
+		# highlighted gun or the release prompt in its centre.
+		_radio.fit_width(WeaponWheelView.side_width(vp, pad.x) if picking else vp.x - pad.x - pad.z - 490.0)
+		_callouts.position = Vector2(vp.x * 0.5 - 320.0, pad.y if picking else vp.y - 170.0 - pad.w)
+		_callouts.size = Vector2(640.0, 40.0 if picking else 120.0)
 		# Under the boss's bar while he's up.
-		var drop: float = pad.y + (52.0 if _boss_bar.visible else 0.0)
-		_wave.position = Vector2(0, 54 + drop)
-		_wave.size = Vector2(vp.x, 40)
-		_wave_sub.position = Vector2(0, 90 + drop)
-		_wave_sub.size = Vector2(vp.x, 24)
+		_banner.position = Vector2(vp.x * 0.5, pad.y + (65 if _boss_bar.visible else 20))
 		_down.position = Vector2(0, vp.y * 0.42)
 		_down.size = Vector2(vp.x, 50)
 	if player:
@@ -775,11 +835,11 @@ func _process(delta: float) -> void:
 			_down.visible = false
 	_health.redraw_if_changed()
 	_telemetry.redraw_if_changed()
-	if _banner_time > -999.0:
-		_banner_time -= delta
-		_wave.modulate.a = clampf(_banner_time, 0.25, 1.0)
 	_update_arcs(delta)
 	_update_marker(delta)
+	# Keep the selection wheel clear of secondary combat information.
+	_banner.visible = not picking and not _banner.heading.is_empty()
+	_clinch.visible = _clinch.visible and not picking
 	if _callouts.get_child_count() > 0:
 		for c: Node in _callouts.get_children():
 			var l: Label = c as Label
@@ -862,8 +922,8 @@ func _on_callout(speaker: String, text: String, _at: Vector3) -> void:
 	l.text = "%s:  %s" % [speaker, text]
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", 17)
-	l.add_theme_color_override("font_color", Color(1.0, 0.86, 0.62))
+	l.add_theme_font_size_override("font_size", 18)
+	l.add_theme_color_override("font_color", RunUi.C_GOLD)
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
 	l.add_theme_constant_override("outline_size", 4)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -880,27 +940,20 @@ func callout_count() -> int:
 
 ## Rolling spawns: a quiet counter instead of the wave banner.
 func _on_score(kills: int, hostiles: int) -> void:
-	_banner_time = -1000.0
 	_left = 0
-	_wave.text = ""
-	_wave_sub.text = "KILLS %d    HOSTILES %d" % [kills, hostiles]
+	_banner.display("KILLS   %d" % kills, "HOSTILES   %d" % hostiles, Instrument.AMBER)
 
 
 func _on_wave(wave: int, left: int) -> void:
 	_left = left if wave > 0 else 0
+	var title := "WAVE   %02d" % wave
 	if wave <= 0:
-		_wave.text = ""
-		_wave_sub.text = ""
-		return
-	if left < 0:
-		_wave.text = "WAVE %d" % wave
-		_wave_sub.text = "incoming"
-		_banner_time = 3.0
+		_banner.display("", "", Instrument.AMBER)
+	elif left < 0:
+		_banner.display(title, "INCOMING", Instrument.AMBER, true)
 	elif left == 0:
-		_wave.text = "WAVE %d CLEARED" % wave
-		_wave_sub.text = ""
-		_banner_time = 3.0
+		_banner.display(title, "CLEARED", Instrument.SEA, true)
 	elif left <= _hunt.mark_when_left:
-		_wave_sub.text = "LAST HOSTILE" if left == 1 else "LAST %d" % left
+		_banner.display(title, "LAST HOSTILE" if left == 1 else "LAST %d" % left, Instrument.ALERT)
 	else:
-		_wave_sub.text = "%d left" % left
+		_banner.display(title, "%d LEFT" % left, Instrument.AMBER)

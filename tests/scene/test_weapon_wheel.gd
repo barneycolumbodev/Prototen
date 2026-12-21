@@ -289,3 +289,21 @@ func test_one_volley_shows_its_strongest_confirmation_even_without_blood() -> vo
 	EventBus.target_hit.emit(&"kill", hit)
 	assert_eq(marker.marker_kind, &"hit", "someone else's shot is ignored")
 	Settings.gore_level = old_level
+
+
+func test_display_cutout_moves_the_instruments_but_never_the_sight() -> void:
+	const Hud := preload("res://src/ui/hud.gd")
+	var view := hud as Hud
+	var saved := Settings.hud_insets
+	Settings.hud_insets = Vector4(91, 12, 85, 16)
+	Settings.hud_insets_changed.emit()
+	await _frames()
+	var vp := view.get_viewport().get_visible_rect().size
+	assert_eq(view._reticle.get_global_rect(), Rect2(Vector2.ZERO, vp))
+	assert_almost_eq(view._ammo.get_global_rect().end.x, vp.x - 85.0 - 24.0, 1.0)
+	assert_almost_eq(view._ammo.get_global_rect().end.y, vp.y - 16.0 - 20.0, 1.0)
+	assert_gt(room.combat_hud._health.global_position.x, 91.0)
+	assert_eq(view._ammo.rounds, weapon.mechanism.loaded())
+	assert_eq(view._ammo.capacity, weapon.mechanism.capacity(), "includes the chamber on a closed bolt")
+	Settings.hud_insets = saved
+	Settings.hud_insets_changed.emit()

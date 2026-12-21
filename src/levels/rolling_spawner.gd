@@ -371,6 +371,7 @@ func _spawn_dog(at: Vector3) -> AttackDog:
 		kills += 1
 		_emit())
 	dogs.append(d)
+	blobs.track(d)
 	spawned_total += 1
 	_cleanup()
 	dog_spawned.emit(d)

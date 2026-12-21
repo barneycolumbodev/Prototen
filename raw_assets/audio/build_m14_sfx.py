@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthesizes the M14/P sounds (no third-party audio; see CREDITS.md).
+"""Build the M14/P handling cues from CC0 Foley and optional synthetic reports.
 
 Suppressed 7.62x51: the can takes most of the muzzle blast (a deep "thump"
 and a pfft), but the bullet is still supersonic, so the crack stays loud.
@@ -57,17 +57,8 @@ def write_all():
         for v in (1, 2, 3):
             w.save(f"m14_shot_{v}", shot(v))
         w.save("m14_tail_1", tail(), -4)
-    latch = w.click(0.05, (2000, 3300, 4900), 0.012, bright=2000)
-    rock = w.band(w.noise(0.12), 700, 4200) * np.sin(np.pi * w.t(0.12) / 0.12) ** 2
-    w.save("m14_reload_start_1", w.at(0.2, (0, w.band(w.noise(0.15), 250, 2200) * np.hanning(int(0.15 * SR)) * 0.4)), -12)
-    w.save("m14_mag_out_1", w.at(0.3, (0, latch), (0.02, rock * 0.5)), -4)
-    seat = w.click(0.1, (950, 1850, 3200), 0.03, bright=1400)
-    slap = w.band(w.noise(0.08), 60, 700) * w.env(0.08, 0.001, 0.02)
-    w.save("m14_mag_in_1", w.at(0.35, (0, rock * 0.35), (0.08, seat * 1.1), (0.08, slap * 1.2)), -2)
-    slam = w.click(0.12, (760, 1500, 2700), 0.045, bright=1000)
-    w.save("m14_slide_release_1", w.at(0.3, (0, latch * 0.6), (0.03, slam * 1.1), (0.03, slap)), -2)
-    w.save("m14_dry_fire_1", w.at(0.12, (0, w.click(0.06, (2600, 4100, 6200), 0.008))), -8)
-    w.save("m14_reload_cancel_1", w.at(0.15, (0, w.band(w.noise(0.1), 300, 2000) * np.hanning(int(0.1 * SR)))), -14)
+    from build_handling_sfx import action
+    action(out, "m14_")
     print(f"wrote M14/P sounds to {out}")
 
 

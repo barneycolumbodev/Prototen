@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synthesizes the Saiga-12K sounds (no third-party audio; see CREDITS.md).
+"""Build Saiga-12K reloads from CC0 Foley and synthesize the loose hull and fire.
 
 12-gauge from a 430 mm barrel, unsuppressed: a heavy broadband bang with a
 deep boom, a slight crack (buck and slugs leave at ~400-450 m/s, just over
@@ -105,21 +105,14 @@ def write_all():
             w.save(f"saiga_db_shot_{v}", db_shot(v))
         w.save("saiga_db_tail_1", db_tail(), -4)
 
-    # Reload beats (names match GunMechanism events through WeaponData.sound_prefix "saiga_").
-    rustle = w.band(w.noise(0.22), 300, 2600) * np.sin(np.pi * w.t(0.22) / 0.22) ** 1.5
-    w.save("saiga_reload_start_1", w.at(0.3, (0, rustle * 0.6)), -12)
-    paddle = metal(0.04, (2100, 3600, 5400), 0.008)
-    scrape = w.band(w.noise(0.16), 500, 3500) * np.sin(np.pi * w.t(0.16) / 0.16) ** 2
-    w.save("saiga_mag_out_1", w.at(0.35, (0, paddle), (0.03, scrape * 0.45), (0.12, metal(0.04, (1500, 2700), 0.01) * 0.4)), -4)
-    thump = w.band(w.noise(0.12), 45, 500) * w.env(0.12, 0.001, 0.03)
-    latch = metal(0.07, (1800, 3100, 4700), 0.02, bright=1500)
-    w.save("saiga_mag_in_1", w.at(0.4, (0, scrape[: int(0.08 * SR)] * 0.35), (0.07, thump * 1.4), (0.075, latch * 1.0)), -2)
-    # Charging handle: a short scrape, then the carrier slams home.
-    slam = metal(0.14, (680, 1380, 2500), 0.06, bright=850)
-    w.save("saiga_slide_release_1", w.at(0.45, (0, scrape[: int(0.06 * SR)] * 0.5), (0.05, slam), (0.05, thump * 1.2),
-                                         (0.16, metal(0.05, (1900, 3100), 0.012) * 0.35)), -1)
-    w.save("saiga_dry_fire_1", w.at(0.15, (0, metal(0.08, (1000, 2050, 3400), 0.02))), -6)
-    w.save("saiga_reload_cancel_1", w.at(0.2, (0, rustle[: int(0.12 * SR)] * 0.5)), -14)
+    from build_handling_sfx import action
+    action(out, "saiga_")
+    # Advance past the legacy reload's random draws to keep the existing
+    # loose hull, ignition and selector samples byte-for-byte reproducible.
+    for sec, partials in ((.22, 0), (.04, 3), (.16, 0), (.04, 2), (.12, 0),
+                          (.07, 3), (.14, 3), (.05, 2), (.08, 3)):
+        w.noise(sec)
+        w.rng.random(2 * partials)  # frequency jitter and phase
 
     # 12-gauge hull on the floor: hollow plastic tock, brass head tick.
     for v in (1, 2):

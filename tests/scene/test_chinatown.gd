@@ -33,6 +33,11 @@ func test_batch_rule() -> void:
 
 func test_map_builds() -> void:
 	assert_gt(map.spawn_points.size(), 12, "spawn points")
+	var skyline := map.atmos.get_node("Skyline") as MeshInstance3D
+	var shore: AABB = skyline.get_aabb()
+	assert_gt(map.player.camera().far, shore.end.z, "the distant city is inside the player camera range")
+	var haze := map.atmos.get_node("LampHaze") as MultiMeshInstance3D
+	assert_gt(haze.multimesh.instance_count, 0, "physical lamps share one haze batch")
 	var shapes: int = 0
 	for b: StaticBody3D in map.static_bodies.values():
 		shapes += b.get_child_count()

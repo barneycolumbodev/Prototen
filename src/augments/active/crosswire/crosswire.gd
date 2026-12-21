@@ -196,7 +196,7 @@ func _on_start() -> void:
 
 
 func _on_blend(amount: float) -> void:
-	rig.seek(amount)
+	rig.seek(arm_blend(amount))
 
 
 func _on_state(next: State) -> void:
@@ -366,7 +366,7 @@ func _process(delta: float) -> void:
 		# Once both pins are out, retract the forks to free the sight line.
 		if deployed == 2 and _flash <= 0.0:
 			_fold = minf(1.0, _fold + dt / cfg.recover_time)
-		var pose: float = minf(blend, 1.0 - _fold)
+		var pose: float = minf(arm_blend(blend), 1.0 - _fold)
 		if _fold > 0.0:
 			rig.seek(pose)
 			if _fold >= 1.0:
@@ -374,4 +374,4 @@ func _process(delta: float) -> void:
 		rig.tick(dt, pose, player)
 		if _glow:
 			_glow.emission = LAMP
-			_glow.emission_energy_multiplier = blend * (0.65 + 1.75 * _flash)
+			_glow.emission_energy_multiplier = arm_blend(blend) * (0.65 + 1.75 * _flash)

@@ -123,7 +123,8 @@ const LOOPS: Array[StringName] = [&"aim", &"idle", &"walk_f", &"walk_b", &"walk_
 const JET_STANCES: Array[StringName] = [&"jet_hover", &"jet_akimbo", &"jet_kick"]
 const UPPER_BONES: Array[StringName] = [&"spine", &"chest", &"neck", &"head", &"clavicle.L", &"clavicle.R",
 		&"upper_arm.L", &"upper_arm.R", &"forearm.L", &"forearm.R", &"hand.L", &"hand.R", &"fingers.L", &"fingers.R", &"weapon"]
-## Clip speeds (raw_assets/characters/triad/build.py): walk 1.4 m/s, run 4.6 m/s, flee 5.2, crawl 0.45.
+## Clip speeds (raw_assets/characters/triad/build.py): run 4.6 m/s, flee 5.2, crawl 0.45.
+## Walks share one phase and scale by their individual step lengths.
 ## The melee sprint (melee_run) is cut like flee.
 ## The chop: 1.0 s long, the blow lands at 0.46 s (CHOP_T, CHOP_HIT there). Vault: 0.6 s.
 const CHOP_CLIP_TIME: float = 1.0
@@ -137,7 +138,12 @@ const BRUTE_RUN_SPEED: float = 4.0
 const POUND_CLIP_HIT: float = 1.0
 const SWING_CLIP_HIT: float = 0.52
 const INTRO_CLIP_TIME: float = 2.8
-const WALK_CLIP_SPEED: float = 1.4
+# Travel of one planted boot in rig metres and the planted fraction
+# of a cycle. Keep in step with walk_clip in the Blender generator.
+const WALK_FORWARD: float = 0.74
+const WALK_BACK: float = 0.62
+const WALK_SIDE: float = 0.34
+const WALK_DUTY: float = 0.6
 const RUN_CLIP_SPEED: float = 4.6
 const FLEE_CLIP_SPEED: float = 5.2
 const CRAWL_CLIP_SPEED: float = 0.45
@@ -162,6 +168,7 @@ static var _sources: Dictionary[StringName, Mesh] = {}
 static var _zone_shapes: Dictionary[StringName, Shape3D] = {}
 static var _plate_shape: BoxShape3D
 static var _ragdoll_shapes: Dictionary[StringName, CapsuleShape3D] = {}
+static var _crossfade: Curve
 
 ## The enemy that owns this body (gets on_part_hit / on_part_burn).
 var owner_node: Node
@@ -222,6 +229,7 @@ var _has_boss_oneshots: bool = false
 var _has_jet_oneshots: bool = false
 var _last_walk_blend: Vector2 = Vector2.INF
 var _last_walk_scale: float = -1.0
+var _last_walk_weight: float = -1.0
 var _last_run_scale: float = -1.0
 var _last_flee_scale: float = -1.0
 var _last_melee_run_scale: float = -1.0
@@ -325,20 +333,21 @@ func _set_stance(s: StringName) -> void:
 func set_motion(local_velocity: Vector3) -> void:
 	if ragdolling:
 		return
-	var speed: float = Vector2(local_velocity.x, local_velocity.z).length()
+	var flat := Vector2(local_velocity.x, local_velocity.z)
+	var speed: float = flat.length()
+	var rig_speed := speed / config.body_scale
 	if pose.injury:
 		pose.injury.speed = speed
 	if _brute_loco:
-		var sc: float = config.body_scale
 		var running: bool = speed > (2.6 if stance == &"brute_run" else 3.2)
 		_set_stance(&"brute_run" if running else (&"brute_walk" if speed > (0.35 if stance == &"brute_walk" else 0.6) else &"brute_ready"))
 		if stance == &"brute_walk":
-			var ws: float = clampf(speed / (BRUTE_WALK_SPEED * sc), 0.5, 1.8)
+			var ws: float = clampf(rig_speed / BRUTE_WALK_SPEED, 0.5, 1.8)
 			if absf(ws - _last_brute_walk_scale) > 0.005:
 				_last_brute_walk_scale = ws
 				_tree.set(&"parameters/brute_walk_speed/scale", ws)
 		elif stance == &"brute_run":
-			var rs: float = clampf(speed / (BRUTE_RUN_SPEED * sc), 0.6, 1.6)
+			var rs: float = clampf(rig_speed / BRUTE_RUN_SPEED, 0.6, 1.6)
 			if absf(rs - _last_brute_run_scale) > 0.005:
 				_last_brute_run_scale = rs
 				_tree.set(&"parameters/brute_run_speed/scale", rs)
@@ -346,27 +355,19 @@ func set_motion(local_velocity: Vector3) -> void:
 	if _melee_loco:
 		_set_stance(&"melee_run" if speed > (1.6 if stance == &"melee_run" else 2.2) else &"melee_ready")
 	if stance == &"loco" and _has_walk:
-		var dir: Vector2 = Vector2(local_velocity.x, local_velocity.z) / maxf(speed, 0.001)
-		var blend: Vector2 = dir * clampf(speed / WALK_CLIP_SPEED, 0.0, 1.0)
-		if blend.distance_squared_to(_last_walk_blend) > 0.0001:
-			_last_walk_blend = blend
-			_tree.set(&"parameters/walk/blend_position", blend)
-		var ws: float = clampf(speed / WALK_CLIP_SPEED, 0.6, 1.6) if speed > 0.2 else 1.0
-		if absf(ws - _last_walk_scale) > 0.005:
-			_last_walk_scale = ws
-			_tree.set(&"parameters/walk_speed/scale", ws)
+		_walk(flat / config.body_scale)
 	elif stance == &"run" and _has_walk:
-		var rs: float = clampf(speed / RUN_CLIP_SPEED, 0.5, 1.4)
+		var rs: float = clampf(rig_speed / RUN_CLIP_SPEED, 0.5, 1.4)
 		if absf(rs - _last_run_scale) > 0.005:
 			_last_run_scale = rs
 			_tree.set(&"parameters/run_speed/scale", rs)
 	elif stance == &"flee":
-		var fs: float = clampf(speed / FLEE_CLIP_SPEED, 0.5, 1.4)
+		var fs: float = clampf(rig_speed / FLEE_CLIP_SPEED, 0.5, 1.4)
 		if absf(fs - _last_flee_scale) > 0.005:
 			_last_flee_scale = fs
 			_tree.set(&"parameters/run_speed_flee/scale", fs)
 	elif stance == &"melee_run" and _has_melee_oneshots:
-		var ms: float = clampf(speed / FLEE_CLIP_SPEED, 0.5, 1.6)
+		var ms: float = clampf(rig_speed / FLEE_CLIP_SPEED, 0.5, 1.6)
 		if absf(ms - _last_melee_run_scale) > 0.005:
 			_last_melee_run_scale = ms
 			_tree.set(&"parameters/melee_run_speed/scale", ms)
@@ -375,6 +376,29 @@ func set_motion(local_velocity: Vector3) -> void:
 		if absf(cs - _last_crawl_scale) > 0.005:
 			_last_crawl_scale = cs
 			_tree.set(&"parameters/crawl_speed/scale", cs)
+
+
+func _walk(v: Vector2) -> void:
+	# Blend on the diamond's edge by distance per step. Mixing independent
+	# clip clocks makes feet pass each other twice during diagonal walks.
+	var steps := Vector2(v.x / WALK_SIDE, v.y / (WALK_FORWARD if v.y >= 0.0 else WALK_BACK))
+	var total := absf(steps.x) + absf(steps.y)
+	var rate := total * WALK_DUTY
+	# At a creep, shorten the stride without slowing the standing breath.
+	var weight := minf(rate / 1.15, 1.0)
+	if absf(weight - _last_walk_weight) > 0.002 or (weight == 0.0 and _last_walk_weight != 0.0):
+		_last_walk_weight = weight
+		_tree.set(&"parameters/step/blend_amount", weight)
+	if total < 0.001:
+		return
+	var blend := steps / total
+	if blend.distance_squared_to(_last_walk_blend) > 0.0001:
+		_last_walk_blend = blend
+		_tree.set(&"parameters/walk/blend_position", blend)
+	var scale_now := clampf(rate, 1.15, 2.6)
+	if absf(scale_now - _last_walk_scale) > 0.005:
+		_last_walk_scale = scale_now
+		_tree.set(&"parameters/walk_speed/scale", scale_now)
 
 
 func play_reload() -> void:
@@ -1609,6 +1633,10 @@ func _setup_gun() -> void:
 
 
 func _setup_animation() -> void:
+	if _crossfade == null:
+		_crossfade = Curve.new()
+		_crossfade.add_point(Vector2.ZERO)
+		_crossfade.add_point(Vector2.ONE)
 	var ap: AnimationPlayer = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	for clip: StringName in LOOPS:
 		if ap.has_animation(clip):
@@ -1633,7 +1661,8 @@ func _setup_animation() -> void:
 	var root: AnimationNodeBlendTree = AnimationNodeBlendTree.new()
 	if _has_walk:
 		var walk: AnimationNodeBlendSpace2D = AnimationNodeBlendSpace2D.new()
-		walk.add_blend_point(_anim(&"aim"), Vector2.ZERO, -1, &"aim")
+		walk.sync_mode = AnimationNodeBlendSpace2D.SYNC_MODE_CYCLIC_CONSTANT
+		walk.cyclic_length = 1.0
 		walk.add_blend_point(_anim(&"walk_f"), Vector2(0, 1), -1, &"walk_f")
 		walk.add_blend_point(_anim(&"walk_b"), Vector2(0, -1), -1, &"walk_b")
 		walk.add_blend_point(_anim(&"walk_l"), Vector2(1, 0), -1, &"walk_l")
@@ -1641,18 +1670,26 @@ func _setup_animation() -> void:
 		root.add_node(&"walk", walk)
 		root.add_node(&"walk_speed", AnimationNodeTimeScale.new())
 		root.connect_node(&"walk_speed", 0, &"walk")
+		root.add_node(&"guard", _stance_clip(ap, &"aim"))
+		root.add_node(&"step", AnimationNodeBlend2.new())
+		root.connect_node(&"step", 0, &"guard")
+		root.connect_node(&"step", 1, &"walk_speed")
 	var trans: AnimationNodeTransition = AnimationNodeTransition.new()
 	trans.xfade_time = 0.3
+	# Preserve the original run-to-chop blend. Its torso motion during
+	# the opening frames determines which zone takes an interrupt shot.
+	if not is_melee:
+		trans.xfade_curve = _crossfade
 	for s: StringName in stances:
 		trans.add_input(String(s))
 	root.add_node(&"stance", trans)
 	for i: int in stances.size():
 		var s: StringName = stances[i]
 		if s == &"loco":
-			root.connect_node(&"stance", i, &"walk_speed")
+			root.connect_node(&"stance", i, &"step")
 			continue
 		var clip_node: StringName = StringName("clip_" + String(s))
-		root.add_node(clip_node, _anim(s))
+		root.add_node(clip_node, _stance_clip(ap, s))
 		var src: StringName = clip_node
 		if s == &"run" or s == &"flee" or s == &"crawl" or s == &"melee_run" or s == &"brute_walk" or s == &"brute_run":
 			var ts_name: StringName = &"crawl_speed" if s == &"crawl" else StringName(String(s) + "_speed")
@@ -1677,6 +1714,8 @@ func _setup_animation() -> void:
 	var react: AnimationNodeOneShot = AnimationNodeOneShot.new()
 	react.fadein_time = 0.08
 	react.fadeout_time = 0.25
+	react.fadein_curve = _crossfade
+	react.fadeout_curve = _crossfade
 	root.add_node(&"react", react)
 	root.add_node(&"clip_stumble", _anim(&"stumble"))
 	root.connect_node(&"react", 0, head)
@@ -1686,12 +1725,19 @@ func _setup_animation() -> void:
 		var reload: AnimationNodeOneShot = AnimationNodeOneShot.new()
 		reload.fadein_time = 0.15
 		reload.fadeout_time = 0.2
+		reload.fadein_curve = _crossfade
+		reload.fadeout_curve = _crossfade
 		reload.filter_enabled = true
 		var sk_path: String = String(_model.get_path_to(skeleton))
 		for b: StringName in UPPER_BONES:
 			reload.set_filter_path(NodePath(sk_path + ":" + String(b)), true)
 		root.add_node(&"reload", reload)
-		root.add_node(&"clip_reload", _anim(&"reload"))
+		# Match the gun's existing reload window, including long pump
+		# and grenade launcher reloads. The AI still owns its timer.
+		var clip := _anim(&"reload")
+		clip.use_custom_timeline = true
+		clip.timeline_length = maxf(0.5, config.reload_time)
+		root.add_node(&"clip_reload", clip)
 		root.connect_node(&"reload", 0, head)
 		root.connect_node(&"reload", 1, &"clip_reload")
 		head = &"reload"
@@ -1710,6 +1756,9 @@ func _add_timed_oneshot(root: AnimationNodeBlendTree, prev: StringName, one: Str
 	var os: AnimationNodeOneShot = AnimationNodeOneShot.new()
 	os.fadein_time = fade_in
 	os.fadeout_time = fade_out
+	if one != &"chop":
+		os.fadein_curve = _crossfade
+		os.fadeout_curve = _crossfade
 	root.add_node(one, os)
 	var clip_name: StringName = StringName("clip_" + String(one))
 	var speed_name: StringName = StringName(String(one) + "_speed")
@@ -1719,6 +1768,19 @@ func _add_timed_oneshot(root: AnimationNodeBlendTree, prev: StringName, one: Str
 	root.connect_node(one, 0, prev)
 	root.connect_node(one, 1, speed_name)
 	return one
+
+
+func _stance_clip(ap: AnimationPlayer, clip: StringName) -> AnimationNodeAnimation:
+	var a := _anim(clip)
+	# Men arriving together breathe and scan independently. Derive the
+	# phase from their appearance without advancing the encounter RNG.
+	if clip in [&"idle", &"aim", &"cover", &"crouch_aim", &"brute_ready", &"jet_hover", &"jet_akimbo"]:
+		var phase := float((look.finish_seed >> 8) & 255) / 256.0
+		a.use_custom_timeline = true
+		a.timeline_length = ap.get_animation(clip).length
+		a.loop_mode = Animation.LOOP_LINEAR
+		a.start_offset = phase * a.timeline_length
+	return a
 
 
 func _anim(clip: StringName) -> AnimationNodeAnimation:

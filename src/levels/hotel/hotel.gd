@@ -88,6 +88,7 @@ func bench_point() -> Vector3:
 ## it's a wall to the men's paths).
 func _build_markers() -> void:
 	super._build_markers()
+	add_child(preload("res://src/levels/hotel/gallery.gd").new())
 	glass = GlassPanes.new()
 	glass.name = "GlassPanes"
 	glass.map = self

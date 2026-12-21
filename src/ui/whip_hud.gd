@@ -93,7 +93,8 @@ func _draw() -> void:
 		draw_circle(at, 6, color, false, 1.4, true)
 	if part.state == ActivePart.State.ACTIVE and (part.is_steering() or part.controller.damaging()):
 		_bead_arrow(center)
-	var edge: Vector2 = size - Vector2(30, 30)
+	var pad := Settings.hud_insets
+	var edge := size - Vector2(30 + pad.z, 30 + pad.w)
 	var font: Font = _font
 	var legend: String = "MW-7    %.1f m" % part.cfg.length
 	draw_string_outline(font, edge - Vector2(360, 0), legend, HORIZONTAL_ALIGNMENT_RIGHT, 360, 25, 4, EDGE)
@@ -115,7 +116,8 @@ func _bead_arrow(center: Vector2) -> void:
 		direction = -direction
 	elif Rect2(Vector2.ZERO, size).has_point(center + direction):
 		return
-	var boundary: Vector2 = center - Vector2(26, 28)
+	var pad := Settings.hud_insets
+	var boundary := center - Vector2(26, 28) - Vector2(pad.z if direction.x > 0 else pad.x, pad.w if direction.y > 0 else pad.y)
 	var tip: Vector2 = center + direction * minf(boundary.x / maxf(absf(direction.x), 0.01), boundary.y / maxf(absf(direction.y), 0.01))
 	var col := Color(LIGHT, clampf(part.tip_speed() / 40.0, 0.45, 1.0))
 	for angle: float in [-0.48, 0.48]:

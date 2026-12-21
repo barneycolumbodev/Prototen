@@ -17,6 +17,7 @@ enum Finish { DEFAULT, MATTE, SATIN, GLOSS, METAL }
 enum Scope { OUTFIT, SUIT, HARDWARE }
 
 const SHADER: Shader = preload("res://src/body/suit_paint.gdshader")
+const EQUIPMENT := preload("res://src/body/equipment_finish.gd")
 const SUIT_CHANNELS: Array[StringName] = [&"helmet", &"visor", &"undersuit", &"torso", &"arms", &"hands", &"legs", &"boots", &"trim", &"lights"]
 const SUIT_LABELS: Array[String] = ["Helmet", "Visor", "Undersuit", "Torso plates", "Arm plates", "Hand plates", "Leg plates", "Boots", "Trim and hardpoints", "Suit lights"]
 const FINISH_NAMES: Array[String] = ["as built", "matte", "satin", "gloss", "metal"]
@@ -50,6 +51,10 @@ const PALETTE: Array[Array] = [
 @export var finishes: Dictionary[StringName, int] = {}
 
 var _region_cache: Dictionary[String, Texture2D] = {}
+# Keep the same fitting alive across a loadout rebuild. A departing arm and
+# its replacement may share the merged mesh for a frame. Preview liveries
+# own their materials independently of the equipped livery.
+var _hardware: Dictionary[BaseMaterial3D, ShaderMaterial] = {}
 static var _lum_cache: Dictionary[String, float] = {}
 
 
@@ -152,8 +157,21 @@ func apply_to_model(root: Node, named: bool = true) -> void:
 				if m == null or m.shader != SHADER:
 					m = _base_material(src)
 					m.set_shader_parameter(&"tex_region", regions)
+					if arms:
+						m.set_shader_parameter(&"prosthetic", true)
+						m.set_shader_parameter(&"service_tile", EQUIPMENT.TILE)
 					mi.set_surface_override_material(i, m)
 				_paint_suit(m, ARMS_REF if arms else SUIT_REF)
+			elif named and EQUIPMENT.is_hardware(src):
+				var surface: BaseMaterial3D = src
+				if NAME_CHANNEL.has(src.resource_name):
+					var ch: StringName = NAME_CHANNEL[src.resource_name]
+					if has(ch) or finish(ch) != Finish.DEFAULT:
+						surface = _plain(src, ch, true)
+				var fitting: ShaderMaterial = EQUIPMENT.hardware(surface, _hardware[src] if _hardware.has(src) else null)
+				_hardware[src] = fitting
+				if mi.get_surface_override_material(i) != fitting:
+					mi.set_surface_override_material(i, fitting)
 			elif named and src.albedo_texture == null and NAME_CHANNEL.has(src.resource_name):
 				var ch: StringName = NAME_CHANNEL[src.resource_name]
 				if has(ch) or finish(ch) != Finish.DEFAULT:

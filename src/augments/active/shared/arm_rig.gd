@@ -21,6 +21,9 @@ var raise_share: float = 0.3
 ## Extra placement the part adds each frame (aim follow, ADS shift).
 var extra: Transform3D = Transform3D.IDENTITY
 
+## Whip simulation, shield recall and projectile/travel clocks read the
+## deployed socket itself. Keep the original deployed oscillation on those.
+var physical_socket: bool = false
 var _bob_t: float = 0.0
 var _drive: Dictionary[String, StandardMaterial3D] = {}
 
@@ -93,23 +96,46 @@ func drive(mat_name: String) -> StandardMaterial3D:
 	return shared
 
 
+## Enter from the elbow on the appropriate side of the view. The wrist
+## unwinds a little later, then settles as the mechanism starts to unfold.
+## Sample both directions from the same deploy fraction so stowing partway
+## through the motion follows the same curve.
+static func carry(blend: float, drop: float, share: float, side: float,
+		gait: Gait, steady: float = 0.0) -> Transform3D:
+	var t := clampf(blend / maxf(share, 0.01), 0.0, 1.0)
+	var raise := smoothstep(0.0, 0.84, t)
+	var fold := 1.0 - smoothstep(0.06, 1.0, t)
+	var travel := 4.0 * raise * (1.0 - raise)
+	var weight := clampf(absf(drop) / 0.34, 0.0, 1.2)
+	var pos := Vector3(side * 0.045 * travel * weight, -drop * (1.0 - raise),
+			0.06 * fold + 0.035 * travel * weight)
+	var rot := Vector3(-0.44 * signf(drop) * fold, side * 0.04 * travel * weight,
+			side * (0.16 * fold - 0.075 * travel) * weight)
+	if gait:
+		var pace := 1.0 - 0.85 * steady
+		var phase := PI * (gait.phase - 0.09)
+		pos += gait.gun_offset(0.36 * pace)
+		pos += Vector3(-0.004 * sin(phase), -0.004 * cos(phase * 2.0), 0.0) * gait.intensity * pace
+		rot.z += 0.009 * sin(phase) * gait.intensity * pace
+	return Transform3D(Basis.from_euler(rot), pos)
+
+
 ## Places the arm for this frame. `real_dt`: real seconds; `blend`: the
 ## part's deploy blend (0..1).
 func tick(real_dt: float, blend: float, player: Player) -> void:
 	var dt: float = real_dt * TimeControl.player_scale_now()
-	var up: float = clampf(blend / maxf(raise_share, 0.01), 0.0, 1.0)
-	up = 1.0 - pow(1.0 - up, 3.0)
-	var raise: Vector3 = Vector3(0.0, -raise_drop * (1.0 - up), 0.06 * (1.0 - up))
-	var tilt: Vector3 = Vector3(deg_to_rad(-25.0) * (1.0 - up), 0.0, 0.0)
 	var lv: Vector2 = player.look_velocity if player else Vector2.ZERO
 	sway.target = Vector3(clampf(-lv.y * 0.0006, -0.06, 0.06), clampf(lv.x * 0.0008, -0.08, 0.08), 0.0)
 	sway.step(dt)
-	var speed: float = 0.0
-	if player:
-		speed = Vector2(player.velocity.x, player.velocity.z).length()
-	_bob_t += dt * (1.6 + speed * 0.18)
-	var bob: float = sin(_bob_t * TAU) * clampf(speed / 11.0, 0.0, 1.0) * 0.008
 	kick_pos.step(dt)
 	kick_rot.step(dt)
-	var off: Transform3D = Transform3D(Basis.from_euler(tilt + sway.value + kick_rot.value), raise + Vector3(0.0, bob, 0.0) + kick_pos.value)
+	var gait := player.gait if player and not physical_socket else null
+	var side := -1.0 if view.eye_position.z > 0.0 else 1.0
+	var off := carry(blend, raise_drop, raise_share, side, gait)
+	if physical_socket:
+		var speed := Vector2(player.velocity.x, player.velocity.z).length() if player else 0.0
+		_bob_t += dt * (1.6 + speed * 0.18)
+		off.origin.y += sin(_bob_t * TAU) * clampf(speed / 11.0, 0.0, 1.0) * 0.008
+	off.origin += kick_pos.value
+	off.basis *= Basis.from_euler(sway.value + kick_rot.value)
 	transform = extra * off * view.weapon_transform()

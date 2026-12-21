@@ -12,6 +12,7 @@ uniform vec3 rim_color : source_color = vec3(0.62, 0.72, 0.85);
 uniform float rim_strength = 0.8;
 uniform float rim_alive : hint_range(0.0, 1.0) = 1.0;
 uniform float fill_light = 0.45;
+#include "res://src/ai/character_light.gdshaderinc"
 #include "res://src/ui/hk09/heat.gdshaderinc"
 // Blood on the coat from hits (0..1), darkening and wetting it.
 uniform float bloodied : hint_range(0.0, 1.0) = 0.0;
@@ -65,10 +66,6 @@ void fragment() {
 	METALLIC = metal;
 	AO = mix(orm.r, 1.0, flay_m);
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float fres = 1.0 - facing;
-	float dist = length(VERTEX);
-	float rim = fres * fres * fres * rim_strength * rim_alive * (0.25 + 0.75 * smoothstep(4.0, 24.0, dist));
-	float fill = fill_light * (0.35 + 0.65 * facing) * (0.5 + 0.5 * smoothstep(3.0, 20.0, dist)) * (0.35 + 0.65 * rim_alive);
-	EMISSION = rim_color * rim + col * fill;
+	EMISSION = character_light(col, NORMAL, facing, length(VERTEX), orm.r);
 	hk09_signature(facing, ALBEDO, EMISSION);
 }

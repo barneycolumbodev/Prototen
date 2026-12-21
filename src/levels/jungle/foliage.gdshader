@@ -40,7 +40,11 @@ void vertex() {
 		float t = TIME * wind_speed;
 		float s1 = sin(t * 1.3 + ph + wp.x * 0.11);
 		float s2 = sin(t * 2.7 + ph * 1.7 + wp.z * 0.13);
-		vec3 sway = vec3(s1 + 0.35 * s2, 0.2 * s2, s2 * 0.9 - 0.35 * s1);
+		// Long gusts cross nearby trees together. Flutter rides that
+		// shared wind and the stems stay pinned to the baked ground.
+		float gust = sin(dot(wp.xz, vec2(0.23, 0.11)) - t * 1.12);
+		vec3 sway = vec3(s1 + 0.32 * s2, 0.14 * s2, s2 * 0.67 - 0.28 * s1);
+		sway = sway * (0.74 + 0.26 * gust) + vec3(0.39, -0.09, 0.23) * gust;
 		wp += sway * (wgt * wind_strength);
 		VERTEX = wp;
 	}
