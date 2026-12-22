@@ -1037,6 +1037,36 @@ The world advances 60 times a second; the camera is drawn in between. Until now 
 
 **First uses paid before the fight (polish plan C3, part, 2026-12-22).** Measured headless in the cloud (`--perf`), the longest frames of a fight were things loaded the first time they were needed. A gun's shot read from storage held one frame for about 175 ms; now `SfxLoader` reads every sound bank on a thread as the game starts. A man's merged meshes were packed on the main thread when he arrived and when he lost his first limb; now `TriadMeshBaker` finishes them on its thread. A new body's vertices and a gun's flattening waited for his first spawn; now `RoleWarmup.run()` does them when the spawner starts (23 steps, 140 ms in the cloud for the whole Survival roster), and a loading screen can run `RoleWarmup.steps()` one a frame before that. Still in one frame: building a man's body on arrival.
 
+### 5.9 Scenes: the operative seen from outside (2026-12-22)
+
+One small system plays every scripted moment that shows the whole operative: executions (§5.10) and his own death (§5.11). Code: `src/cinematics/`.
+
+- **`Puppet`** poses a real skeleton (the operative or a triad man) from a few plain targets: where the hips, hands and feet are, how the back bends, what he looks at, what the gun points at. Feet stay where they were put; hands can hold on to the other man's neck, chin or collar and stay there as both move. Men of different sizes work without new animation.
+- **`PoseTrack`** is a scene's script for one actor: poses on a clock, with easing. **`CineStage`** holds the clock, the blows, the sounds, the blood and slow motion, and puts everything back at the end: camera, HUD, controls, time.
+- **`CineCamera`** leaves the operative's eyes, plays its shots and goes back. It turns and widens on its own to keep both heads in the picture, keeps out of walls, and picks the clearer side.
+- **Nothing is baked.** A new scene is about 40 lines of GDScript, using the gun, the enemy and the injuries that are really there. Wounds, severed limbs and bodies are the ones from the fight (§5.5) and follow the gore setting.
+- **Look at one:** `-- --demo=cinema --moves=<id>,<id> --frames=8 --capture-dir=<dir>` writes a contact sheet per scene (`src/core/debug/cinema_demo.gd`).
+
+### 5.10 Executions (owner, 2026-12-22)
+
+Owner: men who surrender "just crouch there and they don't do anything, and it's really hard to hit them with gunfire, and you can't drop kick them, you can't human shield them, none of it works. I want that to be the switch for the execution toggle to come on." References: Halo's assassinations, Call of Duty, Doom's glory kills, Deus Ex's takedowns.
+
+- **Why nothing worked:** a man who gave up left the group everything looks for. Aim assist, the dropkick, the slide, the Clinch, the blades, explosions and all the actives skipped him. He now goes into a second group (`Enemy.BROKEN`), and everything the player does looks in both (`Enemy.in_reach`). Aim assist counts him at double the angle, so an armed man beside him still wins. He's still no threat to the squad's count or the wave.
+- **When:** he's on his knees with his hands up, cowering, holding his guts in, or crawling, within 2.6 m and in front of you. The prompt is a red **RB EXECUTE**. Hold LT and press RB to take him as a shield instead (**LT+RB SHIELD**).
+- **What you get:** 22 % of your health, 4 seconds off every active's recharge, and nothing can hurt you during it or for 0.8 s after. 2 to 3 seconds each. Tuning: `data/player/execution_default.tres`.
+- **Which one:** `ExecContext` reads the gun in hand, the blade, the installed actives (never the RX-9), whether he's kneeling, prone or facing away, and what's around him. Every move says what it needs; the choice is weighted by kind (a blade in the hand nearly always wins, a drop beside him is favoured), and the last five don't repeat while something else fits.
+
+| Kind | Moves |
+|---|---|
+| Sidearm | Under the chin with a hand on his collar · two in the chest, one in the head · from behind, his head pushed down, one in the nape · .44: the barrel lifts his chin, then the shot · Slagger: a full charge into his stomach |
+| SMG | Held by the shoulder and stitched from belt to head |
+| Shotgun | Boot on his chest, then the blast · the barrel lifts his chin |
+| Rifle | The butt, then a burst on the ground · held out at the brow · his back or a crawling man: boot between the shoulders |
+| Heavy | Clubbed with it · MG42: a long burst that takes him apart · bolter: a bolt in the chest and a pause before it goes off · Kestrel, rail carbine, Fenrir: cut in half · M32: kicked away, a grenade after him |
+| Fire Axe | Split from above, a boot to free it · the head in one swing · an arm, then the neck, like timber · a crawling man: the spine |
+| Cleaver | Collarbone, hand, throat · into the crown · from behind: the throat · a crawling man: neck, twice |
+| Bare hands | Neck broken from behind · knee, then skull · three punches · the boot |
+
 ## 6. Art direction
 
 Decided: see "Visuals" in §2. No anime or cel shading.
