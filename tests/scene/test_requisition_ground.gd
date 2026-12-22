@@ -48,10 +48,15 @@ func test_rail_slug_travels_and_the_hot_body_flies_downrange() -> void:
 	var aim := room.player.camera().global_position.direction_to(chest)
 	robot.pilot._pitch = asin(aim.y)
 	robot.pilot._yaw = atan2(-aim.x, -aim.z)
+	await wait_physics_frames(18)
 	var voice := Sfx._voices_shot[Sfx._next_shot]
+	assert_eq(robot.rail_ready(), 1.0)
 	Input.action_press(&"fire")
-	await wait_physics_frames(87)
+	await wait_physics_frames(3)
 	Input.action_release(&"fire")
+	# The trigger, the slug and the report all in the same few frames.
+	assert_gt(robot._cooldown, 2.0, "no charge for a pilot")
+	assert_eq(robot._charge, 0.0)
 	assert_false(guard.alive)
 	assert_true(voice.stream in Sfx.bank(&"hk09_rail_shot"))
 	var trail := Ballistics._trails[Ballistics._trail_next - 1]

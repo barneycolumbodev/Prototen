@@ -45,5 +45,11 @@ extends Resource
 @export var scanner_height: float
 @export var step_dip: float
 @export var impact_pitch: float
-@export var focus_degrees: float
-@export var focus_sensitivity: float
+@export_group("Pilot")
+## How far off the hull's nose the pilot can fire (a dot product). The arm covers it.
+@export var pilot_arc: float
+## A trigger pulled while the hull is still turning fires when it comes round.
+@export var trigger_buffer: float
+## Seconds before the rails are ready that the breech starts to close. The
+## clunk in hk09_load_1.wav is that far into the file.
+@export var reload_cue: float

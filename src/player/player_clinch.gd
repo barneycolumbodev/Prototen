@@ -591,8 +591,6 @@ func _update_prompt() -> void:
 		if mesh and mesh.mode == MeshArm.Mode.HOLDING and mesh.victim:
 			prompt = &"clinch"
 			prompt_target = mesh.victim
-		else:
-			_offer_swap()
 		return
 	var d: AttackDog = dog_target()
 	if d:
@@ -605,7 +603,6 @@ func _update_prompt() -> void:
 		return
 	var e := prompt_target as Enemy
 	if e == null:
-		_offer_swap()
 		return
 	prompt_brace = e.brace_against(player.global_position, cfg)
 	if e.boss and not e.boss.is_down():
@@ -614,13 +611,6 @@ func _update_prompt() -> void:
 		prompt = &"catch" if e.in_air() else &"clinch"
 	else:
 		prompt = &"braced"
-
-
-## Last in the RB priority order. A deployed forearm can still pulse the cuff.
-func _offer_swap() -> void:
-	prompt_target = player.augments.switchback.acquire()
-	if prompt_target:
-		prompt = &"swap"
 
 
 # ------------------------------------------------------------------ RB from empty hands
@@ -645,8 +635,6 @@ func _press() -> void:
 		var mesh: MeshArm = left_part as MeshArm
 		if mesh and mesh.mode == MeshArm.Mode.HOLDING and mesh.victim:
 			_hand_off(mesh)
-		else:
-			player.augments.switchback.toggle()
 		return
 	var d: AttackDog = dog_target()
 	if d:
@@ -658,7 +646,6 @@ func _press() -> void:
 		return
 	var e := opponent as Enemy
 	if e == null:
-		player.augments.switchback.toggle()
 		return
 	var brace: float = e.brace_against(player.global_position, cfg)
 	if not e.boss and grip() >= brace:

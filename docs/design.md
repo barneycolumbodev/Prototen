@@ -186,14 +186,16 @@ Owner (2026-11-24): "a self-heal augmentation for a quick chunk of health, but i
 
 [Watch two live swaps](previews/xs4_switchback.mp4) · [See the forearm mechanism](previews/xs4_switchback.png)
 
-The XS-4 is built into the left cuff. It costs no capacity, uses no mount or D-pad slot and leaves both triggers and the selected active alone. The wrist turns up and the two illuminated arrows trade places. When a weapon or another augment needs the arm, the dial stays down and the exchange still works.
+An active like the others since 2026-12-22 (owner: "remove the constant RB symbol hanging next to enemies... It should only pop up when I have that active equipped and I'm like actively pressing the button and then I select a player"). Until then it was built in and marked everyone you looked at. RB no longer has anything to do with it.
 
-Aim near a hostile's chest or head at 2.3–36 m. Cyan and amber chevrons mark the target. Tap **RB** (**F** on keyboard) to trade places. The view lands facing the target with movement still relative to your stick. The target staggers, giving you a moment to act. Close interactions, executions and weapon snatches keep priority. You need clear sight and room at both ends. Blocked attempts cost nothing. Bosses, surrendered or restrained enemies and crews operating a fixed gun are excluded.
+Install it (left wrist, 2 capacity, processing ×1.05) and pick its D-pad slot. **Hold LB**: the cuff comes up beside the gun and cyan and amber chevrons mark the man nearest the crosshair, 2.3–36 m off. **Let go** and the two of you trade places. Look away before you let go and nothing happens. A quick tap swaps with whoever is under the crosshair. The gun stays up in the right hand, and with the left hand busy the cuff works out of sight. With LB up the screen shows nothing.
+
+The view lands facing the target with movement still relative to your stick. The target staggers, giving you a moment to act. You need clear sight and room at both ends (NO ROOM). Only an actual swap spends the charge. Bosses, surrendered or restrained enemies and crews operating a fixed gun are excluded. The words LET GO TO SWAP show for the first three swaps, then only for a moment as the mark changes.
 
 - **INCOMING** means you're in a grenadier's landing circle. Wait for the shell to come down, then swap the grenadier into his own blast.
 - **RAIL LOCK** means an HK-09 is charging on your position. Swap with a guard and the cannon finishes its shot at the old lock. Swap with the flying HK-09F itself to interrupt the shot and take its altitude.
 
-One charge takes about four real seconds to recover. Recharge bonuses and Survival refills apply. EMP interrupts the cuff and recharge jamming pauses the refill. Tune it in `data/player/xs4_switchback.tres`. The tests in `tests/scene/test_switchback.gd` use the live projectile and blast simulation in Range 7.
+One charge takes about four real seconds to recover. Recharge bonuses and Survival refills apply. EMP interrupts the cuff and recharge jamming pauses the refill. Tune it in `tools/parts/gen_parts.py` (`data/body/parts/xs4_switchback.tres`). In Survival it drops from wave 1 with three marks (§8.3) and is one of Velocity's starters. The tests in `tests/scene/test_switchback.gd` use the live projectile and blast simulation in Range 7.
 
 ### 3.4a Parts system and the operative (built 2026-11-05)
 
@@ -1148,6 +1150,7 @@ First pass at the marks *(proposal; values in the part files)*:
 | PS-2 Acoustic/Thermal Lure | 1 puck, 6 s, no flash | 2 pucks, 7.5 s, 4 m flash | 2 pucks, 9 s, 5.5 m flash |
 | PD-6 Piledriver | 8 s, 72 punch, 165 full slam over 4 m | 10 s, 88 punch, 205 over 5 m | 12 s, 105 punch, 245 over 6 m |
 | CW-7 Crosswire | 6 s, 42 shock, 105 burst over 2.8 m | 8 s, 54 shock, 130 over 3.5 m | 10 s, 65 shock, 160 over 4.2 m |
+| XS-4 Switchback | 18 m reach, 8 s to recharge, 0.5 s stagger | 26 m, 5.6 s, 0.65 s | 36 m, 4 s, 0.8 s |
 | BL-8 Breakwater | 6 s, 12 hits, 8 m push | 8 s, 18 hits, 11 m push | 10 s, 24 hits, 14 m push |
 
 ### 8.4 Field Terminal requisitions (the reward table)
@@ -1401,7 +1404,7 @@ Anyone firing back can still hit the machine. It keeps every dent, its weapon re
 | Pad | Desktop | Function |
 | --- | --- | --- |
 | Left / right stick | WASD / mouse | Drive and look. The scanner can turn ahead of the chassis. |
-| Hold RT | Hold left mouse | Charge the rail cannon. Track until the diamond freezes, then move off the firing line. Releasing early cancels before lock. |
+| RT | Left mouse | Fire the rail cannon. No charge: the slug and the report go on the trigger (owner, 2026-12-22). The rails take 2.2 s to come back, and a breech clunk says they're ready. Hold RT to keep firing. |
 | RB or R3 | F or V | Sweep the saw through a 126° arc on foot. Start the cut before you reach the target. |
 | LT on foot | Right mouse | Load one leg and stamp. The shock launches nearby fighters into walls. A jump or solid cover beats it. |
 | L3 on foot | Shift | Brace and sprint. After 1.25 m of run-up, ram each target once. Tap again or pull back to brake. |
@@ -1416,7 +1419,7 @@ Anyone firing back can still hit the machine. It keeps every dent, its weapon re
 
 **Survival.** Look for the key from wave 4, particularly on the Handler track. Wave 6 introduces the ground chassis, wave 7 the turbine frame. They share one slot, ground on even waves and flight on odd ones. A map needs a concealed spawn with enough overhead clearance.
 
-Both operators use the same [spring drive](../src/ai/hk09/ground.gd), [lift frame](../src/ai/hk09/flight.gd), armature, weapon charge, cover checks and damage rules. Tune the two drives in `data/enemies/hk09_ground.tres` and `data/enemies/hk09f.tres`, the scanner in `data/enemies/hk09.tres`, and radio marks in `tools/run/gen_pool.py`. The instrument lettering is built by `raw_assets/ui/hk09/build.py`.
+Both operators use the same [spring drive](../src/ai/hk09/ground.gd), [lift frame](../src/ai/hk09/flight.gd), armature, cover checks and damage rules. Only the pilot skips the charge: a machine under its own control still charges for 1.4 s with the coil whine as your warning, and both wait the same 2.2 s after a shot. While you pilot, the gun arm stays up on your aim, the view no longer zooms or slows as you pull the trigger, and a pull while the hull is still turning fires when it comes round. Tune the two drives in `data/enemies/hk09_ground.tres` and `data/enemies/hk09f.tres`, the scanner in `data/enemies/hk09.tres`, and radio marks in `tools/run/gen_pool.py`. The instrument lettering is built by `raw_assets/ui/hk09/build.py`.
 
 ### 8.9 What was built first (2026-11-15)
 

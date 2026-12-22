@@ -94,6 +94,9 @@ POOL = [
     (P, "bl8_breakwater", ["heavy", "tech"], 1.0, 1, False, "",
      {"duration": 6.0, "max_hits": 12, "drive_range": 8.0, "base_damage": 70.0},
      {"duration": 8.0, "max_hits": 18, "drive_range": 11.0, "base_damage": 85.0}),
+    (P, "xs4_switchback", ["mobility", "stealth"], 1.0, 1, False, "Hold LB and look at an enemy to mark them. Let go and the two of you trade places. Nothing is spent until you swap.",
+     {"reach": 18.0, "disorient_s": 0.5, "regen_per_s": 0.125},
+     {"reach": 26.0, "disorient_s": 0.65, "regen_per_s": 0.18}),
     # ---------------------------------------------------------- passives
     (P, "nl3_cortical_uplink", ["tech"], 1.0, 1, False, "", {}, {}),
     (P, "tg6_threat_graph", ["precision", "tech"], 1.0, 3, False, "", {}, {}),
@@ -160,7 +163,7 @@ DOCTRINES = [
      ["pistol_57", "mp5", "m14p"], (0.36, 0.86, 0.78, 1.0)),
     ("Velocity", "Run-and-gun hyper-mobility: synaptic accelerator, electroactive myofibrils, vestibular stabilizer. Feeds mobility and close range.",
      ["sa2_synaptic_accelerator", "em2_myofibrils", "vs1_vestibular_stabilizer"],
-     ["vj4_vector_thrusters", "mw7_monofilament_whip", "hv3_harvester_hive"], "mobility", "close",
+     ["vj4_vector_thrusters", "mw7_monofilament_whip", "hv3_harvester_hive", "xs4_switchback"], "mobility", "close",
      ["vj4_vector_thrusters", "kd4_gyro_knees", "fr2_modular_rails", "pd6_piledriver", "km1_kinetic_dynamo",
       "ql2_mag_holsters", "af1_aero_shroud", "sp6_sprint_pistons", "ft1_fast_twitch", "sr7_stim_reservoir"],
      ["mp5", "glock22", "saiga12k", "aug"], (0.32, 0.78, 1.0, 1.0)),

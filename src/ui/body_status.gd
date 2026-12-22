@@ -1066,7 +1066,7 @@ func _header_text() -> String:
 	var controls := "D-pad  Browse    " + ("" if locked else "X  Active slot    ") + "LB  Colours    Y  Helmet    RS  Scroll stats" + ("" if menu_mode else "    LT  Zoom")
 	var title := "[font_size=24][b]LOADOUT[/b][/font_size]    [color=%s]%s[/color]    [color=%s]%d / %d capacity  ·  %.0f kg[/color]" % [
 			C_NAME, working.display_name, C_DIM, working_body.capacity_used, working_body.capacity_total(), working_body.mass_kg]
-	var kit := "  ".join(acts) + warn + "    [color=#83e6ef]XS-4  ·  RB swaps at range  ·  built in[/color]"
+	var kit := "  ".join(acts) + warn
 	return title + "\n" + kit + "\n[color=%s]%s[/color]" % [C_DIM, controls]
 
 

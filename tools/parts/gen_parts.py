@@ -664,6 +664,15 @@ active("bl8_breakwater", "BL-8 Breakwater", "BL-8", BACK, "breakwater/breakwater
        extra=["duration = 10.0", "max_hits = 24", "drive_range = 14.0", "drive_speed = 13.0", "base_damage = 100.0", "bonus_damage = 145.0"])
 
 
+active("xs4_switchback", "XS-4 Switchback", "XS-4", ARMS, "switchback/switchback.gd", "switchback/switchback_data.gd", 1.1, 10, 5, 2,
+       "Hold LB and look at a man to mark him. Let go to trade places. Put him where the grenade lands or in front of a rail lock.",
+       [("processing", 1.05, "the exchange is timed by a co-processor")],
+       "Nothing is spent unless you swap. Works with either hand busy, and your gun stays up.",
+       (0.08, 0.56, 0), (1, 0, 0.25, 0, 1), (0, 0),
+       scene="res://assets/augments/xs4_switchback/xs4.gltf", view=vm((-0.165, 0.22, 0.447), (0.435, 0.04, -0.333)),
+       extra=["reach = 36.0", "min_gap = 2.3", "cone_deg = 5.0", "retain_deg = 1.1", "disorient_s = 0.8", "wrist_roll_deg = 35.0",
+              "raise_s = 0.14", "pulse_s = 0.34", "fov_deg = 6.0", "rumble_fire = Vector3(0.48, 0.32, 0.12)"])
+
 active("rk8_requisition_key", "RK-8 Requisition Key", "RK-8", BACK,
        "requisition/requisition_key.gd", "requisition/requisition_key_data.gd", 1.6, 15, 8, 2,
        "Aim at a Hunter-Killer and tap LB. Keep it in sight until the link takes. Pilot it for up to 45 seconds. Tap LB again to cut the link.",

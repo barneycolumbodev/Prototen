@@ -1751,7 +1751,7 @@ func _process(delta: float) -> void:
 		s.rig.show_offhand(delta, data)
 	else:
 		s.rig.hide_offhand()
-		var wrist := _player.augments and _player.augments.switchback.feedback.show_arm()
+		var wrist := _player.augments and _player.augments.switchback and _player.augments.switchback.feedback.show_arm()
 		s.rig.set_support_hidden(wrist or hand_k > 0.05 or (data.akimbo and not _player.hand_free(&"left", self)))
 	s.rig.set_slide(s.motion.slide * data.slide_travel)
 	if data.barrel_travel > 0.0:

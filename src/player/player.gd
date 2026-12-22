@@ -918,7 +918,7 @@ func _process(delta: float) -> void:
 	shot_fov_punch = move_toward(shot_fov_punch, 0.0, (shot_fov_punch * 14.0 + 2.0) * real_dt)
 	fov_clinch_deg = move_toward(fov_clinch_deg, 0.0, (absf(fov_clinch_deg) * 9.0 + 1.0) * real_dt)
 	var melee_fov: float = melee_weapon.fov_scale() if melee_weapon else 1.0
-	var pulse := fov_punch_deg + shot_fov_punch + fov_clinch_deg + augments.switchback.feedback.fov
+	var pulse := fov_punch_deg + shot_fov_punch + fov_clinch_deg + (augments.switchback.feedback.fov if augments.switchback else 0.0)
 	_camera.fov = Settings.vertical_fov * fov_scale * fov_extra_scale * melee_fov + fov_add_deg + _move_fov + pulse
 	if delta > 0.0:
 		var measured: Vector2 = Vector2(-angle_difference(_last_yaw, yaw), angle_difference(_last_pitch, pitch)) / delta

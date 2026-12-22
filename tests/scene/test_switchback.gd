@@ -1,5 +1,5 @@
 extends GutTest
-## Real player, capsules, shoulder input, grenades and rail rounds in Range 7.
+## Real player, capsules, LB, grenades and rail rounds in Range 7.
 
 var room: TestRoom
 var player: Player
@@ -12,7 +12,7 @@ func before_each() -> void:
 	add_child_autofree(room)
 	room.shooting_range.clear_targets()
 	player = room.player
-	cuff = player.augments.switchback
+	_wear([&"xs4_switchback"])
 	player.global_position = Vector3(0, 0, 9)
 	player.set_view(0.0, -0.045)
 	player.reset_camera_smoothing()
@@ -23,6 +23,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	Input.action_release(&"active_use")
 	Input.action_release(&"clinch")
 	TimeControl.reset()
 	Ballistics.clear()
@@ -41,55 +42,90 @@ func _man(z: float, role := "gunman") -> Enemy:
 	return man
 
 
-func _rb() -> void:
+func _wear(actives: Array[StringName]) -> void:
+	var lo := BodyLoadout.new()
+	for id: StringName in [&"sa2_synaptic_accelerator"] + actives:
+		lo.install(LoadoutStore.LIBRARY.find(id))
+	player.apply_loadout(lo)
+	cuff = player.augments.switchback
+
+
+## Hold LB long enough to mark, then let go.
+func _lb(held := 10) -> void:
+	Input.action_press(&"active_use")
+	await wait_physics_frames(held)
+	Input.action_release(&"active_use")
+	await wait_physics_frames(3)
+
+
+func test_nothing_shows_until_lb_is_held_and_rb_never_swaps() -> void:
+	var man := _man(0.0)
+	await wait_physics_frames(5)
+	assert_eq(player.clinch.prompt, &"")
+	assert_false(cuff.sight.visible)
+	assert_null(cuff.target)
 	Input.action_press(&"clinch")
-	await wait_physics_frames(2)
+	await wait_physics_frames(3)
 	Input.action_release(&"clinch")
+	await wait_physics_frames(3)
+	assert_almost_eq(man.global_position.z, 0.0, 0.05, "RB does nothing at range")
+	Input.action_press(&"active_use")
+	await wait_physics_frames(12)
+	assert_true(cuff.sight.visible)
+	assert_eq(cuff.target, man)
+	assert_eq(cuff.charge_fraction(), 1.0, "looking is free")
+	# Look away before letting go: the swap is called off for nothing.
+	player.set_view(PI * 0.5, 0.0)
+	await wait_physics_frames(3)
+	Input.action_release(&"active_use")
+	await wait_physics_frames(3)
+	assert_almost_eq(man.global_position.z, 0.0, 0.05)
+	assert_eq(cuff.charge_fraction(), 1.0)
+	_wear([])
 	await wait_physics_frames(2)
+	assert_null(player.augments.switchback, "not equipped, not there")
 
 
-func test_full_loadout_retains_both_hands_and_selection_across_swap() -> void:
+func test_a_busy_left_hand_and_the_selection_survive_a_swap() -> void:
 	var lo := preload("res://data/body/loadout_default.tres").copy()
+	lo.remove(&"gx4_gauss_arm")
 	lo.install(LoadoutStore.LIBRARY.find(&"bw6_fan_shield"))
+	lo.install(LoadoutStore.LIBRARY.find(&"xs4_switchback"))
 	player.apply_loadout(lo)
 	var aug := player.augments
+	cuff = aug.switchback
 	assert_eq(aug.parts.size(), 3)
 	aug.select(2)
 	aug.use_selected()
 	aug.select(3)
-	aug.use_selected()
 	var man := _man(0.0)
 	await wait_physics_frames(4)
-	assert_eq(player.clinch.prompt, &"swap")
-	await _rb()
+	await _lb()
 	assert_almost_eq(player.global_position.z, 0.0, 0.01)
 	assert_almost_eq(man.global_position.z, 9.0, 0.01)
 	assert_eq(aug.selected, 3)
-	assert_same(player.hands[&"left"], aug.part(3))
-	assert_same(player.hands[&"right"], aug.part(2))
+	assert_same(player.hands[&"left"], aug.part(2))
 	assert_lt(player.camera_lag.length(), 0.01)
 	assert_lt(player.look_velocity.length(), 1.0)
 	assert_gt(-player.camera().global_basis.z.dot(Vector3.BACK), 0.98)
 	assert_false(cuff.feedback.arm.visible)
 	player.apply_loadout(lo.copy())
-	await _rb()
+	cuff = aug.switchback
+	await _lb()
 	assert_almost_eq(player.global_position.z, 0.0, 0.01)
-	assert_false(cuff.can_start())
+	assert_false(cuff.can_start(), "changing kit doesn't refill it")
 
 
-func test_no_selected_actives_and_a_second_swap_after_refill() -> void:
-	player.apply_loadout(BodyLoadout.new())
-	assert_eq(player.augments.selected, 0)
-	assert_true(player.augments.parts.is_empty())
+func test_a_second_swap_after_refill() -> void:
 	var man := _man(0.0)
 	await wait_physics_frames(3)
-	await _rb()
+	await _lb()
 	assert_almost_eq(man.global_position.z, 9.0, 0.01)
 	assert_false(cuff.can_start())
 	await wait_physics_frames(40)
 	cuff.advance_cooldown(4.0)
 	assert_true(cuff.can_start())
-	await _rb()
+	await _lb()
 	assert_almost_eq(player.global_position.z, 9.0, 0.01)
 	assert_almost_eq(man.global_position.z, 0.0, 0.01)
 
@@ -106,19 +142,20 @@ func test_obstruction_unsafe_arrival_and_emp_spend_nothing() -> void:
 	room.add_child(block)
 	await wait_physics_frames(2)
 	assert_null(cuff.acquire())
-	await _rb()
+	await _lb()
 	assert_null(cuff.target)
 	assert_eq(cuff.charge_fraction(), 1.0)
 	# Clear sight, but only the man's 30 cm radius fits by the wall.
 	block.global_position = Vector3(0.54, 1, 0)
 	await wait_physics_frames(2)
 	assert_null(cuff.acquire())
-	await _rb()
+	assert_true(cuff.no_room)
+	await _lb()
 	assert_null(cuff.target)
 	assert_eq(cuff.charge_fraction(), 1.0)
 	block.queue_free()
 	player.augments.emp(2.0, 0.0)
-	await _rb()
+	await _lb()
 	assert_eq(cuff.charge_fraction(), 1.0)
 	assert_almost_eq(player.global_position.z, 9.0, 0.01)
 	assert_almost_eq(man.global_position.z, 0.0, 0.01)
@@ -136,7 +173,7 @@ func test_grenadier_inherits_his_own_landing_ring() -> void:
 	assert_eq(man.lobs, 1)
 	await wait_physics_frames(65)
 	assert_eq(cuff.hazard(), "INCOMING")
-	await _rb()
+	await _lb(3)
 	assert_true(cuff.feedback.arm.visible)
 	assert_true(man.alive)
 	await wait_physics_frames(43)
@@ -162,7 +199,7 @@ func test_airborne_hunter_finishes_its_charge_on_the_swapped_guard() -> void:
 	assert_eq(cuff.hazard(), "RAIL LOCK")
 	assert_eq(bot.state, HunterKiller.State.FLIGHT)
 	assert_lt(bot._charge, bot.config.cannon.charge_time - bot.config.lock_seconds)
-	await _rb()
+	await _lb(3)
 	assert_true(guard.alive)
 	await wait_physics_frames(40)
 	assert_false(guard.alive)
@@ -184,13 +221,13 @@ func test_swapping_the_flyer_takes_its_altitude_and_breaks_its_charge() -> void:
 	roof.add_child(ceiling)
 	room.add_child(roof)
 	roof.global_position = old + Vector3.UP * 2.15
-	await _rb()
+	await _lb(3)
 	assert_almost_eq(player.global_position.z, old.z, 0.01)
 	assert_eq(cuff.charge_fraction(), 1.0)
 	roof.queue_free()
 	await wait_physics_frames(2)
 	var at := bot.global_position
-	await _rb()
+	await _lb(3)
 	assert_gt(at.y, 2.0)
 	assert_lt(player.global_position.distance_to(at), 0.3)
 	assert_lt(bot.global_position.distance_to(old), 0.2, "%s -> %s" % [old, bot.global_position])
