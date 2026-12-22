@@ -62,6 +62,7 @@ var _last_casing: float = -10.0
 
 func _ready() -> void:
 	_rng.randomize()
+	SfxLoader.start(DIR)
 	_make_buses()
 	# Small, single-variant graft cues. Resolve them before the first activation.
 	for cue: StringName in [&"vj4_burn", &"ps2_pop", &"ps2_echo", &"ps2_flash", &"sr1_scan",
@@ -110,6 +111,10 @@ func _ready() -> void:
 	_apply_bus_volumes()
 
 
+func _exit_tree() -> void:
+	SfxLoader.stop()
+
+
 func _on_scene_changed() -> void:
 	for p: AudioStreamPlayer3D in _voices3d:
 		p.stop()
@@ -147,7 +152,10 @@ func set_room(size: float) -> void:
 
 func bank(name: StringName) -> Array:
 	if not _banks.has(name):
-		var streams: Array = []
+		var streams: Array = SfxLoader.take(name)
+		if not streams.is_empty() or SfxLoader.is_done():
+			_banks[name] = streams
+			return streams
 		for i: int in range(1, 9):
 			var path: String = "%s%s_%d.wav" % [DIR, name, i]
 			if not ResourceLoader.exists(path):

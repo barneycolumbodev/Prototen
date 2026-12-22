@@ -406,7 +406,7 @@ class HostileMarker:
 	## Where the marker for `e` goes: [screen point, on screen, edge direction].
 	func place(e: Node3D, vp: Vector2) -> Array:
 		var head := (e as HunterKiller).head_position() if e is HunterKiller else (e as Enemy).body.head_position()
-		var at := head + Vector3.UP * 0.45
+		var at := SmoothMotion.drawn_point(e, head) + Vector3.UP * 0.45
 		var local: Vector3 = cam.global_transform.affine_inverse() * at
 		var sp: Vector2 = cam.unproject_position(at)
 		var pad := Settings.hud_insets

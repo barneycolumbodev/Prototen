@@ -79,6 +79,7 @@ func _ready() -> void:
 	health = config.health
 	add_to_group(&"enemies")
 	add_to_group(&"hunters")
+	SmoothMotion.on(self)
 	add_to_group(&"aim_assist_targets")
 	collision_layer = Ballistics.LAYER_ENEMY
 	collision_mask = COVER | Ballistics.LAYER_CLIP | Ballistics.LAYER_ENEMY | Ballistics.LAYER_PLAYER

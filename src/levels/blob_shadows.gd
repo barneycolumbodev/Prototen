@@ -61,9 +61,10 @@ func refresh() -> void:
 				or (dog and (dog.clinched or dog.thrown)):
 			continue
 		var up: Vector3 = subject.get_floor_normal()
-		var right: Vector3 = up.cross(subject.global_basis.z).normalized()
+		var at: Transform3D = SmoothMotion.drawn(subject)
+		var right: Vector3 = up.cross(at.basis.z).normalized()
 		var size: Vector3 = PAWS if dog else BOOTS
 		var basis: Basis = Basis(right * size.x, up, right.cross(up) * size.z)
-		multimesh.set_instance_transform(n, Transform3D(basis, subject.global_position + up * LIFT))
+		multimesh.set_instance_transform(n, Transform3D(basis, at.origin + up * LIFT))
 		n += 1
 	multimesh.visible_instance_count = n

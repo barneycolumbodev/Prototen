@@ -200,6 +200,7 @@ func drop_lighter(vel: Vector3) -> void:
 	rb.linear_velocity = vel
 	rb.angular_velocity = Vector3(_rng.randf_range(-6, 6), _rng.randf_range(-6, 6), _rng.randf_range(-6, 6))
 	rb.add_to_group(&"dropped_guns")
+	SmoothMotion.on(rb)
 	lighter = null
 
 

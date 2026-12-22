@@ -101,6 +101,7 @@ func configure(id: StringName, cfg: SnatchConfig, is_popped: bool, is_pinned: bo
 
 func _ready() -> void:
 	add_to_group(&"dropped_guns")
+	SmoothMotion.on(self)
 	if body_entered.is_connected(_on_body_entered) == false:
 		body_entered.connect(_on_body_entered)
 	_enforce_cap()

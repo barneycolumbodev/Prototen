@@ -14,8 +14,9 @@ extends RefCounted
 ## - the split mesh (every piece, for after the first cut) with LODs,
 ## - the flying piece for each first cut (a segment and what's still on it),
 ## are built on a WorkerThreadPool thread from vertex arrays read once on
-## the main thread. The main thread only turns finished arrays into an
-## ArrayMesh (well under a millisecond).
+## the main thread. The finished ArrayMesh is made there too: packing the
+## vertices took 2-3 ms of the frame a man arrived in or lost his first limb
+## in (polish plan C3). The main thread only picks it up.
 ##
 ## LODs are generated with every segment moved far apart, so a simplified
 ## triangle never joins two pieces: after a cut the shader collapses the
@@ -38,7 +39,7 @@ static var _mutex: Mutex = Mutex.new()
 static var _src: Dictionary[StringName, Array] = {}
 ## Look key -> WorkerThreadPool task.
 static var _jobs: Dictionary[String, int] = {}
-## Look key -> finished results ("I", "S": ImporterMesh; "G|<group>": [arrays, flags, centre]).
+## Look key -> finished results ("I", "S": ArrayMesh; "G|<group>": [ArrayMesh, centre]).
 static var _ready: Dictionary[String, Dictionary] = {}
 static var _ready_order: Array[String] = []
 ## Off in tests that want the old synchronous path.
@@ -58,23 +59,30 @@ static func prefetch(look: TriadLook, parts: Dictionary[StringName, Mesh]) -> vo
 	_mutex.unlock()
 	if known:
 		return
+	if not read_sources(look, parts):
+		return  # something unexpected: the synchronous path still works
 	var intact: Array = intact_specs(look)
 	var split: Array = split_specs(look, parts)
 	var gibs: Dictionary = {}
 	for seg: StringName in EnemyBody.SEGMENT_ORDER:
 		var group: Array[StringName] = EnemyBody.intact_group(seg)
 		gibs[",".join(PackedStringArray(group))] = gib_specs(look, group, parts)
-	for spec_list: Array in [intact, split] + gibs.values():
-		for spec: Array in spec_list:
-			var nm: StringName = spec[0]
-			if not _src.has(nm):
-				var m: Mesh = parts.get(nm, EnemyBody.wardrobe_mesh(nm))
-				if m == null or not _read_source(nm, m):
-					return  # something unexpected: the synchronous path still works
 	var id: int = WorkerThreadPool.add_task(_bake.bind(key, intact, split, gibs), false, "triad meshes")
 	_mutex.lock()
 	_jobs[key] = id
 	_mutex.unlock()
+
+
+## The vertices of everything `look` is built from, read once and kept (the
+## pieces are the same meshes the flying limbs use). Main thread.
+static func read_sources(look: TriadLook, parts: Dictionary[StringName, Mesh]) -> bool:
+	for spec: Array in intact_specs(look) + split_specs(look, parts):
+		var nm: StringName = spec[0]
+		if not _src.has(nm):
+			var m: Mesh = parts.get(nm, EnemyBody.wardrobe_mesh(nm))
+			if m == null or not _read_source(nm, m):
+				return false
+	return true
 
 
 ## Is `look`'s background build finished (or never started)? Main thread.
@@ -98,17 +106,12 @@ static func take(look: TriadLook, what: String, centre: Array[Vector3] = []) -> 
 	_mutex.unlock()
 	if item == null:
 		return null
-	if item is ImporterMesh:
-		var im: ImporterMesh = item
-		return im.get_mesh()
+	if item is ArrayMesh:
+		return item
 	var g: Array = item
-	var arrays: Array = g[0]
-	var flags: int = g[1]
-	var c: Vector3 = g[2]
+	var c: Vector3 = g[1]
 	centre.append(c)
-	var m: ArrayMesh = ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
-	return m
+	return g[0]
 
 
 ## Drops what's left of `look`'s meshes (the man is gone). Main thread.
@@ -230,13 +233,14 @@ static func _read_source(name: StringName, mesh: Mesh) -> bool:
 
 static func _bake(key: String, intact: Array, split: Array, gibs: Dictionary) -> void:
 	var res: Dictionary = {}
+	var whole_im: ImporterMesh
 	var a_i: Array = concat(intact, Vector3.ZERO)
 	if not a_i.is_empty():
-		res["I"] = with_lods(a_i, false)
+		whole_im = with_lods(a_i, false)
+		res["I"] = whole_im.get_mesh()
 	var a_s: Array = concat(split, Vector3.ZERO)
 	if not a_s.is_empty():
-		var ref: ImporterMesh = res.get("I")
-		res["S"] = with_lods(a_s, true, ref)
+		res["S"] = with_lods(a_s, true, whole_im).get_mesh()
 	for gk: String in gibs:
 		var specs: Array = gibs[gk]
 		if specs.is_empty():
@@ -254,7 +258,9 @@ static func _bake(key: String, intact: Array, split: Array, gibs: Dictionary) ->
 		var centre: Vector3 = whole.get_center()
 		var a_g: Array = concat(specs, -centre)
 		if not a_g.is_empty():
-			res["G|" + gk] = [a_g, flags_for(a_g), centre]
+			var piece: ArrayMesh = ArrayMesh.new()
+			piece.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_g, [], {}, flags_for(a_g))
+			res["G|" + gk] = [piece, centre]
 	_mutex.lock()
 	_ready[key] = res
 	_ready_order.append(key)

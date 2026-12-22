@@ -42,6 +42,10 @@ func start() -> void:
 		if e.first_wave <= 2:
 			_fill_looks(e.role, LOOKS_AHEAD + 2)
 	enemy_config("mg42_loader")
+	var men: Array[String] = []
+	for role: String in _configs:
+		men.append(role)
+	_warm_up(men)
 	AttackDog.prefetch()
 	for b: String in survival.bosses:
 		_fill_looks(b, 1)

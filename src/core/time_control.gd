@@ -32,6 +32,7 @@ func now_ms() -> int:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	SmoothMotion.enable(get_tree())
 	get_tree().scene_changed.connect(reset)
 
 

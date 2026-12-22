@@ -780,6 +780,7 @@ func throw_gib(mesh: Mesh, xform: Transform3D, velocity: Vector3, spin: Vector3,
 	g.collision_layer = Ballistics.LAYER_DEBRIS
 	g.collision_mask = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS | Ballistics.LAYER_DEBRIS
 	g.global_transform = xform
+	g.reset_physics_interpolation()
 	g.linear_velocity = velocity
 	g.angular_velocity = spin
 	g.mass = clampf(radius * 20.0, 0.3, 5.0)
@@ -1169,5 +1170,6 @@ func _new_gib() -> RigidBody3D:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	g.add_child(mi)
 	g.top_level = true
+	SmoothMotion.on(g)
 	add_child(g)
 	return g

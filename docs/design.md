@@ -1014,6 +1014,19 @@ Owner, 2026-12-01: now that enemy weapons are real 3D models, hitting an enemy "
 - **Audio & tuning:** 38 synthesized clips (`raw_assets/audio/build_snatch_sfx.py` → `assets/audio/sfx/{snatch_*,axe_*,cleaver_*,melee_*}`), plus Ithaca 37 pump rack fallback to `spas12_pump_*` in `Sfx`. Live tunable under **Pause → Tuning → Snatch** (pop chances, upward/toward velocities, gravity scale, reach/cone, ground grace, draw/return boosts, empty discard delay).
 - **Evidence:** `tests/unit/test_snatch.gd` and `tests/scene/test_snatch.gd`; cloud capture demo `-- --demo=snatch` (`src/core/debug/snatch_demo.gd`); in-engine contact sheet `docs/previews/snatch_ingame.png`.
 
+### 5.8 Smooth between steps (polish plan C1, 2026-12-22)
+
+The world advances 60 times a second; the camera is drawn in between. Until now men, bodies, thrown weapons and casings weren't, so on the phone's 120 Hz screen (or at 40 fps) a running man moved 70 mm on one frame and 0 on the next while the view glided. The engine's 3D interpolation is now on, but only for what opts in (`SmoothMotion`, `src/core/smooth_motion.gd`; the scene root is off, so the player, the maps and the first-person arms, which smooth themselves, are untouched).
+
+- **On:** triad men, dogs, the HK-09 (off while the player pilots it), knocked-loose and thrown weapons, gibs, debris, grenades, plasma, the EMP charge, ammunition pouches, lifts, range props, the contact shadows, dropped jet and flamer hardware. Spent casings are drawn from the same fraction by `Fx`.
+- **What's hit never moves.** Interpolation changes only what is drawn: `global_transform`, the hit zones, muzzles, plates and everything the AI reads keep the true position. Things the camera has to line up with (the hand on a held man's neck, the marker over the last man) ask `SmoothMotion.drawn_point()`.
+- **`DrawnPose`** (`src/ai/drawn_pose.gd`) runs last in the skeleton's update, after the hit zones have taken their places, and changes the drawn skeleton only. It draws a falling body between steps (the simulator moves bones on steps, not the node), and splits the difference between a man's aim (set on steps) and his facing (drawn in between) over torso, neck and gun, or they would shiver against his legs while he turns.
+- **No smear:** entering the tree, a spawner's relocation, swaps and throws reset the interpolation. The boss entrances run without it.
+- **Left on steps on purpose:** bolter bolts, tracers and trails. They cross metres a step, and their trails end at the true position.
+- `-- --no-smooth` switches it off for a comparison. Trace at 120 fps, a running man: before 0, 70, 0, 70 mm a frame; after 35, 35, 35. A falling head: before 0, 67, 0, 66; after 34, 34, 34. Test: `tests/scene/test_smooth_motion.gd`.
+
+**First uses paid before the fight (polish plan C3, part, 2026-12-22).** Measured headless in the cloud (`--perf`), the longest frames of a fight were things loaded the first time they were needed. A gun's shot read from storage held one frame for about 175 ms; now `SfxLoader` reads every sound bank on a thread as the game starts. A man's merged meshes were packed on the main thread when he arrived and when he lost his first limb; now `TriadMeshBaker` finishes them on its thread. A new body's vertices and a gun's flattening waited for his first spawn; now `RoleWarmup.run()` does them when the spawner starts (23 steps, 140 ms in the cloud for the whole Survival roster), and a loading screen can run `RoleWarmup.steps()` one a frame before that. Still in one frame: building a man's body on arrival.
+
 ## 6. Art direction
 
 Decided: see "Visuals" in §2. No anime or cel shading.

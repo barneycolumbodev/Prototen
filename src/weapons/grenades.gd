@@ -39,6 +39,8 @@ class Round:
 	var weapon: WeaponData
 	var shooter: Node
 	var position: Vector3
+	## Where the last physics step had it: drawn in between.
+	var was: Vector3
 	var velocity: Vector3
 	var travelled: float = 0.0
 	var age: float = 0.0
@@ -76,6 +78,7 @@ func launch(g: GrenadeData, weapon: WeaponData, origin: Vector3, velocity: Vecto
 	r.weapon = weapon
 	r.shooter = shooter
 	r.position = origin
+	r.was = origin
 	r.velocity = velocity
 	r.fuze_at = fuze_at
 	r.spin = _rng.randf() * TAU
@@ -123,6 +126,7 @@ func _physics_process(delta: float) -> void:
 		return
 	for r: Round in _live:
 		if r.alive:
+			r.was = r.position
 			_step(r, delta)
 	var still: Array[Round] = []
 	for r: Round in _live:
@@ -283,13 +287,13 @@ func _place(r: Round) -> void:
 	if r.node == null:
 		return
 	var dir: Vector3 = r.velocity.normalized() if r.velocity.length() > 0.5 else r.node.global_basis.x
-	if r.resting:
+	if r.resting and r.was == r.position:
 		return
 	var up: Vector3 = Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT
 	var z: Vector3 = dir.cross(up).normalized()
 	var y: Vector3 = z.cross(dir).normalized()
 	var b: Basis = Basis(dir, y, z) * Basis(Vector3.RIGHT, r.spin)
-	r.node.global_transform = Transform3D(b, r.position)
+	r.node.global_transform = Transform3D(b, r.was.lerp(r.position, SmoothMotion.fraction(get_tree())))
 
 
 func _claim_node() -> Node3D:

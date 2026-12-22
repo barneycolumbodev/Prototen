@@ -1743,12 +1743,12 @@ func _update_hand() -> void:
 		_brace_hand.transform = Transform3D(Basis(along, up, -along.cross(up)), brace - along * 0.095)
 	elif is_holding():
 		if dog and is_instance_valid(dog):
-			collar = dog.head_position() + Vector3.DOWN * 0.08
+			collar = SmoothMotion.drawn_point(dog, dog.head_position() + Vector3.DOWN * 0.08)
 		elif victim and is_instance_valid(victim):
 			# Round his neck from behind (ClinchConfig hand_*: out to his left, ahead, up).
 			var fwd: Vector3 = _flat_forward()
 			var left: Vector3 = Vector3(fwd.z, 0.0, -fwd.x)
-			collar = victim.body.bone_position(&"neck") + (left * cfg.hand_side + fwd * cfg.hand_ahead + Vector3.UP * cfg.hand_up) * victim.config.body_scale
+			collar = SmoothMotion.drawn_point(victim, victim.body.bone_position(&"neck")) + (left * cfg.hand_side + fwd * cfg.hand_ahead + Vector3.UP * cfg.hand_up) * victim.config.body_scale
 	elif phase == Phase.WRENCH and _wrench_boss and is_instance_valid(_wrench_boss):
 		collar = _wrench_boss.body.bone_position(&"forearm.R")
 	if collar != Vector3.INF:
