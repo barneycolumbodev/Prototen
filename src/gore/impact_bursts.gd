@@ -11,8 +11,8 @@ extends MultiMeshInstance3D
 ## (no CPU simulation), one MultiMesh, one draw call, MAX_BURSTS
 ## instances, the oldest reused.
 
-const MAX_BURSTS: int = 24
-const JETS: int = 9
+const MAX_BURSTS: int = 40
+const JETS: int = 16
 const SHADER: Shader = preload("res://src/gore/impact_burst.gdshader")
 
 ## Bursts started (tests, overlay).
@@ -20,6 +20,7 @@ var emitted: int = 0
 
 var _mm: MultiMesh
 var _mat: ShaderMaterial
+var _lamp: Color = Color(0, 0, 0)
 var _next: int = 0
 var _last_end: float = 0.0
 var _ends: PackedFloat32Array = PackedFloat32Array()
@@ -31,6 +32,7 @@ func _init() -> void:
 	_rng.randomize()
 	_mat = ShaderMaterial.new()
 	_mat.shader = SHADER
+	_mat.set_shader_parameter(&"jets", float(JETS))
 	_mm = MultiMesh.new()
 	_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_mm.mesh = _jet_mesh()
@@ -39,6 +41,7 @@ func _init() -> void:
 	_ends.resize(MAX_BURSTS)
 	multimesh = _mm
 	top_level = true
+	layers = 1 << 15  # Gore.BLOOD_LAYER: lit by set_lamp, not by the map's lamps
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3(-400, -100, -400), Vector3(800, 200, 800))
 
@@ -71,7 +74,7 @@ func _jet_mesh() -> ArrayMesh:
 	return mesh
 
 
-## Stop submitting all 24 slots once the last jet is gone.
+## Stop submitting every slot once the last jet is gone.
 func set_clock(clock: float) -> void:
 	if _mm.visible_instance_count == 0:
 		return
@@ -80,6 +83,13 @@ func set_clock(clock: float) -> void:
 		_next = 0
 		return
 	_mat.set_shader_parameter(&"now", clock)
+
+
+## Lamp light on what is in the air (Gore.lamp_light where it left).
+func set_lamp(lit: Color) -> void:
+	if lit != _lamp:
+		_lamp = lit
+		_mat.set_shader_parameter(&"lamp", Vector3(lit.r, lit.g, lit.b))
 
 
 func live_count(clock: float) -> int:

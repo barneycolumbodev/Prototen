@@ -393,6 +393,11 @@ func _start_game(survival_mode: bool = false) -> void:
 			var hd: HuntDemo = HuntDemo.new()
 			hd.map = self
 			add_child(hd)
+		if arg == "--demo=splatter":
+			spawns_on = false
+			var sp: SplatterDemo = SplatterDemo.new()
+			sp.player = player
+			add_child(sp)
 		if arg == "--demo=dogs":
 			spawns_on = false
 			var dd: DogDemo = DogDemo.new()
@@ -733,7 +738,7 @@ func _character_light(m: Dictionary, p: Vector3) -> void:
 		l = o
 	l.light_color = fcolor(m)
 	l.light_energy = clampf(watts / 60.0, 0.4, 3.0)
-	l.light_cull_mask = 0xFFFFF & ~MAP_LAYER
+	l.light_cull_mask = 0xFFFFF & ~(MAP_LAYER | Gore.BLOOD_LAYER)
 	l.shadow_enabled = false
 	l.light_specular = 0.6
 	l.distance_fade_enabled = true

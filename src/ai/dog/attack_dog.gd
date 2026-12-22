@@ -188,6 +188,9 @@ func _set_coat(param: StringName, v: float) -> void:
 
 func _set_rim(v: float) -> void:
 	_set_coat(&"rim_alive", v)
+	if v < 1.0 and coat:
+		var lit: Color = Gore.lamp_light(chest_position())
+		coat.set_shader_parameter(&"body_light", Vector3(lit.r, lit.g, lit.b))
 
 
 ## A soft contact shadow under it (shared quad/material across all dogs).

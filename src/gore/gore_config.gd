@@ -46,6 +46,42 @@ extends Resource
 @export var entry_cone_deg: float = 52.0
 @export var entry_life: float = 0.15
 @export var exit_life: float = 0.22
+@export_group("Blood under lamps")
+## × the light a map's nearest lamps add to the blood under them. What it gets
+## everywhere on that map: NightAtmosphereConfig.blood_light.
+@export var lamp_gain: float = 1.0
+@export_group("Splatter and spurts (Maximum only)")
+## Owner, 2026-12-22: "way more blood splatters and spurts". Nothing here
+## changes damage, bleeding out or what comes off. Standard ignores it all.
+## × the drops a hit, a blow or a burst throws, on top of Blood amount.
+@export_range(1.0, 5.0) var splatter: float = 2.4
+## × the reach and the lifetime of the entry and exit bursts.
+@export var burst_reach: float = 1.7
+@export var burst_life: float = 1.4
+## Extra gouts out of an exit, besides the one that always flies. Each leaves
+## a stain between these two sizes (m); the main one goes up to `gout_max`.
+@export_range(0, 8) var gouts: int = 4
+@export var gout_stain_min: float = 0.2
+@export var gout_stain_max: float = 0.6
+@export var gout_max: float = 1.3
+## × how much a stream pumps, and × how hard.
+@export_range(0.5, 4.0) var spurt_amount: float = 1.9
+@export var spurt_speed: float = 1.25
+## A round that leaves this much energy (J) opens a wound that spurts for
+## `spurt_time` seconds even when it missed every vessel. At most
+## `spurt_wounds` of those on one man.
+@export var spurt_min_j: float = 55.0
+@export var spurt_time: float = 2.6
+@export_range(0, 12) var spurt_wounds: int = 5
+## Seconds for the pressure to fall to a third once the heart has stopped
+## (0.55 at Standard), and how long a stump goes on (5 at Standard).
+@export var dead_pressure_time: float = 1.7
+@export var stump_time: float = 9.0
+## The pool under a body, and under each stump (m).
+@export var pool_radius: float = 0.95
+@export var stump_pool_radius: float = 0.5
+## Metres a wounded man walks between drips.
+@export var drip_step: float = 0.32
 @export_group("Wound tracks and reactions")
 ## Deposited joules, minimum path and entry radius in metres.
 @export var channel_min_j: float = 165.0

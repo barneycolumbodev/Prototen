@@ -28,15 +28,24 @@ extends Node3D
 ## Wounds on bodies are painted by the enemy shader (src/ai/triad.gdshader),
 ## so they stick to the skin exactly; see EnemyBody.add_wound().
 ## Settings.gore_level: OFF (no blood), STANDARD, MAXIMUM (dismemberment,
-## head shots that destroy the head, more blood).
+## head shots that destroy the head, and GoreConfig's "Splatter and spurts":
+## several gouts a wound, wounds that spurt, walls that run, bigger pools).
 
 enum Level { OFF, STANDARD, MAXIMUM }
 
 ## Big stains: spatter behind a wound, under a wounded man, round a burst.
-const MAX_SPLATS: int = 48
+const MAX_SPLATS: int = 112
 ## Small stains: single drops where they landed, runs down walls, smears.
-const MAX_SPOTS: int = 144
-const MAX_POOLS: int = 8
+const MAX_SPOTS: int = 384
+const MAX_POOLS: int = 14
+## A gout's stain smaller than this (m) goes in the ring of small ones, so a
+## pumping artery can't push the spatter behind a wound off the wall.
+const SMALL_GOUT: float = 0.3
+## Stains wider than this (m) are fitted to the surface they land on.
+const FIT_MIN: float = 0.14
+## Extra gouts traced in one physics tick, whatever hits in it (a shell of
+## buckshot is nine wounds at once).
+const GOUTS_PER_TICK: int = 7
 ## Raised from 14 (2026-11-11) for whole-body gibbing: one burst throws ~20
 ## pieces. Each is one draw call until it's recycled; see the perf-budget
 ## skill. When full, small chunks go before limbs and heads (`big`).
@@ -61,6 +70,13 @@ const GIBS_SCENE: PackedScene = preload("res://assets/gore/gibs.gltf")
 const FRAGMENTS: Array[StringName] = [&"gib_meat_a", &"gib_meat_b", &"gib_meat_c"]
 const TORSO_GIBS: Array[StringName] = [&"gib_ribs", &"gib_spine", &"gib_pelvis", &"gib_organ_a", &"gib_organ_b",
 		&"gib_gut", &"gib_meat_a", &"gib_meat_b", &"gib_meat_c", &"gib_ribs"]
+
+## Render layer of the blood batches. The maps' lamps skip it: a batch spans
+## the whole map, the Mobile renderer gives an object 8 lamps at most, and
+## the 8 it picked were rarely the ones near the blood, which came out black
+## on Chinatown (owner, 2026-12-22: "pretty tame even in maximum gore").
+## Gore works out the lamp light where the blood is instead (lamp_light).
+const BLOOD_LAYER: int = 1 << 15
 
 ## Dismemberment and gibbing numbers.
 var config: GoreConfig = preload("res://data/gore/gore_default.tres")
@@ -216,6 +232,79 @@ func _rail_hit(hit: BallisticHit, body: EnemyBody) -> void:
 	drops.emit(out, axis * 19.0 * size, 0.021, 0.3, true, floor_y, BloodDrops.MAX_FLIGHT, 0.68 * size)
 
 
+# ------------------------------------------------------------------ lamps
+
+## The map's lamps: position and range, colour × energy, falloff, and for a
+## spot its direction and the cosine of its angle (-2: shines all round).
+var _lamp_at: PackedVector4Array = PackedVector4Array()
+var _lamp_color: PackedVector3Array = PackedVector3Array()
+var _lamp_falloff: PackedFloat32Array = PackedFloat32Array()
+var _lamp_dir: PackedVector4Array = PackedVector4Array()
+var _lamps_read: bool = false
+## Light blood gets anywhere on this map (its NightAtmosphere sets it; black
+## where the sun or a room's own lights reach the blood).
+var base_light: Color = Color(0, 0, 0)
+## Lamp light worked out so far, by metre of the map.
+var _lamp_cells: Dictionary[Vector3i, Color] = {}
+
+
+func _read_lamps() -> void:
+	_lamps_read = true
+	for n: Node in get_tree().get_nodes_in_group(&"character_lights"):
+		var l: Light3D = n as Light3D
+		if l == null:
+			continue
+		var c: Color = l.light_color.srgb_to_linear() * l.light_energy
+		_lamp_color.append(Vector3(c.r, c.g, c.b))
+		var p: Vector3 = l.global_position
+		var spot: SpotLight3D = l as SpotLight3D
+		var omni: OmniLight3D = l as OmniLight3D
+		if spot:
+			var d: Vector3 = -spot.global_basis.z
+			_lamp_at.append(Vector4(p.x, p.y, p.z, spot.spot_range))
+			_lamp_falloff.append(spot.spot_attenuation)
+			_lamp_dir.append(Vector4(d.x, d.y, d.z, cos(deg_to_rad(spot.spot_angle))))
+		else:
+			_lamp_at.append(Vector4(p.x, p.y, p.z, omni.omni_range if omni else 1.0))
+			_lamp_falloff.append(omni.omni_attenuation if omni else 1.0)
+			_lamp_dir.append(Vector4(0, 0, 0, -2.0))
+
+
+## Light from the map's lamps at `p` (linear). Worked out once per metre of map.
+func lamp_light(p: Vector3) -> Color:
+	if not _lamps_read:
+		_read_lamps()
+	if _lamp_at.is_empty():
+		return base_light
+	var cell: Vector3i = Vector3i(p.round())
+	if _lamp_cells.has(cell):
+		return _lamp_cells[cell]
+	var sum: Vector3 = Vector3.ZERO
+	for i: int in _lamp_at.size():
+		var at: Vector4 = _lamp_at[i]
+		var to: Vector3 = p - Vector3(at.x, at.y, at.z)
+		var d: float = to.length()
+		if d >= at.w:
+			continue
+		var edge: float = 1.0 - pow(d / at.w, 4.0)
+		var f: float = edge * edge * pow(maxf(d, 0.5), -_lamp_falloff[i])
+		var dir: Vector4 = _lamp_dir[i]
+		if dir.w > -1.5:
+			f *= smoothstep(dir.w, lerpf(dir.w, 1.0, 0.5), to.dot(Vector3(dir.x, dir.y, dir.z)) / maxf(d, 0.01))
+		sum += _lamp_color[i] * f
+	sum *= config.lamp_gain
+	var lit: Color = Color(minf(sum.x, 1.6), minf(sum.y, 1.6), minf(sum.z, 1.6)) + base_light
+	_lamp_cells[cell] = lit
+	return lit
+
+
+## Blood about to leave `at`: the light the drops and bursts in the air get.
+func _light_air(at: Vector3) -> void:
+	var lit: Color = lamp_light(at)
+	drops.set_lamp(lit)
+	bursts_fx.set_lamp(lit)
+
+
 func level() -> int:
 	return Settings.gore_level if enabled else Level.OFF
 
@@ -254,6 +343,54 @@ func _amount() -> float:
 	return config.blood_amount * (1.3 if is_maximum() else 1.0)
 
 
+var _tick: int = -1
+var _tick_wounds: int = 0
+var _tick_gouts: int = 0
+
+
+## × the drops of the next wound at Maximum (1 at Standard). Later pellets of
+## the same tick add less each, and sustained fire thins itself out.
+func _splatter() -> float:
+	if not is_maximum():
+		return 1.0
+	_new_tick()
+	var share: float = 1.0 / (1.0 + 0.3 * float(_tick_wounds))
+	_tick_wounds += 1
+	return config.splatter * share * drops.crowding()
+
+
+func _new_tick() -> void:
+	var now: int = Engine.get_physics_frames()
+	if now != _tick:
+		_tick = now
+		_tick_wounds = 0
+		_tick_gouts = 0
+
+
+## Thick gouts thrown round `axis` (Maximum only): each flies as one heavy
+## drop with a few beads strung out behind it, and leaves a fan of spatter
+## where it comes down. `spread`: degrees off the axis.
+func _throw_gouts(at: Vector3, axis: Vector3, count: int, spread: float, speed_min: float, speed_max: float,
+		size: float, floor_y: float, inherit: Vector3 = Vector3.ZERO) -> void:
+	if not is_maximum():
+		return
+	_new_tick()
+	var side: Vector3 = _any_tangent(axis)
+	for i: int in count:
+		if _tick_gouts >= GOUTS_PER_TICK:
+			return
+		_tick_gouts += 1
+		# Evenly round the axis, so they don't land on each other.
+		var r: Vector3 = side.rotated(axis, TAU * (float(i) + _rng.randf_range(-0.3, 0.3)) / float(count))
+		var d: Vector3 = axis.rotated(r, deg_to_rad(spread * _rng.randf_range(0.35, 1.0)))
+		var v: Vector3 = d * _rng.randf_range(speed_min, speed_max) + inherit
+		var stain: float = lerpf(config.gout_stain_min, config.gout_stain_max, _rng.randf()) * size
+		drops.emit(at, v, 0.02 + 0.02 * stain, 0.32, true, floor_y, BloodDrops.MAX_FLIGHT, stain)
+		for bead: int in 3:
+			drops.emit(at, v * (0.94 - 0.07 * float(bead)), 0.017 - 0.003 * float(bead), 0.4, false, floor_y,
+					BloodDrops.MAX_FLIGHT, 0.0, BloodDrops.KIND_STREAM)
+
+
 ## A round went into (and maybe out of) a body. `scale`: how violent (1 = a
 ## pistol round to the torso). Owner, 2026-11-13: the moment of impact needs
 ## more punch, clearest in RX-9 slow motion: "the round clearly entering,
@@ -267,6 +404,11 @@ func _amount() -> float:
 ##   hits, and the gout: the bulk of what left, in one piece, carried to
 ##   whatever is behind, where it leaves the big stain.
 ## - No exit: a heavier burst at the entry and sometimes a drop falls.
+## At Maximum (owner, 2026-12-22: "way more blood splatters and spurts... tame
+## even in maximum gore") every part of that is bigger and longer, heavy drops
+## come back at the shooter and mark the floor in front of the man, the exit
+## throws several gouts and a second pulse, and a round that stays in him
+## throws its gouts out of the entry.
 func flesh_hit(hit: BallisticHit, scale: float, headshot: bool) -> void:
 	if not is_on():
 		return
@@ -281,38 +423,57 @@ func flesh_hit(hit: BallisticHit, scale: float, headshot: bool) -> void:
 	var floor_y: float = _floor_y(hit.point)
 	var through: bool = hit.result == BallisticHit.Result.PENETRATED
 	var c: float = drops.clock
+	var most: bool = is_maximum()
+	# Counts only: how far and how fast stays with the round's own energy.
+	var many: float = k * _splatter()
+	var reach_x: float = config.burst_reach if most else 1.0
+	var life_x: float = config.burst_life if most else 1.0
 	# A brief, broad kick on the near side. A stopped round deposits all
-	# its energy here. Keep the silhouette bounded even at Maximum.
-	var entry: float = config.entry_reach * clampf(0.64 + 0.36 * k, 0.65, 1.6)
-	bursts_fx.emit(c, hit.point, back, entry * (1.0 if through else 1.2), config.entry_life, 0.032, false)
-	drops.cone(hit.point, back, roundi(6.0 * k), 2.1, 5.0 + 1.7 * k, config.entry_cone_deg, 0.004, 0.013, 2.0,
+	# its energy here.
+	var entry: float = config.entry_reach * clampf(0.64 + 0.36 * k, 0.65, 1.6) * reach_x
+	bursts_fx.emit(c, hit.point, back, entry * (1.0 if through else 1.2), config.entry_life * life_x, 0.032, false)
+	drops.cone(hit.point, back, mini(roundi(6.0 * many), 44), 2.1, 5.0 + 1.7 * k, config.entry_cone_deg, 0.004, 0.013, 2.0,
 			1 if k > 1.0 else 0, Vector3.ZERO, floor_y, 0.9)
+	if most:
+		# Heavy drops in an arc back toward the gun: the floor in front of him.
+		var arc: Vector3 = (back + Vector3.UP * 0.3).normalized()
+		drops.cone(hit.point, arc, clampi(roundi(3.5 * many), 3, 26), 1.6, 3.6 + 1.2 * k, 30.0, 0.009, 0.022, 0.7,
+				clampi(roundi(1.6 * many), 2, 9), Vector3.ZERO, floor_y)
+		_throw_gouts(hit.point, arc, 1 if through else 2 + int(k > 1.4), 34.0, 1.4, 3.4, 0.75, floor_y)
 	if through:
 		var axis := hit.point.direction_to(hit.exit_point)
 		if axis.is_zero_approx():
 			axis = hit.direction
 		var carry := clampf(hit.speed_out / maxf(hit.speed_in, 1.0), 0.0, 1.0)
 		var fast := sqrt(k) * lerpf(0.76, 1.16, carry)
-		var cone := lerpf(24.0, 11.0, carry)
-		var reach: float = clampf(0.22 + 0.1 * k, 0.22, 0.6)
-		bursts_fx.emit(c, hit.exit_point, axis, reach, config.exit_life + 0.04 * fast, 0.052, true)
-		drops.cone(hit.exit_point, axis, mini(roundi(12.0 * k), 40), 2.0, 5.0 + 4.5 * fast, cone, 0.006, 0.022,
-				0.9, clampi(roundi(3.0 * k), 2, 8), Vector3.ZERO, floor_y)
+		var cone := lerpf(24.0, 11.0, carry) * (1.4 if most else 1.0)
+		var reach: float = clampf(0.22 + 0.1 * k, 0.22, 0.6) * reach_x
+		var exit_life: float = (config.exit_life + 0.04 * fast) * life_x
+		bursts_fx.emit(c, hit.exit_point, axis, reach, exit_life, 0.052, true)
+		drops.cone(hit.exit_point, axis, mini(roundi(12.0 * many), 40 if not most else 88), 2.0, 5.0 + 4.5 * fast, cone,
+				0.006, 0.022 if not most else 0.027, 0.9, clampi(roundi(3.0 * many), 2, 8 if not most else 15), Vector3.ZERO,
+				floor_y)
+		if most:
+			# The channel closing behind the round squeezes out a second, slower pulse.
+			bursts_fx.emit(c + 0.07, hit.exit_point, (axis + Vector3.DOWN * 0.18).normalized(), reach * 0.62, exit_life * 1.1,
+					0.07, true)
+			_throw_gouts(hit.exit_point, axis, config.gouts, 27.0, 3.6, 6.5 + 2.0 * fast, 0.7 + 0.2 * k, floor_y)
 		# Bits of tissue: few, heavy, dark; they carry and leave their own marks.
-		drops.cone(hit.exit_point, axis, clampi(roundi(1.5 * k), 1, 5), 3.0, 4.0 + 3.0 * fast, 12.0, 0.016,
-				0.026, 0.35, clampi(roundi(1.5 * k), 1, 5), Vector3.ZERO, floor_y, BloodDrops.MAX_FLIGHT,
-				BloodDrops.KIND_CHUNK)
+		var bits: int = clampi(roundi(1.5 * many), 1, 5 if not most else 9)
+		drops.cone(hit.exit_point, axis, bits, 3.0, 4.0 + 3.0 * fast, 12.0, 0.016,
+				0.026, 0.35, mini(bits, 5), Vector3.ZERO, floor_y, BloodDrops.MAX_FLIGHT, BloodDrops.KIND_CHUNK)
 		if headshot or k > 1.6:
 			mist(hit.exit_point, axis, k)
 		# The gout: the bulk of what leaves, in one piece, to the wall behind.
 		var out: Vector3 = (axis + Vector3(0, _rng.randf_range(-0.03, 0.1), 0)).normalized()
 		drops.emit(hit.exit_point, out * (6.5 + 2.5 * fast), 0.028 + 0.006 * k, 0.3, true, floor_y, BloodDrops.MAX_FLIGHT,
-				clampf(0.38 + 0.2 * k, 0.38, 0.95))
+				clampf(0.38 + 0.2 * k, 0.38, 0.95) if not most else clampf(0.55 + 0.27 * k, 0.55, config.gout_max))
 	elif _rng.randf() < 0.5:
 		drip(hit.point, 0.012 + 0.003 * k)
 	if headshot:
-		drops.cone(hit.point, back + Vector3.UP * 0.35, roundi(7.0 * k), 1.0, 4.0 + 1.5 * k, 40.0, 0.006, 0.018, 1.0,
-				2, Vector3.ZERO, floor_y)
+		drops.cone(hit.point, back + Vector3.UP * 0.35, mini(roundi(7.0 * many), 40), 1.0, 4.0 + 1.5 * k, 40.0, 0.006, 0.018,
+				1.0, 2 if not most else 5, Vector3.ZERO, floor_y)
+		_throw_gouts(hit.point, Vector3.UP, 2, 50.0, 2.5, 4.2, 0.8, floor_y)
 
 
 ## Blood flung from `at` along `dir` (a blow, a body hitting the ground, a
@@ -322,9 +483,14 @@ func spray(at: Vector3, dir: Vector3, strength: float, count: int) -> void:
 	if not is_on() or count <= 0:
 		return
 	sprays_fired += 1
-	var n: int = clampi(roundi(float(count) * _amount()), 1, 48)
-	drops.cone(at, dir, n, 1.0 * strength, 5.5 * strength, 22.0, 0.006, 0.016 + 0.004 * strength, 0.9,
-			clampi(n / 5, 1, 6), Vector3.ZERO, _floor_y(at))
+	var most: bool = is_maximum()
+	var n: int = clampi(roundi(float(count) * _amount() * _splatter()), 1, 96 if most else 48)
+	var floor_y: float = _floor_y(at)
+	drops.cone(at, dir, n, 1.0 * strength, 5.5 * strength, 22.0 if not most else 28.0, 0.006, 0.016 + 0.004 * strength, 0.9,
+			clampi(n / 5, 1, 6 if not most else 12), Vector3.ZERO, floor_y)
+	if count >= 8 and not dir.is_zero_approx():
+		_throw_gouts(at, dir.normalized(), 1 + mini(count / 12, 3), 26.0, 2.2 * strength, 4.8 * strength, 0.55 + 0.2 * strength,
+				floor_y)
 
 
 ## Blood pumped out of a cut artery: a tight stream from `at` along `dir` at
@@ -334,8 +500,21 @@ func spurt(at: Vector3, dir: Vector3, speed: float, count: int, stains: int, inh
 		floor_y: float = -INF) -> void:
 	if not is_on() or count <= 0:
 		return
+	if is_maximum():
+		var n: int = maxi(roundi(float(count) * config.spurt_amount * drops.crowding()), 1)
+		drops.cone(at, dir, n, speed * config.spurt_speed * 0.84, speed * config.spurt_speed * 1.05, 4.0, 0.007, 0.017,
+				0.36, stains, inherit, floor_y, BloodDrops.MAX_FLIGHT, BloodDrops.KIND_STREAM)
+		return
 	drops.cone(at, dir, count, speed * 0.94, speed * 1.04, 2.2, 0.005, 0.012, 0.36,
 			stains, inherit, floor_y, BloodDrops.MAX_FLIGHT, BloodDrops.KIND_STREAM)
+
+
+## The height of one heartbeat (Maximum): the head of the stream comes down
+## in one splash `stain` metres across, so an artery writes a row of arcs on
+## the wall or the floor as the man turns and falls.
+func pulse(at: Vector3, dir: Vector3, speed: float, stain: float, inherit: Vector3, floor_y: float) -> void:
+	if is_maximum():
+		drops.emit(at, dir * speed * config.spurt_speed + inherit, 0.02, 0.33, true, floor_y, BloodDrops.MAX_FLIGHT, stain)
 
 
 ## A fine spray: drops so small the air stops them within half a metre and
@@ -363,12 +542,40 @@ func splat(point: Vector3, normal: Vector3, size: float, along: Vector3 = Vector
 	var n: Vector3 = normal.normalized()
 	var x: Vector3 = along - n * along.dot(n)
 	var s: float = size * _rng.randf_range(0.85, 1.15)
-	if x.length() > 0.05:
-		x = x.normalized()
+	var leaning: bool = x.length() > 0.05
+	x = x.normalized() if leaning else _any_tangent(n)
+	s = _fit(point, n, x, s, leaning)
+	var ring: Array[int] = _big if s >= SMALL_GOUT else _spots
+	if leaning:
 		# The fan starts at the left of its cell: move the quad so it starts at `point`.
-		_stain(_big, point + x * s * 0.34, n, x, s * 1.25, s, CELLS_FORWARD[_rng.randi() % CELLS_FORWARD.size()], 0.0)
+		_stain(ring, point + x * s * 0.34, n, x, s * 1.25, s, CELLS_FORWARD[_rng.randi() % CELLS_FORWARD.size()], 0.0)
 	else:
-		_stain(_big, point, n, _any_tangent(n), s, s, CELLS_IMPACT[_rng.randi() % CELLS_IMPACT.size()], 0.0)
+		_stain(ring, point, n, x, s, s, CELLS_IMPACT[_rng.randi() % CELLS_IMPACT.size()], 0.0)
+
+
+## The size a stain may have at `point` without hanging off the surface it's
+## on (a table leg, a railing, the edge of a crate). Small ones aren't checked.
+func _fit(point: Vector3, n: Vector3, x: Vector3, size: float, leaning: bool) -> float:
+	if size < FIT_MIN:
+		return size
+	var y: Vector3 = n.cross(x)
+	# A leaning stain is a fan that starts at `point` and reaches out along x.
+	var ways: Array[Vector3] = [x * (0.8 if leaning else 0.36), y * 0.3, y * -0.3]
+	if not leaning:
+		ways.append(x * -0.36)
+	var part: float = 1.0
+	for way: Vector3 in ways:
+		part = minf(part, _held(point, n, way * size))
+	return maxf(size * part, FIT_MIN * 0.5)
+
+
+## How much of the way along `reach` (0..1) there is still surface under it.
+func _held(point: Vector3, n: Vector3, reach: Vector3) -> float:
+	for part: float in [1.0, 0.55, 0.25]:
+		var at: Vector3 = point + reach * part
+		if not _ray(at + n * 0.05, at - n * 0.05).is_empty():
+			return part
+	return 0.0
 
 
 ## Blood wiped along the ground from `point` toward `along` (a crawling man).
@@ -409,8 +616,18 @@ func _on_landing(l: BloodDrops.Landing) -> void:
 		splat(l.point, n, l.stain, along if sin_a < 0.8 else Vector3.ZERO)
 		if absf(n.y) < 0.5:
 			_run(l.point, n, l.stain * 0.09)
+			# A wide stain runs down in several places.
+			var level_x: Vector3 = Vector3.UP.cross(n).normalized()
+			for i: int in int(l.stain / 0.45) if is_maximum() else 0:
+				var off: Vector3 = level_x * _rng.randf_range(-0.34, 0.34) + Vector3.DOWN * _rng.randf_range(-0.05, 0.2)
+				_run(l.point + off * l.stain, n, l.stain * _rng.randf_range(0.03, 0.08))
 		return
 	var w: float = l.size * STAIN_PER_DROP * _rng.randf_range(0.85, 1.25)
+	if w > 0.04 and absf(n.y) < 0.5:
+		# A heavy drop on a post or the edge of a table: no wider or longer than that.
+		var side: Vector3 = Vector3.UP.cross(n).normalized()
+		w *= maxf(minf(_held(l.point, n, side * w * 0.6), _held(l.point, n, side * w * -0.6)), 0.25)
+		w *= maxf(_held(l.point, n, along.normalized() * minf(w / sin_a, w * 4.5) * 0.8), 0.25)
 	if sin_a > 0.8 or along.length() < 0.05:
 		# The round drop fills 0.45 of its cell.
 		_stain(_spots, l.point, n, _any_tangent(n), w / 0.45, w / 0.45, CELLS_ROUND[_rng.randi() % CELLS_ROUND.size()], 0.0)
@@ -431,7 +648,11 @@ func _run(point: Vector3, n: Vector3, width: float) -> void:
 		return
 	up = up.normalized()
 	var x: Vector3 = up.cross(n).normalized()
-	var h: float = clampf(width * _rng.randf_range(7.0, 13.0), 0.12, 0.7)
+	var h: float = clampf(width * _rng.randf_range(7.0, 13.0), 0.12, 0.7 if not is_maximum() else 1.05)
+	# It stops where the wall does. None where there's no wall to run down.
+	h *= _held(point, n, up * h * -0.85)
+	if h < 0.05:
+		return
 	# The run's bead sits 0.13 down its cell, its trail is 0.1 of the cell wide.
 	_stain(_spots, point - up * h * 0.37, n, x, maxf(width * 4.0, 0.08), h, CELLS_RUN[_rng.randi() % CELLS_RUN.size()],
 			_rng.randf_range(2.5, 5.0), up)
@@ -456,6 +677,7 @@ func _stain(ring: Array[int], point: Vector3, n: Vector3, x: Vector3, sx: float,
 	_stain_data[i] = Color(float(cell), 1.0, drops.clock, run_time)
 	_splat_mm.set_instance_transform(i, _stain_xform[i])
 	_splat_mm.set_instance_custom_data(i, _stain_data[i])
+	_splat_mm.set_instance_color(i, lamp_light(point + n * 0.4))
 	if i + 1 > _splat_mm.visible_instance_count:
 		_splat_mm.visible_instance_count = i + 1
 	splats_placed += 1
@@ -481,8 +703,10 @@ func _any_tangent(n: Vector3) -> Vector3:
 	return up.cross(n).normalized().rotated(n, _rng.randf() * TAU)
 
 
-## Height of the floor under `at` (-INF if there is none within 3 m).
+## Height of the floor under `at` (-INF if there is none within 3 m). Asked
+## once for everything that throws blood, so it sets the light it flies in too.
 func _floor_y(at: Vector3) -> float:
+	_light_air(at)
 	var res: Dictionary = _ray(at + Vector3.UP * 0.1, at + Vector3.DOWN * 3.0)
 	if res.is_empty():
 		return -INF
@@ -516,6 +740,7 @@ func pool_under(at: Vector3, radius: float) -> void:
 	p.grow_time = 7.0 if is_maximum() else 9.0
 	_pool_mm.visible_instance_count = _pools.size()
 	_pool_mm.set_instance_custom_data(p.index, Color(0.0, 1.0, drops.clock, 0.0))
+	_pool_mm.set_instance_color(p.index, lamp_light(p.origin + n * 0.4))
 	_place_pool(p)
 
 
@@ -635,12 +860,16 @@ func burst_head(at: Vector3, velocity: Vector3) -> void:
 					v * maxf(velocity.length(), 4.0) * _rng.randf_range(0.6, 1.1), _spin(18.0), _gib_radius(m), _gib_mat)
 	burst_chunks(at, dir + Vector3.UP * 0.3, 5, 6.0)
 	sprays_fired += 1
-	var k: float = config.blood_amount
+	var k: float = config.blood_amount * config.splatter * drops.crowding()
 	var floor_y: float = _floor_y(at)
-	drops.cone(at, dir + Vector3.UP * 0.5, roundi(34.0 * k), 1.5, 8.0, 60.0, 0.007, 0.024, 0.8, 9, Vector3.ZERO, floor_y)
-	drops.cone(at, Vector3.UP, roundi(14.0 * k), 1.0, 4.5, 80.0, 0.007, 0.02, 0.8, 4, Vector3.ZERO, floor_y)
+	bursts_fx.emit(drops.clock, at, (dir + Vector3.UP * 0.7).normalized(), 0.62, 0.34, 0.05, false)
+	bursts_fx.emit(drops.clock + 0.05, at, dir, 0.85, 0.38, 0.06, true)
+	drops.cone(at, dir + Vector3.UP * 0.5, roundi(34.0 * k), 1.5, 8.0, 60.0, 0.007, 0.026, 0.8, 16, Vector3.ZERO, floor_y)
+	drops.cone(at, Vector3.UP, roundi(14.0 * k), 1.0, 5.2, 80.0, 0.007, 0.022, 0.8, 7, Vector3.ZERO, floor_y)
 	mist(at, dir, 2.2)
-	drops.emit(at, (dir + Vector3.UP * 0.25).normalized() * 7.0, 0.032, 0.35, true, floor_y, BloodDrops.MAX_FLIGHT, 0.5)
+	drops.emit(at, (dir + Vector3.UP * 0.25).normalized() * 7.0, 0.032, 0.35, true, floor_y, BloodDrops.MAX_FLIGHT, 0.95)
+	_tick_gouts = 0
+	_throw_gouts(at, (dir + Vector3.UP * 0.35).normalized(), 6, 62.0, 2.8, 7.0, 1.0, floor_y)
 
 
 ## A torso blown apart: ribs, spine, pelvis, organs, gut and meat flung out,
@@ -676,19 +905,24 @@ func burst_torso(at: Vector3, velocity: Vector3, track: BallisticHit = null) -> 
 			throw_gib(m, Transform3D(Basis.from_euler(Vector3(_rng.randf() * TAU, _rng.randf() * TAU, _rng.randf() * TAU)), at_i),
 					v, spin, _gib_radius(m), _gib_mat)
 		burst_chunks(at, push.normalized() + Vector3.UP * 0.4, 4, config.gib_speed)
-	var k: float = _amount()
+	var most: bool = is_maximum()
+	var k: float = _amount() * (config.splatter * 0.75 * drops.crowding() if most else 1.0)
 	var floor_y: float = _floor_y(at)
 	# All round and upward: three wide cones a third of a turn apart, carried by the push.
 	var turn: float = _rng.randf() * TAU
 	for i: int in 3:
 		var a: float = turn + TAU * float(i) / 3.0
 		var d: Vector3 = Vector3(cos(a), _rng.randf_range(0.3, 0.9), sin(a)).normalized()
-		drops.cone(at, d, roundi(26.0 * k), 2.0, 9.5, 55.0, 0.008, 0.026, 0.7, 5, push * 0.4, floor_y)
+		drops.cone(at, d, roundi(26.0 * k), 2.0, 9.5, 55.0, 0.008, 0.026, 0.7, 5 if not most else 9, push * 0.4, floor_y)
 		# A gout each way: the big stains on the walls and floor round it.
 		drops.emit(at, d * _rng.randf_range(5.0, 8.0) + push * 0.4, 0.034, 0.35, true, floor_y, BloodDrops.MAX_FLIGHT,
-				_rng.randf_range(0.4, 0.65))
+				_rng.randf_range(0.4, 0.65) * (1.7 if most else 1.0))
+		if most:
+			bursts_fx.emit(drops.clock + 0.03 * float(i), at, d, 1.15, 0.42, 0.07, i > 0)
 	mist(at, Vector3.UP, 2.4)
-	pool_under(at, 0.8)
+	_tick_gouts = 0
+	_throw_gouts(at, Vector3.UP, 7, 80.0, 3.0, 7.5, 1.25, floor_y, push * 0.4)
+	pool_under(at, 0.8 if not most else 1.3)
 
 
 func _spin(k: float) -> Vector3:
@@ -776,6 +1010,13 @@ func charred_chunks(at: Vector3, dir: Vector3, count: int, speed: float, burn_s:
 
 
 func clear() -> void:
+	# Read again at the next blood: this may be another map.
+	_lamps_read = false
+	_lamp_at.clear()
+	_lamp_color.clear()
+	_lamp_falloff.clear()
+	_lamp_dir.clear()
+	_lamp_cells.clear()
 	_big[2] = 0
 	_big[3] = 0
 	_spots[2] = 0
@@ -885,6 +1126,7 @@ func _make_mm(count: int, tex: Texture2D, cells: float, node_name: String) -> Mu
 	var mm: MultiMesh = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
+	mm.use_colors = true
 	mm.mesh = quad
 	mm.instance_count = count
 	mm.visible_instance_count = 0
@@ -894,6 +1136,7 @@ func _make_mm(count: int, tex: Texture2D, cells: float, node_name: String) -> Mu
 	mmi.name = node_name
 	mmi.multimesh = mm
 	mmi.top_level = true
+	mmi.layers = BLOOD_LAYER
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.custom_aabb = AABB(Vector3(-200, -50, -200), Vector3(400, 100, 400))
 	add_child(mmi)

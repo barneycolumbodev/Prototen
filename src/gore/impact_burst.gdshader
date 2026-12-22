@@ -1,11 +1,15 @@
 shader_type spatial;
-// Nine narrow strips per impact (ImpactBursts). The instance transform
+// Sixteen narrow strips per impact (ImpactBursts). The instance transform
 // carries launch data. X = direction, Y = (birth, lifetime, reach),
 // Z = (exit, seed, rise time), origin = world-space contact.
 render_mode skip_vertex_transform, cull_disabled, diffuse_lambert, shadows_disabled;
 
 uniform float now = 0.0;
-uniform vec3 tint : source_color = vec3(0.46, 0.021, 0.017);
+uniform float jets = 16.0;
+uniform vec3 tint : source_color = vec3(0.40, 0.012, 0.012);
+
+// Light from the map's lamps at the wound (Gore.lamp_light).
+uniform vec3 lamp = vec3(0.0);
 
 varying float age_fraction;
 varying float variation;
@@ -33,14 +37,14 @@ void vertex() {
 		vec3 up = abs(path.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
 		vec3 tangent = normalize(cross(path, up));
 		vec3 bitangent = cross(tangent, path);
-		float angle = opt.y * TAU + (index + h.z * 0.95) * (TAU / 9.0);
+		float angle = opt.y * TAU + (index + h.z * 0.95) * (TAU / jets);
 		vec3 radial = tangent * cos(angle) + bitangent * sin(angle);
 		float spread = mix(1.72, 0.55, opt.x) * (0.45 + 0.98 * h.y);
 		vec3 jet = normalize(path + radial * spread);
 		float rise = clamp(age / max(opt.z * (0.74 + 0.6 * h.z), 0.001), 0.0, 1.0);
 		// Immediate contact, then a fast sheet that separates from its
 		// root. Each detached tip coasts and drops under gravity.
-		float reach = prm.z * (0.5 + 0.78 * h.x);
+		float reach = prm.z * (0.38 + 0.94 * h.x * h.x + 0.1 * h.z);
 		float flight = 0.21 + 0.59 * rise * (2.0 - rise) + 0.39 * t;
 		float release = smoothstep(0.10 + 0.27 * h.y, 0.81, t);
 		float u = mix(0.85 * release, 1.0, UV.x);
@@ -52,7 +56,8 @@ void vertex() {
 		across = dot(axis, axis) > 0.0001 ? normalize(vec2(-axis.y, axis.x)) : vec2(1.0, 0.0);
 		// Hold a narrow silhouette at phone resolution. Clamp the boost
 		// so a long shot never turns into a screen-sized spray in a scope.
-		float w = prm.z * mix(0.096, 0.053, opt.x) * (0.55 + 0.93 * h.z);
+		// A longer burst has longer strands, not fatter ones.
+		float w = sqrt(prm.z) * mix(0.034, 0.029, opt.x) * (0.42 + 0.95 * h.z);
 		w = max(w, min(1.6 * w, -center.z * 0.0016));
 		w *= 1.0 - smoothstep(0.49 + 0.18 * h.x, 1.0, t);
 		center.xy += across * (UV.y * w);
@@ -79,4 +84,6 @@ void fragment() {
 	ALBEDO = tint * (0.72 + 0.42 * s + 0.17 * variation);
 	ROUGHNESS = 0.23;
 	SPECULAR = 0.62;
+	float facing = clamp(0.35 + dot(NORMAL, vec3(0.16, 0.52, 0.42)), 0.0, 1.0);
+	EMISSION = lamp * (ALBEDO * facing + 0.12 * smoothstep(0.80, 0.97, dot(NORMAL, vec3(0.22, 0.62, 0.75))));
 }

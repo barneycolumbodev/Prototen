@@ -235,6 +235,8 @@ const SNATCH_PARAMS: Array = [
 const GORE_PARAMS: Array = [
 	["Gore", "toughness", 0.3, 3.0, 0.05, "Body toughness (× cut thresholds)"],
 	["Gore", "blood_amount", 0.3, 2.5, 0.05, "Blood amount"],
+	["Gore", "splatter", 1.0, 5.0, 0.1, "Splatter at Maximum (× drops and gouts)"],
+	["Gore", "spurt_amount", 0.5, 4.0, 0.1, "Spurts at Maximum (× what wounds pump)"],
 ]
 
 var _root: Control

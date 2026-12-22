@@ -157,6 +157,10 @@ func _ready() -> void:
 			var im: ImpactDemo = ImpactDemo.new()
 			im.room = self
 			add_child(im)
+		elif arg == "--demo=splatter":
+			var sp: SplatterDemo = SplatterDemo.new()
+			sp.player = player
+			add_child(sp)
 		elif arg == "--demo=wardrobe":
 			var wl: WardrobeLineup = WardrobeLineup.new()
 			wl.room = self

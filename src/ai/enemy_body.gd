@@ -550,6 +550,9 @@ func set_char(amount: float) -> void:
 ## 1 = rim light on (alive), 0 = off. Tweened by the enemy when he dies.
 func set_rim(amount: float) -> void:
 	material.set_shader_parameter(&"rim_alive", clampf(amount, 0.0, 1.0))
+	if amount < 1.0:
+		var lit: Color = Gore.lamp_light(bone_position(&"chest"))
+		material.set_shader_parameter(&"body_light", Vector3(lit.r, lit.g, lit.b))
 
 
 func set_bloodied(amount: float) -> void:
