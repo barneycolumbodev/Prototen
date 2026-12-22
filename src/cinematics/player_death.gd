@@ -269,3 +269,5 @@ func _clean_up() -> void:
 	player.leave_scene()
 	if player.is_inside_tree():
 		player.camera().make_current()
+		if player.operative:
+			player.operative.back_in_eye()

@@ -21,9 +21,9 @@ static func all() -> Array[DeathAct]:
 			DeathAct.make(&"cut_down", func(c: DeathContext) -> bool: return c.hurt.kind == &"saw", _cut_down, 20.0),
 			DeathAct.make(&"blasted", func(c: DeathContext) -> bool: return c.shotgun() or _heavy(c), _blasted, 12.0),
 			DeathAct.make(&"headshot", func(c: DeathContext) -> bool: return _shot(c) and c.zone() == &"head", _headshot, 12.0),
-			DeathAct.make(&"throat", func(c: DeathContext) -> bool: return _shot(c) and c.zone() in [&"neck", &"chest"], _throat, 1.3),
-			DeathAct.make(&"gut_shot", func(c: DeathContext) -> bool: return _shot(c) and c.zone() in [&"chest", &"belly", &"legs"], _gut_shot, 1.6),
-			DeathAct.make(&"riddled", func(c: DeathContext) -> bool: return _shot(c) and c.is_auto(), _riddled, 4.0),
+			DeathAct.make(&"throat", func(c: DeathContext) -> bool: return _small(c) and c.zone() in [&"neck", &"chest"], _throat, 1.3),
+			DeathAct.make(&"gut_shot", func(c: DeathContext) -> bool: return _small(c) and c.zone() in [&"chest", &"belly", &"legs"], _gut_shot, 1.6),
+			DeathAct.make(&"riddled", func(c: DeathContext) -> bool: return _small(c) and c.is_auto(), _riddled, 4.0),
 		]
 	return _all
 
@@ -37,6 +37,11 @@ static func find(id: StringName) -> DeathAct:
 
 static func _shot(c: DeathContext) -> bool:
 	return c.hurt.kind == &"shot"
+
+
+## A round that drops him where he stands. A shotgun, a .44 or a cannon throws him.
+static func _small(c: DeathContext) -> bool:
+	return _shot(c) and not c.shotgun() and not _heavy(c)
 
 
 static func _heavy(c: DeathContext) -> bool:

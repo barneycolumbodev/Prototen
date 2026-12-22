@@ -140,6 +140,7 @@ def gas_cylinder(k, pos):
     prof = [(0.15, 0), (0.16, 0.05), (0.16, 0.95), (0.12, 1.08), (0.04, 1.12), (0.04, 1.2)]
     k.lathe(np.asarray(pos), prof, "paint_metal", pick([(0.5, 0.45, 0.1), (0.2, 0.35, 0.6), (0.6, 0.15, 0.1)]), sides=12)
     k.cyl((pos[0], pos[1], pos[2] + 1.2), (pos[0], pos[1], pos[2] + 1.28), 0.05, "galv", sides=8)
+    k.collider((pos[0], pos[1], pos[2] + 0.62), (0.3, 0.3, 1.24), 0, "sheet_metal")
 
 
 def bollard(k, pos):

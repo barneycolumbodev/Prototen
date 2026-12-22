@@ -190,6 +190,7 @@ func _on_gone() -> void:
 	if is_instance_valid(player):
 		if player.operative:
 			player.operative.puppet = null
+			player.operative.back_in_eye()
 		player.leave_scene()
 	finished.emit(move)
 

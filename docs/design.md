@@ -1077,7 +1077,7 @@ Owner: "Brutal Doom's player death scenes where the camera like just zooms out f
 
 At zero health the camera comes out of the operative's head, he spurts and falls, and whoever killed him comes up and finishes it. 3.5 to 5 seconds, then a shot from above over the pool. A or RB skips after a second. The respawn clock and the run-over screen wait for it.
 
-- **What killed him decides the fall** (`HurtInfo`, noted by everything that hurts the player): in the head, throat or gut by where the round hit; riddled by automatic fire; thrown by a shotgun, a .44 or an autocannon; blown up; burning; hacked; floored by the Incense Master; dragged down by a dog; cut down by a Hunter-Killer; tumbling if he was in the air or sliding; over the edge if there's a drop behind him.
+- **What killed him decides the fall** (`HurtInfo`, noted by everything that hurts the player): in the head, throat or gut by where the round hit; riddled by automatic fire; always thrown by a shotgun, a .44 or an autocannon, unless it took his head; blown up; burning; hacked; floored by the Incense Master; dragged down by a dog; cut down by a Hunter-Killer; tumbling if he was in the air or sliding; over the edge if there's a drop behind him.
 - **Who killed him decides the finish.** 25 of them. If nobody can reach him, only the fall plays.
 
 | Killer | Finish |

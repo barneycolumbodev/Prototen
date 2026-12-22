@@ -125,6 +125,16 @@ func _set_external(on: bool) -> void:
 		_arms.clear()
 
 
+## The view is back in his eyes: the body goes and the gun comes up in this very
+## frame, or the first picture is the inside of his back.
+func back_in_eye() -> void:
+	if puppet or not _camera.current:
+		return
+	if external:
+		_set_external(false)
+	visible = false
+
+
 func _process(delta: float) -> void:
 	var outside: bool = not _camera.current
 	if external != outside:

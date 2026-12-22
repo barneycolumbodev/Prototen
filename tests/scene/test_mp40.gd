@@ -80,7 +80,7 @@ func test_each_round_hits_harder_than_the_mp5s_and_two_drop_a_man() -> void:
 		await wait_physics_frames(6)
 		if i == 0:
 			assert_false(e.dead, "still up after one")
-	assert_true(e.dead, "down after two to the chest")
+	assert_true(e.dead, "down after two to the chest (%s, health %.0f)" % [e.zone_damage, e.health])
 
 
 func test_tight_on_the_irons_loose_from_the_hip() -> void:

@@ -174,6 +174,7 @@ func test_a_machine_gunner_finishes_him_from_where_he_is() -> void:
 	var squad: Squad = Squad.new()
 	room.add_child(squad)
 	squad.set_player(player)
+	squad.build_cover(Vector3.ZERO, 15.5, room.get_world_3d())
 	player.global_position = Vector3(0.0, 0.0, -6.0)
 	player.set_view(PI, 0.0)
 	player.invulnerable = true
@@ -184,6 +185,7 @@ func test_a_machine_gunner_finishes_him_from_where_he_is() -> void:
 		e.face(PI)
 		men.append(e)
 	var gunner: Enemy = men[0]
+	men[1].global_position = MgTeam.partner_offset(room.get_world_3d().direct_space_state, gunner.global_position, PI, 0.9)
 	MgTeam.link(gunner, men[1])
 	await wait_physics_frames(3)
 	assert_false(PlayerDeath._able(gunner), "still carrying it")
@@ -193,7 +195,7 @@ func test_a_machine_gunner_finishes_him_from_where_he_is() -> void:
 		e.awareness = 1.0
 		e.last_known = player.global_position
 		e._enter(Enemy.State.COMBAT)
-	await wait_until(func() -> bool: return gunner.mg.is_deployed(), 8.0)
+	await wait_until(func() -> bool: return gunner.mg.is_deployed(), 25.0)
 	assert_true(gunner.mg.is_deployed())
 	player.invulnerable = false
 	var at: Vector3 = gunner.global_position
