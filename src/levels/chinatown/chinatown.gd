@@ -400,6 +400,11 @@ func _start_game(survival_mode: bool = false) -> void:
 			var hd: HuntDemo = HuntDemo.new()
 			hd.map = self
 			add_child(hd)
+		if arg == "--demo=cinema":
+			spawns_on = false
+			var cine: CinemaDemo = CinemaDemo.new()
+			cine.map = self
+			add_child(cine)
 		if arg == "--demo=splatter":
 			spawns_on = false
 			var sp: SplatterDemo = SplatterDemo.new()

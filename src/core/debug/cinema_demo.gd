@@ -4,6 +4,7 @@ extends Node
 ## the cloud. Run with Godot's `--fixed-fps 30`:
 ##   `-- --demo=cinema --moves=pistol_chin,shotgun_boot`
 ## Options: `--victim=surrender|cower|crawl|gut`, `--gun=<weapon>`,
+## `--part=<id>` (an active to install; by default from the move's name),
 ## `--blade=hatchet|cleaver`, `--frames=12`, `--cols=4`, `--from=0.0`,
 ## `--to=9.0`, `--place=x,y,z,yaw`. Only the pictures it keeps are drawn, so a
 ## scene costs about as many seconds as it has pictures.
@@ -77,6 +78,20 @@ func _arm(id: StringName) -> void:
 	push_warning("cinema: no gun %s" % gun)
 
 
+## Puts the active a move is about in the operative (its name starts with
+## the part's: `gx4_breach`).
+func _install(id: StringName) -> void:
+	var want: String = _opt("part", String(id).get_slice("_", 0))
+	for p: PartData in LoadoutStore.LIBRARY.parts:
+		if p.is_active() and String(p.id).begins_with(want):
+			var lo: BodyLoadout = _player.loadout.copy()
+			for need: String in ActivesDemo.NEEDS.get(String(p.id), []):
+				lo.install(LoadoutStore.LIBRARY.find(StringName(need)))
+			lo.install(p)
+			_player.apply_loadout(lo)
+			return
+
+
 ## Whose moves start behind him, or with him on the floor.
 func _behind(id: StringName) -> bool:
 	return _opts.has("behind") or id in [&"pistol_nape", &"long_back", &"cleaver_throat", &"neck_snap"]
@@ -112,6 +127,7 @@ func _execution(id: StringName) -> void:
 	_player.set_view(yaw, 0.0)
 	_player.reset_camera_smoothing()
 	_arm(id)
+	_install(id)
 	var ahead: Vector3 = Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var e: Enemy = _man(_player.global_position + ahead * 1.5, 31 + id.hash() % 40)
 	var away: float = 1.0 if _behind(id) or _state(id) == Enemy.State.CRAWL else -1.0
