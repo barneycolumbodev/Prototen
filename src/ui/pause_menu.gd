@@ -31,6 +31,9 @@ const HELP: Dictionary[String, String] = {
 	"bloom": "Add a glow around bright lights. This uses more GPU time.",
 	"renderer": "The renderer changes when you restart the app.",
 	"pacing": "Fixed follows the frame cap. Auto can lower it. Restart the app to apply.",
+	"brightness": "Raise it if you can't make out men in the shade.",
+	"picture": "Deep has darker shadows and a clearer view. Open shows more in the dark.",
+	"anti_aliasing": "Smooths jagged edges. Turn it off if the frame rate drops.",
 	"vibration": "How strongly the controller shakes.",
 	"camera_motion": "How much the view shakes and sways. Recoil stays the same.",
 	"overlay": "Show frame times, memory, draw calls and benchmark results while playing.",
@@ -292,6 +295,9 @@ func _build() -> void:
 	_add(Page.PREFERENCES, "gore", "Gore", Settings.cycle_gore_level)
 	_add(Page.PREFERENCES, "tips", "Show first-time tips again", _on_tips)
 
+	_choice(Page.DISPLAY, "brightness", "Brightness")
+	_choice(Page.DISPLAY, "picture", "Picture")
+	_choice(Page.DISPLAY, "anti_aliasing", "Edge smoothing")
 	_add(Page.DISPLAY, "fps", "Frame cap", Settings.cycle_max_fps)
 	_add(Page.DISPLAY, "adaptive", "Resolution", Settings.toggle_adaptive_resolution)
 	_add(Page.DISPLAY, "scale", "Render scale", Settings.cycle_render_scale)

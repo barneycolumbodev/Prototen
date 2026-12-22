@@ -11,7 +11,10 @@ Written 2026-12-22, after a review of PR #104 ("Polish GRAFT lighting, character
 | A1, A2 | Built. Import, four test jobs, APK and publish run side by side; the release notes open with the failing tests. Tests run at a fixed 60 steps a second (`TimeControl.now_ms()`). | Three clean runs in a row |
 | A3 | Built: the import is cached between runs and tried twice | Ten runs without a stall |
 | A4 | Built: Pause → Benchmark, all three maps, one text file in Download and on the clipboard | The owner's numbers |
-| A5, B1, B3 | See the image notes below | A phone run each |
+| A5 | Built: `tools/views.sh <out> [before]`, 24 fixed views measured and set side by side | |
+| B1 | Built: 4x MSAA by default (Pause → Display → Edge smoothing) | Its cost on the phone; SMAA was never captured |
+| B3 | Built, short of its target: Picture → Deep (default) has 13 % more contrast in 8 views, Open is the old look (design §6.2) | Pure black is over 1 % in 4 of those views, worst in the hotel at 2.3 % |
+| B5 | Not possible as planned: the Mobile renderer in Godot 4.7.2 has no FSR | Another way to sharpen |
 | B7 | Replaced: the XS-4 Switchback is a real active now, and its marker shows only while LB is held (design §3.4f) | |
 | C1 | Built (design §5.8): men, dogs, robots, bodies, casings and thrown weapons are drawn between steps | A look at 120 Hz |
 | C2, C3 | Part: sounds load on a thread at start, and bodies and guns are prepared before the first wave. Worst frame in the cloud 178 ms → 15 ms | Shaders, the loading screen, the automatic 40/30 step |
@@ -19,8 +22,10 @@ Written 2026-12-22, after a review of PR #104 ("Polish GRAFT lighting, character
 | D2 | Draft that doesn't compile yet: [`wip/d2_mix.patch`](wip/d2_mix.patch) | Finish it |
 | E1, E2 | Built: `Rumble` and the camera budget, with Vibration and Camera motion under Pause → Preferences | Playtest |
 | C5 | Draft in commit `295f2ab` (`frame_pacer.gd`); `HeatGuard` only reads the phone's heat for the benchmark | |
-| B2, B4, B5, B6, A6, C4, D4, D6, D7, E3 to E6, F1 to F7, G1 to G6 | Not started. `Settings.CHOICES` and `Glyphs` already hold the values F3 and F4 need, but nothing reads most of them yet | |
+| B2, B4, B6, A6, C4, D4, D6, D7, E3 to E6, F1 to F7, G1 to G6 | Not started. `Settings.CHOICES` and `Glyphs` already hold the values F3 and F4 need, but nothing reads most of them yet | |
 | D5 | Not started: paid, needs the owner's yes | |
+
+Found on the way: the hotel's lightmap doesn't match its mesh, so about 17 % of the texels in use are black (unlit pillar faces). Rebuild it with `raw_assets/levels/hotel/build.py`, then `bake.py`.
 
 ---
 

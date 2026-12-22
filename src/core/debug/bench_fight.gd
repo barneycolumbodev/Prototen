@@ -281,9 +281,9 @@ static func report_text(of: Array[Dictionary], when: String) -> String:
 	var lines: PackedStringArray = [
 		"GRAFT benchmark, %s, build %s" % [when, ProjectSettings.get_setting("application/config/version")],
 		"%s, %s, %s %s" % [OS.get_model_name(), RenderingServer.get_video_adapter_name(), OS.get_name(), OS.get_version()],
-		"%s renderer, 3D at %d %% of %s, upscaler %s, edges %s, glow %s, gore %s" % [
+		"%s renderer, 3D at %d %% of %s, edges %s, picture %s, glow %s, gore %s" % [
 			Settings.current_renderer(), roundi(Settings.render_scale * 100.0), DisplayServer.window_get_size(),
-			Settings.choice_name(&"upscaler"), Settings.choice_name(&"anti_aliasing"),
+			Settings.choice_name(&"anti_aliasing"), Settings.choice_name(&"picture"),
 			"on" if Settings.bloom else "off", Settings.gore_name()],
 	]
 	for r: Dictionary in of:
