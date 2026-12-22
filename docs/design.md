@@ -1066,6 +1066,10 @@ Owner: men who surrender "just crouch there and they don't do anything, and it's
 | Fire Axe | Split from above, a boot to free it · the head in one swing · an arm, then the neck, like timber · a crawling man: the spine |
 | Cleaver | Collarbone, hand, throat · into the crown · from behind: the throat · a crawling man: neck, twice |
 | Bare hands | Neck broken from behind · knee, then skull · three punches · the boot |
+| Augments, one each | GX-4: hauled up by the throat, a slug through him · PD-6: slammed down, the piston through his head · HV-3: palm over his face, stripped by the swarm · MW-7: a loop, a boot in his back, one pull · KR-5: three paces back and a knee on both burns · VJ-4: straight up, then down on him · AD-2: held up by the current until he bursts · CW-7: a pin in each shoulder and the circuit closed · NT-5: a flail, one side then the other · TC-4: gone, then behind him · XS-4: a live grenade at your own feet, and a trade · SD-3: carried up by the drone · BW-6: the fan opened along his neck · BL-8: the wall comes forward · SX-8: needles, then every one goes off · LC-6: his own rounds, back · PS-2: the lure in his mouth · RK-8: painted, and something a street away fires |
+| Surroundings | A drop: kicked off it, or held out over it by the throat (into the water, with a splash, where there is some) · a wall: his head into it, his feet off the floor, or painted with a sidearm · a crate, table or low wall: his face on the edge · Red Teak's campfire · a crawling man: his face into the ground, his neck pulled back |
+
+- **Surroundings are found, not placed.** `ExecContext` looks with rays for a drop, a wall, a waist-high edge or a fire within a step or two of him, on any map. The stage turns so the scene faces it, and the operative walks round him to where he has to be.
 
 ## 6. Art direction
 
