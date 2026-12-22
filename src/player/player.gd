@@ -1118,7 +1118,7 @@ func _on_landed(fall_speed: float) -> void:
 	if movement.footsteps:
 		# Both feet: the step on that surface, and the body and suit taking the weight.
 		var k: float = clampf(fall_speed / 8.0, 0.3, 1.6)
-		Sfx.play_step(_floor_step, movement.land_step_db + strength_db(k), 0.04)
+		Sfx.play_step(_step_bank(), movement.land_step_db + strength_db(k), 0.04)
 		Sfx.play_step(&"step_land", movement.land_step_db + strength_db(k) * 1.5, 0.05)
 
 
@@ -1132,7 +1132,7 @@ func _on_jumped() -> void:
 	_air_time = 0.0
 	gait.takeoff()
 	if movement.footsteps:
-		Sfx.play_step(_floor_step, movement.step_volume_db - 3.0, 0.08)
+		Sfx.play_step(_step_bank(), movement.step_volume_db - 3.0, 0.08)
 
 
 ## Remembers what's underfoot (looked up only when the floor changes).
@@ -1150,6 +1150,16 @@ func _update_floor_surface() -> void:
 		_floor_collider_id = id
 		_floor_step = footstep_bank(SurfaceLibrary.shared().for_collider(col))
 		return
+
+
+## What the boot comes down on now: water over it, or marble in a lobby.
+func _step_bank() -> StringName:
+	if Sfx.map:
+		if Sfx.map.wet_at(global_position):
+			return &"step_water"
+		if _floor_step == &"step_concrete" and Sfx.map.space_at(global_position).concrete == &"tile":
+			return &"step_tile"
+	return _floor_step
 
 
 ## Footstep bank for a surface (by its impact sound): metal, wood, dirt, or concrete.
@@ -1184,7 +1194,7 @@ func _update_gait(delta: float) -> void:
 			db += movement.crouch_step_db
 		elif _sprinting:
 			db += movement.sprint_step_db
-		Sfx.play_step(&"step_metal" if move_state == MoveState.WALLRUN else _floor_step, db)
+		Sfx.play_step(&"step_metal" if move_state == MoveState.WALLRUN else _step_bank(), db)
 		if _sprinting or move_state == MoveState.WALLRUN:
 			# The suit's plates and the kit on it, every stride at a run.
 			Sfx.play_step(&"step_gear", db - 5.0, 0.1)
@@ -1933,7 +1943,7 @@ func _dropkick_enter_recover(fall_speed: float) -> void:
 	_land_spring.kick(Vector3(0.0, -minf(maxf(fall_speed, 5.0) * movement.land_dip_per_mps * 1.15, movement.land_dip_max), 0.0))
 	Sfx.play_ui(&"dropkick_land", -2.5, 0.06)
 	if movement.footsteps:
-		Sfx.play_step(_floor_step, movement.land_step_db - 2.0, 0.05)
+		Sfx.play_step(_step_bank(), movement.land_step_db - 2.0, 0.05)
 	_rumble_pad(cfg.rumble_land)
 	landed.emit(fall_speed)
 

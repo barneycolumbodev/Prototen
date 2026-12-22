@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What a round hits, by ear alone: three takes each of eleven materials.
+"""What a round hits, by ear alone: three takes each of twelve materials.
 
 Recorded impacts (Kenney, TinyWorlds; CREDITS.md) drive the resonances and the
 debris each material really has, so they come apart on a phone speaker, which
@@ -94,7 +94,7 @@ def write_all(out):
         plank = impact("plank_medium", i, 90, speed=1.26, lo=128)
         knock = struck(plank[:samples(9)], [(470 * v, 20, .7), (840 * v, 19, 1), (1330 * v, 15, .9), (2150 * v, 8, .6)], 150)
         splinters = impact("wood_light", i, 60, speed=1.45, lo=2600, hi=7500)
-        surface("wood", 160, -20, (0, 0, knock), (0, -4, plank), (0, -7, g.lowpass(crack, 5000)), (26, -9, splinters))
+        surface("wood", 160, -20, (0, 0, knock), (0, -4, g.highpass(plank, 260)), (0, -7, g.lowpass(crack, 5000)), (26, -9, splinters))
 
         # Plasterboard: paper and powder, no ring at all.
         leaves = cut(f"leaves{1 + i % 2}", 168, speed=1.06, lo=900, hi=5200)

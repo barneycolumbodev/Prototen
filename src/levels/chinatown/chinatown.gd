@@ -192,7 +192,7 @@ func _ready() -> void:
 	atmos.config = load(atmos_config_path()) as NightAtmosphereConfig
 	atmos.map = self
 	add_child(atmos)
-	Sfx.set_room(room_size())
+	Sfx.enter_map(scene_file_path.get_file().get_basename(), room_size())
 	if not pending_survival.is_empty():
 		var kd: Doctrine = pending_survival[0]
 		var kg: WeaponData = pending_survival[1]

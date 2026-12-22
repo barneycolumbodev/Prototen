@@ -178,3 +178,45 @@ func test_pellets_share_contacts_and_only_play_the_strongest_confirm() -> void:
 	hit.volley_id = 0
 	Sfx._on_target_hit(&"armor", hit)
 	assert_has(Sfx.bank(&"armor_hit"), Sfx._voices2d[(confirm + 1) % Sfx.VOICES_2D].stream)
+
+
+## Polish plan D3: a plate rings once, not under every round of a burst.
+func test_steel_rings_for_the_first_round_and_clanks_for_the_rest() -> void:
+	var hit := BallisticHit.new()
+	hit.weapon = preload("res://data/weapons/mp5.tres")
+	hit.surface = SurfaceLibrary.shared().get_material(&"steel_target")
+	hit.point = Vector3(3, 1, -900)
+	var heard: Array[StringName] = []
+	for i: int in 3:
+		var voice: AudioStreamPlayer3D = Sfx._voices3d[Sfx._next3d]
+		Sfx._on_hit(hit)
+		heard.append(&"ring" if voice.stream in Sfx.bank(&"impact_steel_ring") else &"clank")
+		if i == 1:
+			hit.point += Vector3.RIGHT * 5.0  # the next plate along
+	assert_eq(heard, [&"ring", &"clank", &"ring"] as Array[StringName])
+
+
+func test_each_map_names_its_ground() -> void:
+	var library: SurfaceLibrary = SurfaceLibrary.shared()
+	var concrete: SurfaceMaterial = library.get_material(&"concrete")
+	var was: SoundMap = Sfx.map
+	Sfx.map = SoundMap.of("chinatown")
+	assert_eq(Sfx.impact_bank(concrete, Vector3(0, 0, -7)), &"impact_concrete_wet", "rain on Harbour Street")
+	assert_eq(Sfx.impact_bank(concrete, Vector3(0, 0, 6)), &"impact_concrete", "dry under the market roof")
+	Sfx.map = SoundMap.of("hotel")
+	assert_eq(Sfx.impact_bank(concrete, Vector3(0, 0, 0)), &"impact_tile", "marble in the atrium")
+	assert_eq(Sfx.impact_bank(concrete, Vector3(-36, 0, 0)), &"impact_concrete", "and not in the corridor")
+	Sfx.map = SoundMap.of("jungle")
+	var earth: SurfaceMaterial = library.get_material(&"earth")
+	assert_eq(earth.id, &"earth", "the camp's ground is not concrete")
+	assert_eq(earth.resistance_j_per_cm, concrete.resistance_j_per_cm, "though it stops a round the same")
+	assert_eq(Sfx.impact_bank(earth, Vector3(5, 0, 0)), &"impact_dirt")
+	assert_eq(Sfx.impact_bank(earth, Vector3(5, -0.55, 18)), &"impact_water", "the paddy is under water")
+	for map: String in ["chinatown", "hotel", "jungle", "test_room"]:
+		var data: SoundMap = SoundMap.of(map)
+		assert_not_null(data.space, map)
+		for zone: SoundZone in data.zones:
+			assert_gt(Sfx.bank(StringName("impact_" + zone.space.concrete)).size(), 0)
+	for bank: StringName in [&"impact_water", &"step_water", &"step_tile"]:
+		assert_gt(Sfx.bank(bank).size(), 0, bank)
+	Sfx.map = was

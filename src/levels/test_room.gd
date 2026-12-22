@@ -96,7 +96,7 @@ func _ready() -> void:
 	shooting_range = ShootingRange.new()
 	shooting_range.name = "ShootingRange"
 	add_child(shooting_range)
-	Sfx.set_room(0.6)
+	Sfx.enter_map("test_room", 0.6)
 	var camp: bool = boot_camp_pending or "--boot-camp" in OS.get_cmdline_user_args()
 	boot_camp_pending = false
 	player = PLAYER_SCENE.instantiate() as Player
