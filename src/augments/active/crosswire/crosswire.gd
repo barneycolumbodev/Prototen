@@ -152,7 +152,7 @@ func _pin(i: int) -> bool:
 func _quick_link(a: Vector3, eye: Vector3) -> bool:
 	var nearest: float = cfg.chain_range
 	var best: Node3D = null
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(get_tree()):
 		if n == carriers[0]:
 			continue
 		var at: Vector3 = FieldImpact.center(n)
@@ -298,7 +298,7 @@ func _shock() -> void:
 		_pulse = cfg.pulse_interval
 		ArcBolt.spawn(world(), PackedVector3Array([a, b]), ARC, 0.21, 0.043)
 	# Sample crossings every tick. A runner can clear the wire between arcs.
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(get_tree()):
 		if _elapsed < _next_hit.get(n.get_instance_id(), 0.0):
 			continue
 		var at: Vector3 = FieldImpact.center(n)
@@ -333,7 +333,7 @@ func _burst() -> void:
 		Fx._emit(&"sparks", at, Vector3.UP, ARC, 28, 5.0)
 		Sfx.play_at(&"ej4_pulse", at, 1.0, 0.04)
 		EventBus.blast_heard.emit(player, at, 1.0)
-		for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+		for n: Node in Enemy.in_reach(get_tree()):
 			var point: Vector3 = FieldImpact.center(n)
 			if not point.is_finite() or n in struck or at.distance_to(point) > cfg.burst_radius:
 				continue

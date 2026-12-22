@@ -10,6 +10,7 @@ extends CharacterBody3D
 @export var movement: MovementConfig = preload("res://data/player/movement_default.tres")
 @export var dropkick_config: DropkickConfig = preload("res://data/player/dropkick_default.tres")
 @export var clinch_config: ClinchConfig = preload("res://data/player/clinch_default.tres")
+@export var execution_config: ExecutionConfig = preload("res://data/player/execution_default.tres")
 @export var snatch_config: SnatchConfig = preload("res://data/player/snatch_default.tres")
 @export var body_config: PlayerBodyConfig = preload("res://data/player/body_default.tres")
 ## Installed parts (docs/design.md §3). The loadout screen replaces this in M2.
@@ -24,6 +25,8 @@ var augments: Augments
 var melee: PlayerMelee
 ## RB grab (docs/design.md §5.7c, docs/clinch-plan.md).
 var clinch: PlayerClinch
+## RB on a man who's given up (docs/design.md §5.10).
+var execution: PlayerExecution
 ## RB midair weapon catch & chaining (docs/design.md §5.7d).
 var snatch: PlayerSnatch
 ## True first-person melee weapon controller (Fire Axe & Chinese Cleaver, RT/LT).
@@ -295,6 +298,10 @@ func _ready() -> void:
 	clinch.name = "Clinch"
 	clinch.cfg = clinch_config
 	add_child(clinch)
+	execution = PlayerExecution.new()
+	execution.name = "Execution"
+	execution.cfg = execution_config
+	add_child(execution)
 	snatch = PlayerSnatch.new()
 	snatch.name = "Snatch"
 	snatch.cfg = snatch_config
@@ -417,6 +424,58 @@ func camera() -> Camera3D:
 
 func weapon() -> PlayerWeapon:
 	return get_node_or_null(^"Weapon") as PlayerWeapon
+
+
+## A scene has the body (docs/design.md §5.9): an execution or a death.
+var scene: CineStage
+var _scene_layer: int = 0
+
+
+## Hands the body to `stage`. The gun stays in the hands for it to use.
+func enter_scene(stage: CineStage) -> void:
+	scene = stage
+	if clinch:
+		clinch.cancel()
+	for part: ActivePart in augments.parts.values():
+		if part.is_running():
+			part.stop()
+	_end_dropkick_immediate()
+	move_state = MoveState.NORMAL
+	_dash_left = 0.0
+	_vector_dash = false
+	_burn_left = 0.0
+	stop_sprint()
+	velocity = Vector3.ZERO
+	look_velocity = Vector2.ZERO
+	input_enabled = false
+	_scene_layer = collision_layer
+	collision_layer = 0
+	TimeControl.set_window(1.0)
+
+
+## Back in control where the scene left him.
+func leave_scene() -> void:
+	if scene == null:
+		return
+	scene = null
+	collision_layer = _scene_layer
+	velocity = Vector3.ZERO
+	_fall_guard()
+	reset_camera_smoothing()
+	reset_physics_interpolation()
+	if not dead:
+		input_enabled = true
+
+
+## Not inside anything: a scene can end a hand's breadth into a wall.
+func _fall_guard() -> void:
+	if not test_move(global_transform, Vector3.ZERO):
+		return
+	for k: int in 16:
+		var out: Vector3 = Vector3(0.0, 0.05, 0.35 + 0.35 * (k / 8)).rotated(Vector3.UP, TAU * k / 8.0)
+		if not test_move(Transform3D(global_basis, global_position + out), Vector3.ZERO):
+			global_position += out
+			return
 
 
 ## Keep the same body and inventory for the return. Disabling this branch
@@ -949,6 +1008,11 @@ func _process(delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	# Time dilation: the player runs faster than the world (TimeControl).
 	delta *= TimeControl.player_boost()
+	if scene:
+		_tick_prev = global_position
+		_tick_now = global_position
+		velocity = Vector3.ZERO
+		return
 	# Moved since the last tick by something other than a tick (a spawn,
 	# a respawn, a test or a cutscene putting the body somewhere): the
 	# camera goes straight there instead of gliding.
@@ -1214,7 +1278,7 @@ func _dash(delta: float) -> void:
 	var moved: float = (global_position - before).length()
 	var dir: Vector3 = _dash_vel.normalized()
 	if _dash_on_hit.is_valid():
-		for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+		for n: Node in Enemy.in_reach(get_tree()):
 			if n in _dash_struck or not FieldImpact.center(n).is_finite():
 				continue
 			var to: Vector3 = (n as Node3D).global_position - global_position
@@ -1376,7 +1440,7 @@ func _slide_knock(dir: Vector3, speed: float) -> void:
 	if speed < cfg.slide_knock_min_speed:
 		return
 	var me: Vector3 = global_position
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(get_tree()):
 		var e: Enemy = n as Enemy
 		if e == null or not e.alive or e.launched or n in _slide_hit:
 			continue
@@ -1640,7 +1704,7 @@ func _dropkick_target(cam_fwd: Vector3) -> Node3D:
 	var me: Vector3 = global_position
 	var best: Node3D = null
 	var best_score: float = INF
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(get_tree()):
 		var n3: Node3D = n as Node3D
 		if n3 == null:
 			continue
@@ -1750,7 +1814,7 @@ func _dropkick_check_hits(impact_speed: float) -> bool:
 	var hit_point: Vector3 = me + travel_dir * 0.9 + Vector3.UP * 1.1
 	var primary_away: Vector3 = travel_dir
 
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(get_tree()):
 		if n in _dk_hit:
 			continue
 		var e: Enemy = n as Enemy

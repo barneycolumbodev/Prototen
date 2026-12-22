@@ -181,7 +181,7 @@ func target() -> Enemy:
 	var best: Enemy = null
 	var best_score: float = INF
 	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(get_tree()):
 		var e: Enemy = n as Enemy
 		if e == null or not e.alive or e.held:
 			continue

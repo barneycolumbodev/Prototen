@@ -114,20 +114,52 @@ func clear() -> void:
 	_left.relax(_sk)
 
 
+## For a scene (docs/design.md §5.9): what he's holding, for the puppet to
+## carry. Null with empty hands.
+func hold(player: Player) -> Puppet.Held:
+	var h: Puppet.Held = Puppet.Held.new()
+	h.node = _gun
+	var melee: PlayerMeleeWeapon = player.melee_weapon
+	if melee and melee.is_active() and melee._rig:
+		_take_blade(melee)
+		var box: AABB = _blade.get_aabb()
+		h.grip = _firing
+		h.support = _grip(Vector3(0.0, box.position.y * 0.55 if box.position.y < -0.2 else 0.12, 0.0), 1.0, 0.0)
+		h.muzzle = Vector3(box.end.x, lerpf(box.position.y, box.end.y, 0.86), 0.0)
+		return h
+	if not _take_gun(player):
+		return null
+	h.grip = _firing
+	h.support = _support
+	h.muzzle = player.weapon().data.muzzle_point
+	return h
+
+
 func update(player: Player, _delta: float) -> void:
 	var aim := Basis(Vector3.RIGHT, -clampf(player.pitch, -1.02, 1.08)) * GUN_FRAME
 	if player.melee_weapon and player.melee_weapon.is_active():
 		_melee(player.melee_weapon, aim)
 		return
+	if not _take_gun(player):
+		return
+	sync()
+	var weapon := player.weapon()
+	var rig := weapon.rig()
+	var paired: bool = _offhand != null
+	_place_gun(player, weapon, rig, aim, paired)
+
+
+## Copies the gun in his hands onto the body. False with none.
+func _take_gun(player: Player) -> bool:
 	var weapon := player.weapon()
 	if not weapon or weapon.is_stowed_away() or weapon.is_melee_stowed() \
 			or (weapon.slots.is_empty() and not weapon.is_snatched_active()):
 		clear()
-		return
+		return false
 	var rig := weapon.rig()
 	if not rig or not rig.is_loaded():
 		clear()
-		return
+		return false
 	# ViewmodelRig tracks the active glTFs even with scoped or hidden arms.
 	# During a rapid change its first child can still be a queued old gun.
 	var source := rig._model_nodes[0] as Node3D
@@ -143,7 +175,14 @@ func update(player: Player, _delta: float) -> void:
 			_gun.add_child(_offhand)
 			_mount(rig.offhand._model_nodes[0] as Node3D, _offhand)
 		_fit(source.scene_file_path.get_file().get_basename(), rig.config, weapon.data.sidearm)
+	return true
+
+
+## The slide, the lever, the magazine: the copy moves as the gun does.
+func sync() -> void:
 	for mesh: MeshInstance3D in _parts:
+		if not is_instance_valid(mesh):
+			continue
 		var part := _parts[mesh]
 		part.visible = mesh.visible or mesh.name == &"stock"
 		if part.transform != mesh.transform:
@@ -152,6 +191,8 @@ func update(player: Player, _delta: float) -> void:
 		if part.material_override != material:
 			part.material_override = material
 
+
+func _place_gun(player: Player, weapon: PlayerWeapon, rig: ViewmodelRig, aim: Basis, paired: bool) -> void:
 	var ads := weapon.ads_visual()
 	var pistol := weapon.data.sidearm
 	var right := _right.shoulder(_sk, (0.32 if pistol else 0.12) + 0.12 * ads)
@@ -186,16 +227,7 @@ func _melee(melee: PlayerMeleeWeapon, aim: Basis) -> void:
 	if not rig or not rig.visible:
 		clear()
 		return
-	if _source != rig:
-		clear()
-		_source = rig
-		var model := (load(melee.data.world_scene_path) as PackedScene).instantiate()
-		_blade = model.get_child(0) as MeshInstance3D
-		_blade.layers = _layer
-		_gun.add_child(model)
-		_firing = _grip(Vector3.ZERO, -1.0, 0.0)
-	if _blade.material_override != cloak:
-		_blade.material_override = cloak
+	_take_blade(melee)
 	# The FP blade's cutting edge is +X and its handle points along -Z.
 	var view := Basis(aim.z, aim.y, -aim.x)
 	var axes := view * rig.basis
@@ -205,6 +237,19 @@ func _melee(melee: PlayerMeleeWeapon, aim: Basis) -> void:
 	var basis := Basis(axes.x, -axes.z, axes.y)
 	_gun.transform = Transform3D(basis, wrist - basis * _firing.origin)
 	_right.reach(_sk, shoulder, _gun.transform * _firing, -aim.y)
+
+
+func _take_blade(melee: PlayerMeleeWeapon) -> void:
+	if _source != melee._rig:
+		clear()
+		_source = melee._rig
+		var model := (load(melee.data.world_scene_path) as PackedScene).instantiate()
+		_blade = model.get_child(0) as MeshInstance3D
+		_blade.layers = _layer
+		_gun.add_child(model)
+		_firing = _grip(Vector3.ZERO, -1.0, 0.0)
+	if _blade.material_override != cloak:
+		_blade.material_override = cloak
 
 
 ## Shoulder the stock, extend a sidearm. The same springs that animate the

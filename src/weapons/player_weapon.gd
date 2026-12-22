@@ -885,7 +885,7 @@ func _check_enemy() -> void:
 	for i: int in 9:
 		if n == null:
 			return
-		if n.is_in_group(&"enemies"):
+		if n.is_in_group(&"enemies") or n.is_in_group(Enemy.BROKEN):
 			over_enemy = true
 			return
 		n = n.get_parent()

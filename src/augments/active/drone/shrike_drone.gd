@@ -84,7 +84,7 @@ class DroneView:
 		draw_circle(mid, 2.0, c)
 		var blast: float = drone.cfg.blast_radius
 		# Everyone it can see, boxed; inside the blast radius they're boxed in red.
-		for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+		for n: Node in Enemy.in_reach(get_tree()):
 			var e: Enemy = n as Enemy
 			if e == null or not e.alive or drone.cam == null:
 				continue

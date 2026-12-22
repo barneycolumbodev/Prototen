@@ -512,7 +512,7 @@ func _probe() -> Mark:
 				return _make_mark(tgt, hb, at_hit)
 	var best: Mark = null
 	var best_ang: float = INF
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(get_tree()):
 		var e: Enemy = n as Enemy
 		if e == null or not e.alive:
 			continue

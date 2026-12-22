@@ -23,6 +23,9 @@ signal died(enemy: Enemy)
 ## Down again after a launch (the end of his flight: he hit the ground).
 signal launch_landed(enemy: Enemy)
 
+## Group of the men who are alive but out of the fight.
+const BROKEN: StringName = &"broken"
+
 enum State { IDLE, ALERT, COMBAT, FLEE, SURRENDER, COWER, BLIND, CRAWL, GUT, DEAD }
 enum Tactic { HOLD, MOVE, HIDE, PEEK, ADVANCE }
 
@@ -420,6 +423,36 @@ func ballistic_exclude() -> Array[RID]:
 
 ## Includes the brief stumbling retreat before an amputee falls. These
 ## men cannot reclaim a firing slot or hold up the end of a wave.
+## Everyone a blow can land on: the fighting, and the men who've given up or
+## can't fight any more (group `broken`: no threat, so the squad, the score and
+## the counters leave them out).
+static func in_reach(tree: SceneTree) -> Array[Node]:
+	var out: Array[Node] = tree.get_nodes_in_group(&"enemies")
+	out.append_array(tree.get_nodes_in_group(BROKEN))
+	return out
+
+
+## Out of the fight's lists, still there to be hit.
+func _break_off() -> void:
+	remove_from_group(&"enemies")
+	add_to_group(BROKEN)
+
+
+## Back in the lists he belongs in, after somebody or something had him.
+func _rejoin() -> void:
+	add_to_group(BROKEN if out_of_fight() else &"enemies")
+	add_to_group(&"aim_assist_targets")
+	add_to_group(&"suppressible")
+
+
+## Nobody's target: dead, or in somebody's hands.
+func _leave_lists() -> void:
+	remove_from_group(&"enemies")
+	remove_from_group(BROKEN)
+	remove_from_group(&"aim_assist_targets")
+	remove_from_group(&"suppressible")
+
+
 func out_of_fight() -> bool:
 	return arm_lost or state == State.CRAWL or state == State.SURRENDER
 
@@ -1018,9 +1051,7 @@ func clinch_grab(by: Node) -> bool:
 		flamer.reset()
 	if mg:
 		mg.on_disrupted()
-	remove_from_group(&"enemies")
-	remove_from_group(&"aim_assist_targets")
-	remove_from_group(&"suppressible")
+	_leave_lists()
 	_release_token()
 	_stop()
 	if has_gun and flamer == null:
@@ -1046,6 +1077,52 @@ func clinch_grab(by: Node) -> bool:
 	return true
 
 
+## A scene has him (docs/design.md §5.9): an execution, or he's finishing the
+## operative off. Nothing of his own runs until `leave_scene`.
+var in_scene: bool = false
+
+
+## `keep_gun`: he's the one doing the killing.
+func enter_scene(keep_gun: bool = false) -> void:
+	if in_scene:
+		return
+	in_scene = true
+	if jet:
+		jet.cut_out()
+	if launched:
+		end_launch()
+	_knock = Vector3.ZERO
+	velocity = Vector3.ZERO
+	burn_left = 0.0 if not keep_gun else burn_left
+	if melee:
+		melee.reset()
+	if flamer:
+		flamer.reset()
+	if mg:
+		mg.on_disrupted()
+	_release_token()
+	_stop()
+	_leave_lists()
+	(get_node(^"Capsule") as CollisionShape3D).disabled = true
+	if not keep_gun and body.gun:
+		has_gun = false
+		body.drop_gun(-global_basis.z * 0.6 + Vector3.UP * 0.6)
+	SmoothMotion.off(self)
+
+
+## Back on his own feet, if he has any left.
+func leave_scene() -> void:
+	if not in_scene:
+		return
+	in_scene = false
+	body.set_puppet(false)
+	SmoothMotion.on(self)
+	reset_physics_interpolation()
+	if alive:
+		(get_node(^"Capsule") as CollisionShape3D).disabled = false
+		_rejoin()
+
+
 ## Where he hangs this tick (the operative puts him there): feet at `at`, facing `yaw`.
 func clinch_place(at: Vector3, yaw: float) -> void:
 	global_position = at
@@ -1061,9 +1138,7 @@ func clinch_release() -> void:
 	(get_node(^"Capsule") as CollisionShape3D).disabled = false
 	velocity = Vector3.ZERO
 	if alive:
-		add_to_group(&"enemies")
-		add_to_group(&"aim_assist_targets")
-		add_to_group(&"suppressible")
+		_rejoin()
 
 
 ## Thrown out of the grip (the Launch, the Overcharge, the Alley-oop): the
@@ -1442,9 +1517,7 @@ func seize(by: Node) -> bool:
 		flamer.reset()
 	if mg:
 		mg.on_disrupted()
-	remove_from_group(&"enemies")
-	remove_from_group(&"aim_assist_targets")
-	remove_from_group(&"suppressible")
+	_leave_lists()
 	_release_token()
 	_stop()
 	if has_gun:
@@ -1493,9 +1566,7 @@ func engulf(by: Node) -> bool:
 		melee.reset()
 	if mg:
 		mg.on_disrupted()
-	remove_from_group(&"enemies")
-	remove_from_group(&"aim_assist_targets")
-	remove_from_group(&"suppressible")
+	_leave_lists()
 	_release_token()
 	_stop()
 	velocity = Vector3.ZERO
@@ -1996,7 +2067,7 @@ func sever(seg: StringName, velocity_out: Vector3, destroy: bool, hit: Ballistic
 		_enter(State.FLEE)
 		if state == State.FLEE:
 			body.set_stance(&"flee")
-			remove_from_group(&"enemies")
+			_break_off()
 		speak(&"limb_off")
 	if not cauterize:
 		var rate := 14.0 if seg.begins_with("upper_arm") or seg.begins_with("thigh") else 9.0
@@ -2341,9 +2412,7 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot", attac
 	melee_embedded = false
 	state_before_death = state
 	_enter(State.DEAD)
-	remove_from_group(&"enemies")
-	remove_from_group(&"aim_assist_targets")
-	remove_from_group(&"suppressible")
+	_leave_lists()
 	_release_token()
 	(get_node(^"Capsule") as CollisionShape3D).disabled = true
 	if flamer:
@@ -2394,7 +2463,7 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot", attac
 	Sfx.play_at(&"body_fall", global_position + Vector3.UP * 0.5, -2.0, 0.1)
 	# Stripped by the swarm: no lips left, a wet gurgle. A knife in the neck: nothing.
 	var cry: StringName = &"death_choke" if cause == &"swarm" else death_cry(zone, cause == &"shot" and hit != null, state_before_death, cause == &"burn" or is_burning(), _rng.randf())
-	if cause == &"knife":
+	if cause == &"knife" or cause == &"execution":
 		cry = &""
 	if cry != &"" and Sfx.claim_death_voice():
 		vocal(cry, -1.0, 0.08)
@@ -2501,6 +2570,9 @@ func _physics_process(delta: float) -> void:
 			# A frozen corpse that has stopped bleeding runs no code until a
 			# cut or a throw wakes it (optimization overhaul F-15).
 			set_physics_process(false)
+		return
+	if in_scene:
+		_update_bleeders(delta)
 		return
 	if engulfed:
 		_update_engulfed(delta)
@@ -2883,7 +2955,7 @@ func _enter(s: State) -> void:
 				body.drop_gun(global_basis.z * 1.5 + Vector3.UP)
 			body.injury_pose()
 			body.set_stance(&"surrender")
-			remove_from_group(&"enemies")
+			_break_off()
 			_callout(&"surrender", true)
 		State.COWER:
 			_release_token()
@@ -2905,7 +2977,7 @@ func _enter(s: State) -> void:
 			body.injury_pose()
 			if _buckle_left <= 0.0:
 				body.set_stance(&"crawl")
-			remove_from_group(&"enemies")
+			_break_off()
 			_pick_flee_point()
 		State.GUT:
 			_release_token()

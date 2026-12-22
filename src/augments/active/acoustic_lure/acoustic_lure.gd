@@ -131,7 +131,7 @@ func _flash() -> void:
 		var at: Vector3 = puck.global_position
 		Sfx.play_at(&"ps2_flash", at, 1.0, 0.02)
 		Fx._emit(&"sparks", at, puck.global_basis.y, Color(1.0, 0.86, 0.53), 20, 4.0)
-		for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+		for n: Node in Enemy.in_reach(get_tree()):
 			var target: Node3D = n as Node3D
 			if target and target.global_position.distance_to(at) <= cfg.flash_radius:
 				if target is Enemy:

@@ -793,7 +793,7 @@ func _collect_targets(reach: float, arc_deg: float, max_hits: int) -> Array[Dict
 			center_zone[hp.target] = [hp.get_meta(&"zone", &"chest"), ray_res["position"]]
 
 	# 2. Living enemies within reach & swing arc.
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(get_tree()):
 		var e: Enemy = n as Enemy
 		if e == null or not e.alive or e.clinched:
 			continue

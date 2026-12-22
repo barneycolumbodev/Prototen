@@ -114,7 +114,7 @@ func acquire() -> CharacterBody3D:
 	var best_score := cfg.cone_deg * scale
 	var slope := tan(deg_to_rad(best_score + cfg.retain_deg * scale))
 	var best: CharacterBody3D
-	for node: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for node: Node in Enemy.in_reach(get_tree()):
 		var candidate := node as CharacterBody3D
 		if not candidate or not _eligible(candidate):
 			continue

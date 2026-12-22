@@ -472,7 +472,7 @@ func target() -> Node3D:
 	var eye: Vector3 = player.camera().global_position
 	var best: Node3D = null
 	var best_score: float = INF
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(get_tree()):
 		var robot := n as HunterKiller
 		if robot and robot.alive and robot.grappleable() and player.hand_free(&"right", self):
 			var gap := robot.global_position - me
@@ -580,6 +580,11 @@ func _update_prompt() -> void:
 		return  # the boss bar shows RB EXECUTE
 	if player.snatch and player.snatch.has_target():
 		return  # the HUD shows RB SNATCH <WEAPON> (takes priority over Clinch)
+	var broken: Enemy = _execution_target()
+	if broken:
+		prompt = &"execute"
+		prompt_target = broken
+		return
 	var w: Enemy = wrench_target()
 	if w:
 		prompt = &"wrench"
@@ -615,6 +620,14 @@ func _update_prompt() -> void:
 
 # ------------------------------------------------------------------ RB from empty hands
 
+## A man who's given up, close enough to finish (docs/design.md §5.10). With LT
+## held RB takes him as a shield like anyone else.
+func _execution_target() -> Enemy:
+	if player.execution == null or player.weapon().aim_held or not player.hand_free(&"left", self) or not player.hand_free(&"right", self):
+		return null
+	return player.execution.target()
+
+
 func _press() -> void:
 	if player.melee_weapon and (player.melee_weapon.is_embedded() or player.melee_weapon.is_wrenching()):
 		return
@@ -624,6 +637,9 @@ func _press() -> void:
 		return
 	# Midair / pinned enemy weapon snatch takes priority over Clinch on RB.
 	if player.snatch and player.snatch.try_snatch():
+		return
+	var broken: Enemy = _execution_target()
+	if broken and player.execution.begin(broken):
 		return
 	var w: Enemy = wrench_target()
 	if w:
@@ -1292,7 +1308,7 @@ func _meteor_frame(dt: float) -> void:
 ## The men around the impact flinch and stagger.
 func _spike_ring(at: Vector3, scale: float = 1.0) -> void:
 	var r: float = cfg.spike_ring * scale
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(get_tree()):
 		var n3: Node3D = n as Node3D
 		if n3 == null:
 			continue
