@@ -1,0 +1,457 @@
+{
+ "calls": {
+  "deepbass_callout": {
+   "credits": 26,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "c9cacefe891aa596f766cb061e1d8228b26ec21d54b0392b9156f29d4d71f2e8"
+  },
+  "deepbass_death": {
+   "credits": 37,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "c23133a113cfe8398d41e583a1d41626bcf1524c80cb391b2b23d447a5728002"
+  },
+  "deepbass_scream": {
+   "credits": 27,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "59fa5d24a5e766e7aa0e85150cadfdb77fe383abefd52091f292b5689c66abfd"
+  },
+  "enforcer_callout": {
+   "credits": 26,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "539111db89fde04cb749dac6accc42152f80f85a4d110ca220caba2dbc4f4216"
+  },
+  "enforcer_death": {
+   "credits": 41,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "7c7162d465f2bf0727d950c69799e208744ee19fd3f2e34dcaa50cd8d40fd70a"
+  },
+  "enforcer_design": {
+   "credits": 172,
+   "model": "eleven_ttv_v4",
+   "reported": false,
+   "sha256": "c45d1467db3d78e2ef061bdccb536bf2e7aa51d59fa60bb1e1c3598b61578331"
+  },
+  "enforcer_scream": {
+   "credits": 32,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "160ec9d304b7c574446a5c636a51890445e7dc33c284100b7a95e1326fc7a038"
+  },
+  "flamer_callout": {
+   "credits": 28,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "1ff31aa134ca5c7bfc40fbdcedb424bc9bfb53f68abbdf395e6e4b4c5bdbbea9"
+  },
+  "flamer_death": {
+   "credits": 38,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "35abd9bafa87643eb0502ad64fb3f75c731e97ecb9089bef5abf748936b368ec"
+  },
+  "flamer_design": {
+   "credits": 176,
+   "model": "eleven_ttv_v4",
+   "reported": false,
+   "sha256": "dcc66a43f0aafc4a54725e8c8d54d414dcc6f58031ba6a89e4ddb09e102981f5"
+  },
+  "flamer_scream": {
+   "credits": 43,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "77c26dc2293f7a0de01f972d09f3d990012fd52beb33a72bbc5b9ad03c010e77"
+  },
+  "hatchet_callout": {
+   "credits": 33,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "879ef9c6169f57d3a2ddf1194228da711046476d9b63223ccb0b4240e86ec3d8"
+  },
+  "hatchet_death": {
+   "credits": 40,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "d2c5e49ff270fa5c5a23473e1b1f5c7042ba37e16b3f0d503b20acb7f64c5f57"
+  },
+  "hatchet_design": {
+   "credits": 160,
+   "model": "eleven_ttv_v4",
+   "reported": false,
+   "sha256": "9164c4ea100b8da26bc1175f7a24b24598a1434b23f2d7ec8cefcf59050e6e4b"
+  },
+  "hatchet_scream": {
+   "credits": 29,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "c7271ae8c8e562fe7833dabb232e2223c6742567d938f29751ac5aff7e45efb7"
+  },
+  "incense_callout": {
+   "credits": 47,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "4b6f6d5ab46b634d44a84de394667a42b7b0e31bbe1e6a400e9a921f60e5daee"
+  },
+  "incense_death": {
+   "credits": 35,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "51860e3252b4856dcdbf821685e81145e29f7624aa1c18f2854a918d57f8cd54"
+  },
+  "incense_design": {
+   "credits": 211,
+   "model": "eleven_ttv_v4",
+   "reported": false,
+   "sha256": "2762e4790c262a45b74cc983d72fbadd80e4f94efdb0abfcd1ab51b12e986c5b"
+  },
+  "incense_scream": {
+   "credits": 36,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "71c6632d15b6d9e51ce0876fc5aa7547752a66da6fc9d0f58f9e85f0e8d436a8"
+  },
+  "lazarus_callout": {
+   "credits": 24,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "1f835b6f7c6dfed5c4e72a081528ab2dd3dec5fa4647c198ec8c220d42db8ba2"
+  },
+  "lazarus_death": {
+   "credits": 43,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "5ae7b6af0f301b920ce0fd9e805303ebb2d7225d4368d998d2edf2bf867353ea"
+  },
+  "lazarus_scream": {
+   "credits": 32,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "a5687aff5c35ec8046ceb9b4eea8165ae871b6cce8e391e1b459c1c7501a9f63"
+  },
+  "lucky_callout": {
+   "credits": 31,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "142bf0920bd9b464154d17ee01ed74a72622fb55aea506c74b7315613c3faedb"
+  },
+  "lucky_death": {
+   "credits": 43,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "6ce9d8d3572faa476ce0bfbfac1f9cd5f9c51030cf39b7a1d3ce2be09e96788e"
+  },
+  "lucky_scream": {
+   "credits": 43,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "2de94c45e532af1b35ed5ad7de2c493bc0b12892fd857c1193351e92ae523e99"
+  },
+  "ming_callout": {
+   "credits": 33,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "021137dc5efcbc655731e6158f2d565dfbf878ac28da87e2db2ac9f730adaa99"
+  },
+  "ming_death": {
+   "credits": 38,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "1a3f56d6dee5771cd06aef309b77f909ddf5a1549a2c4317a57fa689dcf39970"
+  },
+  "ming_scream": {
+   "credits": 31,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "eee5ff7fd0c650f7806573d40e4f85df686d8ad965f73d587b4c397030178293"
+  },
+  "oolong_callout": {
+   "credits": 26,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "62f62c159909f2954da4c2801217ce7142de19233360915b725724cd30b6bb85"
+  },
+  "oolong_death": {
+   "credits": 33,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "82f39f9d88ea1b878b1a6bcbf0d726bfb37985b673c1b319558625b0e19c37a0"
+  },
+  "oolong_scream": {
+   "credits": 43,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "7864473e287d6cffd63c2a65de5a8d7a92fb6ea59445983936bb9b741ec00195"
+  },
+  "recruit_callout": {
+   "credits": 36,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "d58a6d2316786e4bba44dc109ad4cdbc5f5a3a2eedb887cb1860e7145ff67e05"
+  },
+  "recruit_death": {
+   "credits": 35,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "9794d02fb4fc2410165ac425476828f66b12cd22e1b1ba21cc57d65e2e2d9efe"
+  },
+  "recruit_design": {
+   "credits": 171,
+   "model": "eleven_ttv_v4",
+   "reported": false,
+   "sha256": "4e1d79b344cbdc670be6594528b6b8d247b1fd8f55c95ba9206d35cd3e1b4629"
+  },
+  "recruit_scream": {
+   "credits": 34,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "f6b0ce328b8ab3d5e74c88f29cb1a3723a5f9915716ecb80f9359eba74157d30"
+  },
+  "redpole_callout": {
+   "credits": 33,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "368ea801cf754d2a94f4ff810b7e01c00a37554d32b5b1516879bfe67739c860"
+  },
+  "redpole_death": {
+   "credits": 39,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "779516b4f92771653beb9874f0ac14336760b2543384246b02663f2eba866060"
+  },
+  "redpole_design": {
+   "credits": 197,
+   "model": "eleven_ttv_v4",
+   "reported": false,
+   "sha256": "bc60b5bdc43cc66fc91f39cd0e9adb91bf206e4b75b9bd275062d8a4445a951d"
+  },
+  "redpole_scream": {
+   "credits": 37,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "86904f34bf07185665ed0c4bebfc976175cf88255d1a63a2cd240fe885369448"
+  },
+  "sanchi_callout": {
+   "credits": 25,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "e73d8e1a05f1d423ef64eddfb57b63e17047c2749c75f276208baf94c56d700c"
+  },
+  "sanchi_death": {
+   "credits": 34,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "e440bb76031b96398dc057377eeb8aadd22f5585ee503765aef28fe42b05e8f8"
+  },
+  "sanchi_scream": {
+   "credits": 34,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "6163ca550491c53c50ef28019f38fbf4279d87ea2d4844e67df6ce610de48bc0"
+  },
+  "sfx_body_fall": {
+   "credits": 17,
+   "model": "eleven_text_to_sound_v3",
+   "reported": true,
+   "sha256": "431d6de5638e9b54e297b158ba06598e962a8ad6681ff9f1c77f5d6c4e538718"
+  },
+  "sfx_burning": {
+   "credits": 44,
+   "model": "eleven_text_to_sound_v3",
+   "reported": true,
+   "sha256": "4c2eb1f0015d6b8bed45dfe73e2370965f3f2f34563e2e42927d934c0a9616c5"
+  },
+  "sfx_choke": {
+   "credits": 33,
+   "model": "eleven_text_to_sound_v3",
+   "reported": true,
+   "sha256": "82bdfbadb31c64a0b0fe5de74e1f032ad8b4636783156d55988e98f39540f2c9"
+  },
+  "sfx_last_breath": {
+   "credits": 33,
+   "model": "eleven_text_to_sound_v3",
+   "reported": true,
+   "sha256": "06eb3c2490c3e1f03a03d737c0158b2fbb8d5d6a9da03e74b6168c6136f199cc"
+  },
+  "sfx_scream_fall": {
+   "credits": 33,
+   "model": "eleven_text_to_sound_v3",
+   "reported": true,
+   "sha256": "f113d0ab061aa94715cf318478a6acbad704dad4b563da129edb165715adde46"
+  },
+  "sfx_short_death": {
+   "credits": 17,
+   "model": "eleven_text_to_sound_v3",
+   "reported": true,
+   "sha256": "ca8f5320463039265fbee656fffca60cce8c20807d0aaddb49bce4fd77cebeab"
+  },
+  "sunny_callout": {
+   "credits": 31,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "d7ac9d8aeb6c226a268c60bc684bbbd59b71932b115dfd0f33eb0a4be9d25d2e"
+  },
+  "sunny_death": {
+   "credits": 35,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "3845a5e031c0a3c2de313ab56593c4ce2f46e608a39d7f88b1c0eba6a2a93c6d"
+  },
+  "sunny_scream": {
+   "credits": 34,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "914156016147b77f3e919120c9516a93feb9f23c5d0bb7bbd1ed9a90f76ae773"
+  },
+  "veteran_callout": {
+   "credits": 33,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "71a67ed8981de6302f3032de75cb7e239f63f0ea8da51318cd5b968f9b715477"
+  },
+  "veteran_death": {
+   "credits": 43,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "0ff1783e4b4d5d8ada85b14aaad6fa6d42393c7e45b69487943399d7b68d8016"
+  },
+  "veteran_design": {
+   "credits": 182,
+   "model": "eleven_ttv_v4",
+   "reported": false,
+   "sha256": "874c2dc6b7a1ad43cdce40db95afa40120a0ac753b9bf984d3290b5147886d2d"
+  },
+  "veteran_scream": {
+   "credits": 29,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "c7b31bc4d81f4953e9b961cb2b1c44cb0fec3e3d9654e10132882264fb3cbcf9"
+  },
+  "yunglung_callout": {
+   "credits": 32,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "1dad6cf922429f2f014ca9841a4eb3973ab7b802aee05a91c96a54c97cc47699"
+  },
+  "yunglung_death": {
+   "credits": 40,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "16563210c713d43f44f52188d75e797c37c998df526f19df02fa1350a4ea72a6"
+  },
+  "yunglung_scream": {
+   "credits": 34,
+   "model": "eleven_v4",
+   "reported": true,
+   "sha256": "726767724e6b477d1d530641a8f1bbecac4b355c5a001292b10d0a1b3005ac01"
+  }
+ },
+ "credits": 3002,
+ "voices": {
+  "deepbass": {
+   "source": "library",
+   "voice_id": "NIkIuJZ8oQMuKZqwKtnm"
+  },
+  "enforcer": {
+   "preview": 0,
+   "previews": [
+    "tqVbiew4g2v4qzOt67w0",
+    "9tTy34u2AUT5JBLDwpfw",
+    "M2wECf5lMkU7vjkceTL7"
+   ],
+   "source": "designed",
+   "voice_id": "tqVbiew4g2v4qzOt67w0"
+  },
+  "flamer": {
+   "preview": 2,
+   "previews": [
+    "dyBKZubYpGIUAyrSArg2",
+    "7gy3YGoU5JHjhUp5XHcL",
+    "f94eXH6xkbA8dXTSum6R"
+   ],
+   "source": "designed",
+   "voice_id": "f94eXH6xkbA8dXTSum6R"
+  },
+  "hatchet": {
+   "preview": 0,
+   "previews": [
+    "xzp638EPi1KsxCbCzEx9",
+    "ILGcQjbVh0jFAG6t4fej",
+    "PR9rsceFEHZAxgiG4Q97"
+   ],
+   "source": "designed",
+   "voice_id": "xzp638EPi1KsxCbCzEx9"
+  },
+  "incense": {
+   "preview": 2,
+   "previews": [
+    "Q4d9bOlqm1qzU4hXi5k8",
+    "aan7BItWWiZGZMInrlCz",
+    "089PTEAxThkOzzsJ2pTJ"
+   ],
+   "source": "designed",
+   "voice_id": "089PTEAxThkOzzsJ2pTJ"
+  },
+  "lazarus": {
+   "source": "library",
+   "voice_id": "yEgon8WYkQ5wZh49byZr"
+  },
+  "lucky": {
+   "source": "library",
+   "voice_id": "cHDwXsKG0qHMNLIjOusN"
+  },
+  "ming": {
+   "source": "library",
+   "voice_id": "kE1gCsuLQByVKF5F08yx"
+  },
+  "oolong": {
+   "source": "library",
+   "voice_id": "Qc0X0JnOfc5XzetLVusF"
+  },
+  "recruit": {
+   "preview": 2,
+   "previews": [
+    "932DrhbyLqrqvvhQDbre",
+    "iE1G0Jy1wQ0HQVkXDdfD",
+    "kBGhn3F5iORoxiVX9VLa"
+   ],
+   "source": "designed",
+   "voice_id": "kBGhn3F5iORoxiVX9VLa"
+  },
+  "redpole": {
+   "preview": 0,
+   "previews": [
+    "W3oxY1URM92DqllE4b3h",
+    "ScdXpuKwdsHNBYgRvMzp",
+    "f5PZfjWNC3br3d7DWCfK"
+   ],
+   "source": "designed",
+   "voice_id": "W3oxY1URM92DqllE4b3h"
+  },
+  "sanchi": {
+   "source": "library",
+   "voice_id": "7kBsLPSomsBitGHuwCdF"
+  },
+  "sunny": {
+   "source": "library",
+   "voice_id": "pu1tF8vhX5qEx1v7a6UV"
+  },
+  "veteran": {
+   "preview": 2,
+   "previews": [
+    "ko74cCIxIjPPA06S4006",
+    "yrbR4PYpBr45nQmdlzkJ",
+    "6iV2gGv1oG35AgQGtyq5"
+   ],
+   "source": "designed",
+   "voice_id": "6iV2gGv1oG35AgQGtyq5"
+  },
+  "yunglung": {
+   "source": "library",
+   "voice_id": "PyMZFI2sitc2HbXqPlKW"
+  }
+ }
+}
