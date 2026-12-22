@@ -390,6 +390,9 @@ static func dust(at: Vector3, count: int = 14, strength: float = 1.0) -> void:
 ## A body going into the water.
 static func splash(at: Vector3) -> void:
 	Sfx.play_at(&"impact_water", at, 9.0, 0.05)
-	for k: int in 3:
-		Fx._emit(&"dust", at + Vector3(0.2 * (k - 1), 0.05, 0.0), Vector3.UP, Color(0.72, 0.78, 0.82, 0.5), 20, 1.4 + 0.7 * k)
-	Fx._emit(&"glass", at, Vector3.UP, Color(0.8, 0.88, 0.95, 0.8), 30, 1.1)
+	# A crown, then the column that comes up the middle of it.
+	for k: int in 5:
+		var out: Vector3 = Vector3.RIGHT.rotated(Vector3.UP, TAU * k / 5.0)
+		Fx._emit(&"dust", at + out * 0.35, (Vector3.UP + out * 0.35).normalized(), Color(0.74, 0.8, 0.85, 0.7), 12, 2.6)
+	Fx._emit(&"dust", at + Vector3.UP * 0.1, Vector3.UP, Color(0.8, 0.86, 0.9, 0.8), 24, 4.2)
+	Fx._emit(&"glass", at + Vector3.UP * 0.1, Vector3.UP, Color(0.8, 0.88, 0.95, 0.8), 46, 1.9)
