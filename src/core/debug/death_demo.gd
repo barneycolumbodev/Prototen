@@ -74,6 +74,8 @@ func _death(id: String) -> void:
 ## A machine gun on its tripod with its second man, or a jet trooper up in the air.
 func _set_up(e: Enemy) -> void:
 	_player.invulnerable = true
+	if room:
+		room.wave_mode._build_navigation()
 	var team: Squad = Squad.new()
 	add_child(team)
 	team.set_player(_player)

@@ -154,7 +154,8 @@ static func _able(n: Node3D) -> bool:
 		return e.alive and e.is_in_group(&"enemies") and not e.in_scene and not e.clinched and not e.held and not e.engulfed and not e.launched and not e.melee_embedded \
 				and not e.out_of_fight() and e.config.mg_role != EnemyConfig.MgRole.LOADER and not (e.boss and e.boss.is_down()) \
 				and e.state not in [Enemy.State.COWER, Enemy.State.GUT] \
-				and (e.has_gun or (e.mg and e.mg.is_deployed()) or e.config.melee or e.config.flamer or e.boss != null)
+				and (e.mg == null or e.mg.is_deployed()) \
+				and (e.has_gun or e.mg != null or e.config.melee or e.config.flamer or e.boss != null)
 	if n is AttackDog:
 		return (n as AttackDog).alive
 	if n is HunterKiller:

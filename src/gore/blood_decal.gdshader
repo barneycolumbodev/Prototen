@@ -53,9 +53,8 @@ void fragment() {
 	float dry = clamp(v_age / (dry_time * (1.0 + 2.0 * thick)), 0.0, 1.0);
 	ALBEDO = mix(mix(fresh_thin, fresh_thick, thick), mix(dry_thin, dry_thick, thick), dry);
 	ALPHA = cover * mix(0.78, 1.0, thick) * v_alpha;
-	// Wet, but not a mirror: under 0.25 the sky shows in it in bands, and
-	// under 0.4 the sun turns a whole pool white, seen low against it.
-	ROUGHNESS = mix(mix(0.5, 0.4, thick), 0.8, dry);
+	// Wet, but not a mirror: under 0.25 the sky shows in it in bands.
+	ROUGHNESS = mix(mix(0.5, 0.27, thick), 0.8, dry);
 	EMISSION = v_lamp * (ALBEDO * 1.6 + 0.012 * thick * (1.0 - dry));
 	// Seen edge-on, the highlight breaks into bands on mobile GPUs: fade it.
 	SPECULAR = mix(0.4, 0.2, dry) * smoothstep(0.06, 0.4, abs(dot(NORMAL, VIEW)));

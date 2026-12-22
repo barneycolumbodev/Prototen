@@ -165,3 +165,42 @@ func test_the_range_brings_him_back_only_when_it_has_been_seen_or_skipped() -> v
 	assert_true(room.wave_mode.running, "and the waves start over")
 	assert_almost_eq(d.hold_off(2.0, STEP), 2.0 - STEP, 0.0001, "nothing to wait for now")
 	room.wave_mode.stop()
+
+
+## The gunner of an MG42 team doesn't get up from his gun for it, and never
+## fires while he's still carrying it.
+func test_a_machine_gunner_finishes_him_from_where_he_is() -> void:
+	room.wave_mode._build_navigation()
+	var squad: Squad = Squad.new()
+	room.add_child(squad)
+	squad.set_player(player)
+	player.global_position = Vector3(0.0, 0.0, -6.0)
+	player.set_view(PI, 0.0)
+	player.invulnerable = true
+	var men: Array[Enemy] = []
+	for role: String in ["mg42_gunner", "mg42_loader"]:
+		var e: Enemy = _man(role, -18.0)
+		e.global_position.x = 0.9 * men.size()
+		e.face(PI)
+		men.append(e)
+	var gunner: Enemy = men[0]
+	MgTeam.link(gunner, men[1])
+	await wait_physics_frames(3)
+	assert_false(PlayerDeath._able(gunner), "still carrying it")
+	for e: Enemy in men:
+		squad.add(e)
+		e.passive = false
+		e.awareness = 1.0
+		e.last_known = player.global_position
+		e._enter(Enemy.State.COMBAT)
+	await wait_until(func() -> bool: return gunner.mg.is_deployed(), 8.0)
+	assert_true(gunner.mg.is_deployed())
+	player.invulnerable = false
+	var at: Vector3 = gunner.global_position
+	await _kill(gunner, &"shot", 0.4, 5)
+	assert_eq(_id(player.death.finisher), &"dance")
+	await wait_seconds(2.0)
+	assert_lt(gunner.global_position.distance_to(at), 0.01, "he hasn't moved")
+	player.respawn()
+	await wait_physics_frames(3)
+	assert_true(gunner.is_physics_processing() and gunner.mg.is_deployed(), "and he's still on it")
