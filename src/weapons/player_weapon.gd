@@ -1954,7 +1954,7 @@ func _handle(ev: StringName) -> void:
 		GunMechanism.EV_ROUND_IN:
 			_play(&"round_in")
 			motion.jolt(Vector3(0, 0.003, 0.002), Vector3(1.5, 0, 1.2))
-			_rumble(Vector3(0.0, 0.12, 0.03))
+			Rumble.play(&"light_tap")
 			if data.cylinder_chambers > 0:
 				_cylinder_round_in()
 		GunMechanism.EV_MAG_IN:
@@ -2150,7 +2150,7 @@ func _fire(secondary: bool = false) -> void:
 	if r.plasma:
 		_plasma_flash = 1.0
 	var pulse: Vector3 = r.akimbo_rumble if paired else r.rumble_fire
-	_rumble(pulse * Vector3(strength, strength, 1.0))
+	_rumble(pulse * Vector3(strength, strength, 1.0), Rumble.Rank.GUN)
 	fired.emit()
 
 
@@ -2175,21 +2175,18 @@ func _on_target_hit(kind: StringName, hit: BallisticHit) -> void:
 	match kind:
 		&"headshot":
 			TimeControl.hitstop(data.hitstop_headshot, data.hitstop_time_scale)
-			_rumble(data.rumble_kill)
+			_rumble(data.rumble_kill, Rumble.Rank.HIT)
 		&"kill":
 			var head: bool = hit.damage != null and hit.damage.has_flag(DamageInfo.Flags.HEADSHOT)
 			TimeControl.hitstop(data.hitstop_headshot if head else data.hitstop_kill, data.hitstop_time_scale)
-			_rumble(data.rumble_kill)
+			_rumble(data.rumble_kill, Rumble.Rank.HIT)
 		_:
-			_rumble(data.rumble_hit)
+			_rumble(data.rumble_hit, Rumble.Rank.HIT)
 
 
 ## `r`: weak motor, strong motor, seconds.
-func _rumble(r: Vector3) -> void:
-	if r.z <= 0.0:
-		return
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, r.x, r.y, r.z)
+func _rumble(r: Vector3, rank: Rumble.Rank = Rumble.Rank.GEAR) -> void:
+	Rumble.pulse(r, rank)
 
 
 # ------------------------------------------------------------------ plasma (docs/design.md §4.9)
@@ -2286,7 +2283,7 @@ func _plasma_overload() -> void:
 	Fx._emit(&"sparks", at, s.rig.global_basis.x, Color(1.0, 0.55, 0.2, 1.0), 30, 2.0)
 	Fx.vent_steam(at, s.rig.global_basis.y, 1.0)
 	motion.jolt(Vector3(0.0, 0.01, 0.02), Vector3(-6.0, 3.0, 10.0))
-	_rumble(Vector3(0.8, 1.0, 0.3))
+	_rumble(Vector3(0.8, 1.0, 0.3), Rumble.Rank.HURT)
 
 
 func _update_plasma(delta: float, s: Slot) -> void:

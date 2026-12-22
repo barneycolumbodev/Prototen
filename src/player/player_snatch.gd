@@ -342,7 +342,4 @@ func _get_melee_data(id: StringName) -> MeleeWeaponData:
 
 
 func _rumble(r: Vector3) -> void:
-	if r.z <= 0.0:
-		return
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, r.x, r.y, r.z)
+	Rumble.pulse(r, Rumble.Rank.HIT)

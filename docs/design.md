@@ -698,6 +698,16 @@ Range previews include a [Roll Call screenshot](previews/governor_roll_call.png)
 
 Shared timing lives in `data/input/active_reload.tres`. Each perk uses the weapon's own `data/weapons/*.tres` multipliers.
 
+### 5.3b Rumble and camera shake, one place each (polish plan E1, E2; 2026-12-22)
+
+**Rumble** (`Rumble`, `src/core/feel/rumble.gd`, tuning and patterns `data/input/rumble.tres`). The engine keeps one command per controller, so a footstep or a hit tick used to cut off an explosion. Every event now goes through one mixer:
+
+- An event is a strength for each motor and a length, exactly as the weapon and part data had them. Alone, it feels as it did before.
+- Events rank as step, gear, gun, hit or hurt. Within a rank the stronger one wins on each motor. An event of another rank running at the same time adds a fifth of its strength on top, up to full.
+- It runs in real time, so slow motion and hit-stop don't stretch or drop a pulse. It stops on pause, when the map changes and when the app loses focus.
+- Settings → `vibration` (off, low 45 %, full) applies in this one place. `Rumble.preview()` plays a sample in the paused menu.
+- Patterns by name: `light_tap` (a round going in), `heavy_thud` (a blade or fist in you), `tear` (a blade wrenched free), `saw` and `heartbeat`. Each is a list of steps in the `.tres`.
+
 ### 5.4 First-person animation
 
 Weapon and arm motion is procedural: springs for sway, bob, recoil, landing, turning inertia, sprint, and slide and wall-run tilt, blended with a few authored poses. Spring values live in weapon resources and in an on-device tuning menu, so the owner can tune by feel and send the numbers back.

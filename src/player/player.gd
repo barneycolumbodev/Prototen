@@ -1369,8 +1369,7 @@ func _slide_knock(dir: Vector3, speed: float) -> void:
 		EventBus.slide_impact.emit(e, push)
 		# Feel it: a hard thump in the pads, then a slow beat to line up the shot.
 		TimeControl.hitstop(cfg.slide_launch_slowmo_time, cfg.slide_launch_slowmo_scale)
-		for pad: int in Input.get_connected_joypads():
-			Input.start_joy_vibration(pad, 0.6, 0.9, 0.16)
+		Rumble.pulse(Vector3(0.6, 0.9, 0.16), Rumble.Rank.HIT)
 		var w: PlayerWeapon = weapon()
 		if w and w.cam_recoil:
 			w.cam_recoil.kick(Vector3(-1.2, 0.0, 2.0 * signf(to.x if absf(to.x) > 0.01 else 1.0)))
@@ -2006,10 +2005,7 @@ func _can_stand() -> bool:
 
 
 func _rumble_pad(r: Vector3) -> void:
-	if r.z <= 0.0:
-		return
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, r.x, r.y, r.z)
+	Rumble.pulse(r, Rumble.Rank.HIT)
 
 
 func _try_mantle() -> bool:

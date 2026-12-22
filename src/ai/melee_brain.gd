@@ -364,8 +364,7 @@ func _resolve(p: CharacterBody3D) -> void:
 		Sfx.play_at(&"impact_flesh", at, 3.0, 0.1)
 		Sfx.play_at(&"mw7_cut", at, -2.0, 0.1)
 		player.add_shake(0.35 + cfg.melee_kick_deg * 0.06)
-		for pad: int in Input.get_connected_joypads():
-			Input.start_joy_vibration(pad, 0.8, 1.0, 0.22)
+		Rumble.play(&"heavy_thud")
 	else:
 		Sfx.play_at(&"impact_steel", at, 0.0, 0.1)
 

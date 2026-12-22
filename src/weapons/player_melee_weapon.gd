@@ -722,7 +722,7 @@ func _execute_wrench_finish() -> void:
 	_coat_blood(data.blood_per_wrench)
 	_trail_blood = 1.0
 	TimeControl.hitstop(data.hitstop_wrench, data.hitstop_scale)
-	_rumble(Vector3(1.0, 1.0, 0.26))
+	Rumble.play(&"tear")
 	player.add_shake(0.48)
 	if data.power_style == &"overhead_axe":
 		_cam_kick(Vector3(6.8, -2.5, -5.2))
@@ -1318,7 +1318,4 @@ func _cam_kick(deg: Vector3) -> void:
 
 
 func _rumble(r: Vector3) -> void:
-	if r.z <= 0.0:
-		return
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, r.x, r.y, r.z)
+	Rumble.pulse(r, Rumble.Rank.HIT)

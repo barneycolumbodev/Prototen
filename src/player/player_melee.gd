@@ -173,8 +173,7 @@ func _land() -> void:
 	Gore.spray(hit_at, across, clampf(push / 8.0, 0.5, 2.0), 8 if lethal else 5)
 	Gore.mist(hit_at, across, 1.0 if lethal else 0.6)
 	TimeControl.hitstop(cfg.hitstop_time * (1.6 if lethal else 1.0), cfg.hitstop_scale)
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, cfg.rumble.x, cfg.rumble.y, cfg.rumble.z)
+	Rumble.pulse(cfg.rumble, Rumble.Rank.HIT)
 	EventBus.slide_impact.emit(e, push)
 	struck.emit(e, dmg, push)
 
@@ -225,6 +224,5 @@ func _land_on_dog(d: AttackDog) -> void:
 	Gore.spray(hit_at, across, clampf(push / 8.0, 0.5, 2.0), 8 if lethal else 5)
 	Gore.mist(hit_at, across, 1.0 if lethal else 0.6)
 	TimeControl.hitstop(cfg.hitstop_time * (1.6 if lethal else 1.0), cfg.hitstop_scale)
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, cfg.rumble.x, cfg.rumble.y, cfg.rumble.z)
+	Rumble.pulse(cfg.rumble, Rumble.Rank.HIT)
 	struck.emit(d, dmg, push)

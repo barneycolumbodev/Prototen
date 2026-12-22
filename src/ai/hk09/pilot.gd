@@ -134,15 +134,13 @@ func read(delta: float) -> void:
 
 func _step(gait: HK09.Mode, _left: bool, _point: Vector3) -> void:
 	_heave = 1.0 if gait == HK09.Mode.SPRINT else 0.52
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, 0.06, 0.22 * _heave, 0.07)
+	Rumble.pulse(Vector3(0.06, 0.22 * _heave, 0.07), Rumble.Rank.STEP)
 
 
 func impulse(amount: float) -> void:
 	shock = maxf(shock, amount)
 	_kick = maxf(_kick, amount)
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, amount * 0.64, amount, 0.16)
+	Rumble.pulse(Vector3(amount * 0.64, amount, 0.16), Rumble.Rank.GUN)
 
 
 func frame(delta: float) -> void:

@@ -225,8 +225,7 @@ static func _feel(world: Node3D, at: Vector3, g: GrenadeData) -> void:
 		if d < g.shake_range:
 			var k: float = 1.0 - d / g.shake_range
 			p.add_shake(g.shake_strength * k * k)
-			for pad: int in Input.get_connected_joypads():
-				Input.start_joy_vibration(pad, 0.6 * k, 1.0 * k, 0.25 + 0.3 * k)
+			Rumble.pulse(Vector3(0.6 * k, 1.0 * k, 0.25 + 0.3 * k), Rumble.Rank.HURT)
 		if d < g.concussion_range:
 			Sfx.concuss(1.0 - d / g.concussion_range)
 	if not Fx.enabled:

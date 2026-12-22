@@ -86,8 +86,7 @@ func world() -> Node:
 
 
 func rumble(weak: float, strong: float, seconds: float) -> void:
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, weak, strong, seconds)
+	Rumble.pulse(Vector3(weak, strong, seconds), Rumble.Rank.GUN if weak + strong > 1.0 else Rumble.Rank.GEAR)
 
 
 ## Which hand it needs while it runs (&"right", &"left"; &"" = none). Two

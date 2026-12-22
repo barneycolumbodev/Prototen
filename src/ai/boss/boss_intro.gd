@@ -332,5 +332,4 @@ func _exit_tree() -> void:
 
 
 func _rumble(weak: float, strong: float, seconds: float) -> void:
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, weak, strong, seconds)
+	Rumble.pulse(Vector3(weak, strong, seconds), Rumble.Rank.HURT)

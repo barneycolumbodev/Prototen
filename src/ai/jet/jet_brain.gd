@@ -749,8 +749,7 @@ func _kick_player(p: Player, flat: Vector3) -> void:
 	var at: Vector3 = p.global_position + Vector3.UP * 1.1
 	Sfx.play_at(&"jet_kick_hit", at, 6.0, 0.06)
 	p.add_shake(1.3)
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, 0.8, 1.0, 0.4)
+	Rumble.pulse(Vector3(0.8, 1.0, 0.4), Rumble.Rank.HURT)
 	if dmg > 0.0 and not p.dead and (not p.clinch or p.clinch.phase != PlayerClinch.Phase.STRUGGLE):
 		# Kicked off his feet into the air stance: a slow beat, a chance to shoot back.
 		var side: Vector3 = flat.cross(Vector3.UP)
@@ -889,8 +888,7 @@ func _shockwave(at: Vector3) -> void:
 		var d: float = _flat(p.global_position - at).length()
 		var shake: float = clampf(1.4 - d / (cfg.land_radius * 3.0), 0.2, 1.4)
 		p.add_shake(shake)
-		for pad: int in Input.get_connected_joypads():
-			Input.start_joy_vibration(pad, clampf(0.6 * shake, 0.0, 1.0), clampf(shake, 0.0, 1.0), 0.35)
+		Rumble.pulse(Vector3(0.6 * shake, shake, 0.35), Rumble.Rank.HURT)
 		if d <= cfg.land_radius and absf(p.global_position.y - at.y) < 1.2:
 			var f: float = clampf(d / cfg.land_radius, 0.0, 1.0)
 			var out: Vector3 = _flat(p.global_position - at).normalized()

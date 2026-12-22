@@ -359,5 +359,4 @@ func _update_leds() -> void:
 
 
 func _rumble(r: Vector3) -> void:
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, r.x, r.y, r.z)
+	Rumble.pulse(r, Rumble.Rank.GUN)
