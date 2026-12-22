@@ -184,6 +184,17 @@ func _hold_enemy_gun() -> void:
 	held.support = OperativeWeaponPose._grip(Vector3(0.26, -0.02, 0.0), 1.0, 0.19, false)
 
 
+var _stowed: Node3D
+
+
+## Empty hands from here on; what he held stays out of sight until the end.
+func stow() -> void:
+	if held and held.node:
+		_stowed = held.node
+		_stowed.hide()
+	held = null
+
+
 # ------------------------------------------------------------------ reading
 
 func node() -> Node3D:
@@ -682,6 +693,8 @@ func _write(t: float) -> void:
 
 ## Back to the pose the game expects to start from.
 func release() -> void:
+	if is_instance_valid(_stowed):
+		_stowed.show()
 	if limp or not is_instance_valid(skeleton):
 		return
 	skeleton.set_bone_pose_position(_ids[&"hips"], _rest_local[_ids[&"hips"]].origin)

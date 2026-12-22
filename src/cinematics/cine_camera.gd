@@ -19,6 +19,9 @@ const NEAREST: float = 0.7
 var shots: Array[Shot] = []
 ## +1, or -1 to film from the other side.
 var side: float = 1.0
+## The side a scene is best seen from (+1 as written, -1 mirrored), where which
+## hand does it matters; 0 takes either. A blocked view still wins.
+var lead: float = 0.0
 ## Points that stay in the picture whatever the keys say (by default the
 ## heads): the camera turns and widens for them. Empty it for a tight shot.
 var keep: Array[CineRef] = []
@@ -72,7 +75,8 @@ func shake(amount: float) -> void:
 ## Films from whichever side has the clearer view of the whole scene.
 func pick_side(stage: CineStage) -> void:
 	var best: float = -1.0
-	var first: float = 1.0 if randf() < 0.5 else -1.0
+	var first: float = lead if lead != 0.0 else (1.0 if randf() < 0.5 else -1.0)
+	var better: float = 0.04 if lead == 0.0 else 0.2
 	for sign_x: float in [first, -first]:
 		side = sign_x
 		var open: float = 0.0
@@ -83,7 +87,7 @@ func pick_side(stage: CineStage) -> void:
 				open += _open(stage, a, _world(stage, s.from))
 				n += 1
 		open = open / n if n > 0 else 1.0
-		if open > best + 0.04:
+		if open > best + better:
 			best = open
 			first = sign_x
 	side = first
@@ -154,7 +158,8 @@ func _keep_in(stage: CineStage, real: float, key: int) -> void:
 	var high: Vector2 = -Vector2.INF
 	var inv: Transform3D = global_transform.affine_inverse()
 	for r: CineRef in keep:
-		var p: Vector3 = inv * r.world(stage.xf)
+		# A chest stands for a body on the floor: there's more of it below.
+		var p: Vector3 = inv * (r.world(stage.xf) - (Vector3.UP * 0.3 if r.bone == &"chest" else Vector3.ZERO))
 		if p.z > -0.25:
 			continue
 		var q: Vector2 = Vector2(p.x / (-p.z * tan_x), p.y / (-p.z * tan_y))
