@@ -114,6 +114,15 @@ func setup(appearance: BodyAppearance) -> void:
 	_last_frame = -2
 
 
+## After a scene had the bones: hips back on the root, everything from rest.
+func reset() -> void:
+	if not _s:
+		return
+	for i: int in _s.get_bone_count():
+		_s.reset_bone_pose(i)
+	_last_frame = -2
+
+
 func update(player: Player, delta: float, eye_body: Node3D = null) -> void:
 	if not _s or not player.gait:
 		return

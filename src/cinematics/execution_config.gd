@@ -1,0 +1,28 @@
+class_name ExecutionConfig
+extends Resource
+## Executions on men who've given up (docs/design.md §5.10). Tuning lives in
+## data/player/execution_default.tres.
+
+@export_group("Reach")
+## Flat distance to him (m), and the full cone he has to be in (degrees).
+@export var reach: float = 2.6
+@export_range(10.0, 160.0) var cone_deg: float = 80.0
+
+@export_group("Reward")
+## Health back, as a share of the maximum.
+@export_range(0.0, 1.0) var heal: float = 0.22
+## Seconds off every active's recharge.
+@export var recharge: float = 4.0
+## The operative can't be hurt for this long after it (s).
+@export var grace: float = 0.8
+
+@export_group("Choice")
+## How often each kind comes up when it fits. A blade in the hand nearly
+## always wins; a ledge is worth taking when there is one.
+@export var gun_weight: float = 1.0
+@export var blade_weight: float = 6.0
+@export var part_weight: float = 1.3
+@export var place_weight: float = 2.2
+@export var bare_weight: float = 0.35
+## The last few played don't come up again while something else fits.
+@export_range(0, 12) var remember: int = 5

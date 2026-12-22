@@ -20,6 +20,17 @@ var _pose: OperativePose = OperativePose.new()
 var _arms: OperativeWeaponPose = OperativeWeaponPose.new()
 var _contacts: MultiMeshInstance3D
 var _under_cloak: Dictionary[GeometryInstance3D, Material] = {}
+## A scene poses him (docs/design.md §5.9). Dead or alive, he's drawn.
+var puppet: Puppet:
+	set(v):
+		if puppet == v:
+			return
+		puppet = v
+		_pose.reset()
+		if v:
+			v.held = _arms.hold(_player)
+		else:
+			_arms.clear()
 
 
 func _ready() -> void:
@@ -118,12 +129,16 @@ func _process(delta: float) -> void:
 	var outside: bool = not _camera.current
 	if external != outside:
 		_set_external(outside)
-	var draw: bool = not _player.dead and (external or _can_see_self())
+	var draw: bool = puppet != null or (not _player.dead and (external or _can_see_self()))
 	if visible != draw:
 		visible = draw
 	if not draw:
 		return
 	appearance.sync_weapon(_weapon)
+	if puppet:
+		_arms.sync()
+		_contacts.visible = false
+		return
 	_pose.update(_player, delta, null if external else self)
 	if external:
 		_arms.update(_player, delta)

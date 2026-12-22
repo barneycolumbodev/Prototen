@@ -701,9 +701,32 @@ func flinch(dir: Vector3, strength: float, head: bool, at: Vector3 = Vector3.INF
 
 # ------------------------------------------------------------------ ragdoll
 
+## A scene poses him bone by bone (docs/design.md §5.9): the clips let go, and
+## dying doesn't drop him until the scene does.
+var puppet: bool = false
+
+
+func set_puppet(on: bool) -> void:
+	if puppet == on:
+		return
+	puppet = on
+	if ragdolling:
+		return
+	_tree.active = not on
+	pose.active = not on
+
+
+## The scene lets him fall from the pose it left him in. The clips stay off,
+## or his hands, feet and neck would snap back to theirs.
+func drop_puppet() -> void:
+	puppet = false
+	ragdoll(Vector3.ZERO, chest_position(), &"chest")
+	_tree.active = false
+
+
 ## Goes limp. `impulse` (N·s, world) is applied at `point` on the bone nearest `zone`.
 func ragdoll(impulse: Vector3, point: Vector3, zone: StringName) -> void:
-	if ragdolling:
+	if ragdolling or puppet:
 		return
 	_ensure_ragdoll()
 	ragdolling = true
@@ -873,9 +896,15 @@ func _process(delta: float) -> void:
 				if is_instance_valid(pb):
 					pb.collision_mask = _ghost_masks[pb]
 			_ghost_masks.clear()
-	if not ragdolling:
+	if puppet:
+		pass
+	elif not ragdolling:
 		pose.step_springs(delta)
 	elif not frozen:
+		if not _tree.active:
+			# Something has to touch the skeleton for the fall to show.
+			var i_touch: int = skeleton.find_bone(&"fingers.R")
+			skeleton.set_bone_pose_rotation(i_touch, skeleton.get_bone_pose_rotation(i_touch))
 		_ragdoll_time += delta
 		if _ragdoll_time > RagdollBudget.FREEZE_AFTER and _settled():
 			freeze()
@@ -1814,45 +1843,7 @@ func _ensure_ragdoll() -> void:
 	SmoothMotion.off(_sim)  # nothing in it is drawn
 	skeleton.add_child(_sim)
 	for bone: StringName in RAGDOLL:
-		var spec: Array = RAGDOLL[bone]
-		var radius: float = spec[0]
-		var length: float = spec[1]
-		var pb: PhysicalBone3D = PhysicalBone3D.new()
-		pb.name = "PB_" + String(bone).replace(".", "_")
-		pb.set(&"bone_name", String(bone))
-		pb.mass = spec[5]
-		pb.friction = 0.8
-		pb.linear_damp = 0.1
-		pb.angular_damp = 1.2
-		pb.collision_layer = Ballistics.LAYER_RAGDOLL
-		pb.collision_mask = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS
-		# Body at the bone's middle, same orientation as the bone (capsule along Y).
-		pb.body_offset = Transform3D(Basis(), Vector3(0, length * 0.5, 0))
-		pb.joint_offset = Transform3D(Basis(), Vector3(0, -length * 0.5, 0))
-		var cs: CollisionShape3D = CollisionShape3D.new()
-		var cap: CapsuleShape3D = _ragdoll_shapes.get(bone)
-		if cap == null:
-			cap = CapsuleShape3D.new()
-			cap.radius = radius
-			cap.height = maxf(length, radius * 2.0 + 0.01)
-			_ragdoll_shapes[bone] = cap
-		cs.shape = cap
-		pb.add_child(cs)
-		var joint: String = spec[2]
-		match joint:
-			"cone":
-				pb.joint_type = PhysicalBone3D.JOINT_TYPE_CONE
-				pb.joint_rotation = Vector3(0, 0, PI * 0.5)  # twist axis (X) along the bone
-				pb.set(&"joint_constraints/swing_span", spec[3])
-				pb.set(&"joint_constraints/twist_span", spec[4])
-			"hinge":
-				pb.joint_type = PhysicalBone3D.JOINT_TYPE_HINGE
-				pb.joint_rotation = Vector3(0, PI * 0.5, 0)  # hinge axis (Z) across the bone
-				pb.set(&"joint_constraints/angular_limit_enabled", true)
-				pb.set(&"joint_constraints/angular_limit_upper", spec[3])
-				pb.set(&"joint_constraints/angular_limit_lower", spec[4])
-			_:
-				pb.joint_type = PhysicalBone3D.JOINT_TYPE_NONE
+		var pb: PhysicalBone3D = ragdoll_bone(bone)
 		_sim.add_child(pb)
 		_bones[bone] = pb
 	for seg: StringName in severed:
@@ -1862,3 +1853,48 @@ func _ensure_ragdoll() -> void:
 				_bones[rb].collision_layer = 0
 				_bones[rb].collision_mask = 0
 	_sim.active = false
+
+
+## One body of the ragdoll, with its joint. The operative falls on the same
+## set (OperativeFall).
+static func ragdoll_bone(bone: StringName) -> PhysicalBone3D:
+	var spec: Array = RAGDOLL[bone]
+	var radius: float = spec[0]
+	var length: float = spec[1]
+	var pb: PhysicalBone3D = PhysicalBone3D.new()
+	pb.name = "PB_" + String(bone).replace(".", "_")
+	pb.set(&"bone_name", String(bone))
+	pb.mass = spec[5]
+	pb.friction = 0.8
+	pb.linear_damp = 0.1
+	pb.angular_damp = 1.2
+	pb.collision_layer = Ballistics.LAYER_RAGDOLL
+	pb.collision_mask = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS
+	# Body at the bone's middle, same orientation as the bone (capsule along Y).
+	pb.body_offset = Transform3D(Basis(), Vector3(0, length * 0.5, 0))
+	pb.joint_offset = Transform3D(Basis(), Vector3(0, -length * 0.5, 0))
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var cap: CapsuleShape3D = _ragdoll_shapes.get(bone)
+	if cap == null:
+		cap = CapsuleShape3D.new()
+		cap.radius = radius
+		cap.height = maxf(length, radius * 2.0 + 0.01)
+		_ragdoll_shapes[bone] = cap
+	cs.shape = cap
+	pb.add_child(cs)
+	var joint: String = spec[2]
+	match joint:
+		"cone":
+			pb.joint_type = PhysicalBone3D.JOINT_TYPE_CONE
+			pb.joint_rotation = Vector3(0, 0, PI * 0.5)  # twist axis (X) along the bone
+			pb.set(&"joint_constraints/swing_span", spec[3])
+			pb.set(&"joint_constraints/twist_span", spec[4])
+		"hinge":
+			pb.joint_type = PhysicalBone3D.JOINT_TYPE_HINGE
+			pb.joint_rotation = Vector3(0, PI * 0.5, 0)  # hinge axis (Z) across the bone
+			pb.set(&"joint_constraints/angular_limit_enabled", true)
+			pb.set(&"joint_constraints/angular_limit_upper", spec[3])
+			pb.set(&"joint_constraints/angular_limit_lower", spec[4])
+		_:
+			pb.joint_type = PhysicalBone3D.JOINT_TYPE_NONE
+	return pb

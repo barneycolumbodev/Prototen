@@ -1046,6 +1046,56 @@ func clinch_grab(by: Node) -> bool:
 	return true
 
 
+## A scene has him (docs/design.md §5.9): an execution, or he's finishing the
+## operative off. Nothing of his own runs until `leave_scene`.
+var in_scene: bool = false
+
+
+## `keep_gun`: he's the one doing the killing.
+func enter_scene(keep_gun: bool = false) -> void:
+	if in_scene:
+		return
+	in_scene = true
+	if jet:
+		jet.cut_out()
+	if launched:
+		end_launch()
+	_knock = Vector3.ZERO
+	velocity = Vector3.ZERO
+	burn_left = 0.0 if not keep_gun else burn_left
+	if melee:
+		melee.reset()
+	if flamer:
+		flamer.reset()
+	if mg:
+		mg.on_disrupted()
+	_release_token()
+	_stop()
+	remove_from_group(&"enemies")
+	remove_from_group(&"aim_assist_targets")
+	remove_from_group(&"suppressible")
+	(get_node(^"Capsule") as CollisionShape3D).disabled = true
+	if not keep_gun and body.gun:
+		has_gun = false
+		body.drop_gun(-global_basis.z * 0.6 + Vector3.UP * 0.6)
+	SmoothMotion.off(self)
+
+
+## Back on his own feet, if he has any left.
+func leave_scene() -> void:
+	if not in_scene:
+		return
+	in_scene = false
+	body.set_puppet(false)
+	SmoothMotion.on(self)
+	reset_physics_interpolation()
+	if alive:
+		(get_node(^"Capsule") as CollisionShape3D).disabled = false
+		add_to_group(&"enemies")
+		add_to_group(&"aim_assist_targets")
+		add_to_group(&"suppressible")
+
+
 ## Where he hangs this tick (the operative puts him there): feet at `at`, facing `yaw`.
 func clinch_place(at: Vector3, yaw: float) -> void:
 	global_position = at
@@ -2394,7 +2444,7 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot", attac
 	Sfx.play_at(&"body_fall", global_position + Vector3.UP * 0.5, -2.0, 0.1)
 	# Stripped by the swarm: no lips left, a wet gurgle. A knife in the neck: nothing.
 	var cry: StringName = &"death_choke" if cause == &"swarm" else death_cry(zone, cause == &"shot" and hit != null, state_before_death, cause == &"burn" or is_burning(), _rng.randf())
-	if cause == &"knife":
+	if cause == &"knife" or cause == &"execution":
 		cry = &""
 	if cry != &"" and Sfx.claim_death_voice():
 		vocal(cry, -1.0, 0.08)
@@ -2501,6 +2551,9 @@ func _physics_process(delta: float) -> void:
 			# A frozen corpse that has stopped bleeding runs no code until a
 			# cut or a throw wakes it (optimization overhaul F-15).
 			set_physics_process(false)
+		return
+	if in_scene:
+		_update_bleeders(delta)
 		return
 	if engulfed:
 		_update_engulfed(delta)
