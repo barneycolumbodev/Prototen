@@ -141,6 +141,7 @@ func test_glass_breaks_when_shot() -> void:
 func test_sandbox_opens_with_jet_and_hunter() -> void:
 	map.player.invulnerable = true
 	var spawner := map.wave_mode
+	await NavWait.ready(map)  # The hunter only comes once there are paths for it.
 	spawner.start()
 	await wait_until(func() -> bool: return spawner.spawned_total >= 5, 8.0)
 	assert_not_null(spawner.enemies[0].jet)

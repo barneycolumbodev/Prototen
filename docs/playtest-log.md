@@ -1159,4 +1159,5 @@ Design §5.7e. [Before and after](previews/wall_clip.jpg).
 
 - **Try:** walk straight into a wall with the Kestrel, MG42 and SPAS-12, then slide and wall-run along one, aim, fire and reload there. The whole gun should stay in view. The same goes for the actives' arms.
 - **Look for** anything that now shows in front when it shouldn't: a hand over an enemy you're holding, a blade over a man you cut.
+- **Also fixed:** on the big maps the enemies' walking map was sometimes never taken in, which left them without paths and no HK-09 for the whole match. Found through a hotel test that failed in CI. The setup that failed 2 runs in 6 then passed all 18.
 - Notes from the owner:

@@ -784,7 +784,10 @@ func _build_navigation() -> void:
 	add_child(nav_region)
 	NavigationServer3D.map_set_cell_height(get_world_3d().navigation_map, nm.cell_height)
 	NavigationServer3D.map_set_cell_size(get_world_3d().navigation_map, nm.cell_size)
-	nav_region.navigation_mesh = nm
+	# The region gets the mesh once, baked, and takes it in on the spot. Given
+	# the empty one first, it was sometimes still reading that on a thread when
+	# the baked one came, and the map had no paths for good.
+	NavigationServer3D.region_set_use_async_iterations(nav_region.get_rid(), false)
 	var source: NavigationMeshSourceGeometryData3D = NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(nm, source, self)
 	# The bake can outlive the map. A weak reference knows when it's gone; the
