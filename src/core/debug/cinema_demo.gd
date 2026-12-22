@@ -8,6 +8,8 @@ extends Node
 ## `--blade=hatchet|cleaver`, `--frames=12`, `--cols=4`, `--from=0.0`,
 ## `--to=9.0`, `--place=x,y,z,yaw`. Only the pictures it keeps are drawn, so a
 ## scene costs about as many seconds as it has pictures.
+## `--reel` with Godot's `--write-movie` films them instead, from the eyes and
+## back, and prints each one's frames; `tools/reel.py` cuts them together.
 
 var room: TestRoom
 var map: ChinatownMap
@@ -21,6 +23,8 @@ func _ready() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--capture-dir="):
 			_dir = arg.trim_prefix("--capture-dir=")
+		elif arg == "--reel":
+			_opts["reel"] = ""
 		elif arg.begins_with("--") and arg.contains("="):
 			_opts[arg.get_slice("=", 0).trim_prefix("--")] = arg.get_slice("=", 1)
 	_player = room.player if room else map.player
@@ -136,10 +140,23 @@ func _execution(id: StringName) -> void:
 	e._enter(_state(id))
 	await _wait(24)
 	var ex: PlayerExecution = _player.execution
+	var first: int = 0
+	if _opts.has("reel"):
+		_player.set_view(yaw, deg_to_rad(-14.0))
+		await _wait(40)
+		RenderingServer.render_loop_enabled = true
+		first = Engine.get_process_frames()
+		await _wait(12)
 	if not ex.begin(e, id):
 		print("capture: no such move ", id)
 		return
-	await _sheet(ex.stage, String(id))
+	if _opts.has("reel"):
+		await ex.finished
+		await _wait(8)
+		RenderingServer.render_loop_enabled = false
+		print("reel: %s %d %d" % [id, first, Engine.get_process_frames()])
+	else:
+		await _sheet(ex.stage, String(id))
 	await _wait(20)
 	print("capture: %s alive=%s input=%s at=%s" % [id, is_instance_valid(e) and e.alive, _player.input_enabled, _player.global_position])
 	if is_instance_valid(e):
