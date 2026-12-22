@@ -297,7 +297,7 @@ static func _wall_smash(c: ExecContext) -> void:
 				s.behead(v, s.dir(Vector3(0.0, 0.7, -0.5)) * 2.4, true, DamageInfo.Type.BLUNT)
 				ExecKit.neck_fountain(c, 1.0, 1.2)
 				for k: int in 5:
-					Gore.splat(on + s.dir(Vector3(cos(k * 1.3) * 0.28, sin(k * 1.3) * 0.24, 0.0)), s.dir(Vector3.FORWARD), 0.3, Vector3.UP)
+					Gore.splat(on + s.xf.basis * Vector3(cos(k * 1.3) * 0.28, sin(k * 1.3) * 0.24, 0.0), s.dir(Vector3.FORWARD), 0.3, Vector3.UP)
 			else:
 				v.enemy.vocal(&"enemy_pain")
 			s.punch(0.14 if last else 0.06, 1.2 if last else 0.6, Vector3(1.0, 1.0, 0.2)))
@@ -545,15 +545,15 @@ static func _fire_face(c: ExecContext) -> void:
 	a.track.move(t - 0.14, t + 0.08, {&"hand_l": v.ref(&"head", NAPE), &"palm_l": [Vector3(0.0, -0.3, 1.0), Vector3(-0.2, 1.0, 0.2)], &"fist_l": 0.7, &"elbow_l": Vector3(1.0, 0.4, -0.3), &"bend": Vector3(18.0, -8.0, 0.0), &"hips": Vector3(0.0, 0.88, 0.0), &"hand_r": Vector3(-0.32, 1.0, 0.1), &"fist_r": 0.8}, &"hit")
 	# Dragged to it on his knees.
 	_knees(c, t + 0.3, 0.0)
-	var there: float = d - 0.72
+	var there: float = d - 0.78
 	v.track.move(t + 0.12, t + 0.55, {&"root": Vector3(0.0, 0.0, there), &"bend": Vector3(10.0, 0.0, 0.0), &"hand_l": Vector3(0.34, 0.8, 0.3), &"hand_r": Vector3(-0.34, 0.8, 0.3), &"elbow_l": null, &"elbow_r": null, &"fist_l": 0.0, &"fist_r": 0.0})
-	a.track.move(t + 0.12, t + 0.55, {&"root": Vector3(-0.3, 0.0, there - 0.32)})
-	a.track.step(t + 0.12, t + 0.34, &"foot_l", CineRef.at(Vector3(-0.12, 0.0, there - 0.1)))
-	a.track.step(t + 0.32, t + 0.54, &"foot_r", CineRef.at(Vector3(-0.5, 0.0, there - 0.46)))
+	a.track.move(t + 0.12, t + 0.55, {&"root": Vector3(-0.3, 0.0, there - 0.22)})
+	a.track.step(t + 0.12, t + 0.34, &"foot_l", CineRef.at(Vector3(-0.12, 0.0, there)))
+	a.track.step(t + 0.32, t + 0.54, &"foot_r", CineRef.at(Vector3(-0.5, 0.0, there - 0.36)))
 	# Held off it for a moment.
 	v.track.move(t + 0.55, t + 0.7, {&"bend": Vector3(24.0, 0.0, 0.0), &"neck_r": Vector3(-24.0, 0.0, 0.0), &"head_r": Vector3(-16.0, 0.0, 0.0), &"tremble": 4.0, &"hand_l": Vector3(0.36, 0.3, 0.62), &"hand_r": Vector3(-0.36, 0.3, 0.62), &"palm_l": [Vector3(0.0, -1.0, 0.0), Vector3(0.0, 0.0, 1.0)], &"palm_r": [Vector3(0.0, -1.0, 0.0), Vector3(0.0, 0.0, 1.0)]}, &"out")
-	a.track.move(t + 0.94, t + 1.06, {&"bend": Vector3(58.0, -10.0, 0.0), &"hips": Vector3(0.02, 0.66, 0.06), &"hips_r": Vector3(12.0, 0.0, 0.0)}, &"in")
-	v.track.move(t + 0.94, t + 1.06, {&"hips": Vector3(0.0, 0.5, 0.1), &"hips_r": Vector3(22.0, 0.0, 0.0), &"bend": Vector3(66.0, 0.0, 0.0), &"neck_r": Vector3(6.0, 0.0, 0.0), &"head_r": Vector3(-6.0, 0.0, 0.0)}, &"in")
+	a.track.move(t + 0.94, t + 1.06, {&"bend": Vector3(66.0, -10.0, 0.0), &"hips": Vector3(0.02, 0.6, 0.06), &"hips_r": Vector3(18.0, 0.0, 0.0)}, &"in")
+	v.track.move(t + 0.94, t + 1.06, {&"hips": Vector3(0.0, 0.5, 0.1), &"hips_r": Vector3(36.0, 0.0, 0.0), &"bend": Vector3(76.0, 0.0, 0.0), &"neck_r": Vector3(-6.0, 0.0, 0.0), &"head_r": Vector3(-12.0, 0.0, 0.0)}, &"in")
 	v.track.move(t + 1.1, t + 1.5, {&"tremble": 13.0})
 	v.track.move(t + 1.8, t + 2.0, {&"tremble": 0.0})
 	# A boot on the back of his neck to finish.
@@ -590,10 +590,11 @@ static func _fire_face(c: ExecContext) -> void:
 	s.slow(t + 1.89, 0.3, 0.42)
 	s.at(t + 2.0, func() -> void: s.drop(v))
 	s.cam.shot(t, Vector3(1.7, 1.2, -0.9), Vector3(0.0, 1.0, 0.1), 54.0, &"out")
-	s.cam.shot(t + 0.8, Vector3(1.6, 0.8, d - 0.3), Vector3(-0.1, 0.75, d - 0.6), 54.0)
-	s.cam.shot(t + 1.4, Vector3(1.3, 0.65, d + 0.3), Vector3(-0.1, 0.7, d - 0.5), 54.0)
-	s.cam.shot(t + 1.9, Vector3(1.4, 0.55, d + 0.5), Vector3(-0.1, 0.8, d - 0.5), 56.0)
-	s.cam.shot(t + 2.7, Vector3(1.8, 0.7, d + 0.7), Vector3(-0.1, 0.8, d - 0.6), 58.0, &"out")
+	# Low, from the side: under the pot.
+	s.cam.shot(t + 0.8, Vector3(1.7, 0.5, d - 0.5), Vector3(-0.1, 0.65, d - 0.5), 54.0)
+	s.cam.shot(t + 1.4, Vector3(1.55, 0.36, d - 0.25), Vector3(-0.1, 0.5, d - 0.4), 52.0)
+	s.cam.shot(t + 1.9, Vector3(1.7, 0.36, d - 0.2), Vector3(-0.1, 0.6, d - 0.45), 54.0)
+	s.cam.shot(t + 2.7, Vector3(2.0, 0.6, d + 0.1), Vector3(-0.1, 0.7, d - 0.5), 56.0, &"out")
 
 
 # ------------------------------------------------------------------ the ground
@@ -655,7 +656,7 @@ static func _prone_grind(c: ExecContext) -> void:
 	a.track.move(t + 1.66, t + 2.1, {&"hips": Vector3(0.0, 0.94, 0.0), &"hips_r": Vector3.ZERO, &"bend": Vector3(12.0, 0.0, 0.0), &"foot_l": Vector3(0.52, 0.0, 0.02), &"toe_r": Vector3(0.0, -12.0, 0.0), &"knee_l": 6.0, &"hand_r": Vector3(-0.3, 1.06, 0.36), &"palm_r": null, &"fist_r": 0.0, &"hand_l": Vector3(0.34, 0.92, 0.14)})
 	a.track.move(t + 2.16, t + 2.3, {&"hand_r": Vector3(-0.42, 0.84, 0.14)}, &"hit")
 	s.at(t + 2.28, func() -> void: s.sound(&"exec_flick", a.point(&"hand.R")))
-	s.cam.shot(t, Vector3(1.6, 0.9, -0.6), Vector3(0.0, 0.6, 0.3), 54.0, &"out")
+	s.cam.shot(t, Vector3(2.2, 0.8, -0.3), Vector3(0.0, 0.7, 0.1), 54.0, &"out")
 	s.cam.shot(t + 0.8, Vector3(1.35, 0.42, 1.35), Vector3(0.0, 0.42, 0.45), 52.0)
 	s.cam.shot(t + 1.36, Vector3(0.95, 0.34, 1.6), Vector3(0.0, 0.42, 0.45), 48.0)
 	s.cam.shot(t + 2.4, Vector3(1.4, 0.6, 2.0), Vector3(0.0, 0.7, 0.3), 56.0, &"out")
@@ -710,7 +711,7 @@ static func _prone_wrench(c: ExecContext) -> void:
 		s.punch(0.12, 1.0, Vector3(1.0, 1.0, 0.22)))
 	s.slow(t + 1.58, 0.28, 0.5)
 	s.at(t + 1.7, func() -> void: s.drop(v))
-	s.cam.shot(t, Vector3(1.7, 1.0, -0.2), Vector3(0.0, 0.7, 0.3), 54.0, &"out")
+	s.cam.shot(t, Vector3(2.3, 0.75, 0.0), Vector3(0.0, 0.65, 0.15), 54.0, &"out")
 	s.cam.shot(t + 0.9, Vector3(1.4, 0.45, 1.25), Vector3(0.0, 0.62, 0.3), 54.0)
 	s.cam.shot(t + 1.55, Vector3(0.9, 0.4, 1.75), Vector3(0.0, 0.75, 0.25), 52.0)
 	s.cam.shot(t + 2.4, Vector3(1.2, 0.6, 2.2), Vector3(0.0, 0.8, 0.2), 54.0, &"out")

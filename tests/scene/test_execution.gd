@@ -5,8 +5,14 @@ extends GutTest
 
 const GUNMAN: String = "res://data/enemies/gunman.tres"
 
+## Where the ground for a place's own scene is put up, clear of the room.
+const SET_AT: Vector3 = Vector3(0.0, 40.0, 80.0)
+
 var room: TestRoom
 var player: Player
+## What ExecContext finds in place of a map's own (it looks up the tree).
+var layout: Dictionary = {}
+var _set: Node3D
 
 
 func before_each() -> void:
@@ -52,6 +58,51 @@ func _gun(file: String) -> void:
 			w.select_now(i)
 			return
 	fail_test("no gun %s" % file)
+
+
+func _box(size: Vector3, at: Vector3) -> void:
+	var body: StaticBody3D = StaticBody3D.new()
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	body.collision_layer = Ballistics.LAYER_WORLD
+	body.position = at
+	_set.add_child(body)
+
+
+## A floor to stand on, and past the man (1.4 m ahead) what the move is about.
+func _build_set(kind: String) -> void:
+	_set = Node3D.new()
+	room.add_child(_set)
+	_set.position = SET_AT
+	var end: float = -2.4
+	var past: float = 0.0 if kind == "ledge" else 4.0
+	_box(Vector3(8.0, 0.4, 6.0 + past), Vector3(0.0, -0.2, end + (6.0 + past) * 0.5 - past))
+	match kind:
+		"ledge":
+			layout = {"markers": [], "water_z": SET_AT.y - 2.1}
+		"wall":
+			_box(Vector3(6.0, 3.0, 0.4), Vector3(0.0, 1.5, end - 0.2))
+		"edge":
+			_box(Vector3(1.2, 0.9, 0.8), Vector3(0.0, 0.45, end - 0.4))
+		"fire":
+			layout = {"markers": [{"kind": "smoke", "p": [SET_AT.x, -(SET_AT.z + end - 0.2), SET_AT.y + 0.6]}]}
+	player.global_position = SET_AT
+
+
+## Puts the active a move is about in the operative.
+func _install(prefix: String) -> void:
+	for p: PartData in LoadoutStore.LIBRARY.parts:
+		if p.is_active() and String(p.id).begins_with(prefix):
+			var lo: BodyLoadout = player.loadout.copy()
+			for need: String in ActivesDemo.NEEDS.get(String(p.id), []):
+				lo.install(LoadoutStore.LIBRARY.find(StringName(need)))
+			lo.install(p)
+			player.apply_loadout(lo)
+			return
+	fail_test("no active %s" % prefix)
 
 
 func test_rb_beside_a_man_who_gave_up_executes_him_and_hands_everything_back() -> void:
@@ -117,7 +168,18 @@ func test_every_move_plays_to_the_end_and_kills() -> void:
 			player.melee_weapon.equip(load("res://data/weapons/snatched/%s.tres" % ("fire_axe" if kind == "axe" else "cleaver")) as MeleeWeaponData)
 		else:
 			_gun(GUNS[kind] if GUNS.has(kind) else "pistol_57")
-		var e: Enemy = await _broken(1.4)
+		var own: bool = m.pillar == ExecMove.Pillar.PLACE or m.pillar == ExecMove.Pillar.PART
+		if m.pillar == ExecMove.Pillar.PART:
+			_install(kind)
+		elif m.pillar == ExecMove.Pillar.PLACE:
+			_build_set(kind)
+			await wait_physics_frames(2)
+		var e: Enemy = await _broken(1.4, Enemy.State.CRAWL if kind == "prone" else Enemy.State.SURRENDER)
+		if own:
+			var offered: bool = m.fits.call(ExecContext.read(player, e))
+			assert_true(offered, "%s is offered there" % m.id)
+		if kind == "ledge":
+			assert_true(ExecContext.read(player, e).ledge_water, "and the water's seen")
 		assert_true(player.execution.begin(e, m.id), m.id)
 		var s: CineStage = player.execution.stage
 		for i: int in 200:
@@ -128,4 +190,8 @@ func test_every_move_plays_to_the_end_and_kills() -> void:
 		assert_false(e.alive, "%s kills" % m.id)
 		await wait_physics_frames(2)
 		e.queue_free()
+		if _set:
+			_set.queue_free()
+			_set = null
+		layout = {}
 		Gore.clear()
