@@ -44,7 +44,7 @@ func _ready() -> void:
 	_sight.exclude = robot.ballistic_exclude()
 	# Keep the actual hardpoints in view. Only the skinned shell surrounds
 	# the camera, and its hitboxes remain live (including the scanner).
-	_shell = robot.rig._model.find_child("HK-09 Baseline", true, false) as MeshInstance3D
+	_shell = robot.rig.shell()
 	if transfer:
 		transfer.begin(player)
 	player.enter_hunter(robot)

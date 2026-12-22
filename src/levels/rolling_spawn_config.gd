@@ -40,6 +40,9 @@ extends Resource
 ## One HK-09 in the opening group, then at least this many arrivals apart.
 ## Zero leaves the chassis out of this roster.
 @export var hunter_interval: int = 0
+## Chance that a Hunter-Killer after the first is the HK-12 heavy destroyer
+## instead. Never two in a row (docs/design.md §8.8k).
+@export_range(0.0, 1.0) var heavy_chance: float = 0.0
 ## How aware a new arrival is (0..1) and whether it knows where you are.
 @export var arrival_awareness: float = 0.6
 

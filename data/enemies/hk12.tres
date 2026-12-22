@@ -1,0 +1,72 @@
+[gd_resource type="Resource" script_class="HeavyConfig" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://src/ai/hk12/heavy_config.gd" id="1"]
+[ext_resource type="Resource" path="res://data/enemies/weapons/autocannon_20mm.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+cannon = ExtResource("2")
+health = 1900.0
+armor_scale = 0.21
+optic_scale = 0.7
+npc_damage = 0.85
+support_seconds = 6.5
+pursuit_seconds = 4.2
+command_interval = 2.2
+command_radius = 30.0
+lock_seconds = 0.0
+sprint_turn_rate = 2.3
+turn_rate = 1.9
+fire_arc = 0.45
+regen_delay = 14.0
+regen_rate = 20.0
+rescue_chance = 0.35
+catastrophic_damage = 650.0
+restart_fraction = 0.3
+rise_seconds = 1.1
+shutdown_seconds = 10.0
+ripcord_seconds = 1.45
+ripcord_reach = 1.4
+ripcord_socket = 0.5
+ripcord_standoff = 1.05
+reach = 2.45
+windup = 0.72
+recovery = 1.1
+damage = 105.0
+shove = 15.0
+struggle_seconds = 2.65
+trigger_presses = 10
+escape_push = 5.8
+min_mass_kg = 140.0
+min_strength = 1.5
+min_impact = 21.0
+stagger_speed = 5.2
+stagger_seconds = 0.95
+bounce_back = 8.2
+bounce_up = 5.8
+designation = "HK-12"
+gun_label = "20 MM"
+heavy_label = "SLAM"
+melee_label = "HAMMER"
+scanner_height = 2.42
+step_dip = 0.09
+impact_pitch = 0.05
+pilot_arc = 0.4
+trigger_buffer = 0.2
+reload_cue = -1.0
+burst_rounds = 8
+burst_pause = 2.0
+slew_deg = 24.0
+pilot_slew_deg = 170.0
+traverse_in_deg = 35.0
+traverse_out_deg = 70.0
+depress_deg = 38.0
+elevate_deg = 55.0
+spread_deg = 1.3
+belt_rounds = 24
+belt_seconds = 2.2
+ignition = 0.34
+commit = 0.62
+slam_chance = 0.35
+tread_shake = 0.16
+tread_range = 13.0

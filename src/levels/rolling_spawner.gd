@@ -31,6 +31,7 @@ var dogs: Array[AttackDog] = []
 var hunter: HunterKiller
 var _next_hunter: int
 var _hunter_role: String
+var _turn := HunterKiller.AIR_ROLE
 ## Most dead dogs left lying about (oldest go first).
 const MAX_DOG_BODIES: int = 4
 ## One draw for every man's contact shadow.
@@ -196,7 +197,7 @@ func _process(delta: float) -> void:
 		_timer -= delta
 		if _timer <= 0.0 and alive() < config.max_alive:
 			var role := _next_role()
-			var tall := role in [HunterKiller.ROLE, HunterKiller.AIR_ROLE]
+			var tall := role in HunterKiller.ROLES
 			var i := pick_spawn(true, tall)
 			if i < 0 and tall:
 				role = config.pick_role(_rng.randf())
@@ -282,6 +283,16 @@ func _next_is_hunter() -> bool:
 	return config.hunter_interval > 0 and spawned_total >= _next_hunter and not _hunter_alive()
 
 
+## The next machine: ground and air take turns, and now and then the heavy
+## destroyer comes in between.
+func _after(role: String) -> String:
+	if role != HunterKiller.HEAVY_ROLE:
+		_turn = HunterKiller.ROLE if role == HunterKiller.AIR_ROLE else HunterKiller.AIR_ROLE
+		if _rng.randf() < config.heavy_chance:
+			return HunterKiller.HEAVY_ROLE
+	return _turn
+
+
 func _hunter_fits(space: PhysicsDirectSpaceState3D, eye: Vector3, at: Vector3) -> bool:
 	var head := at + Vector3.UP * 2.7
 	return space.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP, head, Ballistics.LAYER_WORLD)).is_empty() \
@@ -330,11 +341,11 @@ func _occupied(p: Vector3) -> bool:
 
 ## A man of `role`, a dog, or a two-person MG42 team (Gunner + Ammo Bearer).
 func _spawn_role(role: String, at: Vector3) -> void:
-	if role in [HunterKiller.ROLE, HunterKiller.AIR_ROLE]:
+	if role in HunterKiller.ROLES:
 		if is_instance_valid(hunter):
 			hunter.queue_free()
 		hunter = HunterKiller.spawn(level, squad, at + Vector3.UP * 0.05, role)
-		_hunter_role = HunterKiller.ROLE if role == HunterKiller.AIR_ROLE else HunterKiller.AIR_ROLE
+		_hunter_role = _after(role)
 		_next_hunter = spawned_total + config.hunter_interval
 		spawned_total += 1
 		hunter.died.connect(func() -> void:
@@ -447,7 +458,7 @@ func _take_look(role: String) -> TriadLook:
 
 
 func _fill_looks(role: String, count: int) -> void:
-	if role in [AttackDog.ROLE, HunterKiller.ROLE, HunterKiller.AIR_ROLE]:
+	if role == AttackDog.ROLE or role in HunterKiller.ROLES:
 		return  # no human wardrobe
 	if not _looks.has(role):
 		_looks[role] = []

@@ -24,8 +24,8 @@ func tick(robot: HunterKiller, delta: float) -> void:
 
 
 ## A deliberate range walk keeps the cannon level during fire support.
-func support_throttle() -> float:
-	return HK09.SPEED[HK09.Mode.WALK] / cfg.stride_speed
+func support_throttle(robot: HunterKiller) -> float:
+	return robot.rig.paces[HK09.Mode.WALK] / cfg.stride_speed
 
 
 func drive(robot: HunterKiller, move: Vector3, delta: float) -> Vector3:
@@ -34,7 +34,7 @@ func drive(robot: HunterKiller, move: Vector3, delta: float) -> Vector3:
 	if robot.rig.mode == HK09.Mode.BRACE:
 		return Vector3.ZERO
 	if robot.rig.mode == HK09.Mode.SPRINT:
-		return basis.z * maxf(0.0, local.z) * HK09.SPEED[HK09.Mode.SPRINT]
+		return basis.z * maxf(0.0, local.z) * robot.rig.paces[HK09.Mode.SPRINT]
 	local.x *= cfg.strafe_scale
 	local.z *= cfg.reverse_scale if local.z < 0.0 else 1.0
 	var desired := basis * local * cfg.stride_speed
@@ -51,15 +51,15 @@ func gait_pace(robot: HunterKiller) -> float:
 	if mode == HK09.Mode.BRACE or robot.state == HunterKiller.State.STAGGER:
 		return 1.0
 	var speed := robot.get_real_velocity().slide(Vector3.UP).length()
-	if mode == HK09.Mode.WALK and speed > HK09.SPEED[mode]:
+	if mode == HK09.Mode.WALK and speed > robot.rig.paces[mode]:
 		# Split extra speed between cadence and the distance covered per step.
-		return _extension(speed)
-	return minf(1.0, speed / HK09.SPEED[mode])
+		return _extension(robot, speed)
+	return minf(1.0, speed / robot.rig.paces[mode])
 
 
-func _extension(speed: float) -> float:
+func _extension(robot: HunterKiller, speed: float) -> float:
 	# A shield impact can skid the chassis faster than the legs can reach.
-	return sqrt(maxf(1.0, minf(speed, cfg.stride_speed) / HK09.SPEED[HK09.Mode.WALK]))
+	return sqrt(maxf(1.0, minf(speed, cfg.stride_speed) / robot.rig.paces[HK09.Mode.WALK]))
 
 
 ## Layer longer steps over each fresh Walk frame. Move the spring bearings
@@ -78,11 +78,11 @@ func pose(robot: HunterKiller) -> void:
 	var local := robot.global_basis.inverse() * robot.get_real_velocity().slide(Vector3.UP)
 	if local.length_squared() < 0.0001:
 		return
-	var length := _extension(local.length())
+	var length := _extension(robot, local.length())
 	var step := local.normalized() * length - Vector3.BACK
 	if step.is_zero_approx():
 		return
-	var drop := (length - 1.0) * 0.17
+	var drop := (length - 1.0) * cfg.stride_drop
 	var pelvis := sk.find_bone("Pelvis")
 	var hips := sk.get_bone_global_pose(pelvis)
 	hips.origin.y -= drop
@@ -148,6 +148,11 @@ func stomp(robot: HunterKiller, elapsed: float, delta: float) -> bool:
 	return elapsed >= cfg.stomp_windup + cfg.stomp_recovery
 
 
+## Where a stomp lands. It never reaches through a wall.
+func _epicentre(robot: HunterKiller) -> Vector3:
+	return robot.global_position
+
+
 func _sweep(robot: HunterKiller, blow: Blow) -> bool:
 	var hit := false
 	var player := robot.player
@@ -163,7 +168,8 @@ func _sweep(robot: HunterKiller, blow: Blow) -> bool:
 
 
 func _contact(robot: HunterKiller, target: Node3D, blow: Blow) -> bool:
-	var offset := target.global_position - robot.global_position
+	var from := robot.global_position if blow != Blow.STOMP else _epicentre(robot)
+	var offset := target.global_position - from
 	var flat := offset.slide(Vector3.UP)
 	var away := flat.normalized()
 	var facing := robot.global_basis.z.dot(away)
@@ -175,7 +181,7 @@ func _contact(robot: HunterKiller, target: Node3D, blow: Blow) -> bool:
 	var lift := 0.0
 	match blow:
 		Blow.RAM:
-			if facing < 0.65 or flat.length() > HunterKiller.CONTACT or _rammed.has(target.get_instance_id()):
+			if facing < 0.65 or flat.length() > robot.contact_range() or _rammed.has(target.get_instance_id()):
 				return false
 			damage = cfg.ram_damage
 			push = cfg.ram_push
@@ -191,13 +197,14 @@ func _contact(robot: HunterKiller, target: Node3D, blow: Blow) -> bool:
 			push = cfg.stomp_push * force
 			lift = cfg.stomp_lift * force
 
+	damage *= robot.damage_scale()
 	var part := _chest(target)
 	if not part and target != robot.player:
 		return false
 	var at := part.global_position if part else robot.player.camera().global_position
 	var origin := robot.chest_position()
 	if blow == Blow.STOMP:
-		origin = robot.global_position + Vector3.UP * 0.28
+		origin = from + Vector3.UP * 0.28
 	if not robot.clear_path(origin, at):
 		return false
 	if blow == Blow.RAM:

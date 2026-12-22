@@ -6,12 +6,18 @@ extends Resource
 @export var health: float
 @export var armor_scale: float
 @export var optic_scale: float
+## Everything a machine under its own control does to others. A hijacked one
+## keeps its full rating (owner, 2026-12-22).
+@export_range(0.1, 1.5) var npc_damage: float = 1.0
 @export var support_seconds: float
 @export var pursuit_seconds: float
 @export var command_interval: float
 @export var command_radius: float
 @export var lock_seconds: float
 @export var sprint_turn_rate: float
+@export var turn_rate: float = 2.8
+## How far off the hull's nose its own computer will open fire (a dot product).
+@export var fire_arc: float = 0.88
 @export_group("Recovery")
 @export var regen_delay: float
 @export var regen_rate: float
@@ -24,6 +30,10 @@ extends Resource
 @export var shutdown_seconds: float
 @export var ripcord_seconds: float
 @export var ripcord_reach: float
+## How far off the middle of the chassis the cord comes out, and how close the
+## man may stand to pull it.
+@export var ripcord_socket: float = 0.22
+@export var ripcord_standoff: float = 0.0
 @export_group("Saw")
 @export var reach: float
 @export var windup: float
@@ -42,6 +52,11 @@ extends Resource
 @export var bounce_back: float
 @export var bounce_up: float
 @export_group("Scanner")
+## What the pilot's optics call the machine and its three attacks.
+@export var designation: String = "HK-09"
+@export var gun_label: String = "RAIL"
+@export var heavy_label: String = "STOMP"
+@export var melee_label: String = "SAW"
 @export var scanner_height: float
 @export var step_dip: float
 @export var impact_pitch: float

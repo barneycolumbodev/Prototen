@@ -515,7 +515,7 @@ func _return_position() -> Vector3:
 func on_ballistic_hit(hit: BallisticHit) -> void:
 	if dead or piloting or invulnerable or hit.shooter == self:
 		return
-	var amount: float = hit.energy_in * 0.001 * body.stat(&"damage_per_kj")
+	var amount: float = hit.energy_in * 0.001 * body.stat(&"damage_per_kj") * hit.damage_scale
 	for f: Callable in hit_interceptors:
 		amount = f.call(hit, amount)
 	if amount > 0.0:

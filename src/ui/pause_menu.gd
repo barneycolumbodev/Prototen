@@ -532,7 +532,11 @@ func _refresh() -> void:
 	_values["waves"].text = "Stop" if running == true else "Start"
 	if wm and wm.has_method(&"start_drill"):
 		_buttons["drill"].visible = _buttons["drill"].visible and running != true
-		_values["drill"].text = "HK-09F   /   Flight" if wm.get(&"air_drill") else "HK-09   /   Ground"
+		_values["drill"].text = {
+			HunterKiller.AIR_ROLE: "HK-09F   /   Flight",
+			HunterKiller.ROLE: "HK-09   /   Ground",
+			HunterKiller.HEAVY_ROLE: "HK-12   /   Heavy",
+		}[wm.get(&"drill_role")]
 	_values["bench"].text = "All maps"
 	for id: StringName in _choices:
 		_value(id, Settings.choice_name(id))

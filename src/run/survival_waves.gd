@@ -86,6 +86,9 @@ static func compose(wave: int, cfg: SurvivalConfig, rng: RandomNumberGenerator) 
 			if e.role in family:
 				w *= 7.0
 			var cap: int = e.cap_at(wave)
+			# One machine at a time, whichever it is.
+			if e.role in HunterKiller.ROLES and out.any(func(r: String) -> bool: return r in HunterKiller.ROLES):
+				continue
 			if w <= 0.0 or e.cost > left + 0.001 or (cap > 0 and counts.get(e.role, 0) >= cap):
 				continue
 			picks.append(e)

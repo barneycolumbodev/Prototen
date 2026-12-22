@@ -30,7 +30,9 @@ var running: bool = false
 var kills: int = 0
 var enemies: Array[Enemy] = []
 var hunter: HunterKiller
-var air_drill := true
+## The machine waiting in the next drill: each one in turn.
+const DRILLS: Array[String] = [HunterKiller.AIR_ROLE, HunterKiller.ROLE, HunterKiller.HEAVY_ROLE]
+var drill_role := DRILLS[0]
 var _previous_kit: BodyLoadout
 var _previous_slot := 0
 var _previous_cells: Dictionary[StringName, float] = {}
@@ -91,12 +93,12 @@ func start_drill() -> void:
 	operator.reset_camera_smoothing()
 	start()
 	_queue.assign(["gunman", "hatchet_man", "enforcer", "gunman", "bruiser", "gunman", "enforcer", "gunman"])
-	_spawn(HunterKiller.AIR_ROLE if air_drill else HunterKiller.ROLE)
+	_spawn(drill_role)
 	hunter.global_position = Vector3(0, 0.04, 5.5)
 	hunter.rotation.y = PI
 	hunter.set_physics_process(false)
 	_awaiting_link = true
-	air_drill = not air_drill
+	drill_role = DRILLS[(DRILLS.find(drill_role) + 1) % DRILLS.size()]
 
 
 func stop() -> void:
@@ -159,7 +161,11 @@ static func composition(n: int) -> Array[String]:
 	if n >= 6 and n % 3 == 0:
 		out.append("hornet")
 	if n >= 5:
-		out.append(HunterKiller.AIR_ROLE if n % 2 == 0 else HunterKiller.ROLE)
+		# The heavy destroyer every seventh wave.
+		if n % 7 == 0:
+			out.append(HunterKiller.HEAVY_ROLE)
+		else:
+			out.append(HunterKiller.AIR_ROLE if n % 2 == 0 else HunterKiller.ROLE)
 	while out.size() < count:
 		out.append("gunman")
 	return out
@@ -238,7 +244,7 @@ func _alive() -> int:
 
 func _spawn(role: String) -> Enemy:
 	var at: Vector3 = _pick_spawn()
-	if role in [HunterKiller.ROLE, HunterKiller.AIR_ROLE]:
+	if role in HunterKiller.ROLES:
 		if is_instance_valid(hunter):
 			hunter.queue_free()
 		hunter = HunterKiller.spawn(room, squad, at, role)

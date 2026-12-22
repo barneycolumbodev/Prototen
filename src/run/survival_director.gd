@@ -37,7 +37,7 @@ func start() -> void:
 	spawned_total = 0
 	wave = 0
 	for e: WaveEnemy in survival.roster:
-		if e.role not in [AttackDog.ROLE, HunterKiller.ROLE]:
+		if e.role != AttackDog.ROLE and e.role not in HunterKiller.ROLES:
 			enemy_config(e.role)
 		if e.first_wave <= 2:
 			_fill_looks(e.role, LOOKS_AHEAD + 2)
@@ -150,7 +150,7 @@ func _process(delta: float) -> void:
 		_timer -= delta
 		var need: int = 2 if queue[0] == "mg42_gunner" else 1
 		if _timer <= 0.0 and alive() + need <= config.max_alive:
-			var tall := queue[0] == HunterKiller.ROLE
+			var tall := queue[0] in HunterKiller.ROLES
 			var i := pick_spawn(true, tall)
 			# A concealed doorway can fit a man but never a turbine frame.
 			# Keep sending the rest of the squad while waiting for a tall slot.
@@ -162,7 +162,7 @@ func _process(delta: float) -> void:
 					queue[0] = "enforcer"
 			if i >= 0:
 				var role: String = queue.pop_front()
-				if tall and wave % 2 == 1:
+				if role == HunterKiller.ROLE and wave % 2 == 1:
 					role = HunterKiller.AIR_ROLE
 				_spawn_role(role, spawn_points[i])
 				_timer = config.spawn_gap

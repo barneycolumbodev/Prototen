@@ -148,7 +148,8 @@ func direct(delta: float) -> bool:
 		runner._move(delta, toward * runner.config.run_speed)
 		return true
 	_stuck = 0.0
-	runner._move(delta, Vector3.ZERO)
+	var crowded := gap.length() < _robot.config.ripcord_standoff
+	runner._move(delta, toward * -1.8 if crowded else Vector3.ZERO)
 	runner._turn_toward(atan2(toward.x, toward.z), delta)
 	runner.body.set_stance(&"cover")
 	if runner.global_basis.z.dot(toward) < 0.88:
@@ -160,7 +161,7 @@ func direct(delta: float) -> bool:
 	var yank := smoothstep(0.63, 0.94, progress)
 	runner.body.set_aim(-0.28 + yank * 0.65, -0.25 + yank * 0.48)
 	var across := runner.global_basis.x
-	var socket := global_position + Vector3.UP * 0.98 - toward * 0.22 + across * 0.08
+	var socket := global_position + Vector3.UP * 0.98 - toward * _robot.config.ripcord_socket + across * 0.08
 	var grip := socket + across * (0.04 + yank * 0.31) + (Vector3.UP * 0.45 - toward * 0.61) * yank
 	if progress >= 0.16:
 		runner.body.pose.grip = runner.body.bone_position(&"hand.L").lerp(grip, smoothstep(0.16, 0.31, progress))

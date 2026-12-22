@@ -188,7 +188,7 @@ func _instruments() -> void:
 func _status(left: float, right: float, y: float, air: bool) -> void:
 	_box(left, y - 14, 62, 28, AMBER)
 	_text(left + 31, y, "红外", 23, INK)
-	_text(left + 125, y, "HK-09F" if robot.flight else "HK-09", 27, WHITE)
+	_text(left + 125, y, robot.designation(), 27, WHITE)
 	_text(left + 221, y, "AIR" if air else "GND", 20, AMBER)
 	var hull := clampf(_health / robot.config.health, 0.0, 1.0)
 	var hull_color := ALERT if hull < 0.33 else WHITE
@@ -258,7 +258,7 @@ func _controls(left: float, right: float, y: float, air: bool) -> void:
 	var step := width / count
 	var x := (left + right - width) * 0.5 + 18.0
 	_box(x - 18.0, y - 27, width, 1, Color(GRAY, 0.46))
-	_key(x, y, "RT", "RAIL", pilot.rail and robot._cooldown <= 0.0, robot._cooldown)
+	_key(x, y, "RT", robot.config.gun_label, pilot.rail and robot._cooldown <= 0.0, robot._cooldown)
 	if air:
 		_key(x + step, y, "LT", "SALVO", pilot.secondary, robot.flight.salvo_left)
 		_key(x + step * 2, y, "L3", "DIVE", robot.flight.diving)
@@ -266,8 +266,8 @@ func _controls(left: float, right: float, y: float, air: bool) -> void:
 		_key(x + step * 4, y, "B", "DESCEND", pilot.lift < 0.0)
 	else:
 		var rushing := robot.state == HunterKiller.State.PURSUIT
-		_key(x + step, y, "LT", "STOMP", robot.state == HunterKiller.State.STOMP, robot.ground.stomp_left)
-		_key(x + step * 2, y, "RB", "SAW", robot.state == HunterKiller.State.CUT)
+		_key(x + step, y, "LT", robot.config.heavy_label, robot.state == HunterKiller.State.STOMP, robot.ground.stomp_left)
+		_key(x + step * 2, y, "RB", robot.config.melee_label, robot.state == HunterKiller.State.CUT)
 		_key(x + step * 3, y, "L3", "BRAKE" if rushing else "RAM", rushing)
 		if robot.flight:
 			_key(x + step * 4, y, "A", "LAUNCH", pilot.lift > 0.0)
@@ -347,23 +347,24 @@ func _rail(c: Vector2, ready: float) -> void:
 	if ready < 1.0:
 		color = GRAY
 		mode = "CYCLE"
-	elif robot.pilot.rail:
+	elif robot.pilot.rail and not robot.on_target:
 		mode = "ALIGN"
 	# Show the movement under way even while the rails are cycling.
 	if robot.state == HunterKiller.State.STOMP:
-		mode = "STOMP"
+		mode = robot.config.heavy_label
 	elif robot.state == HunterKiller.State.CUT:
-		mode = "SAW"
+		mode = robot.config.melee_label
 	elif robot.state == HunterKiller.State.PURSUIT:
 		mode = "RAM" if robot.ground.charging(robot) else "BRACE"
 	elif robot.flight and robot.flight.diving:
 		mode = "DIVE"
 	# Six gaps correspond to the physical windows along each rail.
+	var filled := robot.gauge()
 	_box(c.x - 44, c.y + 40, 88, 9, SHADE)
 	for i: int in 6:
 		var x := c.x - 41 + i * 14
 		_box(x, c.y + 42, 12, 5, Color(GRAY, 0.4))
-		_box(x, c.y + 42, 12.0 * clampf(ready * 6.0 - i, 0.0, 1.0), 5, color)
+		_box(x, c.y + 42, 12.0 * clampf(filled * 6.0 - i, 0.0, 1.0), 5, color)
 	if not mode.is_empty():
 		_box(c.x - 51, c.y + 53, 102, 23, color)
 		_text(c.x, c.y + 64, mode, 16, INK)
