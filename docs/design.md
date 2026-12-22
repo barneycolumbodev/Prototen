@@ -1057,6 +1057,13 @@ Asked for 2026-11-27: "Adaptive Industrial Combat Score & Event Stingers". Comba
 - Effects built from meshes with scrolling textures, not huge particle counts.
 - Heavy, worn, industrial hardware. Explore palettes with test renders in M4.
 
+### 6.2 Picture and edges (2026-12-22, docs/polish-plan.md A5, B1, B3)
+
+- **Fixed views.** `tools/views.sh <out> [before]` captures 24 fixed views (8 per map, `tools/views/views.json`) and measures contrast, edge detail and the darkest and brightest 1 %. `SET="picture=1"` changes a setting for that capture only.
+- **Edges** (`Settings.anti_aliasing`): 4x MSAA by default, SMAA or off. In the captures MSAA closes broken cables and smooths beams and leaves (alpha to coverage on the foliage). In the engine source the Mobile renderer keeps its single render pass with MSAA, which suits a tile GPU, while SMAA forces separate full-screen passes. Neither has been measured on the phone, and SMAA hasn't been captured. The project setting matches the default because shaders are built for it while a map loads.
+- **Picture** (`Settings.picture`): Deep (default) and Open, which keeps the values of PR #104. Deep is a `PictureLook` inside each map's `NightAtmosphereConfig` .tres: exposure, a black point, contrast, one colour contrast per map, and fog that starts 12 to 14 m out. `Settings.brightness_gain()` is the last multiplier; step 0 is 1.0.
+- **Known, not fixed.** The hotel's `lightmap.png` was baked for an older unwrap than the shipped mesh (about 17 % of the texels its surfaces use are black), so some pillar faces get no light: it needs `raw_assets/levels/hotel/bake.py` run again, not a brighter shadow. FSR 1 doesn't exist in the Mobile renderer of Godot 4.7.2 (it falls back to bilinear), so `Settings.upscaler` does nothing yet and "Sharp" needs a sharpening pass of our own.
+
 ## 7. Maps
 
 ### Range 7 and Boot camp

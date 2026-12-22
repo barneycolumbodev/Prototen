@@ -28,6 +28,10 @@ const RENDERERS: Array[String] = ["mobile", "gl_compatibility"]
 const PACING_SETTING: String = "display/window/frame_pacing/android/swappy_mode"
 const PACING_MODES: Array[int] = [2, 0, 1]
 const PACING_NAMES: Array[String] = ["Fixed (honours the cap)", "Auto, pipelined", "Auto (engine default)"]
+## The engine builds its shaders for the project's edge smoothing while a map
+## loads, so the player's choice goes into the override file for the next
+## start: changing it mid-game works, but may hitch once.
+const MSAA_SETTING: String = "anti_aliasing/quality/msaa_3d"
 const LOOK_PRESETS: Array[String] = ["standard", "linear", "precise"]
 ## Look speed multipliers offered in the pause menu (on top of the preset).
 const LOOK_SPEEDS: Array[float] = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.15, 1.3, 1.5]
@@ -216,8 +220,16 @@ func apply() -> void:
 	if not adaptive.held:
 		Engine.max_fps = max_fps
 	adaptive.configure(adaptive_resolution, render_scale)
+	smooth_edges(get_tree().root)
 	_look = load("res://data/input/look_%s.tres" % look_preset) as LookConfig
 	changed.emit()
+
+
+## Anti-aliasing for a viewport that shows the 3D world. MSAA is resolved
+## inside the GPU's tiles; SMAA is three extra passes over the whole picture.
+func smooth_edges(viewport: Viewport) -> void:
+	viewport.msaa_3d = Viewport.MSAA_4X if anti_aliasing == 1 else Viewport.MSAA_DISABLED
+	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if anti_aliasing == 2 else Viewport.SCREEN_SPACE_AA_DISABLED
 
 
 func look_config() -> LookConfig:
@@ -228,6 +240,8 @@ func look_config() -> LookConfig:
 func cycle(id: StringName, direction: int = 0) -> void:
 	var value: int = get(id)
 	set(id, _step(value, direction, CHOICES[id].size()))
+	if id == &"anti_aliasing":
+		_store_override("rendering", MSAA_SETTING, 2 if anti_aliasing == 1 else 0)
 	_commit()
 
 
@@ -401,13 +415,17 @@ func next_start_pacing_mode() -> int:
 func cycle_next_start_pacing_mode(direction: int = 1) -> int:
 	var i: int = PACING_MODES.find(next_start_pacing_mode())
 	var mode: int = PACING_MODES[posmod(i + direction, PACING_MODES.size())]
+	_store_override("display", "window/frame_pacing/android/swappy_mode", mode)
+	return mode
+
+
+func _store_override(section: String, key: String, value: Variant) -> void:
 	var cfg: ConfigFile = ConfigFile.new()
 	cfg.load(OVERRIDE_PATH)  # missing file is fine
-	cfg.set_value("display", "window/frame_pacing/android/swappy_mode", mode)
+	cfg.set_value(section, key, value)
 	var err: Error = cfg.save(OVERRIDE_PATH)
 	if err != OK:
-		push_warning("Settings: could not save frame pacing override (%s)" % error_string(err))
-	return mode
+		push_warning("Settings: could not save the %s override (%s)" % [key, error_string(err)])
 
 
 static func pacing_name(mode: int) -> String:

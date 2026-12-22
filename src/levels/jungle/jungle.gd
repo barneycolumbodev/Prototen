@@ -178,7 +178,7 @@ func _build_map_meshes() -> void:
 	super._build_map_meshes()
 	set_world_param(&"lm_gain", look.world_gain)
 	set_world_param(&"ambient_mix", 0.0)
-	set_world_param(&"shadow_lift", look.world_shadow_lift)
+	set_shadow_lift(1.0)
 	for n: Node in map_root.find_children("*", "MeshInstance3D", true, false):
 		var mi: MeshInstance3D = n as MeshInstance3D
 		var nm: String = String(mi.name)
@@ -200,6 +200,14 @@ func _build_map_meshes() -> void:
 	var cfg: NightAtmosphereConfig = load(atmos_config_path()) as NightAtmosphereConfig
 	if cfg and cfg.sun_shadows and not ("--no-sun-shadows" in OS.get_cmdline_user_args()):
 		_build_shadow_proxies()
+
+
+func set_shadow_lift(keep: float) -> void:
+	set_world_param(&"shadow_lift", look.world_shadow_lift * keep)
+	for m: ShaderMaterial in [terrain_material, _terrain_far_material]:
+		m.set_shader_parameter(&"shadow_lift", look.terrain_shadow_lift * keep)
+	for m: ShaderMaterial in [foliage_material, grass_material]:
+		m.set_shader_parameter(&"shadow_lift", look.foliage_shadow_lift * keep)
 
 
 func _foliage(albedo_arr: Resource, sun_dir: Vector3, fade0: float, fade1: float) -> ShaderMaterial:

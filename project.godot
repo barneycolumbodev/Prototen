@@ -85,7 +85,9 @@ renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
 textures/vram_compression/import_etc2_astc=true
 textures/default_filters/anisotropic_filtering_level=1
-anti_aliasing/quality/msaa_3d=0
+; Same as the default of Settings.anti_aliasing: shaders are built for this
+; sample count while a map loads.
+anti_aliasing/quality/msaa_3d=2
 scaling_3d/mode=0
 scaling_3d/scale=1.0
 ; Maps use baked lightmaps and no real-time shadow-casting lights: keep shadow
