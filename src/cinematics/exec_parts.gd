@@ -1004,7 +1004,7 @@ static func _xs4_trade(c: ExecContext) -> void:
 		shell.visible = false
 		var at: Vector3 = s.world(here + Vector3(0.0, 0.3, 0.25))
 		s.sound(&"grenade_blast", at, 6.0)
-		Fx.explosion(at, Vector3.UP, 3.2, false)
+		Fx.explosion(at, Vector3.UP, 1.8, false)
 		lamp.light_color = Color(1.0, 0.62, 0.28)
 		lamp.global_position = at + Vector3.UP * 0.7
 		lamp.light_energy = 30.0
@@ -1014,9 +1014,9 @@ static func _xs4_trade(c: ExecContext) -> void:
 	s.during(1.84, 2.3, func(k: float, _d: float) -> void: lamp.light_energy = 26.0 * (1.0 - k))
 	s.cam.shot(0.3, Vector3(-1.5, 0.75, -2.3), Vector3(0.0, 0.95, -0.9), 56.0, &"out")
 	s.cam.shot(0.98, Vector3(-1.5, 0.5, -2.1), Vector3(0.0, 0.85, -0.8), 54.0)
-	s.cam.cut(1.0, Vector3(0.8, 0.8, 2.7), Vector3(0.0, 1.05, -0.4), 46.0)
-	s.cam.shot(1.8, Vector3(0.7, 0.7, 3.1), Vector3(0.0, 1.05, 0.0), 46.0)
-	s.cam.shot(2.7, Vector3(0.9, 0.8, 4.2), Vector3(0.0, 1.05, 1.2), 50.0)
+	s.cam.cut(1.0, Vector3(1.7, 0.8, 2.5), Vector3(-0.1, 1.05, -0.5), 48.0)
+	s.cam.shot(1.8, Vector3(1.8, 0.7, 3.0), Vector3(-0.1, 1.05, -0.2), 48.0)
+	s.cam.shot(2.7, Vector3(1.6, 0.8, 4.2), Vector3(0.0, 1.05, 1.1), 50.0)
 
 
 # ------------------------------------------------------------------ SD-3 Shrike drone
@@ -1161,12 +1161,14 @@ static func _bw6_shear(c: ExecContext) -> void:
 		s.punch(0.07, 0.8))
 	s.during(1.14, 2.5, func(k: float, _d: float) -> void:
 		lamp.light_energy = 3.0 * (1.0 - k)
+		fan.light("glow", lerpf(9.0, 3.0, k))
 		fan.seek(1.0 - clampf((k - 0.72) / 0.25, 0.0, 1.0)))
 	s.cam.shot(0.3, Vector3(1.6, 1.2, -1.2), Vector3(0.0, 1.2, -0.3), 52.0, &"out")
 	s.cam.shot(1.02, Vector3(1.35, 1.5, 0.15), Vector3(0.0, 1.25, -0.3), 48.0)
-	s.cam.cut(1.05, Vector3(-1.5, 1.05, -0.9), Vector3(0.0, 1.3, -0.2), 52.0)
-	s.cam.shot(1.6, Vector3(-1.7, 0.95, -0.6), Vector3(0.0, 1.2, -0.2), 52.0)
-	s.cam.shot(2.5, Vector3(-2.2, 0.75, -0.7), Vector3(0.0, 0.85, 0.5), 58.0, &"out")
+	# From above: the lit face of the fan looks up, the underside is bare steel.
+	s.cam.cut(1.05, Vector3(-1.35, 2.05, -0.75), Vector3(0.0, 1.2, -0.15), 54.0)
+	s.cam.shot(1.6, Vector3(-1.6, 1.8, -0.7), Vector3(0.0, 1.1, -0.1), 54.0)
+	s.cam.shot(2.5, Vector3(-2.2, 1.35, -0.9), Vector3(0.0, 0.8, 0.5), 58.0, &"out")
 
 
 # ------------------------------------------------------------------ BL-8 Breakwater
@@ -1218,7 +1220,7 @@ static func _bl8_wall(c: ExecContext) -> void:
 		wall.global_transform = Transform3D(Basis(Vector3.UP, s.yaw), s.world(plant + Vector3.UP * (1.0 - fall) * 0.5))
 		wall.seek(clampf((s.t - 0.26) / 0.34, 0.0, 1.0))
 		screen.set_shader_parameter(&"rise", 1.08 * smoothstep(0.42, 0.72, s.t))
-		screen.set_shader_parameter(&"power", smoothstep(1.2, 1.44, s.t))
+		screen.set_shader_parameter(&"power", 0.4 * smoothstep(0.42, 0.6, s.t) + 0.6 * smoothstep(1.2, 1.44, s.t))
 		lamp.global_position = s.world(plant + Vector3(0.0, 1.0, 0.15))
 		lamp.light_energy = 1.0 + 6.0 * smoothstep(1.2, 1.44, s.t))
 	for k: int in 2:
@@ -1235,7 +1237,7 @@ static func _bl8_wall(c: ExecContext) -> void:
 		s.behead(v, s.dir(Vector3(0.0, 0.5, 1.0)) * 7.0, true, DamageInfo.Type.BLUNT)
 		Gore.spray(face, s.dir(Vector3(0.7, 0.4, 0.5)), 2.6, 30)
 		Gore.spray(face, s.dir(Vector3(-0.7, 0.4, 0.5)), 2.6, 30)
-		s.drop(v, s.dir(Vector3(0.0, 0.0, 1.0)) * 11.0 + Vector3.UP * 2.6, s.dir(Vector3.RIGHT) * -9.0)
+		s.drop(v, s.dir(Vector3(0.0, 0.0, 1.0)) * 7.0 + Vector3.UP * 2.0, s.dir(Vector3.RIGHT) * -7.0)
 		s.punch(0.13, 1.4, Vector3(1.0, 1.0, 0.26)))
 	s.slow(1.46, 0.25, 0.5)
 	s.during(1.44, 2.3, func(k: float, _d: float) -> void:
@@ -1334,8 +1336,8 @@ static func _sx8_quills(c: ExecContext) -> void:
 	s.at(2.0, func() -> void: s.drop(v, s.dir(Vector3(0.15, 0.0, 1.0)) * 1.2, s.dir(Vector3.RIGHT) * -1.4))
 	s.cam.shot(0.35, Vector3(1.6, 1.2, -1.4), Vector3(0.0, 1.15, -0.4), 52.0, &"out")
 	s.cam.cut(0.55, Vector3(1.55, 0.95, -0.55), Vector3(0.0, 1.15, -0.25), 54.0)
-	s.cam.shot(1.2, Vector3(0.95, 1.1, -1.2), Vector3(0.0, 1.1, -0.15), 50.0)
-	s.cam.shot(1.85, Vector3(1.05, 1.0, -1.35), Vector3(0.0, 1.05, -0.15), 50.0)
+	s.cam.shot(1.2, Vector3(1.45, 1.0, -0.2), Vector3(0.0, 1.1, -0.2), 52.0)
+	s.cam.shot(1.85, Vector3(1.4, 0.95, -0.35), Vector3(0.0, 1.05, -0.2), 52.0)
 	s.cam.shot(2.7, Vector3(1.8, 0.8, -1.4), Vector3(0.0, 0.85, -0.3), 54.0, &"out")
 
 
@@ -1348,7 +1350,7 @@ static func _lc6_return(c: ExecContext) -> void:
 	var a: Puppet = c.a
 	var v: Puppet = c.v
 	s.length = 2.75
-	_close(c, -0.92)
+	_close(c, -1.2)
 	var arm: CineKit.Gear = CineKit.on_arm(c, &"lc6_lorentz_catcher", "L", ["forearm", "wrist"])
 	arm.instead_of(c.player.operative.appearance, &"lc6_lorentz_catcher")
 	var blue: Color = Color(0.48, 0.78, 1.0)
@@ -1367,8 +1369,8 @@ static func _lc6_return(c: ExecContext) -> void:
 	field.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	c.stage.prop(field)
 	var slug: CapsuleMesh = CapsuleMesh.new()
-	slug.radius = 0.006
-	slug.height = 0.036
+	slug.radius = 0.009
+	slug.height = 0.05
 	slug.radial_segments = 6
 	slug.rings = 1
 	slug.material = CineKit.glow(Color(1.0, 0.5, 0.16), 1.7, false)
@@ -1401,7 +1403,7 @@ static func _lc6_return(c: ExecContext) -> void:
 		s.at(0.62 + 0.16 * k, func() -> void: s.sound(&"lc6_catch", field.global_position, -2.0))
 	s.at(1.44, func() -> void: s.sound(&"lc6_full", field.global_position, 3.0))
 	s.during(0.4, 1.54, func(k: float, _d: float) -> void:
-		var hub: Vector3 = a.point(&"hand.L", Vector3(0.0, 0.0, 0.0)) + s.dir(Vector3.BACK) * 0.3
+		var hub: Vector3 = a.point(&"hand.L", Vector3(0.0, 0.0, 0.0)) + s.dir(Vector3.BACK) * 0.2
 		field.global_transform = Transform3D(Basis(Vector3.UP, s.yaw), hub)
 		lens.set_shader_parameter(&"amount", minf(k * 5.0, 1.0) * (1.4 + 2.2 * k))
 		lens.set_shader_parameter(&"fill", k)
@@ -1449,9 +1451,9 @@ static func _lc6_return(c: ExecContext) -> void:
 		arm.seek(1.0 - clampf((k - 0.5) / 0.45, 0.0, 1.0)))
 	s.at(1.74, func() -> void: s.drop(v, s.dir(Vector3(0.0, 0.0, 1.0)) * 3.6 + Vector3.UP * 0.8, s.dir(Vector3.RIGHT) * -3.5))
 	s.cam.shot(0.4, Vector3(-1.6, 1.3, -1.3), Vector3(0.0, 1.15, -0.4), 52.0, &"out")
-	s.cam.shot(1.0, Vector3(-1.45, 1.05, -0.25), Vector3(0.0, 1.15, -0.35), 52.0)
-	s.cam.shot(1.52, Vector3(-1.35, 0.95, -0.2), Vector3(0.0, 1.15, -0.35), 50.0)
-	s.cam.shot(1.8, Vector3(-1.7, 0.85, -0.6), Vector3(0.0, 1.05, -0.1), 56.0, &"out")
+	s.cam.shot(1.0, Vector3(-1.4, 1.3, 0.3), Vector3(0.0, 1.15, -0.5), 52.0)
+	s.cam.shot(1.52, Vector3(-1.3, 1.25, 0.35), Vector3(0.0, 1.15, -0.5), 50.0)
+	s.cam.shot(1.8, Vector3(-1.8, 0.9, -0.3), Vector3(0.0, 1.05, -0.1), 56.0, &"out")
 	s.cam.shot(2.7, Vector3(-2.2, 0.8, -1.2), Vector3(0.0, 0.85, 0.2), 56.0)
 
 
@@ -1555,9 +1557,9 @@ static func _ps2_scream(c: ExecContext) -> void:
 	s.at(2.1, func() -> void: s.drop(v, s.dir(Vector3(-0.3, 0.0, 0.6)) * 0.8, s.dir(Vector3.RIGHT) * 0.8))
 	s.cam.shot(0.3, Vector3(-1.5, 1.2, -1.2), Vector3(0.0, 1.2, -0.3), 52.0, &"out")
 	s.cam.shot(0.95, Vector3(-1.3, 1.0, -0.5), Vector3(0.0, 1.25, -0.25), 50.0)
-	s.cam.cut(1.1, Vector3(-0.8, 1.35, -1.75), Vector3(0.0, 1.1, -0.1), 48.0)
-	s.cam.shot(1.8, Vector3(-0.65, 1.2, -1.5), Vector3(0.0, 1.15, -0.1), 46.0)
-	s.cam.shot(2.6, Vector3(-1.5, 0.9, -1.7), Vector3(0.0, 0.95, -0.3), 54.0, &"out")
+	s.cam.cut(1.1, Vector3(-1.5, 1.15, -0.45), Vector3(0.0, 1.15, -0.25), 54.0)
+	s.cam.shot(1.8, Vector3(-1.3, 1.05, -0.5), Vector3(0.0, 1.15, -0.2), 50.0)
+	s.cam.shot(2.6, Vector3(-1.8, 0.9, -0.9), Vector3(0.0, 0.95, -0.3), 54.0, &"out")
 
 
 # ------------------------------------------------------------------ RK-8 requisition key
