@@ -782,15 +782,25 @@ func _build_navigation() -> void:
 	nav_region.navigation_mesh = nm
 	var source: NavigationMeshSourceGeometryData3D = NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(nm, source, self)
+	# The bake can outlive the map. A weak reference knows when it's gone; the
+	# map itself, captured, could by then be some other object in its place.
+	var map_ref: WeakRef = weakref(self)
 	NavigationServer3D.bake_from_source_geometry_data_async(nm, source, func() -> void:
-		if not is_instance_valid(self) or not is_inside_tree() or not is_instance_valid(nav_region):
-			return
-		nav_region.navigation_mesh = nm
-		nav_region.enabled = true
-		# The map needs a sync before paths can be asked for.
-		get_tree().create_timer(0.3).timeout.connect(func() -> void:
-			if is_instance_valid(self) and is_inside_tree():
-				connect_spawns()))
+		var map: ChinatownMap = map_ref.get_ref()
+		if map and map.is_inside_tree():
+			map._on_navigation_baked(nm))
+
+
+func _on_navigation_baked(nm: NavigationMesh) -> void:
+	nav_region.navigation_mesh = nm
+	nav_region.enabled = true
+	# The map needs a sync before paths can be asked for.
+	get_tree().create_timer(0.3).timeout.connect(_on_navigation_ready)
+
+
+func _on_navigation_ready() -> void:
+	if is_inside_tree():
+		connect_spawns()
 
 
 ## Moves every spawn point that has no path to the player start onto the
