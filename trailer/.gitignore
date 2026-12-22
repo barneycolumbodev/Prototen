@@ -1,0 +1,5 @@
+/build/
+/.venv/
+/track.mp3
+*.avi
+*.wav
