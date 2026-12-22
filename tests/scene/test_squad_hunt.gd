@@ -233,7 +233,7 @@ func test_the_last_hostile_is_marked() -> void:
 
 
 func test_every_spawn_point_has_a_way_to_you() -> void:
-	await wait_until(func() -> bool: return map.spawns_fixed >= 0, 10.0)
+	await NavWait.ready(map)
 	gut.p("spawn points moved onto the connected navmesh: %d" % map.spawns_fixed)
 	assert_gt(map.spawn_points.size(), 15, "the map keeps its spawns")
 	var m: RID = map.get_world_3d().navigation_map

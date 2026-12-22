@@ -104,7 +104,7 @@ func test_spawns_start_with_eight_out_of_sight() -> void:
 
 
 func test_flying_and_ground_hunters_share_the_cooldown_and_living_slot() -> void:
-	await wait_until(func() -> bool: return map.spawns_fixed >= 0, 5.0)
+	await NavWait.ready(map)
 	var wave := map.wave_mode
 	wave.start()
 	wave.set_process(false)
@@ -157,6 +157,7 @@ func test_three_more_when_fewer_than_four_fight() -> void:
 
 func test_enemies_find_their_way_to_the_player() -> void:
 	map.player.invulnerable = true
+	await NavWait.ready(map)
 	map.wave_mode.start()
 	await wait_seconds(cfg.spawn_gap * cfg.start_count + 1.0)
 	assert_gt(map.nav_region.navigation_mesh.get_polygon_count(), 100, "navmesh baked")

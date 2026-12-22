@@ -56,7 +56,7 @@ func test_grand_stairs_are_walkable_ramps() -> void:
 
 
 func test_navigation_reaches_the_gallery() -> void:
-	await wait_seconds(1.5)
+	await NavWait.ready(map)
 	var m: RID = map.get_world_3d().navigation_map
 	var from: Vector3 = NavigationServer3D.map_get_closest_point(m, map.player_start)
 	var gallery: Vector3 = ChinatownMap.b2g([0.0, 18.0, 4.5])
