@@ -19,6 +19,7 @@ const VIEW_SCALE: float = 0.4
 const BLOOD_SHADER: String = """
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, shadows_disabled;
+#include "res://src/player/first_person.gdshaderinc"
 uniform float coat : hint_range(0.0, 1.0) = 0.0;
 uniform float fresh : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 tip = vec3(0.0);
@@ -37,6 +38,7 @@ float noise(vec3 x) {
 			mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 void vertex() {
+	Z_CLIP_SCALE = held_depth;
 	v_local = VERTEX;
 }
 void fragment() {
@@ -62,6 +64,10 @@ void fragment() {
 const TRAIL_SHADER: String = """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://src/player/first_person.gdshaderinc"
+void vertex() {
+	Z_CLIP_SCALE = held_depth;
+}
 void fragment() {
 	// A narrow reflection at the tip opens into a soft fan towards the blade.
 	float tail = smoothstep(0.0, 0.48, UV.x);

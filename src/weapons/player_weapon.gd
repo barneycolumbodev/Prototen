@@ -2129,9 +2129,9 @@ func _fire(secondary: bool = false) -> void:
 	if data.belt_jiggle > 0.0:
 		_belt_shake.kick(Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf_range(0.2, 1.0), _rng.randf_range(-1.0, 1.0)) * data.belt_jiggle)
 
-	Fx.muzzle_flash(muzzle, r)
+	Fx.muzzle_flash(muzzle, r, true)
 	if paired:
-		Fx.muzzle_flash(left_muzzle, r)
+		Fx.muzzle_flash(left_muzzle, r, true)
 	if r.blast_smoke > 0.0 or r.barrel_smoke > 0.0:
 		var gap: Vector3 = gun * data.cylinder_gap_point if data.cylinder_gap_point != Vector3.ZERO else Vector3.INF
 		smoke.shot(muzzle, gap, gun.basis.z.normalized(), r, _player.velocity)

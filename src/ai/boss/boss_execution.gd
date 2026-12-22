@@ -41,6 +41,7 @@ const GRIP_FROM: Vector3 = Vector3(-0.32, -0.62, -0.25)
 const BLOOD_SHADER: String = """
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, shadows_disabled;
+#include "res://src/player/first_person.gdshaderinc"
 uniform float coat : hint_range(0.0, 1.0) = 0.0;
 uniform float fresh : hint_range(0.0, 1.0) = 1.0;
 uniform vec3 knuckles = vec3(0.0);
@@ -59,6 +60,7 @@ float noise(vec3 x) {
 			mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
 void vertex() {
+	Z_CLIP_SCALE = held_depth;
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 void fragment() {
@@ -214,6 +216,7 @@ func _start() -> void:
 func _build_hands(p: Player) -> void:
 	_hands = HANDS.instantiate() as Node3D
 	_hands.name = "ExecutionHands"
+	_hands.set_meta(FirstPersonDepth.TRUE_DEPTH, true)  # The grip goes under his chin.
 	p.camera().add_child(_hands)
 	_fist = _hands.find_child("fist_r", true, false) as Node3D
 	_grip = _hands.find_child("grip_l", true, false) as Node3D

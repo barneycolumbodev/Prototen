@@ -30,11 +30,13 @@ const PETALS: int = 8
 const SLUG_SHADER: String = """
 shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled;
+#include "res://src/player/first_person.gdshaderinc"
 uniform vec4 hot : source_color = vec4(1.0, 0.5, 0.16, 1.0);
 uniform vec4 gauss_hot : source_color = vec4(0.45, 0.8, 1.0, 1.0);
 varying float v_heat;
 varying float v_gauss;
 void vertex() {
+	Z_CLIP_SCALE = held_depth;
 	v_heat = INSTANCE_CUSTOM.r;
 	v_gauss = INSTANCE_CUSTOM.g;
 }
@@ -56,11 +58,13 @@ void fragment() {
 const HALO_SHADER: String = """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://src/player/first_person.gdshaderinc"
 uniform vec4 hot : source_color = vec4(1.0, 0.5, 0.16, 1.0);
 uniform vec4 gauss_hot : source_color = vec4(0.45, 0.8, 1.0, 1.0);
 varying float v_heat;
 varying float v_gauss;
 void vertex() {
+	Z_CLIP_SCALE = held_depth;
 	v_heat = INSTANCE_CUSTOM.r;
 	v_gauss = INSTANCE_CUSTOM.g;
 }
@@ -75,12 +79,17 @@ void fragment() {
 const FIELD_SHADER: String = """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://src/player/first_person.gdshaderinc"
 uniform vec4 glow : source_color = vec4(0.48, 0.78, 1.0, 1.0);
 uniform float amount = 0.0;
 uniform float pulse = 0.0;
 uniform vec2 pulse_at = vec2(0.5);
 uniform float pulse_age = 9.0;
 uniform float fill = 0.0;
+void vertex() {
+	Z_CLIP_SCALE = held_depth;
+}
+
 void fragment() {
 	vec2 d = UV - 0.5;
 	float r = length(d) * 2.0;

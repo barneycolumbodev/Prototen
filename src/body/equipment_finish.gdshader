@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_schlick_ggx;
+#include "res://src/player/first_person.gdshaderinc"
 #include "res://src/body/equipment_finish.gdshaderinc"
 
 // Weapon atlas or an unbaked mechanical part with the player's livery.
@@ -17,6 +18,7 @@ uniform vec3 ocular = vec3(0.0);
 varying vec3 lens;
 
 void vertex() {
+	Z_CLIP_SCALE = held_depth;
 	// A deployed augment uses its own UVs, never the skinned vertex
 	// position. The pattern stays attached as the mechanism unfolds.
 	service_uv = baked ? finish_projection(VERTEX) : UV;

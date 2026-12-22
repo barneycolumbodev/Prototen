@@ -62,6 +62,7 @@ static func make(player: Player, scene: PackedScene, p_view: ViewmodelConfig, ri
 func repaint(colors: BodyColors) -> void:
 	if colors and model:
 		colors.apply_to_model(model, true)
+		FirstPersonDepth.cover(model)
 
 
 ## Scrubs the deploy clip: 0 = folded, 1 = deployed.

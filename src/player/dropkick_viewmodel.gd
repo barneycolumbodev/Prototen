@@ -20,6 +20,10 @@ extends Node3D
 const TRAIL_SHADER: String = """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+#include "res://src/player/first_person.gdshaderinc"
+void vertex() {
+	Z_CLIP_SCALE = held_depth;
+}
 void fragment() {
 	float across = sin(UV.y * 3.14159265);
 	ALBEDO = COLOR.rgb * across * COLOR.a;
@@ -180,6 +184,7 @@ func repaint(colors: BodyColors) -> void:
 	if colors == null or model == null:
 		return
 	colors.apply_to_model(model, true)
+	FirstPersonDepth.cover(model)
 	var c: Color = colors.color(&"lights", _glow_base) if colors.has(&"lights") else _glow_base
 	for gm: StandardMaterial3D in _glow_mats:
 		gm.emission = c

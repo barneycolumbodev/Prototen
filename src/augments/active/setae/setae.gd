@@ -38,11 +38,13 @@ const RELEASE_AFTER: float = 0.03
 const HAIR_SHADER: String = """
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://src/player/first_person.gdshaderinc"
 uniform vec4 glow : source_color = vec4(1.0, 0.46, 0.14, 1.0);
 varying float v_t;
 varying float v_glow;
 varying float v_phase;
 void vertex() {
+	Z_CLIP_SCALE = held_depth;
 	float t = UV.y;
 	v_t = t;
 	v_glow = INSTANCE_CUSTOM.a;

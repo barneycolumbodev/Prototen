@@ -457,6 +457,7 @@ func repaint(colors: BodyColors) -> void:
 	_pending_colors = colors
 	if colors and _loaded:
 		colors.apply_to_model(self, false)
+		FirstPersonDepth.cover(self)
 
 
 func has_moving_slide() -> bool:
@@ -655,6 +656,7 @@ func set_hand_bend(angle_rad: float, pivot: Vector3) -> void:
 				var mi: MeshInstance3D = n as MeshInstance3D
 				if mi.get_surface_override_material(0) == null:
 					BodyColors.new().apply_to_model(root, false)
+					FirstPersonDepth.cover(root)
 					break
 	for root: Node in _arm_roots:
 		for n: Node in root.find_children("*", "MeshInstance3D", true, false):
@@ -757,6 +759,7 @@ func set_shell_color(color: Color) -> void:
 		_tint_mat = StandardMaterial3D.new()
 		_tint_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
 		_tint_mat.roughness = 0.55
+		FirstPersonDepth.cover_material(_tint_mat)
 		for g: GeometryInstance3D in _tinted:
 			g.material_override = _tint_mat
 	_tint_mat.albedo_color = color

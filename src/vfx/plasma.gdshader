@@ -5,6 +5,7 @@ shader_type spatial;
 // sin hashes: costly on Mali). `heat` 0..1 pushes it whiter; `flicker`
 // is set per frame from the script.
 render_mode unshaded, blend_add, depth_draw_never, cull_back, shadows_disabled, fog_disabled;
+#include "res://src/player/first_person.gdshaderinc"
 
 uniform vec4 core_color : source_color = vec4(1.0, 0.85, 0.5, 1.0);
 uniform vec4 hot_color : source_color = vec4(1.0, 0.32, 0.05, 1.0);
@@ -14,6 +15,10 @@ uniform float heat : hint_range(0.0, 1.0) = 0.5;
 uniform float churn = 1.0;
 uniform float flicker = 1.0;
 uniform float seed = 0.0;
+
+void vertex() {
+	Z_CLIP_SCALE = held_depth;
+}
 
 void fragment() {
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);

@@ -149,6 +149,7 @@ func _build_rig() -> void:
 func repaint(colors: BodyColors) -> void:
 	if colors and model:
 		colors.apply_to_model(model)
+		FirstPersonDepth.cover(model)
 
 
 # ------------------------------------------------------------------ states
@@ -313,7 +314,7 @@ func _fire() -> void:
 		end = res["position"]
 	Fx.gauss_beam(from, end, cfg.glow_color)
 	var muzzle_xform: Transform3D = Transform3D(Basis.looking_at(dir, Vector3.UP) * Basis(Vector3.UP, -PI * 0.5), from)
-	Fx.muzzle_flash(muzzle_xform, cfg.round)
+	Fx.muzzle_flash(muzzle_xform, cfg.round, true)
 	Sfx.play_shot(cfg.round, true)
 	Sfx.play_ui(&"gx4_crack", 0.0, 0.04)
 	# Kick: camera, arm, field of view, pads, a beat of hit-stop.

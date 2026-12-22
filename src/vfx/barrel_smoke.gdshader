@@ -5,6 +5,7 @@ shader_type spatial;
 // INSTANCE_CUSTOM = (age 0..1, seed, spin, 0). Lit, so it is dark in a dark
 // alley and bright where the muzzle flash or a lamp catches it.
 render_mode skip_vertex_transform, cull_disabled, shadows_disabled, depth_draw_never, diffuse_lambert, specular_disabled;
+#include "res://src/player/first_person.gdshaderinc"
 
 uniform vec3 tint : source_color = vec3(0.72, 0.72, 0.74);
 
@@ -18,6 +19,7 @@ void vertex() {
 	vec2 c = VERTEX.xy;
 	vec2 r = vec2(c.x * cos(spin) - c.y * sin(spin), c.x * sin(spin) + c.y * cos(spin));
 	VERTEX = centre + vec3(r * size, 0.0);
+	Z_CLIP_SCALE = leaving_hand(-centre.z);
 	NORMAL = vec3(0.0, 0.0, 1.0);
 	v_seed = INSTANCE_CUSTOM.y;
 	v_age = INSTANCE_CUSTOM.x;

@@ -22,12 +22,14 @@ func _init() -> void:
 	stop()
 
 
-func fire(at: Transform3D, tint: Color, size: float, roll: float, lifetime: float) -> void:
+## `held`: the gun is in the player's hands, so the flash is drawn at the gun's depth.
+func fire(at: Transform3D, tint: Color, size: float, roll: float, lifetime: float, held: bool = false) -> void:
 	if size <= 0.0:
 		stop()
 		return
 	var basis_at: Basis = at.basis.orthonormalized() * Basis(Vector3.RIGHT, roll)
 	global_transform = Transform3D(basis_at.scaled(Vector3.ONE * size), at.origin)
+	set_instance_shader_parameter(FirstPersonDepth.PARAM, FirstPersonDepth.SCALE if held else 1.0)
 	_material.set_shader_parameter(&"tint", tint)
 	_material.set_shader_parameter(&"phase", 0.0)
 	_material.set_shader_parameter(&"seed", roll)
