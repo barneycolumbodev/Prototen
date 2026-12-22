@@ -88,7 +88,7 @@ var _quit_after_bench: bool = false
 func _ready() -> void:
 	VoiceBank.preload_all()
 	# The range and its waves bypass RollingSpawner's wardrobe prep.
-	for voice: StringName in [&"red_pole", &"grenadier", &"mg42"]:
+	for voice: StringName in VoiceLines.CAST:
 		VoiceBank.preload_voice(voice)
 	_build_geometry()
 	_build_lighting()

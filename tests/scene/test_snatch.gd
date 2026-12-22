@@ -90,7 +90,7 @@ func test_collar_check_pops_weapon_and_rb_snatch_beats_clinch() -> void:
 	await wait_physics_frames(6)
 	assert_true(e.has_gun)
 	var heard: Array[String] = []
-	var listen: Callable = func(_who: String, line: String, _at: Vector3) -> void: heard.append(line)
+	var listen: Callable = func(_who: String, line: String, _at: Vector3, _seconds: float, _cantonese: bool) -> void: heard.append(line)
 	EventBus.callout.connect(listen)
 	await _rb()
 	await wait_physics_frames(4)

@@ -25,18 +25,18 @@ func after_each() -> void:
 
 func test_preload_is_idempotent_and_missing_recordings_are_normal() -> void:
 	VoiceBank.clear_cache()
-	assert_null(VoiceBank.get_clip(&"v1", &"contact", 0), "a cold lookup cannot load in combat")
-	assert_gte(VoiceBank.preload_voice(&"v1"), 55)
+	assert_null(VoiceBank.get_clip(&"ming", &"contact", 0), "a cold lookup cannot load in combat")
+	assert_gte(VoiceBank.preload_voice(&"ming"), 90)
 	var count: int = VoiceBank.cached_count()
-	var clip: AudioStream = VoiceBank.get_clip(&"v1", &"contact", 0)
+	var clip: AudioStream = VoiceBank.get_clip(&"ming", &"contact", 0)
 	assert_not_null(clip)
-	assert_eq(VoiceBank.preload_voice(&"v1"), count)
-	assert_same(VoiceBank.get_clip(&"v1", &"contact", 0), clip)
+	assert_eq(VoiceBank.preload_voice(&"ming"), count)
+	assert_same(VoiceBank.get_clip(&"ming", &"contact", 0), clip)
 	assert_eq(VoiceBank.preload_voice(&"unrecorded"), 0)
 	assert_null(VoiceBank.get_clip(&"unrecorded", &"drone_spotted", 0))
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-	assert_eq(VoiceBank.pick_voice([&"unrecorded"], &"v2", rng), &"v2")
-	assert_eq(VoiceBank.pick_voice([&"unrecorded", &"v1"], &"v2", rng), &"v1")
+	assert_eq(VoiceBank.pick_voice([&"unrecorded"], &"sunny", rng), &"sunny")
+	assert_eq(VoiceBank.pick_voice([&"unrecorded", &"ming"], &"sunny", rng), &"ming")
 	VoiceBank.preload_all()
 
 
@@ -89,7 +89,7 @@ func test_ptt_carrier_duck_and_restore() -> void:
 
 
 func test_priority_run_dedup_gap_and_real_clip_duration() -> void:
-	var recorded: AudioStream = preload("res://assets/audio/voice/v1/contact_0.ogg")
+	var recorded: AudioStream = preload("res://assets/audio/voice/ming/contact_1.ogg")
 	RadioDirector._clips[&"boss_incense_warn"] = recorded
 	assert_true(RadioDirector.queue_line(&"terminal_open"))
 	assert_false(RadioDirector.queue_line(&"terminal_open"))

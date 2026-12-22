@@ -23,7 +23,7 @@ Written 2026-12-22, after a review of PR #104 ("Polish GRAFT lighting, character
 | E1, E2 | Built: `Rumble` and the camera budget, with Vibration and Camera motion under Pause → Preferences | Playtest |
 | C5 | Draft in commit `295f2ab` (`frame_pacer.gd`); `HeatGuard` only reads the phone's heat for the benchmark | |
 | B2, B4, B6, A6, C4, D4, D6, D7, E3 to E6, F1 to F7, G1 to G6 | Not started. `Settings.CHOICES` and `Glyphs` already hold the values F3 and F4 need, but nothing reads most of them yet | |
-| D5 | Not started: paid, needs the owner's yes | |
+| D5 | Done 2026-12-22 with ElevenLabs: everyone, mostly in Cantonese (design §8.13) | `test_voice_lines.gd` |
 
 Found on the way: the hotel's lightmap doesn't match its mesh, so about 17 % of the texels in use are black (unlit pillar faces). Rebuild it with `raw_assets/levels/hotel/build.py`, then `bake.py`.
 
@@ -156,7 +156,7 @@ This is what "crisper" was asking for, and the biggest gap PR #104 left.
 **D4. Space.** One reverb character for each kind of place: market roof, alley, open water, marble lobby, corridor, longhouse, jungle. Cross-fade as the player moves, and send gunshots into it.
 *Done when:* the same shot sounds different in seven places, without a click between them.
 
-**D5. Voices.** 330 of 708 possible lines exist, and the Handler has none, only radio noise. Record the lines a player hears most: boss entrances, "last man", grenade, reload, flank. *This needs ElevenLabs and the owner's yes.* Rough size: 378 clips to fill every gap in all six voices, plus 24 for the Handler. Bosses with one voice each would need fewer.
+**D5. Voices.** *Done 2026-12-22 with ElevenLabs, all roles and the Handler (design §8.13).* 330 of 708 possible lines exist, and the Handler has none, only radio noise. Record the lines a player hears most: boss entrances, "last man", grenade, reload, flank. *This needs ElevenLabs and the owner's yes.* Rough size: 378 clips to fill every gap in all six voices, plus 24 for the Handler. Bosses with one voice each would need fewer.
 *Done when:* no line in a normal ten-wave run falls back to a chirp.
 
 **D6. Eight guns on borrowed recordings.** The list is in [`polish-audit.md`](polish-audit.md). Search for better free ones first. It matters before a release, less for a prototype.

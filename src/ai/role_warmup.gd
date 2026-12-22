@@ -2,7 +2,8 @@ class_name RoleWarmup
 extends RefCounted
 ## What a role costs the main thread once, paid before the fight (polish plan
 ## C3): reading his bodies' vertices back from the GPU for TriadMeshBaker, and
-## flattening his gun (GunFlatten, LODs included). Left to his first spawn it
+## flattening his gun (GunFlatten, LODs included), and his voice if the
+## background reader (VoiceBank) hasn't got to it. Left to his first spawn it
 ## held up the middle of a wave. Textures aren't touched: they load on a
 ## thread when a look is picked, and only for men who come.
 ##
@@ -19,6 +20,9 @@ static func steps(configs: Array[EnemyConfig]) -> Array[Callable]:
 	for cfg: EnemyConfig in configs:
 		if cfg == null:
 			continue
+		for voice: StringName in cfg.voice_pool:
+			if _new("voice " + voice, seen):
+				out.append(_voice.bind(voice))
 		for outfit: Outfit in cfg.outfits:
 			for g: Garment in outfit.bodies:
 				if _new("body " + g.mesh, seen):
@@ -39,6 +43,11 @@ static func _new(key: String, seen: Dictionary[String, bool]) -> bool:
 		return false
 	seen[key] = true
 	return true
+
+
+static func _voice(voice: StringName) -> void:
+	_done["voice " + voice] = true
+	VoiceBank.preload_voice(voice)
 
 
 static func _body(g: Garment) -> void:

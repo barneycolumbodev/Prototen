@@ -34,7 +34,7 @@ func _blackout() -> void:
 			if is_instance_valid(ally) and ally != e and ally.alive and not ally.boss:
 				ally.disorient(cfg.blackout_seconds)
 				ally.set_squad_role(Squad.Role.NONE)
-	EventBus.callout.emit(e.config.callsign, "Lost the feed! Cover me!", e.global_position)
+	callout("feed")
 
 
 func interrupt_hardware() -> void:

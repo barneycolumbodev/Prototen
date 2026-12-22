@@ -250,10 +250,10 @@ func test_hud_body_telemetry_voice_bank_and_survival_polish() -> void:
 	# Voice & Radio buses + VoiceBank preloading + Enemy.mouth bus.
 	assert_gte(AudioServer.get_bus_index(&"Voice"), 0, "Voice bus created")
 	assert_gte(AudioServer.get_bus_index(&"Radio"), 0, "Radio bus created")
-	var loaded: int = VoiceBank.preload_voice(&"v1")
+	var loaded: int = VoiceBank.preload_voice(&"ming")
 	assert_gt(loaded, 20, "VoiceBank preloads v1 clips")
-	assert_not_null(VoiceBank.get_clip(&"v1", &"contact", 0))
-	assert_null(VoiceBank.get_clip(&"v1", &"nonexistent_future_line", 0), "missing future clip returns null cleanly")
+	assert_not_null(VoiceBank.get_clip(&"ming", &"contact", 0))
+	assert_null(VoiceBank.get_clip(&"ming", &"nonexistent_future_line", 0), "missing future clip returns null cleanly")
 	var e: Enemy = _spawn_enemy("res://data/enemies/gunman.tres", Vector3(2.0, 0.0, 2.0), 0.0, true)
 	assert_eq(e.mouth.bus, &"Voice", "Enemy.mouth routes to Voice bus")
 

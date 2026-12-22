@@ -6,7 +6,9 @@ extends RefCounted
 ## Enforcer held one frame for as long as the disk took. They are small
 ## (about 10 MB together, compressed), so all of them stay.
 
-static var _task: int = -1
+## Its own thread, not a WorkerThreadPool task: a load() inside a pool task is
+## handed on as another task, and those left over when the game quits abort it.
+static var _thread: Thread
 static var _quit: bool = false
 static var _done: bool = false
 static var _mutex: Mutex = Mutex.new()
@@ -15,9 +17,10 @@ static var _banks: Dictionary[StringName, Array] = {}
 
 
 static func start(dir: String) -> void:
-	if _task < 0:
+	if _thread == null:
 		_quit = false
-		_task = WorkerThreadPool.add_task(_read.bind(dir), false, "sound banks")
+		_thread = Thread.new()
+		_thread.start(_read.bind(dir), Thread.PRIORITY_LOW)
 
 
 ## Everything is in: what `take` doesn't know doesn't exist.
@@ -35,10 +38,10 @@ static func take(bank: StringName) -> Array:
 
 ## Stops after the sound it's on (the game is quitting).
 static func stop() -> void:
-	if _task >= 0:
+	if _thread:
 		_quit = true
-		WorkerThreadPool.wait_for_task_completion(_task)
-		_task = -1
+		_thread.wait_to_finish()
+		_thread = null
 
 
 ## `<bank>_<n>.wav`, n counting from 1 without gaps, as Sfx.bank reads them.

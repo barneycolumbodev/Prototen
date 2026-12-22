@@ -20,16 +20,23 @@ import concurrent.futures as cf
 import hashlib
 import json
 import os
+import re
+import subprocess
 import threading
 import time
 import urllib.error
 import urllib.request
 
+import voice_script as script
+
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "elevenlabs")
 TAKES = os.path.join(HERE, "takes")
+RAW = os.path.join(HERE, "lines")
 LEDGER = os.path.join(HERE, "ledger.json")
+ROOT = os.path.normpath(os.path.join(HERE, "../../.."))
 API = "https://api.elevenlabs.io"
 FORMAT = "mp3_44100_192"
+LINE_FORMAT = "mp3_44100_128"
 KINDS = ("callout", "scream", "death")
 LOCK = threading.Lock()
 
@@ -87,6 +94,8 @@ def paid(ledger, cap, key, path, body, estimate):
         credits = int(float(cost)) if cost else estimate
         ledger["credits"] += credits
         ledger["calls"][key] = {"sha256": digest, "credits": credits, "reported": bool(cost), "model": body.get("model_id")}
+        if body.get("seed"):
+            ledger["calls"][key]["seed"] = body["seed"]
         save(ledger)
     return raw
 
@@ -135,6 +144,41 @@ def take(cast, ledger, cap, v, kind):
     return f"{key}: {'bought' if raw else 'have it'}"
 
 
+def spoken(cast, ledger, cap, voice, bank, index, text, redo=0):
+    """One line or cry of the game's script. `redo` asks for another reading."""
+    key = f"{voice}/{bank}_{index}"
+    body = {"text": text, "model_id": cast["model"], "voice_settings": cast["voice_settings"]}
+    # Without a language, a line that is all Cantonese may be read with an English mouth.
+    if script.is_cantonese(text) and not re.search("[A-Za-z]{2}", re.sub(r"\[[^\]]*\]", "", text)):
+        body["language_code"] = "yue"
+    if redo:
+        body["seed"] = redo
+    raw = paid(ledger, cap, key, f"/v1/text-to-speech/{ledger['voices'][voice]['voice_id']}?output_format={LINE_FORMAT}", body, len(text) // 2)
+    if raw:
+        store(key, raw)
+    return f"{key}: {'bought' if raw else 'have it'}"
+
+
+def store(key, raw):
+    """Keep a raw take small enough for the repository: mono Opus, 64 kbit/s."""
+    out = os.path.join(RAW, key + ".opus")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", "-", "-ac", "1", "-c:a", "libopus", "-b:a", "64k", out], input=raw, check=True)
+
+
+def handler_lines():
+    """The Handler's script is radio_lines.gd itself, so subtitle and voice can't drift."""
+    gd = open(os.path.join(ROOT, "src/audio/radio_lines.gd"), encoding="utf-8").read()
+    rows = []
+    for key, block in re.findall(r'&"(\w+)": \[(.*?)\n\t\]', gd, re.S):
+        for i, line in enumerate(re.findall(r'^\t\t"(.*)",$', block, re.M)):
+            tag = next(t for k, t in script.HANDLER_TAGS.items() if key.startswith(k))
+            text = script.HANDLER_SPOKEN.get(f"{key}_{i}", line).replace("—", "... ")
+            assert "%" not in text, text
+            rows.append((script.HANDLER, key, i, f"{tag} {text}"))
+    return rows
+
+
 def effect(cast, ledger, cap, s):
     raw = paid(ledger, cap, s["id"], f"/v1/sound-generation?output_format={FORMAT}",
                {"text": s["text"], "duration_seconds": s["seconds"], "prompt_influence": 0.5, "model_id": cast["sfx_model"]}, int(40 * s["seconds"]))
@@ -145,11 +189,17 @@ def effect(cast, ledger, cap, s):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--stage", choices=("voices", "keep", "takes", "sfx"), required=True)
-    ap.add_argument("--cap", type=int, required=True, help="most credits the ledger may reach")
+    ap.add_argument("--stage", choices=("voices", "keep", "takes", "sfx", "lines", "export"), required=True)
+    ap.add_argument("--cap", type=int, default=0, help="most credits the ledger may reach")
     ap.add_argument("--only", nargs="*", help="voice or effect ids")
+    ap.add_argument("--keys", nargs="*", help="stage lines: only these takes, e.g. ming/contact_2")
+    ap.add_argument("--redo", type=int, default=0, help="stage lines: buy the --keys again with this seed")
     ap.add_argument("--pick", nargs="*", default=[], help="stage keep: voice=preview index")
     a = ap.parse_args()
+    if a.stage == "export":
+        import voice_export
+        voice_export.export(handler_lines(), set((a.only or []) + (a.keys or [])))
+        return
     os.makedirs(TAKES, exist_ok=True)
     cast = load(os.path.join(HERE, "cast.json"), None)
     ledger = load(LEDGER, {"credits": 0, "calls": {}, "voices": {}})
@@ -164,15 +214,25 @@ def main():
     if a.stage == "voices":
         jobs = [(add_voice, v) for v in voices]
     elif a.stage == "takes":
-        jobs = [(take, v, k) for v in voices for k in KINDS]
+        jobs = [(take, v, k) for v in voices for k in KINDS if k in v]
+    elif a.stage == "lines":
+        rows = [(v, r[1], r[2], r[4]) for v, takes in script.pick().items() for r in takes] + handler_lines()
+        wanted = set(a.keys or [])
+        jobs = [(spoken, *r, a.redo) for r in rows if (not a.only or r[0] in a.only) and (not wanted or f"{r[0]}/{r[1]}_{r[2]}" in wanted)]
+        if not a.redo:  # takes already bought again keep their seed
+            jobs = [(*j[:-1], ledger["calls"].get(f"{j[1]}/{j[2]}_{j[3]}", {}).get("seed", 0)) for j in jobs]
+        if len(wanted) > len(jobs) and wanted:
+            print("no such take:", wanted - {f"{j[1]}/{j[2]}_{j[3]}" for j in jobs})
     else:
         jobs = [(effect, s) for s in cast["sfx"] if not a.only or s["id"] in a.only]
     failed = 0
-    with cf.ThreadPoolExecutor(4) as pool:  # Creator allows five at once
+    with cf.ThreadPoolExecutor(5) as pool:  # Creator allows five at once
         futures = [pool.submit(j[0], cast, ledger, a.cap, *j[1:]) for j in jobs]
         for f in futures:
             try:
-                print(f.result())
+                said = f.result()
+                if a.stage != "lines" or len(jobs) < 60:
+                    print(said)
             except Exception as e:
                 failed += 1
                 print("FAILED", e)

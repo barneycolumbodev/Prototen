@@ -26,9 +26,10 @@ signal ballistic_hit(hit: BallisticHit)
 ## kind: &"hit", &"headshot", &"kill", &"armor"
 @warning_ignore("unused_signal")
 signal target_hit(kind: StringName, hit: BallisticHit)
-## An enemy shouts (subtitles): speaker callsign, line, where.
+## An enemy shouts (subtitles): speaker callsign, line in English, where, how
+## long the clip runs, and whether he said it in Cantonese.
 @warning_ignore("unused_signal")
-signal callout(speaker: String, text: String, at: Vector3)
+signal callout(speaker: String, text: String, at: Vector3, seconds: float, cantonese: bool)
 ## The player was hit: damage after armour, direction it came from (world).
 @warning_ignore("unused_signal")
 signal player_damaged(amount: float, from_dir: Vector3)

@@ -12,6 +12,7 @@ script = ExtResource("1")
 outfits = Array[ExtResource("o0")]([ExtResource("o1")])
 display_name = "The Vanguard"
 callsign = "VANGUARD"
+voice_pool = Array[StringName]([&"vanguard"])
 body_scale = 1.29
 health = 3900.0
 clinch_brace = 99.0

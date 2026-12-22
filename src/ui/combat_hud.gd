@@ -816,8 +816,9 @@ func _process(delta: float) -> void:
 			var age: float = l.get_meta(&"age", 0.0)
 			age += delta
 			l.set_meta(&"age", age)
-			l.modulate.a = clampf((CALLOUT_TIME - age) / 0.5, 0.0, 1.0)
-			if age > CALLOUT_TIME:
+			var hold: float = l.get_meta(&"hold", CALLOUT_TIME)
+			l.modulate.a = clampf((hold - age) / 0.5, 0.0, 1.0)
+			if age > hold:
 				l.queue_free()
 
 
@@ -887,7 +888,8 @@ func _on_damaged(amount: float, from_dir: Vector3) -> void:
 		_hits.pop_front()
 
 
-func _on_callout(speaker: String, text: String, _at: Vector3) -> void:
+## A subtitle stays as long as the line is being said. Translated ones are in italics.
+func _on_callout(speaker: String, text: String, _at: Vector3, seconds: float, cantonese: bool) -> void:
 	var l: Label = Label.new()
 	l.text = "%s:  %s" % [speaker, text]
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -897,6 +899,9 @@ func _on_callout(speaker: String, text: String, _at: Vector3) -> void:
 	l.add_theme_color_override("font_outline_color", Color.BLACK)
 	l.add_theme_constant_override("outline_size", 4)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if cantonese:
+		l.add_theme_font_override("font", RunUi.italic(ThemeDB.fallback_font))
+	l.set_meta(&"hold", maxf(CALLOUT_TIME, seconds + 0.5))
 	_callouts.add_child(l)
 	while _callouts.get_child_count() > MAX_CALLOUTS:
 		var old: Node = _callouts.get_child(0)

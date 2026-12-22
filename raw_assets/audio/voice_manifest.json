@@ -25,54 +25,76 @@
       "advance": [
         "Move up!",
         "Rush him!",
-        "Go, go, go!"
+        "Go, go, go!",
+        "Everybody, charge!",
+        "He's only one man! What are you scared of?",
+        "Follow me! Go!",
+        "Surround him!"
       ],
       "boss_incense_gauss": [
         "Stay still—let's test your plates!",
-        "Let's see your cover stop this!"
+        "Let's see your cover stop this!",
+        "Block this one, if you can!"
       ],
       "boss_incense_intro": [
         "You bled my boys on my docks. Let's see what your chrome is worth!",
-        "Step out, ghost. Time to settle the ledger!"
+        "Step out, ghost. Time to settle the ledger!",
+        "Three sticks for my brothers. The last one's for you."
       ],
       "boss_incense_kneel": [
         "Do it then... finish it...",
-        "Damn... machine..."
+        "Damn... machine...",
+        "My whole lodge... beaten by one man..."
       ],
       "boss_incense_rage": [
         "Enough games! I'll tear every wire out of you!",
-        "You think you're the only one with black-market iron?!"
+        "You think you're the only one with black-market iron?!",
+        "I'll rip you apart with my own hands!"
       ],
       "boss_straw_sandal_intro": [
-        "Watch the rain. You might see me coming."
+        "Watch the rain. You might see me coming.",
+        "By the time you hear me, you're already dead."
       ],
       "boss_straw_sandal_kneel": [
-        "Should have stayed hidden."
+        "Should have stayed hidden.",
+        "I never even saw you move..."
       ],
       "boss_straw_sandal_rage": [
-        "Try keeping up now!"
+        "Try keeping up now!",
+        "Too slow! You can't catch me!"
       ],
       "boss_vanguard_intro": [
-        "The others had orders to take you alive. I don't."
+        "The others had orders to take you alive. I don't.",
+        "This armour has never taken a step back."
       ],
       "boss_vanguard_kneel": [
-        "Go on. Earn it."
+        "Go on. Earn it.",
+        "Well fought... finish it."
       ],
       "boss_vanguard_rage": [
-        "Feed me another belt!"
+        "Feed me another belt!",
+        "Is that all you've got?!"
+      ],
+      "boss_white_paper_fan_feed": [
+        "Lost the feed! Cover me!"
       ],
       "boss_white_paper_fan_intro": [
-        "Every eye in this district works for me."
+        "Every eye in this district works for me.",
+        "I've read your file. It ends tonight."
       ],
       "boss_white_paper_fan_kneel": [
-        "Name your price."
+        "Name your price.",
+        "How much do you want? I can pay..."
       ],
       "boss_white_paper_fan_rage": [
-        "Nobody leaves until he drops!"
+        "Nobody leaves until he drops!",
+        "Useless! All of you, useless!"
       ],
       "burning": [
         "I'm burning!",
-        "Put it out!"
+        "Put it out!",
+        "It's hot! Water! Water!",
+        "Help! It's burning me alive!"
       ],
       "catcher_shock": [
         "He's catching our bullets!",
@@ -82,29 +104,42 @@
       "clinch_shield": [
         "Hold fire! He's got one of ours!",
         "Don't hit Ah-Ming—shoot around him!",
-        "He's using him as a shield!"
+        "He's using him as a shield!",
+        "Let him go, you bastard!",
+        "Careful! That's our brother!"
       ],
       "cloak_vanish": [
         "Where the hell—he just vanished!",
         "Optical cloak! Watch your backs!",
-        "He's invisible! Sweep the street!"
+        "He's invisible! Sweep the street!",
+        "He was right there! He's gone!",
+        "Can't see him! Just shoot!"
       ],
       "contact": [
         "Augment!",
         "Contact!",
         "It's him, the augment!",
         "There! Shoot him!",
-        "Over there!"
+        "Over there!",
+        "He's right here! Open fire!",
+        "Kill him! Kill the augment!",
+        "He's here! Brothers, he's here!",
+        "I see the bastard!",
+        "Drop him! Now!"
       ],
       "cower": [
         "No! No! No!",
         "Help me!",
-        "Stay away from me!"
+        "Stay away from me!",
+        "Don't come near me!",
+        "Mother, save me...",
+        "Don't look at me... don't look at me..."
       ],
       "drone_spotted": [
         "Drone! Shoot it out of the sky!",
         "Watch the air—suicide drone!",
-        "Eyes up! Killer drone incoming!"
+        "Eyes up! Killer drone incoming!",
+        "There's something flying! Up there!"
       ],
       "flamer_can_panic": [
         "Watch the can! He's aiming for the can!",
@@ -113,47 +148,71 @@
       "flamer_spray": [
         "Cook the chrome off him!",
         "Burn, bastard, burn!",
-        "Light him up!"
+        "Light him up!",
+        "I'll burn you to death!",
+        "Hot enough? Hot enough?!",
+        "Roast pork!"
       ],
       "flank": [
         "Flank him!",
         "Go around!",
-        "Get on his side!"
+        "Get on his side!",
+        "Get behind him!",
+        "Split up! Two on each side!",
+        "Box him in!"
       ],
       "flee": [
         "Run!",
         "Pull back!",
         "He's a machine!",
-        "Get out of here!"
+        "Get out of here!",
+        "He's not human! Run!",
+        "Forget the money! I'm out!",
+        "We can't beat him! Go!",
+        "I don't want to die here!"
       ],
       "gauss_terror": [
         "That arm went right through the wall!",
         "He's got a rail cannon on his arm!",
-        "Cover won't hold—move!"
+        "Cover won't hold—move!",
+        "What kind of arm is that?!"
       ],
       "grabbed": [
         "Get off me!",
-        "Let me go!"
+        "Let me go!",
+        "Don't shoot! It's me!",
+        "He's too strong... help!",
+        "Shoot him! Don't hit me!"
       ],
       "grenadier_lob": [
         "40 mil out! Flush him!",
         "Lobbing one over—heads down!",
-        "Nowhere to hide!"
+        "Nowhere to hide!",
+        "Eat this!",
+        "Catch, tin man!"
       ],
       "gut": [
         "I'm hit! I'm hit!",
-        "Argh, my gut!",
-        "I'm hit! Help me!"
+        "Argh, my guts!",
+        "I'm hit! Help me!",
+        "It hurts! It hurts!",
+        "I'm bleeding! It won't stop!",
+        "My stomach!"
       ],
       "hatchet_charge": [
         "Chop him to pieces!",
         "Your chrome won't save you!",
-        "Come here, tin man!"
+        "Come here, tin man!",
+        "I'll chop you dead!",
+        "I'm taking your head!",
+        "I'll cut you into chunks!",
+        "Don't run! Don't run!"
       ],
       "hive_horror": [
         "Oh god, it's eating him alive!",
         "Bugs! They're stripping his skin off!",
-        "Stay back! Don't let those things touch you!"
+        "Stay back! Don't let those things touch you!",
+        "What are those things?!"
       ],
       "hk09_restart": [
         "Hunter's down! Cover me!",
@@ -163,31 +222,48 @@
       "hunt": [
         "Spread out, find him!",
         "He's close, find him!",
-        "Check every corner!"
+        "Check every corner!",
+        "Come out, you coward!",
+        "How long can you hide? Come out!",
+        "Shh... did you hear that?",
+        "Watch your back!",
+        "Whoever gets him, the boss pays!"
       ],
       "legs": [
         "My legs!",
-        "I can't walk!"
+        "I can't walk!",
+        "My leg! I can't get up!",
+        "Somebody help me up!"
       ],
       "limb_off": [
         "My arm! My arm!",
-        "Oh god, my arm!"
+        "Oh god, my arm!",
+        "My arm's gone!",
+        "My arm! Where's my arm?!"
       ],
       "lost": [
         "Where'd he go?",
         "I lost him!",
-        "Find him!"
+        "Find him!",
+        "I can't see him!",
+        "He's gone! Be careful!",
+        "Damn, he's fast!"
       ],
       "lure_confused": [
         "It's a decoy! Check the flanks!",
         "Nothing here—just a speaker!",
-        "Trap! He's behind us!"
+        "Trap! He's behind us!",
+        "He tricked us!"
       ],
       "man_down": [
         "Man down!",
         "They got Ah-Keung!",
         "He's dead! He's dead!",
-        "Brother's down!"
+        "Brother's down!",
+        "He killed Ah-Keung!",
+        "Bastard! You'll pay with your life!",
+        "We lost another one!",
+        "For our brother! Get him!"
       ],
       "mg42_deploy": [
         "Tripod down—feed the belt!",
@@ -201,21 +277,33 @@
       ],
       "officer_down": [
         "They got the Red Pole!",
-        "The Red Pole is down!"
+        "The Red Pole is down!",
+        "The boss is dead! What do we do?",
+        "Boss! No!"
       ],
       "pinned": [
         "I'm pinned!",
         "Keep your heads down!",
-        "He's got us pinned!"
+        "He's got us pinned!",
+        "I can't move! Help!",
+        "Get down! He's shooting!",
+        "Where's my backup?!"
       ],
       "rally": [
         "Hold your ground!",
-        "Nobody runs!"
+        "Nobody runs!",
+        "Whoever runs, I'll cut him down myself!",
+        "Stand here and fight!",
+        "You run, you answer to me!",
+        "Remember the oath you swore!"
       ],
       "reload": [
         "Reloading!",
         "Cover me, reloading!",
-        "Changing mag!"
+        "Changing mag!",
+        "I'm out! Cover me!",
+        "Wait, wait! I'm empty!",
+        "Loading! Keep shooting!"
       ],
       "snatch_disarm": [
         "He ripped my gun out of my hands!",
@@ -225,27 +313,49 @@
       "suppress": [
         "Covering fire!",
         "Pin him down!",
-        "Keep him down!"
+        "Keep him down!",
+        "Keep shooting! Don't stop!",
+        "Give him everything!",
+        "Don't let him move!"
       ],
       "surrender": [
         "Don't shoot!",
         "I give up!",
-        "Please! Enough!"
+        "Please! Enough!",
+        "Don't kill me! I'm begging you!",
+        "I've got a wife and kids!",
+        "I put it down! Look, no gun!",
+        "Big brother, let me go!"
       ],
       "whip_terror": [
         "Watch the wire! It cut him in half!",
-        "Keep distance—razor whip!"
+        "Keep distance—razor whip!",
+        "He got cut in two!",
+        "There's a wire! Don't go near him!"
       ]
     },
     "path": "assets/audio/voice/{voice}/{situation}_{index}.ogg",
     "pools": {
+      "blue_lantern": [
+        "recruit",
+        "hothead"
+      ],
+      "bruiser": [
+        "bruiser"
+      ],
       "default": [
-        "v1",
-        "v2",
-        "v3",
-        "v4",
-        "v5",
-        "v6"
+        "ming",
+        "sunny",
+        "lucky",
+        "veteran",
+        "hothead",
+        "dockhand"
+      ],
+      "emp_specialist": [
+        "marksman"
+      ],
+      "enforcer": [
+        "enforcer"
       ],
       "flamer": [
         "flamer"
@@ -256,17 +366,39 @@
       "hatchet_man": [
         "hatchet"
       ],
+      "hornet": [
+        "pilot"
+      ],
       "incense_master": [
-        "boss_incense"
+        "incense"
+      ],
+      "kite": [
+        "pilot"
+      ],
+      "marksman": [
+        "marksman"
       ],
       "mg42_gunner": [
-        "mg42"
+        "gunner"
       ],
       "mg42_loader": [
-        "mg42"
+        "dockhand"
       ],
       "red_pole": [
-        "red_pole"
+        "redpole"
+      ],
+      "shield_man": [
+        "enforcer",
+        "bruiser"
+      ],
+      "straw_sandal": [
+        "sandal"
+      ],
+      "vanguard": [
+        "vanguard"
+      ],
+      "white_paper_fan": [
+        "fan"
       ]
     }
   },

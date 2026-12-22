@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Spoken enemy callouts: every legacy line in every triad voice (docs/design.md §5.6).
 
+Out of the game since 2026-12-22: ElevenLabs voices replaced these
+(build_elevenlabs_voices.py, docs/design.md §8.13). Kept, with its clips in
+raw_assets/audio/kokoro_voices/, as the free offline way to make a voice.
+
 Owner, 2026-11-11: "I can't hear the actual voices of them in the game."
 Until now callouts were subtitles only. This renders each line with
 Kokoro-82M (Apache-2.0 neural text-to-speech, run locally with
@@ -10,8 +14,7 @@ high-passed, pushed through a soft clipper and a compressor, with a lift in
 the 2-4 kHz presence band so it cuts through gunfire.
 
 Outputs:
-  assets/audio/voice/<voice>/<category>_<n>.ogg   (n = index of the line)
-  src/ai/voice_lines.gd                           (generated: the lines and voices)
+  raw_assets/audio/kokoro_voices/<voice>/<category>_<n>.ogg   (n = index of the line)
 
 The model comes from npm (this session's network allows npm, not Hugging
 Face): `kokoro-q8-shards` holds model_quantized.onnx from
@@ -40,8 +43,7 @@ import numpy as np
 from scipy import signal
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-OUT_DIR = os.path.join(ROOT, "assets", "audio", "voice")
-GD_OUT = os.path.join(ROOT, "src", "ai", "voice_lines.gd")
+OUT_DIR = os.path.join(ROOT, "raw_assets", "audio", "kokoro_voices")
 MODEL_SHA = "fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478"
 SR = 24000
 
@@ -68,39 +70,6 @@ LINES = {
     "flank": ["Flank him!", "Go around!", "Get on his side!"],
     "suppress": ["Covering fire!", "Pin him down!", "Keep him down!"],
     "hunt": ["Spread out, find him!", "He's close, find him!", "Check every corner!"],
-}
-
-# Subtitled until the dedicated recordings arrive. Never send these to Kokoro.
-REACTIVE = {
-    "cloak_vanish": ["Where the hell—he just vanished!", "Optical cloak! Watch your backs!", "He's invisible! Sweep the street!"],
-    "drone_spotted": ["Drone! Shoot it out of the sky!", "Watch the air—suicide drone!", "Eyes up! Killer drone incoming!"],
-    "hive_horror": ["Oh god, it's eating him alive!", "Bugs! They're stripping his skin off!", "Stay back! Don't let those things touch you!"],
-    "gauss_terror": ["That arm went right through the wall!", "He's got a rail cannon on his arm!", "Cover won't hold—move!"],
-    "whip_terror": ["Watch the wire! It cut him in half!", "Keep distance—razor whip!"],
-    "catcher_shock": ["He's catching our bullets!", "Stop shooting—he's throwing it back!", "Hold fire! Magnetic shield!"],
-    "snatch_disarm": ["He ripped my gun out of my hands!", "Watch it, he took Ah-Fai's piece!", "My weapon—he's got it!"],
-    "clinch_shield": ["Hold fire! He's got one of ours!", "Don't hit Ah-Ming—shoot around him!", "He's using him as a shield!"],
-    "lure_confused": ["It's a decoy! Check the flanks!", "Nothing here—just a speaker!", "Trap! He's behind us!"],
-    "hatchet_charge": ["Chop him to pieces!", "Your chrome won't save you!", "Come here, tin man!"],
-    "flamer_spray": ["Cook the chrome off him!", "Burn, bastard, burn!", "Light him up!"],
-    "flamer_can_panic": ["Watch the can! He's aiming for the can!", "He blew Ah-Wai up!"],
-    "grenadier_lob": ["40 mil out! Flush him!", "Lobbing one over—heads down!", "Nowhere to hide!"],
-    "mg42_deploy": ["Tripod down—feed the belt!", "Gun's up! Pin this lane!", "Clear the firing line!"],
-    "mg42_reload": ["Belt's dry! Feed me!", "Loader's down—I'm loading solo!", "Gunner's hit! Taking the MG!"],
-    "hk09_restart": ["Hunter's down! Cover me!", "Keep him off me! I've got the cord!", "Get that Hunter back up!"],
-    "boss_straw_sandal_intro": ["Watch the rain. You might see me coming."],
-    "boss_straw_sandal_rage": ["Try keeping up now!"],
-    "boss_straw_sandal_kneel": ["Should have stayed hidden."],
-    "boss_white_paper_fan_intro": ["Every eye in this district works for me."],
-    "boss_white_paper_fan_rage": ["Nobody leaves until he drops!"],
-    "boss_white_paper_fan_kneel": ["Name your price."],
-    "boss_vanguard_intro": ["The others had orders to take you alive. I don't."],
-    "boss_vanguard_rage": ["Feed me another belt!"],
-    "boss_vanguard_kneel": ["Go on. Earn it."],
-    "boss_incense_intro": ["You bled my boys on my docks. Let's see what your chrome is worth!", "Step out, ghost. Time to settle the ledger!"],
-    "boss_incense_gauss": ["Stay still—let's test your plates!", "Let's see your cover stop this!"],
-    "boss_incense_rage": ["Enough games! I'll tear every wire out of you!", "You think you're the only one with black-market iron?!"],
-    "boss_incense_kneel": ["Do it then... finish it...", "Damn... machine..."],
 }
 
 # Voice id -> (Kokoro voice, language, pitch-up factor, render speed). The
@@ -224,42 +193,13 @@ class Listener:
         return not missing and not short, heard
 
 
-def write_gd():
-    vo = ", ".join(f'&"{v}"' for v in VOICES)
-    rows = []
-    legacy = ", ".join(f'&"{cat}"' for cat in LINES)
-    for cat, lines in {**LINES, **REACTIVE}.items():
-        items = ", ".join(json.dumps(s, ensure_ascii=False) for s in lines)
-        rows.append(f'\t&"{cat}": [{items}],')
-    src = (
-        "class_name VoiceLines\n"
-        "extends RefCounted\n"
-        "## Generated by raw_assets/audio/build_callout_voices.py: don't edit by hand.\n"
-        "## Every callout line (subtitle text) by situation, and the triad voices\n"
-        "## that speak them. Clip: res://assets/audio/voice/<voice>/<situation>_<n>.ogg,\n"
-        "## n = index of the line.\n\n"
-        "const DIR: String = \"res://assets/audio/voice/\"\n"
-        f"const VOICES: Array[StringName] = [{vo}]\n"
-        f"const LEGACY: Array[StringName] = [{legacy}]\n"
-        "const LINES: Dictionary[StringName, Array] = {\n" + "\n".join(rows) + "\n}\n\n\n"
-        "static func path(voice: StringName, situation: StringName, index: int) -> String:\n"
-        "\treturn \"%s%s/%s_%d.ogg\" % [DIR, voice, situation, index]\n"
-    )
-    with open(GD_OUT, "w") as f:
-        f.write(src)
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", default=os.path.expanduser("~/.cache/graft-tts"))
     ap.add_argument("--verify", default="", help="faster-whisper model dir: transcribe and check every clip")
     ap.add_argument("--only", default="", help="one voice id")
     ap.add_argument("--cats", default="", help="comma-separated situations to render (default: all)")
-    ap.add_argument("--lines-only", action="store_true", help="update the GDScript line bank offline, without rendering")
     args = ap.parse_args()
-    if args.lines_only:
-        write_gd()
-        return
     from kokoro_onnx import Kokoro
     model, voices = npm_fetch(args.cache)
     k = Kokoro(model, voices)
@@ -294,7 +234,6 @@ def main():
                     if not ok:
                         bad.append(f"{vid}/{cat}_{i}")
         print(f"{vid} ({kv}) done")
-    write_gd()
     if ear is not None:
         print(f"verify: {done - len(bad)}/{done} lines heard as written" + (f"; misheard: {', '.join(bad)}" if bad else ""))
 

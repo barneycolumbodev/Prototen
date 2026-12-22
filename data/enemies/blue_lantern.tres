@@ -11,6 +11,7 @@ script = ExtResource("1")
 outfits = Array[ExtResource("o0")]([ExtResource("o1")])
 display_name = "Blue Lantern"
 callsign = "BLUE LANTERN"
+voice_pool = Array[StringName]([&"recruit", &"hothead"])
 plate_carrier = false
 gun_scene = ExtResource("2")
 weapon = ExtResource("3")

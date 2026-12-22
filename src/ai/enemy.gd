@@ -258,7 +258,9 @@ var _fall_peak: float = -INF
 var _over_rail_left: float = 0.0
 const FALL_SAFE: float = 3.0
 const FALL_DAMAGE_PER_M: float = 90.0
-## Which of the triad voices speaks for him (VoiceLines.VOICES), picked at spawn.
+## His last line was in Cantonese: its subtitle is a translation (italics).
+var spoke_cantonese: bool = false
+## Which of the voices speaks for him (VoiceLines.CAST), picked at spawn.
 var voice: StringName = &""
 var _fallback_voice: StringName = &""
 ## His voice: callouts, pain and dying sounds, from his head. Every enemy has
@@ -3723,36 +3725,63 @@ func _callout(situation: StringName, force: bool = false, index: int = -1) -> St
 	return speak(situation, index)
 
 
-## Says one of the lines for `situation` (`index` < 0: a random one) in his
-## voice, from his head, with the subtitle. Returns the line, or "" if he
-## can't speak (dead, or no such line).
+## Says one of the lines for `situation` (`index` < 0: one he recorded, not
+## the one just heard) in his voice, from his head, with the subtitle in
+## English whatever he speaks. Returns the subtitle, or "" if he can't speak
+## (dead, or no such line).
 func speak(situation: StringName, index: int = -1) -> String:
 	var lines: Array = VoiceLines.LINES.get(situation, [])
 	if lines.is_empty() or not alive:
 		return ""
-	var i: int = index if index >= 0 and index < lines.size() else _rng.randi() % lines.size()
-	var text: String = lines[i]
-	var stream: AudioStream = VoiceBank.get_clip(voice, situation, i)
-	if not stream and voice != _fallback_voice:
+	var who: StringName = voice
+	var i: int = index if index < lines.size() else -1
+	if i < 0:
+		i = VoiceBank.pick_line(who, situation, _rng)
+		if i < 0:
+			who = _fallback_voice
+			i = VoiceBank.pick_line(who, situation, _rng)
+		if i < 0:
+			i = _rng.randi() % lines.size()
+	var stream: AudioStream = VoiceBank.get_clip(who, situation, i)
+	if not stream and who != _fallback_voice:
 		stream = VoiceBank.get_clip(_fallback_voice, situation, i)
 	if mouth:
 		mouth.stream = stream if stream else VoiceBank.CHIRP
 		mouth.volume_db = 3.0 if stream else -3.0
 		mouth.pitch_scale = Sfx.world_pitch(0.02)
 		mouth.play()
-	EventBus.callout.emit(config.callsign, text, global_position)
+	var text: String = lines[i]
+	_subtitle(text, stream, stream != null and VoiceLines.is_cantonese(situation, i))
 	return text
 
 
-## A wordless sound from his mouth (pain, dying): one of Sfx's banks.
+## A cry from his mouth (pain, dying), in his own voice where he recorded
+## that bank (VoiceLines.VOCALS), else one of Sfx's. Some have a word or two
+## in them, and those are subtitled.
 func vocal(bank: StringName, volume_db: float = 0.0, pitch_rand: float = 0.12) -> void:
-	var streams: Array = Sfx.bank(bank)
-	if streams.is_empty() or mouth == null:
+	if mouth == null:
 		return
-	mouth.stream = streams[_rng.randi() % streams.size()]
+	var cry: StringName = &"burn_scream" if bank == &"death_scream" and is_burning() else bank
+	var i: int = VoiceBank.pick_line(voice, cry, _rng)
+	if i >= 0:
+		mouth.stream = VoiceBank.get_clip(voice, cry, i)
+		var words: String = VoiceLines.VOCALS[cry][i]
+		if words != "":
+			_subtitle(words, mouth.stream, true)
+		pitch_rand *= 0.35  # still him
+	else:
+		var streams: Array = Sfx.bank(bank)
+		if streams.is_empty():
+			return
+		mouth.stream = streams[_rng.randi() % streams.size()]
 	mouth.volume_db = volume_db
 	mouth.pitch_scale = Sfx.world_pitch(pitch_rand)
 	mouth.play()
+
+
+func _subtitle(text: String, clip: AudioStream, cantonese: bool) -> void:
+	spoke_cantonese = cantonese
+	EventBus.callout.emit(config.callsign, text, global_position, clip.get_length() if clip else 0.0, cantonese)
 
 
 func _build_mouth() -> void:

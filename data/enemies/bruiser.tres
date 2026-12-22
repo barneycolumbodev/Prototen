@@ -12,6 +12,7 @@ script = ExtResource("1")
 outfits = Array[ExtResource("o0")]([ExtResource("o1"), ExtResource("o2")])
 display_name = "Bruiser"
 callsign = "BRUISER"
+voice_pool = Array[StringName]([&"bruiser"])
 plate_carrier = false
 gun_scene = ExtResource("2")
 weapon = ExtResource("3")
