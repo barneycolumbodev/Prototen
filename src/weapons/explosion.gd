@@ -114,6 +114,7 @@ static func detonate(world: Node3D, at: Vector3, radius: float, damage: float, s
 		var eye: Vector3 = p.camera().global_position
 		var pd: float = eye.distance_to(at)
 		if pd < radius and _clear(space, at, eye):
+			p.note_hurt(&"blast", shooter, at, eye - at, damage * self_scale * (1.0 - pd / radius))
 			p.take_damage(damage * self_scale * (1.0 - pd / radius), (at - eye).normalized())
 	if with_effects:
 		effects(world, at, radius)
@@ -213,6 +214,7 @@ static func fragments(world: Node3D, at: Vector3, normal: Vector3, g: GrenadeDat
 			last_player_fragments = hits
 			if hits > 0:
 				var per_kj: float = p.body.stat(&"damage_per_kj") if p.body else 1.0
+				p.note_hurt(&"blast", shooter, at, eye - at, g.fragment_energy_at(pd) * 0.001 * per_kj * float(hits))
 				p.take_damage(g.fragment_energy_at(pd) * 0.001 * per_kj * float(hits), (at - eye).normalized())
 	return kills
 

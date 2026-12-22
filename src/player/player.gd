@@ -11,6 +11,7 @@ extends CharacterBody3D
 @export var dropkick_config: DropkickConfig = preload("res://data/player/dropkick_default.tres")
 @export var clinch_config: ClinchConfig = preload("res://data/player/clinch_default.tres")
 @export var execution_config: ExecutionConfig = preload("res://data/player/execution_default.tres")
+@export var death_config: DeathConfig = preload("res://data/player/death_default.tres")
 @export var snatch_config: SnatchConfig = preload("res://data/player/snatch_default.tres")
 @export var body_config: PlayerBodyConfig = preload("res://data/player/body_default.tres")
 ## Installed parts (docs/design.md §3). The loadout screen replaces this in M2.
@@ -27,6 +28,7 @@ var melee: PlayerMelee
 var clinch: PlayerClinch
 ## RB on a man who's given up (docs/design.md §5.10).
 var execution: PlayerExecution
+var death: PlayerDeath
 ## RB midair weapon catch & chaining (docs/design.md §5.7d).
 var snatch: PlayerSnatch
 ## True first-person melee weapon controller (Fire Axe & Chinese Cleaver, RT/LT).
@@ -84,6 +86,9 @@ var regen_paused: bool = false
 ## The bare suit's damage per kJ (PlayerBodyConfig): melee damage is given for it.
 const BASE_DAMAGE_PER_KJ: float = 7.0
 var dead: bool = false
+## What hurt him last (docs/design.md §5.11).
+var last_hurt: HurtInfo
+var _hurt_noted: bool = false
 ## Off in tests and benchmarks.
 var invulnerable: bool = false
 ## 0..1, rises with near misses (HUD and camera react).
@@ -302,6 +307,10 @@ func _ready() -> void:
 	execution.name = "Execution"
 	execution.cfg = execution_config
 	add_child(execution)
+	death = PlayerDeath.new()
+	death.name = "Death"
+	death.cfg = death_config
+	add_child(death)
 	snatch = PlayerSnatch.new()
 	snatch.name = "Snatch"
 	snatch.cfg = snatch_config
@@ -578,6 +587,7 @@ func on_ballistic_hit(hit: BallisticHit) -> void:
 	for f: Callable in hit_interceptors:
 		amount = f.call(hit, amount)
 	if amount > 0.0:
+		note_hurt(&"shot", hit.shooter, hit.point, hit.direction, amount, hit.weapon)
 		take_damage(amount, -hit.direction)
 
 
@@ -594,6 +604,8 @@ func on_melee_hit(attacker: Node, amount: float, direction: Vector3, push: float
 	var flat: Vector3 = Vector3(direction.x, 0.0, direction.z).normalized()
 	if dmg > 0.0:
 		velocity += flat * push
+		var how: StringName = &"dog" if attacker is AttackDog else (&"saw" if attacker is HunterKiller else &"melee")
+		note_hurt(how, attacker, _camera.global_position + Vector3.DOWN * 0.35, direction, dmg)
 		take_damage(dmg, -direction)
 	return dmg
 
@@ -616,6 +628,7 @@ var _burn_dps: float = 0.0
 var _burn_tick: float = 0.0
 var _burn_from: Vector3 = Vector3.FORWARD
 var _burn_sfx_cd: float = 0.0
+var _burn_by: Node
 
 
 ## Direct flame spray or fireball heat hitting the operative (Triad Flamer,
@@ -629,6 +642,8 @@ func on_fire_hit(attacker: Node, amount: float, direction: Vector3, burn_time: f
 	for f: Callable in melee_interceptors:
 		dmg = f.call(attacker, dmg, direction)
 	if dmg > 0.0:
+		_burn_by = attacker
+		note_hurt(&"fire", attacker, _camera.global_position + Vector3.DOWN * 0.4, direction, dmg)
 		take_damage(dmg, -direction)
 		if burn_time > 0.0 and burn_dps > 0.0:
 			_burn_left = maxf(_burn_left, burn_time)
@@ -656,9 +671,19 @@ func add_overshield(amount: float) -> void:
 	overshield = maxf(overshield + amount, 0.0)
 
 
+## Called just before `take_damage` by whatever does the hurting.
+func note_hurt(kind: StringName, by: Node, at: Vector3, along: Vector3, amount: float, gun: WeaponData = null) -> void:
+	last_hurt = HurtInfo.make(kind, by, at, along, amount, gun, last_hurt)
+	_hurt_noted = true
+
+
 func take_damage(amount: float, from_dir: Vector3) -> void:
 	if dead or piloting or invulnerable:
+		_hurt_noted = false
 		return
+	if not _hurt_noted:
+		note_hurt(&"shot", null, _camera.global_position + Vector3.DOWN * 0.35, -from_dir, amount)
+	_hurt_noted = false
 	var remaining: float = amount
 	if overshield > 0.0:
 		var absorbed: float = minf(overshield, remaining)
@@ -812,6 +837,7 @@ func on_near_miss(shooter: Node, _weapon: WeaponData, distance: float, point: Ve
 
 
 func respawn() -> void:
+	last_hurt = null
 	_end_hunter()
 	dead = false
 	_dash_left = 0.0
@@ -1040,6 +1066,7 @@ func _physics_body(delta: float) -> void:
 		if _burn_tick >= 0.25:
 			var step_t: float = _burn_tick
 			_burn_tick = 0.0
+			note_hurt(&"fire", _burn_by if is_instance_valid(_burn_by) else null, _camera.global_position, -_burn_from, _burn_dps * step_t)
 			take_damage(_burn_dps * step_t, _burn_from)
 			if dead:
 				return

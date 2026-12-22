@@ -9,6 +9,8 @@ extends Node3D
 ## hit-stop and slow motion hold everything together.
 
 signal finished
+## `length` is up on a stage that `holds` its last shot.
+signal played_out
 
 const FLOOR_MASK: int = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS
 ## The canvas layer bit that still draws while a scene has the screen.
@@ -50,6 +52,9 @@ var cam: CineCamera
 var actors: Array[Puppet] = []
 ## Ends with the camera back at the operative's eyes.
 var return_to_eye: bool = true
+## Stays on the last shot after `length`, until someone calls `end` (the
+## operative's death waits there for the respawn).
+var holds: bool = false
 ## The camera's keys are the last word: it doesn't turn or widen for the heads.
 var tight: bool = false
 var _beats: Array[Beat] = []
@@ -63,6 +68,8 @@ var _floor_ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 var _mask: int = 0
 var _bars: Array[ColorRect] = []
 var _props: Array[Node3D] = []
+var _played_out: bool = false
+var _covered: bool = true
 
 
 ## `at`: the origin. `forward`: +Z (flattened).
@@ -167,9 +174,17 @@ func _hide_hud(on: bool) -> void:
 	get_viewport().canvas_cull_mask = CINEMA_LAYER if on else _mask
 
 
+## Gives the screen back while the last shot runs on.
+func uncover() -> void:
+	_covered = false
+	_hide_hud(false)
+	for r: ColorRect in _bars:
+		r.visible = false
+
+
 func _notification(what: int) -> void:
 	# The pause menu has to draw.
-	if running and not done:
+	if running and not done and _covered:
 		if what == NOTIFICATION_PAUSED:
 			_hide_hud(false)
 		elif what == NOTIFICATION_UNPAUSED:
@@ -195,7 +210,11 @@ func _process(delta: float) -> void:
 	cam.update(self, t, delta, real)
 	_update_bars()
 	if t >= length:
-		end()
+		if not holds:
+			end()
+		elif not _played_out:
+			_played_out = true
+			played_out.emit()
 
 
 ## Twice: whoever holds on to the other sees where he is now.

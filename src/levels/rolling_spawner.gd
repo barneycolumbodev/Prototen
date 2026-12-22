@@ -179,7 +179,7 @@ static func wants_batch(fighting_now: int, queued: int, cfg: RollingSpawnConfig)
 
 func _process(delta: float) -> void:
 	if _restart >= 0.0:
-		_restart -= delta
+		_restart = player.death.hold_off(_restart, delta)
 		if _restart < 0.0:
 			_restart = -1.0
 			player.respawn()

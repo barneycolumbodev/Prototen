@@ -30,6 +30,7 @@ func start(velocity: Vector3, spin: Vector3 = Vector3.ZERO) -> void:
 		_sim.active = true
 		_sim.influence = 1.0
 		_sim.physical_bones_start_simulation()
+		RagdollBudget.started(_sim)
 	throw(velocity, spin)
 
 
@@ -67,5 +68,13 @@ func stop() -> void:
 	if not running:
 		return
 	running = false
+	RagdollBudget.stopped(_sim)
 	_sim.physical_bones_stop_simulation()
 	_sim.active = false
+
+
+## Out of the skeleton altogether (the next fall builds its own).
+func remove() -> void:
+	stop()
+	if is_instance_valid(_sim):
+		_sim.queue_free()

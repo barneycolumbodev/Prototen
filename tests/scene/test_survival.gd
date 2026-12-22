@@ -107,7 +107,9 @@ func test_death_ends_the_run() -> void:
 	await wait_physics_frames(2)
 	assert_true(run.over)
 	assert_true(run.director.queue.is_empty(), "no more men come")
-	await wait_until(func() -> bool: return run.over_screen.visible, 4.0)
+	await wait_seconds(2.3)
+	assert_true(map.player.death.is_playing() and not run.over_screen.visible, "his death first")
+	await wait_until(func() -> bool: return run.over_screen.visible, 8.0)
 	assert_true(run.over_screen.visible, "run over")
 
 

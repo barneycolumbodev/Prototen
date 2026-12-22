@@ -436,7 +436,14 @@ func _finish_run() -> void:
 		RadioDirector.reset()
 		over_screen.show_run(state, is_new_record)
 	else:
-		get_tree().create_timer(2.0).timeout.connect(func() -> void: over_screen.show_run(state, is_new_record))
+		var show: Callable = func() -> void: over_screen.show_run(state, is_new_record)
+		if player.death.is_playing():
+			# He dies first (docs/design.md §5.11); the last shot stays behind the screen.
+			player.death.over.connect(func() -> void:
+				player.death.uncover()
+				show.call(), CONNECT_ONE_SHOT)
+		else:
+			get_tree().create_timer(2.0).timeout.connect(show)
 
 
 func _retry_run() -> void:
