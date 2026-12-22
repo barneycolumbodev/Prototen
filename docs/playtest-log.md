@@ -1131,3 +1131,12 @@ The owner said the SCAR-UH's gameplay is "literally the best yet". The model was
 - Compare the Marksman’s 0.85 s warning on the Hotel mezzanine and in the trees at Red Teak. Check whether the blue EMP ring and the 3.5 s lockout are easy to read. Try pulling the Shield Man’s rim with MW-7 while a Bruiser follows.
 - On wave 12, leave the jammer intact for a few seconds to check recharge, then destroy it. On wave 16, step out and back into the drop zone and check the cumulative timer. Check both rewards on the Terminal.
 - Sidestep Straw Sandal’s throw, break Overwatch during its paint and watch the escort, then try Vanguard with and without LC-6. Check whether his 2.3 s vent is long enough to punish on a controller. Confirm both end choices with the D-pad and A. Balance, frame pacing and controller feel still need a handset pass.
+
+## 2026-12-22 — More blood at Maximum (waiting for the owner)
+
+The owner asked for "way more blood splatters and spurts since the game currently looks pretty tame even in maximum gore". See design §5.5, "Splatter and spurts". [Before and after](previews/gore_splatter.jpg).
+
+- **Look for:** red blood on the docks and in the hotel, where it had been near black. Wounds that pump after the hit, more so under RX-9. Splashes on the floor behind a man, runs down walls, pools under bodies and stumps.
+- **Check the frame rate** in a crowded wave with the MG42 or the Saiga. More drops are in the air than before, and the phone hasn't been measured. Pause → Tuning → Gore has *Splatter at Maximum* and *Spurts at Maximum* to turn it up or down.
+- **Cloud checks:** 420 scripts validated. 81 tests in 8 files passed: blood, drops, wound tracks, gore, dogs, menus, Chinatown and hotel. The full suite runs in CI.
+- Notes from the owner:

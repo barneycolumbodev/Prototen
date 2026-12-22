@@ -222,15 +222,82 @@ func test_a_round_through_a_body_bursts_at_entry_and_exit() -> void:
 	var at: Vector3 = e.body.chest_position()
 	Ballistics.fire(m14, at + Vector3(0, 0, 5.0), Vector3(0, 0, -1), player)
 	await wait_physics_frames(2)
-	assert_eq(Gore.bursts_fx.emitted - bursts, 2, "one burst where it went in, one where it came out")
-	assert_eq(Gore.bursts_fx.live_count(Gore.drops.clock), 2, "both showing")
+	assert_eq(Gore.bursts_fx.emitted - bursts, 3, "one where it went in, one where it came out, and its second pulse")
+	assert_eq(Gore.bursts_fx.live_count(Gore.drops.clock), 3, "all showing")
 	var chunks: int = 0
 	for i: int in BloodDrops.MAX_DROPS:
 		if roundi(Gore.drops.multimesh.get_instance_transform(i).basis.z.z) == BloodDrops.KIND_CHUNK:
 			chunks += 1
 	assert_gt(chunks, 0, "bits of tissue thrown out of the exit")
-	await wait_seconds(0.4)
+	await wait_seconds(0.65)
 	assert_eq(Gore.bursts_fx.live_count(Gore.drops.clock), 0, "gone a fraction of a second later")
+
+
+## Owner, 2026-12-22: "way more blood splatters and spurts... pretty tame even
+## in maximum gore". The same pistol round at both settings: far more blood at
+## Maximum, from a wound that goes on spurting, and not a hit point's difference.
+func test_maximum_throws_far_more_blood_and_changes_nothing_else() -> void:
+	room.shooting_range.clear_targets()
+	var pistol: WeaponData = load("res://data/weapons/pistol_57.tres")
+	var drops: Array[int] = []
+	var stains: Array[int] = []
+	var spurting: Array[int] = []
+	var health: Array[float] = []
+	var bleeding: Array[float] = []
+	for level: Gore.Level in [Gore.Level.STANDARD, Gore.Level.MAXIMUM]:
+		Settings.gore_level = level
+		Gore.clear()
+		var e: Enemy = Enemy.new()
+		e.config = load("res://data/enemies/gunman.tres") as EnemyConfig
+		e.passive = true
+		e.look_seed = 1000
+		room.add_child(e)
+		e.position = SPOT + Vector3(0, 0, -1.0)
+		e.face(0.0)
+		await wait_physics_frames(6)
+		var before: int = Gore.drops.emitted
+		var part: HitboxPart = e.body.hitboxes[&"stomach"]
+		var hit := BallisticHit.new()
+		hit.weapon = pistol
+		hit.surface = SurfaceLibrary.shared().get_material(&"flesh")
+		hit.damage = DamageInfo.new()
+		hit.damage.type = DamageInfo.Type.BALLISTIC
+		hit.damage.zone = &"stomach"
+		hit.damage.amount = 12.0
+		hit.energy_in = 300.0
+		hit.point = part.to_global(Vector3(0.07, 0.0, 0.1))
+		hit.normal = part.global_basis.z.normalized()
+		hit.direction = -hit.normal
+		e.on_part_hit(part, hit)
+		spurting.append(e._bleeders.size())
+		health.append(e.health)
+		bleeding.append(e.bleed_dps)
+		await wait_seconds(1.3)
+		drops.append(Gore.drops.emitted - before)
+		stains.append(Gore.splat_count())
+		e.queue_free()
+		await wait_physics_frames(2)
+	assert_gt(drops[1], drops[0] * 4, "drops: %s" % [drops])
+	assert_gt(stains[1], stains[0] + 5, "stains: %s" % [stains])
+	assert_eq(spurting, [0, 1] as Array[int], "a round that missed every vessel still opens a spurting wound")
+	assert_eq(health[1], health[0], "gore is not damage")
+	assert_eq(bleeding[1], bleeding[0], "nor blood loss")
+
+
+func test_sustained_fire_thins_itself_out() -> void:
+	var hit := BallisticHit.new()
+	hit.point = SPOT + Vector3.UP
+	hit.normal = Vector3.BACK
+	hit.direction = Vector3.FORWARD
+	Gore.flesh_hit(hit, 1.0, false)
+	var first: int = Gore.drops.emitted
+	Gore.flesh_hit(hit, 1.0, false)
+	first = Gore.drops.emitted - first
+	Gore.drops.recent = BloodDrops.BUSY * 3.0
+	var before: int = Gore.drops.emitted
+	Gore.flesh_hit(hit, 1.0, false)
+	assert_lt(Gore.drops.emitted - before, first, "less from each round once the air is full")
+	assert_lte(Gore._tick_gouts, Gore.GOUTS_PER_TICK, "whatever hits in one tick")
 
 
 func test_the_burst_runs_on_game_time() -> void:
@@ -297,3 +364,24 @@ func test_impact_batches_sleep_after_flight_and_restart_at_the_new_time() -> voi
 	Settings.gore_level = Gore.Level.OFF
 	Gore.flesh_hit(hit, 1.0, false)
 	assert_eq(bursts.visible_instance_count + drops.visible_instance_count, 0)
+
+
+func test_a_stain_never_hangs_off_a_table_leg() -> void:
+	var post: StaticBody3D = StaticBody3D.new()
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(0.08, 1.0, 0.08)
+	shape.shape = box
+	post.add_child(shape)
+	add_child_autofree(post)
+	post.global_position = Vector3(0.0, 40.0, 0.0)
+	await wait_physics_frames(2)
+	Gore.clear()
+	Gore.splat(Vector3(0.0, 40.0, 0.04), Vector3.BACK, 0.9)
+	var i: int = 0
+	while i < Gore.MAX_SPLATS + Gore.MAX_SPOTS and Gore.stain_transform(i).basis.x.length() < 0.001:
+		i += 1
+	assert_lt(Gore.stain_transform(i).basis.x.length(), 0.3, "cut down to about the leg")
+	var before: int = Gore.splat_count()
+	Gore._run(Vector3(0.0, 39.51, 0.04), Vector3.BACK, 0.05)
+	assert_eq(Gore.splat_count(), before, "and nothing runs down thin air below it")

@@ -22,13 +22,15 @@ extends MultiMeshInstance3D
 ## reused. The clock is game time, so slow motion slows the drops with
 ## everything else (design: "blood... still look right at 25 % speed").
 
-const MAX_DROPS: int = 320
+const MAX_DROPS: int = 768
 const GRAVITY: float = 9.8
-## Seconds of flight between ray samples (the chord sags < 1 cm).
-const STEP: float = 0.07
+## Seconds of flight between ray samples (the chord sags 12 mm).
+const STEP: float = 0.1
 const MAX_FLIGHT: float = 1.8
 ## Trace rays allowed per frame; past it, drops fall back to the floor rule.
-const RAYS_PER_FRAME: int = 110
+const RAYS_PER_FRAME: int = 150
+## `recent` past which crowding() starts to thin what the next hit throws.
+const BUSY: float = 420.0
 const SHADER: Shader = preload("res://src/gore/blood_drop.gdshader")
 ## What a drop is: blood, or a bit of tissue torn out with it (darker, duller,
 ## lumpy; owner, 2026-11-13).
@@ -65,9 +67,12 @@ var landings: Array[Landing] = []
 ## Counters for the overlay and tests.
 var emitted: int = 0
 var rays_cast: int = 0
+## Drops launched lately (about the last half second).
+var recent: float = 0.0
 
 var _mm: MultiMesh
 var _mat: ShaderMaterial
+var _lamp: Color = Color(0, 0, 0)
 var _next: int = 0
 var _last_end: float = 0.0
 var _ends: PackedFloat32Array = PackedFloat32Array()
@@ -94,6 +99,7 @@ func _init() -> void:
 	_ends.resize(MAX_DROPS)
 	multimesh = _mm
 	top_level = true
+	layers = 1 << 15  # Gore.BLOOD_LAYER: lit by set_lamp, not by the map's lamps
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	custom_aabb = AABB(Vector3(-400, -100, -400), Vector3(800, 200, 800))
 	_query = PhysicsRayQueryParameters3D.new()
@@ -104,6 +110,7 @@ func _init() -> void:
 ## Advances the clock. Returns the landings that are due (removed from the queue).
 func advance(delta: float) -> Array[Landing]:
 	clock += delta
+	recent *= exp(-2.5 * delta)
 	_rays_left = RAYS_PER_FRAME
 	# Landings can outlive their recycled slots. Still deliver them when
 	# there is nothing in flight and the renderer can skip this batch.
@@ -126,6 +133,13 @@ func advance(delta: float) -> Array[Landing]:
 	return due
 
 
+## Lamp light on what is in the air (Gore.lamp_light where it left).
+func set_lamp(lit: Color) -> void:
+	if lit != _lamp:
+		_lamp = lit
+		_mat.set_shader_parameter(&"lamp", Vector3(lit.r, lit.g, lit.b))
+
+
 func live_count() -> int:
 	var n: int = 0
 	for e: float in _ends:
@@ -134,7 +148,14 @@ func live_count() -> int:
 	return n
 
 
+## × for what the next wound throws at Maximum: 1 in an ordinary exchange,
+## less under a machine gun, so new blood doesn't cut the last hit's short.
+func crowding() -> float:
+	return clampf(BUSY / maxf(recent, 1.0), 0.3, 1.0)
+
+
 func clear() -> void:
+	recent = 0.0
 	landings.clear()
 	_ends.fill(0.0)
 	_last_end = 0.0
@@ -161,25 +182,23 @@ static func drag_for(size: float, base: float) -> float:
 
 
 ## When a drop reaches height `floor_y` (seconds; `life` if it doesn't in time).
+## Newton from the fall without drag. The height curves downward all the way,
+## so past the first step it closes in from one side; three are enough.
 static func time_to_height(p0: Vector3, v0: Vector3, k: float, floor_y: float, life: float) -> float:
-	var a: float = 0.0
-	var b: float = 0.0
-	var found: bool = false
-	while b < life:
-		a = b
-		b = minf(b + 0.12, life)
-		if position_at(p0, v0, k, b).y <= floor_y:
-			found = true
+	var h: float = p0.y - floor_y
+	var fall: float = v0.y * v0.y + 2.0 * GRAVITY * h
+	if fall <= 0.0 or (h <= 0.0 and v0.y <= 0.0):
+		return 0.0
+	var t: float = (v0.y + sqrt(fall)) / GRAVITY
+	var vt: float = -GRAVITY / k
+	var rel: float = v0.y - vt
+	for i: int in 3:
+		var e: float = exp(-k * t)
+		var slope: float = vt + rel * e
+		if slope > -0.01:
 			break
-	if not found:
-		return life
-	for i: int in 7:
-		var m: float = (a + b) * 0.5
-		if position_at(p0, v0, k, m).y <= floor_y:
-			b = m
-		else:
-			a = m
-	return b
+		t -= (h + vt * t + rel * (1.0 - e) / k) / slope
+	return clampf(t, 0.0, life)
 
 
 ## Launches one drop. `stain`: trace it and queue a Landing where it comes
@@ -233,6 +252,7 @@ func emit(origin: Vector3, velocity: Vector3, size: float, drag: float, stain: b
 	if _mm.visible_instance_count < MAX_DROPS:
 		_mm.visible_instance_count = maxi(_mm.visible_instance_count, i + 1)
 	emitted += 1
+	recent += 1.0
 	return end
 
 

@@ -299,6 +299,10 @@ class Bleeder:
 	var local_dir := Vector3.ZERO
 	var age: float = 0.0
 	var strength: float = 1.0
+	## Seconds it goes on. 0: as long as a cut artery does.
+	var time: float = 0.0
+	## An ordinary wound that spurts for a moment (Maximum), not a vessel.
+	var minor: bool = false
 	## Drops owed (fractions carry over between frames).
 	var owed: float = 0.0
 	var count: int = 0
@@ -1732,15 +1736,39 @@ func _record_injury(zone: StringName, part: HitboxPart, hit: BallisticHit) -> vo
 		_bleed_cut = &""
 	if mask & WoundTrack.LUNGS:
 		body.injury_pose().breath_side = 1.0 if mask & WoundTrack.Tissue.LEFT_LUNG else -1.0
-	if not Gore.is_on() or not (mask & WoundTrack.VASCULAR):
+	var most := Gore.is_maximum()
+	var vessel := (mask & WoundTrack.VASCULAR) != 0
+	if not Gore.is_on() or not (vessel or (most and hit.damage.type == DamageInfo.Type.BALLISTIC \
+			and hit.deposited() >= Gore.config.spurt_min_j)):
 		return
-	# At most one pressure source per hitbox. A later cut supersedes it.
-	for prior: Bleeder in _bleeders:
+	# At most one pressure source per hitbox. A later cut supersedes it, a
+	# vessel supersedes an ordinary wound, and a new wound the last one.
+	var oldest: Bleeder = null
+	var minors: int = 0
+	for i: int in range(_bleeders.size() - 1, -1, -1):
+		var prior := _bleeders[i]
 		if prior.zone == zone:
-			return
+			if not prior.minor:
+				return
+			_bleeders.remove_at(i)
+		elif prior.minor:
+			minors += 1
+			if oldest == null or prior.age > oldest.age:
+				oldest = prior
 	var b := Bleeder.new(&"")
 	b.zone = zone
-	b.strength = 0.53 if mask & WoundTrack.Tissue.ARTERY else 0.39
+	if vessel:
+		b.strength = 0.53 if mask & WoundTrack.Tissue.ARTERY else 0.39
+		if most:
+			b.strength *= 1.6
+	else:
+		if Gore.config.spurt_wounds <= 0:
+			return
+		if minors >= Gore.config.spurt_wounds:
+			_bleeders.erase(oldest)
+		b.minor = true
+		b.time = Gore.config.spurt_time
+		b.strength = clampf(0.3 + hit.deposited() * 0.0004, 0.3, 0.62)
 	b.local_point = part.to_local(hit.exit_point if through else hit.point)
 	var axis := hit.direction if through else -hit.direction
 	var normal := hit.exit_normal if through else hit.normal
@@ -2397,7 +2425,13 @@ static func death_cry(zone: StringName, shot: bool, before: State, burning: bool
 
 
 func _on_frozen() -> void:
-	Gore.pool_under(body.bone_position(&"chest"), 0.55 if Gore.is_maximum() else 0.4)
+	if not Gore.is_maximum():
+		Gore.pool_under(body.bone_position(&"chest"), 0.4)
+		return
+	Gore.pool_under(body.bone_position(&"chest"), Gore.config.pool_radius)
+	for b: Bleeder in _bleeders:
+		if b.zone == &"":
+			Gore.pool_under(body.cut_point(b.part), Gore.config.stump_pool_radius)
 
 
 # ------------------------------------------------------------------ hearing
@@ -2506,7 +2540,7 @@ func _physics_process(delta: float) -> void:
 	if bleed_dps > 0.0:
 		health -= bleed_dps * delta
 		_drip_dist += global_position.distance_to(_last_pos)
-		if _drip_dist > (0.36 if state == State.CRAWL else 0.7):
+		if _drip_dist > (0.36 if state == State.CRAWL else (Gore.config.drip_step if Gore.is_maximum() else 0.7)):
 			_drip_dist = 0.0
 			if state == State.CRAWL:
 				# Dragging himself along: wiped across the ground behind him.
@@ -3624,16 +3658,21 @@ func _update_bleeders(delta: float) -> void:
 		_pulse = 0.0
 		return
 	# All wounds share one heartbeat, even when opened by different volleys.
+	var before: float = _pulse
 	_pulse = fposmod(_pulse + delta * BLEED_HEART_HZ, 1.0)
 	var push: float = sin(_pulse / 0.35 * PI) if _pulse < 0.35 else 0.0
+	var beat: bool = before < 0.17 and _pulse >= 0.17
 	var floor_y: float = global_position.y
+	var most: bool = Gore.is_maximum()
+	var stump_time: float = Gore.config.stump_time if most else BLEED_TIME
+	var dead_time: float = Gore.config.dead_pressure_time if most else BLEED_PRESSURE_TIME_DEAD
 	for i: int in range(_bleeders.size() - 1, -1, -1):
 		var b := _bleeders[i]
 		b.age += delta
-		if b.age >= BLEED_TIME:
+		if b.age >= (b.time if b.time > 0.0 else stump_time):
 			_bleeders.remove_at(i)
 			continue
-		var pressure: float = b.strength * exp(-b.age / (BLEED_PRESSURE_TIME if alive else BLEED_PRESSURE_TIME_DEAD))
+		var pressure: float = b.strength * exp(-b.age / (BLEED_PRESSURE_TIME if alive else dead_time))
 		var flow: float = pressure * push
 		if flow > 0.04:
 			b.owed += delta * (20.0 + 150.0 * flow) * Gore.config.blood_amount
@@ -3653,6 +3692,8 @@ func _update_bleeders(delta: float) -> void:
 					point = part.to_global(b.local_point)
 					axis = (part.global_basis * b.local_dir).normalized()
 				Gore.spurt(point, axis, 1.0 + 3.8 * flow, n, 1 if b.count % 6 < n else 0, velocity, floor_y)
+				if beat and flow > 0.1:
+					Gore.pulse(point, axis, 1.0 + 3.8 * flow, lerpf(0.13, 0.42, minf(flow, 1.0)), velocity, floor_y)
 		else:
 			b.owed += delta * 2.5 * b.strength * Gore.config.blood_amount
 			if b.owed >= 1.0:

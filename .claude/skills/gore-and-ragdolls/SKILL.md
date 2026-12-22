@@ -25,7 +25,7 @@ Design: docs/design.md §5.1 and §5.5. Budgets: perf-budget.
 ## Blood and decals
 
 - Entry spray, exit spray on pass-through, bigger burst on headshots, wall splatter behind the target, pools under bodies, persistent wound decals.
-- Everything pooled: decals, blood, gibs. ≤ 48 blood decals, oldest fade out.
+- Everything pooled: decals, blood, gibs. ≤ 112 large + 384 small blood stains, oldest fade out.
 - Effects are meshes with scrolling textures, not big particle counts (≤ 1,500 live particles total).
 
 ## Dismemberment
@@ -81,3 +81,11 @@ GUT tests for zone lookup, armor/penetration maths and pool caps. Screenshots of
 - Wounds in `triad.gdshader` are solid (no noise): hole, rim, lobed exits, soak darker near the hole. Keep the early-out radius in step with the widest shape (soak × 1.2 for the uneven edge, 1.34 r for exit lobes).
 - `BaseMaterial3D.BILLBOARD_PARTICLES` drops the particle's scale unless `billboard_keep_scale` is true. Without it every CPUParticles3D quad is drawn at the mesh's 1 m size.
 - Captures: `-- --demo=impact` with Godot's `--fixed-fps 60` so each frame is the same slice of time; `--impact-cam=shooter`, `--impact-normal`, `--impact-gun=<weapon>`, `--impact-zone=<zone>`. Frame sequence PNGs into the capture dir. Install `mesa-vulkan-drivers` first or captures silently fall back to Compatibility.
+
+## As built (2026-12-22: splatter and spurts)
+
+- Owner: "way more blood splatters and spurts... pretty tame even in maximum gore". Design: docs/design.md §5.5 "Splatter and spurts". Every value that only acts at Maximum is in `GoreConfig`'s group of that name; Standard must stay as it was.
+- Check blood on Chinatown and in the hotel, not only the range. Their lighting is baked, and a map-wide MultiMesh gets at most 8 lamps in the Mobile renderer, so unlit blood comes out black. Every blood batch goes on `Gore.BLOOD_LAYER` and takes its light from `Gore.lamp_light(point)` (stains and pools: instance colour; drops and bursts: `set_lamp`). A new night map needs `blood_light` in its atmosphere `.tres`.
+- Caps now: 768 drops, 40 bursts, 112 + 384 stains, 14 pools, 150 rays a frame. `_splatter()` shares out one tick's pellets and `BloodDrops.crowding()` thins sustained fire; use them for anything new that throws blood per hit.
+- Bleeders (`Enemy._bleeders`) are visual only. Blood loss is `bleed_dps`. A `minor` one is an ordinary wound that spurts for a moment.
+- Captures: `--demo=splatter` on any map with `--fixed-fps 60`. It renders only the frames it saves, which makes it several times faster in the cloud.

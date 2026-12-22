@@ -51,6 +51,11 @@ func _ready() -> void:
 	if map.is_outdoor():
 		map.set_world_param(&"rain", config.rain_wetness)
 		map.set_world_param(&"puddles", config.puddles)
+	Gore.base_light = config.blood_light
+
+
+func _exit_tree() -> void:
+	Gore.base_light = Color(0, 0, 0)
 
 
 func follow(n: Node3D) -> void:

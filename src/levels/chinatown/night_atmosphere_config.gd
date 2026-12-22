@@ -22,6 +22,9 @@ extends Resource
 @export var emission_gain: float = 1.0
 ## Indirect irradiance in linear RGB. Falls off in direct pools of light.
 @export var shadow_bounce: Vector3 = Vector3.ZERO
+## Light on blood anywhere on this map (Gore.base_light): the lamps baked into
+## the map can't reach it. Black in daylight, where the sun does.
+@export var blood_light: Color = Color(0, 0, 0)
 @export var ambient_color: Color = Color(0.09, 0.1, 0.15)
 @export var ambient_energy: float = 1.0
 @export var saturation: float = 1.08

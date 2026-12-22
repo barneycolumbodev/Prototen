@@ -95,7 +95,7 @@ Starting budgets. These are guesses: measure them on the phone in M0 and replace
 | Triangles on screen | ≤ 250k |
 | Active enemies | ≤ 12 |
 | Ragdolls simulating | ≤ 3, frozen after about 2.5 s |
-| Blood stains | ≤ 48 large + 144 single drops and runs, oldest fade out; ≤ 320 drops in the air (one draw call) |
+| Blood stains | ≤ 112 large + 384 single drops and runs, oldest fade out; ≤ 768 drops in the air (one draw call). Raised 2026-12-22 for "way more blood"; not yet measured on the phone |
 | Live particles | ≤ 1,500 |
 | Dynamic lights | ≤ 4; only one casts shadows |
 | RAM | ≤ 1.2 GB |
@@ -313,6 +313,7 @@ Each milestone ends with an APK on the owner's phone and an entry in `docs/playt
    2026-12-05 (owner: "trace this like you did the other guns ... I want iron sights. I don't want the scope ... held with 2 hands"): the bolter remodelled from the owner's photo of a stockless boltgun replica (`raw_assets/weapons/bolter/trace.py` → `outline.json` → `build.py`; the photo stays out of the repository), checked by overlay (IoU 0.980): 0.64 m, scaled to a human hand on its grip, the winged skull traced from its gilt; no stock; iron sights (the front fin and an added rear notch, 113 mm over the bore) instead of the scope; both hands on it, the left under the slotted handguard (design §4.15).
    2026-12-12 (owner, on the SCAR-UH Fenrir: gameplay "the best yet", but the orange, the wolf and the cartoon look were wrong; "a more mineral dark tactical mil-sci color ... gunmetal and chrome ... dark worn olive"): refinished with a service SCAR-H's materials, a gunmetal upper, dark worn olive polymer, black steel and stainless where the orange was. The wolf and the painted lettering are gone; side rails and a ported brake were added. The traced shape, moving parts, sights and handling are unchanged (design §4.16).
    2026-12-14 (owner: the menu close-up made the face goofy; the first balaclava was "way too big and round"; cover "the weird shit on the neck, not the actual face", "a gray or military wool texture"): the menu operative wears a fitted open-face balaclava in grey rib-knit wool, built over his own bare head; neck, ears, jaw and hair covered, eyes to chin showing (design §3.4a). The close-up then took back the warm red tone of the wide menu before it (owner, same day).
+   2026-12-22 (owner: "way more blood splatters and spurts since the game currently looks pretty tame even in maximum gore"): several gouts a wound, wounds that spurt, longer death sprays, bigger pools, at Maximum only and without touching damage. Blood and bodies now get the map's light on Chinatown and in the hotel, where they had been rendering black (design §5.5, "Splatter and spurts"). The same day, a review of the polish pass of PR #104 and the plan for the next one: [`docs/polish-plan.md`](docs/polish-plan.md).
    Next: more triad types and bosses (the Straw Sandal next), theme waves (design §8.8), then tuning from the owner's runs.
    Done when a run has a difficulty curve the owner wants to replay and builds that play differently.
 

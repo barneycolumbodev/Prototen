@@ -21,6 +21,8 @@ uniform float min_angular = 0.003;
 // Drawn this much bigger than the drop really is, so a spray reads on a
 // phone at fighting distance (owner, 2026-11-13). Its stain keeps the real size.
 uniform float draw_scale = 1.5;
+// Light from the map's lamps where the blood left (Gore.lamp_light).
+uniform vec3 lamp = vec3(0.0);
 uniform vec3 chunk_tint : source_color = vec3(0.16, 0.02, 0.022);
 
 varying vec2 v_axis;
@@ -87,4 +89,7 @@ void fragment() {
 	ALBEDO = v_chunk > 0.5 ? chunk_tint : tint * (0.7 + 0.44 * v_seed + 0.22 * d);
 	ROUGHNESS = v_chunk > 0.5 ? 0.45 : 0.25;
 	SPECULAR = 0.55;
+	// Lit from above and a little behind the camera, with a wet glint.
+	float facing = clamp(0.35 + dot(NORMAL, vec3(0.16, 0.52, 0.42)), 0.0, 1.0);
+	EMISSION = lamp * (ALBEDO * facing + 0.10 * smoothstep(0.86, 0.98, dot(NORMAL, vec3(0.22, 0.62, 0.75))));
 }

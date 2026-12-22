@@ -8,6 +8,7 @@ exposure = 1.28
 lightmap_gain = 0.92
 emission_gain = 0.89
 shadow_bounce = Vector3(0.046, 0.078, 0.116)
+blood_light = Color(0.34, 0.3, 0.32, 1)
 ambient_color = Color(0.19, 0.24, 0.31, 1)
 ambient_energy = 0.94
 saturation = 1.045
