@@ -232,7 +232,7 @@ func pick_target() -> Node3D:
 	var best: Node3D = null
 	var best_ang: float = INF
 	var r: float = reach()
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(get_tree()):
 		var b: Node3D = n as Node3D
 		if b == null or not _alive(b):
 			continue
