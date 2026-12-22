@@ -12,6 +12,7 @@ script = ExtResource("1")
 outfits = Array[ExtResource("o0")]([ExtResource("o1")])
 display_name = "The Straw Sandal"
 callsign = "STRAW SANDAL"
+voice_pool = Array[StringName]([&"sandal"])
 body_scale = 1.06
 health = 2150.0
 clinch_brace = 99.0

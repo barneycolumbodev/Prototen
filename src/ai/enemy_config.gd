@@ -8,7 +8,8 @@ extends Resource
 @export var display_name: String = "Gunman"
 ## Shown with callouts ("GUNMAN: Augment!").
 @export var callsign: String = "GUNMAN"
-## Optional recording directories. Empty or unrecorded pools use v1–v6.
+## Whose voice he may have (VoiceLines.CAST; raw_assets/audio/voice_script.py).
+## Empty: one of the everyday gunmen's (VoiceLines.VOICES).
 @export var voice_pool: Array[StringName] = []
 
 @export_group("Look")

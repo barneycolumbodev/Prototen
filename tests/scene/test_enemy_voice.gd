@@ -4,6 +4,7 @@ extends GutTest
 
 var room: TestRoom
 var _heard: Array[String] = []
+var _translated: bool = false
 
 
 func before_each() -> void:
@@ -19,8 +20,9 @@ func after_each() -> void:
 	EventBus.callout.disconnect(_on_callout)
 
 
-func _on_callout(_speaker: String, text: String, _at: Vector3) -> void:
+func _on_callout(_speaker: String, text: String, _at: Vector3, _seconds: float, cantonese: bool) -> void:
 	_heard.append(text)
+	_translated = cantonese
 
 
 func _target(i: int = 0) -> Enemy:
@@ -29,28 +31,63 @@ func _target(i: int = 0) -> Enemy:
 
 func test_each_enemy_has_a_voice_at_his_head() -> void:
 	var e: Enemy = _target()
-	assert_has(VoiceLines.VOICES, e.voice)
+	assert_has(VoiceLines.CAST, e.voice)
 	assert_not_null(e.mouth)
 	assert_lt(e.mouth.global_position.distance_to(e.body.head_position()), 0.3, "the voice comes from his head")
 
 
 func test_a_callout_is_spoken_and_subtitled() -> void:
 	var e: Enemy = _target()
-	var line: String = e.speak(&"contact", 2)
-	assert_eq(line, VoiceLines.LINES[&"contact"][2])
+	var i: int = VoiceBank.recorded(e.voice, &"contact")[0]
+	var line: String = e.speak(&"contact", i)
+	var subtitle: String = VoiceLines.LINES[&"contact"][i]
+	assert_eq(line, subtitle)
 	assert_true(e.mouth.playing, "the line plays")
-	assert_eq(e.mouth.stream.resource_path, VoiceLines.path(e.voice, &"contact", 2))
+	assert_eq(e.mouth.stream.resource_path, VoiceLines.path(e.voice, &"contact", i))
 	assert_has(_heard, line, "with its subtitle")
+
+
+func test_cantonese_is_subtitled_in_english_for_as_long_as_he_talks() -> void:
+	var e: Enemy = _target()
+	var hud: CombatHud = room.combat_hud
+	for i: int in VoiceBank.recorded(e.voice, &"man_down"):
+		if VoiceLines.is_cantonese(&"man_down", i):
+			e.speak(&"man_down", i)
+			break
+	assert_true(_translated)
+	var label: Label = hud._callouts.get_child(-1) as Label
+	assert_string_contains(label.text, _heard[-1])
+	assert_true(label.has_theme_font_override("font"), "a translation is in italics")
+	var hold: float = label.get_meta(&"hold")
+	assert_gte(hold, e.mouth.stream.get_length())
+
+
+func test_he_dies_in_his_own_voice_and_last_words_are_subtitled() -> void:
+	var e: Enemy = _target()
+	var spoken: int = 0
+	for n: int in 24:
+		_heard.clear()
+		e.vocal(&"death_groan")
+		var file: String = e.mouth.stream.resource_path
+		assert_string_starts_with(file, VoiceLines.DIR + e.voice)
+		var i: int = file.get_basename().get_slice("death_groan_", 1).to_int()
+		var words: String = VoiceLines.VOCALS[&"death_groan"][i]
+		assert_eq(_heard.size(), int(words != ""), file)
+		if words != "":
+			assert_eq(_heard[0], words)
+		spoken += int(words != "")
+	assert_gt(spoken, 0, "some of them say something")
 
 
 func test_gunfire_does_not_cut_a_voice_off() -> void:
 	var e: Enemy = _target()
-	e.speak(&"pinned", 0)
+	var said: int = VoiceBank.recorded(e.voice, &"pinned")[0]
+	e.speak(&"pinned", said)
 	for i: int in 40:
 		Sfx.play_at(&"impact_concrete", e.global_position + Vector3(0.5, 0.2, 0.0), 0.0)
 	await wait_physics_frames(3)
 	assert_true(e.mouth.playing, "40 impacts later he's still talking")
-	assert_eq(e.mouth.stream.resource_path, VoiceLines.path(e.voice, &"pinned", 0))
+	assert_eq(e.mouth.stream.resource_path, VoiceLines.path(e.voice, &"pinned", said))
 
 
 func test_the_dead_are_silent_but_their_last_cry_carries() -> void:

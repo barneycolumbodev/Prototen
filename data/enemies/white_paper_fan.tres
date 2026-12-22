@@ -12,6 +12,7 @@ script = ExtResource("1")
 outfits = Array[ExtResource("o0")]([ExtResource("o1")])
 display_name = "The White Paper Fan"
 callsign = "WHITE PAPER FAN"
+voice_pool = Array[StringName]([&"fan"])
 body_scale = 1.1
 health = 2000.0
 clinch_brace = 99.0

@@ -13,6 +13,9 @@ func _init() -> void:
 
 
 func _validate() -> void:
+	# They'd be reading sounds while their own scripts are loaded again.
+	SfxLoader.stop()
+	VoiceBank.stop()
 	var paths: Array[String] = []
 	for root: String in ROOTS:
 		_collect(root, paths)

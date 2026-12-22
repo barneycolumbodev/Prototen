@@ -162,8 +162,10 @@ func _process(delta: float) -> void:
 			subtitle.offset_top = -58
 			subtitle.offset_bottom = -16
 			subtitle.add_theme_constant_override("outline_size", 4)
+			if boss.spoke_cantonese:
+				subtitle.add_theme_font_override("font", RunUi.italic(ThemeDB.fallback_font))
 			_ui.add_child(subtitle)
-			Sfx.play_at(&"boss_roar", boss.body.head_position(), 8.0, 0.0)
+			boss.boss.roar(8.0)
 			_shake = maxf(_shake, 0.5)
 			_rumble(0.4, 0.7, 0.6)
 		if not _carded and ct >= 1.95:

@@ -63,6 +63,7 @@ var _last_casing: float = -10.0
 func _ready() -> void:
 	_rng.randomize()
 	SfxLoader.start(DIR)
+	VoiceBank.start()
 	_make_buses()
 	# Small, single-variant graft cues. Resolve them before the first activation.
 	for cue: StringName in [&"vj4_burn", &"ps2_pop", &"ps2_echo", &"ps2_flash", &"sr1_scan",
@@ -113,6 +114,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	SfxLoader.stop()
+	VoiceBank.stop()
 
 
 func _on_scene_changed() -> void:
@@ -250,7 +252,10 @@ func play_ui(name: StringName, volume_db: float = 0.0, pitch_rand: float = 0.03)
 
 
 func play_at(name: StringName, at: Vector3, volume_db: float = 0.0, pitch_rand: float = 0.06) -> void:
-	var stream: AudioStream = next_take(name)
+	play_clip_at(next_take(name), at, volume_db, pitch_rand)
+
+
+func play_clip_at(stream: AudioStream, at: Vector3, volume_db: float = 0.0, pitch_rand: float = 0.06) -> void:
 	if stream == null:
 		return
 	var p: AudioStreamPlayer3D = _voices3d[_next3d]

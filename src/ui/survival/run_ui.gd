@@ -25,6 +25,14 @@ static func label(text: String, size: int, color: Color = C_TEXT, wrap: bool = f
 	return l
 
 
+## Slanted, for a subtitle that translates what was said.
+static func italic(base: Font) -> FontVariation:
+	var fv: FontVariation = FontVariation.new()
+	fv.base_font = base
+	fv.variation_transform = Transform2D(Vector2(1.0, 0.22), Vector2(0.0, 1.0), Vector2.ZERO)
+	return fv
+
+
 static func title_font() -> FontVariation:
 	var fv: FontVariation = FontVariation.new()
 	fv.base_font = DISPLAY

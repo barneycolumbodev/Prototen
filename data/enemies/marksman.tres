@@ -11,6 +11,7 @@ script = ExtResource("1")
 outfits = Array[ExtResource("o")]([ExtResource("outfit")])
 display_name = "Marksman"
 callsign = "MARKSMAN"
+voice_pool = Array[StringName]([&"marksman"])
 gun_scene = ExtResource("gun")
 weapon = ExtResource("w")
 health = 110.0

@@ -10,7 +10,8 @@ func _init() -> void:
 
 func _export() -> void:
 	var pools: Dictionary = {"default": VoiceLines.VOICES}
-	for role: String in ["hatchet_man", "flamer", "grenadier", "mg42_gunner", "mg42_loader", "red_pole", "incense_master"]:
+	for role: String in ["blue_lantern", "bruiser", "enforcer", "shield_man", "marksman", "emp_specialist", "hatchet_man", "flamer", "grenadier",
+			"mg42_gunner", "mg42_loader", "red_pole", "hornet", "kite", "incense_master", "straw_sandal", "white_paper_fan", "vanguard"]:
 		var config: EnemyConfig = load("res://data/enemies/%s.tres" % role) as EnemyConfig
 		pools[role] = config.voice_pool
 	var radio: Dictionary = {}

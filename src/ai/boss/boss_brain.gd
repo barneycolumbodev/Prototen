@@ -115,6 +115,14 @@ func callout(situation: String) -> String:
 	return e._callout(StringName(cfg.callout_prefix + "_" + situation), true)
 
 
+## His own roar over the chest rumble every boss shares. Not from his mouth
+## node: a line follows straight after.
+func roar(volume_db: float) -> void:
+	var own: AudioStream = VoiceBank.get_clip(e.voice, &"boss_roar", 0)
+	Sfx.play_at(&"boss_roar", e.body.head_position(), volume_db - (6.0 if own else 0.0), 0.03)
+	Sfx.play_clip_at(own, e.body.head_position(), volume_db, 0.0)
+
+
 func status_text() -> String:
 	return "ENRAGED" if enraged else ""
 
@@ -160,7 +168,7 @@ func on_hurt(damage: float, hit: BallisticHit) -> void:
 		stagger()
 	if not enraged and e.health > 0.0 and health_fraction() <= cfg.rage_at:
 		enraged = true
-		Sfx.play_at(&"boss_roar", e.body.head_position(), 4.0, 0.03)
+		roar(4.0)
 		callout("rage")
 
 
