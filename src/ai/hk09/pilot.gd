@@ -47,6 +47,7 @@ func _ready() -> void:
 	if transfer:
 		transfer.begin(player)
 	player.enter_hunter(robot)
+	SmoothMotion.off(robot)  # its camera moves on the steps, and it has to move with it
 	set_process(transfer != null)
 	if not transfer:
 		_connect_scanner()
@@ -70,6 +71,7 @@ func _connect_scanner() -> void:
 
 
 func release() -> void:
+	SmoothMotion.on(robot)
 	set_process_unhandled_input(false)
 	set_process(false)
 	if transfer:

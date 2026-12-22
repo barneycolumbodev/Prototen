@@ -177,6 +177,8 @@ var config: EnemyConfig
 var look: TriadLook
 var skeleton: Skeleton3D
 var pose: EnemyPose
+## What's drawn of the pose, between physics steps (never what's hit).
+var drawn: DrawnPose
 var hitboxes: Dictionary[StringName, HitboxPart] = {}
 var material: ShaderMaterial
 var gun: Node3D
@@ -266,6 +268,7 @@ func _ready() -> void:
 	pose = EnemyPose.new()
 	pose.name = "EnemyPose"
 	skeleton.add_child(pose)
+	drawn = DrawnPose.new(self)
 
 
 func _notification(what: int) -> void:
@@ -491,6 +494,7 @@ func set_aim(yaw: float, pitch: float, weight: float = 1.0) -> void:
 	pose.aim_yaw = clampf(yaw, -1.2, 1.2)
 	pose.aim_pitch = clampf(pitch, -0.9, 0.9)
 	pose.aim_weight = weight
+	drawn.aim(pose.aim_yaw * weight)
 
 
 ## Global transform of the muzzle (gun forward = +X of the model).
@@ -713,6 +717,10 @@ func ragdoll(impulse: Vector3, point: Vector3, zone: StringName) -> void:
 	_sim.physical_bones_start_simulation()
 	add_to_group(&"ragdolls_active")
 	RagdollBudget.started(self)
+	# Whatever hangs on his bones (a pack, a prosthetic) now moves on physics steps too.
+	for att: BoneAttachment3D in _attach.values():
+		SmoothMotion.on(att)
+	drawn.start_fall(_bones)
 	push_bone(zone, impulse, point)
 
 
@@ -837,6 +845,7 @@ func freeze() -> void:
 	for i: int in skeleton.get_bone_count():
 		skeleton.set_bone_pose(i, poses[i])
 	frozen = true
+	drawn.end_fall()
 	remove_from_group(&"ragdolls_active")
 	RagdollBudget.stopped(self)
 	ragdoll_frozen.emit()
@@ -851,6 +860,7 @@ func unfreeze() -> void:
 	_tree.active = true
 	_sim.active = true
 	_sim.physical_bones_start_simulation()
+	drawn.start_fall(_bones)
 	add_to_group(&"ragdolls_active")
 	RagdollBudget.started(self)
 
@@ -1020,6 +1030,8 @@ func bone_attachment(bone: StringName) -> BoneAttachment3D:
 	att.bone_name = bone
 	skeleton.add_child(att)
 	_attach[bone] = att
+	if drawn:
+		drawn.go_last()
 	return att
 
 
@@ -1450,6 +1462,7 @@ static func _legacy_tex(key: StringName) -> Texture2D:
 func drop_gun(velocity: Vector3, popped: bool = false, cfg: SnatchConfig = null) -> RigidBody3D:
 	if gun == null:
 		return null
+	drawn.let_go()
 	var xform: Transform3D = gun.global_transform
 	var body: SnatchableWeapon = SnatchableWeapon.new()
 	body.collision_layer = Ballistics.LAYER_DEBRIS
@@ -1481,6 +1494,7 @@ func drop_gun(velocity: Vector3, popped: bool = false, cfg: SnatchConfig = null)
 
 ## Replaces the model in the weapon socket (e.g. MG42 Loader taking over the mounted MG42).
 func swap_gun(scene: PackedScene) -> void:
+	drawn.let_go()
 	if gun and is_instance_valid(gun):
 		gun.queue_free()
 		gun = null
@@ -1797,6 +1811,7 @@ func _ensure_ragdoll() -> void:
 		return
 	_sim = PhysicalBoneSimulator3D.new()
 	_sim.name = "Ragdoll"
+	SmoothMotion.off(_sim)  # nothing in it is drawn
 	skeleton.add_child(_sim)
 	for bone: StringName in RAGDOLL:
 		var spec: Array = RAGDOLL[bone]

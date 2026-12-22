@@ -73,6 +73,7 @@ func _ensure(pd: PlasmaData) -> void:
 		var b: Bolt = Bolt.new()
 		b.node = Node3D.new()
 		b.node.visible = false
+		SmoothMotion.on(b.node)
 		add_child(b.node)
 		b.ball = MeshInstance3D.new()
 		var sm: SphereMesh = SphereMesh.new()
@@ -151,6 +152,7 @@ func launch(weapon: WeaponData, from: Vector3, dir: Vector3, charge: float, shoo
 		b.exclude.append((shooter as CollisionObject3D).get_rid())
 	b.node.visible = true
 	b.node.global_position = from
+	b.node.reset_physics_interpolation()
 	b.trail.emitting = true
 	b.trail.restart()
 	b.tick = 0

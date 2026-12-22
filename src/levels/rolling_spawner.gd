@@ -417,6 +417,7 @@ func _relocate(e: Enemy) -> bool:
 	if i < 0:
 		return false
 	e.global_position = spawn_points[i] + Vector3(0, 0.05, 0)
+	e.reset_physics_interpolation()
 	e.velocity = Vector3.ZERO
 	e._stop()
 	return true

@@ -31,6 +31,7 @@ static func lob(e: Enemy, p: Player) -> bool:
 	charge.time = Vector2(at.x - from.x, at.z - from.z).length() / maxf(Vector2(v.x, v.z).length(), 0.01)
 	e.get_parent().add_child(charge)
 	charge.global_position = from
+	SmoothMotion.on(charge)
 	return true
 
 

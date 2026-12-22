@@ -56,6 +56,7 @@ func _ready() -> void:
 	_yaw = atan2(_fwd.x, _fwd.z)
 	_start = landing - _fwd * cfg.intro_drop_back + Vector3.UP * cfg.intro_drop_height
 	boss.boss.phase = BossBrain.Phase.INTRO
+	SmoothMotion.off(boss)  # this scene moves him every frame
 	boss.global_position = _start
 	boss.face(_yaw)
 	boss.velocity = Vector3.ZERO
@@ -307,6 +308,7 @@ func _end() -> void:
 		player.input_enabled = true
 		player.invulnerable = false
 	if is_instance_valid(boss) and boss.alive:
+		SmoothMotion.on(boss)
 		boss.boss.phase = BossBrain.Phase.HUNT
 		boss.awareness = 1.0
 		boss.last_known = player.global_position if player else boss.last_known

@@ -117,6 +117,7 @@ func _ready() -> void:
 	cs.shape = cap
 	cs.position = Vector3(0, 0.33, 0)
 	add_child(cs)
+	SmoothMotion.on(self)
 	_build_model()
 	nav = NavigationAgent3D.new()
 	nav.path_desired_distance = 0.6

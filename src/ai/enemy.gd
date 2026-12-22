@@ -334,6 +334,7 @@ func _ready() -> void:
 	cs.shape = cap
 	cs.position = Vector3(0, cap.height * 0.5, 0)
 	add_child(cs)
+	SmoothMotion.on(self)
 	body = EnemyBody.new()
 	body.name = "Body"
 	body.setup(self, config, look, look_seed)
@@ -347,6 +348,7 @@ func _ready() -> void:
 	_yaw = rotation.y
 	_last_pos = global_position
 	_flash = Flash.new()
+	SmoothMotion.off(_flash)  # rides on him, but jumps from shot to shot
 	add_child(_flash)
 	_build_mouth()
 	body.set_stance(&"idle")

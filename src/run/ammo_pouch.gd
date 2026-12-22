@@ -25,6 +25,7 @@ var _collected: bool = false
 func _ready() -> void:
 	add_to_group(&"survival_pickups")
 	_base_y = global_position.y
+	SmoothMotion.on(self)
 	_build_visual()
 
 

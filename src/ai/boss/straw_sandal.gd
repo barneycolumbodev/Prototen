@@ -118,6 +118,7 @@ func act(delta: float) -> void:
 				knife.global_position = e.body.bone_position(&"hand.R")
 				knife.velocity = knife.global_position.direction_to(_aim_at) * cfg.knife_speed
 				knife.damage = cfg.knife_damage
+				SmoothMotion.on(knife)
 			if _t >= cfg.cannon_charge + 0.32:
 				_side *= -1.0
 				var axis: Vector3 = _flat(e.global_position - e.last_known).normalized()
