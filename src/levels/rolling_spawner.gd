@@ -73,12 +73,22 @@ func start() -> void:
 	_emitted_left = -1
 	_queue = config.start_count
 	# The first wave: enough of each role in the oven for the opening spawns.
-	for role: String in ["gunman", "enforcer", "red_pole", "hatchet_man", "flamer", "bruiser", "grenadier", "mg42_gunner", "mg42_loader", "kite", "hornet"]:
+	var roles: Array[String] = config.men()
+	_warm_up(roles)
+	for role: String in roles:
 		_fill_looks(role, LOOKS_AHEAD + (config.start_count if role == "gunman" else 1))
 	AttackDog.prefetch()
 	VoiceBank.preload_all()
 	_timer = 0.5
 	_emit()
+
+
+## Whatever a loading screen hasn't prepared for these roles yet.
+func _warm_up(roles: Array[String]) -> void:
+	var configs: Array[EnemyConfig] = []
+	for role: String in roles:
+		configs.append(enemy_config(role))
+	RoleWarmup.run(configs)
 
 
 ## The squad every spawn joins, with cover sampled over `cover_regions`.

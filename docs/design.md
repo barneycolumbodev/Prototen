@@ -981,6 +981,8 @@ The world advances 60 times a second; the camera is drawn in between. Until now 
 - **Left on steps on purpose:** bolter bolts, tracers and trails. They cross metres a step, and their trails end at the true position.
 - `-- --no-smooth` switches it off for a comparison. Trace at 120 fps, a running man: before 0, 70, 0, 70 mm a frame; after 35, 35, 35. A falling head: before 0, 67, 0, 66; after 34, 34, 34. Test: `tests/scene/test_smooth_motion.gd`.
 
+**First uses paid before the fight (polish plan C3, part, 2026-12-22).** Measured headless in the cloud (`--perf`), the longest frames of a fight were things loaded the first time they were needed. A gun's shot read from storage held one frame for about 175 ms; now `SfxLoader` reads every sound bank on a thread as the game starts. A man's merged meshes were packed on the main thread when he arrived and when he lost his first limb; now `TriadMeshBaker` finishes them on its thread. A new body's vertices and a gun's flattening waited for his first spawn; now `RoleWarmup.run()` does them when the spawner starts (23 steps, 140 ms in the cloud for the whole Survival roster), and a loading screen can run `RoleWarmup.steps()` one a frame before that. Still in one frame: building a man's body on arrival.
+
 ## 6. Art direction
 
 Decided: see "Visuals" in §2. No anime or cel shading.
