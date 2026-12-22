@@ -297,7 +297,7 @@ static func _wall_smash(c: ExecContext) -> void:
 				s.behead(v, s.dir(Vector3(0.0, 0.7, -0.5)) * 2.4, true, DamageInfo.Type.BLUNT)
 				ExecKit.neck_fountain(c, 1.0, 1.2)
 				for k: int in 5:
-					Gore.splat(on + s.dir(Vector3(cos(k * 1.3) * 0.28, sin(k * 1.3) * 0.24, 0.0)), s.dir(Vector3.FORWARD), 0.3, Vector3.UP)
+					Gore.splat(on + s.xf.basis * Vector3(cos(k * 1.3) * 0.28, sin(k * 1.3) * 0.24, 0.0), s.dir(Vector3.FORWARD), 0.3, Vector3.UP)
 			else:
 				v.enemy.vocal(&"enemy_pain")
 			s.punch(0.14 if last else 0.06, 1.2 if last else 0.6, Vector3(1.0, 1.0, 0.2)))

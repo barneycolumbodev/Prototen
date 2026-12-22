@@ -1416,7 +1416,7 @@ static func _lc6_return(c: ExecContext) -> void:
 			var from: Vector3 = v.point(&"hips", Vector3(0.14 * sin(i * 2.4), 0.12, 0.13)) if i % 3 != 0 else s.world(Vector3(-0.4, 0.05, -0.3 + 0.02 * i))
 			var ang: float = i * 2.399 + s.t * (5.0 + i % 4)
 			var ring: float = 0.05 + 0.19 * sqrt(i / 30.0)
-			var there: Vector3 = hub + s.dir(Vector3(cos(ang) * ring, sin(ang) * ring, 0.03 * sin(i * 5.1)))
+			var there: Vector3 = hub + s.xf.basis * Vector3(cos(ang) * ring, sin(ang) * ring, 0.03 * sin(i * 5.1))
 			var p: Vector3 = from.lerp(there, f * f)
 			var way: Vector3 = s.dir(Vector3.BACK) if f >= 1.0 else (there - from).normalized()
 			var size: float = 1.0 if f > 0.0 else 0.001

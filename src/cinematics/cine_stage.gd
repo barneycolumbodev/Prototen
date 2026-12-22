@@ -293,6 +293,7 @@ func world(p: Vector3) -> Vector3:
 	return xf * p
 
 
+## A direction, always one metre long: for an offset use `xf.basis * v`.
 func dir(d: Vector3) -> Vector3:
 	return (xf.basis * d).normalized()
 
