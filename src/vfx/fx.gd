@@ -85,6 +85,8 @@ var _gravity: float = 9.8
 class Shell:
 	extends RefCounted
 	var pose: Transform3D
+	## Where the last physics step had it: drawn in between.
+	var was: Transform3D
 	var slot: int = -1
 	var tint: Color
 	var velocity: Vector3
@@ -110,12 +112,12 @@ class ShellBatch:
 			_set_count()
 		if heads:
 			cases.set_instance_color(s.slot, s.tint)
-		move(s)
+		move(s, s.pose)
 
-	func move(s: Shell) -> void:
-		cases.set_instance_transform(s.slot, s.pose)
+	func move(s: Shell, at: Transform3D) -> void:
+		cases.set_instance_transform(s.slot, at)
 		if heads:
-			heads.set_instance_transform(s.slot, s.pose.translated_local(Vector3(0, -0.035, 0)))
+			heads.set_instance_transform(s.slot, at.translated_local(Vector3(0, -0.035, 0)))
 
 	func retire(s: Shell) -> void:
 		var last: Shell = live.pop_back()
@@ -291,7 +293,7 @@ func muzzle_flash(muzzle: Transform3D, data: WeaponData) -> void:
 		_emit_on(_flame, &"flame", muzzle.origin, muzzle.basis.x, Color(1.0, 0.55, 0.16, 0.9), 34, 1.0)
 	# Suppressor puff / propellant smoke, rate-limited so automatic fire doesn't
 	# take every pooled emitter away from impacts.
-	var now: float = Time.get_ticks_msec() * 0.001
+	var now: float = TimeControl.now_ms() * 0.001
 	if data.smoke_per_shot > 0 and now - _last_smoke > 0.12:
 		_last_smoke = now
 		_emit(&"smoke", muzzle.origin, muzzle.basis.x, Color(0.7, 0.7, 0.7, 0.16), data.smoke_per_shot, 0.6)
@@ -310,7 +312,7 @@ func blade_strike(at: Vector3, normal: Vector3, forward: Vector3) -> void:
 func vent_steam(at: Vector3, up: Vector3, strength: float = 1.0) -> void:
 	if not enabled:
 		return
-	var now: float = Time.get_ticks_msec() * 0.001
+	var now: float = TimeControl.now_ms() * 0.001
 	if now - _last_steam < 0.09:
 		return
 	_last_steam = now
@@ -332,6 +334,7 @@ func eject_shell(at: Vector3, velocity: Vector3, gun_basis: Basis, hull: Color =
 		s = _shells[_shell_next]
 		_shell_next = (_shell_next + 1) % MAX_SHELLS
 	s.pose = Transform3D(gun_basis * Basis(Vector3.FORWARD, PI * 0.5), at)
+	s.was = s.pose
 	s.velocity = velocity + Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf_range(-0.2, 0.4), _rng.randf_range(-0.3, 0.3))
 	s.spin = Vector3(_rng.randf_range(-30, 30), _rng.randf_range(-10, 10), _rng.randf_range(15, 40))
 	s.age = 0.0
@@ -357,7 +360,11 @@ func _physics_process(delta: float) -> void:
 			batch.retire(s)
 			continue
 		if s.resting:
+			if s.was != s.pose:
+				s.was = s.pose
+				batch.move(s, s.pose)
 			continue
+		s.was = s.pose
 		s.velocity.y -= g * delta
 		var from: Vector3 = s.pose.origin
 		var to: Vector3 = from + s.velocity * delta
@@ -369,7 +376,6 @@ func _physics_process(delta: float) -> void:
 			s.pose = s.pose.rotated_local(Vector3.RIGHT, s.spin.x * delta)
 			s.pose = s.pose.rotated_local(Vector3.UP, s.spin.y * delta)
 			s.pose = s.pose.rotated_local(Vector3.FORWARD, s.spin.z * delta)
-			batch.move(s)
 			continue
 		var n: Vector3 = res["normal"]
 		var p: Vector3 = res["position"]
@@ -389,12 +395,21 @@ func _physics_process(delta: float) -> void:
 			var axis: Vector3 = n.cross(Vector3.FORWARD if absf(n.z) < 0.9 else Vector3.RIGHT).normalized()
 			axis = axis.rotated(n, _rng.randf() * TAU)
 			s.pose.basis = Basis(n.cross(axis), axis, n).orthonormalized() * Basis(Vector3.RIGHT, PI * 0.5)
-		batch.move(s)
 	_age_debris(delta)
 	_age_fires(delta)
 
 
+## The cases in the air, between the last two steps.
+func _draw_shells() -> void:
+	var f: float = SmoothMotion.fraction(get_tree())
+	for batch: ShellBatch in [_brass, _hulls]:
+		for s: Shell in batch.live:
+			if s.was != s.pose:
+				batch.move(s, s.was.interpolate_with(s.pose, f))
+
+
 func _process(delta: float) -> void:
+	_draw_shells()
 	if _light_time > 0.0:
 		_light_time -= delta
 		_light.light_energy = _light_energy * clampf(_light_time / maxf(_light_full, 0.01), 0.0, 1.0)
@@ -463,7 +478,7 @@ func _ember_hit(hit: BallisticHit, target: Node3D, reflect: Vector3) -> void:
 func burn_at(target: Node3D, point: Vector3, normal: Vector3, seconds: float, force: bool = false) -> void:
 	if not enabled or seconds <= 0.0:
 		return
-	var now: int = Time.get_ticks_msec()
+	var now: int = TimeControl.now_ms()
 	if now - _last_fire_ms < 90 and not force:
 		return
 	_last_fire_ms = now
@@ -606,6 +621,7 @@ func debris(at: Vector3, push: Vector3, color: Color, size: float, count: int, s
 		body.collision_mask = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS | Ballistics.LAYER_DEBRIS
 		body.process_mode = Node.PROCESS_MODE_INHERIT
 		body.set_meta(&"surface", surface)
+		body.reset_physics_interpolation()
 		_debris_age[body] = 0.0
 
 
@@ -1009,5 +1025,6 @@ func _new_debris() -> RigidBody3D:
 	shape.shape = BoxShape3D.new()
 	body.add_child(shape)
 	body.set_meta(&"surface", &"concrete")
+	SmoothMotion.on(body)
 	add_child(body)
 	return body

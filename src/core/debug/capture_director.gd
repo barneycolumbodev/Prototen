@@ -14,6 +14,8 @@ extends Node
 ##   --capture-strike=<frames>  R3 strike, then the active shot that many frames later
 ##   --capture-weapon=<name>    put this gun in the player's hands first (display name, "_" for spaces)
 ##   --capture-ads              hold aim down sights for the active shot
+##   --capture-views[=<json>]   the map's fixed views instead (FixedViews; tools/views.sh)
+##   --set=<setting>=<value>    a Settings value for this run only, e.g. --set=picture=1
 ## Nodes in the "capture_busy" group (e.g. GunplayDemo) delay the first shot.
 
 const GROUP: StringName = &"capture_cameras"
@@ -26,6 +28,7 @@ var _open_tuning: bool = false
 var _strike: int = -1
 var _weapon: String = ""
 var _ads: bool = false
+var _views: String = ""
 
 
 func _ready() -> void:
@@ -46,9 +49,15 @@ func _ready() -> void:
 			_weapon = arg.trim_prefix("--capture-weapon=").replace("_", " ")
 		elif arg == "--capture-ads":
 			_ads = true
+		elif arg.begins_with("--capture-views"):
+			_views = arg.get_slice("=", 1) if arg.contains("=") else FixedViews.PATH
 	if _dir.is_empty():
 		set_process(false)
 		return
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--set="):
+			_set_setting(arg.trim_prefix("--set="))
+	Settings.apply()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	# Software rendering is slow: keep captures at full resolution.
 	Settings.adaptive.held = true
@@ -56,11 +65,23 @@ func _ready() -> void:
 	_run.call_deferred()
 
 
+## Changed in memory, never saved: "picture=1", "bloom=true", "render_scale=0.8".
+func _set_setting(pair: String) -> void:
+	var id: StringName = pair.get_slice("=", 0)
+	if id not in Settings:
+		push_error("capture: no setting called %s" % id)
+		return
+	Settings.set(id, type_convert(str_to_var(pair.get_slice("=", 1)), typeof(Settings.get(id))))
+
+
 func is_capturing() -> bool:
 	return not _dir.is_empty()
 
 
 func _run() -> void:
+	if not _views.is_empty():
+		await _capture_views()
+		return
 	await _frames(_warmup)
 	# Scripted demos (GunplayDemo) hold the capture until they finish.
 	while get_tree().get_node_count_in_group(&"capture_busy") > 0:
@@ -106,6 +127,37 @@ func _run() -> void:
 		Input.action_release(&"aim")
 	print("capture: %d screenshots in %s (renderer %s)" % [shots, _dir, RenderingServer.get_current_rendering_method()])
 	get_tree().quit(0 if shots > 0 else 1)
+
+
+## The map's fixed views (FixedViews). Only the last frames before a shot are
+## drawn: the software renderer needs about a second for each.
+func _capture_views() -> void:
+	var scene: Node = get_tree().current_scene
+	var scene_name: String = scene.scene_file_path.get_file().get_basename()
+	RenderingServer.render_loop_enabled = false
+	await _frames(_warmup)
+	FixedViews.steady(scene)
+	var cam: Camera3D = Camera3D.new()
+	scene.add_child(cam)
+	var shots: int = 0
+	for v: Dictionary in FixedViews.of_scene(_views, scene_name):
+		var view_name: String = v["name"]
+		if not _only.is_empty() and view_name not in _only.split(","):
+			continue
+		var men: Array[Node] = await FixedViews.place(get_tree(), v, cam)
+		await _frames(FixedViews.SETTLE)
+		FixedViews.hide_hud(get_tree())
+		RenderingServer.render_loop_enabled = true
+		await _frames(FixedViews.DRAWN)
+		await RenderingServer.frame_post_draw
+		shots += _save("%s_%s.png" % [scene_name, view_name])
+		RenderingServer.render_loop_enabled = false
+		for m: Node in men:
+			m.free()
+	print("capture: %d views of %s in %s" % [shots, scene_name, _dir])
+	# Freeing a whole map under the software renderer sometimes never returns
+	# and keeps 3 GB with it. The pictures are saved: end the process here.
+	OS.kill(OS.get_process_id())
 
 
 ## Switch the current camera exactly as an observer would. These shots

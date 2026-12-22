@@ -249,7 +249,7 @@ func _on_active(real: float) -> void:
 func _update_rig(real: float) -> void:
 	var dt: float = real * TimeControl.player_scale_now()
 	var base: Transform3D = cfg.viewmodel.weapon_transform()
-	var lv: Vector2 = player.look_velocity if player else Vector2.ZERO
+	var lv: Vector2 = player.look_sway() if player else Vector2.ZERO
 	_sway.target = Vector3(clampf(-lv.y * 0.0006, -0.06, 0.06), clampf(lv.x * 0.0008, -0.08, 0.08), 0.0)
 	_sway.step(dt)
 	_kick_pos.step(dt)
@@ -359,5 +359,4 @@ func _update_leds() -> void:
 
 
 func _rumble(r: Vector3) -> void:
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, r.x, r.y, r.z)
+	Rumble.pulse(r, Rumble.Rank.GUN)

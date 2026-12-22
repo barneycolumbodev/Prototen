@@ -283,9 +283,7 @@ func _seized() -> void:
 	rumble(cfg.rumble_grab.x, cfg.rumble_grab.y, cfg.rumble_grab.z)
 	TimeControl.hitstop(0.04, 0.2)
 	rig.kick_pos.kick(Vector3(0.0, 0.0, 0.06))
-	var w: PlayerWeapon = player.weapon()
-	if w and w.cam_recoil:
-		w.cam_recoil.kick(cfg.camera_kick_grab_deg)
+	player.kick_view(cfg.camera_kick_grab_deg)
 
 
 func _throw() -> void:
@@ -300,9 +298,7 @@ func _throw() -> void:
 	rumble(cfg.rumble_throw.x, cfg.rumble_throw.y, cfg.rumble_throw.z)
 	rig.kick_pos.kick(Vector3(0.0, 0.02, -0.09))
 	rig.kick_rot.kick(Vector3(deg_to_rad(-10.0), 0.0, 0.0))
-	var w: PlayerWeapon = player.weapon()
-	if w and w.cam_recoil:
-		w.cam_recoil.kick(cfg.camera_kick_throw_deg)
+	player.kick_view(cfg.camera_kick_throw_deg)
 
 
 func _process(delta: float) -> void:

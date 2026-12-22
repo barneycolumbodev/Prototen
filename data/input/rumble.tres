@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="RumbleConfig" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://src/core/feel/rumble_config.gd" id="1"]
+[ext_resource type="Script" path="res://src/core/feel/rumble_pattern.gd" id="2"]
+
+[sub_resource type="Resource" id="light_tap"]
+script = ExtResource("2")
+steps = PackedVector3Array(0, 0.12, 0.03)
+rank = 1
+
+[sub_resource type="Resource" id="heavy_thud"]
+script = ExtResource("2")
+steps = PackedVector3Array(0.8, 1, 0.22)
+rank = 4
+
+[sub_resource type="Resource" id="tear"]
+script = ExtResource("2")
+steps = PackedVector3Array(1, 1, 0.26)
+rank = 3
+
+[sub_resource type="Resource" id="saw"]
+script = ExtResource("2")
+steps = PackedVector3Array(0.5, 0.3, 0.045, 0.75, 0.55, 0.03, 0.5, 0.3, 0.045, 0.75, 0.55, 0.03)
+rank = 3
+
+[sub_resource type="Resource" id="heartbeat"]
+script = ExtResource("2")
+steps = PackedVector3Array(0, 0.3, 0.06, 0, 0, 0.11, 0, 0.2, 0.05)
+rank = 0
+
+[resource]
+script = ExtResource("1")
+stack_share = 0.2
+max_events = 10
+min_change = 0.015
+patterns = Dictionary[StringName, ExtResource("2")]({
+&"heartbeat": SubResource("heartbeat"),
+&"heavy_thud": SubResource("heavy_thud"),
+&"light_tap": SubResource("light_tap"),
+&"saw": SubResource("saw"),
+&"tear": SubResource("tear")
+})

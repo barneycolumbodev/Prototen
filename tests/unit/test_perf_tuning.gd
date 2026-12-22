@@ -83,11 +83,11 @@ func test_body_prefetch_collects_shared_and_unspawned_textures() -> void:
 				ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, "one spawn collects each request exactly once")
 	EnemyBody.request_body_textures(&"tp_enf_track")
 	EnemyBody.clear_caches()  # switched maps before spawning the enforcer
-	var deadline: int = Time.get_ticks_msec() + 3000
+	var deadline: int = TimeControl.now_ms() + 3000
 	for suffix: String in ["_basecolor.png", "_orm.png", "_normal.png"]:
 		var path: String = EnemyBody.BODY_DIR % ["enf_track", "enf_track" + suffix]
 		while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS \
-				and Time.get_ticks_msec() < deadline:
+				and TimeControl.now_ms() < deadline:
 			await wait_process_frames(1)
 		await wait_process_frames(1)
 		assert_eq(ResourceLoader.load_threaded_get_status(path), ResourceLoader.THREAD_LOAD_INVALID_RESOURCE,

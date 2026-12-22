@@ -1140,3 +1140,15 @@ The owner asked for "way more blood splatters and spurts since the game currentl
 - **Check the frame rate** in a crowded wave with the MG42 or the Saiga. More drops are in the air than before, and the phone hasn't been measured. Pause → Tuning → Gore has *Splatter at Maximum* and *Spurts at Maximum* to turn it up or down.
 - **Cloud checks:** 420 scripts validated. 81 tests in 8 files passed: blood, drops, wound tracks, gore, dogs, menus, Chinatown and hotel. The full suite runs in CI.
 - Notes from the owner:
+
+## 2026-12-22 — Polish plan, first part (waiting for the owner)
+
+What's built and what isn't: [`polish-plan.md`](polish-plan.md), "Status".
+
+- **Pause → Benchmark.** Leave the controller alone for about 5 minutes. The results are copied: paste them into the chat. They replace the guesses in `CLAUDE.md` §8.
+- **XS-4 Switchback:** install it on the loadout screen (Arms). Hold LB to mark a man, let go to trade places. No marker at any other time.
+- **Piloted HK-09:** RT fires at once, with the sound. Enemy ones still charge.
+- **At 120 Hz,** pan slowly past a running man: he should move as smoothly as the view.
+- **Listen,** on the speaker and on headphones: reloads and dry fire of different guns, then shots into steel, wood, glass, water and concrete.
+- **Vibration and Camera motion** are new under Pause → Preferences.
+- Notes from the owner:

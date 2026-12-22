@@ -3,7 +3,6 @@ extends CanvasLayer
 ## switch pages, D-pad up / down moves, left / right changes a setting.
 ## A still cycles through values for players using a single button or touch.
 
-const BENCH_SECONDS: float = 20.0
 const RECORDINGS = preload("res://src/audio/sound_credits.gd")
 enum Page { SESSION, PREFERENCES, DISPLAY, CREDITS }
 const TABS: Array[String] = ["SESSION", "PREFERENCES", "DISPLAY", "SOUND CREDITS"]
@@ -14,7 +13,7 @@ const HELP: Dictionary[String, String] = {
 	"map": "Leave this session and start the next map in Sandbox.",
 	"waves": "Switch enemy spawns on or off.",
 	"drill": "Borrow an RK-8. Aim at the scanner and tap LB to take over. Stop Wave mode to end the drill.",
-	"bench": "Measure frame times during a camera sweep. This moves your character.",
+	"bench": "Watch the same 90-second fight on all three maps, about 5 minutes. The results are saved and copied, ready to paste.",
 	"sweep": "Compare the cost of each visual effect. This moves your character.",
 	"main_menu": "Return to the title screen. Your current session will end.",
 	"quit": "Close GRAFT. Your current session will end.",
@@ -32,6 +31,11 @@ const HELP: Dictionary[String, String] = {
 	"bloom": "Add a glow around bright lights. This uses more GPU time.",
 	"renderer": "The renderer changes when you restart the app.",
 	"pacing": "Fixed follows the frame cap. Auto can lower it. Restart the app to apply.",
+	"brightness": "Raise it if you can't make out men in the shade.",
+	"picture": "Deep has darker shadows and a clearer view. Open shows more in the dark.",
+	"anti_aliasing": "Smooths jagged edges. Turn it off if the frame rate drops.",
+	"vibration": "How strongly the controller shakes.",
+	"camera_motion": "How much the view shakes and sways. Recoil stays the same.",
 	"overlay": "Show frame times, memory, draw calls and benchmark results while playing.",
 	"recording": "Use left and right to browse the recordings. Select a link to open it in your browser.",
 }
@@ -47,6 +51,7 @@ var _page: int = Page.SESSION
 var _notice: Label
 var _buttons: Dictionary[String, Button] = {}
 var _values: Dictionary[String, Label] = {}
+var _choices: Array[StringName] = []
 var _return_focus: Control
 var _confirm: VBoxContainer
 var _pending: String = ""
@@ -189,7 +194,7 @@ func _ask_to_leave(id: String) -> void:
 	_confirm.visible = true
 	RunUi.reveal(_confirm)
 	_back.text = "B   Cancel"
-	_leave.text = "Quit GRAFT" if id == "quit" else "Return to main menu"
+	_leave.text = {"quit": "Quit GRAFT", "bench": "Start the benchmark"}.get(id, "Return to main menu")
 	_notice.text = "This will end your session. You won’t be able to resume it."
 	_cancel.grab_focus()
 
@@ -210,6 +215,9 @@ func _end_session() -> void:
 		get_tree().quit()
 	elif _pending == "main_menu":
 		_on_main_menu()
+	elif _pending == "bench":
+		close()
+		BenchFight.begin(get_tree())
 
 
 func _build() -> void:
@@ -271,7 +279,7 @@ func _build() -> void:
 	_add(Page.SESSION, "map", "Switch map", _on_map)
 	_add(Page.SESSION, "waves", "Enemies", _on_waves)
 	_add(Page.SESSION, "drill", "Hunter-Killer drill", _on_drill)
-	_add(Page.SESSION, "bench", "Run benchmark", _on_bench)
+	_add(Page.SESSION, "bench", "Benchmark", _ask_to_leave.bind("bench"))
 	_add(Page.SESSION, "sweep", "Map cost test", _on_sweep)
 	_add(Page.SESSION, "main_menu", "Main menu", _ask_to_leave.bind("main_menu"))
 	_add(Page.SESSION, "quit", "Quit", _ask_to_leave.bind("quit"))
@@ -282,6 +290,8 @@ func _build() -> void:
 	_add(Page.PREFERENCES, "radio", "Radio", Settings.cycle_radio_level)
 	_add(Page.PREFERENCES, "look", "Look curve", Settings.cycle_look_preset)
 	_add(Page.PREFERENCES, "look_speed", "Look speed", Settings.cycle_look_sensitivity)
+	_choice(Page.PREFERENCES, "vibration", "Vibration")
+	_choice(Page.PREFERENCES, "camera_motion", "Camera motion")
 	_add(Page.PREFERENCES, "gore", "Gore", Settings.cycle_gore_level)
 	_add(Page.PREFERENCES, "tips", "Show first-time tips again", _on_tips)
 
@@ -289,6 +299,9 @@ func _build() -> void:
 	_add(Page.DISPLAY, "adaptive", "Resolution", Settings.toggle_adaptive_resolution)
 	_add(Page.DISPLAY, "scale", "Render scale", Settings.cycle_render_scale)
 	_add(Page.DISPLAY, "bloom", "Bloom", Settings.toggle_bloom)
+	_choice(Page.DISPLAY, "brightness", "Brightness")
+	_choice(Page.DISPLAY, "picture", "Picture")
+	_choice(Page.DISPLAY, "anti_aliasing", "Edge smoothing")
 	_add(Page.DISPLAY, "renderer", "Renderer", _on_renderer)
 	_add(Page.DISPLAY, "pacing", "Frame pacing", _on_pacing)
 	_add(Page.DISPLAY, "overlay", "Debug overlay", _toggle_overlay)
@@ -456,6 +469,15 @@ func _add(page: int, id: String, title: String, action: Callable) -> void:
 	b.gui_input.connect(_adjust.bind(id, action))
 
 
+## A row for one of Settings.CHOICES.
+func _choice(page: int, id: StringName, title: String) -> void:
+	_add(page, id, title, func(direction: int = 1) -> void:
+		Settings.cycle(id, direction)
+		if id == &"vibration":
+			Rumble.preview())
+	_choices.append(id)
+
+
 func _draw_level(value: Label) -> void:
 	var level: int = ["Off", "Low", "Medium", "Full"].find(value.text)
 	for i: int in 3:
@@ -511,7 +533,9 @@ func _refresh() -> void:
 	if wm and wm.has_method(&"start_drill"):
 		_buttons["drill"].visible = _buttons["drill"].visible and running != true
 		_values["drill"].text = "HK-09F   /   Flight" if wm.get(&"air_drill") else "HK-09   /   Ground"
-	_values["bench"].text = "%d s" % roundi(BENCH_SECONDS)
+	_values["bench"].text = "All maps"
+	for id: StringName in _choices:
+		_value(id, Settings.choice_name(id))
 	_values["sweep"].text = "%d s" % roundi(FeatureSweep.total_seconds())
 	_value("gore", Settings.gore_name())
 	_value("music", Settings.music_name())
@@ -617,11 +641,6 @@ func _on_tuning() -> void:
 func _on_sweep() -> void:
 	close()
 	EventBus.feature_sweep_requested.emit()
-
-
-func _on_bench() -> void:
-	close()
-	EventBus.benchmark_requested.emit(BENCH_SECONDS)
 
 
 static func _pretty(method: String) -> String:

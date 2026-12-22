@@ -35,6 +35,9 @@ void fragment() {
 var cfg: ShrikeDroneData
 var weapon: WeaponData
 ## The drone in flight, or null.
+## The eye: just above and behind the nose.
+const CAMERA_AT: Vector3 = Vector3(0.0, 0.085, 0.06)
+
 var craft: CharacterBody3D
 var cam: Camera3D
 ## Seconds of battery left, distance from the operative (m), link quality 0..1.
@@ -51,6 +54,8 @@ var _anim: AnimationPlayer
 var _clip: StringName = &""
 var _clip_len: float = 1.0
 var _flight_time: float = 0.0
+## Where the last physics step had it.
+var _was: Vector3
 var _yaw: float = 0.0
 var _pitch: float = 0.0
 var _layer: CanvasLayer
@@ -105,7 +110,7 @@ class DroneView:
 		draw_string(font, Vector2(0, 46), top, HORIZONTAL_ALIGNMENT_CENTER, vp.x, 16, c)
 		draw_string(font, Vector2(0, vp.y - 30), "RT  DETONATE      LB  CUT LINK      A / B  CLIMB / SINK", HORIZONTAL_ALIGNMENT_CENTER, vp.x, 14, Color(c, 0.75))
 		if drone._alarm > 0.0:
-			draw_string(font, Vector2(0, 84), "BODY UNDER FIRE", HORIZONTAL_ALIGNMENT_CENTER, vp.x, 22, Color(1.0, 0.25, 0.2, 0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.02)))
+			draw_string(font, Vector2(0, 84), "BODY UNDER FIRE", HORIZONTAL_ALIGNMENT_CENTER, vp.x, 22, Color(1.0, 0.25, 0.2, 0.6 + 0.4 * sin(TimeControl.now_ms() * 0.02)))
 		if drone.link < 0.35:
 			draw_string(font, Vector2(0, 112), "LINK WEAK", HORIZONTAL_ALIGNMENT_CENTER, vp.x, 18, Color(1.0, 0.5, 0.2))
 
@@ -254,7 +259,7 @@ func _build_craft() -> void:
 	cam.fov = cfg.camera_fov
 	cam.near = 0.05
 	# Just above and behind the nose, so the warhead and the front arms frame the view.
-	cam.position = Vector3(0.0, 0.085, 0.06)
+	cam.position = CAMERA_AT
 	craft.add_child(cam)
 	world().add_child(craft)
 
@@ -280,6 +285,7 @@ func _on_blend(a: float) -> void:
 	var e: float = a * a * (3.0 - 2.0 * a)
 	var arc: Vector3 = Vector3.UP * sin(a * PI) * 0.35
 	craft.global_position = _launch_from.lerp(_launch_to, e) + arc
+	_was = craft.global_position
 	craft.global_basis = Basis(Vector3.UP, _yaw)
 	if _anim and _clip != &"":
 		_anim.seek(clampf(a * 1.15, 0.0, 1.0) * _clip_len, true)
@@ -314,6 +320,10 @@ func _on_active(real: float) -> void:
 		_yaw -= look.x * rate * real
 		_pitch = clampf(_pitch - look.y * rate * real, -1.35, 1.35)
 	craft.global_basis = Basis(Vector3.UP, _yaw) * Basis(Vector3.RIGHT, _pitch)
+	# It turns every frame but flies on physics steps: the view is drawn in between.
+	var lag: Vector3 = craft.global_basis.inverse() * (_was - craft.global_position) * (1.0 - SmoothMotion.fraction(get_tree()))
+	cam.position = CAMERA_AT + lag
+	_model.position = lag
 	distance = craft.global_position.distance_to(player.global_position)
 	var range_m: float = maxf(body.link_range_m(), 1.0) if body else 100.0
 	var far: float = distance / range_m
@@ -357,6 +367,7 @@ func _physics_process(delta: float) -> void:
 	var want: Vector3 = (craft.global_basis * Vector3(move.x, 0.0, move.y) * cfg.speed + Vector3.UP * lift * cfg.lift_speed) * regen_scale()
 	craft.velocity = craft.velocity.move_toward(want, cfg.accel * delta)
 	var before: float = craft.velocity.length()
+	_was = craft.global_position
 	craft.move_and_slide()
 	for i: int in craft.get_slide_collision_count():
 		var col: KinematicCollision3D = craft.get_slide_collision(i)

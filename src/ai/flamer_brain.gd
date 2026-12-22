@@ -200,6 +200,7 @@ func drop_lighter(vel: Vector3) -> void:
 	rb.linear_velocity = vel
 	rb.angular_velocity = Vector3(_rng.randf_range(-6, 6), _rng.randf_range(-6, 6), _rng.randf_range(-6, 6))
 	rb.add_to_group(&"dropped_guns")
+	SmoothMotion.on(rb)
 	lighter = null
 
 
@@ -339,8 +340,7 @@ func on_can_hit(hit: BallisticHit) -> void:
 		if pd < 16.0:
 			var k: float = 1.0 - pd / 16.0
 			p.add_shake(0.55 * k * k)
-			for pad: int in Input.get_connected_joypads():
-				Input.start_joy_vibration(pad, 0.45 * k, 0.85 * k, 0.22 + 0.18 * k)
+			Rumble.pulse(Vector3(0.45 * k, 0.85 * k, 0.22 + 0.18 * k), Rumble.Rank.HURT)
 	EventBus.blast_heard.emit(hit.shooter if hit else e, at, radius * 8.0)
 	EventBus.shot_fired.emit(hit.shooter if hit else e, at, Vector3.UP)
 

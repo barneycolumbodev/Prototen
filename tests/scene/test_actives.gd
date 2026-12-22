@@ -43,8 +43,8 @@ func _equip(ids: Array[StringName]) -> ActivePart:
 
 
 func _real_wait(seconds: float) -> void:
-	var end: int = Time.get_ticks_msec() + int(seconds * 1000.0)
-	while Time.get_ticks_msec() < end:
+	var end: int = TimeControl.now_ms() + int(seconds * 1000.0)
+	while TimeControl.now_ms() < end:
 		await wait_frames(1)
 
 

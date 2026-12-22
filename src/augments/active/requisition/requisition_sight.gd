@@ -1,6 +1,6 @@
 class_name RequisitionSight
 extends CanvasLayer
-## A radio key over the scanner. Keep the crosshair and the RB swap cue
+## A radio key over the scanner. Keep the crosshair and the RB cues
 ## below it clear. The pilot has a separate sight inside the chassis.
 
 var part: RequisitionKey

@@ -152,6 +152,11 @@ func set_world_param(key: StringName, val: Variant) -> void:
 		m.set_shader_parameter(key, val)
 
 
+## How much of a day map's shadow lift the picture keeps (Red Teak).
+func set_shadow_lift(_keep: float) -> void:
+	pass
+
+
 ## Where Squad.build_cover samples cover: [origin, half extent] pairs.
 func level_cover_regions() -> Array:
 	return cover_regions()
@@ -192,7 +197,7 @@ func _ready() -> void:
 	atmos.config = load(atmos_config_path()) as NightAtmosphereConfig
 	atmos.map = self
 	add_child(atmos)
-	Sfx.set_room(room_size())
+	Sfx.enter_map(scene_file_path.get_file().get_basename(), room_size())
 	if not pending_survival.is_empty():
 		var kd: Doctrine = pending_survival[0]
 		var kg: WeaponData = pending_survival[1]
@@ -229,6 +234,8 @@ func wants_menu() -> bool:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if force_menu or "--menu" in args:
 		return true
+	if BenchFight.wanted_on(scene_file_path):
+		return false
 	if not menu_on_load or not LoadoutStore.enabled():
 		return false
 	for a: String in args:
@@ -437,11 +444,18 @@ func _start_game(survival_mode: bool = false) -> void:
 			player.invulnerable = true
 			spawns_on = true
 			add_child(probe)
+		if arg.begins_with("--bench-fight="):
+			BenchFight.queue = [scene_file_path]
 		if arg.begins_with("--bench="):
 			_quit_after_bench = true
 			spawns_on = false
 			start_benchmark.call_deferred(arg.trim_prefix("--bench=").to_float())
-	if spawns_on:
+	if BenchFight.wanted_on(scene_file_path):
+		var fight := BenchFight.new()
+		fight.map = self
+		fight.player = player
+		add_child(fight)
+	elif spawns_on:
 		_start_spawns.call_deferred()
 
 
@@ -773,15 +787,25 @@ func _build_navigation() -> void:
 	nav_region.navigation_mesh = nm
 	var source: NavigationMeshSourceGeometryData3D = NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(nm, source, self)
+	# The bake can outlive the map. A weak reference knows when it's gone; the
+	# map itself, captured, could by then be some other object in its place.
+	var map_ref: WeakRef = weakref(self)
 	NavigationServer3D.bake_from_source_geometry_data_async(nm, source, func() -> void:
-		if not is_instance_valid(self) or not is_inside_tree() or not is_instance_valid(nav_region):
-			return
-		nav_region.navigation_mesh = nm
-		nav_region.enabled = true
-		# The map needs a sync before paths can be asked for.
-		get_tree().create_timer(0.3).timeout.connect(func() -> void:
-			if is_instance_valid(self) and is_inside_tree():
-				connect_spawns()))
+		var map: ChinatownMap = map_ref.get_ref()
+		if map and map.is_inside_tree():
+			map._on_navigation_baked(nm))
+
+
+func _on_navigation_baked(nm: NavigationMesh) -> void:
+	nav_region.navigation_mesh = nm
+	nav_region.enabled = true
+	# The map needs a sync before paths can be asked for.
+	get_tree().create_timer(0.3).timeout.connect(_on_navigation_ready)
+
+
+func _on_navigation_ready() -> void:
+	if is_inside_tree():
+		connect_spawns()
 
 
 ## Moves every spawn point that has no path to the player start onto the

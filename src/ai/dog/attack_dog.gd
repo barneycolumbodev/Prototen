@@ -117,6 +117,7 @@ func _ready() -> void:
 	cs.shape = cap
 	cs.position = Vector3(0, 0.33, 0)
 	add_child(cs)
+	SmoothMotion.on(self)
 	_build_model()
 	nav = NavigationAgent3D.new()
 	nav.path_desired_distance = 0.6
@@ -677,8 +678,7 @@ func _resolve_bite(damage: float, push: float, reach: float) -> void:
 		bites += 1
 		Sfx.play_at(&"impact_flesh", player.camera().global_position - Vector3.UP * 0.6, 0.0, 0.1)
 		player.add_shake(0.3)
-		for pad: int in Input.get_connected_joypads():
-			Input.start_joy_vibration(pad, 0.6, 0.9, 0.18)
+		Rumble.pulse(Vector3(0.6, 0.9, 0.18), Rumble.Rank.HURT)
 	else:
 		whiffs += 1
 

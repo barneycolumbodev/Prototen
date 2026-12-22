@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="SoundMap" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_map.gd" id="1"]
+[ext_resource type="Script" path="res://src/audio/sound_zone.gd" id="2"]
+[ext_resource type="Resource" path="res://data/audio/spaces/jungle.tres" id="s0"]
+[ext_resource type="Resource" path="res://data/audio/spaces/longhouse.tres" id="s1"]
+[ext_resource type="Resource" path="res://data/audio/spaces/terraces.tres" id="s2"]
+
+[sub_resource type="Resource" id="z0"]
+script = ExtResource("2")
+box = AABB(-13.2, 0.3, -11.7, 14.4, 4.3, 7.4)
+space = ExtResource("s1")
+
+[sub_resource type="Resource" id="z1"]
+script = ExtResource("2")
+box = AABB(-15, -6, 13.5, 75, 36, 56.5)
+space = ExtResource("s2")
+
+[resource]
+script = ExtResource("1")
+space = ExtResource("s0")
+zones = Array[ExtResource("2")]([SubResource("z0"), SubResource("z1")])
+waters = Array[AABB]([AABB(-13, -0.79, 14, 59, 0.42, 11), AABB(-13, -1.39, 19, 59, 0.42, 13), AABB(-13, -1.99, 25.5, 59, 0.42, 12.5), AABB(-13, -2.54, 32.5, 59, 0.42, 11.5), AABB(-38, -4.6, 20, 10, 0.57, 10)])

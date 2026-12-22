@@ -1,13 +1,21 @@
 class_name Switchback
 extends PulsePart
-## Fixed wrist hardware, outside the three selectable slots. The Clinch
-## offers its unused RB press here after checking all close interactions.
+## Trades places with a marked man (docs/design.md §3.4f). An active like any
+## other since 2026-12-22 (owner: "it should only pop up when I have that
+## active equipped and I'm actively pressing the button and then I select a
+## player"). Hold LB: the cuff comes up and marks whoever is nearest the
+## crosshair. Let go and the two of you swap. Let go with nobody marked and
+## nothing is spent. The gun stays in the right hand throughout.
 
 const SOLID := Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS | Ballistics.LAYER_CLIP
 var cfg: SwitchbackData
 var target: CharacterBody3D
+## The man under the crosshair is in reach, but one of you wouldn't fit.
+var no_room := false
 var feedback: SwitchbackFeedback
+var sight: SwitchbackSight
 var _fit_query := PhysicsShapeQueryParameters3D.new()
+var _script_hold := false
 
 
 func _ready() -> void:
@@ -17,6 +25,9 @@ func _ready() -> void:
 	feedback = SwitchbackFeedback.new()
 	feedback.part = self
 	add_child(feedback)
+	sight = SwitchbackSight.new()
+	sight.part = self
+	add_child(sight)
 	player.respawned.connect(_reset)
 
 
@@ -31,17 +42,71 @@ func interrupt() -> void:
 	feedback.clear()
 
 
+## Free hands or not, the cuff needs the operative standing on their own feet.
 func _available() -> bool:
-	return can_start() and can_input() and not player.move_lock and not player.is_mantling() \
+	return can_input() and not player.move_lock and not player.is_mantling() and not player.piloting \
 			and not player.weapon().wheel_open and player.clinch.phase == PlayerClinch.Phase.IDLE
 
 
-## Compare to the whole head-to-chest segment so a near miss between those
-## points counts too. Slight hysteresis keeps crossing enemies from flickering.
-func acquire() -> CharacterBody3D:
+## LB went down. A second press while it's up (tests, demos) lets go.
+func toggle() -> void:
+	if is_running():
+		_let_go()
+	elif _available():
+		super.toggle()
+	else:
+		_on_denied()
+
+
+func _on_start() -> void:
+	# The pip is spent when two people change places, not on looking.
+	target = null
+	Sfx.play_ui(&"wheel_tick", -9.0, 0.02)
+
+
+func _on_active(_delta: float) -> void:
+	pass
+
+
+## Keeps marking without the button (tests, demos).
+func script_hold(on: bool) -> void:
+	_script_hold = on
+
+
+## Mark and let go in the physics step, before any actor moves in it.
+func _physics_process(_delta: float) -> void:
+	if not is_running():
+		return
 	if not _available():
 		target = null
-		return null
+		stop()
+		return
+	acquire()
+	if not _script_hold and not Input.is_action_pressed(Augments.USE):
+		_let_go()
+
+
+func _let_go() -> void:
+	if acquire():
+		charge = maxf(charge - 1.0, 0.0)
+		SwitchbackSight.swaps += 1
+		_exchange(target)
+		stop()
+	else:
+		# Called off: the cuff is ready again at once.
+		sight.miss(no_room)
+		_enter(State.COOLDOWN)
+
+
+func _on_stop() -> void:
+	target = null
+
+
+## The nearest man to the crosshair who can be swapped, or null. Compares the
+## whole head-to-chest segment, so a near miss between those
+## points counts too. Slight hysteresis keeps crossing enemies from flickering.
+func acquire() -> CharacterBody3D:
+	no_room = false
 	var cam := player.camera()
 	var eye := cam.global_position
 	var forward := -cam.global_basis.z
@@ -74,7 +139,8 @@ func acquire() -> CharacterBody3D:
 		best = candidate
 		best_score = score
 	# Never silently substitute a more distant man when the marked one won't fit.
-	target = best if best and _can_exchange(best) else null
+	no_room = best != null and not _can_exchange(best)
+	target = null if no_room else best
 	return target
 
 
@@ -124,31 +190,23 @@ func hazard() -> String:
 	return ""
 
 
-## Recheck on the press, including clearance and EMP. A miss costs nothing.
-func toggle() -> void:
-	if acquire():
-		super.toggle()
-
-
 ## Called in the same physics tick as acquire(), before any actor moves.
-func _on_start() -> void:
-	super._on_start()
+func _exchange(who: CharacterBody3D) -> void:
 	var old := player.global_position
-	var destination := target.global_position
-	var aim: PackedVector3Array = target.call(&"aim_points")
+	var destination := who.global_position
+	var aim: PackedVector3Array = who.call(&"aim_points")
 	var chest := aim[1] - destination
-	target.global_position = old
-	target.velocity = Vector3.ZERO
-	target.reset_physics_interpolation()
-	if target is Enemy:
-		(target as Enemy).displace(cfg.disorient_s)
-	elif target is AttackDog:
-		(target as AttackDog).disorient(cfg.disorient_s)
-	elif target is HunterKiller:
-		(target as HunterKiller).displace()
+	who.global_position = old
+	who.velocity = Vector3.ZERO
+	who.reset_physics_interpolation()
+	if who is Enemy:
+		(who as Enemy).displace(cfg.disorient_s)
+	elif who is AttackDog:
+		(who as AttackDog).disorient(cfg.disorient_s)
+	elif who is HunterKiller:
+		(who as HunterKiller).displace()
 	for hunter: HunterKiller in get_tree().get_nodes_in_group(&"hunters"):
 		hunter.commit_tracking()
 	player.exchange_position(destination, old + chest)
 	feedback.fire(old, destination)
 	rumble(cfg.rumble_fire.x, cfg.rumble_fire.y, cfg.rumble_fire.z)
-	target = null

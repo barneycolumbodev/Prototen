@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="SoundMap" load_steps=17 format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_map.gd" id="1"]
+[ext_resource type="Script" path="res://src/audio/sound_zone.gd" id="2"]
+[ext_resource type="Resource" path="res://data/audio/spaces/street.tres" id="s0"]
+[ext_resource type="Resource" path="res://data/audio/spaces/room.tres" id="s1"]
+[ext_resource type="Resource" path="res://data/audio/spaces/market_roof.tres" id="s2"]
+[ext_resource type="Resource" path="res://data/audio/spaces/hall.tres" id="s3"]
+[ext_resource type="Resource" path="res://data/audio/spaces/alley.tres" id="s4"]
+[ext_resource type="Resource" path="res://data/audio/spaces/open_water.tres" id="s5"]
+
+[sub_resource type="Resource" id="z0"]
+script = ExtResource("2")
+box = AABB(-24, -1, -22, 12, 5.2, 10)
+space = ExtResource("s1")
+
+[sub_resource type="Resource" id="z1"]
+script = ExtResource("2")
+box = AABB(-14.8, -1, -1.6, 31.6, 10, 15.4)
+space = ExtResource("s2")
+
+[sub_resource type="Resource" id="z2"]
+script = ExtResource("2")
+box = AABB(-46.2, -1, -2.2, 26.2, 9.2, 16.4)
+space = ExtResource("s3")
+
+[sub_resource type="Resource" id="z3"]
+script = ExtResource("2")
+box = AABB(-20, -1, -2.2, 5.2, 21, 16.2)
+space = ExtResource("s4")
+
+[sub_resource type="Resource" id="z4"]
+script = ExtResource("2")
+box = AABB(16.8, -1, -2.2, 5.2, 21, 16.2)
+space = ExtResource("s4")
+
+[sub_resource type="Resource" id="z5"]
+script = ExtResource("2")
+box = AABB(3, -1, -28, 3, 21, 16)
+space = ExtResource("s4")
+
+[sub_resource type="Resource" id="z6"]
+script = ExtResource("2")
+box = AABB(-46, -1, -28, 92, 21, 6)
+space = ExtResource("s4")
+
+[sub_resource type="Resource" id="z7"]
+script = ExtResource("2")
+box = AABB(-60, -4, 13.8, 120, 34, 46.2)
+space = ExtResource("s5")
+
+[resource]
+script = ExtResource("1")
+space = ExtResource("s0")
+zones = Array[ExtResource("2")]([SubResource("z0"), SubResource("z1"), SubResource("z2"), SubResource("z3"), SubResource("z4"), SubResource("z5"), SubResource("z6"), SubResource("z7")])

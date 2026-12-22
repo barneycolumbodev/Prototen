@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ViewMotionConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/core/feel/view_motion_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+ceiling_deg = 15.0
+dip_max = 0.19
+shake_deg = Vector3(2.4, 1.8, 1.6)
+shake_stack_share = 0.25
+shake_stack_max = 1.45
+shake_max = 2.0
+shake_fade = Vector2(0.6, 1.6)

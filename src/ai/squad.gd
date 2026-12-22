@@ -362,7 +362,7 @@ func officer_near(e: Enemy) -> bool:
 ## A reaction may supersede generic chatter (contact, man down), but
 ## never triggers a chorus when several men notice the same event.
 func callout(from: Enemy, situation: StringName, force: bool = false, index: int = -1) -> String:
-	var now: float = Time.get_ticks_msec() * 0.001
+	var now: float = TimeControl.now_ms() * 0.001
 	var reactive: bool = situation not in VoiceLines.LEGACY
 	if not force and now - (_last_reaction if reactive else _last_callout) < CALLOUT_GAP:
 		return ""
@@ -376,7 +376,7 @@ func callout(from: Enemy, situation: StringName, force: bool = false, index: int
 
 ## Only the nearest free squadmate with a clear view speaks.
 func witness_callout(situation: StringName, at: Vector3, victim: Enemy, index: int = -1) -> void:
-	if Time.get_ticks_msec() * 0.001 - _last_reaction < CALLOUT_GAP:
+	if TimeControl.now_ms() * 0.001 - _last_reaction < CALLOUT_GAP:
 		return
 	var nearest: Enemy
 	var best: float = INF

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SoundSpace" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_space.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"longhouse"
+room_size = 0.0
+damping = 0.95
+predelay_msec = 4.0
+spread = 0.4
+hipass = 0.0
+echo_db = -6.0
+tail_db = -16.0
+outside_db = -4.0
+concrete = &"concrete"

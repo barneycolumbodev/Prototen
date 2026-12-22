@@ -94,9 +94,7 @@ func _start() -> void:
 	windup_left = cfg.windup / maxf(player.body.stat(&"melee_speed"), 0.1)
 	cooldown = windup_left + recovery()
 	player.stop_sprint()
-	var w: PlayerWeapon = player.weapon()
-	if w and w.cam_recoil:
-		w.cam_recoil.kick(cfg.windup_kick_deg)
+	player.kick_view(cfg.windup_kick_deg)
 	if knife:
 		knife.play(player.body.stat(&"melee_speed"))
 	Sfx.play_ui(&"mw7_swish", -7.0, 0.12)
@@ -133,8 +131,7 @@ func _land() -> void:
 	var cam: Camera3D = player.camera()
 	var w: PlayerWeapon = player.weapon()
 	var dog: AttackDog = dog_target() if e == null else null
-	if w and w.cam_recoil:
-		w.cam_recoil.kick(cfg.camera_kick_deg * (1.0 if e or dog else 0.4))
+	player.kick_view(cfg.camera_kick_deg * (1.0 if e or dog else 0.4))
 	if dog:
 		_land_on_dog(dog)
 		return
@@ -173,8 +170,7 @@ func _land() -> void:
 	Gore.spray(hit_at, across, clampf(push / 8.0, 0.5, 2.0), 8 if lethal else 5)
 	Gore.mist(hit_at, across, 1.0 if lethal else 0.6)
 	TimeControl.hitstop(cfg.hitstop_time * (1.6 if lethal else 1.0), cfg.hitstop_scale)
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, cfg.rumble.x, cfg.rumble.y, cfg.rumble.z)
+	Rumble.pulse(cfg.rumble, Rumble.Rank.HIT)
 	EventBus.slide_impact.emit(e, push)
 	struck.emit(e, dmg, push)
 
@@ -225,6 +221,5 @@ func _land_on_dog(d: AttackDog) -> void:
 	Gore.spray(hit_at, across, clampf(push / 8.0, 0.5, 2.0), 8 if lethal else 5)
 	Gore.mist(hit_at, across, 1.0 if lethal else 0.6)
 	TimeControl.hitstop(cfg.hitstop_time * (1.6 if lethal else 1.0), cfg.hitstop_scale)
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, cfg.rumble.x, cfg.rumble.y, cfg.rumble.z)
+	Rumble.pulse(cfg.rumble, Rumble.Rank.HIT)
 	struck.emit(d, dmg, push)

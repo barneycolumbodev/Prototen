@@ -79,6 +79,7 @@ func _ready() -> void:
 	health = config.health
 	add_to_group(&"enemies")
 	add_to_group(&"hunters")
+	SmoothMotion.on(self)
 	add_to_group(&"aim_assist_targets")
 	collision_layer = Ballistics.LAYER_ENEMY
 	collision_mask = COVER | Ballistics.LAYER_CLIP | Ballistics.LAYER_ENEMY | Ballistics.LAYER_PLAYER
@@ -509,7 +510,11 @@ func _physics_process(delta: float) -> void:
 		kit.update(delta, Vector3.INF, 0.0, Vector3.INF)
 		return
 
+	var cooling := _cooldown
 	_cooldown = maxf(0.0, _cooldown - delta)
+	if piloted and cooling > config.reload_cue and _cooldown <= config.reload_cue:
+		# The breech closes as the rails come back.
+		Sfx.play_ui(&"hk09_load", -9.0, 0.0)
 	ground.tick(self, delta)
 	if flight:
 		flight.tick(self, delta)
@@ -584,7 +589,7 @@ func _physics_process(delta: float) -> void:
 	var aim := pilot.aim if piloted else eye
 	if opponent == player:
 		aim -= Vector3.UP * 0.29
-	var track := facing > 0.88 and (pilot.rail if piloted else visible_now)
+	var track := facing > (config.pilot_arc if piloted else 0.88) and (pilot.rail if piloted else visible_now)
 	match state:
 		State.FLIGHT:
 			if piloted:
@@ -646,7 +651,12 @@ func _physics_process(delta: float) -> void:
 	var flinch := sin(PI * _time / config.stagger_seconds) if state == State.STAGGER else 0.0
 	rig.rotation.x = flinch * 0.19
 	var motor_delta := TimeControl.real_delta(delta) if state == State.STRUGGLE else delta
-	kit.update(motor_delta, _lock, _charge / config.cannon.charge_time, blade)
+	if piloted:
+		# The gun stays up on the pilot's aim, so the slug leaves on the trigger.
+		var up := state == State.SUPPORT or (state == State.FLIGHT and not flight.diving)
+		kit.update(motor_delta, pilot.aim if up else Vector3.INF, rail_ready(), blade)
+	else:
+		kit.update(motor_delta, _lock, _charge / config.cannon.charge_time, blade)
 	if shoot:
 		_fire()
 		if state == State.FLIGHT and not piloted:
@@ -674,9 +684,21 @@ func displace() -> void:
 	_enter(State.STAGGER)
 
 
+## The rails between shots: 0 just after one, 1 ready.
+func rail_ready() -> float:
+	return 1.0 - _cooldown / maxf(0.01, config.cannon.fire_interval - config.cannon.charge_time)
+
+
+## A machine under its own control charges for 1.4 s and warns you with the
+## coil. A pilot's shot goes on the trigger (owner, 2026-12-22): "you don't
+## have to charge up the attack". The time between shots is the same cooldown.
 func _charge_cannon(delta: float, can_track: bool, at: Vector3) -> bool:
 	if _cooldown > 0:
 		return false
+	if piloted:
+		if can_track:
+			_lock = at
+		return can_track
 	var weapon := config.cannon
 	if not _committed and _charge < weapon.charge_time - config.lock_seconds:
 		if not can_track:
@@ -705,6 +727,7 @@ func _fire() -> void:
 	Ballistics.fire(weapon, muzzle, dir, self, muzzle)
 	Fx.muzzle_flash(Transform3D(Basis(Quaternion(Vector3.RIGHT, dir)), muzzle), weapon)
 	if piloted:
+		pilot.fired()
 		# The chassis pickup uses the pilot's dedicated gun voices. A volley
 		# of impacts can't steal the voice or pan it away with the elbow.
 		# The report already contains its own metallic decay.

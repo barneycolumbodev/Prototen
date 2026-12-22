@@ -102,7 +102,7 @@ func _unbind_events() -> void:
 
 
 func _now_sec() -> float:
-	return float(Time.get_ticks_msec()) * 0.001
+	return float(TimeControl.now_ms()) * 0.001
 
 
 func begin(doctrine: Doctrine, gun: WeaponData, active: ActivePartData, seed_value: int = 0) -> void:
@@ -251,7 +251,7 @@ func _on_killed(victim: Node, info: DamageInfo) -> void:
 	var via_snatch: bool = (w != null and w.is_snatched_active()) or (player != null and player.melee_weapon != null and player.melee_weapon.is_active())
 	var via_drone_multi: bool = false
 	if info and info.type == DamageInfo.Type.EXPLOSIVE:
-		var now_ms: int = Time.get_ticks_msec()
+		var now_ms: int = TimeControl.now_ms()
 		if now_ms - _last_blast_kill_ms <= 350:
 			via_drone_multi = true
 		_last_blast_kill_ms = now_ms

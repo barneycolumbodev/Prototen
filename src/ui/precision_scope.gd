@@ -34,8 +34,8 @@ func refresh(w: PlayerWeapon, amount: float, fov: float, lit: Color) -> void:
 	visible = active
 	if not active:
 		return
-	var sway: Vector3 = w.motion.sway.value
-	var kick: Vector3 = w.cam_recoil.value
+	var sway: Vector3 = w.motion.sway_shown()
+	var kick: Vector3 = w.view_kick()
 	var drift := Vector2(-sway.y, sway.z) * 0.16 + Vector2(-kick.y, kick.x) * 0.046
 	drift += Vector2(w.motion.bob.x, -w.motion.bob.y) * 6.0
 	drift = drift.limit_length(0.16)

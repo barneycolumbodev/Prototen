@@ -43,6 +43,7 @@ static func launch(p_data: MeleeWeaponData, p_thrower: Player, origin: Vector3, 
 		right = Vector3.RIGHT
 	tm.global_basis = Basis.looking_at(dir.normalized(), Vector3.UP)
 	tm._build_visual()
+	SmoothMotion.on(tm)
 	return tm
 
 

@@ -53,7 +53,7 @@ func test_the_ground_is_solid() -> void:
 
 
 func test_paths_reach_the_ramp_yard_woods_paddies_and_pit() -> void:
-	await wait_seconds(2.0)
+	await NavWait.ready(map)
 	var m: RID = map.get_world_3d().navigation_map
 	var from: Vector3 = NavigationServer3D.map_get_closest_point(m, ChinatownMap.b2g([2.0, -2.0, 0.0]))
 	for target: Array in [
@@ -69,7 +69,7 @@ func test_paths_reach_the_ramp_yard_woods_paddies_and_pit() -> void:
 
 
 func test_spawns_are_mostly_in_the_woods() -> void:
-	await wait_seconds(2.0)
+	await NavWait.ready(map)
 	assert_gt(map.spawn_points.size(), 18, "spawn points kept after snapping to the navmesh")
 	var woods: int = 0
 	for sp: Vector3 in map.spawn_points:

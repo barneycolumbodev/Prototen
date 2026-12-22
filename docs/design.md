@@ -186,14 +186,16 @@ Owner (2026-11-24): "a self-heal augmentation for a quick chunk of health, but i
 
 [Watch two live swaps](previews/xs4_switchback.mp4) · [See the forearm mechanism](previews/xs4_switchback.png)
 
-The XS-4 is built into the left cuff. It costs no capacity, uses no mount or D-pad slot and leaves both triggers and the selected active alone. The wrist turns up and the two illuminated arrows trade places. When a weapon or another augment needs the arm, the dial stays down and the exchange still works.
+An active like the others since 2026-12-22 (owner: "remove the constant RB symbol hanging next to enemies... It should only pop up when I have that active equipped and I'm like actively pressing the button and then I select a player"). Until then it was built in and marked everyone you looked at. RB no longer has anything to do with it.
 
-Aim near a hostile's chest or head at 2.3–36 m. Cyan and amber chevrons mark the target. Tap **RB** (**F** on keyboard) to trade places. The view lands facing the target with movement still relative to your stick. The target staggers, giving you a moment to act. Close interactions, executions and weapon snatches keep priority. You need clear sight and room at both ends. Blocked attempts cost nothing. Bosses, surrendered or restrained enemies and crews operating a fixed gun are excluded.
+Install it (left wrist, 2 capacity, processing ×1.05) and pick its D-pad slot. **Hold LB**: the cuff comes up beside the gun and cyan and amber chevrons mark the man nearest the crosshair, 2.3–36 m off. **Let go** and the two of you trade places. Look away before you let go and nothing happens. A quick tap swaps with whoever is under the crosshair. The gun stays up in the right hand, and with the left hand busy the cuff works out of sight. With LB up the screen shows nothing.
+
+The view lands facing the target with movement still relative to your stick. The target staggers, giving you a moment to act. You need clear sight and room at both ends (NO ROOM). Only an actual swap spends the charge. Bosses, surrendered or restrained enemies and crews operating a fixed gun are excluded. The words LET GO TO SWAP show for the first three swaps, then only for a moment as the mark changes.
 
 - **INCOMING** means you're in a grenadier's landing circle. Wait for the shell to come down, then swap the grenadier into his own blast.
 - **RAIL LOCK** means an HK-09 is charging on your position. Swap with a guard and the cannon finishes its shot at the old lock. Swap with the flying HK-09F itself to interrupt the shot and take its altitude.
 
-One charge takes about four real seconds to recover. Recharge bonuses and Survival refills apply. EMP interrupts the cuff and recharge jamming pauses the refill. Tune it in `data/player/xs4_switchback.tres`. The tests in `tests/scene/test_switchback.gd` use the live projectile and blast simulation in Range 7.
+One charge takes about four real seconds to recover. Recharge bonuses and Survival refills apply. EMP interrupts the cuff and recharge jamming pauses the refill. Tune it in `tools/parts/gen_parts.py` (`data/body/parts/xs4_switchback.tres`). In Survival it drops from wave 1 with three marks (§8.3) and is one of Velocity's starters. The tests in `tests/scene/test_switchback.gd` use the live projectile and blast simulation in Range 7.
 
 ### 3.4a Parts system and the operative (built 2026-11-05)
 
@@ -423,7 +425,7 @@ The owner described two combinations. They are benchmarks for the systems, built
 
 ### 4.5a Glock 22 with a switch
 
-Owner, 2026-11-12: a Glock with a dropped-in auto sear, chambered in .40 S&W, at a realistic but high fire rate. Full auto at 1,200 rpm (switched Glocks run about 1,100–1,300), a 22-round factory extended magazine (empty in about 1.1 s), 180 gr at 300 m/s. Hits harder per round than the Five-seveN but penetrates less; the muzzle climbs hard and walks sideways, so it's a close-range room-clearer. Unsuppressed; its shot from real recordings since 2026-11-27 (§4.14; reload beats still `raw_assets/audio/build_glock_sfx.py`). Tuning in `data/weapons/glock22.tres`; seventh slot on the wheel, after the MP5.
+Owner, 2026-11-12: a Glock with a dropped-in auto sear, chambered in .40 S&W, at a realistic but high fire rate. Full auto at 1,200 rpm (switched Glocks run about 1,100–1,300), a 22-round factory extended magazine (empty in about 1.1 s), 180 gr at 300 m/s. Hits harder per round than the Five-seveN but penetrates less; the muzzle climbs hard and walks sideways, so it's a close-range room-clearer. Unsuppressed; its shot from real recordings since 2026-11-27 (§4.14, its reload too). Tuning in `data/weapons/glock22.tres`; seventh slot on the wheel, after the MP5.
 
 - Model, second version (owner, 2026-11-12: the first one "looked like a Roblox gun... a piece of polygon chunk"; asked for a faithful Glock at the Five-seveN's level of realism, same mechanics): `raw_assets/weapons/glock22/build.py` → `assets/weapons/glock22/`. A Glock 22 Gen 4 to Glock's published dimensions (slide 186.5 × 25.5 mm, 114 mm barrel, 165 mm sight radius, bore 10 mm under the slide top). The polymer frame is one signed-distance sculpt, so grip, dust cover, beavertail and trigger guard blend like a moulded part: three Gen 4 finger grooves, the backstrap hump, flared magazine well with the side cut-outs, squared trigger guard, single-slot rail, rough-texture (RTF) panels, the circle-G emblem. Steel parts are hard-surface: boxy slide with Gen 4 top and nose bevels, nine rear serrations, ejection port with the barrel hood, extractor, slide-stop notch, "GLOCK 22 Gen4 / AUSTRIA .40" and a serial; steel night sights (U-notch rear with two tritium dots, dot front post); safe-action trigger with its blade, slide stop, takedown tabs, pins, magazine catch; guide rod in the nose. The switch replaces the slide cover plate: a machined back plate with the sear block and a selector lever reaching out past the right side. The 22-round magazine sticks out 40 mm (witness holes, front rib, floor plate, a round on top for reloads). 12.4k triangles, 4K baked maps (2K on the phone). Grip on the Five-seveN's grip line so the shared pistol hands close on it; sight line 16.3 mm over the bore (`ads_eye_position` in `data/weapons/glock22.tres`).
 - **Model, third version, traced from photos (owner, 2026-12-03):** "meticulously make new 3D models for the Glock pistol and the 5.7 pistol using the same methods that you did for the AUG and the SPAS 12". No gameplay change. The second version's slide came out 8 mm too tall and its grip, guard and sights were drawn by eye. Now (`raw_assets/weapons/glock22/trace.py` → `outline.json` → `build.py`): every side outline is traced from a left-side photo of a real Gen 4 Glock 17 ("GLOCK 17 Gen 4 Pistol MOD 45160305.jpg", UK MOD, OGL; the G22 has the same frame and, outside, the same slide) at 7.53 px/mm (the 186.5 mm slide; it gives Glock's 202 mm length and 139 mm height); the right side (port, extractor, "MADE IN AUSTRIA" stamp) from the MOD's right-side photo. Frame and slide are signed-distance sculpts of the traced outline: the rounded dust-cover nose and its rail grooves, the squared guard with the hooked front, the beavertail, the three finger grooves, the backstrap seam and hump, the RTF texture, the flared magazine well; seven rear V-grooves (the photo's count), the Gen 4 top bevel, the slide-stop notch with the stop's tip in it, the recessed slide lock, the serrated slide stop, three pins, the Gen 4 magazine catch, the GLOCK logos, "22 Gen4 AUSTRIA .40". Kept: the switch, the 22-round magazine 40 mm out, tritium night sights. Sight line 12.4 mm over the bore at the front post's top (was 16.3; the rear blades stand 1.2 mm higher, the dot in the U), muzzle 0.099 m. `docs/previews/glock22_overlay.png` shows the model's outline on the photo.
@@ -432,7 +434,7 @@ Owner, 2026-11-12: a Glock with a dropped-in auto sear, chambered in .40 S&W, at
 ### 4.6 MP5/SD-L submachine gun (built 2026-11-12)
 
 - Owner (2026-11-12): "a very detailed mp5, with a red dot sight, suppressor, under barrel green laser. It must have great hipfire spread, really need to fill the niche of high mobility run and gun, contained hipfire, which is accurate to the green laser, even while moving, jumping, or walk running." First the baked model only, then (same day) "rig it up and make it functional in game with the strengths I detailed".
-- Model *(Claude's reading)*: `raw_assets/weapons/mp5/build.py` → `assets/weapons/mp5/`. MP5A3 / Navy pattern: stamped receiver with the rounded top, ejection port with the bolt showing, cocking tube with its slot, hold-open notch and handle, drum rear sight and hooded front post, polymer trigger housing with ambidextrous selector and bullet pictograms, collapsed retractable stock, curved 30-round magazine. An enclosed red-dot sight on a receiver-top rail, a quick-detach suppressor, the LA-9G green laser on a rail under the handguard (pressure pad and cable), the MG42's vertical foregrip behind it. 21.7k triangles, 4K baked maps (2K on the phone). Arms `raw_assets/characters/fp_arms_mp5/build.py` (the Saiga hold, foregrip 50 mm further back). The shots and decay use an MP5A3 firing blanks, filtered for the suppressor (§4.14). The reload beats and HK slap on empty reloads are synthesized.
+- Model *(Claude's reading)*: `raw_assets/weapons/mp5/build.py` → `assets/weapons/mp5/`. MP5A3 / Navy pattern: stamped receiver with the rounded top, ejection port with the bolt showing, cocking tube with its slot, hold-open notch and handle, drum rear sight and hooded front post, polymer trigger housing with ambidextrous selector and bullet pictograms, collapsed retractable stock, curved 30-round magazine. An enclosed red-dot sight on a receiver-top rail, a quick-detach suppressor, the LA-9G green laser on a rail under the handguard (pressure pad and cable), the MG42's vertical foregrip behind it. 21.7k triangles, 4K baked maps (2K on the phone). Arms `raw_assets/characters/fp_arms_mp5/build.py` (the Saiga hold, foregrip 50 mm further back). The shots and decay use an MP5A3 firing blanks, filtered for the suppressor (§4.14). The reload beats and the HK slap on empty reloads are cut from an MP5A3 reload (§4.14).
 - Handling *(Claude's reading of "run and gun")*: 9×19 at 400 m/s (8 g, 640 J, about two torso hits on a gunman), 800 rpm full auto, 30 + 1, handgun proficiency (submachine guns count as handguns). No carry penalty at all; draw 0.3 s, holster 0.16 s, to the sights in 0.14 s, 85 % speed aimed. Hip cone 0.45° standing, +0.2° walking, +0.35° in the air, bloom 0.05° a round up to 0.5°: moving or jumping it is tighter than any other gun's (tested). Light recoil (0.32° a round, fast spring). Values in `data/weapons/mp5.tres`.
 - Run and gun: the trigger doesn't end a sprint (`sprint_fire`); the gun comes up out of the sprint pose while you fire and you keep sprint speed. Aiming still ends a sprint. Every other gun still drops the sprint to fire.
 - Laser = where the rounds go: the rounds and the laser share one aim line (`PlayerWeapon.aim_forward()`). It follows 60 % of the gun's sway and pose turn (so the dot drifts a little when you whip the view round and settles), but not walk bob, landing or the viewmodel's recoil flip, so running and jumping don't move it. The dot is the centre of the shot cone at the hip and aimed; while it's on a surface the hip reticle is hidden. Tested: a jumping, strafing burst stays within half the cone of the dot; on a wall 28 m away while strafing and jumping every round landed within 0.4 m of it; a running gunman at 10 m dropped in 2 rounds. The beam is faint (a 5 mW laser), brightest near the gun; the dot is a green disc about 0.9° across. It swings with the gun during reloads and the sprint pose, and goes off while the gun is down (switching, the knife, an active part holding the hands).
@@ -578,6 +580,30 @@ The table tracks the actual recording behind each shot. **Proxy** means the sour
 
 `tests/unit/test_audio_feedback.gd` checks that the firearm banks load with their intended tails, that consecutive automatic rounds use different takes and that muting effects leaves the voice bus alone.
 
+**Hands (polish pass, 2026-12-22).** Trigger, magazine and bolt sounds come from `raw_assets/audio/build_handling_sfx.py`: one table for all nine magazine guns, one recording a gun, no take used by two guns. Before, five guns shared the pistol's takes at different speeds, the Fenrir was the M14 pitched up, the Kestrel the pistol's plain cuts and the Glock had none of its own.
+
+| Gun | Whose hands these are |
+|---|---|
+| Five-seveN | S&W M&P 40 Shield, recorded close; the slide release is a real Five-seveN |
+| Glock 22 | S&W M&P 9 M2.0, recorded in a room: rounder and duller |
+| MP5/SD-L | A designed MP5A3 reload |
+| Steyr AUG | An MP7 replica: a polymer shell, hollow at 480 Hz |
+| M14/P | A steel rifle replica whose magazine is rocked in; the trigger is a Remington 870's hammer |
+| Saiga-12K | A stamped steel receiver; the trigger is a 12 gauge pistol's |
+| MG42/A | An M60's cover, belt and charging handle |
+| Fenrir | A carbine replica, damped and tight |
+| Kestrel | An RPG-7 being loaded, slowed to about 0.7; the bolt release a Remington 870 rack, slowed |
+
+Every gun gets the same loudness per cue (the table `LEVELS`), so a reload never sits higher for one gun than another; the Fenrir and Kestrel are 2 dB up. `raw_assets/audio/likeness.py` measures how alike the guns come out (the mean, over all pairs, of the largest normalised cross-correlation). For the first six guns, dry fire went 0.17 → 0.36 (PR #104) → 0.13 and magazine in 0.12 → 0.25 → 0.11; no cue of all nine is over 0.15. Run it with `--target=0.16` after changing any of them.
+
+**What a round hits (polish pass, 2026-12-22).** `raw_assets/audio/build_impact_sfx.py`: thirteen banks, three takes each, made to come apart above 500 Hz, where a phone speaker works. Wood is a dry knock, plasterboard paper and powder, earth a dull puff with nothing over 3 kHz, a man a thwack and then the wet part, glass a burst and then falling shards, sheet metal a clang that dies fast, a tin one light note.
+
+- **Steel rings once.** The first round into a range plate plays `impact_steel_ring` (1.6 s); any more within `ring_gap` (1.4 s) of each other and `ring_radius` (1.2 m) play the damped clank (`data/audio/mix.tres`). The ring stays off the street: posts and containers use `metal`.
+- **Each map names its own ground** (`data/audio/maps/<scene>.tres`, `SoundMap`): bare concrete is wet on Harbour Street (`concrete_wet`: the crack inside a slap of water, then drops), marble in the Golden Dragon's lobby (`tile`), dry under a roof. Red Teak's paddies and mine pond are boxes of water: rounds and boots splash (`impact_water`, `step_water`). Marble has its own footstep (`step_tile`).
+- **Red Teak's ground was concrete.** Its collider said `earth`, which wasn't in the surface library, so rounds cracked and boots clicked on soil. `data/surfaces/earth.tres` has concrete's ballistics unchanged and earth's sound, dust and holes.
+
+`python3 raw_assets/audio/likeness.py --materials` compares every material with its own takes and with the others, above 500 Hz. Each one is nearer to itself (0.53 to 0.97) than to any other (0.63 at most, wood and plasterboard). Before, concrete was nearer to plasterboard (0.54) than to itself (0.49).
+
 ### 4.15 The bolter (owner, 2026-12-05)
 
 Owner: "a realistic adaptation of a Belisarius Cawl pattern bolter, the standard one that Primaris Marines currently use in the lore, for our operative as a special weapon ... in the full release, we probably will have to change the name ... for now, we can just call it the bolter. The key is that I need it to perform exactly like a bolter does in 40K. And additionally, I need it to be a difficult to wield weapon like the MG42, but probably even more ... based on my strength ... recreate both the full appearance and functionality of a Cawl pattern bolter ... do the method where you do the tracing like you did with the SPAS 12 and the AUG." Then: "Absolutely not an original shape ... exactly a Cawl pattern bolter. Trace it just like the real guns." A novelty weapon that may not make the final cut. **The design and the name are Games Workshop's; both change or get licensed before any release (§13 of CLAUDE.md, CREDITS.md).**
@@ -697,6 +723,24 @@ All powered rounds cycle the lever at 2.5× speed, with 55% less camera kick at 
 Range previews include a [Roll Call screenshot](previews/governor_roll_call.png) and a [Kickback gameplay clip](previews/magnum_kickback.mp4).
 
 Shared timing lives in `data/input/active_reload.tres`. Each perk uses the weapon's own `data/weapons/*.tres` multipliers.
+
+### 5.3b Rumble and camera shake, one place each (polish plan E1, E2; 2026-12-22)
+
+**Rumble** (`Rumble`, `src/core/feel/rumble.gd`, tuning and patterns `data/input/rumble.tres`). The engine keeps one command per controller, so a footstep or a hit tick used to cut off an explosion. Every event now goes through one mixer:
+
+- An event is a strength for each motor and a length, exactly as the weapon and part data had them. Alone, it feels as it did before.
+- Events rank as step, gear, gun, hit or hurt. Within a rank the stronger one wins on each motor. An event of another rank running at the same time adds a fifth of its strength on top, up to full.
+- It runs in real time, so slow motion and hit-stop don't stretch or drop a pulse. It stops on pause, when the map changes and when the app loses focus.
+- Settings → `vibration` (off, low 45 %, full) applies in this one place. `Rumble.preview()` plays a sample in the paused menu.
+- Patterns by name: `light_tap` (a round going in), `heavy_thud` (a blade or fist in you), `tear` (a blade wrenched free), `saw` and `heartbeat`. Each is a list of steps in the `.tres`.
+
+**Camera** (`ViewMotion`, `src/core/feel/view_motion.gd`, tuning `data/player/view_motion.tres`). Blast shake, blows given and taken, landings, the body's lunges and the gun's recoil add up in one place before they turn the view.
+
+- **A ceiling.** Together they turn the view at most 15° off the aim. One event that is stronger alone (the boss's ground pound, a blade wrenched free) still shows whole. Recoil counts against the ceiling and is never cut. Stacked blasts stop at a shake strength of 1.45, where three grenades used to reach 1.75 and up. The view sinks 19 cm at most.
+- **One event alone looks as it did.** The kicks that aren't recoil have their own spring, tuned like that of the gun in hand, so the sum of the two is the old motion.
+- **The aim stays put.** `Player.yaw` and `pitch` are never written by any of it, and the view always returns to them. Rounds leave through the centre of the view, as they always have.
+- **Settings → `camera_motion`** (off, reduced 40 %, full) scales everything but recoil: shake, blows, head bob, landing dips, strafe, slide and wall-run roll, field-of-view punches, and the bob and sway of the gun and arms. The sway stays for guns whose rounds follow it (`aim_follows_gun`), as does the tremor of a gun too heavy for the arms, because those are gameplay. Aiming's zoom isn't touched.
+- A new kick: `player.kick_view(deg)`. A new shake: `player.add_shake(strength)`. Only a shot kicks `PlayerWeapon.cam_recoil`.
 
 ### 5.4 First-person animation
 
@@ -970,6 +1014,19 @@ Owner, 2026-12-01: now that enemy weapons are real 3D models, hitting an enemy "
 - **Audio & tuning:** 38 synthesized clips (`raw_assets/audio/build_snatch_sfx.py` → `assets/audio/sfx/{snatch_*,axe_*,cleaver_*,melee_*}`), plus Ithaca 37 pump rack fallback to `spas12_pump_*` in `Sfx`. Live tunable under **Pause → Tuning → Snatch** (pop chances, upward/toward velocities, gravity scale, reach/cone, ground grace, draw/return boosts, empty discard delay).
 - **Evidence:** `tests/unit/test_snatch.gd` and `tests/scene/test_snatch.gd`; cloud capture demo `-- --demo=snatch` (`src/core/debug/snatch_demo.gd`); in-engine contact sheet `docs/previews/snatch_ingame.png`.
 
+### 5.8 Smooth between steps (polish plan C1, 2026-12-22)
+
+The world advances 60 times a second; the camera is drawn in between. Until now men, bodies, thrown weapons and casings weren't, so on the phone's 120 Hz screen (or at 40 fps) a running man moved 70 mm on one frame and 0 on the next while the view glided. The engine's 3D interpolation is now on, but only for what opts in (`SmoothMotion`, `src/core/smooth_motion.gd`; the scene root is off, so the player, the maps and the first-person arms, which smooth themselves, are untouched).
+
+- **On:** triad men, dogs, the HK-09 (off while the player pilots it), knocked-loose and thrown weapons, gibs, debris, grenades, plasma, the EMP charge, ammunition pouches, lifts, range props, the contact shadows, dropped jet and flamer hardware. Spent casings are drawn from the same fraction by `Fx`.
+- **What's hit never moves.** Interpolation changes only what is drawn: `global_transform`, the hit zones, muzzles, plates and everything the AI reads keep the true position. Things the camera has to line up with (the hand on a held man's neck, the marker over the last man) ask `SmoothMotion.drawn_point()`.
+- **`DrawnPose`** (`src/ai/drawn_pose.gd`) runs last in the skeleton's update, after the hit zones have taken their places, and changes the drawn skeleton only. It draws a falling body between steps (the simulator moves bones on steps, not the node), and splits the difference between a man's aim (set on steps) and his facing (drawn in between) over torso, neck and gun, or they would shiver against his legs while he turns.
+- **No smear:** entering the tree, a spawner's relocation, swaps and throws reset the interpolation. The boss entrances run without it.
+- **Left on steps on purpose:** bolter bolts, tracers and trails. They cross metres a step, and their trails end at the true position.
+- `-- --no-smooth` switches it off for a comparison. Trace at 120 fps, a running man: before 0, 70, 0, 70 mm a frame; after 35, 35, 35. A falling head: before 0, 67, 0, 66; after 34, 34, 34. Test: `tests/scene/test_smooth_motion.gd`.
+
+**First uses paid before the fight (polish plan C3, part, 2026-12-22).** Measured headless in the cloud (`--perf`), the longest frames of a fight were things loaded the first time they were needed. A gun's shot read from storage held one frame for about 175 ms; now `SfxLoader` reads every sound bank on a thread as the game starts. A man's merged meshes were packed on the main thread when he arrived and when he lost his first limb; now `TriadMeshBaker` finishes them on its thread. A new body's vertices and a gun's flattening waited for his first spawn; now `RoleWarmup.run()` does them when the spawner starts (23 steps, 140 ms in the cloud for the whole Survival roster), and a loading screen can run `RoleWarmup.steps()` one a frame before that. Still in one frame: building a man's body on arrival.
+
 ## 6. Art direction
 
 Decided: see "Visuals" in §2. No anime or cel shading.
@@ -999,6 +1056,13 @@ Asked for 2026-11-27: "Adaptive Industrial Combat Score & Event Stingers". Comba
 - Baked lighting with a few dynamic lights. Height fog, dust, smoke, sparks, emissive lights, color grading.
 - Effects built from meshes with scrolling textures, not huge particle counts.
 - Heavy, worn, industrial hardware. Explore palettes with test renders in M4.
+
+### 6.2 Picture and edges (2026-12-22, docs/polish-plan.md A5, B1, B3)
+
+- **Fixed views.** `tools/views.sh <out> [before]` captures 24 fixed views (8 per map, `tools/views/views.json`) and measures contrast, edge detail and the darkest and brightest 1 %. `SET="picture=1"` changes a setting for that capture only.
+- **Edges** (`Settings.anti_aliasing`): 4x MSAA by default, SMAA or off. In the captures MSAA closes broken cables and smooths beams and leaves (alpha to coverage on the foliage). In the engine source the Mobile renderer keeps its single render pass with MSAA, which suits a tile GPU, while SMAA forces separate full-screen passes. Neither has been measured on the phone, and SMAA hasn't been captured. The project setting matches the default because shaders are built for it while a map loads.
+- **Picture** (`Settings.picture`): Deep (default) and Open, which keeps the values of PR #104. Deep is a `PictureLook` inside each map's `NightAtmosphereConfig` .tres: exposure, a black point, contrast, one colour contrast per map, and fog that starts 12 to 14 m out. `Settings.brightness_gain()` is the last multiplier; step 0 is 1.0.
+- **Known, not fixed.** The hotel's `lightmap.png` was baked for an older unwrap than the shipped mesh (about 17 % of the texels its surfaces use are black), so some pillar faces get no light: it needs `raw_assets/levels/hotel/bake.py` run again, not a brighter shadow. FSR 1 doesn't exist in the Mobile renderer of Godot 4.7.2 (it falls back to bilinear), so `Settings.upscaler` does nothing yet and "Sharp" needs a sharpening pass of our own.
 
 ## 7. Maps
 
@@ -1148,6 +1212,7 @@ First pass at the marks *(proposal; values in the part files)*:
 | PS-2 Acoustic/Thermal Lure | 1 puck, 6 s, no flash | 2 pucks, 7.5 s, 4 m flash | 2 pucks, 9 s, 5.5 m flash |
 | PD-6 Piledriver | 8 s, 72 punch, 165 full slam over 4 m | 10 s, 88 punch, 205 over 5 m | 12 s, 105 punch, 245 over 6 m |
 | CW-7 Crosswire | 6 s, 42 shock, 105 burst over 2.8 m | 8 s, 54 shock, 130 over 3.5 m | 10 s, 65 shock, 160 over 4.2 m |
+| XS-4 Switchback | 18 m reach, 8 s to recharge, 0.5 s stagger | 26 m, 5.6 s, 0.65 s | 36 m, 4 s, 0.8 s |
 | BL-8 Breakwater | 6 s, 12 hits, 8 m push | 8 s, 18 hits, 11 m push | 10 s, 24 hits, 14 m push |
 
 ### 8.4 Field Terminal requisitions (the reward table)
@@ -1401,7 +1466,7 @@ Anyone firing back can still hit the machine. It keeps every dent, its weapon re
 | Pad | Desktop | Function |
 | --- | --- | --- |
 | Left / right stick | WASD / mouse | Drive and look. The scanner can turn ahead of the chassis. |
-| Hold RT | Hold left mouse | Charge the rail cannon. Track until the diamond freezes, then move off the firing line. Releasing early cancels before lock. |
+| RT | Left mouse | Fire the rail cannon. No charge: the slug and the report go on the trigger (owner, 2026-12-22). The rails take 2.2 s to come back, and a breech clunk says they're ready. Hold RT to keep firing. |
 | RB or R3 | F or V | Sweep the saw through a 126° arc on foot. Start the cut before you reach the target. |
 | LT on foot | Right mouse | Load one leg and stamp. The shock launches nearby fighters into walls. A jump or solid cover beats it. |
 | L3 on foot | Shift | Brace and sprint. After 1.25 m of run-up, ram each target once. Tap again or pull back to brake. |
@@ -1416,7 +1481,7 @@ Anyone firing back can still hit the machine. It keeps every dent, its weapon re
 
 **Survival.** Look for the key from wave 4, particularly on the Handler track. Wave 6 introduces the ground chassis, wave 7 the turbine frame. They share one slot, ground on even waves and flight on odd ones. A map needs a concealed spawn with enough overhead clearance.
 
-Both operators use the same [spring drive](../src/ai/hk09/ground.gd), [lift frame](../src/ai/hk09/flight.gd), armature, weapon charge, cover checks and damage rules. Tune the two drives in `data/enemies/hk09_ground.tres` and `data/enemies/hk09f.tres`, the scanner in `data/enemies/hk09.tres`, and radio marks in `tools/run/gen_pool.py`. The instrument lettering is built by `raw_assets/ui/hk09/build.py`.
+Both operators use the same [spring drive](../src/ai/hk09/ground.gd), [lift frame](../src/ai/hk09/flight.gd), armature, cover checks and damage rules. Only the pilot skips the charge: a machine under its own control still charges for 1.4 s with the coil whine as your warning, and both wait the same 2.2 s after a shot. While you pilot, the gun arm stays up on your aim, the view no longer zooms or slows as you pull the trigger, and a pull while the hull is still turning fires when it comes round. Tune the two drives in `data/enemies/hk09_ground.tres` and `data/enemies/hk09f.tres`, the scanner in `data/enemies/hk09.tres`, and radio marks in `tools/run/gen_pool.py`. The instrument lettering is built by `raw_assets/ui/hk09/build.py`.
 
 ### 8.9 What was built first (2026-11-15)
 

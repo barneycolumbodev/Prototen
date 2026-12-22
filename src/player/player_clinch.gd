@@ -591,8 +591,6 @@ func _update_prompt() -> void:
 		if mesh and mesh.mode == MeshArm.Mode.HOLDING and mesh.victim:
 			prompt = &"clinch"
 			prompt_target = mesh.victim
-		else:
-			_offer_swap()
 		return
 	var d: AttackDog = dog_target()
 	if d:
@@ -605,7 +603,6 @@ func _update_prompt() -> void:
 		return
 	var e := prompt_target as Enemy
 	if e == null:
-		_offer_swap()
 		return
 	prompt_brace = e.brace_against(player.global_position, cfg)
 	if e.boss and not e.boss.is_down():
@@ -614,13 +611,6 @@ func _update_prompt() -> void:
 		prompt = &"catch" if e.in_air() else &"clinch"
 	else:
 		prompt = &"braced"
-
-
-## Last in the RB priority order. A deployed forearm can still pulse the cuff.
-func _offer_swap() -> void:
-	prompt_target = player.augments.switchback.acquire()
-	if prompt_target:
-		prompt = &"swap"
 
 
 # ------------------------------------------------------------------ RB from empty hands
@@ -645,8 +635,6 @@ func _press() -> void:
 		var mesh: MeshArm = left_part as MeshArm
 		if mesh and mesh.mode == MeshArm.Mode.HOLDING and mesh.victim:
 			_hand_off(mesh)
-		else:
-			player.augments.switchback.toggle()
 		return
 	var d: AttackDog = dog_target()
 	if d:
@@ -658,7 +646,6 @@ func _press() -> void:
 		return
 	var e := opponent as Enemy
 	if e == null:
-		player.augments.switchback.toggle()
 		return
 	var brace: float = e.brace_against(player.global_position, cfg)
 	if not e.boss and grip() >= brace:
@@ -1161,14 +1148,14 @@ func _watch_thrown(move: StringName) -> void:
 		if victim and is_instance_valid(victim):
 			_count_kill(victim, move)
 		return
-	_thrown_at_ms = Time.get_ticks_msec()
+	_thrown_at_ms = TimeControl.now_ms()
 	_thrown_move = move
 	if not victim.died.is_connected(_on_thrown_died):
 		victim.died.connect(_on_thrown_died, CONNECT_ONE_SHOT)
 
 
 func _on_thrown_died(e: Enemy) -> void:
-	if Time.get_ticks_msec() - _thrown_at_ms < 4000:
+	if TimeControl.now_ms() - _thrown_at_ms < 4000:
 		_count_kill(e, _thrown_move)
 
 
@@ -1756,12 +1743,12 @@ func _update_hand() -> void:
 		_brace_hand.transform = Transform3D(Basis(along, up, -along.cross(up)), brace - along * 0.095)
 	elif is_holding():
 		if dog and is_instance_valid(dog):
-			collar = dog.head_position() + Vector3.DOWN * 0.08
+			collar = SmoothMotion.drawn_point(dog, dog.head_position() + Vector3.DOWN * 0.08)
 		elif victim and is_instance_valid(victim):
 			# Round his neck from behind (ClinchConfig hand_*: out to his left, ahead, up).
 			var fwd: Vector3 = _flat_forward()
 			var left: Vector3 = Vector3(fwd.z, 0.0, -fwd.x)
-			collar = victim.body.bone_position(&"neck") + (left * cfg.hand_side + fwd * cfg.hand_ahead + Vector3.UP * cfg.hand_up) * victim.config.body_scale
+			collar = SmoothMotion.drawn_point(victim, victim.body.bone_position(&"neck")) + (left * cfg.hand_side + fwd * cfg.hand_ahead + Vector3.UP * cfg.hand_up) * victim.config.body_scale
 	elif phase == Phase.WRENCH and _wrench_boss and is_instance_valid(_wrench_boss):
 		collar = _wrench_boss.body.bone_position(&"forearm.R")
 	if collar != Vector3.INF:
@@ -1791,13 +1778,8 @@ func _update_hand() -> void:
 # ------------------------------------------------------------------ feel
 
 func _rumble(r: Vector3) -> void:
-	if r.z <= 0.0:
-		return
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, r.x, r.y, r.z)
+	Rumble.pulse(r, Rumble.Rank.HIT)
 
 
 func _kick(deg: Vector3) -> void:
-	var w: PlayerWeapon = player.weapon()
-	if w and w.cam_recoil:
-		w.cam_recoil.kick(deg)
+	player.kick_view(deg)

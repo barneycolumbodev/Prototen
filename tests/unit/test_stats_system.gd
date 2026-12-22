@@ -37,6 +37,10 @@ func test_library_has_every_part_file_and_every_location() -> void:
 			assert_not_null(lib.find(p.id), "%s is in the library" % p.id)
 	assert_eq(lib.parts.size(), files)
 	for loc: int in PartData.Location.values():
+		if loc == PartData.Location.INTEGRATED:
+			# The RX-9's own socket in a run (RunState._active_for_run). Nothing you install goes there.
+			assert_eq(lib.at(loc).size(), 0)
+			continue
 		assert_gt(lib.at(loc).size(), 0, "something fits %s" % PartData.location_name(loc))
 
 

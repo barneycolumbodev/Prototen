@@ -18,6 +18,7 @@ func _ready() -> void:
 	collision_layer = Ballistics.LAYER_PROPS
 	collision_mask = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS | Ballistics.LAYER_DEBRIS
 	_home = global_transform
+	SmoothMotion.on(self)
 
 
 func on_ballistic_hit(hit: BallisticHit) -> void:
@@ -44,3 +45,4 @@ func _physics_process(delta: float) -> void:
 		linear_velocity = Vector3.ZERO
 		angular_velocity = Vector3.ZERO
 		global_transform = _home
+		reset_physics_interpolation()

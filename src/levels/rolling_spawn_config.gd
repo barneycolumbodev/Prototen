@@ -51,11 +51,33 @@ func opening_role(r: float) -> String:
 	return pick_role(r)
 
 
+const PICKED: Array[String] = ["gunman", "enforcer", "hatchet_man", "attack_dog", "flamer", "bruiser", "grenadier", "mg42_gunner", "kite", "hornet"]
+
+
+func _weights() -> Array[float]:
+	return [gunman_weight, enforcer_weight, hatchet_man_weight, attack_dog_weight, flamer_weight,
+			bruiser_weight, grenadier_weight, mg42_team_weight, kite_weight, hornet_weight]
+
+
+## The roles this mix can send that are men (dogs and robots have no wardrobe).
+## The gunman is always one: he stands in for a role that doesn't fit.
+func men() -> Array[String]:
+	var out: Array[String] = ["gunman"]
+	var weights: Array[float] = _weights()
+	for i: int in PICKED.size():
+		if weights[i] > 0.0 and PICKED[i] not in out and PICKED[i] != "attack_dog":
+			out.append(PICKED[i])
+	if red_pole_weight > 0.0:
+		out.append("red_pole")
+	if mg42_team_weight > 0.0:
+		out.append("mg42_loader")
+	return out
+
+
 func pick_role(r: float) -> String:
 	# Red Pole last: what's left over.
-	var names: Array[String] = ["gunman", "enforcer", "hatchet_man", "attack_dog", "flamer", "bruiser", "grenadier", "mg42_gunner", "kite", "hornet"]
-	var weights: Array[float] = [gunman_weight, enforcer_weight, hatchet_man_weight, attack_dog_weight, flamer_weight,
-			bruiser_weight, grenadier_weight, mg42_team_weight, kite_weight, hornet_weight]
+	var names: Array[String] = PICKED
+	var weights: Array[float] = _weights()
 	var total: float = red_pole_weight
 	for w: float in weights:
 		total += w

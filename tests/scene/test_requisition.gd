@@ -81,7 +81,7 @@ func test_lost_lock_costs_nothing_then_mark_two_drives_the_actual_cannon() -> vo
 	assert_eq(bot.link_duration, 25.0)
 	bot.set_physics_process(true)
 	Input.action_press(&"fire")
-	await wait_physics_frames(90)
+	await wait_physics_frames(12)
 	assert_false(man.alive)
 	assert_gt(bot._cooldown, 0.0)
 	Input.action_press(&"active_use")

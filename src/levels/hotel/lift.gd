@@ -50,6 +50,7 @@ func _ready() -> void:
 		b.collision_layer = Ballistics.LAYER_WORLD
 		b.collision_mask = 0
 		b.sync_to_physics = false
+		SmoothMotion.on(b)
 		b.set_meta(&"surface", &"sheet_metal")
 		var cs: CollisionShape3D = CollisionShape3D.new()
 		var box: BoxShape3D = BoxShape3D.new()

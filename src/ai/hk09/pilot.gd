@@ -30,6 +30,7 @@ var _tilt := 0.0
 var _clock := 0.0
 var _heave := 0.0
 var _kick := 0.0
+var _trigger := 0.0
 
 
 func _ready() -> void:
@@ -47,6 +48,7 @@ func _ready() -> void:
 	if transfer:
 		transfer.begin(player)
 	player.enter_hunter(robot)
+	SmoothMotion.off(robot)  # its camera moves on the steps, and it has to move with it
 	set_process(transfer != null)
 	if not transfer:
 		_connect_scanner()
@@ -70,6 +72,7 @@ func _connect_scanner() -> void:
 
 
 func release() -> void:
+	SmoothMotion.on(robot)
 	set_process_unhandled_input(false)
 	set_process(false)
 	if transfer:
@@ -107,9 +110,8 @@ func read(delta: float) -> void:
 	var turn := look.look_rate(raw, _tilt) * Settings.look_sensitivity * delta + _mouse * look.mouse_deg_per_pixel
 	_mouse = Vector2.ZERO
 	if enabled:
-		var scale := robot.config.focus_sensitivity if robot._charge > 0.0 else 1.0
-		_yaw -= deg_to_rad(turn.x * scale)
-		_pitch = clampf(_pitch - deg_to_rad(turn.y * scale), -1.49, 1.40)
+		_yaw -= deg_to_rad(turn.x)
+		_pitch = clampf(_pitch - deg_to_rad(turn.y), -1.49, 1.40)
 	var basis := Basis(Vector3.UP, _yaw)
 	direction = -basis.z
 	var stick := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back", 0.0)
@@ -117,7 +119,10 @@ func read(delta: float) -> void:
 	stick = Stick.shape(stick, cfg.move_inner_deadzone, cfg.move_outer_deadzone, 1.0)
 	move = basis * Vector3(stick.x, 0, stick.y) if enabled else Vector3.ZERO
 	lift = Input.get_axis(&"slide", &"jump") if enabled else 0.0
-	rail = enabled and Input.is_action_pressed(&"fire")
+	_trigger = maxf(0.0, _trigger - delta)
+	if Input.is_action_just_pressed(&"fire"):
+		_trigger = robot.config.trigger_buffer
+	rail = enabled and (Input.is_action_pressed(&"fire") or _trigger > 0.0)
 	secondary = enabled and Input.is_action_just_pressed(&"aim")
 	saw = enabled and (Input.is_action_just_pressed(&"clinch") or Input.is_action_just_pressed(&"melee"))
 	boost = enabled and Input.is_action_just_pressed(&"sprint")
@@ -134,15 +139,17 @@ func read(delta: float) -> void:
 
 func _step(gait: HK09.Mode, _left: bool, _point: Vector3) -> void:
 	_heave = 1.0 if gait == HK09.Mode.SPRINT else 0.52
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, 0.06, 0.22 * _heave, 0.07)
+	Rumble.pulse(Vector3(0.06, 0.22 * _heave, 0.07), Rumble.Rank.STEP)
+
+
+func fired() -> void:
+	_trigger = 0.0
 
 
 func impulse(amount: float) -> void:
 	shock = maxf(shock, amount)
 	_kick = maxf(_kick, amount)
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, amount * 0.64, amount, 0.16)
+	Rumble.pulse(Vector3(amount * 0.64, amount, 0.16), Rumble.Rank.GUN)
 
 
 func frame(delta: float) -> void:
@@ -159,10 +166,9 @@ func frame(delta: float) -> void:
 	var y := cfg.scanner_height - cfg.step_dip * _heave
 	if robot.rig.mode == HK09.Mode.BRACE:
 		y -= 0.20 * sin(PI * clampf(robot.rig._elapsed, 0.0, 1.0))
-	var shake := sin(_clock * 84.0) * shock * 0.014
+	var shake := sin(_clock * 84.0) * shock * 0.014 * Settings.motion_scale()
 	var angle := Vector3(_pitch + _kick * cfg.impact_pitch + shake, _yaw, _bank + shake * 0.6)
 	robot.player.global_position = robot.global_position
 	_cam.global_transform = Transform3D(Basis.from_euler(angle), robot.global_position + Vector3.UP * y)
-	var focus := clampf(robot._charge / cfg.cannon.charge_time, 0, 1)
-	var zoom := Settings.vertical_fov + clampf(speed.length() - 3.0, 0.0, 9.0) - cfg.focus_degrees * focus
+	var zoom := Settings.vertical_fov + clampf(speed.length() - 3.0, 0.0, 9.0)
 	_cam.fov = lerpf(_cam.fov, zoom, 1.0 if delta == 0 else 1.0 - exp(-8.0 * delta))

@@ -8,6 +8,8 @@ var arm: ArmRig
 var _flash := ColorRect.new()
 var _ends: Array[MeshInstance3D] = []
 var _age := INF
+## 0 = the cuff is out of view, 1 = up beside the gun.
+var _rise := 0.0
 var fov := 0.0
 
 
@@ -39,10 +41,18 @@ func _ready() -> void:
 		part.add_child(end)
 		_ends.append(end)
 	clear()
+	part.state_changed.connect(func(_s: ActivePart.State) -> void: set_process(true))
+
+
+## The arm lives under the camera, not under the part.
+func _exit_tree() -> void:
+	if is_instance_valid(arm):
+		arm.queue_free()
 
 
 func clear() -> void:
 	_age = INF
+	_rise = 0.0
 	fov = 0.0
 	arm.hide()
 	_flash.hide()
@@ -67,7 +77,7 @@ func fire(from: Vector3, to: Vector3) -> void:
 ## This is purely a support-hand animation. Never interrupt firing, take
 ## a hand away from another augment or draw over a scope or a second gun.
 func show_arm() -> bool:
-	if _age >= part.cfg.recover_time:
+	if _rise <= 0.0:
 		return false
 	var p := part.player
 	var gun := p.weapon()
@@ -75,19 +85,23 @@ func show_arm() -> bool:
 			and not gun.is_melee_stowed() and p.melee.gun_away() <= 0.0 and gun.scope_amount() <= 0.0
 
 
+## Up while LB is held, through the dial's half turn, then down.
 func _process(delta: float) -> void:
 	var dt := TimeControl.real_delta(delta)
 	_age += dt
-	if _age >= part.cfg.recover_time:
+	var t := _age / part.cfg.recover_time
+	var up := part.is_running() or t < 0.58
+	_rise = move_toward(_rise, 1.0 if up else 0.0, dt / (part.cfg.raise_s if up else part.cfg.recover_time * 0.42))
+	if _rise <= 0.0 and t >= 1.0 and not part.is_running():
 		clear()
 		return
-	var t := _age / part.cfg.recover_time
 	arm.visible = show_arm()
 	if arm.visible:
-		var rise := smoothstep(0.0, 0.21, t) * (1.0 - smoothstep(0.58, 1.0, t))
-		var tilt := Basis(Vector3.FORWARD, (1.0 - rise) * 0.35 - 0.06 * sin(t * TAU))
+		var rise := smoothstep(0.0, 1.0, _rise)
+		var turn := minf(t, 1.0)
+		var tilt := Basis(Vector3.FORWARD, (1.0 - rise) * 0.35 - 0.06 * sin(turn * TAU))
 		arm.extra = Transform3D(tilt, Vector3(-0.06 * (1.0 - rise), -0.33 * (1.0 - rise), 0))
-		arm.seek(t)
+		arm.seek(turn if t < 1.0 else 0.0)
 		arm.tick(dt, 1.0, part.player)
 	var k := minf(_age / part.cfg.pulse_s, 1.0)
 	fov = part.cfg.fov_deg * (1.0 - k) * (1.0 - k) * part.player.fov_scale

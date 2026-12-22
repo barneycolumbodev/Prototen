@@ -225,7 +225,7 @@ func choose_end(stay: bool) -> void:
 	_root.show()
 	opened.emit()
 	focus_idx = 0
-	_open_time = Time.get_ticks_msec()
+	_open_time = TimeControl.now_ms()
 	rebuild()
 
 
@@ -246,7 +246,7 @@ func open_terminal(p_state: RunState, p_player: Player, p_offers: Array[RunState
 	_confirm_uninstall_id = &""
 	_status_msg = "FIRST CARD FREE   /   SPEND CREDS ON GEAR OR SUPPLIES"
 	_status_color = RunUi.C_ACCENT
-	_open_time = Time.get_ticks_msec()
+	_open_time = TimeControl.now_ms()
 	visible = true
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -1263,7 +1263,7 @@ func _clear_children(n: Node) -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if Time.get_ticks_msec() - _open_time < 350:
+	if TimeControl.now_ms() - _open_time < 350:
 		if event.is_action_pressed(&"pause"):
 			get_viewport().set_input_as_handled()
 		return

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SoundSpace" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_space.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"jungle"
+room_size = 0.3
+damping = 1.0
+predelay_msec = 70.0
+spread = 1.0
+hipass = 0.06
+echo_db = -11.0
+tail_db = -9.0
+outside_db = 0.0
+concrete = &"concrete"

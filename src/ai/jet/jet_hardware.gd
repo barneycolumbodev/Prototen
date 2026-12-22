@@ -248,6 +248,7 @@ func drop_left_gun() -> void:
 	rb.linear_velocity = e.velocity * 0.6 + Vector3(_rng.randf_range(-1, 1), 1.5, _rng.randf_range(-1, 1))
 	rb.angular_velocity = Vector3(_rng.randf_range(-6, 6), _rng.randf_range(-3, 3), _rng.randf_range(-6, 6))
 	left_gun = null
+	SmoothMotion.on(rb)
 	# The level clears debris; this one goes after a while on its own too.
 	var t: SceneTreeTimer = rb.get_tree().create_timer(30.0)
 	t.timeout.connect(rb.queue_free)

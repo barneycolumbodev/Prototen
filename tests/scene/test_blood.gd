@@ -174,10 +174,10 @@ func test_slow_motion_slows_the_blood() -> void:
 	var from: Vector3 = SPOT + Vector3(0, 1.5, 0)
 	Engine.time_scale = 0.25
 	var flight: float = Gore.drops.emit(from, Vector3.ZERO, 0.015, 0.1, true)
-	var real_start: int = Time.get_ticks_msec()
-	while Gore.splat_count() == 0 and Time.get_ticks_msec() - real_start < 5000:
+	var real_start: int = TimeControl.now_ms()
+	while Gore.splat_count() == 0 and TimeControl.now_ms() - real_start < 5000:
 		await wait_frames(1)
-	var real: float = float(Time.get_ticks_msec() - real_start) / 1000.0
+	var real: float = float(TimeControl.now_ms() - real_start) / 1000.0
 	Engine.time_scale = 1.0
 	assert_gt(real, flight * 3.0, "at quarter speed the fall takes four times as long (%.2f s for a %.2f s fall)" % [real, flight])
 
@@ -303,8 +303,8 @@ func test_sustained_fire_thins_itself_out() -> void:
 func test_the_burst_runs_on_game_time() -> void:
 	Engine.time_scale = 0.25
 	Gore.bursts_fx.emit(Gore.drops.clock, SPOT + Vector3.UP, Vector3.FORWARD, 0.3, 0.2, 0.04, true)
-	var real_start: int = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - real_start < 300:
+	var real_start: int = TimeControl.now_ms()
+	while TimeControl.now_ms() - real_start < 300:
 		await wait_frames(1)
 	assert_eq(Gore.bursts_fx.live_count(Gore.drops.clock), 1, "at quarter speed a 0.2 s burst is still going after 0.3 s")
 	Engine.time_scale = 1.0

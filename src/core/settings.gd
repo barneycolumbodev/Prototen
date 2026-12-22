@@ -28,6 +28,10 @@ const RENDERERS: Array[String] = ["mobile", "gl_compatibility"]
 const PACING_SETTING: String = "display/window/frame_pacing/android/swappy_mode"
 const PACING_MODES: Array[int] = [2, 0, 1]
 const PACING_NAMES: Array[String] = ["Fixed (honours the cap)", "Auto, pipelined", "Auto (engine default)"]
+## The engine builds its shaders for the project's edge smoothing while a map
+## loads, so the player's choice goes into the override file for the next
+## start: changing it mid-game works, but may hitch once.
+const MSAA_SETTING: String = "anti_aliasing/quality/msaa_3d"
 const LOOK_PRESETS: Array[String] = ["standard", "linear", "precise"]
 ## Look speed multipliers offered in the pause menu (on top of the preset).
 const LOOK_SPEEDS: Array[float] = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.15, 1.3, 1.5]
@@ -59,6 +63,57 @@ var effects_level: int = 3
 var voice_level: int = 3
 ## Friendly handler radio volume: 0 off, 1 low, 2 medium, 3 full.
 var radio_level: int = 3
+
+## Choices added with the polish plan (docs/polish-plan.md, 2026-12-22). Each
+## is an index into CHOICES; `cycle()`, `choice_name()`, saving and loading
+## read that table, so a new choice needs a variable and one line there.
+## B1: edges. Applied to the root viewport by apply().
+var anti_aliasing: int = 1
+## B5: how a lowered 3D resolution is stretched back to the screen.
+var upscaler: int = 0
+## B3: contrast. Deep keeps blacks and clears the near fog, Open lifts them.
+var picture: int = 0
+## F4: index into BRIGHTNESS_STEPS, see brightness_gain().
+var brightness: int = 3
+## E1: every rumble goes through this (Rumble).
+var vibration: int = 2
+## E2: shake, sway, landings and hit flinch. Recoil is gameplay and stays.
+var camera_motion: int = 2
+## D7: the mix for the phone's own speaker or for headphones.
+var speaker: int = 0
+var subtitle_size: int = 0
+var subtitle_back: int = 1
+## Hit markers and enemy marks.
+var mark_colors: int = 0
+var hud_text: int = 0
+var aim_mode: int = 0
+var sprint_mode: int = 0
+var crouch_mode: int = 0
+## Extra HUD margin on top of the phone's own cutout, in steps of 12 px.
+var safe_margin: int = 0
+## Button pictures in prompts.
+var button_glyphs: int = 0
+
+const CHOICES: Dictionary[StringName, Array] = {
+	&"anti_aliasing": ["Off", "4x MSAA", "SMAA"],
+	&"upscaler": ["Soft", "Sharp"],
+	&"picture": ["Deep", "Open"],
+	&"brightness": ["-3", "-2", "-1", "0", "+1", "+2", "+3", "+4"],
+	&"vibration": ["Off", "Low", "Full"],
+	&"camera_motion": ["Off", "Reduced", "Full"],
+	&"speaker": ["Auto", "Phone speaker", "Headphones"],
+	&"subtitle_size": ["Normal", "Large", "Largest"],
+	&"subtitle_back": ["None", "Soft", "Solid"],
+	&"mark_colors": ["Standard", "Blue and orange", "High contrast"],
+	&"hud_text": ["Normal", "Large", "Largest"],
+	&"aim_mode": ["Hold", "Toggle"],
+	&"sprint_mode": ["Toggle", "Hold"],
+	&"crouch_mode": ["Hold", "Toggle"],
+	&"safe_margin": ["None", "Small", "Medium", "Large", "Largest"],
+	&"button_glyphs": ["Auto", "Xbox", "PlayStation", "Switch"],
+}
+const BRIGHTNESS_STEPS: Array[float] = [0.82, 0.88, 0.94, 1.0, 1.08, 1.16, 1.25, 1.35]
+
 ## Last benchmark per renderer: { "mobile": {...}, "gl_compatibility": {...} }
 var bench_results: Dictionary = {}
 
@@ -124,6 +179,9 @@ func load_settings() -> void:
 	voice_level = clampi(voice, 0, 3)
 	var radio: int = cfg.get_value("audio", "radio_level", radio_level)
 	radio_level = clampi(radio, 0, 3)
+	for id: StringName in CHOICES:
+		var value: int = cfg.get_value("choices", id, get(id))
+		set(id, clampi(value, 0, CHOICES[id].size() - 1))
 	look_preset = cfg.get_value("input", "look_preset", look_preset)
 	var sens: float = cfg.get_value("input", "look_sensitivity", look_sensitivity)
 	look_sensitivity = clampf(sens, 0.2, 3.0)
@@ -147,6 +205,8 @@ func save_settings() -> void:
 	cfg.set_value("audio", "effects_level", effects_level)
 	cfg.set_value("audio", "voice_level", voice_level)
 	cfg.set_value("audio", "radio_level", radio_level)
+	for id: StringName in CHOICES:
+		cfg.set_value("choices", id, get(id))
 	cfg.set_value("debug", "bench_results", bench_results)
 	cfg.set_value("input", "look_preset", look_preset)
 	cfg.set_value("input", "look_sensitivity", look_sensitivity)
@@ -160,12 +220,49 @@ func apply() -> void:
 	if not adaptive.held:
 		Engine.max_fps = max_fps
 	adaptive.configure(adaptive_resolution, render_scale)
+	smooth_edges(get_tree().root)
 	_look = load("res://data/input/look_%s.tres" % look_preset) as LookConfig
 	changed.emit()
 
 
+## Anti-aliasing for a viewport that shows the 3D world. MSAA is resolved
+## inside the GPU's tiles; SMAA is three extra passes over the whole picture.
+func smooth_edges(viewport: Viewport) -> void:
+	viewport.msaa_3d = Viewport.MSAA_4X if anti_aliasing == 1 else Viewport.MSAA_DISABLED
+	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if anti_aliasing == 2 else Viewport.SCREEN_SPACE_AA_DISABLED
+
+
 func look_config() -> LookConfig:
 	return _look
+
+
+## Steps one of CHOICES. Direction 0 (A) goes round, left and right stop at the ends.
+func cycle(id: StringName, direction: int = 0) -> void:
+	var value: int = get(id)
+	set(id, _step(value, direction, CHOICES[id].size()))
+	if id == &"anti_aliasing":
+		_store_override("rendering", MSAA_SETTING, 2 if anti_aliasing == 1 else 0)
+	_commit()
+
+
+func choice_name(id: StringName) -> String:
+	var value: int = get(id)
+	return str(CHOICES[id][value])
+
+
+## Multiplier for the picture's final brightness (Environment adjustments).
+func brightness_gain() -> float:
+	return BRIGHTNESS_STEPS[brightness]
+
+
+## 0..1: how strongly motors run.
+func vibration_scale() -> float:
+	return [0.0, 0.45, 1.0][vibration]
+
+
+## 0..1: how much the view moves for anything that isn't recoil.
+func motion_scale() -> float:
+	return [0.0, 0.4, 1.0][camera_motion]
 
 
 func cycle_render_scale(direction: int = 0) -> void:
@@ -318,13 +415,17 @@ func next_start_pacing_mode() -> int:
 func cycle_next_start_pacing_mode(direction: int = 1) -> int:
 	var i: int = PACING_MODES.find(next_start_pacing_mode())
 	var mode: int = PACING_MODES[posmod(i + direction, PACING_MODES.size())]
+	_store_override("display", "window/frame_pacing/android/swappy_mode", mode)
+	return mode
+
+
+func _store_override(section: String, key: String, value: Variant) -> void:
 	var cfg: ConfigFile = ConfigFile.new()
 	cfg.load(OVERRIDE_PATH)  # missing file is fine
-	cfg.set_value("display", "window/frame_pacing/android/swappy_mode", mode)
+	cfg.set_value(section, key, value)
 	var err: Error = cfg.save(OVERRIDE_PATH)
 	if err != OK:
-		push_warning("Settings: could not save frame pacing override (%s)" % error_string(err))
-	return mode
+		push_warning("Settings: could not save the %s override (%s)" % [key, error_string(err)])
 
 
 static func pacing_name(mode: int) -> String:

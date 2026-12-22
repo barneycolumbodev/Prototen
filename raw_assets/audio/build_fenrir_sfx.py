@@ -9,6 +9,7 @@ from scipy.io import wavfile
 from scipy import signal
 
 import _real_gun as rg
+from build_handling_sfx import action
 
 OUT = "assets/audio/sfx"
 SR = rg.SR
@@ -71,5 +72,4 @@ save("_slam_1",steel(snap,front,.145,1.08,460),-3.)
 save("_cant_1",steel(lock,back,.092,.86,650),-6.)
 save("_ready_1",steel(front,snap,.19,.94,480),-6.)
 save("_slide_release_1",steel(back,snap,.152,1.19,360),-5.)
-for name in ("dry_fire","mag_out","mag_in","reload_start","reload_cancel"):
-    save(f"_{name}_1",rg.fade(take("m14_"+name,1.16),.0004,.028),-4.)
+action(OUT, "fenrir_")  # its own reload and trigger, not a pitched-up M14

@@ -830,7 +830,7 @@ func _update_wheel() -> void:
 	var melee_locked: bool = _player.melee_weapon != null and (_player.melee_weapon.is_embedded() or _player.melee_weapon.is_wrenching())
 	var active: bool = input_enabled and _player.input_enabled and not stowed and not melee_locked
 	var held: bool = _script_y if _script_wheel else (active and not _scripted and Input.is_action_pressed(&"switch_weapon"))
-	var now: int = Time.get_ticks_msec()
+	var now: int = TimeControl.now_ms()
 	if held and _y_down_ms < 0:
 		_y_down_ms = now
 	if held and not wheel_open and slots.size() > 2 and now - _y_down_ms >= int(wheel_config.hold_time * 1000.0):
@@ -1600,7 +1600,7 @@ func _process(delta: float) -> void:
 	_update_wheel()
 	# Camera recoil always steps so melee strikes & snatch catches kick the view smoothly.
 	cam_recoil.step(delta)
-	_player.set_camera_recoil(cam_recoil.value)
+	_player.set_camera_recoil(cam_recoil, delta)
 	if _melee_stowed:
 		enemy_amount = 0.0
 		_player.fov_scale = 1.0
@@ -1660,6 +1660,7 @@ func _process(delta: float) -> void:
 	_player.view_steady = a
 	# A gun too heavy for the arms swings wider and shakes when held up (docs/design.md §4.15).
 	s.motion.weight = strained(data.strain_sway)
+	s.motion.motion_scale = Settings.motion_scale()
 	s.motion.tremor_deg = data.strain_tremor_deg * clampf(strain() - 0.85, 0.0, 2.0) * lerpf(0.55, 1.0, a)
 	s.motion.update(delta, a, _player.look_velocity, _move_fraction(), _player.is_on_floor(), pose, _player.gait)
 	# The Clinch's over-the-shoulder stance (docs/design.md §5.7c): from the hip
@@ -1751,7 +1752,7 @@ func _process(delta: float) -> void:
 		s.rig.show_offhand(delta, data)
 	else:
 		s.rig.hide_offhand()
-		var wrist := _player.augments and _player.augments.switchback.feedback.show_arm()
+		var wrist := _player.augments and _player.augments.switchback and _player.augments.switchback.feedback.show_arm()
 		s.rig.set_support_hidden(wrist or hand_k > 0.05 or (data.akimbo and not _player.hand_free(&"left", self)))
 	s.rig.set_slide(s.motion.slide * data.slide_travel)
 	if data.barrel_travel > 0.0:
@@ -1812,6 +1813,11 @@ func _process(delta: float) -> void:
 	s.rig.update_reload(mechanism, delta, h_e)
 	_update_laser(s)
 	_update_smoke(delta, s)
+
+
+## How far the view is kicked off the aim now (degrees): recoil and blows.
+func view_kick() -> Vector3:
+	return cam_recoil.value + _player.view.kick.value * Settings.motion_scale()
 
 
 ## Rounds leave along this line (world space, unit). The centre of the view,
@@ -1954,7 +1960,7 @@ func _handle(ev: StringName) -> void:
 		GunMechanism.EV_ROUND_IN:
 			_play(&"round_in")
 			motion.jolt(Vector3(0, 0.003, 0.002), Vector3(1.5, 0, 1.2))
-			_rumble(Vector3(0.0, 0.12, 0.03))
+			Rumble.play(&"light_tap")
 			if data.cylinder_chambers > 0:
 				_cylinder_round_in()
 		GunMechanism.EV_MAG_IN:
@@ -2150,7 +2156,7 @@ func _fire(secondary: bool = false) -> void:
 	if r.plasma:
 		_plasma_flash = 1.0
 	var pulse: Vector3 = r.akimbo_rumble if paired else r.rumble_fire
-	_rumble(pulse * Vector3(strength, strength, 1.0))
+	_rumble(pulse * Vector3(strength, strength, 1.0), Rumble.Rank.GUN)
 	fired.emit()
 
 
@@ -2175,21 +2181,18 @@ func _on_target_hit(kind: StringName, hit: BallisticHit) -> void:
 	match kind:
 		&"headshot":
 			TimeControl.hitstop(data.hitstop_headshot, data.hitstop_time_scale)
-			_rumble(data.rumble_kill)
+			_rumble(data.rumble_kill, Rumble.Rank.HIT)
 		&"kill":
 			var head: bool = hit.damage != null and hit.damage.has_flag(DamageInfo.Flags.HEADSHOT)
 			TimeControl.hitstop(data.hitstop_headshot if head else data.hitstop_kill, data.hitstop_time_scale)
-			_rumble(data.rumble_kill)
+			_rumble(data.rumble_kill, Rumble.Rank.HIT)
 		_:
-			_rumble(data.rumble_hit)
+			_rumble(data.rumble_hit, Rumble.Rank.HIT)
 
 
 ## `r`: weak motor, strong motor, seconds.
-func _rumble(r: Vector3) -> void:
-	if r.z <= 0.0:
-		return
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, r.x, r.y, r.z)
+func _rumble(r: Vector3, rank: Rumble.Rank = Rumble.Rank.GEAR) -> void:
+	Rumble.pulse(r, rank)
 
 
 # ------------------------------------------------------------------ plasma (docs/design.md §4.9)
@@ -2286,7 +2289,7 @@ func _plasma_overload() -> void:
 	Fx._emit(&"sparks", at, s.rig.global_basis.x, Color(1.0, 0.55, 0.2, 1.0), 30, 2.0)
 	Fx.vent_steam(at, s.rig.global_basis.y, 1.0)
 	motion.jolt(Vector3(0.0, 0.01, 0.02), Vector3(-6.0, 3.0, 10.0))
-	_rumble(Vector3(0.8, 1.0, 0.3))
+	_rumble(Vector3(0.8, 1.0, 0.3), Rumble.Rank.HURT)
 
 
 func _update_plasma(delta: float, s: Slot) -> void:

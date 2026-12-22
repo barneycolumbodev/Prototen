@@ -13,6 +13,8 @@ exported as B_<bone>__<part> meshes that BodyAppearance mounts on the bones).
   lc6_lorentz_catcher   the drive ring at the left wrist and its eight coil petals folded back along the forearm
   hv3_harvester_hive    the closed hex iris in the left palm, six cells on the back of the hand, the windowed
                         canister of sleeping harvesters along the inner left forearm
+  xs4_switchback        the exchanger cuff on the front of the left wrist: two band clamps, a ceramic case between
+                        two exposed coils, the dial with its pair of opposed chevrons
   rk8_requisition_key   command transponder on the upper back, removable key cassette, whip aerial
 
 For the folded BW-6 and MW-7 use folded_gauntlets.py.
@@ -475,6 +477,47 @@ elif PART == "bl8_breakwater":
                 a = p - d * 0.156 + u * i * 0.038
                 out.append(C.slab("tread", a, (u, Y, d), (0.022, 0.111, 0.034), RUBBER, det, 0.003))
     C.add_piece("projectors", "spine", *both(build))
+
+elif PART == "xs4_switchback":
+    # The front of the wrist: the SX-8 bank and the NT-5 driver have the back of this forearm.
+    a, b = body.joint("forearm.L"), body.joint("hand.L")
+    d = (b - a).normalized()
+    n = (-Y - d * (-Y).dot(d)).normalized()
+    u = d.cross(n).normalized()
+    L = (b - a).length
+    hit, _n = body.cast(a.lerp(b, 0.66) + n * 0.25, -n, ("suit",), 0.5)
+    c = hit + n * 0.004
+    axis = a.lerp(b, 0.66)
+    R = (hit - axis).length
+
+    def build(det, out):
+        for t in (-0.062, 0.062):
+            m = axis + d * t
+            out.append(C.cyl("clamp", m - d * 0.012, m + d * 0.012, R + 0.006, METAL, det, 28, 0.0012))
+            out.append(C.cyl("seal", m - d * 0.0135, m + d * 0.0135, R + 0.004, RUBBER, det, 28, 0.0))
+
+        def plate(name, lift, half_l, half_w, cut, depth, mat):
+            out.append(C.prism(name, C.chamfer_rect(half_l, half_w, cut), (c + n * lift, d, u, n), depth, mat, det, 0.0012))
+
+        plate("shoe", 0.0, 0.082, 0.034, 0.011, 0.014, METAL)
+        plate("case", 0.014, 0.076, 0.036, 0.010, 0.012, GRAFT)
+        for s in (-1, 1):
+            q = c + u * s * 0.039 + n * 0.013
+            out.append(C.cyl("coil", q - d * 0.046, q + d * 0.046, 0.0085, COPPER, det, 12, 0.0006))
+            out.append(C.slab("rail", q + u * s * 0.009 - n * 0.004, (d, u, n), (0.108, 0.007, 0.010), METAL, det, 0.0012))
+            for e in (-1, 1):
+                out.append(C.slab("lug", q + d * e * 0.054, (d, u, n), (0.017, 0.019, 0.026), HAZARD, det, 0.002))
+        top = c + n * 0.026
+        out.append(C.cyl("bezel", top, top + n * 0.008, 0.034, STEEL, det, 32, 0.0010))
+        out.append(C.cyl("dial", top + n * 0.008, top + n * 0.010, 0.029, RUBBER, det, 32, 0.0))
+        for s, mat in ((1, GLOW), (-1, HAZARD)):
+            pts = [(s * x * 0.00075, s * y * 0.00075) for x, y in ((-17, 3), (5, 3), (5, -1), (19, 6.5), (5, 16), (5, 10), (-17, 10))]
+            out.append(C.prism("chevron", pts, (top + n * 0.010, d, u, n), 0.0012, mat, False, 0.0))
+        for s in (-1, 1):
+            out.append(C.slab("signal", c + d * s * 0.057 + n * 0.0265, (d, u, n), (0.004, 0.030, 0.0014), GLOW, False))
+
+    C.add_piece("cuff", "forearm.L", *both(build))
+    views = (("side", (0.7, -1.5, 1.2), (0.40, 0.0, 1.05), 60), ("front", (0.9, -3.4, 1.6), (0.0, 0.0, 1.25), 85))
 
 elif PART == "rk8_requisition_key":
     # Keep the shoulder launchers clear. The radio clips to the yoke between the shoulder blades.

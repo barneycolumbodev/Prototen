@@ -100,7 +100,7 @@ func show_run(r: RunState, new_record: bool = false) -> void:
 	visible = true
 	RunUi.reveal(_box, 0.28)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	_open_time = Time.get_ticks_msec()
+	_open_time = TimeControl.now_ms()
 
 
 static func _score(parent: Control, caption: String, value: int) -> void:
@@ -155,7 +155,7 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"pause"):
 		get_viewport().set_input_as_handled()
 		return
-	if Time.get_ticks_msec() - _open_time < 900:
+	if TimeControl.now_ms() - _open_time < 900:
 		return
 	if event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_up"):
 		if selected != 0:

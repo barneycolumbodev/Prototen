@@ -385,9 +385,7 @@ func _launch() -> void:
 	rumble(cfg.rumble_launch.x, cfg.rumble_launch.y, cfg.rumble_launch.z)
 	rig.kick_pos.kick(Vector3(0.0, 0.006, -0.03))
 	rig.kick_rot.kick(Vector3(deg_to_rad(-4.0), 0.0, 0.0))
-	var w: PlayerWeapon = player.weapon()
-	if w and w.cam_recoil:
-		w.cam_recoil.kick(Vector3(-0.6, 0.4, 0.0))
+	player.kick_view(Vector3(-0.6, 0.4, 0.0))
 	EventBus.shot_fired.emit(player, from, (chest_of(target) - from).normalized())
 
 

@@ -18,7 +18,8 @@ const SLOT_ARROWS: Array[String] = ["<", "v", ">"]
 signal selected_changed(slot: int)
 
 var player: Player
-## Hardwired to the suit. Rebuilding the D-pad loadout never resets its cell.
+## The XS-4, if it's one of the installed actives. It can hold up the support
+## hand and punch the view from outside its own node.
 var switchback: Switchback
 var parts: Dictionary[int, ActivePart] = {}
 ## The slot LB fires (0 = no actives installed).
@@ -35,9 +36,6 @@ var status: BodyStatus
 
 func _ready() -> void:
 	player = get_parent() as Player
-	switchback = Switchback.new()
-	switchback.setup(preload("res://data/player/xs4_switchback.tres"), player.body, player)
-	add_child(switchback)
 	_build_parts()
 	player.died.connect(_on_died)
 	status = BodyStatus.new()
@@ -122,9 +120,9 @@ func _capture_setup() -> void:
 			status.jump_to_fix()
 
 
-## Suit-wide effects reach both installed actives and the built-in cuff.
+## Suit-wide effects (EMP, death, a refill between waves).
 func all_actives() -> Array[ActivePart]:
-	var out: Array[ActivePart] = [switchback]
+	var out: Array[ActivePart] = []
 	out.append_array(parts.values())
 	return out
 
@@ -144,6 +142,7 @@ func rebuild() -> void:
 		remove_child(p)
 		p.queue_free()
 	parts.clear()
+	switchback = null
 	selected = 0
 	_build_parts()
 	for p: ActivePart in parts.values():
@@ -177,6 +176,8 @@ func _build_parts() -> void:
 		add_child(node)
 		node.slot = at
 		parts[at] = node
+		if node is Switchback:
+			switchback = node as Switchback
 	for slot: int in [1, 2, 3]:
 		if parts.has(slot):
 			selected = slot

@@ -11,6 +11,7 @@ extends Node3D
 ## Pellets hitting together share a confirmation and one impact per material.
 
 const DIR: String = "res://assets/audio/sfx/"
+const MIX: SoundMix = preload("res://data/audio/mix.tres")
 const VOICES_3D: int = 16
 const VOICES_2D: int = 8
 const VOICES_SHOT: int = 8
@@ -42,6 +43,10 @@ var _confirm_rank: int = 0
 var _pellet_tick: int = -1
 var _pellet_banks: Dictionary[int, Array] = {}
 var _last_ricochet: float = -10.0
+## What the places on this map sound like; null off the maps.
+var map: SoundMap
+## Plates still ringing: where, and since when.
+var _ringing: Array[Vector4] = []
 var _death_voices: Array[float] = []
 var _muffle: AudioEffectLowPassFilter
 const DEATH_VOICE_WINDOW: float = 0.6
@@ -57,6 +62,7 @@ var _last_casing: float = -10.0
 
 func _ready() -> void:
 	_rng.randomize()
+	SfxLoader.start(DIR)
 	_make_buses()
 	# Small, single-variant graft cues. Resolve them before the first activation.
 	for cue: StringName in [&"vj4_burn", &"ps2_pop", &"ps2_echo", &"ps2_flash", &"sr1_scan",
@@ -105,6 +111,10 @@ func _ready() -> void:
 	_apply_bus_volumes()
 
 
+func _exit_tree() -> void:
+	SfxLoader.stop()
+
+
 func _on_scene_changed() -> void:
 	for p: AudioStreamPlayer3D in _voices3d:
 		p.stop()
@@ -115,6 +125,7 @@ func _on_scene_changed() -> void:
 			p.stop()
 	_pending_confirms.clear()
 	_pellet_banks.clear()
+	_ringing.clear()
 	_confirm_volley = 0
 	_confirm_rank = 0
 	if _ring and _ring.playing:
@@ -127,6 +138,12 @@ func _on_scene_changed() -> void:
 		set_muffle(0.0)
 
 
+## The map being played, by its scene's name; `size` is the room if it has no SoundMap.
+func enter_map(scene: String, size: float) -> void:
+	map = SoundMap.of(scene)
+	set_room(size)
+
+
 ## Room size 0..1 for the shot tail (small room = short and bright).
 func set_room(size: float) -> void:
 	_reverb.room_size = clampf(size, 0.0, 1.0)
@@ -135,7 +152,10 @@ func set_room(size: float) -> void:
 
 func bank(name: StringName) -> Array:
 	if not _banks.has(name):
-		var streams: Array = []
+		var streams: Array = SfxLoader.take(name)
+		if not streams.is_empty() or SfxLoader.is_done():
+			_banks[name] = streams
+			return streams
 		for i: int in range(1, 9):
 			var path: String = "%s%s_%d.wav" % [DIR, name, i]
 			if not ResourceLoader.exists(path):
@@ -244,7 +264,7 @@ func play_at(name: StringName, at: Vector3, volume_db: float = 0.0, pitch_rand: 
 
 ## A spent case landing near the player: a soft tick, rate-limited.
 func play_casing(bank_name: StringName, at: Vector3) -> void:
-	var now: float = Time.get_ticks_msec() * 0.001
+	var now: float = TimeControl.now_ms() * 0.001
 	if now - _last_casing < CASING_GAP:
 		return
 	_last_casing = now
@@ -330,7 +350,7 @@ func _apply_concuss() -> void:
 ## Rate limit for dying voices: a shotgun blast into a crowd shouldn't stack
 ## five screams. Returns true (and takes the slot) if one may play now.
 func claim_death_voice() -> bool:
-	var now: float = Time.get_ticks_msec() * 0.001
+	var now: float = TimeControl.now_ms() * 0.001
 	_death_voices = _death_voices.filter(func(t: float) -> bool: return now - t < DEATH_VOICE_WINDOW)
 	if _death_voices.size() >= DEATH_VOICE_MAX:
 		return false
@@ -354,6 +374,8 @@ func _on_hit(hit: BallisticHit) -> void:
 	var sound: StringName = &"impact_" + String(hit.surface.impact_sound)
 	if hit.surface.id == &"armor_plate":
 		sound = &"impact_metal"  # Damped against its wearer, unlike a suspended range target.
+	elif not hit.surface.is_flesh:
+		sound = impact_bank(hit.surface, hit.point)
 	if hit.weapon.pellets > 1:
 		# Eight or more simultaneous copies of one impact used to drive
 		# the master limiter and evict gunfire from the 3D pool. Keep
@@ -372,14 +394,38 @@ func _on_hit(hit: BallisticHit) -> void:
 	if hit.weapon.gore_style == &"rail" and hit.surface.is_flesh and hit.result == BallisticHit.Result.PENETRATED:
 		sound = &"rail_punch"
 		vol -= 6.0  # Several pass-throughs can land under one muzzle crack.
+	if sound == &"impact_steel" and _rings(hit.point):
+		sound = &"impact_steel_ring"
 	play_at(sound, hit.point, vol)
 	# A glancing round: the surface's own impact plus a short whine (not the
 	# range's steel ping, which every grazing street hit used to play).
 	if hit.result == BallisticHit.Result.RICOCHET:
-		var now: float = Time.get_ticks_msec() * 0.001
+		var now: float = TimeControl.now_ms() * 0.001
 		if now - _last_ricochet > RICOCHET_GAP and _rng.randf() < RICOCHET_AUDIBLE:
 			_last_ricochet = now
 			play_at(&"ricochet", hit.point, vol - 4.0, 0.1)
+
+
+## What a round into `surface` sounds like there: standing water covers what's
+## under it, and bare concrete is wet in the rain and marble in the lobby.
+func impact_bank(surface: SurfaceMaterial, at: Vector3) -> StringName:
+	if map:
+		if map.wet_at(at):
+			return &"impact_water"
+		if surface.impact_sound == &"concrete":
+			return StringName("impact_" + map.space_at(at).concrete)
+	return StringName("impact_" + surface.impact_sound)
+
+
+## The first round into a quiet plate sets it ringing.
+func _rings(at: Vector3) -> bool:
+	var now: float = Time.get_ticks_msec() * 0.001
+	_ringing = _ringing.filter(func(r: Vector4) -> bool: return now - r.w < MIX.ring_gap)
+	for r: Vector4 in _ringing:
+		if at.distance_to(Vector3(r.x, r.y, r.z)) < MIX.ring_radius:
+			return false
+	_ringing.append(Vector4(at.x, at.y, at.z, now))
+	return true
 
 
 func _on_target_hit(kind: StringName, hit: BallisticHit) -> void:

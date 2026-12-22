@@ -1,12 +1,18 @@
-# CI (CLAUDE.md §11): import, run GUT, export a signed debug APK (arm64),
-# publish it to the rolling "dev-latest" release.
+# CI (CLAUDE.md §11): import, run GUT in four parallel jobs, export a signed debug
+# APK (arm64), publish it to the rolling "dev-latest" release.
+#
+#   import ──┬─ tests 1..4 ──┬─ publish
+#            └─ apk ─────────┘
+#
+# The imported project (.godot, 1.8 GB) is cached, keyed by what goes into it, so
+# most runs import only what changed. The release notes open with the failing tests.
 #
 # Every push to any branch builds, and so does every pull request (opened,
 # reopened, or pushed to). Owner: "the apk needs to be built with every single
 # pr. Period." (2026-11-11) and "I need a damn apk built with GitHub actions
 # every time" (2026-11-12). Failing tests turn the run red but never stop the
 # APK. dev-latest always holds the newest build; its title names the time and
-# commit, its notes the branch and whether the tests passed.
+# commit, its notes the branch and which tests failed.
 name: CI
 
 on:
@@ -28,9 +34,11 @@ env:
   GODOT_VERSION: "4.7.2"
 
 jobs:
-  build:
+  import:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      key: ${{ steps.key.outputs.key }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -67,14 +75,157 @@ jobs:
           echo "$HOME/godot" >> "$GITHUB_PATH"
           "$HOME/godot/godot" --headless --version
 
-      - name: Import project
-        run: timeout 600 godot --headless --import
+      - name: Key for the imported project
+        id: key
+        run: echo "key=import-v1-${{ hashFiles('assets/**', 'addons/**', 'data/**', 'src/**/*.gdshader*', '*.import', 'project.godot') }}" >> "$GITHUB_OUTPUT"
 
-      - name: Validate scripts and run GUT
-        id: tests
-        # A failing test is reported (the run goes red at the end) but never stops the APK.
+      - name: Restore the imported project
+        id: cache-import
+        uses: actions/cache/restore@v4
+        with:
+          path: .godot
+          key: ${{ steps.key.outputs.key }}
+          restore-keys: import-v1-
+
+      - name: Import project
+        # check.sh tries a stalled import a second time. Broken scripts are
+        # reported by the first test group, so they don't stop the APK here.
         continue-on-error: true
+        env:
+          STEPS: import
+          IMPORT_TIMEOUT: "480"
+          LOG_DIR: ${{ runner.temp }}/check
         run: tools/check.sh
+
+      - name: Save the imported project
+        if: steps.cache-import.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .godot
+          key: ${{ steps.key.outputs.key }}
+
+  tests:
+    needs: import
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3, 4]
+    name: tests ${{ matrix.group }}/4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # A pull request builds its branch as it is, not GitHub's trial merge.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Cache Godot and export templates
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-android-v1
+
+      - name: Download Godot and export templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          tpl_dir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$HOME/godot" "$tpl_dir"
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d "$HOME/godot"
+          mv "$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" "$HOME/godot/godot"
+          chmod +x "$HOME/godot/godot"
+          curl -fsSL -o /tmp/templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q /tmp/templates.tpz 'templates/android_*' 'templates/version.txt' -d /tmp/tpl
+          mv /tmp/tpl/templates/* "$tpl_dir/"
+          ls -la "$tpl_dir"
+
+      - name: Put Godot on PATH
+        run: |
+          echo "$HOME/godot" >> "$GITHUB_PATH"
+          "$HOME/godot/godot" --headless --version
+
+      - name: Restore the imported project
+        uses: actions/cache/restore@v4
+        with:
+          path: .godot
+          key: ${{ needs.import.outputs.key }}
+          restore-keys: import-v1-
+
+      - name: Run this group
+        env:
+          STEPS: import tests ${{ matrix.group == 1 && 'validate' || '' }}
+          SHARD: ${{ matrix.group }}/4
+          TEST_TIMEOUT: "840"
+          LOG_DIR: ${{ runner.temp }}/check
+        run: |
+          set -o pipefail
+          mkdir -p "$LOG_DIR"
+          tools/check.sh | tee "$LOG_DIR/check.out"
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tests-${{ matrix.group }}
+          path: |
+            ${{ runner.temp }}/check/check.out
+            ${{ runner.temp }}/check/gut.log
+            ${{ runner.temp }}/check/junit.xml
+          retention-days: 14
+
+  apk:
+    needs: import
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs:
+      bytes: ${{ steps.size.outputs.bytes }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # A pull request builds its branch as it is, not GitHub's trial merge.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Cache Godot and export templates
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-android-v1
+
+      - name: Download Godot and export templates
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable"
+          tpl_dir="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$HOME/godot" "$tpl_dir"
+          curl -fsSL -o /tmp/godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d "$HOME/godot"
+          mv "$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" "$HOME/godot/godot"
+          chmod +x "$HOME/godot/godot"
+          curl -fsSL -o /tmp/templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q /tmp/templates.tpz 'templates/android_*' 'templates/version.txt' -d /tmp/tpl
+          mv /tmp/tpl/templates/* "$tpl_dir/"
+          ls -la "$tpl_dir"
+
+      - name: Put Godot on PATH
+        run: |
+          echo "$HOME/godot" >> "$GITHUB_PATH"
+          "$HOME/godot/godot" --headless --version
+
+      - name: Restore the imported project
+        uses: actions/cache/restore@v4
+        with:
+          path: .godot
+          key: ${{ needs.import.outputs.key }}
+          restore-keys: import-v1-
 
       - name: Configure Android SDK and signing
         env:
@@ -119,13 +270,17 @@ jobs:
           sed -i "s/^version\/code=.*/version\/code=${{ github.run_number }}/" export_presets.cfg
 
       - name: Export APK (arm64, release template)
+        env:
+          BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -euo pipefail
           mkdir -p build
+          # Which build this is: the benchmark report prints it.
+          sed -i "s/^config\/version=.*/config\/version=\"${{ github.run_number }} (${BUILD_SHA::7})\"/" project.godot
           # Explicit import first: headless exports have dropped resources in past versions.
           # Uses the release C++ template (strips debug checks/locks for 15-25% faster mobile
           # CPU/driver perf) signed with the same rolling dev key so phone updates install cleanly.
-          timeout 600 godot --headless --import
+          STEPS=import tools/check.sh || true
           timeout 900 godot --headless --export-release "Android" build/graft-debug.apk 2>&1 | tee build/export.log
           test -s build/graft-debug.apk
           ls -la build/graft-debug.apk
@@ -150,6 +305,10 @@ jobs:
           ls -la build/graft-debug.apk
           echo "APK_BYTES=$(stat -c %s build/graft-debug.apk)" >> "$GITHUB_ENV"
 
+      - name: Size
+        id: size
+        run: echo "bytes=$APK_BYTES" >> "$GITHUB_OUTPUT"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -158,10 +317,42 @@ jobs:
             build/graft-debug.apk
             build/export.log
           retention-days: 14
+          compression-level: 0
+
+  publish:
+    needs: [import, tests, apk]
+    # Failing tests turn the run red but never stop the APK.
+    if: ${{ !cancelled() && needs.apk.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # A pull request builds its branch as it is, not GitHub's trial merge.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: graft-debug-apk
+          path: build
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tests-*
+          path: results
+
+      - name: Sum up the tests
+        id: tests
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          python3 tools/ci_summary.py 4 results | tee summary.md
+          cat summary.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Publish to dev-latest release
         env:
           GH_TOKEN: ${{ github.token }}
+          APK_BYTES: ${{ needs.apk.outputs.bytes }}
           BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           BUILD_BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
@@ -169,20 +360,22 @@ jobs:
           short="${BUILD_SHA::7}"
           when="$(date -u '+%Y-%m-%d %H:%M UTC')"
           subject="$(git log -1 --format=%s "$BUILD_SHA")"
-          tests="${{ steps.tests.outcome == 'success' && 'All tests passed.' || 'WARNING: some tests failed (see the run).' }}"
-          notes="Built ${when} from branch ${BUILD_BRANCH} @ ${short}: ${subject}
-          ${tests}
-          CI run #${{ github.run_number }} (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}).
-          Install graft-debug.apk on the phone. Needs a controller.
-          Size: $((APK_BYTES / 1000000)) MB (${APK_BYTES} bytes). If the downloaded file is smaller, the download was cut off: download it again."
+          {
+            cat summary.md
+            echo
+            echo "Built ${when} from branch ${BUILD_BRANCH} @ ${short}: ${subject}"
+            echo "CI run #${{ github.run_number }} (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+            echo "Install graft-debug.apk on the phone. Needs a controller."
+            echo "Size: $((APK_BYTES / 1000000)) MB (${APK_BYTES} bytes). If the downloaded file is smaller, the download was cut off: download it again."
+          } > notes.md
           gh release delete dev-latest --cleanup-tag --yes 2>/dev/null || true
           sleep 3
           gh release create dev-latest build/graft-debug.apk \
             --prerelease --target "$BUILD_SHA" \
-            --title "GRAFT ${when} (${short})" --notes "$notes"
+            --title "GRAFT ${when} (${short})" --notes-file notes.md
 
       - name: Report failing tests
         if: steps.tests.outcome != 'success'
         run: |
-          echo "::error::Tests failed. The APK was still built and published; see 'Validate scripts and run GUT' above."
+          echo "::error::Tests failed. The APK was still built and published; the release notes and this run's summary list the failures."
           exit 1

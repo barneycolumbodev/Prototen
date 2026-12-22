@@ -258,9 +258,7 @@ func _controls(left: float, right: float, y: float, air: bool) -> void:
 	var step := width / count
 	var x := (left + right - width) * 0.5 + 18.0
 	_box(x - 18.0, y - 27, width, 1, Color(GRAY, 0.46))
-	_key(x, y, "RT", "RAIL / HOLD", pilot.rail and robot._cooldown <= 0.0, robot._cooldown)
-	# Extra room for the long trigger legend. EXIT occupies a half cell.
-	x += 50.0
+	_key(x, y, "RT", "RAIL", pilot.rail and robot._cooldown <= 0.0, robot._cooldown)
 	if air:
 		_key(x + step, y, "LT", "SALVO", pilot.secondary, robot.flight.salvo_left)
 		_key(x + step * 2, y, "L3", "DIVE", robot.flight.diving)
@@ -284,7 +282,7 @@ func _key(x: float, y: float, button: String, action: String, active: bool, cool
 		_box(x + 2, y - 12, 34, 24, INK)
 	_text(x + 19, y, button, 18, INK if active else fg)
 	if not available:
-		action = ("RAIL" if button == "RT" else action) + " %.1f" % cooldown
+		action += " %.1f" % cooldown
 	_text(x + 49.0 + 5.4 * action.length(), y, action, 18, WHITE if available else GRAY)
 
 
@@ -307,13 +305,14 @@ func _classify(contact: Node) -> String:
 func _sight(c: Vector2) -> void:
 	var pilot := robot.pilot
 	var cannon := robot.config.cannon
-	var charge := clampf(robot._charge / cannon.charge_time, 0.0, 1.0)
-	var fixed := robot._lock.is_finite() and robot._charge >= cannon.charge_time - robot.config.lock_seconds
+	# The jaws fly open on the shot and close as the rails come back.
+	var ready := robot.rail_ready()
 	var ident := _classify(pilot.contact)
-	var color := ALERT if fixed else (AMBER if not ident.is_empty() or charge > 0.0 else WHITE)
-	var spread := 38.0 - 20.0 * charge + 14.0 * pilot.shock
+	var color := AMBER if not ident.is_empty() else WHITE
+	if ready < 1.0:
+		color = Color(color, 0.55)
+	var spread := 38.0 - 20.0 * ready * ready + 14.0 * pilot.shock
 	var gate := Vector2(spread, spread * 0.72)
-	# Opposed jaws walk in with induction, then separate under recoil.
 	for side: int in [-1, 1]:
 		var bar_x := c.x + side * 72.0
 		_box(bar_x - 21, c.y - 2, 42, 4, SHADE)
@@ -330,14 +329,8 @@ func _sight(c: Vector2) -> void:
 				_glass.draw_line(c + axis * 6, c + axis * 14, Color(ALERT if _kill else WHITE, _hit), 3.0)
 	_box(c.x - 3, c.y - 3, 6, 6, INK)
 	_box(c.x - 2, c.y - 2, 4, 4, color)
-	var point := robot._lock if fixed else pilot.aim
-	if fixed and not _cam.is_position_behind(point):
-		# The frozen world point may leave the centre while the head turns.
-		var p := _cam.unproject_position(point)
-		var d := PackedVector2Array([p + Vector2.UP * 11, p + Vector2.RIGHT * 11,
-				p + Vector2.DOWN * 11, p + Vector2.LEFT * 11, p + Vector2.UP * 11])
-		_glass.draw_polyline(d, ALERT, 2.0, true)
-	if not ident.is_empty() and not fixed:
+	var point := pilot.aim
+	if not ident.is_empty():
 		_box(c.x - 173, c.y - 11, 70, 22, AMBER)
 		_text(c.x - 138, c.y, ident, 16, INK)
 	if point.is_finite():
@@ -345,19 +338,15 @@ func _sight(c: Vector2) -> void:
 		var reading := "%05.1f M" % distance if distance < cannon.max_range - 0.1 else "--- M"
 		_box(c.x + 103, c.y - 11, 86, 22, SHADE)
 		_text(c.x + 146, c.y, reading, 16, WHITE)
-	_rail(c, charge, fixed)
+	_rail(c, ready)
 
 
-func _rail(c: Vector2, charge: float, fixed: bool) -> void:
-	var color := ALERT if fixed else AMBER
-	var amount := charge
+func _rail(c: Vector2, ready: float) -> void:
+	var color := AMBER
 	var mode := ""
-	if robot._cooldown > 0.0:
-		amount = 1.0 - robot._cooldown / maxf(0.01, robot.config.cannon.fire_interval - robot.config.cannon.charge_time)
+	if ready < 1.0:
 		color = GRAY
 		mode = "CYCLE"
-	elif charge > 0.0:
-		mode = "FIXED" if fixed else "CHG %02d%%" % roundi(charge * 100.0)
 	elif robot.pilot.rail:
 		mode = "ALIGN"
 	# Show the movement under way even while the rails are cycling.
@@ -367,14 +356,14 @@ func _rail(c: Vector2, charge: float, fixed: bool) -> void:
 		mode = "SAW"
 	elif robot.state == HunterKiller.State.PURSUIT:
 		mode = "RAM" if robot.ground.charging(robot) else "BRACE"
-	elif robot.flight and robot.flight.diving and not fixed:
+	elif robot.flight and robot.flight.diving:
 		mode = "DIVE"
 	# Six gaps correspond to the physical windows along each rail.
 	_box(c.x - 44, c.y + 40, 88, 9, SHADE)
 	for i: int in 6:
 		var x := c.x - 41 + i * 14
 		_box(x, c.y + 42, 12, 5, Color(GRAY, 0.4))
-		_box(x, c.y + 42, 12.0 * clampf(amount * 6.0 - i, 0.0, 1.0), 5, color)
+		_box(x, c.y + 42, 12.0 * clampf(ready * 6.0 - i, 0.0, 1.0), 5, color)
 	if not mode.is_empty():
 		_box(c.x - 51, c.y + 53, 102, 23, color)
 		_text(c.x, c.y + 64, mode, 16, INK)
