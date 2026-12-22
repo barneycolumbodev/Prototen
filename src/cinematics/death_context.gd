@@ -21,6 +21,8 @@ var hurt: HurtInfo
 ## Who comes for him: an Enemy (`enemy`, played by `k`), a dog, a machine, or nobody.
 var killer: Node3D
 var enemy: Enemy
+## He stays where he is and isn't posed (`k` is null): airborne, or on a machine gun.
+var frozen: bool = false
 var k: Puppet
 var mate: Enemy
 var m: Puppet
@@ -154,6 +156,20 @@ func bring(who: Puppet, to: Vector3, at_time: float, aiming: bool = true) -> voi
 	stage.at(at_time, func() -> void:
 		if is_instance_valid(e) and e.alive:
 			who.wake(stage))
+
+
+## `enemy` stays where he is with his gun on the body.
+func watch() -> void:
+	if frozen or enemy == null:
+		return
+	stage.during(0.05, 30.0, func(_w: float, _d: float) -> void:
+		if not is_instance_valid(enemy) or not enemy.alive or not k.asleep:
+			return
+		var to: Vector3 = a.point(&"chest") - (enemy.global_position + Vector3.UP * 1.4)
+		enemy.face(atan2(to.x, to.z))
+		enemy.body.set_stance(&"loco")
+		enemy.body.set_motion(Vector3.ZERO)
+		enemy.body.set_aim(0.0, atan2(to.y, Vector2(to.x, to.z).length()), 1.0))
 
 
 func _open(from: Vector3, to: Vector3) -> bool:

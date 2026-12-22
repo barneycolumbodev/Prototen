@@ -115,21 +115,16 @@ static func _rise(c: DeathContext, t: float, length: float) -> void:
 	c.stage.at(t - 0.02, func() -> void:
 		var cam: CineCamera = c.stage.cam
 		cam.keep.clear()
-		var body: Vector3 = c.local(c.a.point(&"chest"))
-		body.y = 0.0
-		var away: Vector3 = Vector3(-0.6, 0.0, -0.8)
-		var man: Node3D = c.killer
-		if is_instance_valid(man):
-			away = body - c.local(man.global_position)
-			away.y = 0.0
-			away = away.normalized() if away.length_squared() > 0.01 else Vector3(-0.6, 0.0, -0.8)
-			away = away.rotated(Vector3.UP, 0.5 * cam.side)
+		var l: Array[Vector3] = _lie(c)
+		var body: Vector3 = l[0]
+		var away: Vector3 = l[1].rotated(Vector3.UP, 0.5 * cam.side)
 		cam.cut(t, CineRef.at(body + away * 1.25 + Vector3(0.0, 1.75, 0.0)), c.a.ref(&"chest"), 52.0)
 		cam.shot(length + 1.5, CineRef.at(body + away * 0.95 + Vector3(0.0, 3.0, 0.0)), c.a.ref(&"chest"), 50.0, &"out"))
 
 
 ## Nobody comes: he goes down and the camera leaves him there.
 static func alone(c: DeathContext) -> void:
+	c.watch()
 	_open(c)
 	var cam: CineCamera = c.stage.cam
 	cam.shot(c.down + 0.25, c.spot + Vector3(1.5, 0.55, 1.3), c.a.ref(&"chest"), 52.0)
@@ -139,11 +134,11 @@ static func alone(c: DeathContext) -> void:
 
 ## He's on fire: licks of it off him wherever he is, and its light.
 static func flames(c: DeathContext, delta: float, strength: float) -> void:
-	if not Fx.enabled or randf() > delta * 34.0 * strength:
+	if not Fx.enabled or randf() > delta * 60.0 * strength:
 		return
 	var bone: StringName = [&"chest", &"spine", &"hips", &"upper_arm.L", &"upper_arm.R", &"thigh.L", &"thigh.R", &"head"][randi() % 8]
 	Fx._emit(&"flame", c.a.point(bone, Vector3(randf_range(-0.1, 0.1), randf_range(-0.05, 0.12), randf_range(-0.08, 0.12))), Vector3.UP,
-			Color(1.0, 0.62, 0.24), 9, 0.11 * strength)
+			Color(1.0, 0.62, 0.24), 9, 0.15 * strength)
 
 
 # ------------------------------------------------------------------ rifles and submachine guns
@@ -237,16 +232,44 @@ static func _over_body(c: DeathContext, who: Puppet, t: float, off: float, pose:
 		c.stage.cam.keep.append(who.ref(&"head", Vector3(0.0, 0.2, 0.0))))
 
 
+## Where the body really is and the flat way from his killer to it, for the
+## shots that can't be planned: a ragdoll lands where it lands.
+static func _lie(c: DeathContext) -> Array[Vector3]:
+	var body: Vector3 = c.local(c.a.point(&"chest"))
+	body.y = 0.0
+	var away: Vector3 = Vector3(0.0, 0.0, -1.0)
+	if is_instance_valid(c.killer):
+		away = body - c.local(c.killer.global_position)
+		away.y = 0.0
+		away = away.normalized() if away.length_squared() > 0.01 else Vector3(0.0, 0.0, -1.0)
+	return [body, away]
+
+
+## Of `at` and its mirror image across the line between them, the one that sees more.
+static func _clearer(c: DeathContext, body: Vector3, away: Vector3, back: float, out: float, up: float) -> Vector3:
+	var across: Vector3 = away.cross(Vector3.UP) * c.stage.cam.side
+	var best: Vector3 = body + away * back + across * out + Vector3.UP * up
+	var other: Vector3 = body + away * back - across * out + Vector3.UP * up
+	var eye: Vector3 = c.world(body + Vector3.UP * 0.5)
+	return other if c.stage.cam._open(c.stage, eye, c.world(other)) > c.stage.cam._open(c.stage, eye, c.world(best)) + 0.15 else best
+
+
 ## From the side, both of them in it, following the body.
 static func _side_shot(c: DeathContext, from: float, to: float) -> void:
-	_from(c, to, Vector3(2.3, 1.05, 0.6), Vector3(0.0, 0.7, 0.7), 52.0)
 	c.stage.cam.shot(maxf(from, 0.8), c.spot * 0.6 + Vector3(2.1, 1.2, -0.7), c.a.ref(&"chest"), 54.0)
+	c.stage.at(maxf(from, 0.8), func() -> void:
+		var l: Array[Vector3] = _lie(c)
+		c.stage.cam.shot(to, CineRef.at(_clearer(c, l[0], l[1], 0.3, 2.3, 1.05)), CineRef.at(l[0] - l[1] * 0.55 + Vector3.UP * 0.7), 52.0))
 
 
 ## From the floor behind him, looking up at the man with the gun.
 static func _low_shot(c: DeathContext, from: float, to: float) -> void:
-	c.stage.cam.cut(from, c.spot + Vector3(1.15, 0.46, -2.15), c.spot + Vector3(0.0, 0.72, 0.7), 56.0, 5.0)
-	_from(c, to + 0.2, Vector3(1.3, 0.5, -2.2), Vector3(0.0, 0.7, 0.7), 54.0)
+	c.stage.at(from - 0.02, func() -> void:
+		var l: Array[Vector3] = _lie(c)
+		var at: Vector3 = _clearer(c, l[0], l[1], 1.5, 1.05, 0.44)
+		var look: CineRef = CineRef.at(l[0] - l[1] * 0.8 + Vector3.UP * 0.74)
+		c.stage.cam.cut(from, CineRef.at(at), look, 56.0, 5.0)
+		c.stage.cam.shot(to + 0.2, CineRef.at(at + l[1] * 0.12 + Vector3.UP * 0.05), look, 54.0))
 
 
 ## A second man comes up on the other side and shoots along.
@@ -505,6 +528,7 @@ static func _hose(c: DeathContext) -> void:
 ## rounds do. They keep him up longer than he'd stay by himself.
 static func _dance(c: DeathContext) -> void:
 	var s: CineStage = c.stage
+	c.watch()
 	var step: float = clampf(c.enemy.config.fire_interval, 0.055, 0.12)
 	_open(c)
 	var from: float = c.down + 0.15
@@ -514,8 +538,9 @@ static func _dance(c: DeathContext) -> void:
 				far_round(c, _hurt_bone(i), 1.2))
 	s.at(from + 0.3, func() -> void: s.cam.shake(0.4))
 	var end: float = from + 16 * step
-	s.cam.shot(from, c.spot + Vector3(1.9, 0.5, -1.2), c.a.ref(&"chest"), 54.0)
-	s.cam.shot(end + 0.2, c.spot + Vector3(1.5, 0.45, -1.5), c.a.ref(&"chest"), 52.0)
+	# From behind him, up the line it's coming down.
+	s.cam.shot(from, c.spot + Vector3(1.25, 0.62, -2.5), c.spot + Vector3(0.0, 0.75, 1.4), 54.0)
+	s.cam.shot(end + 0.2, c.spot + Vector3(1.05, 0.5, -2.3), c.spot + Vector3(0.0, 0.65, 1.0), 50.0)
 	_rise(c, end + 0.3, end + 1.3)
 
 
@@ -530,6 +555,7 @@ static func far_round(c: DeathContext, bone: StringName, strength: float) -> voi
 ## The glint, the wait, the head.
 static func _second_shot(c: DeathContext) -> void:
 	var s: CineStage = c.stage
+	c.watch()
 	_open(c)
 	var fire: float = c.down + 0.85
 	c.a.track.move(c.down + 0.1, c.down + 0.6, {&"head_r": Vector3(-8.0, 0.0, 0.0), &"bend": Vector3(6.0, 0.0, -4.0)})
@@ -552,6 +578,7 @@ static func _second_shot(c: DeathContext) -> void:
 ## The next one lands where he's lying.
 static func _one_more_shell(c: DeathContext) -> void:
 	var s: CineStage = c.stage
+	c.watch()
 	_open(c)
 	var hit: float = c.down + 0.95
 	s.at(hit - 0.6, func() -> void:
@@ -575,8 +602,10 @@ static func _one_more_shell(c: DeathContext) -> void:
 			c.a.fall.throw(Vector3(randf_range(-1.2, 1.2), 6.2, 0.0) - s.xf.basis.z * 1.6, Vector3(randf_range(-6.0, 6.0), 3.0, randf_range(-6.0, 6.0))))
 	s.slow(hit + 0.05, c.cfg.slow_speed, 0.5)
 	s.at(hit + 1.35, func() -> void: s.sound(&"body_fall", c.a.point(&"chest"), 2.0))
-	s.cam.shot(c.down + 0.3, c.spot + Vector3(2.6, 1.0, 1.6), c.a.ref(&"chest"), 54.0)
-	s.cam.shot(hit + 1.6, c.spot + Vector3(3.2, 1.5, 2.0), c.a.ref(&"chest"), 56.0, &"out")
+	# Well back, or there's nothing but smoke in the picture.
+	s.cam.shot(c.down + 0.3, c.spot + Vector3(4.2, 1.2, -3.4), c.a.ref(&"chest"), 44.0)
+	s.cam.shot(hit + 0.5, c.spot + Vector3(4.6, 1.5, -3.9), c.a.ref(&"chest", Vector3(0.0, 0.3, 0.0)), 48.0, &"out")
+	s.cam.shot(hit + 2.0, c.spot + Vector3(3.0, 1.7, -2.8), c.a.ref(&"chest"), 46.0)
 	c.stage.length = hit + 2.0
 
 

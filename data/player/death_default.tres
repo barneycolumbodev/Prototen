@@ -18,6 +18,6 @@ mate_chance = 0.55
 slow_speed = 0.35
 slow_seconds = 0.45
 wild_shots = 0.6
-soak = 0.85
+soak = 0.72
 pool_radius = 0.75
 remember = 3

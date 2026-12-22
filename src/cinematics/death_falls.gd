@@ -250,7 +250,7 @@ static func _blasted(c: DeathContext) -> void:
 		_onto_back(c, 0.14, 0.62, far, 0.35)
 		tr.move(0.5, 0.62, {&"ground": 1.0})
 	else:
-		_limp(c, 0.1, Vector3(0.0, 2.3, -minf(6.0, 2.0 + c.behind * 2.0)), Vector3.ZERO, Vector3(-3.4, 0.0, randf_range(-1.0, 1.0)))
+		_limp(c, 0.1, Vector3(0.0, 2.3, -minf(4.8, 1.8 + c.behind * 1.6)), Vector3.ZERO, Vector3(-3.4, 0.0, randf_range(-1.0, 1.0)))
 
 
 # ------------------------------------------------------------------ everything else

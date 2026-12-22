@@ -8,7 +8,7 @@ static func acts() -> Array[DeathAct]:
 		DeathAct.finisher(&"maul", DeathContext.Ends.BACK, _dog, _maul, 2.0),
 		DeathAct.finisher(&"maul_down", DeathContext.Ends.LIMP, _dog, _maul, 1.0),
 		DeathAct.finisher(&"saw", DeathContext.Ends.KNEES, _baseline, _saw, 2.0),
-		DeathAct.finisher(&"rail", DeathContext.Ends.LIMP, _baseline, _rail, 1.0),
+		DeathAct.finisher(&"rail", DeathContext.Ends.LIMP, _railed, _rail, 1.0),
 		DeathAct.finisher(&"hammer", DeathContext.Ends.LIMP, _heavy, _hammer, 2.0),
 	]
 
@@ -19,6 +19,11 @@ static func _dog(c: DeathContext) -> bool:
 
 static func _baseline(c: DeathContext) -> bool:
 	return c.killer is HunterKiller and not c.killer is HeavyDestroyer and (c.killer as HunterKiller).flight == null
+
+
+## The one with turbines shoots from up there.
+static func _railed(c: DeathContext) -> bool:
+	return c.killer is HunterKiller and not c.killer is HeavyDestroyer
 
 
 static func _heavy(c: DeathContext) -> bool:
@@ -32,6 +37,7 @@ static func hold(n: Node3D) -> void:
 	var bot: HunterKiller = n as HunterKiller
 	if bot:
 		bot.velocity = Vector3.ZERO
+	if bot and bot.flight == null:
 		bot._enter(HunterKiller.State.SUPPORT)
 
 
@@ -41,7 +47,7 @@ static func let_go(n: Node3D) -> void:
 	n.reset_physics_interpolation()
 	n.set_physics_process(true)
 	var bot: HunterKiller = n as HunterKiller
-	if bot and bot.alive:
+	if bot and bot.alive and bot.flight == null:
 		bot.kit.motor.stop()
 		bot.rig.walk()
 		bot._enter(HunterKiller.State.SUPPORT)
@@ -176,7 +182,9 @@ static func _saw(c: DeathContext) -> void:
 	var bot: HunterKiller = c.killer as HunterKiller
 	c.arrive = maxf(c.down + 0.3, 1.5)
 	var t: float = c.arrive
-	var to: Vector3 = c.spot + Vector3(0.12, 0.0, 1.02)
+	var to: Vector3 = c.spot + Vector3(-0.06, 0.0, 0.7)
+	# The saw is on its right arm.
+	s.cam.lead = 1.0
 	DeathFinishers._open(c)
 	_march(c, bot, to, t, 20.0)
 	var bite: float = t + 0.5
@@ -190,41 +198,41 @@ static func _saw(c: DeathContext) -> void:
 			return
 		var blade: Vector3 = Vector3.INF
 		if s.t > t - 0.1 and s.t < out + 0.5:
-			var high: Vector3 = c.world(c.spot + Vector3(-0.3, 1.95, 0.42))
-			var neck: Vector3 = c.a.point(&"chest", Vector3(-0.12, 0.2, 0.05))
-			var belly: Vector3 = c.a.point(&"spine", Vector3(0.02, 0.02, 0.05))
+			var high: Vector3 = c.world(c.spot + Vector3(0.38, 1.95, 0.42))
+			var neck: Vector3 = c.a.point(&"chest", Vector3(0.12, 0.2, 0.05))
+			var belly: Vector3 = c.a.point(&"spine", Vector3(-0.02, 0.02, 0.05))
 			if s.t < bite:
 				blade = high.lerp(neck, smoothstep(bite - 0.22, bite, s.t))
 			elif s.t < out:
 				blade = neck.lerp(belly, (s.t - bite) / (out - bite))
 			else:
-				blade = belly.lerp(c.world(c.spot + Vector3(-0.5, 1.5, 0.8)), smoothstep(out, out + 0.3, s.t))
+				blade = belly.lerp(c.world(c.spot + Vector3(0.6, 1.5, 0.8)), smoothstep(out, out + 0.3, s.t))
 		bot.kit.update(delta, Vector3.INF, 0.0, blade))
 	s.at(bite, func() -> void:
 		s.punch(0.07, 0.8)
 		s.sound(&"axe_hit", c.a.point(&"chest"), 2.0)
-		s.open_wound(c.a, &"chest", Vector3(-0.1, 0.16, 0.06), Vector3(-0.3, 1.0, 0.4), 2.2, 3.4))
+		s.open_wound(c.a, &"chest", Vector3(0.1, 0.16, 0.06), Vector3(0.3, 1.0, 0.4), 2.2, 3.4))
 	s.during(bite, out, func(w: float, delta: float) -> void:
-		var at: Vector3 = c.a.point(&"chest", Vector3(-0.1, lerpf(0.18, -0.12, w), 0.08))
+		var at: Vector3 = c.a.point(&"chest", Vector3(0.1, lerpf(0.18, -0.12, w), 0.08))
 		if randf() < delta * 26.0:
 			# Off the teeth, back over the machine.
-			Gore.spray(at, s.dir(Vector3(randf_range(-0.5, 0.2), 1.0, randf_range(0.1, 0.9))), 2.0, 14)
+			Gore.spray(at, s.dir(Vector3(randf_range(-0.2, 0.5), 1.0, randf_range(0.1, 0.9))), 2.0, 14)
 			c.a.jolt(&"chest", Vector3(randf_range(-70.0, 70.0), randf_range(-70.0, 70.0), randf_range(-70.0, 70.0)))
 			s.cam.shake(0.1)
 			c.soak(0.04)
 		if randf() < delta * 9.0:
 			Fx._emit(&"sparks", at, s.dir(Vector3(-0.3, 1.0, 0.5)), Color(1.0, 0.75, 0.4), 6, 0.7)
 			Gore.burst_chunks(at, s.dir(Vector3(-0.2, 1.0, 0.4)), 1, 4.0))
-	c.a.track.move(bite, bite + 0.12, {&"bend": Vector3(6.0, 0.0, -24.0), &"hips": Vector3(0.0, 0.36, -0.1), &"head_r": Vector3(-10.0, 0.0, 26.0), &"look": null, &"hand_l": Vector3(0.4, 0.9, 0.35), &"hand_r": Vector3(-0.42, 0.86, 0.3), &"tremble": 7.0}, &"out")
+	c.a.track.move(bite, bite + 0.12, {&"bend": Vector3(6.0, 0.0, -24.0), &"hips": Vector3(0.0, 0.36, -0.1), &"head_r": Vector3(-10.0, 0.0, -26.0), &"look": null, &"hand_l": Vector3(0.4, 0.9, 0.35), &"hand_r": Vector3(-0.42, 0.86, 0.3), &"tremble": 7.0}, &"out")
 	c.a.track.move(out - 0.3, out, {&"hand_l": Vector3(0.36, 0.45, 0.1), &"hand_r": Vector3(-0.36, 0.42, 0.1), &"tremble": 2.0})
 	s.slow(bite + 0.3, 0.5, 0.35)
 	s.at(out + 0.04, func() -> void:
 		Gore.burst_chunks(c.a.point(&"spine"), Vector3.UP, 6, 5.0)
 		Gore.pool_under(c.a.point(&"hips"), 1.0)
-		s.drop(c.a, s.dir(Vector3(0.6, 0.0, -0.5)) * 1.5, s.dir(Vector3(0.0, 0.0, -1.0)) * 2.0))
-	DeathFinishers._from(c, t, Vector3(2.4, 1.3, -0.9), Vector3(0.0, 1.35, 0.5), 56.0)
-	DeathFinishers._from(c, bite - 0.05, Vector3(1.75, 0.8, -1.1), Vector3(0.0, 1.25, 0.4), 56.0)
-	DeathFinishers._from(c, out + 0.1, Vector3(1.5, 0.6, -1.25), Vector3(0.0, 1.15, 0.4), 58.0)
+		s.drop(c.a, s.dir(Vector3(-0.6, 0.0, -0.5)) * 1.5, s.dir(Vector3(0.0, 0.0, -1.0)) * 2.0))
+	DeathFinishers._from(c, t, Vector3(2.1, 1.2, -0.7), Vector3(0.0, 1.3, 0.5), 54.0)
+	DeathFinishers._from(c, bite - 0.05, Vector3(1.55, 1.0, -0.3), Vector3(0.05, 1.15, 0.45), 54.0)
+	DeathFinishers._from(c, out + 0.1, Vector3(1.4, 0.75, -0.75), Vector3(0.0, 1.05, 0.4), 58.0)
 	DeathFinishers._rise(c, out + 0.75, out + 1.45)
 
 
@@ -272,23 +280,32 @@ static func _hammer(c: DeathContext) -> void:
 	var bot: HeavyDestroyer = c.killer as HeavyDestroyer
 	DeathFinishers._open(c)
 	var t: float = c.down + 0.45
-	var to: Vector3 = c.spot + Vector3(0.0, 0.0, bot.ground.cfg.stomp_ahead + 0.1)
-	_march(c, bot, to, t, t)
 	var hit: float = t + 0.95
+	var ahead: float = bot.ground.cfg.stomp_ahead
+	var pos: Array[Vector3] = [_start(c, c.spot + Vector3(0.0, 0.0, ahead), 5.0)]
 	s.at(t, func() -> void:
-		s.cam.keep.append(CineRef.at(to + Vector3(0.0, 2.3, 0.0)))
+		s.cam.keep.append(CineRef.at(pos[0] + Vector3(0.0, 2.3, 0.0)))
 		if bot.alive:
 			(bot.rig as HK12).strike(&"Slam", 0.95))
 	s.during(0.03, 20.0, func(_w: float, delta: float) -> void:
 		if not bot.alive:
 			return
 		bot.arms.heat = 1.0 if s.t > hit - 0.4 and s.t < hit + 0.1 else 0.0
+		var pace: float = 0.0
+		if s.t < hit - 0.12:
+			# To wherever he's come to rest, near enough for the hammer.
+			var body: Vector3 = c.local(c.a.point(&"chest")) if s.t > c.down * 0.7 else c.spot
+			body.y = 0.0
+			var way: Vector3 = body - pos[0]
+			var goal: Vector3 = body - way.normalized() * ahead
+			var left: float = maxf((t if s.t < t else hit - 0.12) - s.t, 0.08)
+			pace = minf(pos[0].distance_to(goal) / left, 5.0)
+			pos[0] = pos[0].move_toward(goal, pace * delta)
+			_put(c, pos[0], body)
 		if s.t >= t:
 			bot.rig.advance_gait(delta)
-			# On him, wherever the fall left him.
-			var off: Vector3 = c.a.point(&"chest") - bot.global_position
-			if s.t < hit - 0.15:
-				bot.global_rotation = Vector3(0.0, rotate_toward(bot.global_rotation.y, atan2(off.x, off.z), delta * 2.0), 0.0)
+		elif pace > 0.05:
+			bot.rig.advance_gait(delta * clampf(pace / bot.rig.paces[HK09.Mode.WALK], 0.4, 2.6))
 		bot.arms.update(delta, Vector3.INF, 0.0, Vector3.INF))
 	s.at(hit - 0.4, func() -> void: s.sound(&"hk12_swing", bot.arms.head(), 4.0))
 	s.at(hit, func() -> void:
@@ -312,7 +329,10 @@ static func _hammer(c: DeathContext) -> void:
 			c.a.fall.push(&"thigh.L", Vector3.UP * 34.0, at)
 			c.a.fall.push(&"thigh.R", Vector3.UP * 30.0, at))
 	s.slow(hit + 0.03, c.cfg.slow_speed, 0.5)
-	s.cam.shot(t, c.spot + Vector3(2.5, 0.9, -1.8), c.spot + Vector3(0.0, 1.2, 0.8), 60.0)
-	s.cam.shot(hit - 0.05, c.spot + Vector3(1.9, 0.5, -2.1), c.spot + Vector3(0.0, 1.25, 0.8), 62.0)
-	DeathFinishers._from(c, hit + 0.8, Vector3(1.8, 0.55, -2.0), Vector3(0.0, 1.0, 0.7), 60.0)
+	s.at(c.down + 0.05, func() -> void:
+		var l: Array[Vector3] = DeathFinishers._lie(c)
+		var at: Vector3 = DeathFinishers._clearer(c, l[0], l[1], 1.0, 2.5, 0.8)
+		var look: CineRef = CineRef.at(l[0] - l[1] * 0.75 + Vector3.UP * 1.1)
+		s.cam.shot(t, CineRef.at(at), look, 62.0)
+		s.cam.shot(hit + 0.8, CineRef.at(at - Vector3.UP * 0.25), look, 60.0))
 	DeathFinishers._rise(c, hit + 1.2, hit + 1.95)

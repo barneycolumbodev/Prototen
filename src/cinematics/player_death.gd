@@ -94,7 +94,11 @@ func _begin() -> void:
 	finisher = _pick(DeathFinishers.all(), only_finisher, func(f: DeathAct) -> bool: return not c.loose or f.needs == DeathContext.Ends.LIMP)
 	c.ends = finisher.needs if finisher else DeathContext.Ends.LIMP
 	fall = _pick(DeathFalls.all(), only_fall, func(_f: DeathAct) -> bool: return true)
-	if c.enemy:
+	if c.enemy and (c.enemy.jet or c.enemy.mg):
+		# In the air or behind the machine gun: he stays exactly where he is.
+		c.enemy.set_physics_process(false)
+		c.frozen = true
+	elif c.enemy:
 		c.enemy.enter_scene(true)
 		c.k = stage.add_actor(Puppet.for_enemy(c.enemy))
 		c.k.asleep = true
@@ -148,9 +152,9 @@ static func _able(n: Node3D) -> bool:
 		var e: Enemy = n as Enemy
 		# A man who's out of the fight has left the group.
 		return e.alive and e.is_in_group(&"enemies") and not e.in_scene and not e.clinched and not e.held and not e.engulfed and not e.launched and not e.melee_embedded \
-				and not e.arm_lost and not (e.boss and e.boss.is_down()) \
-				and e.state not in [Enemy.State.SURRENDER, Enemy.State.COWER, Enemy.State.CRAWL, Enemy.State.GUT] \
-				and (e.has_gun or e.config.melee or e.config.flamer or e.boss != null)
+				and not e.out_of_fight() and e.config.mg_role != EnemyConfig.MgRole.LOADER and not (e.boss and e.boss.is_down()) \
+				and e.state not in [Enemy.State.COWER, Enemy.State.GUT] \
+				and (e.has_gun or (e.mg and e.mg.is_deployed()) or e.config.melee or e.config.flamer or e.boss != null)
 	if n is AttackDog:
 		return (n as AttackDog).alive
 	if n is HunterKiller:
@@ -253,6 +257,8 @@ func _clean_up() -> void:
 	for e: Enemy in [c.enemy, c.mate]:
 		if is_instance_valid(e):
 			e.leave_scene()
+	if c.frozen and is_instance_valid(c.enemy):
+		c.enemy.set_physics_process(true)
 	if c.killer and is_instance_valid(c.killer) and not c.enemy:
 		DeathBeasts.let_go(c.killer)
 	if not is_instance_valid(player):

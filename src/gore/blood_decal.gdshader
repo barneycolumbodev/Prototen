@@ -47,7 +47,8 @@ void fragment() {
 	float thick = t.r;
 	float cover = t.a;
 	// A run: only the part it has reached so far (it slows as it goes).
-	float reach = v_run >= 2.0 ? 2.0 : 0.16 + 0.84 * (1.0 - (1.0 - v_run) * (1.0 - v_run));
+	// (2 = not a run. Interpolated, it can come out a hair under 2, line by line.)
+	float reach = v_run >= 1.5 ? 2.0 : 0.16 + 0.84 * (1.0 - (1.0 - v_run) * (1.0 - v_run));
 	cover *= 1.0 - smoothstep(reach - 0.05, reach, UV.y);
 	float dry = clamp(v_age / (dry_time * (1.0 + 2.0 * thick)), 0.0, 1.0);
 	ALBEDO = mix(mix(fresh_thin, fresh_thick, thick), mix(dry_thin, dry_thick, thick), dry);

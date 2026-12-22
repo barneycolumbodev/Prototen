@@ -155,8 +155,7 @@ static func _hack_down(c: DeathContext) -> void:
 			s.at(hit + 0.12, func() -> void: _rip(c, bone, RIBS, cleaver))
 			hit += 0.46
 	s.slow(hit + 0.01, c.cfg.slow_speed, c.cfg.slow_seconds)
-	s.cam.cut(t + 0.6, c.spot + Vector3(0.95, 0.4, -1.75), c.spot + Vector3(0.0, 0.75, 0.3), 58.0, 4.0)
-	DeathFinishers._from(c, hit + 0.3, Vector3(1.05, 0.38, -1.6), Vector3(0.0, 0.62, 0.2), 54.0)
+	DeathFinishers._low_shot(c, t + 0.6, hit)
 	DeathFinishers._rise(c, hit + 0.5, hit + 1.3)
 
 
@@ -366,6 +365,5 @@ static func _stomp_down(c: DeathContext) -> void:
 			hit += 0.6
 	s.slow(hit + 0.02, c.cfg.slow_speed, c.cfg.slow_seconds)
 	c.k.track.move(hit + 0.45, hit + 0.8, {&"foot_r": Vector3(-0.17, 0.0, 0.0), &"toe_r": Vector3(0.0, -12.0, 0.0), &"hips": Vector3(0.0, 0.95, 0.0), &"bend": Vector3(4.0, 0.0, 0.0)})
-	s.cam.cut(t + 0.3, c.spot + Vector3(1.05, 0.38, -2.1), c.spot + Vector3(0.0, 0.95, 0.2), 58.0, 4.0)
-	DeathFinishers._from(c, hit + 0.3, Vector3(1.15, 0.36, -1.9), Vector3(0.0, 0.85, 0.2), 56.0)
+	DeathFinishers._low_shot(c, t + 0.3, hit)
 	DeathFinishers._rise(c, hit + 0.6, hit + 1.35)

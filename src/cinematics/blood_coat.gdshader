@@ -30,7 +30,7 @@ void fragment() {
 	float edge = 1.0 - amount * 0.7;
 	float cover = smoothstep(edge, edge + 0.07, n);
 	float thick = smoothstep(edge + 0.04, edge + 0.3, n);
-	ALBEDO = mix(vec3(0.075, 0.0024, 0.003), vec3(0.024, 0.0006, 0.0012), thick);
+	ALBEDO = mix(vec3(0.062, 0.002, 0.0025), vec3(0.02, 0.0005, 0.001), thick);
 	ALPHA = cover * mix(0.8, 0.97, thick);
 	ROUGHNESS = mix(0.36, 0.2, thick);
 	SPECULAR = 0.35;

@@ -33,7 +33,7 @@ func _death(id: String) -> void:
 	var from: Node3D = _killer(_player.global_position + ahead * _opt("dist", "6").to_float(), 31 + id.hash() % 40)
 	var mate: Enemy = null
 	if _opt("mate", "") != "":
-		mate = _man(_player.global_position + ahead * 6.0 + Vector3(2.0, 0.0, 0.0), 7)
+		mate = _dressed("gunman", _player.global_position + ahead * 5.0 + Vector3(1.2, 0.0, 0.0), 7)
 		mate.face(atan2(-ahead.x, -ahead.z))
 	await _wait(26)
 	var d: PlayerDeath = _player.death
@@ -47,9 +47,10 @@ func _death(id: String) -> void:
 	var v: PackedStringArray = _opt("move", "0,0,0").split(",")
 	_player.velocity = Vector3(v[0].to_float(), v[1].to_float(), v[2].to_float())
 	var gun: WeaponData = (from as Enemy).config.weapon if from is Enemy else null
+	var up: float = {"head": 0.0, "neck": 0.17, "chest": 0.4, "belly": 0.75, "legs": 1.1}.get(_opt("zone", "chest"), 0.4)
 	var eye: Vector3 = _player.camera().global_position
 	for i: int in 4:
-		_player.note_hurt(StringName(_opt("kind", "shot")), from, eye + Vector3.DOWN * 0.45, ahead * -1.0, 10.0, gun)
+		_player.note_hurt(StringName(_opt("kind", "shot")), from, eye + Vector3.DOWN * up, ahead * -1.0, 10.0, gun)
 	_player.take_damage(9999.0, ahead)
 	await get_tree().process_frame
 	if d.stage == null:
@@ -65,6 +66,25 @@ func _death(id: String) -> void:
 		if is_instance_valid(n):
 			n.queue_free()
 	await _wait(2)
+
+
+## `--blade=hatchet|cleaver` picks what a Hatchet Man carries.
+func _man(at: Vector3, seed_value: int) -> Enemy:
+	return _dressed(_opt("enemy", "gunman"), at, seed_value)
+
+
+func _dressed(who: String, at: Vector3, seed_value: int) -> Enemy:
+	var e: Enemy = Enemy.new()
+	e.config = load("res://data/enemies/%s.tres" % who) as EnemyConfig
+	var blade: String = _opt("blade", "")
+	if blade != "" and e.config.melee:
+		e.config = e.config.duplicate() as EnemyConfig
+		e.config.melee_scenes = e.config.melee_scenes.filter(func(ps: PackedScene) -> bool: return SnatchableWeapon.id_from_scene_path(ps.resource_path) == StringName(blade))
+	e.passive = true
+	e.look_seed = seed_value
+	_host().add_child(e)
+	e.global_position = at
+	return e
 
 
 func _killer(at: Vector3, seed_value: int) -> Node3D:
