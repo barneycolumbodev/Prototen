@@ -799,13 +799,18 @@ func _build_navigation() -> void:
 func _on_navigation_baked(nm: NavigationMesh) -> void:
 	nav_region.navigation_mesh = nm
 	nav_region.enabled = true
-	# The map needs a sync before paths can be asked for.
-	get_tree().create_timer(0.3).timeout.connect(_on_navigation_ready)
+	_wait_for_paths()
 
 
-func _on_navigation_ready() -> void:
-	if is_inside_tree():
+## The navigation map takes the mesh in on its own thread. Paths can be asked
+## for once it answers with this map's region.
+func _wait_for_paths() -> void:
+	if not is_inside_tree():
+		return
+	if NavigationServer3D.map_get_closest_point_owner(get_world_3d().navigation_map, player_start) == nav_region.get_rid():
 		connect_spawns()
+	else:
+		get_tree().create_timer(0.1).timeout.connect(_wait_for_paths)
 
 
 ## Moves every spawn point that has no path to the player start onto the
