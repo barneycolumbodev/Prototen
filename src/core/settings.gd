@@ -59,6 +59,57 @@ var effects_level: int = 3
 var voice_level: int = 3
 ## Friendly handler radio volume: 0 off, 1 low, 2 medium, 3 full.
 var radio_level: int = 3
+
+## Choices added with the polish plan (docs/polish-plan.md, 2026-12-22). Each
+## is an index into CHOICES; `cycle()`, `choice_name()`, saving and loading
+## read that table, so a new choice needs a variable and one line there.
+## B1: edges. Applied to the root viewport by apply().
+var anti_aliasing: int = 1
+## B5: how a lowered 3D resolution is stretched back to the screen.
+var upscaler: int = 0
+## B3: contrast. Deep keeps blacks and clears the near fog, Open lifts them.
+var picture: int = 0
+## F4: index into BRIGHTNESS_STEPS, see brightness_gain().
+var brightness: int = 3
+## E1: every rumble goes through this (Rumble).
+var vibration: int = 2
+## E2: shake, sway, landings and hit flinch. Recoil is gameplay and stays.
+var camera_motion: int = 2
+## D7: the mix for the phone's own speaker or for headphones.
+var speaker: int = 0
+var subtitle_size: int = 0
+var subtitle_back: int = 1
+## Hit markers and enemy marks.
+var mark_colors: int = 0
+var hud_text: int = 0
+var aim_mode: int = 0
+var sprint_mode: int = 0
+var crouch_mode: int = 0
+## Extra HUD margin on top of the phone's own cutout, in steps of 12 px.
+var safe_margin: int = 0
+## Button pictures in prompts.
+var button_glyphs: int = 0
+
+const CHOICES: Dictionary[StringName, Array] = {
+	&"anti_aliasing": ["Off", "4x MSAA", "SMAA"],
+	&"upscaler": ["Soft", "Sharp"],
+	&"picture": ["Deep", "Open"],
+	&"brightness": ["-3", "-2", "-1", "0", "+1", "+2", "+3", "+4"],
+	&"vibration": ["Off", "Low", "Full"],
+	&"camera_motion": ["Off", "Reduced", "Full"],
+	&"speaker": ["Auto", "Phone speaker", "Headphones"],
+	&"subtitle_size": ["Normal", "Large", "Largest"],
+	&"subtitle_back": ["None", "Soft", "Solid"],
+	&"mark_colors": ["Standard", "Blue and orange", "High contrast"],
+	&"hud_text": ["Normal", "Large", "Largest"],
+	&"aim_mode": ["Hold", "Toggle"],
+	&"sprint_mode": ["Toggle", "Hold"],
+	&"crouch_mode": ["Hold", "Toggle"],
+	&"safe_margin": ["None", "Small", "Medium", "Large", "Largest"],
+	&"button_glyphs": ["Auto", "Xbox", "PlayStation", "Switch"],
+}
+const BRIGHTNESS_STEPS: Array[float] = [0.82, 0.88, 0.94, 1.0, 1.08, 1.16, 1.25, 1.35]
+
 ## Last benchmark per renderer: { "mobile": {...}, "gl_compatibility": {...} }
 var bench_results: Dictionary = {}
 
@@ -124,6 +175,9 @@ func load_settings() -> void:
 	voice_level = clampi(voice, 0, 3)
 	var radio: int = cfg.get_value("audio", "radio_level", radio_level)
 	radio_level = clampi(radio, 0, 3)
+	for id: StringName in CHOICES:
+		var value: int = cfg.get_value("choices", id, get(id))
+		set(id, clampi(value, 0, CHOICES[id].size() - 1))
 	look_preset = cfg.get_value("input", "look_preset", look_preset)
 	var sens: float = cfg.get_value("input", "look_sensitivity", look_sensitivity)
 	look_sensitivity = clampf(sens, 0.2, 3.0)
@@ -147,6 +201,8 @@ func save_settings() -> void:
 	cfg.set_value("audio", "effects_level", effects_level)
 	cfg.set_value("audio", "voice_level", voice_level)
 	cfg.set_value("audio", "radio_level", radio_level)
+	for id: StringName in CHOICES:
+		cfg.set_value("choices", id, get(id))
 	cfg.set_value("debug", "bench_results", bench_results)
 	cfg.set_value("input", "look_preset", look_preset)
 	cfg.set_value("input", "look_sensitivity", look_sensitivity)
@@ -166,6 +222,33 @@ func apply() -> void:
 
 func look_config() -> LookConfig:
 	return _look
+
+
+## Steps one of CHOICES. Direction 0 (A) goes round, left and right stop at the ends.
+func cycle(id: StringName, direction: int = 0) -> void:
+	var value: int = get(id)
+	set(id, _step(value, direction, CHOICES[id].size()))
+	_commit()
+
+
+func choice_name(id: StringName) -> String:
+	var value: int = get(id)
+	return str(CHOICES[id][value])
+
+
+## Multiplier for the picture's final brightness (Environment adjustments).
+func brightness_gain() -> float:
+	return BRIGHTNESS_STEPS[brightness]
+
+
+## 0..1: how strongly motors run.
+func vibration_scale() -> float:
+	return [0.0, 0.45, 1.0][vibration]
+
+
+## 0..1: how much the view moves for anything that isn't recoil.
+func motion_scale() -> float:
+	return [0.0, 0.4, 1.0][camera_motion]
 
 
 func cycle_render_scale(direction: int = 0) -> void:
