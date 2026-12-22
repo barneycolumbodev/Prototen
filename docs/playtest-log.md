@@ -1173,3 +1173,14 @@ Design §8.8k. [In the game](previews/hk12_ingame.jpg) · [Piloting it](previews
 - **Cloud checks:** walked out of all 18 hotel spawns, hunted the player down on the docks and at Red Teak. Not measured on the phone.
 - **Noticed, not changed:** on the docks every Hunter-Killer is nearly a black silhouette away from the lamps.
 - Notes from the owner:
+
+## 2026-12-22 — Executions and death scenes (waiting for the owner)
+
+Design §5.9 to §5.11.
+
+- **Executions:** hurt or scare a man until he gives up (or shoot a leg so he crawls), stand beside him and press **RB**. Try it with different guns, with the fire axe or cleaver in hand, with different actives installed, from behind him, and beside the water, a wall or a crate.
+- **LT + RB** takes him as a human shield instead. Dropkick, slide and gunfire work on him now too.
+- **Dying:** let different enemies kill you. A or RB skips the scene after a second.
+- **Tell Claude:** too long or too short? Do men still give up too often? Which ones look wrong? Is the reward right (22 % health, 4 s off the actives)?
+- **Check the frame rate** during a scene. Not measured on the phone.
+- Notes from the owner:

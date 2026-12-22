@@ -1071,6 +1071,34 @@ Owner: men who surrender "just crouch there and they don't do anything, and it's
 
 - **Surroundings are found, not placed.** `ExecContext` looks with rays for a drop, a wall, a waist-high edge or a fire within a step or two of him, on any map. The stage turns so the scene faces it, and the operative walks round him to where he has to be.
 
+### 5.11 The operative's death (owner, 2026-12-22)
+
+Owner: "Brutal Doom's player death scenes where the camera like just zooms out for a second and you're spurting blood and then you fall down. I want that, but with the hint of like execution animation ... Make it enemy specific, weapon specific, situation specific, context specific."
+
+At zero health the camera comes out of the operative's head, he spurts and falls, and whoever killed him comes up and finishes it. 3.5 to 5 seconds, then a shot from above over the pool. A or RB skips after a second. The respawn clock and the run-over screen wait for it.
+
+- **What killed him decides the fall** (`HurtInfo`, noted by everything that hurts the player): in the head, throat or gut by where the round hit; riddled by automatic fire; thrown by a shotgun, a .44 or an autocannon; blown up; burning; hacked; floored by the Incense Master; dragged down by a dog; cut down by a Hunter-Killer; tumbling if he was in the air or sliding; over the edge if there's a drop behind him.
+- **Who killed him decides the finish.** 25 of them. If nobody can reach him, only the fall plays.
+
+| Killer | Finish |
+|---|---|
+| Gunman, Blue Lantern, EMP Specialist | Walks up and empties a burst into him, on his knees or on the ground |
+| Red Pole | The same, or a kick to the chest and the rest of the magazine, a second man joining in |
+| Enforcer, Shield Man, White Paper Fan | The .44 to the head (the Fan looks away) |
+| Bruiser | A boot on his chest and the Ithaca |
+| Flamer | Hosed down where he kneels |
+| Grenadier | One more shell |
+| Vanguard | The belt |
+| MG42 team, Hornet, Marksman, Kite | From where they are: held up by the burst, or the second shot |
+| Hatchet Man, Straw Sandal | Hacked kneeling, hacked on the ground, butchered, or his head taken |
+| Incense Master | The Gauss gauntlet through his head, or a stomp |
+| Attack dog | At his throat |
+| HK-09, HK-12 | The saw or the rail; the hammer |
+
+- **Fair:** nobody who has given up finishes him, and nothing can kill him during an execution.
+- Tuning: `data/player/death_default.tres` (`enabled` turns it off). Code: `PlayerDeath`, `DeathFalls`, `DeathFinishers`, `DeathBlades`, `DeathBeasts` in `src/cinematics/`. Look at one: `-- --demo=death --deaths=<fall>+<finish>`.
+- **Known, not fixed:** fresh pools can look pale from a low camera; the MG42 finish can have a pillar in front of it. Not seen on stairs or in water, and not measured on the phone.
+
 ## 6. Art direction
 
 Decided: see "Visuals" in §2. No anime or cel shading.
