@@ -837,6 +837,7 @@ func on_near_miss(shooter: Node, _weapon: WeaponData, distance: float, point: Ve
 
 
 func respawn() -> void:
+	last_hurt = null
 	_end_hunter()
 	dead = false
 	_dash_left = 0.0
