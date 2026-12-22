@@ -59,9 +59,9 @@ def main():
         avi, a, b = clips[move]
         dur = (b - a) / FPS
         vf = (f"trim=start_frame={a}:end_frame={b},setpts=PTS-STARTPTS,"
-              f"drawtext=fontfile={THIN}:text='{esc(small)}':fontsize=22:fontcolor=0xffb8a8:x=36:y=h-52:shadowcolor=black:shadowx=2:shadowy=2,"
-              f"drawtext=fontfile={BOLD}:text='{esc(big)}':fontsize=30:fontcolor=white:x=36:y=72:shadowcolor=black:shadowx=2:shadowy=2,"
-              f"drawtext=fontfile={THIN}:text='{n}/{total}':fontsize=22:fontcolor=white@0.7:x=w-tw-36:y=78:shadowcolor=black:shadowx=2:shadowy=2")
+              f"drawtext=fontfile={BOLD}:text='{esc(big)}':fontsize=30:fontcolor=white:x=36:y=15:shadowcolor=black@0.8:shadowx=2:shadowy=2,"
+              f"drawtext=fontfile={THIN}:text='{esc(small)}':fontsize=20:fontcolor=0xffb8a8:x=(w-tw)/2:y=21:shadowcolor=black@0.8:shadowx=2:shadowy=2,"
+              f"drawtext=fontfile={THIN}:text='{n}/{total}':fontsize=22:fontcolor=white@0.7:x=w-tw-36:y=20:shadowcolor=black@0.8:shadowx=2:shadowy=2")
         af = (f"atrim=start={a / FPS:.4f}:end={b / FPS:.4f},asetpts=PTS-STARTPTS,"
               f"afade=in:d=0.03,afade=out:st={dur - 0.12:.3f}:d=0.12")
         ff(["-i", str(avi), "-vf", vf, "-af", af, *enc, str(p)])
