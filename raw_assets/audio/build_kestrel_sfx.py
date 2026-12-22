@@ -12,6 +12,7 @@ import numpy as np
 from scipy.io import wavfile
 
 import _real_gun as rg
+from build_handling_sfx import action
 
 SRC = Path(__file__).resolve().parent / "fetched"
 SR = rg.SR
@@ -74,29 +75,15 @@ def rifle(out, preview):
 
 
 def handling(out):
-    # Single cuts of real hardware. The slide events are fired at contact
-    # by ViewmodelMotion, so trim the run-up to each stop.
+    # The two stops of the bolt, cut at contact: ViewmodelMotion fires them.
     pump = rg.load(SRC, "fs_755495_*.mp3")             # TotallyPhilip, Remington 870
-    pistol = rg.load(SRC / "mp40", "fs_567612_*.mp3")  # e9118586020, M&P40 Shield
-    for name, source, start, end, peak in [
-        ("back", pump, 2.410, 2.521, -8.0),
-        ("slam", pump, 2.611, 2.891, -6.0),
-        ("slide_release", pistol, 49.384, 49.819, -4.0),
-        ("reload_start", pistol, 1.849, 2.073, -7.5),
-        ("mag_out", pistol, 2.445, 2.940, -4.0),
-        ("mag_in", pistol, 28.310, 28.803, -3.0),
-        ("dry_fire", pistol, 60.040, 60.326, -7.0),
-        ("reload_cancel", pistol, 46.054, 46.203, -9.0),
-    ]:
-        cut = source[round(start * SR):round(end * SR)]
-        if name == "mag_out":
-            # Retain the scrape as the magazine starts moving. The latch
-            # at the end is much louder than the first part of the slide.
-            cut = envelope(cut, [(0., 16.), (.20, 16.), (.30, 0.)])
+    for name, start, end, peak in [("back", 2.410, 2.521, -8.0), ("slam", 2.611, 2.891, -6.0)]:
+        cut = pump[round(start * SR):round(end * SR)]
         cut = rg.peaking(rg.highpass(cut, 74), 230, 3.0, .9)
         cut = rg.peaking(cut, 4300, -2.0, .9)
         cut = rg.fade(cut, .001, min(.08, (end - start) * .26))
         write(out / f"kestrel_{name}_1.wav", rg.normalize(cut, peak))
+    action(out, "kestrel_")  # reload and trigger
 
 
 def main():

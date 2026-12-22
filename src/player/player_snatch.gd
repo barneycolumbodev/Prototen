@@ -228,8 +228,7 @@ func try_snatch(forced: SnatchableWeapon = null) -> bool:
 	Sfx.play_ui(&"snatch_catch", 1.5, 0.08)
 	if chaining:
 		Sfx.play_ui(&"snatch_toss", -4.0, 0.1)
-	if w and w.cam_recoil:
-		w.cam_recoil.kick(cfg.catch_kick_deg * (1.25 if chaining else 1.0))
+	player.kick_view(cfg.catch_kick_deg * (1.25 if chaining else 1.0))
 	TimeControl.hitstop(cfg.catch_hitstop.x, cfg.catch_hitstop.y)
 	_rumble(cfg.catch_rumble)
 	snatched.emit(id, label)
@@ -342,7 +341,4 @@ func _get_melee_data(id: StringName) -> MeleeWeaponData:
 
 
 func _rumble(r: Vector3) -> void:
-	if r.z <= 0.0:
-		return
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, r.x, r.y, r.z)
+	Rumble.pulse(r, Rumble.Rank.HIT)

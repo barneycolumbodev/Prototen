@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SoundSpace" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_space.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"open_water"
+room_size = 0.62
+damping = 0.75
+predelay_msec = 210.0
+spread = 1.0
+hipass = 0.0
+echo_db = -9.0
+tail_db = -5.0
+outside_db = 1.0
+concrete = &"concrete_wet"

@@ -1778,13 +1778,8 @@ func _update_hand() -> void:
 # ------------------------------------------------------------------ feel
 
 func _rumble(r: Vector3) -> void:
-	if r.z <= 0.0:
-		return
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, r.x, r.y, r.z)
+	Rumble.pulse(r, Rumble.Rank.HIT)
 
 
 func _kick(deg: Vector3) -> void:
-	var w: PlayerWeapon = player.weapon()
-	if w and w.cam_recoil:
-		w.cam_recoil.kick(deg)
+	player.kick_view(deg)

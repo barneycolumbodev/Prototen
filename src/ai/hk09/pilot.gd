@@ -137,8 +137,7 @@ func read(delta: float) -> void:
 
 func _step(gait: HK09.Mode, _left: bool, _point: Vector3) -> void:
 	_heave = 1.0 if gait == HK09.Mode.SPRINT else 0.52
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, 0.06, 0.22 * _heave, 0.07)
+	Rumble.pulse(Vector3(0.06, 0.22 * _heave, 0.07), Rumble.Rank.STEP)
 
 
 func fired() -> void:
@@ -148,8 +147,7 @@ func fired() -> void:
 func impulse(amount: float) -> void:
 	shock = maxf(shock, amount)
 	_kick = maxf(_kick, amount)
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, amount * 0.64, amount, 0.16)
+	Rumble.pulse(Vector3(amount * 0.64, amount, 0.16), Rumble.Rank.GUN)
 
 
 func frame(delta: float) -> void:
@@ -166,7 +164,7 @@ func frame(delta: float) -> void:
 	var y := cfg.scanner_height - cfg.step_dip * _heave
 	if robot.rig.mode == HK09.Mode.BRACE:
 		y -= 0.20 * sin(PI * clampf(robot.rig._elapsed, 0.0, 1.0))
-	var shake := sin(_clock * 84.0) * shock * 0.014
+	var shake := sin(_clock * 84.0) * shock * 0.014 * Settings.motion_scale()
 	var angle := Vector3(_pitch + _kick * cfg.impact_pitch + shake, _yaw, _bank + shake * 0.6)
 	robot.player.global_position = robot.global_position
 	_cam.global_transform = Transform3D(Basis.from_euler(angle), robot.global_position + Vector3.UP * y)

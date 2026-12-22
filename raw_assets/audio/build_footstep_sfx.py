@@ -6,7 +6,11 @@ Usage: python3 raw_assets/audio/build_footstep_sfx.py [out_dir]
 import sys
 from pathlib import Path
 
+import numpy as np
+
+import _real_gun as g
 from _foley import cut, impact, mix, save, scatter
+from build_impact_sfx import bubble, hiss, scattered, struck
 
 
 def write_all(out):
@@ -31,6 +35,19 @@ def write_all(out):
         dirt = mix(309, (0, -6, heel), (2, -6, earth), (0, -4, sand), (roll, -4, bed), (roll, -9, toe))
         for surface, x in (("concrete", concrete), ("metal", metal), ("wood", boards), ("dirt", dirt)):
             save(out, f"step_{surface}_{i+1}", x, -4, -18.8)
+
+        # A hotel floor: a hard sole on marble clicks, and nothing gives.
+        rng = np.random.default_rng(80 + i)
+        sole = cut(f"footstep_concrete_00{i}", 60, speed=1.0, lo=700)
+        click = struck(impact("plate_light", i, 16, speed=1.2, lo=900), [(1950, 9, 1), (3300, 7, .8), (5100, 5, .5)], 80)
+        marble = mix(200, (0, 0, heel), (0, -1, sole), (0, -5, click), (roll, -5, toe), (roll, -10, click))
+        save(out, f"step_tile_{i+1}", marble, -4, -18.8)
+        # Ankle deep in a paddy: the boot slaps in, the hole closes, mud lets go.
+        suck = g.peaking(cut("mud1", 150, start=30 * i, speed=0.92, lo=350, hi=3200), 900, 5, 1.2)
+        drops = scattered(rng, 360, 11, 120, 220, lambda: bubble(rng.uniform(900, 2600), 0.8, rng.uniform(4, 9)), -9, 9)
+        paddy = mix(380, (0, -2, hiss(rng, 150, 600, 3800, 3, 30)), (0, -8, heel), (22, -3, bubble(430 + 40 * i, 1.0, 26)),
+                    (roll + 30, -4, suck), (0, 0, drops))
+        save(out, f"step_water_{i+1}", paddy, -4, -18.8)
 
     for i, (strap, buckle) in enumerate(((19.411, 73.756), (25.577, 75.585), (43.079, 77.336))):
         # Only mixed in during faster strides. Offset the sling from the boot.

@@ -35,6 +35,8 @@ var roll_kick: Spring
 var vertical: Spring
 ## Footfalls this frame: Array of [side (-1 left, +1 right), strength 0..2].
 var footfalls: Array[Vector2] = []
+## Settings.motion_scale(): how much of it the hands show (Player scales the head's part).
+var motion: float = 1.0
 var _primed: bool = false
 ## Where the stride stands: 0 = foot planted, 1 = mid-air between steps.
 var _lift: float = 0.0
@@ -133,6 +135,11 @@ func lean() -> Vector3:
 	return inertia.value - inertia.target
 
 
+## How much of the stride a viewmodel's bob shows.
+func bob_amount() -> float:
+	return intensity * motion
+
+
 ## Head offset in body space (m): the stride plus the strike's weight plus the lean.
 func head_offset() -> Vector3:
 	var b: float = cfg.bob_height * intensity
@@ -168,7 +175,7 @@ func gun_offset(inertia_scale: float) -> Vector3:
 	var lag: Vector3 = Vector3(l.x, 0.0, l.z) * cfg.gun_lag_per_mps * inertia_scale
 	var v: float = clampf(-vertical.value.y * cfg.gun_rise_per_mps, -0.03, 0.03) * inertia_scale
 	var strike: Vector3 = Vector3(impact.value.x * 0.5, impact.value.y * cfg.gun_step_scale, 0.0) * inertia_scale
-	return (lag + Vector3(0.0, v, 0.0) + strike).clamp(-Vector3.ONE * 0.06, Vector3.ONE * 0.06)
+	return (lag + Vector3(0.0, v, 0.0) + strike).clamp(-Vector3.ONE * 0.06, Vector3.ONE * 0.06) * motion
 
 
 ## The gun's turn (weapon space, deg: x roll about the bore, y yaw, z muzzle
@@ -182,4 +189,4 @@ func gun_rotation_deg(inertia_scale: float) -> Vector3:
 	# + yaw = muzzle left (as the look sway: turning right, it trails left).
 	var yaw: float = -l.x * k * 0.6
 	var rise: float = -absf(l.z) * k - impact.value.z * cfg.gun_step_scale * 0.6
-	return Vector3(roll, yaw, rise).clamp(-Vector3.ONE * 8.0, Vector3.ONE * 8.0)
+	return Vector3(roll, yaw, rise).clamp(-Vector3.ONE * 8.0, Vector3.ONE * 8.0) * motion

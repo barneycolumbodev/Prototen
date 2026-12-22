@@ -110,9 +110,7 @@ func _on_start() -> void:
 	Sfx.play_ui(&"kr5_fire", 0.0, 0.04)
 	EventBus.shot_fired.emit(player, player.global_position, _dir)
 	rumble(cfg.rumble_fire.x, cfg.rumble_fire.y, cfg.rumble_fire.z)
-	var w: PlayerWeapon = player.weapon()
-	if w and w.cam_recoil:
-		w.cam_recoil.kick(cfg.camera_kick_deg)
+	player.kick_view(cfg.camera_kick_deg)
 
 
 func _on_denied() -> void:
@@ -146,9 +144,7 @@ func _on_ram_hit(target: Node) -> void:
 	EventBus.slide_impact.emit(e, push)
 	TimeControl.hitstop(0.07 if lethal else 0.04, 0.1)
 	rumble(0.7, 1.0, 0.2)
-	var w: PlayerWeapon = player.weapon()
-	if w and w.cam_recoil:
-		w.cam_recoil.kick(Vector3(1.8, 0.0, 2.2 * (1.0 if to.cross(_dir).y > 0.0 else -1.0)))
+	player.kick_view(Vector3(1.8, 0.0, 2.2 * (1.0 if to.cross(_dir).y > 0.0 else -1.0)))
 	player._dash_vel *= cfg.speed_kept
 
 

@@ -126,8 +126,9 @@ def write_all():
     import build_contact_sfx
     import build_footstep_sfx
     import build_handling_sfx
+    import build_impact_sfx
     import build_ui_sfx
-    for module in (build_contact_sfx, build_footstep_sfx, build_handling_sfx, build_ui_sfx):
+    for module in (build_contact_sfx, build_impact_sfx, build_footstep_sfx, build_handling_sfx, build_ui_sfx):
         module.write_all(OUT)
     print("wrote", len([f for f in os.listdir(OUT) if f.endswith(".wav")]), "sounds to", OUT)
 

@@ -115,8 +115,8 @@ static func carry(blend: float, drop: float, share: float, side: float,
 		var pace := 1.0 - 0.85 * steady
 		var phase := PI * (gait.phase - 0.09)
 		pos += gait.gun_offset(0.36 * pace)
-		pos += Vector3(-0.004 * sin(phase), -0.004 * cos(phase * 2.0), 0.0) * gait.intensity * pace
-		rot.z += 0.009 * sin(phase) * gait.intensity * pace
+		pos += Vector3(-0.004 * sin(phase), -0.004 * cos(phase * 2.0), 0.0) * gait.bob_amount() * pace
+		rot.z += 0.009 * sin(phase) * gait.bob_amount() * pace
 	return Transform3D(Basis.from_euler(rot), pos)
 
 
@@ -124,7 +124,7 @@ static func carry(blend: float, drop: float, share: float, side: float,
 ## part's deploy blend (0..1).
 func tick(real_dt: float, blend: float, player: Player) -> void:
 	var dt: float = real_dt * TimeControl.player_scale_now()
-	var lv: Vector2 = player.look_velocity if player else Vector2.ZERO
+	var lv: Vector2 = player.look_sway() if player else Vector2.ZERO
 	sway.target = Vector3(clampf(-lv.y * 0.0006, -0.06, 0.06), clampf(lv.x * 0.0008, -0.08, 0.08), 0.0)
 	sway.step(dt)
 	kick_pos.step(dt)

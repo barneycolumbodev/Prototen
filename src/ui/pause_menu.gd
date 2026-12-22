@@ -465,7 +465,10 @@ func _add(page: int, id: String, title: String, action: Callable) -> void:
 
 ## A row for one of Settings.CHOICES.
 func _choice(page: int, id: StringName, title: String) -> void:
-	_add(page, id, title, func(direction: int = 1) -> void: Settings.cycle(id, direction))
+	_add(page, id, title, func(direction: int = 1) -> void:
+		Settings.cycle(id, direction)
+		if id == &"vibration":
+			Rumble.preview())
 	_choices.append(id)
 
 

@@ -722,7 +722,7 @@ func _execute_wrench_finish() -> void:
 	_coat_blood(data.blood_per_wrench)
 	_trail_blood = 1.0
 	TimeControl.hitstop(data.hitstop_wrench, data.hitstop_scale)
-	_rumble(Vector3(1.0, 1.0, 0.26))
+	Rumble.play(&"tear")
 	player.add_shake(0.48)
 	if data.power_style == &"overhead_axe":
 		_cam_kick(Vector3(6.8, -2.5, -5.2))
@@ -1024,7 +1024,7 @@ func _ready_pose() -> Transform3D:
 
 
 func _update_viewmodel(dt: float) -> void:
-	var lv: Vector2 = player.look_velocity
+	var lv: Vector2 = player.look_sway()
 	_sway.target = Vector3(clampf(-lv.y * 0.0007, -0.05, 0.05), clampf(lv.x * 0.001, -0.07, 0.07), clampf(-lv.x * 0.0009, -0.08, 0.08))
 	_sway.step(dt)
 	_kick_pos.step(dt)
@@ -1167,8 +1167,8 @@ func _update_viewmodel(dt: float) -> void:
 		var scale_g := smoothstep(0.0, 1.0, _stride_blend)
 		gait_off = player.gait.gun_offset(data.weight_kg * 0.85) * scale_g
 		var p: float = player.gait.phase - 0.08
-		gait_off.x += -sin(PI * p) * 0.011 * player.gait.intensity * scale_g
-		gait_off.y += (0.5 - 0.5 * cos(TAU * p) - 0.5) * 0.009 * player.gait.intensity * scale_g
+		gait_off.x += -sin(PI * p) * 0.011 * player.gait.bob_amount() * scale_g
+		gait_off.y += (0.5 - 0.5 * cos(TAU * p) - 0.5) * 0.009 * player.gait.bob_amount() * scale_g
 	var extra_rot: Basis = Basis.from_euler(_sway.value + _kick_rot.value)
 	var final_x: Transform3D = Transform3D(extra_rot * goal.basis, goal.origin + gait_off + _kick_pos.value)
 	_rig.transform = final_x
@@ -1312,13 +1312,8 @@ func _play_sound(bank: StringName, vol_db: float = 0.0, pitch_rand: float = 0.08
 
 
 func _cam_kick(deg: Vector3) -> void:
-	var w: PlayerWeapon = player.weapon()
-	if w and w.cam_recoil:
-		w.cam_recoil.kick(deg)
+	player.kick_view(deg)
 
 
 func _rumble(r: Vector3) -> void:
-	if r.z <= 0.0:
-		return
-	for pad: int in Input.get_connected_joypads():
-		Input.start_joy_vibration(pad, r.x, r.y, r.z)
+	Rumble.pulse(r, Rumble.Rank.HIT)

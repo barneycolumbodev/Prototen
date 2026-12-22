@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="SoundMap" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_map.gd" id="1"]
+[ext_resource type="Script" path="res://src/audio/sound_zone.gd" id="2"]
+[ext_resource type="Resource" path="res://data/audio/spaces/range.tres" id="s0"]
+
+[resource]
+script = ExtResource("1")
+space = ExtResource("s0")

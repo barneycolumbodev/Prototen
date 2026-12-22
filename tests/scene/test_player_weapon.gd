@@ -180,3 +180,21 @@ func test_paired_shots_keep_both_flashes_then_clear() -> void:
 	for flash: MeshInstance3D in Fx._flashes:
 		assert_false(flash.visible)
 		assert_false(flash.is_processing())
+
+
+func test_camera_motion_off_keeps_recoil_and_never_touches_the_aim() -> void:
+	var aim := Vector2(player.yaw, player.pitch)
+	var cam: Camera3D = player.camera()
+	player.add_shake(1.0)
+	player.kick_view(Vector3(-2.0, 3.0, 4.0))
+	await wait_frames(3)
+	assert_gt(cam.rotation.length(), deg_to_rad(1.0), "the view shakes")
+	assert_eq(Vector2(player.yaw, player.pitch), aim, "the aim doesn't")
+	Settings.camera_motion = 0
+	await wait_frames(1)
+	assert_almost_eq(cam.rotation, Vector3.ZERO, Vector3.ONE * 0.0001, "no shake, no kick")
+	weapon.cam_recoil.kick(Vector3(5.0, 0.0, 0.0))
+	await wait_frames(2)
+	assert_almost_eq(rad_to_deg(cam.rotation.x), weapon.cam_recoil.value.x, 0.01, "recoil is gameplay: it stays")
+	assert_gt(weapon.cam_recoil.value.x, 0.2)
+	Settings.camera_motion = 2

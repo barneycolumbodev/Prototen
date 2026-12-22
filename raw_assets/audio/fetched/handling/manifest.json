@@ -1,0 +1,86 @@
+[
+ {
+  "source": "freesound",
+  "page": "https://freesound.org/people/ser%C3%B8ut%C5%8Dnin--depriv%C9%99d/sounds/725401/",
+  "id": "725401",
+  "author": "ser%C3%B8ut%C5%8Dnin--depriv%C9%99d",
+  "title": "Inserting a rocket into an RPG-7 rocket launcher; full sequence by serøutōnin--deprivəd",
+  "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+  "description": "",
+  "files": [
+   {
+    "url": "https://cdn.freesound.org/previews/725/725401_7157894-hq.mp3",
+    "path": "raw_assets/audio/fetched/handling/fs_725401_Inserting_a_rocket_into_an_RPG-7_rocket_launcher_full_sequen.mp3",
+    "bytes": 201788
+   }
+  ]
+ },
+ {
+  "source": "opengameart",
+  "page": "https://opengameart.org/content/gun-reload-sounds",
+  "title": "Gun reload sounds | OpenGameArt.org",
+  "author": "SpringySpringo",
+  "license": "CC0",
+  "description": "  Some gun reload sounds I made with airsoft guns. Send me the link to the project you are using this with!(Optional) Free to use! But credit will be nice. \n",
+  "files": [
+   {
+    "url": "https://opengameart.org/sites/default/files/assaultriflereload1_0.wav",
+    "path": "raw_assets/audio/fetched/handling/oga_assaultriflereload1_0.wav",
+    "bytes": 274476
+   },
+   {
+    "url": "https://opengameart.org/sites/default/files/gunreload1.wav",
+    "path": "raw_assets/audio/fetched/handling/oga_gunreload1.wav",
+    "bytes": 278572
+   }
+  ]
+ },
+ {
+  "source": "freesound",
+  "page": "https://freesound.org/people/oneshotofficial/sounds/616757/",
+  "id": "616757",
+  "author": "oneshotofficial",
+  "title": "MP5A3 Reload by oneshotofficial",
+  "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+  "description": "",
+  "files": [
+   {
+    "url": "https://cdn.freesound.org/previews/616/616757_13618669-hq.mp3",
+    "path": "raw_assets/audio/fetched/handling/fs_616757_MP5A3_Reload_by_oneshotofficial.mp3",
+    "bytes": 36945
+   }
+  ]
+ },
+ {
+  "source": "freesound",
+  "page": "https://freesound.org/people/Stoniac/sounds/842738/",
+  "id": "842738",
+  "author": "Stoniac",
+  "title": "Remington870_Trigger by Stoniac",
+  "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+  "description": "",
+  "files": [
+   {
+    "url": "https://cdn.freesound.org/previews/842/842738_15508415-hq.mp3",
+    "path": "raw_assets/audio/fetched/handling/fs_842738_Remington870_Trigger_by_Stoniac.mp3",
+    "bytes": 967488
+   }
+  ]
+ },
+ {
+  "source": "freesound",
+  "page": "https://freesound.org/people/FOSSarts/sounds/741074/",
+  "id": "741074",
+  "author": "FOSSarts",
+  "title": "Dry Fire of Diablo 12g pistol 6 inch, cock from halfway point and dry fire 1 by FOSSarts",
+  "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+  "description": "",
+  "files": [
+   {
+    "url": "https://cdn.freesound.org/previews/741/741074_14631530-hq.mp3",
+    "path": "raw_assets/audio/fetched/handling/fs_741074_Dry_Fire_of_Diablo_12g_pistol_6_inch_cock_from_halfway_point.mp3",
+    "bytes": 107328
+   }
+  ]
+ }
+]
