@@ -331,11 +331,11 @@ func _build_lighting() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.40 if compatibility else 0.49
+	env.ambient_light_energy = 0.41 if compatibility else 0.54
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.fog_enabled = true
-	env.fog_light_color = Color(0.55, 0.57, 0.6)
-	env.fog_density = 0.0024
+	env.fog_light_color = Color(0.575, 0.637, 0.708)
+	env.fog_density = 0.0021
 	env.fog_sky_affect = 0.12
 	var world_env: WorldEnvironment = WorldEnvironment.new()
 	world_env.environment = env
@@ -343,9 +343,9 @@ func _build_lighting() -> void:
 
 	var sun: DirectionalLight3D = DirectionalLight3D.new()
 	sun.name = "Sun"
-	sun.rotation_degrees = Vector3(-52, -35, 0)
-	sun.light_energy = 0.36 if compatibility else 1.14
-	sun.light_color = Color(1.0, 0.945, 0.84)
+	sun.rotation_degrees = Vector3(-41, -48, 0)
+	sun.light_energy = 0.39 if compatibility else 1.29
+	sun.light_color = Color(1.0, 0.921, 0.786)
 	sun.shadow_enabled = true  # the only shadow-casting light (CLAUDE.md §8)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 40.0

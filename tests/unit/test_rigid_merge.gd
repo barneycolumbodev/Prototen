@@ -55,6 +55,13 @@ func test_bones_follow_pieces() -> void:
 	var model: Node3D = (load(MODELS[0]) as PackedScene).instantiate() as Node3D
 	add_child_autofree(model)
 	var rm: RigidMerge = RigidMerge.apply(model)
+	# The copper windings export with every UV pinned to a single texel.
+	# Merging should give them usable, fixed coordinates for their finish.
+	var mesh := rm.merged.mesh as ArrayMesh
+	var winding: int = mesh.surface_find_by_name("copper")
+	assert_gte(winding, 0)
+	var uv: PackedVector2Array = mesh.surface_get_arrays(winding)[Mesh.ARRAY_TEX_UV]
+	assert_ne(uv[0], uv[1])
 	var coil: Node3D = model.find_child("coil_1", true, false) as Node3D
 	assert_not_null(coil, "pieces can still be found by name")
 	assert_eq((coil as MeshInstance3D).mesh.get_surface_count(), 0, "the piece itself draws nothing")

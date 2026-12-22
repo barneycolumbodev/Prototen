@@ -15,11 +15,11 @@ extends Resource
 @export_group("Camera")
 @export var fov: float = 38.0
 ## The main menu: he stands right of centre, the menu on the left.
-@export var main_cam_position: Vector3 = Vector3(-14.55, 1.53, -11.16)
-@export var main_cam_target: Vector3 = Vector3(-15.66, 1.51, -11.82)
+@export var main_cam_position: Vector3 = Vector3(-14.75, 1.53, -10.99)
+@export var main_cam_target: Vector3 = Vector3(-15.68, 1.51, -11.88)
 ## The Survival kit picker keeps the full outfit in view.
-@export var kit_cam_position: Vector3 = Vector3(-14.45, 1.45, -8.2)
-@export var kit_cam_target: Vector3 = Vector3(-16.1, 1.2, -11.9)
+@export var kit_cam_position: Vector3 = Vector3(-15.67, 1.18, -8.5)
+@export var kit_cam_target: Vector3 = Vector3(-16.74, 0.87, -11.9)
 ## The loadout screen: he stands in the clear left quarter of the screen.
 @export var loadout_cam_position: Vector3 = Vector3(-15.2, 1.15, -7.7)
 @export var loadout_cam_target: Vector3 = Vector3(-13.6, 0.95, -11.8)

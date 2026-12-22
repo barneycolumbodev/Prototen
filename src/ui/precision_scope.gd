@@ -91,7 +91,7 @@ func _draw() -> void:
 			lines.append(tick + side * h)
 			lines.append(tick - side * h)
 			if axis == Vector2.DOWN and i % 10 == 0:
-				_text(tick + Vector2(18, 4), str(i), 11, Color(PHOSPHOR, _reveal))
+				_text(tick + Vector2(18, 4), str(i), 13, Color(PHOSPHOR, _reveal))
 	draw_multiline(lines, edge, 2.4, true)
 	draw_multiline(lines, ink, 1.15, true)
 	draw_circle(c, 4.2, Color(lit, 0.21 * _reveal), true, -1.0, true)
@@ -106,11 +106,11 @@ func _draw() -> void:
 		var at := c + Vector2(s * 0.36, 0.51) * r
 		draw_rect(Rect2(at - Vector2(39, 12), Vector2(78, 24)), Color(0.015, 0.036, 0.04, 0.64 * _reveal))
 		draw_line(at + Vector2(-39, 12), at + Vector2(39, 12), Color(PHOSPHOR, 0.56 * _reveal), 1.0)
-		_text(at + Vector2(0, 5), zoom_text if s < 0 else range_text, 15, Color(PHOSPHOR, _reveal))
+		_text(at + Vector2(0, 5), zoom_text if s < 0 else range_text, 17, Color(PHOSPHOR, _reveal))
 
 
 func _text(at: Vector2, value: String, px: int, color: Color) -> void:
-	var font := ThemeDB.fallback_font
+	var font := RunUi.DISPLAY
 	var pos := (at - Vector2(36, 0)).round()
 	draw_string_outline(font, pos, value, HORIZONTAL_ALIGNMENT_CENTER, 72, px, 3, Color(INK, _reveal))
 	draw_string(font, pos, value, HORIZONTAL_ALIGNMENT_CENTER, 72, px, color)

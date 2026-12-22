@@ -1,21 +1,21 @@
 class_name BlobShadows
 extends MultiMeshInstance3D
-## Soft dark discs at the feet of the living men (baked maps get no live
-## shadows), all drawn in one call (optimization overhaul C-08) instead of
-## one quad per man.
+## One batch for all live ground contacts on the baked maps. Get the
+## support plane from the last movement step, without extra ray casts.
 
 const CAPACITY: int = 32
-const SIZE: Vector2 = Vector2(1.1, 1.1)
-const LIFT: float = 0.03
+const LIFT: float = 0.022
+const BOOTS: Vector3 = Vector3(1.2, 1.0, 1.06)
+const PAWS: Vector3 = Vector3(0.83, 1.0, 1.46)
 
-var _men: Array[Enemy] = []
+var _subjects: Array[CharacterBody3D] = []
 
 
 func _init() -> void:
 	name = "BlobShadows"
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var quad: QuadMesh = QuadMesh.new()
-	quad.size = SIZE
+	quad.size = Vector2.ONE
 	quad.orientation = PlaneMesh.FACE_Y
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	mat.shader = preload("res://src/levels/blob_shadow.gdshader")
@@ -26,14 +26,12 @@ func _init() -> void:
 	mm.instance_count = CAPACITY
 	mm.visible_instance_count = 0
 	multimesh = mm
-	# The discs go wherever the men are: never cull the whole set by its bounds.
 	custom_aabb = AABB(Vector3(-5000, -5000, -5000), Vector3(10000, 10000, 10000))
 
 
-## Gives `e` a disc until he dies.
-func track(e: Enemy) -> void:
-	if e not in _men:
-		_men.append(e)
+func track(subject: CharacterBody3D) -> void:
+	if subject not in _subjects:
+		_subjects.append(subject)
 
 
 func count() -> int:
@@ -46,14 +44,26 @@ func _process(_delta: float) -> void:
 
 func refresh() -> void:
 	var n: int = 0
-	var i: int = 0
-	while i < _men.size():
-		var e: Enemy = _men[i]
-		if not is_instance_valid(e) or not e.alive or not e.is_inside_tree():
-			_men.remove_at(i)
+	for i: int in range(_subjects.size() - 1, -1, -1):
+		var subject: CharacterBody3D = _subjects[i]
+		if not is_instance_valid(subject) or not subject.is_inside_tree():
+			_subjects.remove_at(i)
 			continue
-		if n < CAPACITY:
-			multimesh.set_instance_transform(n, Transform3D(Basis.IDENTITY, e.global_position + Vector3(0.0, LIFT, 0.0)))
-			n += 1
-		i += 1
+		var man: Enemy = subject as Enemy
+		var dog: AttackDog = subject as AttackDog
+		if not ((man and man.alive) or (dog and dog.alive)):
+			_subjects.remove_at(i)
+			continue
+		if n >= CAPACITY or not subject.is_on_floor():
+			continue
+		# A carried body or a flying rig can retain its last floor contact.
+		if (man and (man.held or man.launched or (man.jet and man.jet.flying()))) \
+				or (dog and (dog.clinched or dog.thrown)):
+			continue
+		var up: Vector3 = subject.get_floor_normal()
+		var right: Vector3 = up.cross(subject.global_basis.z).normalized()
+		var size: Vector3 = PAWS if dog else BOOTS
+		var basis: Basis = Basis(right * size.x, up, right.cross(up) * size.z)
+		multimesh.set_instance_transform(n, Transform3D(basis, subject.global_position + up * LIFT))
+		n += 1
 	multimesh.visible_instance_count = n

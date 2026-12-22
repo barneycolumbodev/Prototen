@@ -4,7 +4,7 @@ extends CanvasLayer
 ## status; docs/design.md §3.6). Left: the operative on a turntable, wearing
 ## whatever is being previewed. Middle: every part laid out at once (owner,
 ## 2026-11-11: "all the options laid out and you can just click on the one
-## you want"): the presets, the nine actives, then the passives row by row
+## you want"): the presets, the actives, then the passives row by row
 ## under their body location. Right: the selected part's card (what it does,
 ## what it costs, what it needs and which parts supply that) and the whole
 ## stat sheet with the change it would make.
@@ -13,7 +13,7 @@ extends CanvasLayer
 ## number preview the one under the cursor); A installs it, or takes it out
 ## if it's in (a preset: applies it); X moves an installed active to the next
 ## D-pad direction; RB jumps to a part that supplies what the selected part
-## (or an offline one) is missing; Y helmet; LT zoom; RS turns the model; B or
+## (or an offline one) is missing; Y helmet; LT zoom; RS turns the model and scrolls the stats; B or
 ## View closes and puts the loadout on the player (saved for next time).
 ## Touch: tap a tile to select it, tap it again (or the button under the
 ## card) to install or remove; tap a part named in the card to go to it.
@@ -50,14 +50,14 @@ const LIVERIES: Array[BodyColors] = [
 	preload("res://data/body/liveries/wraith.tres"),
 ]
 const SCOPES: Array[String] = ["Whole outfit", "Suit only", "Hardware only"]
-const COLOUR_ROWS: int = 22
-const C_GOOD: String = "#5cdcc6"
-const C_BAD: String = "#e0705a"
-const C_DIM: String = "#7d8b8b"
-const C_NAME: String = "#ffd28a"
+const COLOUR_ROWS: int = 18
+const C_GOOD: String = "#67dfc5"
+const C_BAD: String = "#ff8d73"
+const C_DIM: String = "#b0bec1"
+const C_NAME: String = "#ffbf62"
 const C_OFF: String = "#9a9fa3"
-const C_ACTIVE: String = "#ffb054"
-const C_FIX: String = "#ffd040"
+const C_ACTIVE: String = "#ffda8a"
+const C_FIX: String = "#ffda8a"
 
 var player: Player
 var appearance: BodyAppearance
@@ -70,6 +70,8 @@ var locked: bool = false
 signal closed
 const DEFAULT_BODY: PlayerBodyConfig = preload("res://data/player/body_default.tres")
 var _bg: ColorRect
+var _row_box: HBoxContainer
+var _booth: TextureRect
 var _stage_box: SubViewportContainer
 var library: PartLibrary = LoadoutStore.LIBRARY
 ## The loadout being built (applied to the player on close).
@@ -136,14 +138,33 @@ func _ready() -> void:
 	_presets = LoadoutStore.presets()
 	_make_styles()
 	var bg: ColorRect = ColorRect.new()
-	bg.color = Color(0.02, 0.025, 0.03, 0.95)
+	bg.color = Color("080f15")
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	_bg = bg
-	var row_box: HBoxContainer = HBoxContainer.new()
+	# A soft backdrop behind the transparent turntable keeps the black suit
+	# readable without a second 3D pass. Hidden over the title's own scene.
+	_booth = TextureRect.new()
+	_booth.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_booth.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	var pool := GradientTexture2D.new()
+	pool.gradient = Gradient.new()
+	pool.gradient.colors = PackedColorArray([Color("40535a"), Color("19272f"), Color("080f15")])
+	pool.gradient.offsets = PackedFloat32Array([0, 0.68, 1])
+	pool.fill = GradientTexture2D.FILL_RADIAL
+	pool.fill_from = Vector2(0.5, 0.43)
+	pool.fill_to = Vector2(1.015, 0.43)
+	pool.width = 160
+	pool.height = 256
+	_booth.texture = pool
+	add_child(_booth)
+	var row_box := HBoxContainer.new()
+	_row_box = row_box
 	row_box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	row_box.add_theme_constant_override("separation", 10)
+	row_box.add_theme_constant_override("separation", 16)
 	add_child(row_box)
+	Settings.hud_insets_changed.connect(_safe_area)
+	_safe_area()
 	var svc: SubViewportContainer = SubViewportContainer.new()
 	svc.stretch = true
 	svc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -151,6 +172,8 @@ func _ready() -> void:
 	svc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row_box.add_child(svc)
 	_stage_box = svc
+	svc.resized.connect(_place_booth)
+	row_box.sort_children.connect(_place_booth)
 	_viewport = SubViewport.new()
 	_viewport.own_world_3d = true
 	_viewport.transparent_bg = true
@@ -173,8 +196,19 @@ func _ready() -> void:
 	var right: VBoxContainer = VBoxContainer.new()
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.size_flags_stretch_ratio = 0.85
-	row_box.add_child(right)
-	_text = _label(12)
+	var sheet := PanelContainer.new()
+	sheet.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sheet.size_flags_stretch_ratio = right.size_flags_stretch_ratio
+	var backing := StyleBoxFlat.new()
+	backing.bg_color = RunUi.C_INK
+	backing.border_color = RunUi.C_LINE
+	backing.border_width_left = 1
+	backing.content_margin_left = 14
+	sheet.add_theme_stylebox_override("panel", backing)
+	row_box.add_child(sheet)
+	sheet.add_child(right)
+	_text = _label(14)
+	_text.scroll_active = true
 	_text.meta_clicked.connect(_on_meta)
 	right.add_child(_margin(_text, 1.0))
 	var buttons: HBoxContainer = HBoxContainer.new()
@@ -191,11 +225,26 @@ func _ready() -> void:
 	right.add_child(pad)
 
 
+func _safe_area() -> void:
+	var pad := Settings.hud_insets
+	_row_box.offset_left = pad.x
+	_row_box.offset_top = pad.y
+	_row_box.offset_right = -pad.z - 12
+	_row_box.offset_bottom = -pad.w - 6
+
+
+func _place_booth() -> void:
+	_booth.position = _stage_box.global_position
+	_booth.size = _stage_box.size
+
+
 func _label(size: int) -> RichTextLabel:
 	var l: RichTextLabel = RichTextLabel.new()
 	l.bbcode_enabled = true
 	l.fit_content = false
 	l.scroll_active = false
+	l.add_theme_color_override("default_color", RunUi.C_TEXT)
+	l.add_theme_font_override("bold_font", RunUi.DISPLAY)
 	l.add_theme_font_size_override("normal_font_size", size)
 	l.add_theme_font_size_override("bold_font_size", size + 1)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -221,10 +270,8 @@ func _bar_button(text: String, cb: Callable) -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.custom_minimum_size = Vector2(0, 40)
-	b.add_theme_font_size_override("font_size", 13)
-	b.add_theme_stylebox_override("normal", _styles["bar"])
-	b.add_theme_stylebox_override("hover", _styles["bar"])
-	b.add_theme_stylebox_override("pressed", _styles["installed"])
+	b.add_theme_font_size_override("font_size", 16)
+	RunUi.action(b, text.begins_with("A  "), RunUi.C_FOCUS, 6)
 	b.pressed.connect(cb)
 	return b
 
@@ -232,13 +279,12 @@ func _bar_button(text: String, cb: Callable) -> Button:
 func _make_styles() -> void:
 	var spec: Dictionary[String, Array] = {
 		# fill, border, border width
-		"empty": [Color(0.07, 0.08, 0.085), Color(0.16, 0.18, 0.19), 1],
-		"installed": [Color(0.07, 0.24, 0.22), Color(0.36, 0.86, 0.78), 1],
-		"offline": [Color(0.24, 0.08, 0.06), Color(0.88, 0.44, 0.35), 1],
-		"fix": [Color(0.2, 0.17, 0.04), Color(1.0, 0.82, 0.25), 2],
-		"focus": [Color(0, 0, 0, 0), Color(1, 1, 1, 0.95), 2],
-		"bar": [Color(0.09, 0.11, 0.12), Color(0.3, 0.36, 0.37), 1],
-		"locked": [Color(0.05, 0.05, 0.055), Color(0.12, 0.12, 0.13), 1],
+		"empty": [Color("18232b"), RunUi.C_LINE, 0],
+		"installed": [Color("16353a"), RunUi.C_ACCENT, 3],
+		"offline": [Color("42242a"), RunUi.C_WARN, 3],
+		"fix": [Color("372d20"), RunUi.C_GOLD, 2],
+		"focus": [RunUi.C_FOCUS, RunUi.C_FOCUS, 1],
+		"bar": [Color("243039"), RunUi.C_LINE, 0],
 	}
 	for k: String in spec:
 		var sb: StyleBoxFlat = StyleBoxFlat.new()
@@ -247,17 +293,14 @@ func _make_styles() -> void:
 		var width: int = spec[k][2]
 		sb.bg_color = fill
 		sb.border_color = edge
-		sb.set_border_width_all(width)
-		sb.set_corner_radius_all(3)
+		if k == "fix":
+			sb.set_border_width_all(width)
+		else:
+			sb.border_width_left = width
 		sb.content_margin_left = 6
 		sb.content_margin_right = 4
 		sb.content_margin_top = 2
 		sb.content_margin_bottom = 2
-		if k == "focus":
-			sb.expand_margin_left = 1
-			sb.expand_margin_right = 1
-			sb.expand_margin_top = 1
-			sb.expand_margin_bottom = 1
 		_styles[k] = sb
 
 
@@ -269,7 +312,7 @@ func _build_grid() -> Control:
 	var v: VBoxContainer = VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
 	outer.add_child(v)
-	_header = _label(13)
+	_header = _label(14)
 	_header.fit_content = true
 	_header.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	v.add_child(_header)
@@ -310,9 +353,10 @@ func _add_rows(parent: VBoxContainer, title: String, ids: Array[String], color: 
 		parent.add_child(h)
 		var lab: Label = Label.new()
 		lab.text = title if i == 0 else ""
-		lab.custom_minimum_size = Vector2(104, 0)
+		lab.custom_minimum_size = Vector2(98, 0)
 		lab.clip_text = true
-		lab.add_theme_font_size_override("font_size", 12)
+		lab.add_theme_font_override("font", RunUi.DISPLAY)
+		lab.add_theme_font_size_override("font_size", 15)
 		lab.add_theme_color_override("font_color", Color.html(color))
 		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		h.add_child(lab)
@@ -335,7 +379,8 @@ func _make_tile(key: String) -> Button:
 	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.focus_mode = Control.FOCUS_ALL
-	b.add_theme_font_size_override("font_size", 12)
+	b.add_theme_font_override("font", RunUi.DISPLAY)
+	b.add_theme_font_size_override("font_size", 15)
 	b.add_theme_stylebox_override("focus", _styles["focus"])
 	b.focus_entered.connect(_on_tile_focus.bind(key))
 	b.pressed.connect(_on_tile_pressed.bind(key))
@@ -347,7 +392,7 @@ func _make_tile(key: String) -> Button:
 	else:
 		var p: PartData = library.find(StringName(key))
 		b.text = p.display_name
-		b.tooltip_text = PartData.location_name(p.location)
+		b.tooltip_text = p.display_name
 		_tiles[StringName(key)] = b
 	return b
 
@@ -357,8 +402,8 @@ func _build_stage() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0, 0, 0, 0)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.48, 0.53, 0.58)
-	env.ambient_light_energy = 0.95
+	env.ambient_light_color = Color(0.65, 0.72, 0.76)
+	env.ambient_light_energy = 1.15
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.glow_enabled = true
 	# A studio sky that is only reflected (the background stays transparent):
@@ -377,8 +422,8 @@ func _build_stage() -> void:
 	_viewport.add_child(_cam)
 	_place_camera()
 	# Key (warm, front right), two cool rims from behind, a faint fill.
-	for spec: Array in [[Vector3(-35, 35, 0), Color(1.0, 0.94, 0.87), 1.6], [Vector3(-20, 145, 0), Color(0.55, 0.85, 1.0), 1.2],
-			[Vector3(-15, -140, 0), Color(0.8, 0.9, 1.0), 0.95], [Vector3(-5, -50, 0), Color(0.85, 0.85, 1.0), 0.35]]:
+	for spec: Array in [[Vector3(-35, 35, 0), Color(1.0, 0.91, 0.79), 1.95], [Vector3(-20, 145, 0), Color(0.55, 0.85, 1.0), 1.5],
+			[Vector3(-15, -140, 0), Color(0.8, 0.9, 1.0), 0.95], [Vector3(-5, -50, 0), Color(0.78, 0.89, 1.0), 0.76]]:
 		var l: DirectionalLight3D = DirectionalLight3D.new()
 		l.rotation_degrees = spec[0]
 		l.light_color = spec[1]
@@ -390,13 +435,13 @@ func _build_stage() -> void:
 	_pivot.add_child(appearance)
 	var floor_mesh: MeshInstance3D = MeshInstance3D.new()
 	var disc: CylinderMesh = CylinderMesh.new()
-	disc.top_radius = 0.6
-	disc.bottom_radius = 0.62
+	disc.top_radius = 0.386
+	disc.bottom_radius = 0.402
 	disc.height = 0.03
 	floor_mesh.mesh = disc
 	var fm: StandardMaterial3D = StandardMaterial3D.new()
 	fm.albedo_color = Color(0.05, 0.055, 0.06)
-	fm.roughness = 0.3
+	fm.roughness = 0.48
 	fm.emission_enabled = true
 	fm.emission = Color(0.36, 0.86, 0.78) * 0.08
 	floor_mesh.material_override = fm
@@ -417,6 +462,7 @@ func body_config() -> PlayerBodyConfig:
 ## preview); the loadout and colours are the saved ones.
 func open_for_menu(figure: BodyAppearance, lo: BodyLoadout, colors: BodyColors) -> void:
 	menu_mode = true
+	_booth.hide()
 	appearance = figure
 	_menu_loadout = lo
 	_menu_colors = colors
@@ -426,12 +472,12 @@ func open_for_menu(figure: BodyAppearance, lo: BodyLoadout, colors: BodyColors) 
 	if sub:
 		sub.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_bg.anchor_left = 0.22
-	_bg.color = Color(0.02, 0.025, 0.03, 0.88)
+	_bg.color = Color(RunUi.C_INK, 0.97)
 	if _fade == null:
 		_fade = TextureRect.new()
 		var g: Gradient = Gradient.new()
-		g.set_color(0, Color(0.02, 0.025, 0.03, 0.0))
-		g.set_color(1, Color(0.02, 0.025, 0.03, 0.88))
+		g.set_color(0, Color(RunUi.C_INK, 0.0))
+		g.set_color(1, Color(RunUi.C_INK, 0.97))
 		var gt: GradientTexture2D = GradientTexture2D.new()
 		gt.gradient = g
 		gt.width = 64
@@ -493,6 +539,10 @@ func open() -> void:
 	if not menu_mode:
 		get_tree().paused = true
 	select_part(start)
+	# On the first frame, focus can scroll to the active before the rows
+	# have a size, hiding the presets above it.
+	if selected_part().is_active():
+		_scroll.set_deferred(&"scroll_vertical", 0)
 	if _pivot:
 		_pivot.rotation.y = 0.35
 
@@ -575,9 +625,15 @@ func _place_camera() -> void:
 
 
 func _process(delta: float) -> void:
-	if not visible or _pivot == null:
+	if not visible:
 		return
 	var real: float = TimeControl.real_delta(delta) if not get_tree().paused else delta
+	# Vertical right stick reaches the lower stats on smaller displays.
+	var scroll := Input.get_axis(&"look_up", &"look_down")
+	if absf(scroll) > 0.22:
+		_text.get_v_scroll_bar().value += scroll * real * 460.0
+	if _pivot == null:
+		return
 	var want: float = 1.0 if _zoom_held or Input.is_action_pressed(&"aim") else 0.0
 	if not is_equal_approx(zoom, want):
 		zoom = move_toward(zoom, want, real * 3.0)
@@ -717,7 +773,7 @@ func activate() -> void:
 	if selected_preset >= 0:
 		working = _presets[selected_preset].copy()
 		changed = true
-		Sfx.play_ui(&"draw", -6.0)
+		Sfx.play_menu(&"menu_accept", -6.0)
 		_refresh()
 		return
 	var p: PartData = selected_part()
@@ -725,10 +781,10 @@ func activate() -> void:
 		return
 	if working.has_part(p.id):
 		working.remove(p.id)
-		Sfx.play_ui(&"holster", -6.0)
+		Sfx.play_menu(&"menu_back", -6.0)
 	else:
 		working.install(p)
-		Sfx.play_ui(&"draw", -6.0)
+		Sfx.play_menu(&"menu_accept", -6.0)
 	working.display_name = "Custom"
 	changed = true
 	_refresh()
@@ -747,7 +803,7 @@ func secondary() -> void:
 		Sfx.play_ui(&"wheel_tick", -6.0)
 	elif not p.fixed:
 		working.remove(p.id)
-		Sfx.play_ui(&"holster", -6.0)
+		Sfx.play_menu(&"menu_back", -6.0)
 	else:
 		return
 	working.display_name = "Custom"
@@ -899,8 +955,7 @@ func _refresh() -> void:
 	_grid_page.visible = page == Page.LOADOUT
 	_list_box.visible = page == Page.COLOURS
 	_button_bar.visible = page == Page.LOADOUT
-	_text.add_theme_font_size_override("normal_font_size", 14 if page == Page.COLOURS else 12)
-	_text.add_theme_font_size_override("bold_font_size", 15 if page == Page.COLOURS else 13)
+	_text.get_v_scroll_bar().value = 0
 	if page == Page.COLOURS:
 		_build_channels()
 		_refresh_colour_text()
@@ -912,13 +967,14 @@ func _refresh() -> void:
 	_text.text = describe(preview_body, working_body, _card())
 	var p: PartData = selected_part()
 	if locked:
-		_act_button.text = "Edit your kit at the Field Terminal"
+		_act_button.text = "Edit at Field Terminal"
 	elif selected_preset >= 0:
 		_act_button.text = "A  Apply preset"
 	elif p and working.has_part(p.id):
 		_act_button.text = "A  Remove" if not p.fixed else "Built in"
 	else:
 		_act_button.text = "A  Install"
+	_act_button.disabled = locked
 	_jump_button.disabled = fix_ids.is_empty()
 
 
@@ -951,39 +1007,67 @@ func _paint_tiles() -> void:
 			style = "installed"
 		for st: String in ["normal", "hover", "pressed", "disabled"]:
 			b.add_theme_stylebox_override(st, _styles[style])
-		var label: String = p.display_name
+		var label: String = _tile_name(p.display_name)
 		if p.is_active() and inn:
-			label = "%s %s" % [Augments.SLOT_ARROWS[working.slot_of(id) - 1], label]
+			label = "%s %s" % [["←", "↓", "→"][working.slot_of(id) - 1], label]
 		elif inn:
 			label = "+ " + label
 		b.text = label
-		var col: Color = Color.html("#ffffff") if inn else Color.html("#aeb6b7")
+		var col: Color = RunUi.C_ACCENT if inn else RunUi.C_DIM
+		if style == "offline":
+			col = RunUi.C_WARN
 		if p.is_active() and not inn:
 			col = Color.html(C_ACTIVE)
 		if style == "fix":
 			col = Color.html(C_FIX)
-		for c: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
-			b.add_theme_color_override(c, col)
+		for c: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+			b.add_theme_color_override(c, RunUi.C_INK if id == selected else col)
 	for i: int in _preset_tiles.size():
 		var b: Button = _preset_tiles[i]
 		var same: bool = _presets[i].ids() == working.ids()
 		for st: String in ["normal", "hover", "pressed"]:
 			b.add_theme_stylebox_override(st, _styles["installed" if same else "bar"])
-		b.add_theme_color_override("font_color", Color.html(C_NAME))
-		b.add_theme_color_override("font_focus_color", Color.html(C_NAME))
+		for c: String in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+			b.add_theme_color_override(c, RunUi.C_INK if selected_preset == i else RunUi.C_TEXT)
+
+
+## Keep identifiers and short, distinct nouns on the compact tiles. The full
+## technical name is always displayed at the top of the selected part's card.
+static func _tile_name(full: String) -> String:
+	var code := full.get_slice(" ", 0)
+	const SHORT := {
+		"AB-1": "Polymer", "AD-2": "Projector", "AF-1": "Shroud", "BW-6": "Shield",
+		"CB-1": "Sheathing", "CB-4": "Cryo core", "CH-2": "Pump", "CM-1": "Skin mesh",
+		"CT-7": "Plating", "DG-3": "Dexterity", "DL-1": "Load frame", "DS-2": "Lattice",
+		"DT-2": "Dual-band", "EM-2": "Myofibrils", "ER-2": "Reflex arc", "FB-1": "Bladder",
+		"FC-1": "Fire control", "FR-2": "Rails", "FT-1": "Twitch", "GP-1": "Grip pads",
+		"GX-4": "Gauss", "HM-5": "Myomer", "HN-1": "Nanites", "HP-4": "Lung lining",
+		"HS-5": "Heat sinks", "HV-3": "Hive", "IR-3": "Retinas", "KD-2": "Dampers",
+		"KD-4": "Gyro-knee", "KM-1": "Dynamo", "KR-5": "Thrusters", "KS-2": "Rams",
+		"LC-6": "Catcher", "LF-8": "Leg frame", "MR-1": "Relay", "MW-7": "Whip",
+		"NL-3": "Uplink", "NT-5": "Mesh arm", "NW-4": "Fiber vest", "OB-5": "Ballistics",
+		"OC-2": "Respirocyte", "PC-3": "Power cell", "PC-5": "Heat sink", "PS-2": "Lure",
+		"QL-2": "Holsters", "RK-8": "Key", "RP-2": "Ram plate", "RX-9": "Reflex",
+		"SA-2": "Synaptic", "SB-2": "Bus", "SB-4": "Baffle", "SD-3": "Drone",
+		"SP-6": "Pistons", "SR-3": "Struts", "SR-7": "Stim", "SV-3": "Scanner",
+		"SX-8": "Setae", "TC-4": "Shroud", "TG-6": "Threat", "TL-3": "Titanium",
+		"TN-9": "Tungsten", "VJ-4": "Vector", "VS-1": "Stabilizer",
+	}
+	return code + " " + SHORT[code] if SHORT.has(code) else full
 
 
 func _header_text() -> String:
 	var acts: PackedStringArray = PackedStringArray()
 	for a: ActivePartData in working.actives():
 		var off: bool = working_body.offline.has(a.id)
-		acts.append("[color=%s]%s %s[/color]" % [C_BAD if off else C_ACTIVE, Augments.SLOT_ARROWS[working.slot_of(a.id) - 1], a.display_name.get_slice(" ", 0)])
+		acts.append("[color=%s]%s %s[/color]" % [C_BAD if off else C_ACTIVE, ["←", "↓", "→"][working.slot_of(a.id) - 1], a.display_name.get_slice(" ", 0)])
 	var off_n: int = working_body.offline.size()
 	var warn: String = "   [color=%s]%d offline: RB finds the fix[/color]" % [C_BAD, off_n] if off_n > 0 else ""
-	var controls: String = "D-pad   Browse    RB   Find fix    LB   Colours    Y   Helmet    B   Done" if locked else "D-pad   Move    A   Install / remove    X   Active slot    RB   Find fix    LB   Colours    Y   Helmet    B   Done"
-	return "[b]LOADOUT[/b]  [color=%s]%s[/color]   [color=%s]capacity %d / %d · %.0f kg[/color]   %s%s    [color=#83e6ef]XS-4  ·  RB swaps at range  ·  built in[/color]\n[color=%s]%s[/color]" % [
-		C_NAME, working.display_name, C_DIM, working_body.capacity_used, working_body.capacity_total(), working_body.mass_kg,
-		"  ".join(acts), warn, C_DIM, controls]
+	var controls := "D-pad  Browse    " + ("" if locked else "X  Active slot    ") + "LB  Colours    Y  Helmet    RS  Scroll stats" + ("" if menu_mode else "    LT  Zoom")
+	var title := "[font_size=24][b]LOADOUT[/b][/font_size]    [color=%s]%s[/color]    [color=%s]%d / %d capacity  ·  %.0f kg[/color]" % [
+			C_NAME, working.display_name, C_DIM, working_body.capacity_used, working_body.capacity_total(), working_body.mass_kg]
+	var kit := "  ".join(acts) + warn + "    [color=#83e6ef]XS-4  ·  RB swaps at range  ·  built in[/color]"
+	return title + "\n" + kit + "\n[color=%s]%s[/color]" % [C_DIM, controls]
 
 
 # ------------------------------------------------------------------ text
@@ -1009,7 +1093,7 @@ func _card() -> String:
 	if c.is_active():
 		var s_c: int = preview.slot_of(c.id)
 		kind = "ACTIVE (LB, %s)" % Augments.SLOT_NAMES[s_c - 1] if s_c > 0 else "ACTIVE"
-	lines.append("[b][color=%s]%s[/color][/b]%s" % [C_NAME, c.display_name, state])
+	lines.append("[font_size=21][b][color=%s]%s[/color][/b][/font_size]%s" % [C_NAME, c.display_name, state])
 	lines.append("[color=%s]%s · %s · %.1f kg · %+.0f W · %+.0f W heat · capacity %d[/color]" % [C_DIM, PartData.location_name(c.location), kind, c.mass_kg, c.power_draw_w, c.heat_w, c.capacity])
 	if not inn:
 		var lo: BodyLoadout = working.copy()
@@ -1039,22 +1123,35 @@ func _card() -> String:
 		lines.append(" · ".join(effects))
 	for r: StatRequirement in c.requirements:
 		var ok: bool = r.met(preview_body.stat(r.stat))
-		lines.append("[color=%s]%s Needs %s (now %s): %s[/color]" % [C_GOOD if ok else C_BAD, "OK" if ok else "NO", r.describe(), Stats.format(r.stat, preview_body.stat(r.stat)), r.reason])
+		lines.append("[color=%s][b]%s[/b]  %s  ·  current %s\n%s[/color]" % [C_GOOD if ok else C_BAD,
+				"MET" if ok else "NEEDS", r.describe(), Stats.format(r.stat, preview_body.stat(r.stat)), r.reason])
 		if not ok:
 			var links: PackedStringArray = PackedStringArray()
 			for q: PartData in providers(library, r):
 				var tag: String = " (in)" if working.has_part(q.id) else ""
 				links.append("[url=%s][color=%s]%s[/color][/url] [color=%s]%s%s[/color]" % [q.id, C_FIX, q.display_name, C_DIM, PartData.location_name(q.location), tag])
 			if not links.is_empty():
-				lines.append("   From: " + " · ".join(links) + "   [color=%s]RB: go there[/color]" % C_DIM)
+				lines.append("[b][color=%s]RB   Go to fix[/color][/b]\n" % C_NAME + "\n".join(links))
 	if c.synergy != "":
 		lines.append("[color=%s]%s[/color]" % ["#9ec7ff", c.synergy])
 	return "\n".join(lines)
 
 
-static func _bar(fraction: float, width: int = 16) -> String:
-	var n: int = clampi(roundi(fraction * width), 0, width)
-	return "[color=%s]%s[/color][color=#30383a]%s[/color]" % [C_GOOD, "|".repeat(n), "|".repeat(width - n)]
+static func _bar(fraction: float, ink: String = C_GOOD) -> String:
+	# Short, non-breaking runs keep the fill proportional in a variable font.
+	var n := clampi(roundi(fraction * 48.0), 0, 48)
+	var bar := "[font_size=8]"
+	if n > 0:
+		bar += "[bgcolor=%s]%s[/bgcolor]" % [ink, "\u00a0".repeat(n)]
+	if n < 48:
+		bar += "[bgcolor=#304048]%s[/bgcolor]" % "\u00a0".repeat(48 - n)
+	return bar + "[/font_size]"
+
+
+static func _meter(label: String, used: float, capacity: float, unit: String) -> String:
+	var fraction := used / maxf(capacity, 1.0)
+	return "[cell padding=0,4,8,4][color=%s]%s[/color][/cell][cell padding=4,4,12,4]%s[/cell][cell padding=0,4,0,4][b]%.0f[/b] / %.0f%s[/cell]" % [
+			C_DIM, label, _bar(fraction, C_BAD if fraction > 1.0 else C_GOOD), used, capacity, unit]
 
 
 static func _delta(s: StringName, v: float, was: float) -> String:
@@ -1076,11 +1173,14 @@ static func describe(b: BodyModel, was: BodyModel = null, card: String = "") -> 
 	if was == null:
 		was = b
 	var lines: PackedStringArray = PackedStringArray()
-	lines.append("[b]BODY STATUS[/b]   %s" % b.loadout.display_name)
-	lines.append("Mass %.0f kg%s   Load %.0f kg → mobility ×%.2f%s   Capacity %s %d/%d" % [b.mass_kg, _plain_delta(b.mass_kg, was.mass_kg),
-		b.load_kg(), b.load_scale(), _delta(&"move_speed", b.load_scale(), was.load_scale()), _bar(float(b.capacity_used) / maxf(b.capacity_total(), 1.0), 10), b.capacity_used, b.capacity_total()])
-	lines.append("Power %s %.0f / %.0f W   Heat in %.0f W / cooling %.0f W" % [_bar(b.current_draw_w() / maxf(b.stat(&"power_supply_w"), 1.0), 10),
-		b.current_draw_w(), b.stat(&"power_supply_w"), b.heat_w, b.stat(&"heat_dissipation_w")])
+	lines.append("[font_size=24][b]BODY STATUS[/b][/font_size]    [color=%s]%s[/color]" % [C_NAME, b.loadout.display_name])
+	lines.append("Mass %.0f kg%s   Load %.0f kg → mobility ×%.2f%s" % [b.mass_kg, _plain_delta(b.mass_kg, was.mass_kg),
+		b.load_kg(), b.load_scale(), _delta(&"move_speed", b.load_scale(), was.load_scale())])
+	var gauges := "[table=3]"
+	gauges += _meter("Capacity", b.capacity_used, b.capacity_total(), "")
+	gauges += _meter("Power", b.current_draw_w(), b.stat(&"power_supply_w"), " W")
+	gauges += _meter("Heat / cooling", b.heat_w, b.stat(&"heat_dissipation_w"), " W")
+	lines.append(gauges + "[/table]")
 	if card != "":
 		lines.append("")
 		lines.append(card)
@@ -1094,12 +1194,14 @@ static func describe(b: BodyModel, was: BodyModel = null, card: String = "") -> 
 	lines.append("[color=%s]Usable strength ×%.2f%s · drone link %.0f m · detection ×%.2f · slide hit %.1f m/s[/color]" % [C_DIM,
 		b.usable_strength(), cap, b.link_range_m(), b.detection_scale(), b.mass_kg / 100.0 * b.usable_strength() * b.stat(&"impact") * 6.5])
 	for g: int in Stats.GROUP_NAMES.size():
-		var cells: PackedStringArray = PackedStringArray()
+		lines.append("[b][color=%s]%s[/color][/b]" % [C_GOOD, Stats.GROUP_NAMES[g]])
+		var grid := "[table=2]"
 		for s: StringName in Stats.in_group(g):
-			cells.append("%s [b]%s[/b]%s" % [Stats.label(s), Stats.format(s, b.stat(s)), _delta(s, b.stat(s), was.stat(s))])
-		lines.append("[color=%s]%s[/color]  %s" % [C_GOOD, Stats.GROUP_NAMES[g], "   ".join(cells)])
+			grid += "[cell padding=0,0,9,2][color=%s]%s[/color]  [b]%s[/b]%s[/cell]" % [
+					C_DIM, Stats.label(s), Stats.format(s, b.stat(s)), _delta(s, b.stat(s), was.stat(s))]
+		lines.append(grid + "[/table]")
 	lines.append("")
-	lines.append("[b]INSTALLED[/b]")
+	lines.append("[font_size=19][b]INSTALLED[/b][/font_size]")
 	for p: PartData in b.loadout.parts:
 		var kind: String = "ACTIVE (LB, %s)" % Augments.SLOT_NAMES[clampi(b.loadout.slot_of(p.id), 1, 3) - 1] if p.is_active() else "passive"
 		var off: String = "  [color=%s]OFFLINE: %s[/color]" % [C_BAD, b.offline[p.id]] if b.offline.has(p.id) else ""
@@ -1251,11 +1353,11 @@ func _colour_input(event: InputEvent) -> bool:
 	elif event.is_action_pressed(&"ui_accept"):
 		editing = not editing
 		slider = 0
-		Sfx.play_ui(&"draw", -8.0)
+		Sfx.play_menu(&"menu_accept", -8.0)
 		_refresh_colour_text()
 	elif event.is_action_pressed(&"reload"):
 		reset_channel()
-		Sfx.play_ui(&"holster", -6.0)
+		Sfx.play_menu(&"menu_back", -6.0)
 	elif event.is_action_pressed(&"ui_up", true) or event.is_action_pressed(&"ui_down", true):
 		var step: int = -1 if event.is_action_pressed(&"ui_up", true) else 1
 		if editing:
@@ -1287,7 +1389,7 @@ func _livery_input(event: InputEvent) -> bool:
 		_livery_preview = null
 		colors_changed = true
 		_refresh_colour_text()
-		Sfx.play_ui(&"draw", -8.0)
+		Sfx.play_menu(&"menu_accept", -8.0)
 	elif event.is_action_pressed(&"reload"):
 		_preview_livery(LIVERIES.size())
 	elif event.is_action_pressed(&"ui_up", true) or event.is_action_pressed(&"ui_down", true):
@@ -1326,8 +1428,8 @@ func _livery_list() -> String:
 	var table: String = "[table=3]"
 	for i: int in LIVERIES.size() + 1:
 		var selected_row: bool = _livery_index == i
-		var ink: String = C_GOOD if selected_row else C_DIM
-		var cell: String = "[cell padding=6,10,6,10" + (" bg=#173a36" if selected_row else "") + "]"
+		var ink: String = C_NAME if selected_row else C_DIM
+		var cell: String = "[cell padding=6,10,6,10" + (" bg=#594021" if selected_row else "") + "]"
 		var label: String = "As built"
 		var swatches: String = "[color=%s]Restore original materials[/color]" % C_DIM
 		if i < LIVERIES.size():
@@ -1338,7 +1440,7 @@ func _livery_list() -> String:
 				swatches += "[bgcolor=#%s]         [/bgcolor]" % livery.color(ch).to_html(false)
 		var marker: String = ">" if selected_row else " "
 		table += "%s[color=%s]%s  %02d[/color][/cell]" % [cell, ink, marker, i + 1]
-		table += "%s[b][color=%s]%s[/color][/b]    [/cell]" % [cell, C_GOOD if selected_row else "#ffffff", label.to_upper()]
+		table += "%s[b][color=%s]%s[/color][/b]    [/cell]" % [cell, C_NAME if selected_row else "#ffffff", label.to_upper()]
 		table += "%s%s[/cell]" % [cell, swatches]
 	lines.append(table + "[/table]")
 	lines.append("")
@@ -1387,7 +1489,7 @@ func _livery_card(livery: BodyColors) -> String:
 func _chip(ch: StringName) -> String:
 	var shown: BodyColors = _livery_preview if _livery_preview else working_colors
 	if not shown.has(ch):
-		return "[color=%s][ -- ][/color]" % C_DIM
+		return "[bgcolor=#293943]      [/bgcolor]"
 	return "[bgcolor=#%s]      [/bgcolor]" % shown.color(ch).to_html(false)
 
 
@@ -1408,7 +1510,7 @@ func _colour_name(ch: StringName) -> String:
 
 func _colour_list_text() -> String:
 	var lines: PackedStringArray = PackedStringArray()
-	lines.append("[b]COLOURS[/b]    [color=%s]%s[/color]    [color=%s]%02d / %02d[/color]" % [
+	lines.append("[font_size=24][b]COLOURS[/b][/font_size]    [color=%s]%s[/color]    [color=%s]%02d / %02d[/color]" % [
 		C_NAME, working.display_name, C_DIM, color_row + 1, _channels.size()])
 	lines.append("[b][color=%s]RB   LIVERIES[/color][/b]     Preview suit and hardware colours." % C_GOOD)
 	lines.append("")
@@ -1422,13 +1524,10 @@ func _colour_list_text() -> String:
 		var fin: int = working_colors.finish(ch)
 		if fin != BodyColors.Finish.DEFAULT:
 			what += ", " + BodyColors.FINISH_NAMES[fin]
-		var mark: String = "[color=%s]> [/color]" % C_GOOD if sel else "  "
-		var name_col: String = "#ffffff" if sel else C_DIM
-		var bg0: String = "[bgcolor=#1d3a36]" if sel else ""
-		var bg1: String = "[/bgcolor]" if sel else ""
-		table += "[cell]%s%s[color=%s]%s[/color]  %s[/cell]" % [bg0, mark, name_col, _channel_labels[i], bg1]
-		table += "[cell]%s  [/cell]" % _chip(ch)
-		table += "[cell]%s[color=%s]%s[/color]%s[/cell]" % [bg0, C_NAME if working_colors.has(ch) else C_DIM, what, bg1]
+		var cell := "[cell padding=8,2,8,2 bg=%s]" % ("#594021" if sel else ("#15232b" if i % 2 else "#102029"))
+		table += "%s[b][color=%s]%s[/color][/b][/cell]" % [cell, C_NAME if sel else "#f4f3e9", _channel_labels[i]]
+		table += "%s%s[/cell]" % [cell, _chip(ch)]
+		table += "%s[color=%s]%s[/color][/cell]" % [cell, C_NAME if sel else C_DIM, what]
 	lines.append(table + "[/table]")
 	lines.append("")
 	if editing:
@@ -1447,16 +1546,17 @@ func _colour_card() -> String:
 		return ""
 	var c: Color = _start_color(ch)
 	var hex: String = "#" + c.to_html(false).to_upper() if working_colors.has(ch) else ""
-	lines.append("[b][color=%s]%s[/color][/b]   %s   %s" % [C_NAME, _channel_labels[color_row].to_upper(), _chip(ch), hex])
+	lines.append("[font_size=20][b][color=%s]%s[/color][/b][/font_size]   %s   %s" % [C_NAME, _channel_labels[color_row].to_upper(), _chip(ch), hex])
 	if not working_colors.has(ch):
 		lines.append("[color=%s]As built. Use left or right to pick a colour or A to open the sliders.[/color]" % C_DIM)
 	lines.append("")
 	var values: Array[float] = [c.h, c.s, c.v]
+	var sliders := "[table=2]"
 	for i: int in SLIDERS.size():
 		var sel: bool = editing and i == slider
 		var body_text: String
 		if i < 3:
-			body_text = "%s %3d%%" % [_bar(values[i], 24), roundi(values[i] * 100.0)]
+			body_text = "%s    %d%%" % [_bar(values[i], C_NAME if sel else C_GOOD), roundi(values[i] * 100.0)]
 		elif _is_light(ch):
 			body_text = "[color=%s]lights only take a colour[/color]" % C_DIM
 		else:
@@ -1464,24 +1564,22 @@ func _colour_card() -> String:
 			for k: int in BodyColors.FINISH_NAMES.size():
 				var on: bool = k == working_colors.finish(ch)
 				names.append("[color=%s]%s[/color]" % [C_GOOD if on else C_DIM, BodyColors.FINISH_NAMES[k]])
-			body_text = "  ".join(names)
-		var line: String = "%s[color=%s]%-11s[/color] %s" % ["[color=%s]> [/color]" % C_GOOD if sel else "  ", "#ffffff" if sel else C_DIM, SLIDERS[i], body_text]
-		if sel:
-			line = "[bgcolor=#1d3a36]" + line + "[/bgcolor]"
-		lines.append(line)
+			body_text = " ".join(names)
+		var cell := "[cell padding=3,4,4,4" + (" bg=#594021" if sel else "") + "]"
+		sliders += "%s[b][color=%s]%s[/color][/b][/cell]%s%s[/cell]" % [cell, C_NAME if sel else C_DIM, SLIDERS[i], cell, body_text]
+	lines.append(sliders + "[/table]")
 	lines.append("")
-	lines.append("[b]PALETTE[/b]")
-	var row_text: String = ""
+	lines.append("[font_size=20][b]PALETTE[/b][/font_size]")
+	var palette := "[table=9]"
 	var at: int = _palette_index(ch)
 	for i: int in BodyColors.PALETTE.size():
 		var q: Color = BodyColors.PALETTE[i][1]
-		row_text += "[bgcolor=#%s]%s[/bgcolor] " % [q.to_html(false), "[color=#ffffff]<>[/color]" if i == at else "    "]
-		if i % 9 == 8:
-			lines.append(row_text)
-			lines.append("")
-			row_text = ""
-	if row_text != "":
-		lines.append(row_text)
+		var ink := "#0c141a" if q.get_luminance() > 0.6 else "#ffffff"
+		var mark := "[center][b][color=%s]+[/color][/b][/center]" % ink if i == at else "    "
+		palette += "[cell padding=6,5,6,5 bg=#%s]%s[/cell]" % [q.to_html(false), mark]
+	lines.append(palette + "[/table]")
+	if at >= 0:
+		lines.append("[color=%s]%s[/color]" % [C_NAME, _colour_name(ch)])
 	lines.append("")
 	lines.append("[color=%s]Your first-person arms use the suit's arm, hand, undersuit, trim and light colours. Each fitted part has its own hardware and light colours.[/color]" % C_DIM)
 	return "\n".join(lines)

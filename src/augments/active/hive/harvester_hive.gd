@@ -132,6 +132,7 @@ func _ready() -> void:
 	_rng.randomize()
 	weapon = AugHit.weapon_named("HV-3 Harvester Hive")
 	rig = ArmRig.make(player, cfg.scene, cfg.viewmodel, "HiveRig")
+	rig.physical_socket = true
 	if player == null:
 		add_child(rig)
 	_vent = rig.part("vent")
@@ -347,9 +348,9 @@ func interrupt() -> void:
 
 
 func _on_blend(a: float) -> void:
-	rig.seek(a)
+	rig.seek(arm_blend(a))
 	if _glow:
-		_glow.emission_energy_multiplier = 0.3 + 3.2 * a
+		_glow.emission_energy_multiplier = 0.3 + 3.2 * arm_blend(a)
 
 
 func _on_active(_real: float) -> void:
@@ -410,7 +411,7 @@ func _process(delta: float) -> void:
 	super._process(delta)
 	var real: float = TimeControl.real_delta(delta)
 	if rig.visible:
-		rig.tick(real, blend, player)
+		rig.tick(real, arm_blend(blend), player)
 	if swarm_out():
 		swarm_t += delta
 		_harvest_frame(delta)

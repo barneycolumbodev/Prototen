@@ -39,15 +39,15 @@ func _diamond(c: Vector2, r: float, color: Color) -> void:
 		var tip: Vector2 = Vector2.RIGHT.rotated(PI * 0.5 * i) * r
 		var side: Vector2 = tip.orthogonal() * 0.32
 		var points: PackedVector2Array = PackedVector2Array([c + tip * 0.68 + side, c + tip, c + tip * 0.68 - side])
-		draw_polyline(points, INK, 3.5)
-		draw_polyline(points, color, 1.5)
+		draw_polyline(points, INK, 4.0, true)
+		draw_polyline(points, color, 1.8, true)
 
 
 func _draw() -> void:
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	if not cam:
 		return
-	var font: Font = ThemeDB.fallback_font
+	var font: Font = RunUi.DISPLAY
 	if _jammed:
 		var vp: Vector2 = get_viewport_rect().size
 		var tick: int = floori(Time.get_ticks_msec() * 0.02)
@@ -71,4 +71,5 @@ func _draw() -> void:
 			var label: Vector2 = chest + Vector2(r + 4, 4)
 			draw_rect(Rect2(label - Vector2(3, 13), Vector2(58, 17)), INK)
 			draw_string(font, label, "LOADER", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, AMBER)
-		draw_arc(head, 5.0, 0.0, TAU, 12, AMBER, 1.5)
+		draw_arc(head, 5.0, 0.0, TAU, 20, INK, 3.6, true)
+		draw_arc(head, 5.0, 0.0, TAU, 20, AMBER, 1.6, true)

@@ -78,7 +78,7 @@ func _on_start() -> void:
 
 
 func _on_blend(amount: float) -> void:
-	rig.seek(amount)
+	rig.seek(arm_blend(amount))
 	if amount > 0.74 and state == State.DEPLOYING and not _lock_sound:
 		_lock_sound = true
 		Sfx.play_ui(&"ba2_clamp", -1.0, 0.02)
@@ -230,10 +230,10 @@ func _process(delta: float) -> void:
 	if state == State.ACTIVE:
 		_striker.position = _locked + Vector3.RIGHT * (0.062 * jab + 0.048 * slam)
 	var lift: float = 1.0 if _descending else 0.0
-	var roll: float = (1.0 - blend) * -1.1 + 0.38 * jab + 0.65 * lift
+	var roll: float = (1.0 - arm_blend(blend)) * -1.1 + 0.38 * jab + 0.65 * lift
 	var swing: Basis = Basis.from_euler(Vector3(0.16 * jab - 0.58 * slam, -0.1 * jab, roll))
 	rig.extra = Transform3D(swing, Vector3(-0.155 * jab - 0.13 * slam, -0.025 * jab + 0.085 * slam, -0.24 * jab - 0.12 * slam))
-	rig.tick(TimeControl.real_delta(delta), blend, player)
+	rig.tick(TimeControl.real_delta(delta), arm_blend(blend), player)
 	if _glow:
 		_glow.emission = Color(1, 0.2, 0.02) if pressure >= MAX_PRESSURE else Color(1, 0.65, 0.16)
-		_glow.emission_energy_multiplier = blend * (0.4 + pressure * 1.5 + 5.0 * slam)
+		_glow.emission_energy_multiplier = arm_blend(blend) * (0.4 + pressure * 1.5 + 5.0 * slam)

@@ -5,7 +5,7 @@ extends Node3D
 ## KB-1 knife, cocks, slashes across the screen and leaves, and the gun comes
 ## back. The slash is keyframed in camera space in MeleeConfig (position,
 ## where the forearm comes from, which way the edge faces), interpolated with
-## Catmull-Rom positions and slerped orientations, so it's tuned in the .tres.
+## time-weighted cubic curves for position and orientation, so it's tuned in the .tres.
 ## A trail ribbon is swept along the edge from the same curve (sampled at
 ## past times, so it's smooth however fast the swing and the frame rate).
 
@@ -63,10 +63,13 @@ const TRAIL_SHADER: String = """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
 void fragment() {
-	// UV.y: 0 at the hilt, 1 at the tip. Brightest just inside the edge line.
-	float across = smoothstep(0.45, 0.9, UV.y) * (1.0 - smoothstep(0.96, 1.0, UV.y));
+	// A narrow reflection at the tip opens into a soft fan towards the blade.
+	float tail = smoothstep(0.0, 0.48, UV.x);
+	float fan = smoothstep(mix(0.87, 0.54, UV.x), 0.94, UV.y);
+	float rim = smoothstep(0.89, 0.96, UV.y);
+	float across = (fan * 0.35 + rim * 0.52) * (1.0 - smoothstep(0.96, 1.0, UV.y));
 	ALBEDO = COLOR.rgb;
-	ALPHA = across * COLOR.a;
+	ALPHA = tail * across * COLOR.a;
 }
 """
 
@@ -234,10 +237,15 @@ func pose(at: float) -> Transform3D:
 	var span: float = maxf(times[i + 1] - times[i], 0.0001)
 	var u: float = clampf((at - times[i]) / span, 0.0, 1.0)
 	var p: PackedVector3Array = cfg.knife_pos
-	var p0: Vector3 = p[maxi(i - 1, 0)]
-	var p3: Vector3 = p[mini(i + 2, n - 1)]
-	var pos: Vector3 = p[i].cubic_interpolate(p[i + 1], p0, p3, u)
-	var q: Quaternion = _quats[i].slerp(_quats[i + 1], u * u * (3.0 - 2.0 * u))
+	# Share velocity through each key. Segment lengths differ substantially
+	# on the backswing and release, especially at the 150 ms contact key.
+	var before := maxi(0, i - 1)
+	var after := mini(n - 1, i + 2)
+	var pre_t := times[before] - times[i] if before < i else -span
+	var post_t := times[after] - times[i] if after > i + 1 else 2.0 * span
+	var pos := p[i].cubic_interpolate_in_time(p[i + 1], p[before], p[after], u, span, pre_t, post_t)
+	var q := _quats[i].spherical_cubic_interpolate_in_time(_quats[i + 1],
+			_quats[before], _quats[after], u, span, pre_t, post_t)
 	return Transform3D(Basis(q), pos)
 
 

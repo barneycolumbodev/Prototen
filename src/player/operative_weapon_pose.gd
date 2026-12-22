@@ -158,7 +158,7 @@ func update(player: Player, _delta: float) -> void:
 	var left := _left.shoulder(_sk, 0.33 + 0.13 * ads)
 	var pose := _placement(weapon, aim, ads, pistol)
 	pose.origin += (right + left) * 0.5
-	var front := _support.translated(rig.pump_position())
+	var front := rig.reload_motion.hand * _support.translated(rig.pump_position())
 	var collar: bool = player.clinch and player.clinch.hand_out()
 	if paired or collar:
 		pose.origin += aim.z * 0.12
@@ -250,42 +250,29 @@ func _mount(source: Node3D, root: Node3D) -> void:
 ## handguard or stays upright around a foregrip.
 func _fit(model: String, config: ViewmodelConfig, pistol: bool) -> void:
 	var back := Vector3(-0.067, -0.085, 0.0)
-	var front := Vector3(0.208, -0.093, 0.0)
+	var front := config.support_grip
 	var cradle := false
 	match model:
-		"aug":
-			front.x = 0.13
 		"mp40":
 			back.y -= 0.012
-			front = Vector3(0.236, -0.067, 0)
-		"mp5":
-			front.y -= 0.008
-		"rail_carbine":
-			front.x = 0.18
 		"m14p":
 			back.y -= 0.022
-			front.x = 0.305
 		"governor":
 			back = Vector3(-0.055, -0.043, 0.0)
-			front = Vector3(0.198, -0.016, 0.0)
 			cradle = true
 		"bolter":
 			back = Vector3(-0.075, -0.15, 0.0)
-			front = Vector3(0.29, -0.094, 0.0)
 			cradle = true
 		"spas12", "ithaca37_fp":
 			back = Vector3(-0.05, -0.107, 0.0)
-			front = Vector3(0.30, -0.033, 0.0)
 			cradle = true
 		"uzi_fp":
-			front = Vector3(0.1, -0.035, 0.0)
 			cradle = true
 		"saiga12k", "fenrir", "kestrel", "type56_fp":
 			back.x = -0.056
-			front = Vector3(0.276, -0.01, 0.0)
 			cradle = true
-	if pistol:
-		front = back if _offhand else back + Vector3(0.016, -0.015, -0.012)
+	if pistol and _offhand:
+		front = back
 	_firing = _grip(back + config.firing_hand_offset, -1.0, 0.17 if pistol else 0.50)
 	_support = _grip(front + config.support_hand_offset, 1.0, 0.19, cradle)
 

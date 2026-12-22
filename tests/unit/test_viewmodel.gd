@@ -69,3 +69,67 @@ func test_skipped_wheel_preview_releases_threaded_requests() -> void:
 	await wait_process_frames(2)
 	assert_eq(ResourceLoader.load_threaded_get_status(path), ResourceLoader.THREAD_LOAD_INVALID_RESOURCE,
 			"no outstanding loader reference after leaving during a preview")
+
+
+func test_reload_hand_stays_on_the_magazine_and_recovers_when_interrupted() -> void:
+	var player := (load("res://src/player/player.tscn") as PackedScene).instantiate() as Player
+	add_child_autofree(player)
+	var gun := player.weapon()
+	for slot: PlayerWeapon.Slot in gun.slots:
+		var d := slot.data
+		var rig := slot.rig
+		var cfg := rig.config
+		var palm := cfg.support_grip + cfg.support_hand_offset
+		var m := slot.mechanism
+		m.update(2.0, false, false, false, false)
+		m.magazine -= 1
+		m.update(0.0, false, false, true, false)
+		var origin := rig.transform
+		if d.loads_singly():
+			m.update(d.reload_open_time, false, false, false, false)
+			m.update(d.round_load_time * 0.8, false, false, false, false)
+		else:
+			m.update(m.reload_duration() * lerpf(d.mag_out_point, d.mag_in_point, 0.4), false, false, false, false)
+		rig.update_reload(m, 1.0 / 60.0, 0.0)
+		var pose := rig.reload_motion
+		assert_gt(palm.distance_to(pose.hand * palm), 0.04, d.display_name)
+		if not d.speedloader:
+			assert_lt((pose.hand * palm).distance_to(pose.magazine * cfg.reload_grip), 0.001, d.display_name)
+		assert_eq(rig.transform, origin, "animation leaves the firing origin alone")
+		m.holster()
+		rig.update_reload(m, 1.0 / 60.0, 0.0)
+		assert_false(pose.hand.is_equal_approx(Transform3D.IDENTITY), "cancel does not snap")
+		rig.update_reload(m, 0.2, 0.0)
+		assert_true(pose.hand.is_equal_approx(Transform3D.IDENTITY), "grip restored")
+		assert_true(pose.magazine.is_equal_approx(Transform3D.IDENTITY), "magazine restored")
+
+
+func test_empty_reload_contacts_the_cocking_handle_at_release() -> void:
+	for id: String in ["mp5", "aug"]:
+		var cfg := load("res://data/player/viewmodel_%s.tres" % id) as ViewmodelConfig
+		var m := GunMechanism.new(load("res://data/weapons/%s.tres" % id) as WeaponData)
+		m.update(2.0, false, false, false, false)
+		m.magazine = 0
+		m.chambered = false
+		m.update(0.0, false, false, true, false)
+		m.update(m.reload_duration() * GunMechanism.SLIDE_RELEASE_POINT, false, false, false, false)
+		var pose := preload("res://src/player/reload_motion.gd").new()
+		pose.update(m, cfg, 0.0)
+		assert_lt((pose.hand * cfg.support_grip).distance_to(cfg.release_grip), 0.001, id)
+
+
+func test_firing_partway_through_opening_does_not_snap_the_hand() -> void:
+	var cfg := preload("res://data/player/viewmodel_m32.tres")
+	var m := GunMechanism.new(preload("res://data/weapons/m32.tres"))
+	m.update(2.0, false, false, false, false)
+	m.magazine -= 1
+	m.update(0.0, false, false, true, false)
+	m.update(m.data.reload_open_time * 0.6, false, false, false, false)
+	var pose := preload("res://src/player/reload_motion.gd").new()
+	pose.update(m, cfg, 0.0)
+	var before := pose.hand * cfg.support_grip
+	m.update(0.0, true, true, false, false)
+	pose.update(m, cfg, 0.0)
+	assert_eq(m.load_phase, GunMechanism.LoadPhase.CLOSING)
+	assert_gt(before.distance_to(cfg.support_grip), 0.05)
+	assert_lt(before.distance_to(pose.hand * cfg.support_grip), 0.001)

@@ -33,10 +33,11 @@ func _ready() -> void:
 	add_child(root)
 	root.add_child(RunUi.wash(0.62))
 	var col: VBoxContainer = VBoxContainer.new()
-	col.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var safe := RunUi.SafeArea.new(36, 20, 20)
+	root.add_child(safe)
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_theme_constant_override("separation", 10)
-	root.add_child(col)
+	safe.add_child(col)
 	_title = RunUi.label("", 34)
 	_title.add_theme_font_override("font", RunUi.title_font())
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -62,6 +63,7 @@ func show_offers(p_offers: Array[RunState.Offer], p_heading: String, p_sub: Stri
 	pick = 0
 	_build_cards()
 	visible = true
+	RunUi.reveal(_row)
 	_open_time = Time.get_ticks_msec()
 	get_tree().paused = true
 	# Opening sound: the supply-drop stinger (MusicDirector, music_cue from SurvivalRun).
@@ -79,15 +81,16 @@ func _build_cards() -> void:
 		pc.custom_minimum_size = Vector2(440, 330)
 		var v: VBoxContainer = VBoxContainer.new()
 		v.add_theme_constant_override("separation", 6)
-		v.add_child(RunUi.label(o.kind_label(), 13, RunUi.C_GOLD if o.upgrade else accent))
-		var t: Label = RunUi.label(o.title(), 24, Color.WHITE, true)
+		v.add_child(RunUi.heading(o.kind_label(), 17, RunUi.C_GOLD if o.upgrade else accent))
+		var t: Label = RunUi.heading(o.title(), 27)
+		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		t.custom_minimum_size = Vector2(400, 0)
 		v.add_child(t)
 		v.add_child(RunUi.label(RunUi.tags_text(o.item.tags), 12, RunUi.C_DIM))
 		var body: String = o.item.description()
 		if o.item.kind() == RunItem.Kind.ACTIVE:
 			body = RunUi.mark_changes(o.item, o.mark - 1 if o.upgrade else 0, o.mark) if o.upgrade else body
-		var d: Label = RunUi.label(body, 14, RunUi.C_TEXT, true)
+		var d: Label = RunUi.label(body, 16, RunUi.C_TEXT, true)
 		d.custom_minimum_size = Vector2(400, 0)
 		d.max_lines_visible = 8
 		d.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -102,7 +105,7 @@ func _build_cards() -> void:
 		pc.add_child(v)
 		_row.add_child(pc)
 		_cards.append(pc)
-	_hint.text = "◀ ▶  choose     A  take" if offers.size() > 1 else "A  take"
+	_hint.text = "‹  ›    Choose         A    Take" if offers.size() > 1 else "A    Take"
 	_paint()
 
 
@@ -124,7 +127,7 @@ func take() -> void:
 	visible = false
 	get_tree().paused = false
 	offers = []
-	Sfx.play_ui(&"draw", -4.0)
+	Sfx.play_menu(&"menu_accept")
 	taken.emit(o)
 
 

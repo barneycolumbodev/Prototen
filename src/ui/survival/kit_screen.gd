@@ -22,6 +22,7 @@ var active_i: int = 0
 
 var _rows: Array[PanelContainer] = []
 var _values: Array[Label] = []
+var _weapon_icon: TextureRect
 var _banner: Label
 var _record_lbl: Label
 var _detail: Label
@@ -62,10 +63,10 @@ func _ready() -> void:
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 	var g: Gradient = Gradient.new()
-	g.set_color(0, Color(0.01, 0.012, 0.016, 0.9))
-	g.set_color(1, Color(0.01, 0.012, 0.016, 0.0))
+	g.set_color(0, Color(RunUi.C_INK, 0.98))
+	g.set_color(1, Color(RunUi.C_INK, 0))
 	# Keep the whole text column legible against the bright restaurant wall.
-	g.add_point(0.81, Color(0.01, 0.02, 0.026, 0.82))
+	g.add_point(0.81, Color(RunUi.C_INK, 0.91))
 	var gt: GradientTexture2D = GradientTexture2D.new()
 	gt.gradient = g
 	gt.width = 128
@@ -73,22 +74,21 @@ func _ready() -> void:
 	var tr: TextureRect = TextureRect.new()
 	tr.texture = gt
 	tr.stretch_mode = TextureRect.STRETCH_SCALE
-	tr.offset_right = 815.0
+	tr.offset_right = 875.0
 	tr.anchor_bottom = 1.0
 	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(tr)
-	var col: VBoxContainer = VBoxContainer.new()
-	col.anchor_bottom = 1.0
-	col.offset_left = 64.0
-	col.offset_top = 30.0
-	col.offset_right = 660.0
-	col.offset_bottom = -24.0
+	var safe := RunUi.SafeArea.new(64, 27, 24)
+	_root.add_child(safe)
+	var col := VBoxContainer.new()
+	col.custom_minimum_size.x = 596
+	col.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	col.add_theme_constant_override("separation", 6)
-	_root.add_child(col)
-	var title: Label = RunUi.label("SURVIVAL", 42)
+	safe.add_child(col)
+	var title: Label = RunUi.label("SURVIVAL", 47)
 	title.add_theme_font_override("font", RunUi.title_font())
 	col.add_child(title)
-	_banner = RunUi.label(_map_banner(), 15, RunUi.C_ACCENT)
+	_banner = RunUi.heading(_map_banner(), 18, RunUi.C_FOCUS)
 	col.add_child(_banner)
 	_range_notice = RunUi.label("The test range is Sandbox only. Survival will start at the docks.", 15, RunUi.C_WARN)
 	_range_notice.visible = false
@@ -103,11 +103,18 @@ func _ready() -> void:
 		var pc: PanelContainer = PanelContainer.new()
 		pc.custom_minimum_size = Vector2(580, 0)
 		var hb: HBoxContainer = HBoxContainer.new()
-		var name_label := RunUi.label(ROWS[i], 15, RunUi.C_TEXT)
-		name_label.custom_minimum_size.x = 96
+		var name_label := RunUi.heading(ROWS[i], 17, RunUi.C_DIM)
+		name_label.custom_minimum_size.x = 80
 		hb.add_child(name_label)
 		hb.add_child(_action("‹", _step_row.bind(i, -1)))
-		var v: Label = RunUi.label("", 20)
+		if i == 1:
+			_weapon_icon = TextureRect.new()
+			_weapon_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			_weapon_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			_weapon_icon.custom_minimum_size = Vector2(90, 40)
+			_weapon_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			hb.add_child(_weapon_icon)
+		var v := RunUi.heading("", 22)
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		hb.add_child(v)
@@ -119,8 +126,8 @@ func _ready() -> void:
 	var gap2: Control = Control.new()
 	gap2.custom_minimum_size = Vector2(0, 8)
 	col.add_child(gap2)
-	col.add_child(RunUi.label("D-LEFT   RX-9 Mk I  ·  BUILT IN       D-DOWN   STARTER       D-RIGHT   OPEN", 13, RunUi.C_GOLD))
-	_detail_title = RunUi.label("", 16, RunUi.C_ACCENT)
+	col.add_child(RunUi.heading("LEFT    RX-9 Mk I  /  BUILT IN           DOWN    STARTER           RIGHT    OPEN", 16, RunUi.C_DIM))
+	_detail_title = RunUi.heading("", 19, RunUi.C_ACCENT)
 	col.add_child(_detail_title)
 	_detail = RunUi.label("", 15, RunUi.C_TEXT, true)
 	_detail.custom_minimum_size = Vector2(580, 0)
@@ -130,25 +137,23 @@ func _ready() -> void:
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 14)
 	col.add_child(actions)
-	var help := RunUi.label("D-pad   Select row      ‹  ›   Change", 15, RunUi.C_TEXT)
-	help.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	actions.add_child(help)
-	actions.add_child(_action("B   Back", cancelled.emit))
-	actions.add_child(_action("A   Deploy", confirm))
+	RunUi.command(actions, "D-PAD", "Select row")
+	RunUi.command(actions, "‹  ›", "Change")
+	var space := Control.new()
+	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	actions.add_child(space)
+	actions.add_child(_action("B   BACK", cancelled.emit))
+	actions.add_child(_action("A   DEPLOY", confirm, true))
 	_refresh()
 
 
-static func _action(text: String, action: Callable) -> Button:
+static func _action(text: String, action: Callable, primary: bool = false) -> Button:
 	var b := Button.new()
 	b.focus_mode = Control.FOCUS_NONE
 	b.text = text
 	b.custom_minimum_size = Vector2(44, 44)
-	b.add_theme_font_size_override("font_size", 26 if text.length() == 1 else 17)
-	b.add_theme_color_override("font_color", RunUi.C_ACCENT)
-	for state: String in ["normal", "hover", "pressed"]:
-		var style := RunUi.box(state != "normal")
-		style.set_content_margin_all(2 if text.length() == 1 else 10)
-		b.add_theme_stylebox_override(state, style)
+	b.add_theme_font_size_override("font_size", 29 if text.length() == 1 else 18)
+	RunUi.action(b, primary, RunUi.C_FOCUS, 2 if text.length() == 1 else 12)
 	b.pressed.connect(action)
 	return b
 
@@ -203,7 +208,7 @@ func start_body() -> BodyLoadout:
 
 
 func confirm() -> void:
-	Sfx.play_ui(&"draw", -4.0)
+	Sfx.play_menu(&"menu_accept")
 	confirmed.emit(doctrine(), gun(), active())
 
 
@@ -236,14 +241,18 @@ func _refresh() -> void:
 	var accent: Color = d.badge_color
 	_values[0].text = d.display_name.to_upper()
 	_values[1].text = gun().display_name
+	_weapon_icon.texture = gun().icon
+	_weapon_icon.visible = gun().icon != null
 	var it: RunItem = config.item_for(active())
 	_values[2].text = "%s  Mk I" % active().display_name
 	for i: int in _rows.size():
-		var style := RunUi.box(i == row, accent if i == 0 else RunUi.C_ACCENT)
+		var style := RunUi.box(i == row)
 		style.content_margin_top = 4
 		style.content_margin_bottom = 4
 		_rows[i].add_theme_stylebox_override("panel", style)
-		_values[i].add_theme_color_override("font_color", Color.WHITE if i == row else RunUi.C_TEXT)
+		_values[i].add_theme_color_override("font_color", RunUi.C_FOCUS if i == row else RunUi.C_TEXT)
+	RunUi.reveal(_values[row])
+	RunUi.reveal(_detail)
 	if _record_lbl and profile:
 		var rec: String = profile.summary_for(map_label, d.display_name)
 		_record_lbl.text = rec

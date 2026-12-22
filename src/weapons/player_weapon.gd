@@ -1757,8 +1757,10 @@ func _process(delta: float) -> void:
 	if data.barrel_travel > 0.0:
 		s.rig.set_bolt(s.motion.barrel_back())
 	if data.charging_handle_travel > 0.0:
-		s.rig.set_charging_handle(data.charging_handle_travel if s.motion.slide_locked() else 0.0)
-	s.rig.set_magazine_out(_mag_offset(), data.magazine_travel)
+		# Follow the bolt into lock-back and home again. On an ordinary
+		# shot this non-reciprocating handle stays in its forward notch.
+		var back := data.charging_handle_travel * s.motion.slide
+		s.rig.set_charging_handle(back if s.motion.slide_locked() else minf(back, s.rig.charging_handle_back()))
 	s.rig.set_aimed(a)
 	if data.underbarrel:
 		s.rig.set_reticle_visible(mechanism.under_cant < 0.15 and a > 0.62)
@@ -1787,7 +1789,7 @@ func _process(delta: float) -> void:
 	if s.rig.has_part(&"mag_rounds"):
 		s.rig.set_mag_rounds(_rounds_in_view(), data.magazine_size, data.mag_arc_center, data.mag_follower_step_deg)
 	if not is_zero_approx(data.cover_open_deg):
-		var cover: float = _cover_open()
+		var cover: float = s.rig.reload_motion.cover_open(mechanism)
 		s.rig.set_cover_open(cover * data.cover_open_deg, data.cover_hinge)
 		if cover > 0.5:
 			_cover_closed_sound = false
@@ -1807,6 +1809,7 @@ func _process(delta: float) -> void:
 		_update_pump(delta, s)
 	if data.plasma:
 		_update_plasma(delta, s)
+	s.rig.update_reload(mechanism, delta, h_e)
 	_update_laser(s)
 	_update_smoke(delta, s)
 
@@ -1849,7 +1852,7 @@ func _update_laser(s: Slot) -> void:
 	if data.laser_range <= 0.0 or cam == null or not cam.is_inside_tree() or away:
 		laser.hide_laser()
 		return
-	var emitter: Vector3 = s.rig.global_transform * data.laser_point
+	var emitter: Vector3 = s.rig.model_transform() * data.laser_point
 	laser.update_laser(emitter, cam.global_position, aim_forward(), cam.get_world_3d().direct_space_state,
 			[_player.get_rid()])
 
@@ -1861,7 +1864,7 @@ func _update_smoke(delta: float, s: Slot) -> void:
 		return
 	var knife: float = _player.melee.gun_away() if _player.melee else 0.0
 	var away: bool = stowed or is_switching() or not s.rig.visible or knife > 0.5 or data.barrel_smoke <= 0.0
-	smoke.follow(Vector3.INF if away else s.rig.global_transform * data.muzzle_point, delta)
+	smoke.follow(Vector3.INF if away else s.rig.model_transform() * data.muzzle_point, delta)
 
 
 ## The laser dot is on a surface (the HUD hides the hip reticle for it).
@@ -1904,36 +1907,6 @@ func _stop_charge_whine() -> void:
 func _move_fraction() -> float:
 	var v: Vector3 = _player.velocity
 	return Vector2(v.x, v.z).length() / maxf(_player.movement.walk_speed, 0.1)
-
-
-## Magazine (or ammo box) drop distance during a reload.
-func _mag_offset() -> float:
-	if not is_reloading():
-		return 0.0
-	var t: float = mechanism.reload_progress()
-	var out_t: float = data.mag_out_point
-	var in_t: float = data.mag_in_point
-	if t < out_t:
-		return 0.0
-	if t < in_t:
-		var k: float = (t - out_t) / maxf(in_t - out_t, 0.01)
-		return 0.2 * sin(k * PI)  # old mag drops away, new one comes up
-	return 0.0
-
-
-## 0..1 how far the feed cover is open: up before the box comes off, down
-## (slammed) just after the new belt is laid.
-func _cover_open() -> float:
-	if not is_reloading():
-		return 0.0
-	var t: float = mechanism.reload_progress()
-	var open_end: float = data.mag_out_point * 0.85
-	var close_start: float = data.mag_in_point + 0.08
-	if t < open_end:
-		return smoothstep(0.0, open_end, t)
-	if t < close_start:
-		return 1.0
-	return 1.0 - smoothstep(close_start, close_start + 0.07, t)
 
 
 func _play(event_name: StringName, volume_db: float = 0.0) -> void:
@@ -1993,7 +1966,7 @@ func _handle(ev: StringName) -> void:
 			if mechanism.swapping:
 				motion.lock_slide()  # hand pulls the charging handle back to rack the old shell out
 		GunMechanism.EV_EJECT_CHAMBERED:
-			var gun: Transform3D = rig().global_transform
+			var gun: Transform3D = rig().model_transform()
 			var spent: AmmoData = active_slot().ammo(mechanism.ejected_ammo)
 			var vel: Vector3 = gun.basis * (data.ejection_velocity * 0.6) + _player.velocity
 			Fx.eject_shell(gun * data.ejection_point, vel, gun.basis, spent.color if spent and data.shotshell else Color(0, 0, 0, 0))
@@ -2700,7 +2673,7 @@ func _cylinder_speedloaded() -> void:
 ## counts them back into the reserve).
 func _cylinder_cases_out() -> void:
 	var s: Slot = active_slot()
-	var gun: Transform3D = rig().global_transform
+	var gun: Transform3D = rig().model_transform()
 	var swing: Basis = Basis(Vector3.RIGHT, deg_to_rad(data.crane_swing_deg))
 	var rear: Vector3 = data.crane_hinge + swing * (data.cylinder_axis + Vector3(0.06, 0.0, 0.0) - data.crane_hinge)
 	for k: int in data.cylinder_chambers:

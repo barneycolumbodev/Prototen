@@ -1,0 +1,78 @@
+extends RefCounted
+## Shared by the held guns, baked prosthetics and deploying hardware.
+## Only the material instance changes. The atlas, mesh and draw count stay
+## with the original model and moving parts still share one weapon material.
+
+const TILE: Texture2D = preload("res://assets/weapons/service_finish.png")
+const SHADER: Shader = preload("res://src/body/equipment_finish.gdshader")
+# Centres (x, y) and clear radius of the rear glass faces in the glTFs,
+# from raw_assets/weapons/{aug,saiga12k,kestrel}/build.py. All sit at z=0.
+const OCULARS: Dictionary[String, Vector3] = {
+	"aug": Vector3(-0.14195, 0.0695, 0.0118),
+	# The rubber ridges are capped in the LOW mesh. Coat the visible cap.
+	"saiga12k": Vector3(-0.1485, 0.074, 0.0148),
+	"kestrel": Vector3(-0.186, 0.103, 0.025),
+}
+# Only opaque, stationary finishes. The rig still owns all lamps, loaded
+# rounds, LEDs, reticles, glass, and the separate blood passes on blades.
+const HARDWARE: Array[String] = [
+	"gunmetal", "graft", "hand_shell", "weave", "polymer", "grip_pad",
+	"steel", "rail", "copper", "shell", "enamel", "ceramic", "winding", "tungsten",
+]
+
+
+static func apply_weapon(gun: Node) -> void:
+	var shared: Dictionary[BaseMaterial3D, ShaderMaterial] = {}
+	for n: Node in gun.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = n as MeshInstance3D
+		if mi.mesh == null or mi.material_override:
+			continue
+		for i: int in mi.mesh.get_surface_count():
+			var src: BaseMaterial3D = mi.mesh.surface_get_material(i) as BaseMaterial3D
+			if not src or not src.albedo_texture or not src.normal_texture or not src.roughness_texture:
+				continue
+			if not src.albedo_texture.resource_path.begins_with("res://assets/weapons/"):
+				continue
+			if not shared.has(src):
+				var m: ShaderMaterial = _surface(src, null)
+				m.set_shader_parameter(&"baked", true)
+				m.set_shader_parameter(&"tex_albedo", src.albedo_texture)
+				m.set_shader_parameter(&"tex_normal", src.normal_texture)
+				m.set_shader_parameter(&"tex_orm", src.roughness_texture)
+				if OCULARS.has(src.resource_name):
+					m.set_shader_parameter(&"ocular", OCULARS[src.resource_name])
+				if src.emission_enabled and src.emission_texture:
+					m.set_shader_parameter(&"tex_emission", src.emission_texture)
+					var c: Color = src.emission.srgb_to_linear()
+					m.set_shader_parameter(&"lamp", Vector3(c.r, c.g, c.b) * src.emission_energy_multiplier)
+				shared[src] = m
+			mi.set_surface_override_material(i, shared[src])
+
+
+static func is_hardware(src: BaseMaterial3D) -> bool:
+	return src != null and src.albedo_texture == null and src.resource_name in HARDWARE
+
+
+static func hardware(src: BaseMaterial3D, previous: ShaderMaterial) -> ShaderMaterial:
+	var m: ShaderMaterial = _surface(src, previous)
+	var fabric: float = 0.0
+	match src.resource_name:
+		"weave", "grip_pad":
+			fabric = 1.0
+		"graft", "shell", "hand_shell":
+			fabric = 0.68
+	m.set_shader_parameter(&"fabric", fabric)
+	return m
+
+
+static func _surface(src: BaseMaterial3D, previous: ShaderMaterial) -> ShaderMaterial:
+	var m: ShaderMaterial = previous
+	if not m or m.shader != SHADER:
+		m = ShaderMaterial.new()
+		m.shader = SHADER
+		m.resource_name = src.resource_name
+		m.set_shader_parameter(&"service_tile", TILE)
+	m.set_shader_parameter(&"base", src.albedo_color)
+	m.set_shader_parameter(&"roughness", src.roughness)
+	m.set_shader_parameter(&"metallic", src.metallic)
+	return m

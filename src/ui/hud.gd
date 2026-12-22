@@ -14,6 +14,8 @@ extends CanvasLayer
 ## round would land and how far; aimed, the fire control's readout beside the
 ## sight (range, AIRBURST +1.5 m / IMPACT / SAFE inside the arming distance).
 
+const Instrument := preload("res://src/ui/instrument.gd")
+
 var bench: FrameBench
 ## Set by the level.
 var weapon: PlayerWeapon:
@@ -26,7 +28,7 @@ var weapon: PlayerWeapon:
 
 var _status: Label
 var _pad_notice: Label
-var _ammo: Label
+var _ammo := AmmoPanel.new()
 var _weapon_name: Label
 var _shell: Label
 var _name_time: float = 0.0
@@ -38,6 +40,88 @@ var _wheel: WeaponWheelView
 var _gauge: RailGauge
 var _readouts := Control.new()
 var _last_shell_text: String = ""
+
+
+## Chamber + magazine are one large figure. Reserve sits on its own baseline.
+## Only a short after-image moves when a round is spent, never the actual count.
+class AmmoPanel:
+	extends Control
+	const W := 244.0
+	const H := 54.0
+	var rounds := -1
+	var capacity := 0
+	var reserve_text := ""
+	var accent := Instrument.PAPER
+	var icon: Texture2D
+	var special := ""
+	var _spent := 0.0
+	var _trail := 0.0
+
+	func _ready() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size = Vector2(W, H)
+		set_anchors_preset(PRESET_BOTTOM_RIGHT)
+		position = get_parent_area_size() - size - Vector2(24, 20)
+		set_process(false)
+
+	func update_count(w: PlayerWeapon, loaded: int, reserve: int) -> void:
+		var m := w.mechanism
+		var low := loaded <= w.data.magazine_size / 4
+		accent = Instrument.ALERT if low else (Instrument.AMBER if w.is_snatched_active() else Instrument.PAPER)
+		if special.is_empty() and icon == w.data.icon and capacity == m.capacity() and loaded < rounds:
+			_spent = 1.0
+			_trail = maxf(_trail, float(rounds))
+			set_process(true)
+		else:
+			_spent = 0.0
+			_trail = 0.0
+		rounds = loaded
+		capacity = m.capacity()
+		reserve_text = "∞" if w.data.infinite_reserve else str(reserve)
+		icon = w.data.icon
+		special = ""
+		queue_redraw()
+
+	func override_text(value: String, tint: Color) -> void:
+		if special != value:
+			special = value
+			accent = tint
+			queue_redraw()
+
+	func _process(delta: float) -> void:
+		_spent = maxf(0.0, _spent - TimeControl.real_delta(delta) * 5.0)
+		if _spent <= 0.0:
+			_trail = 0.0
+			set_process(false)
+		queue_redraw()
+
+	func _draw() -> void:
+		if not special.is_empty():
+			Instrument.plate(self, Rect2(W - 142, 6, 142, 48))
+			draw_string(Instrument.FACE, Vector2(W - 142, 41), special, HORIZONTAL_ALIGNMENT_CENTER, 142, 31, accent)
+			return
+		if rounds < 0:
+			return
+		Instrument.plate(self, Rect2(0, 0, W, H))
+		if icon:
+			var natural := icon.get_size()
+			var dim := natural * minf(92.0 / natural.x, 34.0 / natural.y)
+			draw_texture_rect(icon, Rect2((Vector2(56, 24) - dim * 0.5).round(), dim), false, Instrument.PAPER)
+		draw_line(Vector2(W - 62, 37), Vector2(W - 55, 12), Instrument.STEEL, 2.0, true)
+		var track := W - 20
+		var unit := track / maxf(float(capacity), 1.0)
+		draw_rect(Rect2(10, 45, track, 3), Color(Instrument.STEEL, 0.22))
+		if _spent > 0.0:
+			draw_rect(Rect2(10, 45, _trail * unit, 3), Color(Instrument.AMBER, _spent))
+		draw_rect(Rect2(10, 45, rounds * unit, 3), accent)
+		var notches := capacity if capacity <= 32 else 10
+		for i: int in range(1, notches):
+			draw_rect(Rect2(roundf(10 + track * i / notches), 45, 2, 3), Instrument.INK)
+		draw_string(Instrument.FACE, Vector2(102, 38), str(rounds), HORIZONTAL_ALIGNMENT_RIGHT, 72, 40, accent)
+		if reserve_text == "∞":
+			draw_string(ThemeDB.fallback_font, Vector2(W - 48, 33), reserve_text, HORIZONTAL_ALIGNMENT_CENTER, 40, 28, Instrument.STEEL)
+		else:
+			draw_string(Instrument.FACE, Vector2(W - 52, 34), reserve_text, HORIZONTAL_ALIGNMENT_CENTER, 45, 24, Instrument.STEEL)
 
 
 ## Railgun gauge: capacitor charge (cyan, full = bright) and rail heat
@@ -77,14 +161,15 @@ class RailGauge:
 		var x0: float = size.x - W
 		var full: bool = charge >= 1.0
 		var c: Color = Color(0.4, 0.88, 1.0, 1.0 if full else 0.75)
-		draw_rect(Rect2(x0, 0, W, 5), Color(0, 0, 0, 0.55))
+		Instrument.plate(self, Rect2(x0 - 8, -24, W + 16, 42))
+		draw_rect(Rect2(x0, 0, W, 5), Color(Instrument.STEEL, 0.24))
 		draw_rect(Rect2(x0, 0, W * charge, 5), c)
 		var hot: Color = Color(1, 1, 1, 0.85).lerp(Color(1.0, 0.42, 0.12), heat)
 		if venting:
 			hot.a = 0.55 + 0.45 * sin(_t * 14.0)
 		draw_rect(Rect2(x0, 9, W, 3), Color(0, 0, 0, 0.55))
 		draw_rect(Rect2(x0, 9, W * heat, 3), hot)
-		var font: Font = get_theme_default_font()
+		var font: Font = Instrument.FACE
 		var label: String = "VENTING" if venting else ("CHARGED" if full else "CHARGING")
 		var col: Color = Color(1.0, 0.5, 0.2, hot.a) if venting else c
 		if plasma:
@@ -92,7 +177,7 @@ class RailGauge:
 			draw_rect(Rect2(x0, 0, W * charge, 5), c)
 			label = "RECOVERING" if venting else ("FIELD FAILING" if heat > 0.5 else ("FULL" if full else "PLASMA %d%%" % roundi(charge * 100.0)))
 			col = Color(1.0, 0.3, 0.1, 0.55 + 0.45 * sin(_t * 18.0)) if heat > 0.5 or venting else c
-		draw_string(font, Vector2(x0, -4), label, HORIZONTAL_ALIGNMENT_LEFT, W, 12, col)
+		draw_string(font, Vector2(x0, -6), label, HORIZONTAL_ALIGNMENT_LEFT, W, 16, col)
 
 
 var _scope: ScopeView
@@ -174,6 +259,8 @@ class ScopeView:
 		# Eyepiece rim: rubber, with a thin glint on the upper edge.
 		draw_arc(c, r + 7.0, 0.0, TAU, 96, Color(0.02, 0.02, 0.025, 0.95 * a), 14.0, true)
 		draw_arc(c, r + 1.0, PI * 1.15, PI * 1.85, 48, Color(0.5, 0.5, 0.55, 0.25 * a), 1.5, true)
+		draw_arc(c, r + 12.0, 0, TAU, 128, Color(0.23, 0.26, 0.28, 0.55 * a), 1.4, true)
+		draw_arc(c, r - 3.0, PI * 0.2, PI * 0.79, 64, Color(Instrument.SEA, 0.18 * a), 3.0, true)
 		var lit: Color = lit_color
 		lit.a = a
 		var glow: Color = lit_color
@@ -185,7 +272,8 @@ class ScopeView:
 		_chevron(c, 9.0, 10.0, lit, glow, 2.0)
 		# Holdover marks at their true drop (small at 1x), numbered in hundreds
 		# of metres; the labels step out to the right so they never overlap.
-		var font: Font = ThemeDB.fallback_font
+		var font: Font = Instrument.FACE
+		var etched := Color(Instrument.INK, a * 0.76)
 		var last: float = 0.0
 		for i: int in MARKS.size():
 			var y: float = px(holdover(MARKS[i]))
@@ -195,22 +283,29 @@ class ScopeView:
 			draw_line(tip + Vector2(5.0, 0), tip + Vector2(16.0, 0), lit, 1.2, true)
 			if y > 11.0:
 				_chevron(tip, h * 0.85, h, lit, glow, 1.3)
-			draw_string(font, tip + Vector2(20.0 + i * 9.0, 4.0), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, lit)
+			# At 1x, near drop marks can sit less than one glyph apart.
+			# Step their numbers clear of the horizontal stadia, keeping
+			# the ticks themselves on the true trajectory.
+			var number := Vector2(c.x + 20 + i * 10, maxf(tip.y + 4.0, c.y + 15.0)).round()
+			draw_string_outline(font, number, str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 3, etched)
+			draw_string(font, number, str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, lit)
 			last = y
 		# Windage scale left and right of the main chevron, ticks every 10 mil.
 		var mil: float = px(0.001)
 		var gap: float = 20.0
 		var reach: float = r * 0.78
 		for sx: float in [-1.0, 1.0]:
-			draw_line(c + Vector2(sx * gap, 0), c + Vector2(sx * reach, 0), glow, 4.0, true)
-			draw_line(c + Vector2(sx * gap, 0), c + Vector2(sx * reach, 0), lit, 1.4, true)
+			var strokes := PackedVector2Array([c + Vector2(sx * gap, 0), c + Vector2(sx * reach, 0)])
 			var k: int = 1
 			while gap + k * 10.0 * mil < reach and k < 40:
 				var x: float = sx * (k * 10.0 * mil)
 				if absf(x) > gap:
 					var tall: float = 7.0 if k % 5 == 0 else 4.0
-					draw_line(c + Vector2(x, 0), c + Vector2(x, -tall), lit, 1.2, true)
+					strokes.append(c + Vector2(x, 0))
+					strokes.append(c + Vector2(x, -tall))
 				k += 1
+			draw_multiline(strokes, etched, 3.2, true)
+			draw_multiline(strokes, lit, 1.4, true)
 		# Rangefinder: base line and the curve 1.7 m tall at each range, 50 to 300 m.
 		var base_y: float = c.y + r * 0.5
 		var x0: float = c.x - r * 0.78
@@ -220,13 +315,16 @@ class ScopeView:
 			var d: float = lerpf(50.0, 300.0, i / 25.0)
 			var x: float = lerpf(x0, x1, (d - 50.0) / 250.0)
 			pts.append(Vector2(x, base_y - px(atan(1.7 / d))))
-		draw_polyline(pts, glow, 4.0, true)
+		draw_polyline(pts, etched, 3.2, true)
 		draw_polyline(pts, lit, 1.3, true)
+		draw_line(Vector2(x0, base_y), Vector2(x1, base_y), etched, 3.2, true)
 		draw_line(Vector2(x0, base_y), Vector2(x1, base_y), lit, 1.3, true)
 		for i: int in 3:
 			var x: float = lerpf(x0, x1, (MARKS[i] - 50.0) / 250.0)
 			draw_line(Vector2(x, base_y), Vector2(x, base_y + 4.0), lit, 1.2, true)
-			draw_string(font, Vector2(x - 3.0, base_y + 16.0), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, lit)
+			var number := Vector2(x - 3.0, base_y + 17.0).round()
+			draw_string_outline(font, number, str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 3, etched)
+			draw_string(font, number, str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, lit)
 
 	## The AUG's circle reticle: a thin ring (dark edged, so it reads on a
 	## bright sky too) round the aim point, a pin-point in the centre, faint
@@ -246,6 +344,7 @@ class ScopeView:
 
 	func _chevron(tip: Vector2, w: float, h: float, lit: Color, glow: Color, width: float) -> void:
 		var pts: PackedVector2Array = PackedVector2Array([tip + Vector2(-w, h), tip, tip + Vector2(w, h)])
+		draw_polyline(pts, Color(Instrument.INK, lit.a * 0.86), width + 2.6, true)
 		draw_polyline(pts, glow, width + 3.0, true)
 		draw_polyline(pts, lit, width, true)
 
@@ -347,7 +446,7 @@ class Reticle:
 		if sweep_radius > 0.0:
 			_draw_marks(c)
 		var col: Color = Color(color.r, color.g, color.b, 0.92 * alpha)
-		var shadow: Color = Color(0, 0, 0, 0.5 * alpha)
+		var shadow: Color = Color(0, 0, 0, 0.74 * alpha)
 		if alpha > 0.01:
 			var g: float = gap_px
 			match shape:
@@ -427,6 +526,16 @@ class Reticle:
 				else:
 					draw_line(a, b, edge, width + 2.0, true)
 					draw_line(a, b, m, width, true)
+					# A kill earns a second, detached stroke on every arm.
+					if marker_kind == &"kill":
+						draw_line(b + n * 4, b + n * 9, edge, width + 2, true)
+						draw_line(b + n * 4, b + n * 9, m, width, true)
+			if marker_kind == &"headshot":
+				# Crown above the X, distinct even in monochrome.
+				var top := c - Vector2(0, r1 + 1.0)
+				var crown := PackedVector2Array([top + Vector2(-7, -5), top, top + Vector2(7, -5)])
+				draw_polyline(crown, edge, width + 2.0, true)
+				draw_polyline(crown, m, width, true)
 
 	func show_marker(kind: StringName, hit: BallisticHit = null) -> void:
 		# Pellets and pass-throughs can produce several results. A later
@@ -483,27 +592,26 @@ func _ready() -> void:
 	_status = _make_label(Control.PRESET_CENTER_TOP, 18)
 	_pad_notice = _make_label(Control.PRESET_CENTER_BOTTOM, 15)
 	_pad_notice.text = "No controller detected. Connect one to play."
-	_ammo = _make_label(Control.PRESET_BOTTOM_RIGHT, 26)
-	_ammo.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	_ammo.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_ammo.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_weapon_name = _make_label(Control.PRESET_BOTTOM_RIGHT, 16)
+	_readouts.add_child(_ammo)
+	_weapon_name = _make_label(Control.PRESET_BOTTOM_RIGHT, 18)
 	_weapon_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_weapon_name.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_weapon_name.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_weapon_name.position.y -= 62
-	_shell = _make_label(Control.PRESET_BOTTOM_RIGHT, 16)
+	_weapon_name.position.y -= 76
+	_weapon_name.add_theme_font_override("font", Instrument.FACE)
+	_shell = _make_label(Control.PRESET_BOTTOM_RIGHT, 18)
 	_shell.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_shell.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_shell.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_shell.position.y -= 34
+	_shell.position.y -= 53
+	_shell.add_theme_font_override("font", Instrument.FACE)
 	_gauge = RailGauge.new()
 	_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_gauge.size = Vector2(RailGauge.W, 14)
 	_gauge.visible = false
 	_readouts.add_child(_gauge)
 	_gauge.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_gauge.position = _readouts.size - Vector2(RailGauge.W + 26.0, 118.0)
+	_gauge.position = _readouts.size - Vector2(RailGauge.W + 32.0, 143.0)
 	Input.joy_connection_changed.connect(func(_device: int, _connected: bool) -> void: _update_pad_notice())
 	EventBus.target_hit.connect(_on_target_hit)
 	EventBus.clinch_kill.connect(func(_n: Node, _move: StringName) -> void: _reticle.show_marker(&"kill"))
@@ -514,7 +622,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if _name_time > 0.0:
 		_name_time = maxf(0.0, _name_time - delta)
-		_weapon_name.modulate.a = clampf(_name_time, 0.0, 1.0)
+		_weapon_name.modulate.a = smoothstep(0.0, 0.42, _name_time)
 	if bench and bench.is_running():
 		_status.text = "BENCHMARK %d%%  (don't touch the controller)" % roundi(bench.progress() * 100.0)
 	elif not _status.text.is_empty() and not _status.text.begins_with("Benchmark done"):
@@ -590,10 +698,7 @@ func _update_stowed() -> void:
 		_reticle.alpha = 0.85
 		_reticle.aim_offset = Vector2.ZERO
 		_reticle.color = Color(1.0, 0.72, 0.28) if mw.is_throw_cocking() else ReticleStyle.SEAGLASS
-		var ammo_txt: String = "MELEE"
-		if _ammo.text != ammo_txt:
-			_ammo.text = ammo_txt
-			_ammo.add_theme_color_override("font_color", Color(1.0, 0.76, 0.32))
+		_ammo.override_text("MELEE", Instrument.AMBER)
 		var name_txt: String = "%s   %s" % [mw.data.display_name, mw.data.subtitle]
 		if _weapon_name.text != name_txt:
 			_weapon_name.text = name_txt
@@ -615,9 +720,7 @@ func _update_stowed() -> void:
 		_showing_part = true
 		var n: int = arm.rounds()
 		var txt: String = "GX-4  %d" % n
-		if _ammo.text != txt:
-			_ammo.text = txt
-			_ammo.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35) if n <= 2 else Color(0.6, 0.82, 1.0))
+		_ammo.override_text(txt, Instrument.ALERT if n <= 2 else Color(0.6, 0.82, 1.0))
 		_reticle.shape = Reticle.Shape.CROSS
 		_reticle.gap_px = 6.0
 	elif _showing_part:
@@ -691,7 +794,7 @@ func _update_shell(delta: float) -> void:
 		if s_txt != _last_shell_text:
 			_last_shell_text = s_txt
 			_shell.text = s_txt
-		_shell.modulate = selected.color.lerp(Color.WHITE, 0.35) if fmod(_blink, 0.5) < 0.32 else Color(1, 1, 1, 0.8)
+		_shell.modulate = selected.color.lerp(Color.WHITE, 0.35).lerp(Color(1, 1, 1, 0.8), smoothstep(-0.45, 0.5, -cos(_blink * TAU * 2.0)))
 	else:
 		_blink = 0.0
 		if loaded.short_name != _last_shell_text:
@@ -803,12 +906,8 @@ func show_bench_done(result: Dictionary) -> void:
 
 
 func _on_ammo_changed(loaded: int, reserve: int) -> void:
-	var stolen: bool = weapon != null and weapon.is_snatched_active()
-	var res: String = "∞" if weapon and weapon.data.infinite_reserve else str(reserve)
-	_ammo.text = "%d  |  %s" % [loaded, res]
-	var low: bool = weapon != null and loaded <= weapon.data.magazine_size / 4
-	var base_col: Color = Color(1.0, 0.80, 0.34) if stolen else Color(0.95, 0.95, 0.95)
-	_ammo.add_theme_color_override("font_color", Color(1.0, 0.45, 0.35) if low else base_col)
+	if weapon:
+		_ammo.update_count(weapon, loaded, reserve)
 
 
 func _on_weapon_changed(data: WeaponData) -> void:

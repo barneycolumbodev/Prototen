@@ -941,6 +941,10 @@ elif args.out:
     em.save()
     bakeutil.apply_baked_material(low, tex, "pistol_57", emission_strength=4.0)
     export(split_parts(low), args.out)
+    # The small ceramic sight dots and rear plate use the finished atlas.
+    sys.path.insert(0, HERE)
+    import sight_kit
+    sight_kit.fit(args.out)
     print(f"pistol_57: exported {args.out}")
     if args.preview:
         for ob in list(bpy.data.objects):

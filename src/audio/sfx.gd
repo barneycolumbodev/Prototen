@@ -8,8 +8,7 @@ extends Node3D
 ## tail on the "Tail" bus, whose reverb size the level sets (`set_room`).
 ## Impacts are positional, heard from where the round landed.
 ## Pitch follows the time scale so hit-stop and slow motion sound right.
-## Shotgun pellets: one confirm per shell (the loudest kind wins), and each
-## pellet's impact is a little quieter than a single round's.
+## Pellets hitting together share a confirmation and one impact per material.
 
 const DIR: String = "res://assets/audio/sfx/"
 const VOICES_3D: int = 16
@@ -26,6 +25,8 @@ var _voices2d: Array[AudioStreamPlayer] = []
 var _voices_shot: Array[AudioStreamPlayer] = []
 var _voices_tail: Array[AudioStreamPlayer] = []
 var _voices_step: Array[AudioStreamPlayer] = []
+var _voices_menu: Array[AudioStreamPlayer] = []
+var _next_menu: int = 0
 var _next_step: int = 0
 var _next_shot: int = 0
 var _next_tail: int = 0
@@ -33,9 +34,13 @@ var _next3d: int = 0
 var _next2d: int = 0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _reverb: AudioEffectReverb
-## Confirm already played for this volley, and how strong (hit 1, headshot 2, kill 3).
+## Match the reticle when one burst hits armor and an exposed target together.
+const CONFIRM_PRIORITY: Dictionary[StringName, int] = {&"armor": 1, &"hit": 2, &"headshot": 3, &"kill": 4}
+var _pending_confirms: Dictionary[int, StringName] = {}
 var _confirm_volley: int = 0
 var _confirm_rank: int = 0
+var _pellet_tick: int = -1
+var _pellet_banks: Dictionary[int, Array] = {}
 var _last_ricochet: float = -10.0
 var _death_voices: Array[float] = []
 var _muffle: AudioEffectLowPassFilter
@@ -80,6 +85,14 @@ func _ready() -> void:
 		p.bus = &"SFX"
 		add_child(p)
 		_voices_step.append(p)
+	# Alternate two small voices so the latch can finish over the next tick.
+	# Neither the pause flag nor a frozen blast filter should trap a menu sound.
+	for i: int in 2:
+		var p: AudioStreamPlayer = AudioStreamPlayer.new()
+		p.bus = &"DirectSFX"
+		p.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(p)
+		_voices_menu.append(p)
 	for i: int in VOICES_TAIL:
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
 		p.bus = &"Tail"
@@ -95,6 +108,15 @@ func _ready() -> void:
 func _on_scene_changed() -> void:
 	for p: AudioStreamPlayer3D in _voices3d:
 		p.stop()
+	# A map change can happen while paused. Don't release the previous
+	# scene's dry fire or ringing shot tail when the new map unpauses.
+	for pool: Array in [_voices2d, _voices_shot, _voices_tail, _voices_step]:
+		for p: AudioStreamPlayer in pool:
+			p.stop()
+	_pending_confirms.clear()
+	_pellet_banks.clear()
+	_confirm_volley = 0
+	_confirm_rank = 0
 	if _ring and _ring.playing:
 		_ring.stop()
 	_death_voices.clear()
@@ -167,45 +189,43 @@ func next_take(name: StringName) -> AudioStream:
 	return streams[index]
 
 
-func _play_pool(pool: Array[AudioStreamPlayer], index: int, name: StringName, volume_db: float, pitch_rand: float) -> void:
+func _play_pool(pool: Array[AudioStreamPlayer], index: int, name: StringName, volume_db: float,
+		pitch_rand: float, pitch_floor: float = 0.0) -> AudioStreamPlayer:
 	var stream: AudioStream = next_take(name)
-	if stream == null:
-		return
+	if stream == null or pool.is_empty():
+		return null
 	var p: AudioStreamPlayer = pool[index]
 	p.stream = stream
 	p.volume_db = volume_db
-	p.pitch_scale = TimeControl.player_pitch() * (1.0 + _rng.randf_range(-pitch_rand, pitch_rand))
+	p.pitch_scale = maxf(pitch_floor, TimeControl.player_pitch()) * (1.0 + _rng.randf_range(-pitch_rand, pitch_rand))
 	p.play()
+	return p
 
 
-## The operative's footstep (non-positional, its own voices). `pan`: -1
-## left foot, +1 right; a touch of stereo so the stride is felt.
+## The operative's footstep (non-positional, its own voices).
 func play_step(name: StringName, volume_db: float, pitch_rand: float = 0.06) -> void:
-	var streams: Array = bank(name)
-	if streams.is_empty() or _voices_step.is_empty():
-		return
-	var p: AudioStreamPlayer = _voices_step[_next_step]
-	_next_step = (_next_step + 1) % _voices_step.size()
-	p.stream = streams[_rng.randi() % streams.size()]
-	p.volume_db = volume_db
-	p.pitch_scale = TimeControl.player_pitch() * (1.0 + _rng.randf_range(-pitch_rand, pitch_rand))
-	p.play()
+	if _play_pool(_voices_step, _next_step, name, volume_db, pitch_rand):
+		_next_step = (_next_step + 1) % _voices_step.size()
+
+
+## Physical controls sound the same in a paused terminal, slow wheel or title.
+func play_menu(name: StringName, volume_db: float = -8.0, pitch_rand: float = 0.02) -> AudioStreamPlayer:
+	var p: AudioStreamPlayer = _play_pool(_voices_menu, _next_menu, name, volume_db, pitch_rand, 1.0)
+	if p:
+		_next_menu = (_next_menu + 1) % _voices_menu.size()
+	return p
 
 
 ## Non-positional sound (own gun, reload, confirms). Returns the voice used.
 func play_ui(name: StringName, volume_db: float = 0.0, pitch_rand: float = 0.03) -> AudioStreamPlayer:
-	var streams: Array = bank(name)
-	if streams.is_empty():
-		return null
-	var p: AudioStreamPlayer = _voices2d[_next2d]
-	_next2d = (_next2d + 1) % _voices2d.size()
-	p.bus = &"SFX"
-	var stream: AudioStream = streams[_rng.randi() % streams.size()]
-	p.stream = stream
-	p.volume_db = volume_db
-	# Your own gun and gear: your time, not the world's.
-	p.pitch_scale = TimeControl.player_pitch() * (1.0 + _rng.randf_range(-pitch_rand, pitch_rand))
-	p.play()
+	if name == &"wheel_tick" or name == &"wheel_open":
+		return play_menu(name, volume_db, pitch_rand)
+	# A hit-stop at impact shouldn't stretch a quarter-second confirm to a
+	# full second. Gear and weapons still follow the player's time exactly.
+	var confirm: bool = name == &"hit_marker" or name == &"headshot" or name == &"kill" or name == &"armor_hit"
+	var p: AudioStreamPlayer = _play_pool(_voices2d, _next2d, name, volume_db, pitch_rand, 0.8 if confirm else 0.0)
+	if p:
+		_next2d = (_next2d + 1) % _voices2d.size()
 	return p
 
 
@@ -331,9 +351,24 @@ func _on_hit(hit: BallisticHit) -> void:
 	var vol: float = linear_to_db(clampf(hit.energy_in / maxf(hit.weapon.muzzle_energy(), 1.0), 0.15, 1.0))
 	if hit.weapon.embers and _rng.randf() > 0.3:
 		return  # 14 embers landing together: a few ticks are enough under the roar
-	if hit.weapon.pellets > 1:
-		vol -= 5.0
 	var sound: StringName = &"impact_" + String(hit.surface.impact_sound)
+	if hit.surface.id == &"armor_plate":
+		sound = &"impact_metal"  # Damped against its wearer, unlike a suspended range target.
+	if hit.weapon.pellets > 1:
+		# Eight or more simultaneous copies of one impact used to drive
+		# the master limiter and evict gunfire from the 3D pool. Keep
+		# separate surfaces and delayed contacts audible in slow motion.
+		var tick: int = Engine.get_physics_frames()
+		if tick != _pellet_tick:
+			_pellet_banks.clear()
+			_pellet_tick = tick
+		if not _pellet_banks.has(hit.volley_id):
+			_pellet_banks[hit.volley_id] = []
+		var contacts: Array = _pellet_banks[hit.volley_id]
+		if sound in contacts:
+			return
+		contacts.append(sound)
+		vol -= 2.0
 	if hit.weapon.gore_style == &"rail" and hit.surface.is_flesh and hit.result == BallisticHit.Result.PENETRATED:
 		sound = &"rail_punch"
 		vol -= 6.0  # Several pass-throughs can land under one muzzle crack.
@@ -348,22 +383,39 @@ func _on_hit(hit: BallisticHit) -> void:
 
 
 func _on_target_hit(kind: StringName, hit: BallisticHit) -> void:
-	if hit.shooter == null or not hit.shooter.is_in_group(&"player"):
+	if not is_instance_valid(hit.shooter) or not hit.shooter.is_in_group(&"player"):
 		return
-	var rank: int = 1
-	if kind == &"headshot":
-		rank = 2
-	elif kind == &"kill":
-		rank = 3
-	if hit.volley_id != 0 and hit.volley_id == _confirm_volley and rank <= _confirm_rank:
-		return  # another pellet of a shell that already confirmed
-	_confirm_volley = hit.volley_id
-	_confirm_rank = rank
+	if hit.volley_id == 0:
+		_play_confirm(kind)
+		return
+	# A single frame can report a hit, a headshot and a kill from the
+	# same shell. Decide once at the end of the physics step, before mix.
+	if _pending_confirms.is_empty():
+		_flush_confirms.call_deferred()
+	var previous: StringName = _pending_confirms.get(hit.volley_id, &"")
+	if previous == &"" or CONFIRM_PRIORITY.get(kind, 0) > CONFIRM_PRIORITY.get(previous, 0):
+		_pending_confirms[hit.volley_id] = kind
+
+
+func _flush_confirms() -> void:
+	for volley: int in _pending_confirms:
+		var kind: StringName = _pending_confirms[volley]
+		var rank: int = CONFIRM_PRIORITY.get(kind, 0)
+		if volley != _confirm_volley or rank > _confirm_rank:
+			_confirm_volley = volley
+			_confirm_rank = rank
+			_play_confirm(kind)
+	_pending_confirms.clear()
+
+
+func _play_confirm(kind: StringName) -> void:
 	match kind:
 		&"headshot":
 			play_ui(&"headshot", -2.0, 0.02)
 		&"kill":
 			play_ui(&"kill", -2.0, 0.02)
+		&"armor":
+			play_ui(&"armor_hit", -4.0, 0.03)
 		_:
 			play_ui(&"hit_marker", -6.0, 0.05)
 

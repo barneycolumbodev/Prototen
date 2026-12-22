@@ -110,9 +110,9 @@ func _on_state_changed(s: State) -> void:
 
 
 func _on_blend(a: float) -> void:
-	rig.seek(a)
+	rig.seek(arm_blend(a))
 	if _glow:
-		_glow.emission_energy_multiplier = cfg.glow_idle * a
+		_glow.emission_energy_multiplier = cfg.glow_idle * arm_blend(a)
 
 
 func _on_active(real: float) -> void:
@@ -257,7 +257,7 @@ func _process(delta: float) -> void:
 	super._process(delta)
 	var real: float = TimeControl.real_delta(delta)
 	if rig.visible:
-		rig.tick(real, blend, player)
+		rig.tick(real, arm_blend(blend), player)
 		_flash = maxf(0.0, _flash - real * 5.0)
 		if _glow and state == State.ACTIVE:
 			var primed: float = clampf(1.0 - _cooldown / maxf(cfg.refire, 0.01), 0.0, 1.0) if charge >= 1.0 else 0.15

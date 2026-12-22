@@ -12,9 +12,9 @@ void sky() {
 	float az = atan(d.x, d.z);
 	float el = asin(clamp(d.y, -1.0, 1.0));
 	vec3 col = vec3(0.012, 0.014, 0.018) + vec3(0.02, 0.024, 0.03) * smoothstep(-0.2, 0.6, el);
-	col += vec3(1.0, 0.93, 0.85) * 1.2 * strip(az, el, 0.75, 0.16, 0.05, 1.0);
-	col += vec3(0.55, 0.85, 1.0) * 1.6 * strip(az, el, -2.45, 0.1, -0.15, 0.9);
-	col += vec3(0.85, 0.92, 1.0) * 1.3 * strip(az, el, 2.5, 0.1, -0.15, 0.9);
+	col += vec3(1.0, 0.93, 0.85) * 1.2 * strip(az, el, 0.75, 0.22, 0.05, 1.0);
+	col += vec3(0.55, 0.85, 1.0) * 1.6 * strip(az, el, -2.45, 0.15, -0.15, 0.9);
+	col += vec3(0.85, 0.92, 1.0) * 1.3 * strip(az, el, 2.5, 0.15, -0.15, 0.9);
 	col += vec3(0.9, 0.95, 1.0) * 0.35 * smoothstep(1.15, 1.3, el);
 	COLOR = col;
 }

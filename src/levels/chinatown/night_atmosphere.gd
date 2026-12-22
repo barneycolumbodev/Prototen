@@ -43,7 +43,10 @@ func _ready() -> void:
 		_build_roof_map.call_deferred()
 		_build_steam()
 	_build_sounds()
-	map.set_world_param(&"lm_gain", config.lightmap_gain)
+	if not config.daylight:
+		_build_lamp_haze()
+		map.set_world_param(&"shadow_bounce", config.shadow_bounce)
+		map.set_world_param(&"lm_gain", config.lightmap_gain)
 	map.set_world_param(&"emission_gain", config.emission_gain)
 	if map.is_outdoor():
 		map.set_world_param(&"rain", config.rain_wetness)
@@ -53,6 +56,11 @@ func _ready() -> void:
 func follow(n: Node3D) -> void:
 	_follow = n
 	var p: Player = n as Player
+	# The skyline starts 330 m offshore, beyond the default player far plane.
+	if config.outdoor and not config.daylight:
+		var camera: Camera3D = p.camera() if p else n as Camera3D
+		if camera:
+			camera.far = maxf(camera.far, 820.0)
 	if p and config.viewmodel_fill_energy > 0.0:
 		var fill: OmniLight3D = OmniLight3D.new()
 		fill.name = "ViewmodelFill"
@@ -202,7 +210,8 @@ func _build_smoke() -> void:
 	cv.add_point(Vector2(1, 3.2))
 	curve.curve = cv
 	pm.scale_curve = curve
-	pm.color = Color(0.55, 0.53, 0.5, 0.55)
+	pm.angle_min = 0.0
+	pm.angle_max = 360.0
 	var q: QuadMesh = QuadMesh.new()
 	q.size = Vector2(1.0, 1.0)
 	var mat: ShaderMaterial = ShaderMaterial.new()
@@ -221,9 +230,90 @@ func _build_smoke() -> void:
 		add_child(p)
 		p.global_position = ChinatownMap.fpos(m)
 		smoke.append(p)
+		_build_campfire(p.global_position)
+
+
+## The marker sits at the bottom of the suspended cooking pot, 60 cm
+## above ground. Keep the visible flame tips just below it.
+func _build_campfire(pot: Vector3) -> void:
+	var flames := MultiMeshInstance3D.new()
+	var batch := MultiMesh.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.29, 0.44)
+	quad.subdivide_depth = 3
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://src/levels/jungle/campfire.gdshader")
+	quad.material = mat
+	batch.mesh = quad
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.instance_count = 11
+	for i: int in batch.instance_count:
+		var r: float = 0.27 * sqrt(float(i) / batch.instance_count)
+		var offset: Vector3 = Vector3(cos(i * 2.4), 0.0, sin(i * 2.4)) * r
+		batch.set_instance_transform(i, Transform3D(Basis.IDENTITY, offset))
+	flames.multimesh = batch
+	flames.name = "CookFire"
+	flames.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	flames.visibility_range_end = 48.0
+	flames.extra_cull_margin = 0.5
+	add_child(flames)
+	flames.global_position = pot + Vector3.DOWN * 0.52
 
 
 # ------------------------------------------------------------------ water and skyline
+
+## Fixture positions already match the lighting bake. Only place halos on
+## physical luminaires (skip window fill, signs, and bounce markers).
+func _build_lamp_haze() -> void:
+	var points: Array[Vector3] = []
+	var colors: Array[Color] = []
+	var sizes: Array[float] = []
+	for m: Dictionary in map.layout["markers"]:
+		if ChinatownMap.fstr(m, "kind") != "light":
+			continue
+		var type: String = ChinatownMap.fstr(m, "type")
+		var radius: float = ChinatownMap.fnum(m, "radius")
+		var watts: float = ChinatownMap.fnum(m, "energy")
+		var p: Vector3 = ChinatownMap.fpos(m)
+		var color: Color = ChinatownMap.fcolor(m).srgb_to_linear()
+		if type == "POINT" and radius <= 0.25:
+			# Small bulbs, lanterns and recessed hotel downlights.
+			if not config.outdoor and is_equal_approx(radius, 0.08):
+				p.y += 0.21
+			sizes.append(0.94 + 3.8 * radius)
+			color.a = 0.22 if config.outdoor else 0.105
+		elif type == "SPOT" and config.outdoor and watts >= 250.0:
+			p.y += 0.19
+			sizes.append(3.8)
+			color.a = 0.35
+		elif type == "POINT" and not config.outdoor and radius > 0.9:
+			sizes.append(radius * 3.35)
+			color.a = 0.14
+		else:
+			continue
+		points.append(p)
+		colors.append(color)
+	if points.is_empty():
+		return
+	var quad: QuadMesh = QuadMesh.new()
+	quad.size = Vector2.ONE
+	var mat: ShaderMaterial = ShaderMaterial.new()
+	mat.shader = preload("res://src/levels/chinatown/lamp_haze.gdshader")
+	quad.material = mat
+	var batch: MultiMesh = MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.use_custom_data = true
+	batch.mesh = quad
+	batch.instance_count = points.size()
+	for i: int in points.size():
+		batch.set_instance_transform(i, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * sizes[i]), points[i]))
+		batch.set_instance_custom_data(i, colors[i])
+	var lights: MultiMeshInstance3D = MultiMeshInstance3D.new()
+	lights.name = "LampHaze"
+	lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lights.multimesh = batch
+	add_child(lights)
+
 
 func _build_water() -> void:
 	var wz: float = ChinatownMap.fnum(map.layout, "water_z", -2.1)
@@ -243,8 +333,7 @@ func _build_water() -> void:
 	mat.set_shader_parameter(&"deep", config.water_color)
 	mat.set_shader_parameter(&"reflect", config.water_reflect)
 	# The brightest lights on the waterfront make streaks on the water.
-	var lights: Array[Vector4] = []
-	var cols: Array[Vector4] = []
+	var lights: Array[Dictionary] = []
 	for m: Dictionary in map.layout["markers"]:
 		if ChinatownMap.fstr(m, "kind") != "light":
 			continue
@@ -252,17 +341,20 @@ func _build_water() -> void:
 		var watts: float = ChinatownMap.fnum(m, "energy")
 		if p.z < 8.0 or watts < 9.0:
 			continue
-		var c: Color = ChinatownMap.fcolor(m)
-		lights.append(Vector4(p.x, p.y, p.z, 0.0))
-		cols.append(Vector4(c.r, c.g, c.b, clampf(watts / 120.0, 0.25, 1.6)))
-	lights.sort_custom(func(a: Vector4, b: Vector4) -> bool: return a.z > b.z)
+		lights.append(m)
+	lights.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return ChinatownMap.fpos(a).z > ChinatownMap.fpos(b).z)
 	var n: int = mini(lights.size(), 12)
 	var lp: PackedVector4Array = PackedVector4Array()
 	var lc: PackedVector4Array = PackedVector4Array()
-	# Keep the ones nearest the water (largest z), but spread along the quay.
+	# Keep each lamp paired with its reflection when sorting by distance
+	# to the waterfront.
 	for i: int in n:
-		lp.append(lights[i])
-		lc.append(cols[i])
+		var p: Vector3 = ChinatownMap.fpos(lights[i])
+		var c: Color = ChinatownMap.fcolor(lights[i]).srgb_to_linear()
+		var watts: float = ChinatownMap.fnum(lights[i], "energy")
+		lp.append(Vector4(p.x, p.y, p.z, 0.0))
+		lc.append(Vector4(c.r, c.g, c.b, clampf(watts / 120.0, 0.25, 1.6)))
 	mat.set_shader_parameter(&"light_pos", lp)
 	mat.set_shader_parameter(&"light_col", lc)
 	mat.set_shader_parameter(&"light_count", n)
@@ -331,8 +423,19 @@ func _build_skyline() -> void:
 		var h: float = rng.randf_range(18.0, 70.0) * (1.6 if absf(x) < 160.0 and rng.randf() < 0.35 else 1.0)
 		var d: float = rng.randf_range(12.0, 30.0)
 		var z: float = rng.randf_range(330.0, 420.0)
-		_box(st, Vector3(x + w * 0.5, -2.0 + h * 0.5, z), Vector3(w, h, d))
+		var centre: float = x + w * 0.5
+		_box(st, Vector3(centre, -2.0 + h * 0.5, z), Vector3(w, h, d))
+		# Rooftop plant, set-back crowns and antennae break the skyline.
+		if h > 38.0:
+			_box(st, Vector3(centre, h + 0.6, z), Vector3(w * 0.66, 5.2, d * 0.72))
+		if h > 58.0:
+			_box(st, Vector3(centre, h + 9.1, z), Vector3(0.95, 12.0, 0.95))
 		x += w + rng.randf_range(2.0, 18.0)
+	# A lower row of waterfront buildings hides gaps at the waterline.
+	for i: int in 66:
+		var h: float = rng.randf_range(6.0, 23.0)
+		var z: float = rng.randf_range(270.0, 305.0)
+		_box(st, Vector3((i - 32.5) * 16.0, -2.0 + h * 0.5, z), Vector3(16.0, h, 14.0))
 	st.generate_normals()
 	var mesh: ArrayMesh = st.commit()
 	var mi: MeshInstance3D = MeshInstance3D.new()
@@ -358,7 +461,7 @@ static func _box(st: SurfaceTool, c: Vector3, s: Vector3) -> void:
 		var b: Vector3 = corners[f[1]]
 		var cc: Vector3 = corners[f[2]]
 		var d: Vector3 = corners[f[3]]
-		for v: Vector3 in [a, cc, b, a, d, cc]:
+		for v: Vector3 in [a, b, cc, a, cc, d]:
 			st.set_uv(Vector2(v.x + v.z, v.y))
 			st.add_vertex(v)
 
@@ -453,6 +556,7 @@ func _build_rain() -> void:
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	mat.shader = preload("res://src/levels/chinatown/rain.gdshader")
 	mat.set_shader_parameter(&"color", config.rain_color)
+	mat.set_shader_parameter(&"drift", config.rain_wind / maxf(0.1, config.rain_speed))
 	mat.set_shader_parameter(&"roof_map", roof_tex)
 	mat.set_shader_parameter(&"roof_origin", roof_origin)
 	mat.set_shader_parameter(&"roof_size", Vector2(roof_size))
@@ -480,6 +584,8 @@ func _build_steam() -> void:
 	pm.gravity = Vector3(0.12, 0.05, -0.05)
 	pm.scale_min = 0.8
 	pm.scale_max = 1.4
+	pm.angle_min = 0.0
+	pm.angle_max = 360.0
 	var curve: CurveTexture = CurveTexture.new()
 	var cv: Curve = Curve.new()
 	cv.add_point(Vector2(0, 0.4))

@@ -18,6 +18,7 @@ extends Node
 ## generators and the code that drives the models stay as they are.
 
 const PRIORITY: int = 100
+const EQUIPMENT := preload("res://src/body/equipment_finish.gd")
 
 static var _empty: ArrayMesh = ArrayMesh.new()
 ## Loadout rebuilds often instantiate the same arm before its predecessor
@@ -153,7 +154,9 @@ func _geometry(pieces: Array[MeshInstance3D]) -> ArrayMesh:
 			var mat: Material = mesh.surface_get_material(s)
 			var key: Material = mat if mat else null_key
 			if not groups.has(key):
-				groups[key] = Surface.new()
+				var group := Surface.new()
+				group.project_finish = EQUIPMENT.is_hardware(mat as BaseMaterial3D)
+				groups[key] = group
 				order.append(key)
 			groups[key].append(mesh.surface_get_arrays(s), mesh.surface_get_format(s), rest, bone)
 	var out: ArrayMesh = ArrayMesh.new()
@@ -169,6 +172,7 @@ func _geometry(pieces: Array[MeshInstance3D]) -> ArrayMesh:
 ## Own the packed arrays for the entire build. Fetching them from a Dictionary
 ## each piece used to copy the entire accumulated surface on first write.
 class Surface:
+	var project_finish: bool = false
 	var vertices: PackedVector3Array
 	var normals: PackedVector3Array
 	var tangents: PackedFloat32Array
@@ -211,7 +215,15 @@ class Surface:
 		elif not colors.is_empty():
 			for i: int in src.size():
 				colors.append(Color.WHITE)
-		if fmt & Mesh.ARRAY_FORMAT_TEX_UV:
+		if project_finish:
+			# Unbaked metal and weave can have absent, constant or stretched
+			# UVs. Project bind positions once before the plates move. Use
+			# the same 96 mm repeat as equipment_finish.gdshaderinc.
+			uv.resize(end)
+			for i: int in range(base, end):
+				var p: Vector3 = vertices[i]
+				uv[i] = Vector2(p.x + 0.54 * p.z, p.y - 0.83 * p.z) / 0.096
+		elif fmt & Mesh.ARRAY_FORMAT_TEX_UV:
 			uv.resize(base)
 			var src_uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
 			uv.append_array(src_uv)

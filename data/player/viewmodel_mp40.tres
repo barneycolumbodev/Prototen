@@ -6,3 +6,8 @@
 script = ExtResource("1_vm")
 eye_position = Vector3(-0.48, 0.175, -0.215)
 look_target = Vector3(0.8, 0.075, -0.15)
+support_grip = Vector3(0.236, -0.067, 0)
+reload_grip = Vector3(0.236, -0.105, -0.002)
+reload_wrist_deg = Vector3(-1, 0, 17)
+reload_lift = Vector3(0.005, 0.035, -0.025)
+reload_turn_deg = Vector3(-2, 17, -4)

@@ -19,14 +19,14 @@ void fragment() {
 	vec3 scene = textureLod(frame, uv, blur * 3.85).rgb;
 	vec3 spill = textureLod(frame, uv, 5.0).rgb;
 
-	// Diffuse the lanterns into the shadows. The grade keeps the street's own
-	// warm red and orange, the tone of the wide menu before the close-up: no
-	// colour lift in the blacks, a light vignette, and a neutral dark wash on
-	// the left so the type reads.
+	// Retain the warm sign spill on the suit while lifting the knit and straps.
+	// Hold the text wash at the same canvas width on a wider phone.
 	scene = scene * (1.0 - 0.08 * blur) + spill * spill * 0.38;
 	float edge = smoothstep(0.28, 0.74, length(uv - vec2(0.58, 0.43)));
 	scene *= 1.0 - 0.22 * edge;
-	float wash = 1.0 - smoothstep(0.20, 0.57, uv.x);
-	scene = mix(scene, vec3(0.01, 0.012, 0.016), wash * 0.82);
+	float shadow = 1.0 - smoothstep(0.02, 0.46, dot(scene, vec3(0.25, 0.65, 0.1)));
+	scene += shadow * vec3(0.019, 0.028, 0.035);
+	float wash = 1.0 - smoothstep(0.36, 0.97, uv.x * aspect.x);
+	scene = mix(scene, vec3(0.024, 0.041, 0.055), wash * 0.86);
 	COLOR = vec4(scene, 1.0);
 }

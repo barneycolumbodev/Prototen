@@ -31,7 +31,7 @@ const TAB_NAMES: Array[String] = [
 	"3  SURGICAL BAY",
 	"4  FIELD SUPPLIES",
 ]
-const DPAD_NAMES: Array[String] = ["", "◀ LEFT", "▼ DOWN", "▶ RIGHT"]
+const DPAD_NAMES: Array[String] = ["", "LEFT", "DOWN", "RIGHT"]
 
 var state: RunState
 var player: Player
@@ -60,7 +60,7 @@ var _scroll: ScrollContainer
 var _content_box: VBoxContainer
 var _status_lbl: Label
 var _deploy_btn: Button
-var _hint_lbl: Label
+var _rack_hints: HBoxContainer
 var _open_time: int = 0
 var _status_msg: String = ""
 var _status_color: Color = RunUi.C_ACCENT
@@ -82,12 +82,7 @@ func _ready() -> void:
 	add_child(_root)
 	_root.add_child(RunUi.wash(0.90))
 
-	var margin: MarginContainer = MarginContainer.new()
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	margin.add_theme_constant_override("margin_left", 36)
-	margin.add_theme_constant_override("margin_right", 36)
-	margin.add_theme_constant_override("margin_top", 20)
-	margin.add_theme_constant_override("margin_bottom", 18)
+	var margin := RunUi.SafeArea.new(36, 20, 18)
 	_root.add_child(margin)
 
 	var main_col: VBoxContainer = VBoxContainer.new()
@@ -102,15 +97,15 @@ func _ready() -> void:
 	_header_panel.add_child(h_col)
 	var h_top: HBoxContainer = HBoxContainer.new()
 	h_col.add_child(h_top)
-	_title_lbl = RunUi.label("FIELD TERMINAL", 24, RunUi.C_ACCENT)
+	_title_lbl = RunUi.label("FIELD TERMINAL", 30, RunUi.C_TEXT)
 	_title_lbl.add_theme_font_override("font", RunUi.title_font())
 	h_top.add_child(_title_lbl)
 	var spacer: Control = Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h_top.add_child(spacer)
-	_stats_lbl = RunUi.label("", 16, Color.WHITE)
+	_stats_lbl = RunUi.heading("", 19, RunUi.C_TEXT)
 	h_top.add_child(_stats_lbl)
-	_breakdown_lbl = RunUi.label("", 13, RunUi.C_GOLD)
+	_breakdown_lbl = RunUi.label("", 14, RunUi.C_GOLD, true)
 	h_col.add_child(_breakdown_lbl)
 
 	main_col.add_child(RadioHud.new(true))
@@ -119,18 +114,18 @@ func _ready() -> void:
 	var tab_row: HBoxContainer = HBoxContainer.new()
 	tab_row.add_theme_constant_override("separation", 8)
 	main_col.add_child(tab_row)
-	tab_row.add_child(RunUi.label("[LB]", 13, RunUi.C_DIM))
+	tab_row.add_child(RunUi.keycap("LB"))
 	for i: int in TAB_NAMES.size():
 		var tb: Button = Button.new()
 		tb.text = TAB_NAMES[i]
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tb.custom_minimum_size = Vector2(0, 34)
-		tb.add_theme_font_size_override("font_size", 14)
+		tb.add_theme_font_size_override("font_size", 18)
 		var tab_i: int = i
 		tb.pressed.connect(func() -> void: switch_tab(tab_i))
 		tab_row.add_child(tb)
 		_tab_buttons.append(tb)
-	tab_row.add_child(RunUi.label("[RB]", 13, RunUi.C_DIM))
+	tab_row.add_child(RunUi.keycap("RB"))
 
 	# --- Boss Hardware Core Choice Banner (only visible when boss killed) ---
 	_boss_panel = PanelContainer.new()
@@ -157,15 +152,25 @@ func _ready() -> void:
 	main_col.add_child(foot)
 	var foot_left: VBoxContainer = VBoxContainer.new()
 	foot_left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	foot_left.add_theme_constant_override("separation", 2)
+	foot_left.add_theme_constant_override("separation", 6)
 	foot.add_child(foot_left)
-	_status_lbl = RunUi.label("", 14, RunUi.C_ACCENT)
+	_status_lbl = RunUi.heading("", 17, RunUi.C_ACCENT)
+	_status_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	foot_left.add_child(_status_lbl)
-	_hint_lbl = RunUi.label("LB / RB  tabs     D-pad  navigate     A  select     X  reroll     Y  pin     START  deploy next wave", 12, RunUi.C_DIM)
-	foot_left.add_child(_hint_lbl)
+	var hints := HBoxContainer.new()
+	hints.add_theme_constant_override("separation", 17)
+	foot_left.add_child(hints)
+	RunUi.command(hints, "D-PAD", "Navigate")
+	RunUi.command(hints, "A", "Select")
+	_rack_hints = HBoxContainer.new()
+	_rack_hints.add_theme_constant_override("separation", 17)
+	hints.add_child(_rack_hints)
+	RunUi.command(_rack_hints, "X", "Reroll")
+	RunUi.command(_rack_hints, "Y", "Pin")
+	RunUi.command(hints, "B", "Deploy")
 	_deploy_btn = Button.new()
 	_deploy_btn.custom_minimum_size = Vector2(260, 44)
-	_deploy_btn.add_theme_font_size_override("font_size", 16)
+	_deploy_btn.add_theme_font_size_override("font_size", 19)
 	_deploy_btn.pressed.connect(deploy_next_wave)
 	foot.add_child(_deploy_btn)
 	_build_gate()
@@ -176,7 +181,7 @@ func _build_gate() -> void:
 	_gate.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_gate)
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", RunUi.box(false))
+	panel.add_theme_stylebox_override("panel", RunUi.box(true, RunUi.C_GOLD))
 	_gate.add_child(panel)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 18)
@@ -197,18 +202,19 @@ func _build_gate() -> void:
 		b.pressed.connect(choose_end.bind(_choices.size() == 1))
 		row.add_child(b)
 		_choices.append(b)
-	col.add_child(RunUi.label("◀  ▶   Select        A   Confirm", 15, RunUi.C_DIM))
+	col.add_child(RunUi.label("‹  ›   Select        A   Confirm", 15, RunUi.C_DIM))
 
 
 func _highlight_gate() -> void:
 	for i: int in _choices.size():
-		_style_button(_choices[i], i == focus_idx, RunUi.C_ACCENT if i else RunUi.C_GOLD)
+		RunUi.action(_choices[i], i == focus_idx)
 
 
 func choose_end(stay: bool) -> void:
 	if not visible or not deciding:
 		return
 	deciding = false
+	Sfx.play_menu(&"menu_accept")
 	_gate.hide()
 	if not stay:
 		visible = false
@@ -238,7 +244,7 @@ func open_terminal(p_state: RunState, p_player: Player, p_offers: Array[RunState
 	active_tab = 0
 	focus_idx = 0
 	_confirm_uninstall_id = &""
-	_status_msg = "FIRST REQUISITION CARD IS FREE  ·  SPEND CREDS ON UPGRADES OR SUPPLIES"
+	_status_msg = "FIRST CARD FREE   /   SPEND CREDS ON GEAR OR SUPPLIES"
 	_status_color = RunUi.C_ACCENT
 	_open_time = Time.get_ticks_msec()
 	visible = true
@@ -247,6 +253,7 @@ func open_terminal(p_state: RunState, p_player: Player, p_offers: Array[RunState
 	deciding = state.wave == 20 and not state.endless
 	_root.visible = not deciding
 	_gate.visible = deciding
+	RunUi.reveal(_gate if deciding else _root)
 	if deciding:
 		_highlight_gate()
 	else:
@@ -256,6 +263,8 @@ func open_terminal(p_state: RunState, p_player: Player, p_offers: Array[RunState
 
 func switch_tab(idx: int) -> void:
 	active_tab = posmod(idx, TAB_NAMES.size())
+	_scroll.scroll_vertical = 0
+	RunUi.reveal(_content_box, 0.16)
 	focus_idx = 0
 	_confirm_uninstall_id = &""
 	Sfx.play_ui(&"wheel_tick", -9.0, 0.02)
@@ -302,7 +311,7 @@ func pick_offer(idx: int) -> bool:
 	state.take_offer(o, pay)
 	if not pay:
 		free_pick_used = true
-	Sfx.play_ui(&"draw", -4.0)
+	Sfx.play_menu(&"menu_accept")
 	_set_status("ACQUIRED %s%s" % [o.title().to_upper(), (" (-%dc)" % o.buy_price) if pay else " (FREE)"], RunUi.C_ACCENT)
 	state.refresh_offers(offers)
 	if boss_offer:
@@ -359,7 +368,7 @@ func scrap_offers() -> bool:
 		return false
 	var gain: int = state.scrap_offers()
 	drop_scrapped = true
-	Sfx.play_ui(&"draw", -6.0)
+	Sfx.play_menu(&"menu_accept")
 	_set_status("SCRAPPED FREE DROP  +%d CREDS" % gain, RunUi.C_GOLD)
 	rebuild()
 	return true
@@ -379,7 +388,7 @@ func take_boss_core() -> bool:
 		return false
 	state.take_offer(boss_offer, false)
 	boss_resolved = true
-	Sfx.play_ui(&"draw", -3.0)
+	Sfx.play_menu(&"menu_accept")
 	_set_status("INSTALLED BOSS CORE: %s" % boss_offer.title().to_upper(), RunUi.C_GOLD)
 	state.refresh_offers(offers)
 	active_acquired.emit(boss_offer)
@@ -393,7 +402,7 @@ func salvage_boss_core() -> bool:
 		return false
 	var gain: int = state.salvage_boss_core()
 	boss_resolved = true
-	Sfx.play_ui(&"draw", -4.0)
+	Sfx.play_menu(&"menu_accept")
 	_set_status("SALVAGED BOSS CORE: +1 FREE MARK TOKEN  +%d CREDS" % gain, RunUi.C_GOLD)
 	rebuild()
 	return true
@@ -418,7 +427,7 @@ func buy_mark_upgrade(id: StringName) -> bool:
 	var m: int = state.mark_of(id)
 	var it: RunItem = state.config.item_by_id(id)
 	var nm: String = it.display_name().to_upper() if it else String(id).to_upper()
-	Sfx.play_ui(&"draw", -3.0)
+	Sfx.play_menu(&"menu_accept")
 	_set_status("UPGRADED %s TO %s%s" % [nm, RunItem.MARK_NAMES[m], " (FREE TOKEN)" if used_tok else ""], RunUi.C_GOLD)
 	if m >= RunItem.MAX_MARK:
 		EventBus.music_cue.emit(&"mk3")
@@ -437,7 +446,7 @@ func buy_overclock(id: StringName) -> bool:
 		return false
 	if not state.overclock_part(id):
 		return false
-	Sfx.play_ui(&"draw", -4.0)
+	Sfx.play_menu(&"menu_accept")
 	_set_status("OVERCLOCKED %s (-%dc)" % [String(id).to_upper(), SurvivalEconomy.COST_OVERCLOCK], RunUi.C_GOLD)
 	state.refresh_offers(offers)
 	state_changed.emit()
@@ -457,7 +466,7 @@ func buy_capacity() -> bool:
 		_set_status("NEED %d CREDS FOR +2 CAPACITY" % cost, RunUi.C_WARN)
 		rebuild()
 		return false
-	Sfx.play_ui(&"draw", -4.0)
+	Sfx.play_menu(&"menu_accept")
 	_set_status("FRAME EXPANDED: +2 CAPACITY (%d TOTAL)" % state.body().capacity_total(), RunUi.C_GOLD)
 	state.refresh_offers(offers)
 	if boss_offer:
@@ -478,7 +487,7 @@ func buy_track_pivot(doc: Doctrine) -> bool:
 		_set_status("NEED %d CREDS TO PIVOT TRACK" % SurvivalEconomy.COST_TRACK_PIVOT, RunUi.C_WARN)
 		rebuild()
 		return false
-	Sfx.play_ui(&"draw", -4.0)
+	Sfx.play_menu(&"menu_accept")
 	_set_status("REQUISITION TRACK PIVOTED → %s" % doc.display_name.to_upper(), doc.badge_color)
 	rebuild()
 	return true
@@ -499,7 +508,7 @@ func surgical_uninstall(id: StringName, force_confirm: bool = false) -> bool:
 		_set_status("CANNOT UNINSTALL FIXED SUIT HARDWARE", RunUi.C_WARN)
 		rebuild()
 		return false
-	Sfx.play_ui(&"holster", -4.0)
+	Sfx.play_menu(&"menu_back")
 	_set_status("UNINSTALLED PART  +%d CREDS" % refund, RunUi.C_GOLD)
 	state.refresh_offers(offers)
 	if boss_offer:
@@ -531,7 +540,7 @@ func buy_ammo() -> bool:
 		_set_status("NEED %d CREDS FOR AMMO RESUPPLY" % SurvivalEconomy.COST_AMMO_RESUPPLY, RunUi.C_WARN)
 		rebuild()
 		return false
-	Sfx.play_ui(&"draw", -4.0)
+	Sfx.play_menu(&"menu_accept")
 	_set_status("FULL AMMO RESUPPLY DELIVERED (-%dc)" % SurvivalEconomy.COST_AMMO_RESUPPLY, RunUi.C_ACCENT)
 	ammo_resupplied.emit()
 	rebuild()
@@ -550,7 +559,7 @@ func buy_med_patch() -> bool:
 		rebuild()
 		return false
 	player.health = player.max_health()
-	Sfx.play_ui(&"draw", -4.0)
+	Sfx.play_menu(&"menu_accept")
 	_set_status("MED-PATCH APPLIED: HEALTH 100%% (-%dc)" % SurvivalEconomy.COST_MED_PATCH, RunUi.C_ACCENT)
 	med_patch_used.emit()
 	rebuild()
@@ -568,7 +577,7 @@ func buy_armor_plates() -> bool:
 	state.pending_overshield = 50.0
 	if player:
 		player.set_overshield(50.0)
-	Sfx.play_ui(&"draw", -4.0)
+	Sfx.play_menu(&"menu_accept")
 	_set_status("EMERGENCY ARMOR PLATES FITTED: +50 OVERSHIELD (-%dc)" % SurvivalEconomy.COST_ARMOR_PLATES, RunUi.C_GOLD)
 	armor_plates_bought.emit()
 	rebuild()
@@ -586,7 +595,7 @@ func drop_weapon_at(idx: int) -> bool:
 	var gain: int = state.drop_weapon(g)
 	if gain < 0:
 		return false
-	Sfx.play_ui(&"holster", -4.0)
+	Sfx.play_menu(&"menu_back")
 	_set_status("DROPPED %s  +%d CREDS" % [g.display_name.to_upper(), gain], RunUi.C_GOLD)
 	gun_dropped.emit(g)
 	state_changed.emit()
@@ -601,7 +610,7 @@ func deploy_next_wave() -> void:
 	get_tree().paused = false
 	if not CaptureDirector.is_capturing() and DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	Sfx.play_ui(&"draw", -4.0)
+	Sfx.play_menu(&"menu_accept")
 	deployed.emit()
 
 
@@ -616,10 +625,16 @@ func rebuild() -> void:
 	var hp_max: int = roundi(player.max_health()) if player else roundi(m.stat(&"max_health"))
 	var shield_txt: String = " (+%d SHD)" % roundi(state.pending_overshield) if state.pending_overshield > 0.0 else ""
 
-	_header_panel.add_theme_stylebox_override("panel", _compact_box(true, accent, 12))
+	var header := _compact_box(false, accent, 10)
+	header.set_border_width_all(0)
+	header.border_color = accent
+	header.border_width_left = 4
+	header.content_margin_left = 17
+	header.content_margin_right = 17
+	_header_panel.add_theme_stylebox_override("panel", header)
 	_title_lbl.text = "WAVE %d CLEARED" % maxi(state.wave, 1)
 	_title_lbl.add_theme_color_override("font_color", RunUi.C_GOLD if not boss_resolved else accent)
-	_stats_lbl.text = "CREDS: %d   ·   CAP: %d / %d   ·   HP: %d / %d%s   ·   TRACK: %s" % [
+	_stats_lbl.text = "%d CREDS      /      CAP  %d / %d      /      HP  %d / %d%s      /      %s" % [
 		state.economy.creds, m.capacity_used, m.capacity_total(), hp_now, hp_max, shield_txt, state.doctrine.display_name.to_upper()
 	]
 	var bd: SurvivalEconomy.WaveBreakdown = state.economy.last_breakdown
@@ -634,9 +649,10 @@ func rebuild() -> void:
 		var lit: bool = i == active_tab
 		var lbl: String = TAB_NAMES[i]
 		if i == 1 and state.free_mark_tokens > 0:
-			lbl += "  [★ %d TOKEN]" % state.free_mark_tokens
+			lbl += "  /  %d TOKEN" % state.free_mark_tokens
 		_tab_buttons[i].text = lbl
-		_style_button(_tab_buttons[i], lit, accent)
+		RunUi.action(_tab_buttons[i], lit, RunUi.C_FOCUS, 7)
+		_tab_buttons[i].focus_mode = Control.FOCUS_NONE
 
 	# Boss Core Banner
 	_clear_children(_boss_box)
@@ -663,18 +679,21 @@ func rebuild() -> void:
 		_build_boss_banner()
 
 	# Footer
+	_rack_hints.visible = active_tab == 0
+	if _status_lbl.text != _status_msg:
+		RunUi.reveal(_status_lbl)
 	_status_lbl.text = _status_msg
 	_status_lbl.add_theme_color_override("font_color", _status_color)
-	_deploy_btn.text = "DEPLOY WAVE %d  [START]" % (state.wave + 1)
-	_style_button(_deploy_btn, true, accent)
+	_deploy_btn.text = "START    /    DEPLOY WAVE %d" % (state.wave + 1)
+	_style_button(_deploy_btn, true, RunUi.C_ACCENT)
 
 	focus_idx = clampi(focus_idx, 0, maxi(_nav_nodes.size() - 1, 0))
 	_highlight_focus(accent)
 
 
 func _build_boss_banner() -> void:
-	var heading: String = "★  BOSS HARDWARE CORE  ·  %s" % (boss_title if boss_title != "" else "BOSS ELIMINATED")
-	_boss_box.add_child(RunUi.label(heading, 17, RunUi.C_GOLD))
+	var heading: String = "BOSS HARDWARE CORE   /   %s" % (boss_title if boss_title != "" else "BOSS ELIMINATED")
+	_boss_box.add_child(RunUi.heading(heading, 19, RunUi.C_GOLD))
 	var row: HBoxContainer = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	_boss_box.add_child(row)
@@ -734,7 +753,7 @@ func _build_requisition_tab(accent: Color) -> void:
 		var top: HBoxContainer = HBoxContainer.new()
 		v.add_child(top)
 		var badge_txt: String = "%s  ·  %s" % [o.slot_badge(), o.kind_label()] if o.slot_badge() != "" else o.kind_label()
-		top.add_child(RunUi.label(badge_txt, 12, card_col))
+		top.add_child(RunUi.heading(badge_txt, 16, card_col))
 		var sp: Control = Control.new()
 		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		top.add_child(sp)
@@ -749,21 +768,33 @@ func _build_requisition_tab(accent: Color) -> void:
 			var p: PartData = o.item.item as PartData
 			if p:
 				cost_lbl = "CAP %d  ·  %s" % [p.capacity, cost_lbl]
-		top.add_child(RunUi.label(cost_lbl, 12, RunUi.C_GOLD if (free_pick_used or drop_scrapped) else RunUi.C_ACCENT))
+		top.add_child(RunUi.heading(cost_lbl, 16, RunUi.C_GOLD if (free_pick_used or drop_scrapped) else RunUi.C_ACCENT))
 
-		var title_l: Label = RunUi.label(o.title(), 20, Color.WHITE if not o.taken else RunUi.C_DIM, true)
+		var title_l := RunUi.heading(o.title(), 25, RunUi.C_TEXT if not o.taken else RunUi.C_DIM)
+		title_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(title_l)
-		v.add_child(RunUi.label(RunUi.tags_text(o.item.tags), 11, RunUi.C_DIM))
+		v.add_child(RunUi.label(RunUi.tags_text(o.item.tags), 13, RunUi.C_DIM, true))
+		if o.item.kind() == RunItem.Kind.WEAPON:
+			var weapon := o.item.item as WeaponData
+			if weapon and weapon.icon:
+				var icon := TextureRect.new()
+				icon.texture = weapon.icon
+				icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				icon.custom_minimum_size.y = 54
+				icon.modulate = card_col if not o.taken else RunUi.C_DIM
+				icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				v.add_child(icon)
 
 		if o.prereq_for != "":
 			v.add_child(RunUi.label("UNLOCKS → %s" % o.prereq_for, 12, RunUi.C_ACCENT, true))
 		if o.stat_delta_text != "":
-			v.add_child(RunUi.label(o.stat_delta_text, 12, RunUi.C_ACCENT, true))
+			v.add_child(RunUi.label(o.stat_delta_text, 14, RunUi.C_ACCENT, true))
 
 		var body_txt: String = o.item.description()
 		if o.item.kind() == RunItem.Kind.ACTIVE and o.upgrade:
 			body_txt = RunUi.mark_changes(o.item, o.mark - 1, o.mark)
-		var desc_l: Label = RunUi.label(body_txt, 13, RunUi.C_TEXT if not o.taken else RunUi.C_DIM, true)
+		var desc_l: Label = RunUi.label(body_txt, 15, RunUi.C_TEXT if not o.taken else RunUi.C_DIM, true)
 		desc_l.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		desc_l.max_lines_visible = 8
 		desc_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -846,7 +877,7 @@ func _build_requisition_tab(accent: Color) -> void:
 	if state.pinned_id != &"":
 		var pit: RunItem = state.config.item_by_id(state.pinned_id)
 		var p_name: String = pit.display_name().to_upper() if pit else String(state.pinned_id).to_upper()
-		bar.add_child(RunUi.label("★ WISHLIST PIN: %s" % p_name, 13, RunUi.C_GOLD))
+		bar.add_child(RunUi.label("PINNED   /   %s" % p_name, 13, RunUi.C_GOLD))
 
 
 func _build_upgrade_bench_tab(accent: Color) -> void:
@@ -865,7 +896,7 @@ func _build_upgrade_bench_tab(accent: Color) -> void:
 	cols.add_child(right)
 
 	# --- Active Mark Upgrades ---
-	left.add_child(RunUi.label("ACTIVE MARK UPGRADES", 14, RunUi.C_GOLD))
+	left.add_child(RunUi.heading("ACTIVE MARK UPGRADES", 18, RunUi.C_GOLD))
 	var acts: Array[ActivePartData] = state.loadout.actives()
 	for a: ActivePartData in acts:
 		var id: StringName = a.id
@@ -880,7 +911,7 @@ func _build_upgrade_bench_tab(accent: Color) -> void:
 		var row: HBoxContainer = HBoxContainer.new()
 		vb.add_child(row)
 		var slot_s: String = DPAD_NAMES[clampi(state.loadout.slot_of(id), 0, 3)]
-		row.add_child(RunUi.label("%s  ·  %s" % [slot_s, a.display_name], 15, Color.WHITE))
+		row.add_child(RunUi.heading("%s  ·  %s" % [slot_s, a.display_name], 17))
 		var sp: Control = Control.new()
 		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(sp)
@@ -903,11 +934,11 @@ func _build_upgrade_bench_tab(accent: Color) -> void:
 		row.add_child(btn)
 		if it and cur_m < RunItem.MAX_MARK:
 			var diff: String = RunUi.mark_changes(it, cur_m, cur_m + 1).replace("\n", "  ·  ")
-			vb.add_child(RunUi.label(diff, 12, RunUi.C_ACCENT, true))
+			vb.add_child(RunUi.label(diff, 14, RunUi.C_ACCENT, true))
 		_register_nav(pc, func() -> void: buy_mark_upgrade(id))
 
 	# --- Frame Capacity Expansion ---
-	left.add_child(RunUi.label("FRAME CAPACITY EXPANSION", 14, accent))
+	left.add_child(RunUi.heading("FRAME CAPACITY EXPANSION", 18, accent))
 	var cap_pc: PanelContainer = PanelContainer.new()
 	cap_pc.add_theme_stylebox_override("panel", _compact_box(false, accent, 10))
 	left.add_child(cap_pc)
@@ -920,7 +951,7 @@ func _build_upgrade_bench_tab(accent: Color) -> void:
 	cap_info.add_child(RunUi.label("Permanent +2 Capacity  (%d / %d bought · Now %d)" % [
 		state.capacity_expansions, SurvivalEconomy.CAPACITY_COSTS.size(), cur_cap
 	], 14, Color.WHITE))
-	cap_info.add_child(RunUi.label("Expands suit frame budget up to 24 — eliminates late-run capacity lock-up.", 12, RunUi.C_DIM, true))
+	cap_info.add_child(RunUi.label("Fit more hardware by raising capacity to a maximum of 24.", 14, RunUi.C_DIM, true))
 	var cap_btn: Button = Button.new()
 	cap_btn.custom_minimum_size = Vector2(170, 34)
 	cap_btn.add_theme_font_size_override("font_size", 13)
@@ -936,7 +967,7 @@ func _build_upgrade_bench_tab(accent: Color) -> void:
 	_register_nav(cap_pc, buy_capacity)
 
 	# --- Passive Overclock ---
-	right.add_child(RunUi.label("PASSIVE OVERCLOCK (+20% STATS, -25% MASS/HEAT)", 14, accent))
+	right.add_child(RunUi.heading("PASSIVE OVERCLOCK   /   +20% STATS, -25% MASS AND HEAT", 17, accent))
 	var passives_found: int = 0
 	for p: PartData in state.loadout.parts:
 		if p == null or p.fixed or p.is_active():
@@ -949,7 +980,7 @@ func _build_upgrade_bench_tab(accent: Color) -> void:
 		right.add_child(pc2)
 		var r2: HBoxContainer = HBoxContainer.new()
 		pc2.add_child(r2)
-		r2.add_child(RunUi.label("%s  (%.1f kg)" % [p.display_name, p.mass_kg], 13, RunUi.C_GOLD if is_oc else Color.WHITE))
+		r2.add_child(RunUi.label("%s  (%.1f kg)" % [p.display_name, p.mass_kg], 15, RunUi.C_GOLD if is_oc else Color.WHITE))
 		var sp2: Control = Control.new()
 		sp2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		r2.add_child(sp2)
@@ -966,7 +997,7 @@ func _build_upgrade_bench_tab(accent: Color) -> void:
 		right.add_child(RunUi.label("No non-fixed passives installed.", 13, RunUi.C_DIM))
 
 	# --- Track Pivot Order ---
-	right.add_child(RunUi.label("REQUISITION TRACK PIVOT (%dc · WAVE 4+)" % SurvivalEconomy.COST_TRACK_PIVOT, 14, RunUi.C_DIM))
+	right.add_child(RunUi.heading("CHANGE TRACK   /   %dc   /   WAVE 4+" % SurvivalEconomy.COST_TRACK_PIVOT, 17, RunUi.C_DIM))
 	var pivot_row: HBoxContainer = HBoxContainer.new()
 	pivot_row.add_theme_constant_override("separation", 6)
 	right.add_child(pivot_row)
@@ -998,7 +1029,7 @@ func _build_surgical_bay_tab(accent: Color, m: BodyModel) -> void:
 			m.stat(&"heat_dissipation_w"), m.heat_w, net_h, m.capacity_used, m.capacity_total()
 		], 13, RunUi.C_TEXT, true))
 
-	_content_box.add_child(RunUi.label("ACTIVE D-PAD SLOTS (REORDER IS FREE)", 14, RunUi.C_GOLD))
+	_content_box.add_child(RunUi.heading("ACTIVE D-PAD SLOTS   /   FREE REORDER", 18, RunUi.C_GOLD))
 	for a: ActivePartData in state.loadout.actives():
 		var aid: StringName = a.id
 		var pc: PanelContainer = PanelContainer.new()
@@ -1035,7 +1066,7 @@ func _build_surgical_bay_tab(accent: Color, m: BodyModel) -> void:
 			_register_nav(rb, func() -> void: surgical_reorder(aid))
 		_register_nav(ub, func() -> void: surgical_uninstall(aid))
 
-	_content_box.add_child(RunUi.label("INSTALLED HARDWARE BY LOCATION", 14, accent))
+	_content_box.add_child(RunUi.heading("INSTALLED HARDWARE BY LOCATION", 18, accent))
 	for p: PartData in state.loadout.parts:
 		if p == null or p.is_active():
 			continue
@@ -1056,7 +1087,7 @@ func _build_surgical_bay_tab(accent: Color, m: BodyModel) -> void:
 		else:
 			var breaks: PackedStringArray = state.uninstall_breaks_actives(pid)
 			if not breaks.is_empty():
-				r2.add_child(RunUi.label("⚠ BREAKS %s" % ", ".join(breaks), 11, RunUi.C_WARN))
+				r2.add_child(RunUi.label("DISABLES %s" % ", ".join(breaks), 13, RunUi.C_WARN))
 			var ub2: Button = Button.new()
 			ub2.custom_minimum_size = Vector2(165, 28)
 			ub2.add_theme_font_size_override("font_size", 12)
@@ -1103,9 +1134,9 @@ func _build_supplies_tab(accent: Color) -> void:
 		buy_armor_plates
 	)
 
-	_content_box.add_child(RunUi.label("CARRIED WEAPONS (%d / %d  ·  DROP FOR +%dc)" % [
+	_content_box.add_child(RunUi.heading("CARRIED WEAPONS (%d / %d  ·  DROP FOR +%dc)" % [
 		state.guns.size(), state.config.max_guns, SurvivalEconomy.REFUND_DROP_WEAPON
-	], 14, RunUi.C_DIM))
+	], 18, RunUi.C_DIM))
 	for i: int in state.guns.size():
 		var g: WeaponData = state.guns[i]
 		var idx: int = i
@@ -1145,8 +1176,8 @@ func _add_supply_row(title: String, desc: String, btn_text: String, enabled: boo
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 3)
 	row.add_child(v)
-	v.add_child(RunUi.label(title, 16, Color.WHITE if enabled else RunUi.C_DIM))
-	v.add_child(RunUi.label(desc, 13, RunUi.C_TEXT if enabled else RunUi.C_DIM, true))
+	v.add_child(RunUi.heading(title, 19, RunUi.C_TEXT if enabled else RunUi.C_DIM))
+	v.add_child(RunUi.label(desc, 15, RunUi.C_TEXT if enabled else RunUi.C_DIM, true))
 	var b: Button = Button.new()
 	b.custom_minimum_size = Vector2(170, 38)
 	b.add_theme_font_size_override("font_size", 13)
@@ -1168,12 +1199,13 @@ func _register_nav(node: Control, action: Callable) -> void:
 
 
 func _highlight_focus(accent: Color) -> void:
-	if focus_idx < _nav_nodes.size() and _content_box.is_ancestor_of(_nav_nodes[focus_idx]):
-		_scroll.ensure_control_visible(_nav_nodes[focus_idx])
+	# Rebuilds replace the rows in place. The ScrollContainer can position
+	# a new focus target only after the containers have sorted their children.
+	_ensure_focus.call_deferred()
 	for i: int in _nav_nodes.size():
 		var button: Button = _nav_nodes[i] as Button
 		if button:
-			_style_button(button, i == focus_idx, RunUi.C_GOLD)
+			RunUi.action(button, i == focus_idx, RunUi.C_FOCUS, 6)
 			continue
 		var pc: PanelContainer = _nav_nodes[i] as PanelContainer
 		if pc == null:
@@ -1181,7 +1213,12 @@ func _highlight_focus(accent: Color) -> void:
 		var col: Color = accent
 		if active_tab == 0 and i < offers.size():
 			col = _slot_color(offers[i].slot_tag, accent)
-		pc.add_theme_stylebox_override("panel", _compact_box(i == focus_idx, col, 14 if active_tab == 0 else 10))
+		pc.add_theme_stylebox_override("panel", _compact_box(i == focus_idx, RunUi.C_FOCUS if i == focus_idx else col, 14 if active_tab == 0 else 10))
+
+
+func _ensure_focus() -> void:
+	if is_inside_tree() and visible and focus_idx < _nav_nodes.size() and _content_box.is_ancestor_of(_nav_nodes[focus_idx]):
+		_scroll.ensure_control_visible(_nav_nodes[focus_idx])
 
 
 func _slot_color(tag: StringName, accent: Color) -> Color:
@@ -1199,24 +1236,21 @@ func _slot_color(tag: StringName, accent: Color) -> Color:
 
 func _compact_box(lit: bool, accent: Color, pad: int = 12) -> StyleBoxFlat:
 	var sb: StyleBoxFlat = RunUi.box(lit, accent)
-	if lit:
-		var base: Color = Color(0.02, 0.025, 0.03)
-		var mix: Color = base.lerp(accent, 0.14)
-		sb.bg_color = Color(mix.r, mix.g, mix.b, 0.94)
-	else:
-		sb.bg_color = Color(0.02, 0.025, 0.03, 0.92)
+	if not lit:
+		sb.bg_color = Color("101b22f5")
+		sb.border_color = RunUi.C_LINE.lerp(accent, 0.10)
 	sb.set_content_margin_all(pad)
 	return sb
 
 
 func _style_button(b: Button, lit: bool, accent: Color) -> void:
-	b.add_theme_stylebox_override("normal", _compact_box(lit, accent, 8))
-	b.add_theme_stylebox_override("hover", _compact_box(true, accent, 8))
-	b.add_theme_stylebox_override("focus", _compact_box(true, accent, 8))
-	b.add_theme_stylebox_override("pressed", _compact_box(true, accent, 8))
-	b.add_theme_stylebox_override("disabled", _compact_box(false, RunUi.C_DIM, 8))
-	b.add_theme_color_override("font_color", Color.WHITE if lit else RunUi.C_TEXT)
-	b.add_theme_color_override("font_disabled_color", RunUi.C_DIM)
+	# Navigation is manual in the terminal. Native focus must not produce
+	# a second cursor after a mouse click followed by a D-pad press.
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", maxi(15, b.get_theme_font_size("font_size")))
+	RunUi.action(b, false, RunUi.C_FOCUS, 6)
+	if lit:
+		b.add_theme_color_override("font_color", accent)
 
 
 func _clear_children(n: Node) -> void:

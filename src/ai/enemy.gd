@@ -146,8 +146,8 @@ var _pulse := 0.0
 var _drip_dist: float = 0.0
 var _last_drip: Vector3
 var _last_pos: Vector3
-var _flash: MeshInstance3D
-var _flash_time: float = 0.0
+const Flash = preload("res://src/vfx/muzzle_flash.gd")
+var _flash: Flash
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _pain_cooldown: float = 0.0
 ## Shove from a slide or a blast (m/s, world); decays on the ground.
@@ -284,8 +284,6 @@ var last_lob_target: Vector3 = Vector3.INF
 var _settled_pos: Vector3 = Vector3.INF
 const MOUTH_UNIT_SIZE: float = 10.0
 
-static var _flash_mesh: ArrayMesh
-static var _flash_mat: StandardMaterial3D
 
 
 ## A stump bleeding after a limb or the head came off. A cut artery pumps
@@ -344,7 +342,8 @@ func _ready() -> void:
 	add_child(nav)
 	_yaw = rotation.y
 	_last_pos = global_position
-	_build_flash()
+	_flash = Flash.new()
+	add_child(_flash)
 	_build_mouth()
 	body.set_stance(&"idle")
 	if config.melee and not config.boss:
@@ -2493,7 +2492,6 @@ func _physics_process(delta: float) -> void:
 		# Crawling wounded moan as they drag themselves away.
 		_pain_cooldown = _rng.randf_range(3.5, 6.5)
 		vocal(&"death_groan", -9.0)
-	_update_flash(delta)
 	_update_burn(delta)
 	_update_agony(delta)
 	if alive and (arm_lost or _buckle_left > 0.0):
@@ -3663,65 +3661,10 @@ func _update_bleeders(delta: float) -> void:
 
 
 func _show_flash(m: Transform3D) -> void:
-	_flash.global_transform = Transform3D(m.basis.orthonormalized().rotated(m.basis.x.normalized(), _rng.randf() * TAU), m.origin)
-	_flash.scale = Vector3.ONE * _rng.randf_range(0.8, 1.2) * config.weapon.flash_scale
-	_flash.visible = true
-	_flash_time = 0.04
-
-
-func _update_flash(delta: float) -> void:
-	if _flash_time > 0.0:
-		_flash_time -= delta
-		if _flash_time <= 0.0:
-			_flash.visible = false
-
-
-func _build_flash() -> void:
-	if _flash_mesh == null:
-		var st: SurfaceTool = SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		# Two crossed quads along +X, textured with a flame petal (UV.x along the
-		# barrel, UV.y across): without UVs they drew as solid rectangles.
-		for k: int in 2:
-			var a: float = PI * 0.5 * k
-			var u: Vector3 = Vector3(0, cos(a), sin(a)) * 0.07
-			var tip: Vector3 = Vector3(0.22, 0, 0)
-			var corners: Array[Vector3] = [-u, u, u + tip, -u, u + tip, -u + tip]
-			var uvs: Array[Vector2] = [Vector2(0, 0), Vector2(0, 1), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(1, 0)]
-			for i: int in 6:
-				st.set_uv(uvs[i])
-				st.add_vertex(corners[i])
-		_flash_mesh = st.commit()
-		_flash_mat = StandardMaterial3D.new()
-		_flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		_flash_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_flash_mat.albedo_color = Color(2.6, 1.7, 0.8)
-		_flash_mat.albedo_texture = _flash_petal()
-	_flash = MeshInstance3D.new()
-	_flash.top_level = true
-	_flash.mesh = _flash_mesh
-	_flash.material_override = _flash_mat
-	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_flash.visible = false
-	add_child(_flash)
-
-
-## The muzzle flash's texture: a flame petal from the muzzle (u = 0) out to a
-## ragged point, white-hot at the root, soft at the edges.
-static func _flash_petal() -> ImageTexture:
-	var img: Image = Image.create_empty(64, 32, false, Image.FORMAT_RGBA8)
-	for y: int in 32:
-		for x: int in 64:
-			var u: float = (x + 0.5) / 64.0
-			var v: float = absf((y + 0.5) / 32.0 - 0.5) * 2.0
-			var half: float = (0.35 + 0.65 * sqrt(u)) * pow(1.0 - u, 0.7)
-			var a: float = clampf(1.0 - v / maxf(half, 0.001), 0.0, 1.0)
-			a = a * a * (1.0 - u * u)
-			var hot: float = clampf(1.0 - u * 1.6, 0.0, 1.0)
-			# Premultiplied: black where it's clear, so the additive blend adds nothing there.
-			img.set_pixel(x, y, Color(a, (0.7 + 0.3 * hot) * a, (0.4 + 0.6 * hot) * a, a))
-	return ImageTexture.create_from_image(img)
+	# Preserve the two existing random draws and their order.
+	var roll: float = _rng.randf() * TAU
+	var size: float = _rng.randf_range(0.8, 1.2) * config.weapon.flash_scale
+	_flash.fire(m, config.weapon.flash_color, size, roll, 0.04)
 
 
 ## A callout for `situation` (VoiceLines.LINES). Through the squad, which

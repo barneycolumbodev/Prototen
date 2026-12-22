@@ -8,15 +8,25 @@ extends Control
 ## the gun it would draw (WeaponData.icon, rendered from the model by
 ## raw_assets/ui/weapon_icons) and a pip per gun in it; categories you carry
 ## nothing in are dimmed and skipped. The centre shows the highlighted gun in
-## full and where it sits in its category. Seaglass like the reticles. Fades in
+## full and where it sits in its category. Amber for selection, seaglass for ready. Fades in
 ## and out in real time (the game is slowed while it's open).
 
-const FADE_SEC: float = 0.08
-const GAP_RAD: float = 0.035
+const Instrument := preload("res://src/ui/instrument.gd")
+const FADE_SEC: float = 0.10
+const GAP_RAD: float = 0.017
+const FACE := Instrument.FACE
 
 var weapon: PlayerWeapon
 var _open: float = 0.0
 var _last_ms: int = 0
+var _pick := -1
+var _settle := 0.0
+
+
+func _ready() -> void:
+	add_to_group(&"weapon_wheel")
+	resized.connect(queue_redraw)
+	Settings.hud_insets_changed.connect(queue_redraw)
 
 
 func _process(_delta: float) -> void:
@@ -24,9 +34,17 @@ func _process(_delta: float) -> void:
 	var dt: float = (now - _last_ms) * 0.001 if _last_ms > 0 else 0.0
 	_last_ms = now
 	var target: float = 1.0 if weapon and weapon.wheel_open else 0.0
+	var last_open := _open
 	_open = move_toward(_open, target, dt / FADE_SEC)
 	visible = _open > 0.001
-	if visible:
+	if not visible or not weapon:
+		_pick = -1
+		return
+	if _pick != weapon.wheel_pick:
+		_pick = weapon.wheel_pick
+		_settle = 1.0
+	if _open != last_open or _settle > 0.0:
+		_settle = maxf(_settle - dt * 7.0, 0.0)
 		queue_redraw()
 
 
@@ -35,78 +53,88 @@ func amount() -> float:
 	return _open
 
 
+static func radius(vp: Vector2) -> float:
+	var pad := Settings.hud_insets
+	return minf(vp.x - 2.0 * maxf(pad.x, pad.z), vp.y - 2.0 * maxf(pad.y, pad.w)) * 0.425
+
+
+## Leave room for the selected sector's travel and the screen margin.
+static func side_width(vp: Vector2, inset: float) -> float:
+	return floorf(vp.x * 0.5 - radius(vp) - 44.0 - inset)
+
+
 func _draw() -> void:
 	if weapon == null or weapon.slots.is_empty():
 		return
-	var a: float = _open
-	var c: Vector2 = size * 0.5
+	var a := smoothstep(0.0, 1.0, _open)
+	var c := (size * 0.5).round()
 	var n: int = PlayerWeapon.wheel_categories()
-	var r1: float = minf(size.x, size.y) * 0.42
-	var r0: float = r1 * 0.42
-	var font: Font = ThemeDB.fallback_font
-	var sea: Color = ReticleStyle.SEAGLASS
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.02, 0.03, 0.42 * a))
+	var r1 := radius(size)
+	var r0 := r1 * 0.435
+	var ext := (1.0 - a) * 11.0
+	draw_rect(Rect2(Vector2.ZERO, size), Color(Instrument.INK, 0.49 * a))
 	var step: float = TAU / n
+	var amber := Color(Instrument.AMBER, a)
+	var paper := Color(Instrument.PAPER, a)
+	var steel := Color(Instrument.STEEL, a)
+	# Clockwise categories. The highlighted wedge travels outwards, but the
+	# centre and stick sectors never rotate or move under the player's hand.
 	for cat: int in n:
 		var mid: float = cat * step - PI * 0.5
 		var guns: Array[int] = weapon.wheel_guns(cat)
 		var empty: bool = guns.is_empty()
 		var lit: bool = cat == weapon.wheel_category and not empty
-		var pts: PackedVector2Array = _wedge(c, r0, r1, mid - step * 0.5 + GAP_RAD, mid + step * 0.5 - GAP_RAD)
-		var fill: Color = Color(sea.r, sea.g, sea.b, 0.32 * a) if lit else Color(0.02, 0.04, 0.05, (0.35 if empty else 0.62) * a)
-		draw_colored_polygon(pts, fill)
-		var edge: Color = Color(sea.r, sea.g, sea.b, (0.95 if lit else (0.15 if empty else 0.35)) * a)
+		var dir := Vector2.from_angle(mid)
+		var origin := c + dir * (ext + (6.0 + _settle * _settle * 6.0 if lit else 0.0))
+		var start := mid - step * 0.5 + GAP_RAD
+		var end := mid + step * 0.5 - GAP_RAD
+		var pts := _wedge(origin, r0, r1, start, end)
+		var fill := Color("473629") if lit else Instrument.INK
+		draw_colored_polygon(pts, Color(fill, (0.95 if lit else (0.48 if empty else 0.86)) * a))
 		pts.append(pts[0])
-		draw_polyline(pts, edge, 2.4 if lit else 1.2, true)
-		var dir: Vector2 = Vector2(cos(mid), sin(mid))
-		var p: Vector2 = c + dir * (r0 + r1) * 0.5
-		var box: Vector2 = Vector2((r1 - r0) * 1.05, (r1 - r0) * 0.38)
-		var tint: Color = Color(1, 1, 1, a) if lit else Color(0.75, 0.85, 0.85, (0.3 if empty else 0.75) * a)
-		# Category name above the icon.
+		draw_polyline(pts, amber if lit else Color(steel, a * (0.17 if empty else 0.39)), 1.5 if lit else 1.0, true)
+		if lit:
+			draw_arc(origin, r1 - 3, start, end, 40, amber, 6.0, true)
+			draw_arc(c, r0 - 8, start, end, 36, amber, 3.0, true)
+		var p := (origin + dir * (r0 + r1) * 0.5).round()
 		var title: String = WeaponData.WHEEL_NAMES[cat]
-		_centered(font, p + Vector2(0, -box.y * 0.5 - 14.0), title, 12,
-				Color(sea.r, sea.g, sea.b, (1.0 if lit else (0.25 if empty else 0.6)) * a))
 		if empty:
-			_centered(font, p + Vector2(0, 5), "-", 15, tint)
+			_centered(FACE, p, title.to_upper(), 16, Color(steel, 0.5 * a))
+			_centered(FACE, p + Vector2.DOWN * 19, "EMPTY", 13, Color(steel, 0.42 * a))
 			continue
-		var shown: int = weapon.wheel_pick if lit else weapon.wheel_shown(cat)
+		var shown: int = clampi(weapon.wheel_pick if lit else weapon.wheel_shown(cat), 0, weapon.slots.size() - 1)
 		var d: WeaponData = weapon.slots[shown].data
+		var tint := paper if lit else Color("c2d3d4", 0.9 * a)
+		_centered(FACE, p - Vector2(0, 38), title.to_upper(), 16, amber if lit else steel)
 		if d.icon:
-			var tex_size: Vector2 = d.icon.get_size()
-			var k: float = minf(box.x / tex_size.x, box.y / tex_size.y)
-			var draw_size: Vector2 = tex_size * k
-			draw_texture_rect(d.icon, Rect2(p - draw_size * 0.5 - Vector2(0, 4), draw_size), false, tint)
-		_centered(font, p + Vector2(0, box.y * 0.5 + 12.0), d.display_name, 14, tint)
-		# A pip per gun in the category, the one shown lit; arrows when the D-pad can scroll it.
-		if guns.size() > 1:
-			var gap: float = 9.0
-			var x0: float = -gap * (guns.size() - 1) * 0.5
-			for g: int in guns.size():
-				var at: Vector2 = p + Vector2(x0 + g * gap, box.y * 0.5 + 24.0)
-				var on: bool = guns[g] == shown
-				draw_circle(at, 2.6 if on else 2.0, Color(sea.r, sea.g, sea.b, (0.95 if on else 0.35) * a), true, -1.0, true)
-			if lit:
-				var off: float = box.x * 0.5 + 6.0
-				_chevron(p + Vector2(-off, -4), -1.0, Color(1, 1, 1, a))
-				_chevron(p + Vector2(off, -4), 1.0, Color(1, 1, 1, a))
-	# Centre: the highlighted gun, its calibre and rounds, its place in the category.
-	draw_circle(c, r0 * 0.9, Color(0.01, 0.03, 0.04, 0.7 * a), true, -1.0, true)
-	draw_arc(c, r0 * 0.9, 0.0, TAU, 64, Color(sea.r, sea.g, sea.b, 0.5 * a), 1.2, true)
-	var pick_i: int = clampi(weapon.wheel_pick, 0, weapon.slots.size() - 1)
+			var tex := d.icon.get_size()
+			var dim := tex * minf(147.0 / tex.x, 62.0 / tex.y)
+			draw_texture_rect(d.icon, Rect2(p - dim * 0.5 - Vector2(0, 4), dim), false, tint)
+		_centered(FACE, p + Vector2(0, 42), d.display_name, 17, tint)
+		# Thicker, brighter segment for the current gun, independent of color.
+		var x := p.x - (guns.size() * 15.0 - 3.0) * 0.5
+		for g: int in guns.size():
+			var on: bool = guns[g] == shown
+			draw_rect(Rect2(roundf(x + g * 15.0), p.y + 50, 12, 4 if on else 2),
+					(amber if lit else paper) if on else Color(steel, 0.32 * a))
+	# The centre stays anchored and legible even when cycling rapidly.
+	draw_circle(c, r0 - 13, Color(Instrument.INK, 0.96 * a), true, -1.0, true)
+	draw_arc(c, r0 - 13, 0.0, TAU, 96, Color(steel, 0.38 * a), 1.2, true)
+	var pick_i := clampi(weapon.wheel_pick, 0, weapon.slots.size() - 1)
 	var pick: WeaponData = weapon.slots[pick_i].data
-	_centered(font, c + Vector2(0, -14), pick.display_name, 19, Color(1, 1, 1, a))
-	_centered(font, c + Vector2(0, 6), pick.caliber, 13, Color(sea.r, sea.g, sea.b, 0.9 * a))
-	var ammo: String = "%d loaded" % weapon.slots[pick_i].mechanism.loaded()
-	if pick_i == weapon.current:
-		ammo = "in hand"
-	_centered(font, c + Vector2(0, 24), ammo, 12, Color(0.8, 0.9, 0.9, 0.8 * a))
+	var loaded := weapon.slots[pick_i].mechanism.loaded()
+	var status := "IN HAND" if pick_i == weapon.current else "RELEASE Y TO EQUIP"
+	_centered(FACE, c + Vector2(0, -60), status, 15, amber)
+	_centered(FACE, c + Vector2(0, -18), pick.display_name, 25, paper)
+	_centered(ThemeDB.fallback_font, c + Vector2(0, 6), pick.caliber, 15, steel)
+	_centered(FACE, c + Vector2(0, 36), "%d  LOADED" % loaded, 18,
+			Color(Instrument.SEA if loaded else Instrument.ALERT, a))
 	var in_cat: Array[int] = weapon.wheel_guns(weapon.wheel_category)
 	if in_cat.size() > 1:
-		var hint: String = "D-pad   %d / %d" % [in_cat.find(pick_i) + 1, in_cat.size()]
-		_centered(font, c + Vector2(0, 44), hint, 12, Color(sea.r, sea.g, sea.b, 0.85 * a))
-		var hw: float = font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x * 0.5
-		_chevron(c + Vector2(-hw - 8.0, 40), -1.0, Color(sea.r, sea.g, sea.b, 0.85 * a))
-		_chevron(c + Vector2(hw + 8.0, 40), 1.0, Color(sea.r, sea.g, sea.b, 0.85 * a))
+		var hint := "D-PAD    %d / %d" % [in_cat.find(pick_i) + 1, in_cat.size()]
+		_centered(FACE, c + Vector2(0, 74), hint, 16, amber)
+		for side: float in [-1.0, 1.0]:
+			_chevron(c + Vector2(side * 52.0, 68), side, amber)
 
 
 ## A small arrow pointing left (side -1) or right (+1).
@@ -118,7 +146,7 @@ func _chevron(at: Vector2, side: float, color: Color) -> void:
 
 func _centered(font: Font, at: Vector2, text: String, font_size: int, color: Color) -> void:
 	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-	draw_string(font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+	draw_string(font, (at - Vector2(w * 0.5, 0)).round(), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
 static func _wedge(c: Vector2, r0: float, r1: float, a0: float, a1: float) -> PackedVector2Array:

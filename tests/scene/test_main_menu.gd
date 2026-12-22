@@ -131,6 +131,24 @@ func test_boot_camp_comes_first_until_it_is_done() -> void:
 	TutorialStore.clear_for_tests()
 
 
+func test_title_and_kit_follow_the_display_cutout() -> void:
+	var saved := Settings.hud_insets
+	Settings.hud_insets = Vector4(91, 12, 85, 16)
+	Settings.hud_insets_changed.emit()
+	menu._buttons["map"].grab_focus()
+	menu.cycle_map(1)
+	await wait_process_frames(2)
+	var safe := get_viewport().get_visible_rect().grow_individual(-91, -12, -85, -16)
+	assert_true(safe.encloses(menu._list.get_global_rect()), "the map selector clears the cutout")
+	assert_true(safe.encloses(menu._commands.get_global_rect()), "the controls stay readable")
+	menu.open_kit()
+	await wait_process_frames(2)
+	assert_true(safe.encloses(menu.kit._rows[1].get_global_rect()), "the selected weapon remains visible")
+	assert_eq(menu.kit._weapon_icon.texture, menu.kit.gun().icon)
+	Settings.hud_insets = saved
+	Settings.hud_insets_changed.emit()
+
+
 func _pad(button: JoyButton) -> void:
 	for pressed: bool in [true, false]:
 		var ev := InputEventJoypadButton.new()

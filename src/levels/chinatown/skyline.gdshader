@@ -1,12 +1,16 @@
 shader_type spatial;
-// The far shore: dark towers with a grid of windows, some lit (warm or
-// fluorescent), red aviation lamps on the tallest. Unshaded; fog softens it.
+// Two rows of harbour buildings. Use a custom haze term beyond the
+// extinction distance of street-level fog, and fade fine detail by footprint.
 render_mode unshaded, cull_back, fog_disabled, shadows_disabled;
 
 varying vec3 wpos;
 varying vec3 wnrm;
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float hash(vec2 p) {
+	vec3 h = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
+	h += dot(h, h.yzx + 33.33);
+	return fract((h.x + h.y) * h.z);
+}
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -14,23 +18,15 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = vec3(0.012, 0.012, 0.016);
-	if (abs(wnrm.y) < 0.5) {
-		vec2 g = vec2((wpos.x + wpos.z) / 3.2, wpos.y / 3.4);
-		vec2 cell = floor(g);
-		vec2 f = fract(g);
-		float win = step(0.22, f.x) * step(f.x, 0.78) * step(0.3, f.y) * step(f.y, 0.75);
-		float lit = step(0.62, hash(cell + floor(wpos.z)));
-		vec3 wc = mix(vec3(1.0, 0.72, 0.42), vec3(0.75, 0.9, 1.0), step(0.6, hash(cell * 1.7)));
-		c += wc * win * lit * (0.5 + hash(cell * 3.1));
-		// ambient city glow from below
-		c += vec3(0.06, 0.035, 0.02) * smoothstep(30.0, -2.0, wpos.y);
-	} else {
-		float beacon = step(0.985, hash(floor(wpos.xz / 6.0))) * (0.6 + 0.4 * sin(TIME * 2.0 + wpos.x));
-		c += vec3(1.0, 0.05, 0.02) * beacon * 4.0;
-	}
-	// distance haze toward the horizon glow
-	float d = length(wpos.xz);
-	c = mix(c, vec3(0.13, 0.08, 0.06), clamp((d - 250.0) / 600.0, 0.0, 0.6));
+	float mist = smoothstep(255.0, 475.0, wpos.z);
+	vec3 c = mix(vec3(0.009, 0.017, 0.032), vec3(0.065, 0.071, 0.099), mist);
+	c += vec3(0.046, 0.027, 0.015) * (1.0 - smoothstep(-2.0, 34.0, wpos.y));
+	vec2 grid = vec2((wpos.x + wpos.z) * 0.31, wpos.y * 0.29);
+	vec2 cell = floor(grid);
+	vec2 width = clamp(fwidth(grid) * 0.5, vec2(0.01), vec2(0.45));
+	vec2 pane = 1.0 - smoothstep(vec2(0.28, 0.21) - width, vec2(0.28, 0.21) + width, abs(fract(grid) - 0.5));
+	float lit = smoothstep(0.64, 0.77, hash(cell));
+	vec3 lamp = mix(vec3(1.0, 0.63, 0.31), vec3(0.42, 0.73, 1.0), step(0.53, hash(floor(cell * 0.21))));
+	c += lamp * (pane.x * pane.y * lit * (0.36 - mist * 0.25) * (1.0 - abs(wnrm.y)));
 	ALBEDO = c;
 }

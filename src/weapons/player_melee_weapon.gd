@@ -38,6 +38,7 @@ enum Phase {
 }
 
 const TRAIL_SAMPLES: int = 18
+const TRAIL_LIFE: float = 0.11
 
 var player: Player
 var data: MeleeWeaponData
@@ -60,6 +61,8 @@ var kills: int = 0
 
 var _rig: ArmRig
 var _rig_weapon_id: StringName = &""
+var _forearm: Node3D
+var _wrist_rest: Transform3D
 var _tip_local: Vector3 = Vector3.ZERO
 var _base_local: Vector3 = Vector3.ZERO
 var _trail: MeshInstance3D
@@ -67,6 +70,8 @@ var _im: ImmediateMesh = ImmediateMesh.new()
 var _trail_base: PackedVector3Array = PackedVector3Array()
 var _trail_tip: PackedVector3Array = PackedVector3Array()
 var _trail_age: PackedFloat32Array = PackedFloat32Array()
+var _last_trail_pose := Transform3D.IDENTITY
+var _sampling: bool = false
 var _trail_blood: float = 0.0
 var _trail_power: float = 0.0
 var _blood_coat: float = 0.0
@@ -88,6 +93,9 @@ var _power_charge_on_swing: float = 0.0
 var _embed_anchor_offset: Vector3 = Vector3.ZERO
 var _embed_yaw: float = 0.0
 var _cur_pose: Transform3D = Transform3D.IDENTITY
+var _phase_pose: Transform3D = Transform3D.IDENTITY
+var _sprint_blend: float = 0.0
+var _stride_blend: float = 0.0
 
 ## Deterministic test / demo input overrides.
 var _scripted: bool = false
@@ -162,6 +170,8 @@ func equip(p_data: MeleeWeaponData, carry_blood: float = 0.0) -> void:
 	_trail_power = 0.0
 	_blood_coat = clampf(carry_blood, 0.0, 1.0)
 	_blood_fresh = 1.0 if carry_blood > 0.05 else 0.0
+	_sprint_blend = 0.0
+	_stride_blend = 0.0
 	_ensure_rig()
 	if _rig:
 		_rig.visible = true
@@ -229,6 +239,9 @@ func end_script_input() -> void:
 
 
 func _set_phase(p: Phase) -> void:
+	# Retarget from the hand actually drawn on the last frame. A tap, an
+	# interrupted wind-up or a chained backhand can enter at any angle.
+	_phase_pose = _cur_pose
 	phase = p
 	phase_t = 0.0
 	_hit_done = false
@@ -897,6 +910,9 @@ func _ensure_rig() -> void:
 		return
 	_rig = ArmRig.make(player, scene, null, "MeleeWeaponRig")
 	_rig_weapon_id = data.weapon_id
+	_forearm = _rig.part("forearm")
+	if _forearm:
+		_wrist_rest = KnifeViewmodel._local_to(_forearm, _rig)
 	var tip: Node3D = _rig.part("blade_tip")
 	var base: Node3D = _rig.part("blade_base")
 	if tip and base:
@@ -920,6 +936,7 @@ func _cleanup_rig() -> void:
 	if is_instance_valid(_rig):
 		_rig.queue_free()
 	_rig = null
+	_forearm = null
 	_rig_weapon_id = &""
 	if is_instance_valid(_trail):
 		_trail.queue_free()
@@ -988,6 +1005,16 @@ func _lerp_pose(a: Transform3D, b: Transform3D, k: float) -> Transform3D:
 	return Transform3D(Basis(qa.slerp(qb, t)), a.origin.lerp(b.origin, t))
 
 
+## The wrist leads the blade and pushes forward through contact. The
+## existing hit check is at 45–46% of the swing, near the fastest part
+## of this arc. Motion is sampled from the action clock, even on hit-stop.
+func _stroke(windup: Transform3D, follow: Transform3D, k: float, arc: Vector3) -> Transform3D:
+	var cut := smoothstep(0.035, 0.865, k)
+	var pose := _lerp_pose(windup, follow, cut)
+	pose.origin += arc * (4.0 * cut * (1.0 - cut))
+	return _lerp_pose(_phase_pose, pose, smoothstep(0.0, 0.32, k))
+
+
 func _ready_pose() -> Transform3D:
 	if data and data.power_style == &"overhead_axe":
 		# Fire axe held tall & upright on the right third, crimson head gleaming and cutting bit facing forward-left!
@@ -1007,6 +1034,8 @@ func _update_viewmodel(dt: float) -> void:
 	var goal: Transform3D = ready_x
 	var melee_spd: float = maxf(player.body.stat(&"melee_speed"), 0.25)
 	var is_axe: bool = data.power_style == &"overhead_axe"
+	var sprint := phase == Phase.READY and player.is_sprinting()
+	_sprint_blend = move_toward(_sprint_blend, 1.0 if sprint else 0.0, dt * 7.5)
 
 	match phase:
 		Phase.DRAW:
@@ -1017,9 +1046,10 @@ func _update_viewmodel(dt: float) -> void:
 			goal = _lerp_pose(start_x, ready_x, e)
 		Phase.READY:
 			goal = ready_x
-			if player.is_sprinting():
+			if _sprint_blend > 0.0:
 				var spr: Transform3D = _pose(Vector3(0.28, -0.34, -0.38), Vector3(-0.52, -0.18, -0.83), Vector3(-0.36, 0.91, -0.18))
-				goal = _lerp_pose(ready_x, spr, 0.85)
+				goal = _lerp_pose(ready_x, spr, 0.85 * smoothstep(0.0, 1.0, _sprint_blend))
+			goal = _lerp_pose(_phase_pose, goal, smoothstep(0.0, 0.11, phase_t))
 		Phase.ANTICIPATE:
 			var k: float = clampf(_rt_held_t / maxf(data.power_hold_time, 0.05), 0.0, 1.0)
 			var cock: Transform3D
@@ -1027,7 +1057,7 @@ func _update_viewmodel(dt: float) -> void:
 				cock = _pose(Vector3(0.24, -0.12, -0.38), Vector3(-0.24, 0.26, -0.93), Vector3(-0.16, 0.92, 0.36))
 			else:
 				cock = _pose(Vector3(0.30, -0.20, -0.36), Vector3(-0.70, 0.06, -0.71), Vector3(-0.30, 0.90, 0.30))
-			goal = _lerp_pose(ready_x, cock, smoothstep(0.0, 1.0, k))
+			goal = _lerp_pose(_phase_pose, cock, smoothstep(0.0, 1.0, k))
 		Phase.POWER_CHARGE:
 			var e: float = smoothstep(0.0, 1.0, power_charge)
 			var tremble: Vector3 = Vector3(sin(phase_t * 48.0), cos(phase_t * 53.0), 0.0) * (0.0045 * power_charge)
@@ -1044,37 +1074,35 @@ func _update_viewmodel(dt: float) -> void:
 		Phase.LIGHT_SWING:
 			var dur: float = data.light_swing_time / melee_spd
 			var k: float = clampf(phase_t / maxf(dur, 0.02), 0.0, 1.0)
-			var e: float = 1.0 - pow(1.0 - k, 2.4)
 			var step_prev: int = posmod(combo_step - 1, maxi(data.combo_steps, 1))
 			if step_prev == 0:
 				# Right-to-left diagonal chop/slash across center
 				var a: Transform3D = _pose(Vector3(0.30, -0.06, -0.38), Vector3(-0.56, 0.18, -0.81), Vector3(-0.22, 0.94, 0.26))
 				var b: Transform3D = _pose(Vector3(-0.20, -0.24, -0.52), Vector3(-0.74, -0.44, -0.51), Vector3(-0.36, 0.68, -0.64))
-				goal = _lerp_pose(a, b, e)
+				goal = _stroke(a, b, k, Vector3(0.0, 0.035, -0.060))
 			elif step_prev == 1:
 				# Left-to-right cross backhand hack
 				var a: Transform3D = _pose(Vector3(-0.22, -0.18, -0.42), Vector3(0.68, 0.10, -0.73), Vector3(0.22, 0.94, 0.24))
 				var b: Transform3D = _pose(Vector3(0.30, -0.22, -0.50), Vector3(0.62, -0.36, -0.70), Vector3(0.28, 0.68, -0.68))
-				goal = _lerp_pose(a, b, e)
+				goal = _stroke(a, b, k, Vector3(0.0, -0.025, -0.065))
 			else:
 				# Downward cleaver butcher chop
 				var a: Transform3D = _pose(Vector3(0.16, 0.08, -0.36), Vector3(-0.16, 0.38, -0.91), Vector3(-0.12, 0.86, 0.49))
 				var b: Transform3D = _pose(Vector3(0.04, -0.28, -0.54), Vector3(-0.10, -0.82, -0.56), Vector3(-0.08, 0.56, -0.82))
-				goal = _lerp_pose(a, b, e)
+				goal = _stroke(a, b, k, Vector3(-0.015, 0.0, -0.085))
 		Phase.POWER_SWING:
 			var dur: float = data.power_swing_time / melee_spd
 			var k: float = clampf(phase_t / maxf(dur, 0.02), 0.0, 1.0)
-			var e: float = 1.0 - pow(1.0 - k, 3.0)
 			if is_axe:
 				# Crushing vertical overhead slam straight into shoulder blade!
 				var a: Transform3D = _pose(Vector3(0.18, 0.08, -0.34), Vector3(-0.12, 0.42, -0.90), Vector3(-0.10, 0.84, 0.53))
 				var b: Transform3D = _pose(Vector3(0.16, -0.26, -0.46), Vector3(-0.26, -0.22, -0.94), Vector3(-0.30, 0.72, -0.62))
-				goal = _lerp_pose(a, b, e)
+				goal = _stroke(a, b, k, Vector3(-0.025, 0.0, -0.085))
 			else:
 				# Massive sweeping horizontal executioner's cleave!
 				var a: Transform3D = _pose(Vector3(0.38, -0.16, -0.30), Vector3(-0.88, 0.02, -0.47), Vector3(-0.18, 0.56, 0.81))
 				var b: Transform3D = _pose(Vector3(-0.30, -0.22, -0.54), Vector3(-0.84, -0.18, -0.51), Vector3(-0.42, 0.35, -0.84))
-				goal = _lerp_pose(a, b, e)
+				goal = _stroke(a, b, k, Vector3(0.0, 0.024, -0.076))
 		Phase.EMBEDDED:
 			# Hand gripping the embedded haft/handle from lower-right as the bit stays buried in his shoulder/ribs!
 			var tug: Vector3 = Vector3(sin(embedded_t * 21.0) * 0.008, cos(embedded_t * 17.0) * 0.009, sin(embedded_t * 13.0) * 0.005)
@@ -1082,6 +1110,7 @@ func _update_viewmodel(dt: float) -> void:
 				goal = _pose(Vector3(0.16, -0.26, -0.46) + tug, Vector3(-0.26, -0.22, -0.94), Vector3(-0.30, 0.72, -0.62))
 			else:
 				goal = _pose(Vector3(0.16, -0.24, -0.46) + tug, Vector3(-0.76, -0.14, -0.63), Vector3(-0.34, 0.64, -0.69))
+			goal = _lerp_pose(_phase_pose, goal, smoothstep(0.0, 0.052, phase_t))
 		Phase.WRENCHING:
 			var k: float = clampf(phase_t / maxf(data.wrench_time, 0.05), 0.0, 1.0)
 			if k < data.wrench_release_at:
@@ -1099,38 +1128,43 @@ func _update_viewmodel(dt: float) -> void:
 			else:
 				# Violent free-rip snap back!
 				var u: float = (k - data.wrench_release_at) / maxf(1.0 - data.wrench_release_at, 0.05)
-				var e: float = 1.0 - pow(1.0 - u, 3.0)
+				var e: float = 1.0 - pow(1.0 - minf(u / 0.55, 1.0), 3.0)
 				if is_axe:
 					var strain_x: Transform3D = _pose(Vector3(0.22, -0.18, -0.38), Vector3(-0.28, -0.06, -0.96), Vector3(-0.24, 0.84, -0.48))
 					var free_x: Transform3D = _pose(Vector3(0.30, 0.02, -0.36), Vector3(-0.34, 0.26, -0.90), Vector3(-0.18, 0.90, 0.40))
-					goal = _lerp_pose(strain_x, free_x, e) if u < 0.55 else _lerp_pose(free_x, ready_x, (u - 0.55) / 0.45)
+					goal = _lerp_pose(strain_x, free_x, e) if u < 0.55 else _lerp_pose(free_x, ready_x, smoothstep(0.55, 1.0, u))
 				else:
 					var strain_x: Transform3D = _pose(Vector3(0.24, -0.18, -0.40), Vector3(-0.82, -0.08, -0.56), Vector3(-0.24, 0.78, -0.58))
 					var free_x: Transform3D = _pose(Vector3(0.36, -0.12, -0.34), Vector3(-0.82, 0.14, -0.55), Vector3(-0.20, 0.90, 0.38))
-					goal = _lerp_pose(strain_x, free_x, e) if u < 0.55 else _lerp_pose(free_x, ready_x, (u - 0.55) / 0.45)
+					goal = _lerp_pose(strain_x, free_x, e) if u < 0.55 else _lerp_pose(free_x, ready_x, smoothstep(0.55, 1.0, u))
 		Phase.RECOVER:
 			var rec_base: float = data.power_recovery if _last_swing_was_power else data.light_recovery
 			var k: float = clampf(phase_t / maxf(rec_base / melee_spd, 0.05), 0.0, 1.0)
-			goal = _lerp_pose(_cur_pose, ready_x, clampf(dt * 12.0 + k * 0.25, 0.0, 1.0))
+			goal = _lerp_pose(_phase_pose, ready_x, smoothstep(0.03, 1.0, k))
+			# Drop the wrist under the blade before rolling back to guard.
+			goal.origin.y -= sin(k * PI) * (0.045 if is_axe else 0.028)
 		Phase.THROW_COCK:
 			# Arm cocked upright & back beside the right brow, full blade & edge aimed forward at the crosshair!
 			var e: float = smoothstep(0.0, 1.0, throw_cock)
 			var cock_x: Transform3D = _pose(Vector3(0.29, -0.11, -0.44), Vector3(-0.28, 0.20, -0.94), Vector3(-0.18, 0.93, 0.32))
-			goal = _lerp_pose(ready_x, cock_x, e)
+			goal = _lerp_pose(_phase_pose, cock_x, e)
 		Phase.THROWING:
 			var k: float = clampf(phase_t / 0.16, 0.0, 1.0)
 			var e: float = 1.0 - pow(1.0 - k, 2.5)
-			var cock_x: Transform3D = _pose(Vector3(0.29, -0.11, -0.44), Vector3(-0.28, 0.20, -0.94), Vector3(-0.18, 0.93, 0.32))
 			var follow_x: Transform3D = _pose(Vector3(0.08, -0.22, -0.56), Vector3(-0.12, -0.78, -0.61), Vector3(-0.10, 0.60, -0.79))
-			goal = _lerp_pose(cock_x, follow_x, e)
+			goal = _lerp_pose(_phase_pose, follow_x, e)
 			if _throw_done:
 				_rig.visible = false
 
 	_cur_pose = goal
 	# Add subtle gait stride bob & look sway when not rigidly embedded.
 	var gait_off: Vector3 = Vector3.ZERO
-	if player.gait and phase in [Phase.READY, Phase.THROW_COCK, Phase.POWER_CHARGE]:
-		var scale_g: float = 0.35 if phase != Phase.READY else 1.0
+	var stride := 1.0 if phase == Phase.READY else 0.0
+	if phase in [Phase.ANTICIPATE, Phase.THROW_COCK, Phase.POWER_CHARGE]:
+		stride = 0.35
+	_stride_blend = move_toward(_stride_blend, stride, dt * 9.0)
+	if player.gait and _stride_blend > 0.0:
+		var scale_g := smoothstep(0.0, 1.0, _stride_blend)
 		gait_off = player.gait.gun_offset(data.weight_kg * 0.85) * scale_g
 		var p: float = player.gait.phase - 0.08
 		gait_off.x += -sin(PI * p) * 0.011 * player.gait.intensity * scale_g
@@ -1138,6 +1172,14 @@ func _update_viewmodel(dt: float) -> void:
 	var extra_rot: Basis = Basis.from_euler(_sway.value + _kick_rot.value)
 	var final_x: Transform3D = Transform3D(extra_rot * goal.basis, goal.origin + gait_off + _kick_pos.value)
 	_rig.transform = final_x
+	# The blade can turn farther than the elbow, especially on a cross-body
+	# cut. Pivot the separate sleeve at the wrist towards the right shoulder.
+	if _forearm:
+		var wrist := final_x * _wrist_rest
+		var line := (Vector3(0.44, -0.43, -0.03) - wrist.origin).normalized()
+		var bend := Quaternion(Vector3.LEFT, wrist.basis.transposed() * line)
+		var weight := minf(0.86, 1.1 / maxf(bend.get_angle(), 0.01))
+		_forearm.basis = Basis(Quaternion.IDENTITY.slerp(bend, weight))
 
 
 func _update_body_motion() -> void:
@@ -1175,38 +1217,49 @@ func _update_body_motion() -> void:
 
 
 func _clear_trail() -> void:
+	_sampling = false
+	_im.clear_surfaces()
 	_trail_base.clear()
 	_trail_tip.clear()
 	_trail_age.clear()
 
 
 func _update_trail(dt: float) -> void:
-	_im.clear_surfaces()
 	var active_swing: bool = phase == Phase.LIGHT_SWING or phase == Phase.POWER_SWING or (phase == Phase.WRENCHING and _wrench_done)
-	if active_swing and _rig and _rig.visible:
-		var x: Transform3D = _rig.transform
-		_trail_base.append(x * _base_local)
-		_trail_tip.append(x * _tip_local)
-		_trail_age.append(0.0)
-	var kept_base: PackedVector3Array = PackedVector3Array()
-	var kept_tip: PackedVector3Array = PackedVector3Array()
-	var kept_age: PackedFloat32Array = PackedFloat32Array()
+	if not active_swing and _trail_age.is_empty():
+		return
+	_im.clear_surfaces()
 	for i: int in _trail_age.size():
-		var age: float = _trail_age[i] + dt
-		if age < 0.11:
-			kept_base.append(_trail_base[i])
-			kept_tip.append(_trail_tip[i])
-			kept_age.append(age)
-	_trail_base = kept_base
-	_trail_tip = kept_tip
-	_trail_age = kept_age
+		_trail_age[i] += dt
+	if active_swing and _rig and _rig.visible:
+		# Interpolate the wrist in large frame steps, preserving the radius
+		# of the cutting edge. In slow motion replace redundant tip samples.
+		var steps := clampi(roundi(dt * 120.0), 1, 8) if _sampling else 1
+		if _sampling and _trail_age.size() >= 2 and _trail_age[-2] < TRAIL_LIFE / (TRAIL_SAMPLES - 1):
+			_trail_base.remove_at(_trail_base.size() - 1)
+			_trail_tip.remove_at(_trail_tip.size() - 1)
+			_trail_age.remove_at(_trail_age.size() - 1)
+		for i: int in range(1, steps + 1):
+			var t := float(i) / steps
+			var pose := _last_trail_pose.interpolate_with(_rig.transform, t) if i < steps else _rig.transform
+			_trail_base.append(pose * _base_local)
+			_trail_tip.append(pose * _tip_local)
+			_trail_age.append(dt * (1.0 - t))
+		_last_trail_pose = _rig.transform
+		_sampling = true
+	else:
+		_sampling = false
+	while not _trail_age.is_empty() and (_trail_age[0] >= TRAIL_LIFE or _trail_age.size() > TRAIL_SAMPLES):
+		_trail_base.remove_at(0)
+		_trail_tip.remove_at(0)
+		_trail_age.remove_at(0)
 	var n: int = _trail_age.size()
 	if n < 2:
 		return
 	var col: Color = data.trail_color.lerp(data.trail_power_color, _trail_power).lerp(data.trail_blood_color, _trail_blood)
 	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i: int in n:
-		var a: float = clampf(1.0 - _trail_age[i] / 0.11, 0.0, 1.0)
+		var a: float = clampf(1.0 - _trail_age[i] / TRAIL_LIFE, 0.0, 1.0)
 		a = a * a * col.a
 		var c: Color = Color(col.r, col.g, col.b, a)
 		var u: float = float(i) / maxf(float(n - 1), 1.0)

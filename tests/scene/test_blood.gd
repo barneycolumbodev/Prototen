@@ -260,6 +260,19 @@ func test_impact_particles_keep_their_size() -> void:
 		assert_true(m.billboard_keep_scale, "%s particles are drawn at their own size" % kind)
 
 
+func test_shared_emitter_switches_between_streaks_and_dust() -> void:
+	var emitter: CPUParticles3D = Fx._emitters[0]
+	for kind: StringName in [&"sparks", &"glass", &"splinters", &"spall"]:
+		Fx._emit_on(emitter, kind, SPOT, Vector3.UP, Color.WHITE, 6, 1.0)
+		assert_true(emitter.particle_flag_align_y)
+		assert_true(emitter.mesh is ArrayMesh)
+		assert_eq(Fx._particle_material(kind).billboard_mode, BaseMaterial3D.BILLBOARD_DISABLED)
+	Fx._emit_on(emitter, &"dust", SPOT, Vector3.BACK, Color.WHITE, 3, 1.0)
+	assert_false(emitter.particle_flag_align_y)
+	assert_true(emitter.mesh is QuadMesh)
+	assert_eq(Fx._particle_material(&"dust").billboard_mode, BaseMaterial3D.BILLBOARD_PARTICLES)
+
+
 func test_impact_batches_sleep_after_flight_and_restart_at_the_new_time() -> void:
 	var hit := BallisticHit.new()
 	hit.point = SPOT + Vector3.UP

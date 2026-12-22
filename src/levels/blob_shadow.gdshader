@@ -1,12 +1,14 @@
 shader_type spatial;
-// Soft contact shadow under a character on a baked map (the map's lighting
-// is baked, so live characters cast nothing on it otherwise).
-render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+// Broad penumbra with a darker contact, keeping the floor texture visible.
+render_mode unshaded, blend_mix, depth_draw_never, cull_back, shadows_disabled, fog_disabled;
 
-uniform float strength = 0.55;
+uniform float strength = 0.6;
 
 void fragment() {
-	float r = length(UV - 0.5) * 2.0;
-	ALBEDO = vec3(0.0);
-	ALPHA = strength * smoothstep(1.0, 0.15, r) * smoothstep(1.0, 0.6, r);
+	vec2 p = 2.0 * UV - 1.0;
+	float d = dot(p, p);
+	float penumbra = max(0.0, 1.0 - d);
+	float contact = 1.0 - smoothstep(0.01, 0.27, d);
+	ALBEDO = vec3(0.002, 0.003, 0.006);
+	ALPHA = strength * (0.56 * penumbra * penumbra + 0.44 * contact);
 }

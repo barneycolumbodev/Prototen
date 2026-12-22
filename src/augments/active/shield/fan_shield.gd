@@ -37,6 +37,7 @@ func _ready() -> void:
 	super._ready()
 	cfg = data as FanShieldData
 	rig = ArmRig.make(player, cfg.scene, cfg.viewmodel, "FanShieldRig")
+	rig.physical_socket = true
 	if player == null:
 		add_child(rig)
 	rig.raise_drop = 0.4
@@ -137,7 +138,7 @@ func _on_state_changed(s: State) -> void:
 
 
 func _on_blend(a: float) -> void:
-	rig.seek(a)
+	rig.seek(arm_blend(a))
 
 
 ## Whether a round travelling along `direction` would meet the shield.
@@ -206,11 +207,11 @@ func _process(delta: float) -> void:
 	_swing = maxf(0.0, _swing - dt * 4.5)
 	if rig.visible:
 		_pose()
-		rig.tick(real, blend, player)
+		rig.tick(real, arm_blend(blend), player)
 		_flash = maxf(0.0, _flash - real * 5.0)
 		if _glow:
 			var k: float = clampf(charge_fraction(), 0.0, 1.0)
-			_glow.emission_energy_multiplier = lerpf(0.3, cfg.glow_idle, k) * blend + cfg.glow_hit * (_flash * _flash + wind * 0.55)
+			_glow.emission_energy_multiplier = lerpf(0.3, cfg.glow_idle, k) * arm_blend(blend) + cfg.glow_hit * (_flash * _flash + wind * 0.55)
 			_glow.emission = cfg.glow_color.lerp(Color(1.0, 0.2, 0.1), 1.0 - k)
 
 

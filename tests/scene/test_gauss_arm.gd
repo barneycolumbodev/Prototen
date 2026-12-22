@@ -152,3 +152,22 @@ func test_rx9_and_the_arm_run_together() -> void:
 	await _deploy()
 	assert_true(td.is_running(), "still on after selecting and raising the arm")
 	assert_true(arm.is_running())
+
+
+func test_retracting_mid_deploy_folds_from_the_visible_pose() -> void:
+	arm.toggle()
+	for i: int in 5:
+		arm._process(arm.data.deploy_time * 0.05)
+	var start := arm.anim.current_animation_position
+	var glow := arm._glow.emission_energy_multiplier
+	assert_gt(start, 0.0)
+	arm.stop()
+	arm._process(arm.data.recover_time * 0.1)
+	assert_lt(arm.anim.current_animation_position, start, "no jump to full extension")
+	assert_almost_eq(arm.anim.current_animation_position, start * 0.9, 0.001)
+	assert_almost_eq(arm._glow.emission_energy_multiplier, glow, 0.001, "no charge flash on cancel")
+	assert_eq(arm.state, ActivePart.State.RECOVERING)
+	for i: int in 10:
+		arm._process(arm.data.recover_time * 0.1)
+	assert_eq(arm.state, ActivePart.State.COOLDOWN)
+	assert_false(arm.rig.visible)

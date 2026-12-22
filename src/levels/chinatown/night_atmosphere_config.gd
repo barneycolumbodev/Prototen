@@ -20,6 +20,8 @@ extends Resource
 @export var exposure: float = 1.35
 @export var lightmap_gain: float = 1.0
 @export var emission_gain: float = 1.0
+## Indirect irradiance in linear RGB. Falls off in direct pools of light.
+@export var shadow_bounce: Vector3 = Vector3.ZERO
 @export var ambient_color: Color = Color(0.09, 0.1, 0.15)
 @export var ambient_energy: float = 1.0
 @export var saturation: float = 1.08

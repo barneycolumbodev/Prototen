@@ -49,6 +49,7 @@ var _loaded: bool = false
 static var _preview: WeakRef
 var _prefetched: Dictionary[String, PackedScene] = {}
 var _model_nodes: Array[Node] = []
+var _display := Transform3D.IDENTITY
 var _rim: ShaderMaterial
 var _rim_meshes: Array[GeometryInstance3D] = []
 var _rim_tween: Tween
@@ -56,7 +57,8 @@ var _pending_colors: BodyColors
 var _slide: Node3D
 var _slide_rest: Vector3
 var _magazine: Node3D
-var _mag_rest: Vector3
+var _mag_rest: Transform3D
+var reload_motion := preload("res://src/player/reload_motion.gd").new()
 var _cover: Node3D
 var _cover_rest: Transform3D
 var _belt: Node3D
@@ -91,7 +93,7 @@ var _load_rest: Vector3
 var _pump: Node3D
 var _pump_rest: Vector3
 var _support: Node3D
-var _support_rest: Vector3
+var _support_rest: Transform3D
 ## The arms (every model after the gun): their meshes, for the lever hand bend.
 var _arm_roots: Array[Node] = []
 var _bend_ready: bool = false
@@ -220,6 +222,8 @@ func ensure_loaded() -> void:
 		var model: Node = scene.instantiate()
 		add_child(model)
 		_model_nodes.append(model)
+		if idx == 0:
+			preload("res://src/body/equipment_finish.gd").apply_weapon(model)
 		if idx > 0:
 			_arm_roots.append(model)
 			if config and (config.firing_hand_offset != Vector3.ZERO or config.support_hand_offset != Vector3.ZERO):
@@ -289,7 +293,7 @@ func ensure_loaded() -> void:
 	if _slide:
 		_slide_rest = _slide.position
 	if _magazine:
-		_mag_rest = _magazine.position
+		_mag_rest = _magazine.transform
 	if _cover:
 		_cover_rest = _cover.transform
 	if _belt:
@@ -307,7 +311,7 @@ func ensure_loaded() -> void:
 	if _pump:
 		_pump_rest = _pump.position
 	if _support:
-		_support_rest = _support.position
+		_support_rest = _support.transform
 	if _load_round:
 		_load_rest = _load_round.position
 		_load_round.visible = false
@@ -349,14 +353,12 @@ func ensure_loaded() -> void:
 		_reticle_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_reticle_mat.albedo_color = ReticleStyle.SEAGLASS
 		_reticle.material_override = _reticle_mat
-	if _lens:
-		var glass: StandardMaterial3D = StandardMaterial3D.new()
-		glass.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
-		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		glass.albedo_color = Color(0.45, 0.6, 0.75, 0.12)
-		glass.metallic = 0.6
-		glass.roughness = 0.05
-		glass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if _lens is MeshInstance3D:
+		var box: AABB = (_lens as MeshInstance3D).get_aabb()
+		var glass: ShaderMaterial = ShaderMaterial.new()
+		glass.shader = preload("res://src/weapons/reflex_glass.gdshader")
+		glass.set_shader_parameter(&"aperture", Vector4(box.get_center().z, box.get_center().y,
+				2.0 / maxf(box.size.z, 0.001), 2.0 / maxf(box.size.y, 0.001)))
 		_lens.material_override = glass
 	if _pending_colors:
 		_pending_colors.apply_to_model(self, false)
@@ -436,6 +438,8 @@ func unload_models() -> void:
 	_load_round = null
 	_pump = null
 	_support = null
+	reload_motion.reset()
+	_display = Transform3D.IDENTITY
 	_tint_mat = null
 	_mag_rounds = null
 	_rounds_mat = null
@@ -556,14 +560,33 @@ func set_slide(back: float) -> void:
 		_slide.position = _slide_rest + Vector3(-back, 0.0, 0.0)
 
 
-## Magazine travel away from the gun, metres, along `direction` (weapon
-## space; down for a pistol). The belt leaves with the box.
-func set_magazine_out(down: float, direction: Vector3 = Vector3.DOWN) -> void:
+## The free hand, box and belt follow the same reload clock. Apply after
+## the pump stroke so a shell-loading hand can leave its moving fore-end.
+func update_reload(m: GunMechanism, delta: float, one_handed: float) -> void:
+	if not reload_motion.update(m, config, delta):
+		return
+	if _support:
+		_support.transform = reload_motion.hand * _support_rest.translated(pump_position())
 	if _magazine:
-		_magazine.position = _mag_rest + direction.normalized() * down
-		_magazine.visible = down < 0.18
+		_magazine.transform = reload_motion.magazine * _mag_rest
 	if _belt:
-		_belt.visible = down < 0.02
+		_belt.visible = reload_motion.magazine.origin.length_squared() < 0.02 * 0.02
+	# Rotate the models around the firing grip, leaving the parent rig and
+	# projectile origins intact. A one-handed reload keeps its authored dip.
+	var amount := reload_motion.lift * (1.0 - one_handed)
+	_display = Transform3D.IDENTITY
+	if amount > 0.0:
+		var turn := Basis.from_euler(config.reload_turn_deg * deg_to_rad(amount))
+		var pivot := transform * m.data.grip_pivot
+		var offset := config.reload_lift * amount + pivot - turn * pivot
+		_display = transform.affine_inverse() * Transform3D(turn, offset) * transform
+	for model: Node in _model_nodes:
+		(model as Node3D).transform = _display
+
+
+## Cosmetic emitters follow the rendered gun, including a reload in progress.
+func model_transform() -> Transform3D:
+	return global_transform * _display
 
 
 ## Feed cover open angle (degrees about `hinge`: positive swings the front up,
@@ -590,7 +613,7 @@ func set_pump(back: float) -> void:
 	if _pump:
 		_pump.position = _pump_rest + Vector3(-back, 0.0, 0.0)
 	if _support:
-		_support.position = _support_rest + Vector3(-back, 0.0, 0.0)
+		_support.position = _support_rest.origin + Vector3(-back, 0.0, 0.0)
 
 
 func pump_position() -> Vector3:
@@ -598,7 +621,7 @@ func pump_position() -> Vector3:
 
 
 func support_position() -> Vector3:
-	return _support.position - _support_rest if _support else Vector3.ZERO
+	return _support.position - _support_rest.origin if _support else Vector3.ZERO
 
 
 ## Bolt travel back from rest, metres (weapon space −X).

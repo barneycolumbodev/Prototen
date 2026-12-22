@@ -161,3 +161,22 @@ func test_perfect_reload_flashes_then_double_punch_buffs_only_the_followup() -> 
 			var hit: BallisticHit = hits[0]
 			assert_almost_eq(hit.damage.amount, weapon.data.damage_for(hit.deposited()) * scale, 0.01)
 	EventBus.ballistic_hit.disconnect(record)
+
+
+func test_paired_shots_keep_both_flashes_then_clear() -> void:
+	Fx.enabled = true
+	Fx.clear()
+	var origins: Array[Vector3] = [Vector3(-0.15, 1.5, 0.0), Vector3(0.15, 1.5, 0.0)]
+	for p: Vector3 in origins:
+		Fx.muzzle_flash(Transform3D(Basis.IDENTITY, p), weapon.data)
+	var lit: Array[Vector3] = []
+	for flash: MeshInstance3D in Fx._flashes:
+		if flash.visible:
+			lit.append(flash.global_position)
+	assert_eq(lit.size(), 2)
+	for p: Vector3 in origins:
+		assert_true(lit.has(p), "each barrel has its own flash")
+	await wait_seconds(0.15)
+	for flash: MeshInstance3D in Fx._flashes:
+		assert_false(flash.visible)
+		assert_false(flash.is_processing())

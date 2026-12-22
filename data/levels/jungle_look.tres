@@ -4,8 +4,13 @@
 
 [resource]
 script = ExtResource("1")
-terrain_shadow_lift = 0.13
-world_shadow_lift = 0.28
-foliage_shadow_lift = 0.24
-foliage_gain = 1.48
+terrain_shadow_lift = 0.192
+world_shadow_lift = 0.346
+foliage_shadow_lift = 0.305
+foliage_gain = 1.42
+sun_color = Color(1, 0.953, 0.78, 1)
+sky_color = Color(0.705, 0.825, 0.935, 1)
+wind_strength = 0.14
+water_sky_horizon = Color(0.75, 0.817, 0.83, 1)
+water_sky_zenith = Color(0.262, 0.455, 0.69, 1)
 puddle_reflect = 0.68

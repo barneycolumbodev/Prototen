@@ -30,10 +30,9 @@ var open_amount: float = 0.0
 var leaves: Array[AnimatableBody3D] = []
 var _time: float = 0.0
 var _lantern: MeshInstance3D
-var _lantern_mat: StandardMaterial3D
 var _along: Vector3 = Vector3.RIGHT
 
-static var _brass: StandardMaterial3D
+static var _brass: ShaderMaterial
 
 
 func _ready() -> void:
@@ -43,16 +42,8 @@ func _ready() -> void:
 	into = into.normalized()
 	_along = into.cross(Vector3.UP).normalized()
 	if _brass == null:
-		_brass = StandardMaterial3D.new()
-		_brass.albedo_color = Color(0.74, 0.56, 0.3)
-		_brass.metallic = 0.65
-		_brass.roughness = 0.32
-		_brass.metallic_specular = 0.6
-		# The doors aren't in the baked lightmap: a little warm self-light stands
-		# in for the lift hall's downlights, so they read as brass, not black.
-		_brass.emission_enabled = true
-		_brass.emission = Color(0.36, 0.25, 0.12)
-		_brass.emission_energy_multiplier = 0.6
+		_brass = ShaderMaterial.new()
+		_brass.shader = preload("res://src/levels/hotel/lift_brass.gdshader")
 	for s: int in [-1, 1]:
 		var b: AnimatableBody3D = AnimatableBody3D.new()
 		b.name = "Leaf%s" % ("L" if s < 0 else "R")
@@ -89,12 +80,11 @@ func _ready() -> void:
 		leaves.append(b)
 	_lantern = MeshInstance3D.new()
 	var q: QuadMesh = QuadMesh.new()
-	q.size = Vector2(0.16, 0.12)
+	q.size = Vector2(0.46, 0.42)
 	_lantern.mesh = q
-	_lantern_mat = StandardMaterial3D.new()
-	_lantern_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_lantern_mat.albedo_color = Color(1.0, 0.25, 0.1)
-	_lantern.material_override = _lantern_mat
+	var indicator := ShaderMaterial.new()
+	indicator.shader = preload("res://src/levels/hotel/arrival.gdshader")
+	_lantern.material_override = indicator
 	_lantern.visible = false
 	add_child(_lantern)
 	_lantern.global_position = door_centre + Vector3.UP * 3.25 - into * 0.215 - _along * 0.45

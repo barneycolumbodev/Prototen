@@ -16,7 +16,7 @@ varying float near_fade;
 
 void vertex() {
 	life = INSTANCE_CUSTOM.y;
-	seed = INSTANCE_CUSTOM.x;
+	seed = INSTANCE_CUSTOM.x + life * 0.45;
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
 	float size = length(MODEL_MATRIX[0].xyz);
 	// Half the quad is the puff's radius.
@@ -30,7 +30,8 @@ void fragment() {
 	float r = length(UV - 0.5) * 2.0;
 	// Cheap puff (big overlapping quads: every instruction counts on Mali).
 	float n = 0.75 + 0.25 * sin(UV.x * 5.0 + seed * 6.3) * sin(UV.y * 4.0 - seed * 3.1);
-	float a = smoothstep(1.0, 0.2, r) * n * smoothstep(0.0, 0.15, life) * smoothstep(1.0, 0.5, life);
-	ALBEDO = tint;
+	float a = (1.0 - smoothstep(0.18, 1.0, r + (0.75 - n) * 0.58)) * n;
+	a *= smoothstep(0.0, 0.15, life) * (1.0 - smoothstep(0.46, 1.0, life));
+	ALBEDO = tint * (1.2 - 0.46 * UV.y);
 	ALPHA = a * 0.22 * near_fade;
 }

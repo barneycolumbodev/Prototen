@@ -43,25 +43,6 @@ def casing(v):
     return w.at(0.22, (0.0, one), (0.05 + 0.015 * v, one * 0.35), (0.07, roll))
 
 
-def shutter():
-    """A round into a roller shutter or a steel post: a thwack and a short
-    rattle of loose slats. Broadband and dead, not a bell."""
-    crack = w.band(w.noise(0.03), 1500, 9000) * w.env(0.03, 0.0002, 0.003)
-    thwack = w.band(w.noise(0.08), 180, 2400) * w.env(0.08, 0.0005, 0.012)
-    thump = w.band(w.noise(0.1), 60, 350) * w.env(0.1, 0.001, 0.02)
-    x = w.t(0.18)
-    rattle = w.band(w.noise(0.18), 500, 3500) * np.exp(-x / 0.04) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 38 * x)))
-    knock = damped(0.04, (420, 980), 0.008)
-    return w.at(0.22, (0, crack * 0.9), (0, thwack * 1.3), (0, thump * 1.2), (0.004, knock * 0.3), (0.01, rattle * 0.35))
-
-
-def sheet():
-    """Thin sheet metal / a panel: a flat tsk-thunk."""
-    tsk = w.band(w.noise(0.04), 2000, 10000) * w.env(0.04, 0.0002, 0.004)
-    flex = w.band(w.noise(0.07), 300, 2200) * w.env(0.07, 0.0005, 0.01)
-    return w.at(0.12, (0, tsk), (0, flex * 1.2), (0.002, damped(0.03, (760, 1650), 0.006) * 0.2))
-
-
 def ricochet(v):
     """A glancing round: a chip and a falling hiss of air (band-passed noise
     sweeping down), not a sine whine."""
@@ -90,8 +71,7 @@ def write_all():
     for v in (1, 2, 3):
         w.save(f"shell_{v}", casing(v), -12)
         w.save(f"ricochet_{v}", ricochet(v), -10)
-    w.save("impact_metal_1", shutter(), -3)
-    w.save("impact_can_1", sheet(), -5)
+    # Sheet and shutter impacts now come from build_contact_sfx.py.
     print("wrote dull metal sounds to", out)
 
 

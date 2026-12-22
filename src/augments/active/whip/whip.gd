@@ -51,6 +51,7 @@ func _ready() -> void:
 	cfg = data as WhipData
 	weapon = AugHit.weapon_named("MW-7 Monofilament Whip")
 	rig = ArmRig.make(player, cfg.scene, cfg.viewmodel, "WhipRig")
+	rig.physical_socket = true
 	if player == null:
 		add_child(rig)
 	_emitter = rig.part("emitter")
@@ -245,7 +246,7 @@ func _on_state_changed(s: State) -> void:
 
 
 func _on_blend(a: float) -> void:
-	rig.seek(a)
+	rig.seek(arm_blend(a))
 
 
 func root() -> Vector3:
@@ -320,7 +321,7 @@ func _pose(dt: float) -> void:
 	if controller.phase == WhipController.Phase.PREPARE:
 		pos.z += 0.045
 	rig.extra = Transform3D(Basis.from_euler(rotation), pos)
-	rig.tick(dt, blend, player)
+	rig.tick(dt, arm_blend(blend), player)
 
 
 func _on_active(real: float) -> void:
@@ -408,7 +409,7 @@ func _process(delta: float) -> void:
 	if not rig.visible:
 		return
 	if not was_active:
-		rig.tick(real, blend, player)
+		rig.tick(real, arm_blend(blend), player)
 	if state == State.RECOVERING and _live:
 		var r: Vector3 = root()
 		for i: int in sim.points.size():

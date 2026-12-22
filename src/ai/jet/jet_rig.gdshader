@@ -19,6 +19,7 @@ uniform vec3 rim_color : source_color = vec3(0.62, 0.72, 0.85);
 uniform float rim_strength = 0.8;
 uniform float rim_alive : hint_range(0.0, 1.0) = 1.0;
 uniform float fill_light = 0.3;
+#include "res://src/ai/character_light.gdshaderinc"
 // JetConfig selects the unit paint, pod trim and visor reflection tint.
 uniform vec3 paint_color : source_color = vec3(0.1, 0.35, 0.9);
 uniform vec3 accent_color : source_color = vec3(0.04, 0.08, 0.2);
@@ -74,11 +75,8 @@ void fragment() {
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	NORMAL_MAP = texture(normal_tex, UV).rgb;
-	float dist = length(VERTEX);
-	float rim = fres * fres * fres * rim_strength * rim_alive * (0.25 + 0.75 * smoothstep(4.0, 24.0, dist));
-	float fill = fill_light * (0.35 + 0.65 * facing) * (0.5 + 0.5 * smoothstep(3.0, 20.0, dist)) * (0.35 + 0.65 * rim_alive);
 	// Glowing metal: dull red where it's warm, orange-yellow at the lip.
 	// (Kept under 1: brighter tone-maps to a flat cream block, not hot metal.)
 	vec3 glow = mix(vec3(0.75, 0.1, 0.02), vec3(1.0, 0.42, 0.08), clamp((hot - 1.0) * 0.5, 0.0, 1.0));
-	EMISSION = rim_color * rim + col * fill + texture(emit_tex, UV).rgb + glow * min(hot, 3.0) * 0.28 + sheen * rim_alive;
+	EMISSION = character_light(col, NORMAL, facing, length(VERTEX), orm.r) + texture(emit_tex, UV).rgb + glow * min(hot, 3.0) * 0.28 + sheen * rim_alive;
 }

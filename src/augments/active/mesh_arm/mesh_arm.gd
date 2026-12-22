@@ -57,6 +57,7 @@ func _ready() -> void:
 	super._ready()
 	cfg = data as MeshArmData
 	rig = ArmRig.make(player, cfg.scene, cfg.viewmodel, "MeshArmRig")
+	rig.physical_socket = true
 	if player == null:
 		add_child(rig)
 	_root_node = rig.part("tendril_root")
@@ -149,7 +150,7 @@ func _on_state_changed(s: State) -> void:
 
 
 func _on_blend(a: float) -> void:
-	rig.seek(a)
+	rig.seek(arm_blend(a))
 
 
 ## The Clinch takes the man it holds (RB, docs/design.md §5.7c): he's let
@@ -309,7 +310,7 @@ func _process(delta: float) -> void:
 	var real: float = TimeControl.real_delta(delta)
 	if not rig.visible:
 		return
-	rig.tick(real, blend, player)
+	rig.tick(real, arm_blend(blend), player)
 	if state == State.RECOVERING:
 		tip = tip.lerp(root(), clampf(real * 16.0, 0.0, 1.0))
 	if _mesh.visible:
