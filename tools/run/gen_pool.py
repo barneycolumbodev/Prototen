@@ -218,6 +218,8 @@ ROSTER = [
     ("emp_specialist", 5.0, 12, 0.42, 0.02, 0.05, 1, 1, 12),
     # Shared slot for the ground and turbine variants, which use the same chassis.
     ("hk09", 5.0, 6, 0.75, 0.035, 0.1, 1, 1, 10),
+    # HK-12 heavy destroyer (owner, 2026-12-22; design §8.8k): rare, never beside another machine.
+    ("hk12", 8.0, 13, 0.12, 0.004, 0.05, 1, 1, 13),
 ]
 
 # Boss roles, in order (data/enemies/<role>.tres, each with a BossConfig).

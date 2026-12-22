@@ -810,7 +810,9 @@ func _on_navigation_baked(nm: NavigationMesh) -> void:
 func _wait_for_paths() -> void:
 	if not is_inside_tree():
 		return
-	if NavigationServer3D.map_get_closest_point_owner(get_world_3d().navigation_map, player_start) == nav_region.get_rid():
+	var m: RID = get_world_3d().navigation_map
+	# Asking before its first pass is an engine error.
+	if NavigationServer3D.map_get_iteration_id(m) > 0 and NavigationServer3D.map_get_closest_point_owner(m, player_start) == nav_region.get_rid():
 		connect_spawns()
 	else:
 		get_tree().create_timer(0.1).timeout.connect(_wait_for_paths)

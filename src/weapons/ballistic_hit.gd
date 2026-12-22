@@ -31,6 +31,9 @@ var distance: float = 0.0
 ## Intersected WoundTrack.Tissue flags on human contacts.
 var tissues: int = 0
 var damage: DamageInfo
+## What the shooter does to this round's effect on whoever it hits. Already in
+## `damage.amount`; the operative works from energy and applies it himself.
+var damage_scale: float = 1.0
 
 
 func deposited() -> float:

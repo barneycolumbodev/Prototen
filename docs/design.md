@@ -1349,6 +1349,7 @@ The three maps share a roster with different weights (§8.6). A check marks a bu
 | **MG42 Team (Gunner + Loader)** ✓ (owner, 2026-12-05; built 2026-12-05, §8.8f) | Two-person heavy weapons crew: one carries the bare MG42 out and the other carries the ammo crate; neither fires in transit. Once set down on the tripod they become a stationary target pinning open areas with sustained 7.62×51mm bursts. | 4.5 | 8 |
 | **Anti-Augment Specialist** ✓ | A blue EMP ring warns of a 25 kJ drain and 3.5 s shutdown. Leave before the pulse to dodge it. His backpack causes interference on the SD-3 link and SV-3 optics within 15 m. One per wave. | 5 | 12 |
 | **Attack dog** ✓ (owner, 2026-11-17; built 2026-11-17, §8.8b) | A German shepherd that gallops straight at you by scent, leaps the last metres and bites. Fast and low, a small target. | 1.5 | 6 |
+| **HK-12 heavy destroyer** ✓ (owner, 2026-12-22; §8.8k) | Rare Hunter-Killer: a wide, booted chassis with a 20 mm autocannon on the shoulder and an impact hammer. Slow to turn, very hard to put down. Never beside another machine. | 8 | 13 |
 | **Flamer** ✓ (owner, 2026-11-23; built 2026-11-23, §8.8c) | Agile street arsonist: sprints in fast, strafes while spraying a damaging fire stream from an aerosol can and lighter. Precision shots to the red/yellow can in his hand engulf him in a fireball and ignite nearby enemies. | 3 | 7 |
 
 
@@ -1429,9 +1430,11 @@ Both land hard, lift off and can fly boots first at the operative. A hit launche
 
 ### 8.8h Baseline HK-09 Hunter Killer
 
-In Sandbox, Chinatown, the Golden Dragon hotel and Red Teak reserve the first hidden spot with enough headroom after the opening jet trooper for a flying HK-09F. Ground and flight units alternate after that. Both share one living slot with at least 15 arrivals between deployments. In the Range, wave 5 introduces the ground HK-09 and wave 6 introduces the HK-09F. They alternate every wave from there. Survival uses its own roster.
+In Sandbox, Chinatown, the Golden Dragon hotel and Red Teak reserve the first hidden spot with enough headroom after the opening jet trooper for a flying HK-09F. Ground and flight units alternate after that. Both share one living slot with at least 15 arrivals between deployments. Now and then the HK-12 heavy destroyer (§8.8k) comes in between. In the Range, wave 5 introduces the ground HK-09 and wave 6 introduces the HK-09F. They alternate every wave from there, with the heavy in their place on every seventh. Survival uses its own roster.
 
 During its 0.78 m/s walk the HK-09 calls nearby humans into the fight and shares your position every 2.2 seconds. Watch the six stages light up on its left forearm. The cannon takes 1.4 seconds to accelerate an 18 g slug, commits to its aim for the final 0.32 seconds and can fire once every 3.6 seconds. Sidestep late or break sight early. After 4.8 seconds of support and any shot in progress it loads the springs, vents and pursues at 10 m/s for up to 3.6 seconds. Aim for the red scanner. The chassis takes 21% of incoming damage and the scanner takes 85%.
+
+**A hostile machine hits 15% softer than one you control** (owner, 2026-12-22: "tune all NPC hunter killers to do slightly less damage while keeping player hijacked ones the same"). `npc_damage` in `hk09.tres` and `hk12.tres` scales everything a hostile unit does to anyone: rail or cannon, saw or hammer, stomp or slam, ram, rockets and dive. A rail hit on you goes from about 142 to 121 before armour, the saw from 94 to 80. A machine under an RK-8, any mark, keeps the full numbers. Losing the saw struggle is still lethal.
 
 The HK-09 has **1,000 HP**. The amber chest lights show the remaining thirds of its health. After 12 seconds without damage, a blue nanite sweep signals regeneration at 20 HP per second. Any damage interrupts it. A BW-6 shield throw can bank off the chassis. A full direct throw deals 23.1 damage through armour and pushes it back slightly without interrupting its attack.
 
@@ -1459,7 +1462,7 @@ Recovery crews carried these command radios through the war that ravaged China. 
 
 [Watch the takeover and rail shot with audio](previews/rk8_transfer.mp4) · [RK-8 on the harness](previews/rk8_requisition_key.jpg) · [HK-09F over the range](previews/hk09f_requisition.jpg) · [Rocket impacts](previews/hk09f_salvo.jpg) · [HK-09 in saw range](previews/hk09_requisition.jpg)
 
-**Try a sortie.** Open the pause menu in the Sandbox test range with Wave mode off. Select **Hunter-Killer drill**. The range loans you a Mk III and holds the machine in the centre lane until you take control. The first drill uses the HK-09F. Stop Wave mode or clear the squad, then start another drill to switch chassis. Your previous loadout returns when the drill ends.
+**Try a sortie.** Open the pause menu in the Sandbox test range with Wave mode off. Select **Hunter-Killer drill**. The range loans you a Mk III and holds the machine in the centre lane until you take control. The first drill uses the HK-09F, then the HK-09, then the HK-12 heavy. Stop Wave mode or clear the squad, then start another drill to switch chassis. Your previous loadout returns when the drill ends.
 
 **Capture a live machine.** Install the RK-8 as an active, select its D-pad slot, centre the amber brackets on the scanner or chest and tap **LB**. Keep the same unit in sight until it answers. You can back out with LB. Lost sight, jamming and failed locks cost no charge. A collapsed or restarting machine cannot answer, nor can one that has you pinned under its saw.
 
@@ -1492,6 +1495,25 @@ Anyone firing back can still hit the machine. It keeps every dent, its weapon re
 **Survival.** Look for the key from wave 4, particularly on the Handler track. Wave 6 introduces the ground chassis, wave 7 the turbine frame. They share one slot, ground on even waves and flight on odd ones. A map needs a concealed spawn with enough overhead clearance.
 
 Both operators use the same [spring drive](../src/ai/hk09/ground.gd), [lift frame](../src/ai/hk09/flight.gd), armature, cover checks and damage rules. Only the pilot skips the charge: a machine under its own control still charges for 1.4 s with the coil whine as your warning, and both wait the same 2.2 s after a shot. While you pilot, the gun arm stays up on your aim, the view no longer zooms or slows as you pull the trigger, and a pull while the hull is still turning fires when it comes round. Tune the two drives in `data/enemies/hk09_ground.tres` and `data/enemies/hk09f.tres`, the scanner in `data/enemies/hk09.tres`, and radio marks in `tools/run/gen_pool.py`. The instrument lettering is built by `raw_assets/ui/hk09/build.py`.
+
+### 8.8k HK-12 heavy destroyer
+
+Owner, 2026-12-22: "a new hunter killer robot, the heavy destroyer, which rarely spawns, but has a heavier frame and sports a cyberpunk warhammer and a shoulder mounted auto cannon."
+
+[In the game](previews/hk12_ingame.jpg) · [From the pilot's seat](previews/hk12_requisition.jpg)
+
+A siege unit on the wide, booted chassis the HK-09 was slimmed down from. It stands 2.7 m tall in dark gunmetal with worn oxide on the shoulder. The baseline's mind drives it: it calls the squad in, walks its gun onto you, then charges.
+
+- **20 mm autocannon, left shoulder.** The feed motor spools for 0.55 s, then eight rounds at about 360 rpm, then two quiet seconds. The turret holds its line while the machine walks but swings at only 24° a second. Measured at 6 to 15 m: standing in the open costs up to 140 health a burst, strafing 16 to 67, sprinting across it 17 to 34. Get close and keep moving across it.
+- **Impact hammer.** A capacitor bank in the head idles cyan and burns white as the thrusters behind it light, 0.34 s before the blow. The **sweep** reaches 2.45 m and lands at 0.72 s: back out of it. The **slam** lands 2.1 m in front of it at 0.95 s and shakes the ground 3.6 m around that point: jump it, or be behind it. It turns with you for the first 62% of a wind-up, then it's committed. Both knock you flying. There is no RB struggle: you can't catch a hammer.
+- **Charge.** 5.4 m/s, half the HK-09's sprint, and it can't turn well. Its footsteps shake the view inside 13 m.
+- **Durability.** 1,900 HP behind the same armour (21% of incoming damage; the scanner 70%). A dropkick only staggers it from a body of 140 kg and 1.5 usable strength. The rescue chance is 35%. It goes down on one knee behind the hammer, shut down or dead.
+
+**Rare.** In Sandbox about one machine in six after the first is the heavy (`heavy_chance` in the maps' `*_spawns.tres`), never two in a row. In Survival it debuts on wave 13, then turns up in roughly 2 to 11% of waves, and never in a wave with another machine. In the Range it replaces the HK-09 every seventh wave.
+
+**Taking it over.** The RK-8 works on it. RT holds the trigger down through a 24-round belt, then 2.2 s to feed the next (the gauge is the belt); RB sweeps; LT slams; L3 charges.
+
+It is `HeavyDestroyer` (`src/ai/hk12/`) on top of `HunterKiller`: its own rig, armament and ground drive, the same orders, squad, rescue and requisition code. The hammer blows are whole-body clips from `raw_assets/characters/hunter_killer_heavy/motion.py`, played so the head lands when the wind-up ends. Tune it in `data/enemies/hk12.tres`, `hk12_ground.tres` and `weapons/autocannon_20mm.tres`. Tests: `tests/scene/test_hk12.gd`.
 
 ### 8.9 What was built first (2026-11-15)
 

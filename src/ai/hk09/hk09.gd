@@ -37,6 +37,13 @@ var _shell: MeshInstance3D
 var _finish: StandardMaterial3D
 var _scan: ShaderMaterial
 var _shutters: Array[MeshInstance3D] = []
+## Per chassis. The heavy (HK12) sets its own before _ready.
+var paces: Array[float] = SPEED
+var releases: Array[float] = RELEASE
+var landings: Array[StringName] = LAND
+var _jet_at := Vector3(0.04, -0.15, -0.115)
+var _cell_at := Vector3(0.0321, 0.08, 0.211)
+var _shell_name := "HK-09 Baseline"
 @onready var _model: Node3D = $Model
 @onready var _player: AnimationPlayer = $Model/AnimationPlayer
 
@@ -58,12 +65,12 @@ func _ready() -> void:
 		var rail := Basis(Quaternion(Vector3.UP, (knee.origin - ankle.origin).normalized()))
 		var jet := _steam(side)
 		jet.basis = knee.basis.inverse() * rail
-		jet.position = jet.basis * Vector3(side * 0.04, -0.15, -0.115)
+		jet.position = jet.basis * (_jet_at * Vector3(side, 1, 1))
 		mount.add_child(jet)
 		_vents.append(jet)
 	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	for clip: StringName in CLIPS:
-		if clip != &"Brace":
+		if clip != &"Brace" and _player.has_animation(clip):
 			_player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	_play(Mode.WALK)
 
@@ -100,7 +107,7 @@ func set_reserves(chest: HitboxPart, remaining: int) -> void:
 			var shutter := MeshInstance3D.new()
 			shutter.mesh = cover
 			shutter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			shutter.position = Vector3(side * 0.0321, 0.08, 0.211)
+			shutter.position = _cell_at * Vector3(side, 1, 1)
 			shutter.rotation.x = 0.18
 			chest.add_child(shutter)
 			_shutters.append(shutter)
@@ -108,9 +115,19 @@ func set_reserves(chest: HitboxPart, remaining: int) -> void:
 		_shutters[i].visible = i >= remaining
 
 
+## Everything that surrounds the scanner. A pilot hides it.
+func shell() -> MeshInstance3D:
+	return _model.find_child(_shell_name, true, false) as MeshInstance3D
+
+
+## In the middle of something the walk has to take over from.
+func busy() -> bool:
+	return mode != Mode.WALK
+
+
 func _prepare_finish() -> void:
 	if not _shell:
-		_shell = _model.find_child("HK-09 Baseline", true, false) as MeshInstance3D
+		_shell = shell()
 		# Only this unit's optic and chest cells go dark.
 		_finish = _shell.get_active_material(0).duplicate() as StandardMaterial3D
 		_finish.emission_enabled = false
@@ -235,7 +252,7 @@ func _physics_process(delta: float) -> void:
 		facing.y = rotate_toward(facing.y, target_yaw, 2.2 * delta)
 		global_rotation = facing
 		var alignment := maxf(0.0, global_basis.z.dot(offset.normalized()))
-		delta = minf(delta * alignment, gap / SPEED[Mode.WALK])
+		delta = minf(delta * alignment, gap / paces[Mode.WALK])
 	advance_gait(delta, true)
 
 
@@ -251,7 +268,7 @@ func advance_gait(delta: float, travel: bool = false) -> void:
 	_elapsed += delta
 	_player.advance(delta)
 	if travel:
-		translate(Vector3.BACK * SPEED[mode] * delta)
+		translate(Vector3.BACK * paces[mode] * delta)
 	_roll = move_toward(_roll, float(_side), delta / _interval)
 	var weight := smoothstep(0.0, 1.0, absf(_roll))
 	var angle := signf(_roll) * weight * PI * 0.5
@@ -273,12 +290,12 @@ func _footwork() -> void:
 		if not _loaded:
 			var toe := _skeleton.get_bone_global_pose(_toes[index]).origin
 			var point := _skeleton.to_global(toe)
-			Sfx.play_at(LAND[mode], point, -6.0 if walking else -1.6, 0.035)
+			Sfx.play_at(landings[mode], point, -6.0 if walking else -1.6, 0.035)
 			if not walking:
 				Fx.blade_strike(point, _model.global_basis.y, _model.global_basis.z)
 			_loaded = true
 			footfall.emit(mode, index == 0, point)
-		if age + 0.000001 < RELEASE[mode]:
+		if age + 0.000001 < releases[mode]:
 			break
 		var motor := _model.to_global(Vector3.UP * 0.94)
 		Sfx.play_at(&"hk09_swing" if walking else &"hk09_drive", motor,

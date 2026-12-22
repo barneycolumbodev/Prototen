@@ -16,6 +16,7 @@ var _salvo_forward := Vector3.ZERO
 var _rocket := 0
 var _next_rocket := 0.0
 var _friendly: WeaponData
+var _hostile: WeaponData
 var _rocket_mark: MeshInstance3D
 var _landing_mark: MeshInstance3D
 var _follow_up := false
@@ -162,6 +163,12 @@ func _fire_rocket(robot: HunterKiller) -> void:
 			_friendly = weapon.duplicate(true) as WeaponData
 			_friendly.bolt.warhead.self_blast_scale = 0.0
 		weapon = _friendly
+	else:
+		if _hostile == null:
+			_hostile = weapon.duplicate(true) as WeaponData
+			_hostile.bolt.body_damage *= robot.damage_scale()
+			_hostile.bolt.warhead.blast_damage *= robot.damage_scale()
+		weapon = _hostile
 	var muzzle := _pods[_rocket % _pods.size()].to_global(weapon.muzzle_point)
 	if not robot.clear_path(robot.chest_position(), muzzle):
 		return
@@ -216,7 +223,7 @@ func land(robot: HunterKiller) -> void:
 	if _dive_from - at.y < CFG.minimum_drop:
 		return
 	var scale := 0.0 if robot.hacked else CFG.impact_player_scale
-	Explosion.detonate(robot, at + Vector3.UP * 0.18, CFG.impact_radius, CFG.impact_damage,
+	Explosion.detonate(robot, at + Vector3.UP * 0.18, CFG.impact_radius, CFG.impact_damage * robot.damage_scale(),
 			robot, CFG.launcher, scale, true, robot)
 	if robot.piloted:
 		robot.impulse(1.0)

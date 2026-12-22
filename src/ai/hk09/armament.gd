@@ -67,6 +67,15 @@ var right: Arm
 func _init(sk: Skeleton3D) -> void:
 	skeleton = sk
 	_scanner = sk.find_bone("Scanner")
+	motor.bus = &"SFX"
+	motor.unit_size = 10.0
+	motor.max_distance = 65.0
+	sk.add_child(motor)
+	_fit()
+
+
+func _fit() -> void:
+	var sk := skeleton
 	rail = GUN.instantiate() as Node3D
 	cassette = SAW.instantiate() as Node3D
 	# glTF imports the finish in COLOR_0 but does not enable it on untextured PBR materials.
@@ -81,10 +90,6 @@ func _init(sk: Skeleton3D) -> void:
 	hinge.visible = false
 	coil.shader = preload("res://src/ai/hk09/induction.gdshader")
 	(rail.find_child("Induction", true, false) as MeshInstance3D).material_override = coil
-	motor.bus = &"SFX"
-	motor.unit_size = 10.0
-	motor.max_distance = 65.0
-	sk.add_child(motor)
 
 
 func sound(cue: StringName, duration: float) -> void:

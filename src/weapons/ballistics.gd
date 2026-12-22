@@ -784,6 +784,7 @@ func _contact(p: Projectile, res: Dictionary, space: PhysicsDirectSpaceState3D) 
 	hit.speed_out = p.velocity.length()
 	hit.damage = _make_damage(hit, collider)
 	hit.damage.amount *= p.damage_scale
+	hit.damage_scale = p.damage_scale
 	_push(collider, hit, p.mass_kg)
 	if collider.has_method(&"on_ballistic_hit"):
 		collider.call(&"on_ballistic_hit", hit)

@@ -1161,3 +1161,15 @@ Design §5.7e. [Before and after](previews/wall_clip.jpg).
 - **Look for** anything that now shows in front when it shouldn't: a hand over an enemy you're holding, a blade over a man you cut.
 - **Also fixed:** on the big maps the enemies' walking map was sometimes never taken in, which left them without paths and no HK-09 for the whole match. Found through a hotel test that failed in CI. The setup that failed 2 runs in 6 then passed all 18.
 - Notes from the owner:
+
+## 2026-12-22 — HK-12 heavy destroyer, softer Hunter-Killers (waiting for the owner)
+
+Design §8.8k. [In the game](previews/hk12_ingame.jpg) · [Piloting it](previews/hk12_requisition.jpg).
+
+- **See it without waiting:** the test range, Pause → Hunter-Killer drill, until the label says HK-12 / Heavy. You take it over with the Mk III, or disconnect (LB) and fight it.
+- **Fighting it:** move across the cannon, back out of the sweep, jump the slam. Is the hammer's warning (the white glow and the thruster) long enough? Is it too tough at 1,900 HP?
+- **Rarity:** about one machine in six in Sandbox, from wave 13 in Survival. Too rare, or not rare enough?
+- **All hostile Hunter-Killers hit 15% softer.** Yours don't. The saw struggle still kills if you lose it.
+- **Cloud checks:** walked out of all 18 hotel spawns, hunted the player down on the docks and at Red Teak. Not measured on the phone.
+- **Noticed, not changed:** on the docks every Hunter-Killer is nearly a black silhouette away from the lamps.
+- Notes from the owner:

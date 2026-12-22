@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="WeaponData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/weapons/weapon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "HK-12 autocannon"
+caliber = "20×42mm"
+automatic = true
+charge_time = 0.55
+fire_interval = 0.165
+bullet_mass_g = 30.0
+muzzle_velocity = 455.0
+drag_per_m = 0.0008
+max_range = 500.0
+max_penetrations = 3
+penetration_scale = 1.1
+max_ricochets = 1
+damage_per_joule = 0.025
+min_damage = 45.0
+impulse_scale = 16.0
+kill_throw = Vector2(7, 2.6)
+muzzle_point = Vector3(0, 0, 0.955)
+flash_color = Color(1, 0.74, 0.42, 1)
+flash_scale = 1.7
+flash_light_energy = 3.6
+smoke_per_shot = 2
+tracer_every = 1
+impact_fx_scale = 1.9
+sound_prefix = "hk12_cannon_"
+shot_volume_db = -2.0

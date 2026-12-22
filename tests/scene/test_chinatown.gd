@@ -106,6 +106,8 @@ func test_spawns_start_with_eight_out_of_sight() -> void:
 func test_flying_and_ground_hunters_share_the_cooldown_and_living_slot() -> void:
 	await NavWait.ready(map)
 	var wave := map.wave_mode
+	wave.config = wave.config.duplicate() as RollingSpawnConfig
+	wave.config.heavy_chance = 0.0
 	wave.start()
 	wave.set_process(false)
 	wave._spawn_role("gunman", wave.spawn_points[0])
@@ -124,6 +126,10 @@ func test_flying_and_ground_hunters_share_the_cooldown_and_living_slot() -> void
 	assert_eq(wave._next_role(), HunterKiller.ROLE)
 	wave._spawn_role(wave._next_role(), wave.spawn_points[1])
 	assert_null(wave.hunter.flight)
+	# The heavy destroyer comes between two turns and doesn't use one up.
+	wave.config.heavy_chance = 1.0
+	assert_eq(wave._after(HunterKiller.ROLE), HunterKiller.HEAVY_ROLE)
+	assert_eq(wave._after(HunterKiller.HEAVY_ROLE), HunterKiller.AIR_ROLE)
 	wave.stop()
 
 

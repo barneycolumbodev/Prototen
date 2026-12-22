@@ -9,6 +9,7 @@ cannon = ExtResource("2")
 health = 1000.0
 armor_scale = 0.21
 optic_scale = 0.85
+npc_damage = 0.85
 support_seconds = 4.8
 pursuit_seconds = 3.6
 command_interval = 2.2

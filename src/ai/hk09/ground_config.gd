@@ -8,6 +8,8 @@ extends Resource
 @export var braking: float
 @export_range(0, 1) var strafe_scale: float
 @export_range(0, 1) var reverse_scale: float
+## How far the hips sink per unit of extra stride length, so the feet still reach.
+@export var stride_drop: float = 0.17
 
 @export_group("Contact")
 @export var ram_run_up: float
@@ -20,6 +22,8 @@ extends Resource
 
 @export_group("Piston stomp")
 @export var stomp_radius: float
+## Where it lands: metres ahead of the chassis.
+@export var stomp_ahead: float = 0.0
 @export var stomp_height: float
 @export var stomp_windup: float
 @export var stomp_recovery: float

@@ -474,7 +474,7 @@ func target() -> Node3D:
 	var best_score: float = INF
 	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
 		var robot := n as HunterKiller
-		if robot and robot.alive and player.hand_free(&"right", self):
+		if robot and robot.alive and robot.grappleable() and player.hand_free(&"right", self):
 			var gap := robot.global_position - me
 			if absf(gap.y) > 1.25:
 				continue
