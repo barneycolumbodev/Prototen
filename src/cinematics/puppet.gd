@@ -77,6 +77,11 @@ var held: Held
 ## The ragdoll has him: `solve` leaves him alone and `point` reads the body.
 var limp: bool = false
 var fall: OperativeFall
+## Not his turn yet: his own clips have him (he's still on his way in).
+## `point` reads the skeleton and `solve` leaves him alone until `wake`.
+var asleep: bool = false
+## When the scene took him over (stage time).
+var woke: float = 0.0
 ## Seconds to come out of the pose he was in when the scene took him.
 var blend_time: float = 0.0
 ## Where the scene found him against where his keys start (stage metres, degrees).
@@ -167,11 +172,22 @@ func _capture() -> void:
 
 
 ## Starts from where he is now and eases onto his first key.
-func meet(stage: CineStage) -> void:
+func meet(stage: CineStage, now: float = 0.0) -> void:
 	var facing: float = (player.yaw - PI if player else enemy.global_rotation.y) - stage.yaw
-	start_offset = stage.xf.affine_inverse() * node().global_position - _v(&"root", 0.0)
+	start_offset = stage.xf.affine_inverse() * node().global_position - _v(&"root", now)
 	start_offset.y = 0.0
-	start_turn = rad_to_deg(angle_difference(deg_to_rad(_f(&"yaw", 0.0)), facing))
+	start_turn = rad_to_deg(angle_difference(deg_to_rad(_f(&"yaw", now)), facing))
+
+
+## Takes over an enemy who walked in on his own clips, from the pose he's in.
+func wake(stage: CineStage) -> void:
+	if not asleep:
+		return
+	asleep = false
+	woke = stage.t
+	enemy.body.set_puppet(true)
+	_capture()
+	meet(stage, woke)
 
 
 ## An enemy's gun hangs on his `weapon` bone, so his hand carries it.
@@ -195,7 +211,7 @@ func node() -> Node3D:
 ## World point `offset` (rest-pose axes, his size) from `bone`.
 func point(bone: StringName, offset: Vector3 = Vector3.ZERO) -> Vector3:
 	var i: int = _ids[bone]
-	if limp:
+	if limp or asleep:
 		var b: Transform3D = _limp_bone(bone)
 		return b.origin + b.basis.orthonormalized() * _rest[i].basis.inverse() * offset * _u * _size
 	return _xf * (_g[i].origin + _r[i] * offset * _u)
@@ -210,7 +226,7 @@ func _limp_bone(bone: StringName) -> Transform3D:
 ## The way `axis` (rest-pose axes) of `bone` points now, in the world.
 func axis(bone: StringName, dir: Vector3) -> Vector3:
 	var i: int = _ids[bone]
-	if limp:
+	if limp or asleep:
 		return (_limp_bone(bone).basis.orthonormalized() * _rest[i].basis.inverse() * dir).normalized()
 	return (_xf.basis * _r[i] * dir).normalized()
 
@@ -221,6 +237,8 @@ func ref(bone: StringName, offset: Vector3 = Vector3.ZERO) -> CineRef:
 
 ## The thing in his right hand, in the world.
 func held_transform() -> Transform3D:
+	if asleep and enemy.body.gun:
+		return enemy.body.gun.global_transform
 	if held == null:
 		return Transform3D(_xf.basis.orthonormalized(), point(&"hand.R"))
 	return _xf * held.pose
@@ -288,7 +306,7 @@ static func _gun(v: Variant) -> CineTool:
 
 ## Poses him for `t` seconds into the scene on `stage`.
 func solve(stage: CineStage, t: float, delta: float) -> void:
-	if limp or not is_instance_valid(skeleton):
+	if limp or asleep or not is_instance_valid(skeleton):
 		return
 	_time += delta
 	for s: StringName in _springs:
@@ -330,7 +348,7 @@ func _v(ch: StringName, t: float) -> Vector3:
 
 
 func _place(stage: CineStage, t: float, delta: float) -> void:
-	var early: float = 1.0 - PoseTrack.curve(&"io", t / start_time) if start_time > 0.0 else 0.0
+	var early: float = 1.0 - PoseTrack.curve(&"io", (t - woke) / start_time) if start_time > 0.0 else 0.0
 	var root: Vector3 = _v(&"root", t) + start_offset * early
 	var yaw: float = deg_to_rad(_f(&"yaw", t) + start_turn * early)
 	var at: Vector3 = stage.xf * root
@@ -658,7 +676,7 @@ func _note_misses(stage: CineStage, t: float) -> void:
 
 
 func _write(t: float) -> void:
-	var w: float = PoseTrack.curve(&"io", t / blend_time) if blend_time > 0.0 and not _from_rot.is_empty() else 1.0
+	var w: float = PoseTrack.curve(&"io", (t - woke) / blend_time) if blend_time > 0.0 and not _from_rot.is_empty() else 1.0
 	for i: int in _parent.size():
 		var q: Quaternion
 		if _parent[i] < 0:
@@ -682,6 +700,6 @@ func _write(t: float) -> void:
 
 ## Back to the pose the game expects to start from.
 func release() -> void:
-	if limp or not is_instance_valid(skeleton):
+	if limp or asleep or not is_instance_valid(skeleton):
 		return
 	skeleton.set_bone_pose_position(_ids[&"hips"], _rest_local[_ids[&"hips"]].origin)

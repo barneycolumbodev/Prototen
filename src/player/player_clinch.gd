@@ -704,7 +704,9 @@ func _struggle(real: float) -> void:
 		_rumble(Vector3(0.85, 1.0, 0.2))
 		cancel()
 	elif elapsed >= 1.0:
+		var robot: HunterKiller = hunter
 		cancel()
+		player.note_hurt(&"saw", robot, player.camera().global_position, -toward, player.health)
 		player.take_damage(player.health + player.overshield + 1.0, toward.normalized())
 
 

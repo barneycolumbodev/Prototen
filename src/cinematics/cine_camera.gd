@@ -37,7 +37,8 @@ var _ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.new()
 
 
 func _init() -> void:
-	near = 0.04
+	# Any closer and the blood on the floor fights with the floor from two metres up.
+	near = 0.12
 	far = 600.0
 	top_level = true
 	_ray.collision_mask = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS

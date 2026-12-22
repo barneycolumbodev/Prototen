@@ -255,6 +255,10 @@ func _ready() -> void:
 			var cine: CinemaDemo = CinemaDemo.new()
 			cine.room = self
 			add_child(cine)
+		elif arg == "--demo=death":
+			var dying: DeathDemo = DeathDemo.new()
+			dying.room = self
+			add_child(dying)
 		elif arg == "--demo=snatch":
 			var snd: SnatchDemo = SnatchDemo.new()
 			snd.room = self

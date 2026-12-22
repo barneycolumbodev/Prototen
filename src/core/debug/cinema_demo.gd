@@ -116,6 +116,7 @@ func _sheet(stage: CineStage, id: String) -> void:
 	var shots: Array[Image] = []
 	var times: PackedStringArray = PackedStringArray()
 	var misses: Array[Puppet] = stage.actors.duplicate()
+	# A death holds its last shot: it's over when its length is.
 	while is_instance_valid(stage) and not stage.done and shots.size() < n:
 		var due: float = lerpf(from, to, (shots.size() + 0.5) / n)
 		if stage.t >= due:
@@ -123,7 +124,7 @@ func _sheet(stage: CineStage, id: String) -> void:
 			times.append("%.2f" % stage.t if is_instance_valid(stage) else "end")
 		else:
 			await get_tree().process_frame
-	while is_instance_valid(stage) and not stage.done:
+	while is_instance_valid(stage) and not stage.done and not (stage.holds and stage.t >= stage.length):
 		await get_tree().process_frame
 	for a: Puppet in misses:
 		for ch: StringName in a.worst_miss:
