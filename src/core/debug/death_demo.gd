@@ -35,6 +35,8 @@ func _death(id: String) -> void:
 	if _opt("mate", "") != "":
 		mate = _dressed("gunman", _player.global_position + ahead * 5.0 + Vector3(1.2, 0.0, 0.0), 7)
 		mate.face(atan2(-ahead.x, -ahead.z))
+	if from is Enemy and ((from as Enemy).jet or (from as Enemy).mg):
+		await _set_up(from as Enemy)
 	await _wait(26)
 	var d: PlayerDeath = _player.death
 	d.cfg = d.cfg.duplicate() as DeathConfig
@@ -62,10 +64,37 @@ func _death(id: String) -> void:
 	await _wait(4)
 	print("capture: back: alive=%s input=%s scene=%s eye=%s hud=%s speed=%.2f" % [not _player.dead, _player.input_enabled, _player.scene,
 			_player.camera().current, get_viewport().canvas_cull_mask != CineStage.CINEMA_LAYER, Engine.time_scale])
-	for n: Node3D in [from, mate]:
-		if is_instance_valid(n):
-			n.queue_free()
+	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+		n.queue_free()
+	if is_instance_valid(from):
+		from.queue_free()
 	await _wait(2)
+
+
+## A machine gun on its tripod with its second man, or a jet trooper up in the air.
+func _set_up(e: Enemy) -> void:
+	_player.invulnerable = true
+	var team: Squad = Squad.new()
+	add_child(team)
+	team.set_player(_player)
+	var men: Array[Enemy] = [e]
+	if e.mg:
+		var l: Enemy = _dressed("mg42_loader", e.global_position + e.global_basis.x * 0.9, 23)
+		l.face(e.rotation.y)
+		MgTeam.link(e, l)
+		men.append(l)
+	for m: Enemy in men:
+		team.add(m)
+		m.passive = false
+		m.awareness = 1.0
+		m.last_known = _player.global_position
+		m._enter(Enemy.State.COMBAT)
+	for i: int in 600:
+		if (e.mg and e.mg.is_deployed()) or (e.jet and e.jet.phase == JetBrain.Phase.HOVER):
+			break
+		await get_tree().physics_frame
+	print("capture: set up: %s" % ["deployed" if e.mg and e.mg.is_deployed() else ("in the air" if e.jet and e.jet.flying() else "no")])
+	_player.invulnerable = false
 
 
 ## `--blade=hatchet|cleaver` picks what a Hatchet Man carries.

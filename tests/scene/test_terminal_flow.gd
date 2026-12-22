@@ -162,7 +162,8 @@ func test_wave_clear_partial_heal_terminal_shopping_overshield_and_profile() -> 
 
 	# Death -> RunOverScreen Retry & Main Menu + RunProfile saved to disk!
 	map.player.take_damage(99999.0, Vector3.FORWARD)
-	await wait_until(func() -> bool: return run.over_screen.visible, 4.0)
+	# He dies first (docs/design.md §5.11).
+	await wait_until(func() -> bool: return run.over_screen.visible, 8.0)
 	assert_true(run.over_screen.visible, "RunOverScreen shows on death")
 	assert_eq(RadioDirector.subtitle, "")
 	assert_true(RadioDirector.played_this_run.is_empty())
