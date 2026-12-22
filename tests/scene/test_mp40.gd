@@ -129,6 +129,8 @@ func test_the_bolt_runs_forward_every_shot_and_the_empty_reload_cocks_it() -> vo
 	assert_true(weapon.mechanism.empty_reload, "an empty reload")
 	var m: GunMechanism = weapon.mechanism
 	assert_almost_eq(m.reload_duration() * m.reload_rate, weapon.data.reload_empty_time, 0.05, "the long reload")
-	await wait_seconds(m.reload_duration() + 0.4)
+	# By the gun's own state: on a slow machine the game runs behind the clock.
+	await wait_until(func() -> bool: return m.state == GunMechanism.State.READY, 12.0)
+	await wait_physics_frames(12)
 	assert_eq(weapon.mechanism.loaded(), 32, "32 again, still no +1")
 	assert_almost_eq(slide.position.x, rest_x, 0.002, "cocked")
