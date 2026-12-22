@@ -4,7 +4,23 @@ Written 2026-12-22, after a review of PR #104 ("Polish GRAFT lighting, character
 
 **Rule for every item: no gameplay changes.** Damage, timings, recoil, spread, movement speeds, AI decisions, spawns, prices and drops stay exactly as they are. Anything that could change how the game plays goes in as a setting that defaults to today's behaviour, or it isn't in this plan.
 
-**Status:** a plan. Nothing below is built except where it says "done". The owner decides what starts.
+**Status, 2026-12-22 (first session, stopped early when the owner's usage ran out).** The owner asked for all seven phases. Built so far:
+
+| Item | State | Still open |
+|---|---|---|
+| A1, A2 | Built. Import, four test jobs, APK and publish run side by side; the release notes open with the failing tests. Tests run at a fixed 60 steps a second (`TimeControl.now_ms()`). | Three clean runs in a row |
+| A3 | Built: the import is cached between runs and tried twice | Ten runs without a stall |
+| A4 | Built: Pause → Benchmark, all three maps, one text file in Download and on the clipboard | The owner's numbers |
+| A5, B1, B3 | See the image notes below | A phone run each |
+| B7 | Replaced: the XS-4 Switchback is a real active now, and its marker shows only while LB is held (design §3.4f) | |
+| C1 | Built (design §5.8): men, dogs, robots, bodies, casings and thrown weapons are drawn between steps | A look at 120 Hz |
+| C2, C3 | Part: sounds load on a thread at start, and bodies and guns are prepared before the first wave. Worst frame in the cloud 178 ms → 15 ms | Shaders, the loading screen, the automatic 40/30 step |
+| D1, D3 | Built. Listen: [gun handling](previews/polish2/d1_own_hands.ogg), [impacts](previews/polish2/d3_impacts.ogg) | The owner's ear; nobody has listened yet |
+| D2 | Draft that doesn't compile yet: [`wip/d2_mix.patch`](wip/d2_mix.patch) | Finish it |
+| E1, E2 | Built: `Rumble` and the camera budget, with Vibration and Camera motion under Pause → Preferences | Playtest |
+| C5 | Draft in commit `295f2ab` (`frame_pacer.gd`); `HeatGuard` only reads the phone's heat for the benchmark | |
+| B2, B4, B5, B6, A6, C4, D4, D6, D7, E3 to E6, F1 to F7, G1 to G6 | Not started. `Settings.CHOICES` and `Glyphs` already hold the values F3 and F4 need, but nothing reads most of them yet | |
+| D5 | Not started: paid, needs the owner's yes | |
 
 ---
 

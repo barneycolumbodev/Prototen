@@ -87,6 +87,7 @@ func test_spawns_start_with_eight_out_of_sight() -> void:
 	map.wave_mode.hunter_spawned.connect(func(h: HunterKiller) -> void:
 		seen.append(RollingSpawner.sees(space, map.player.camera().global_position, h.global_position))
 		dist.append(h.global_position.distance_to(map.player.global_position)))
+	map.wave_mode.use_seed(4)  # the same eight every run: none of them shoots another
 	map.wave_mode.start()
 	await wait_seconds(cfg.spawn_gap * cfg.start_count + 2.0)
 	assert_eq(map.wave_mode.spawned_total, cfg.start_count)

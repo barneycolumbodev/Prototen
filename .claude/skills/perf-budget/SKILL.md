@@ -30,7 +30,7 @@ Target: Moto G 5G (2025) — Dimensity 6300, Mali-G57 MC2, 4 GB RAM, 720×1604 a
 - `Performance.TIME_PROCESS` / `TIME_PHYSICS_PROCESS` report the worst frame of the last second, not an average. Don't average them.
 - 2026-11-12 cloud baseline (8 men fighting, Xeon 2.3 GHz): ~0.55 ms process per frame, ~1.8 ms with a physics tick; spikes were mesh merges (8–15 ms at a first cut, 5–10 ms at a spawn), now 1–3 ms and 3–6 ms.
 - In-game debug overlay (on by default in debug builds): FPS, frame time avg/max, draw calls, primitives, memory, enemies/ragdolls/decals counts, renderer.
-- Pause menu → "Run benchmark": fixed 20 s camera sweep of the test room; shows avg/p95/p99 frame time and saves JSON to `user://bench/`. The owner runs it once per renderer (Mobile and Compatibility, switched in the pause menu, then restart the app) and sends a screenshot.
+- Pause menu → "Benchmark" (`BenchFight`): the same 90-second fight on all three maps. Average and slowest 1 % of frames, GPU time, memory and heat go into a text file in Download and onto the clipboard; the owner pastes it into the chat.
 - When measurements arrive: update the table above **and** CLAUDE.md §8 in the same commit, and add a playtest-log entry.
 
 ## Rules of thumb
