@@ -16,9 +16,13 @@ the same way. This compares each cue between every pair of guns and averages:
 
 Usage: python3 raw_assets/audio/likeness.py [folder or git revision ...]
        [--guns=,mp5_,aug_] [--cues=dry_fire,mag_in] [--target=0.16] [--all]
+       [--materials]
 Defaults to assets/audio/sfx and the six guns of the plan's figures. --all takes
 every gun that has the cue and lists the closest pairs. With --target, exits 1
-if any cue's mean `wave` is over it in the last folder.
+if any cue's mean `wave` is over it in the last folder. --materials compares
+what rounds hit instead, on `ear` alone and only above 500 Hz (what a phone
+speaker plays): for each material, the one it is nearest to, against how alike
+its own takes are. A material should be nearer to itself than to any other.
 """
 from itertools import combinations
 from pathlib import Path
@@ -81,10 +85,25 @@ def folder(source, scratch):
     names = subprocess.run(["git", "ls-tree", "-r", "--name-only", source, BANK], check=True,
                            capture_output=True, text=True).stdout.split("\n")
     for name in names:
-        if name.endswith(".wav") and any(c in name for c in CUES):
+        if name.endswith(".wav") and any(c in name for c in CUES + ["impact_"]):
             data = subprocess.run(["git", "show", f"{source}:{name}"], check=True, capture_output=True).stdout
             (out / Path(name).name).write_bytes(data)
     return out
+
+
+def materials(source, path):
+    """Above 500 Hz: is each material nearer to its own takes than to the others?"""
+    takes = {}
+    for p in sorted(path.glob("impact_*_[0-9].wav")):
+        x = signal.sosfilt(signal.butter(4, 500, "high", fs=SR, output="sos"), load(p))
+        takes.setdefault(p.stem[7:-2], []).append(bands(x)[2:])
+    mean = np.mean([b for t in takes.values() for b in t], axis=0)
+    print(source)
+    for a, own in takes.items():
+        others = {b: np.mean([ear(x - mean, y - mean) for x in own for y in t]) for b, t in takes.items() if b != a}
+        near = max(others, key=others.get)
+        itself = [ear(x - mean, y - mean) for x, y in combinations(own, 2)]
+        print(f"  {a:13s} itself {np.mean(itself) if itself else 1:+.2f}  nearest other {near} {others[near]:+.2f}")
 
 
 def option(name, default):
@@ -102,6 +121,10 @@ def main():
     over = []
     with tempfile.TemporaryDirectory() as scratch:
         dirs = [(s, folder(s, scratch)) for s in sources]
+        if "--materials" in sys.argv:
+            for source, path in dirs:
+                materials(source, path)
+            return
         for cue in cues:
             sets = []
             for source, path in dirs:
