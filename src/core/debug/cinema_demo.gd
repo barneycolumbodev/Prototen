@@ -53,16 +53,45 @@ func _place() -> Vector4:
 	return Vector4(p[0].to_float(), p[1].to_float(), p[2].to_float(), p[3].to_float())
 
 
+## The gun each move was made for, by the start of its name.
+const GUNS: Dictionary[String, String] = {
+	"shotgun": "spas12", "rifle": "aug", "long": "aug", "heavy": "mg42", "mg": "mg42", "smg": "mp5",
+	"magnum": "magnum44", "slagger": "slagger", "bolter": "bolter", "amr": "kestrel", "m32": "m32",
+}
+
+
 func _arm(id: StringName) -> void:
-	var gun: String = _opt("gun", "")
-	if gun == "":
-		gun = "spas12" if String(id).begins_with("shotgun") else ("aug" if String(id).begins_with("rifle") else ("mg42" if String(id).begins_with("heavy") else "pistol_57"))
+	var kind: String = String(id).get_slice("_", 0)
+	var usual: String = "fire_axe" if kind == "axe" else ("cleaver" if kind == "cleaver" else "")
+	var blade: String = _opt("blade", usual)
+	_player.melee_weapon.unequip()
+	if blade != "":
+		_player.melee_weapon.equip(load("res://data/weapons/snatched/%s.tres" % blade) as MeleeWeaponData)
+		return
+	var gun: String = _opt("gun", GUNS[kind] if GUNS.has(kind) else "pistol_57")
 	var w: PlayerWeapon = _player.weapon()
 	for i: int in w.slots.size():
 		if w.slots[i].data.resource_path.get_file().get_basename() == gun:
 			w.select_now(i)
 			return
 	push_warning("cinema: no gun %s" % gun)
+
+
+## Whose moves start behind him, or with him on the floor.
+func _behind(id: StringName) -> bool:
+	return _opts.has("behind") or id in [&"pistol_nape", &"long_back", &"cleaver_throat", &"neck_snap"]
+
+
+func _state(id: StringName) -> Enemy.State:
+	var usual: String = "crawl" if String(id).begins_with("prone") or id in [&"axe_log", &"cleaver_spine"] else "surrender"
+	match _opt("victim", usual):
+		"crawl":
+			return Enemy.State.CRAWL
+		"gut":
+			return Enemy.State.GUT
+		"cower":
+			return Enemy.State.COWER
+	return Enemy.State.SURRENDER
 
 
 func _man(at: Vector3, seed_value: int) -> Enemy:
@@ -85,10 +114,10 @@ func _execution(id: StringName) -> void:
 	_arm(id)
 	var ahead: Vector3 = Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var e: Enemy = _man(_player.global_position + ahead * 1.5, 31 + id.hash() % 40)
-	e.face(atan2(-ahead.x, -ahead.z))
+	var away: float = 1.0 if _behind(id) or _state(id) == Enemy.State.CRAWL else -1.0
+	e.face(atan2(ahead.x * away, ahead.z * away))
 	await _wait(20)
-	var want: String = _opt("victim", "surrender")
-	e._enter(Enemy.State.CRAWL if want == "crawl" else (Enemy.State.GUT if want == "gut" else (Enemy.State.COWER if want == "cower" else Enemy.State.SURRENDER)))
+	e._enter(_state(id))
 	await _wait(24)
 	var ex: PlayerExecution = _player.execution
 	if not ex.begin(e, id):

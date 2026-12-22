@@ -65,7 +65,7 @@ static func detonate(world: Node3D, at: Vector3, radius: float, damage: float, s
 			var dist: float = drone.global_position.distance_to(at)
 			if dist < radius and _clear(space, at, drone.global_position):
 				drone.hurt(damage * (1.0 - pow(dist / radius, 1.5)))
-	for n: Node in tree.get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(tree):
 		var e: Enemy = n as Enemy
 		if e == null or not e.alive or e == exclude:
 			continue
@@ -151,7 +151,7 @@ static func fragments(world: Node3D, at: Vector3, normal: Vector3, g: GrenadeDat
 	last_scattered = 0
 	last_player_fragments = 0
 	var volley: int = 0
-	for node: Node in tree.get_nodes_in_group(&"enemies"):
+	for node: Node in Enemy.in_reach(tree):
 		var e: Enemy = node as Enemy
 		if e == null or not e.alive:
 			continue

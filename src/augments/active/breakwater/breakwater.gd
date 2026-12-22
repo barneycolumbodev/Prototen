@@ -206,7 +206,7 @@ func _physics_process(delta: float) -> void:
 	_distance += step
 	wall.global_position += motion
 	_catcher.center += motion
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(get_tree()):
 		if n in _struck:
 			continue
 		var at: Vector3 = FieldImpact.center(n)

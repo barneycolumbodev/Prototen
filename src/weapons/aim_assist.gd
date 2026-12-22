@@ -46,8 +46,10 @@ func apply(player: Player, rate: Vector2, delta: float) -> Vector2:
 				continue
 		var enemy: Enemy = node as Enemy
 		if enemy != null:
-			if not enemy.alive or enemy.state == Enemy.State.SURRENDER:
+			if not enemy.alive:
 				continue
+			# A man who's given up draws the aim too, but never off one who hasn't.
+			var last: float = 2.0 if enemy.out_of_fight() else 1.0
 			for k: int in 2:
 				var p: Vector3 = enemy.body.head_position() if k == 0 else enemy.body.chest_position()
 				var to: Vector3 = p - eye
@@ -56,8 +58,8 @@ func apply(player: Player, rate: Vector2, delta: float) -> Vector2:
 					continue
 				var angle: float = rad_to_deg(forward.angle_to(to))
 				var radius: float = slowdown_radius * clampf(10.0 / dist, 0.35, 2.5)
-				if angle < radius and angle < best_angle and has_line_of_sight(player, eye, p, node):
-					best_angle = angle
+				if angle * last < radius and angle * last < best_angle and has_line_of_sight(player, eye, p, node):
+					best_angle = angle * last
 					best = p
 					best_radius = radius
 			continue

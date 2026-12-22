@@ -42,7 +42,7 @@ func trace(start: Vector3, dir: Vector3, reach: float) -> Contact:
 		var point: Vector3 = wall.position
 		hit.distance = start.distance_to(point)
 		hit.normal = wall.normal
-	var candidates: Array[Node] = player.get_tree().get_nodes_in_group(&"enemies")
+	var candidates: Array[Node] = Enemy.in_reach(player.get_tree())
 	for n: Node in candidates:
 		if n in struck:
 			continue

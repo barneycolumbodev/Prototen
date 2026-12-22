@@ -554,7 +554,7 @@ func aim_area() -> Array:
 ## Living enemies with a body part inside the disc round `at`.
 func bodies_in(at: Vector3, radius: float) -> Array[Enemy]:
 	var out: Array[Enemy] = []
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(get_tree()):
 		var e: Enemy = n as Enemy
 		if e == null or not e.alive:
 			continue

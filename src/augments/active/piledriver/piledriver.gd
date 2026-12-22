@@ -138,7 +138,7 @@ func _punch() -> void:
 	var aim: Vector3 = -cam.global_basis.z
 	var best: Node
 	var score: float = INF
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(get_tree()):
 		var at: Vector3 = FieldImpact.center(n)
 		if not at.is_finite():
 			continue
@@ -181,7 +181,7 @@ func _release() -> void:
 	EventBus.blast_heard.emit(player, at, 1.0)
 	rumble(0.85, 0.95, 0.24)
 	player.add_shake(0.65 + fraction * 0.45)
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(get_tree()):
 		var point: Vector3 = FieldImpact.center(n)
 		if not point.is_finite():
 			continue

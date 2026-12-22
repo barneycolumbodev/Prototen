@@ -14,6 +14,8 @@ var blade: StringName = &""
 var parts: Dictionary[StringName, ActivePart] = {}
 ## Flat on the floor (crawling), not on his knees.
 var prone: bool = false
+## The operative came up behind him.
+var behind: bool = false
 ## A drop beside him: the way over it (flat, unit), or zero. `ledge_water`:
 ## there's water at the bottom.
 var ledge: Vector3 = Vector3.ZERO
@@ -34,6 +36,9 @@ static func read(p: Player, e: Enemy) -> ExecContext:
 	c.player = p
 	c.victim = e
 	c.prone = e.state == Enemy.State.CRAWL
+	var to_me: Vector3 = p.global_position - e.global_position
+	to_me.y = 0.0
+	c.behind = to_me.length() > 0.05 and e.global_basis.z.dot(to_me.normalized()) < -0.25
 	if p.melee_weapon and p.melee_weapon.is_active():
 		c.blade = p.melee_weapon.data.weapon_id
 	elif p.weapon() and not (p.weapon().slots.is_empty() and not p.weapon().is_snatched_active()):

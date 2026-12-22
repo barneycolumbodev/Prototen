@@ -3,19 +3,95 @@ extends RefCounted
 ## Executions with the gun in the operative's hands (docs/design.md §5.10).
 
 static func moves() -> Array[ExecMove]:
+	var g: ExecMove.Pillar = ExecMove.Pillar.GUN
 	return [
-		ExecMove.make(&"pistol_chin", ExecMove.Pillar.GUN, _sidearm_kneeling, _pistol_chin),
-		ExecMove.make(&"shotgun_boot", ExecMove.Pillar.GUN, _shotgun, _shotgun_boot),
+		ExecMove.make(&"pistol_chin", g, _sidearm, _pistol_chin),
+		ExecMove.make(&"pistol_three", g, _semi_sidearm, _pistol_three),
+		ExecMove.make(&"pistol_nape", g, _sidearm_behind, _pistol_nape),
+		ExecMove.make(&"magnum_brow", g, _magnum, _magnum_brow, 2.0),
+		ExecMove.make(&"slagger_core", g, _slagger, _slagger_core),
+		ExecMove.make(&"smg_zipper", g, _smg, _smg_zipper),
+		ExecMove.make(&"shotgun_boot", g, _shotgun, _shotgun_boot),
+		ExecMove.make(&"shotgun_lift", g, _shotgun, _shotgun_lift),
+		ExecMove.make(&"rifle_butt", g, _rifle, _rifle_butt),
+		ExecMove.make(&"rifle_brow", g, _rifle, _rifle_brow),
+		ExecMove.make(&"long_back", g, _long_behind, _long_back),
+		ExecMove.make(&"prone_point", g, _prone, _prone_point, 0.7),
+		ExecMove.make(&"heavy_club", g, _heavy, _heavy_club),
+		ExecMove.make(&"mg_shred", g, _mg, _mg_shred, 2.0),
+		ExecMove.make(&"bolter_verdict", g, _bolter, _bolter_verdict, 2.0),
+		ExecMove.make(&"amr_halve", g, _amr, _amr_halve),
+		ExecMove.make(&"m32_gift", g, _m32, _m32_gift, 2.0),
 	]
 
 
-static func _sidearm_kneeling(c: ExecContext) -> bool:
-	return c.gun != null and c.gun.sidearm
+# ------------------------------------------------------------------ who carries what
+
+static func _on_knees(c: ExecContext) -> bool:
+	return not c.prone and not c.behind
+
+
+static func _sidearm(c: ExecContext) -> bool:
+	return ExecKit.one_handed(c) and _on_knees(c) and ExecKit.gun_id(c) != &"slagger"
+
+
+static func _sidearm_behind(c: ExecContext) -> bool:
+	return ExecKit.one_handed(c) and c.behind and not c.prone and ExecKit.gun_id(c) != &"slagger"
+
+
+static func _semi_sidearm(c: ExecContext) -> bool:
+	return _sidearm(c) and ExecKit.gun_id(c) != &"magnum44"
+
+
+static func _magnum(c: ExecContext) -> bool:
+	return ExecKit.gun_id(c) == &"magnum44" and _on_knees(c)
+
+
+static func _slagger(c: ExecContext) -> bool:
+	return ExecKit.gun_id(c) == &"slagger" and not c.prone
+
+
+static func _smg(c: ExecContext) -> bool:
+	return c.gun_is(WeaponData.WeaponClass.HANDGUN) and not c.gun.sidearm and _on_knees(c)
 
 
 static func _shotgun(c: ExecContext) -> bool:
-	return c.gun_is(WeaponData.WeaponClass.SHOTGUN)
+	return c.gun_is(WeaponData.WeaponClass.SHOTGUN) and _on_knees(c)
 
+
+static func _rifle(c: ExecContext) -> bool:
+	return c.gun_is(WeaponData.WeaponClass.RIFLE) and _on_knees(c)
+
+
+static func _long_behind(c: ExecContext) -> bool:
+	return ExecKit.long_gun(c) and (c.behind or c.prone)
+
+
+static func _heavy(c: ExecContext) -> bool:
+	return c.gun_is(WeaponData.WeaponClass.HEAVY) and not c.prone
+
+
+static func _mg(c: ExecContext) -> bool:
+	return ExecKit.gun_id(c) == &"mg42" and not c.prone
+
+
+static func _bolter(c: ExecContext) -> bool:
+	return ExecKit.gun_id(c) == &"bolter" and not c.prone
+
+
+static func _amr(c: ExecContext) -> bool:
+	return ExecKit.gun_id(c) in [&"kestrel", &"rail_carbine", &"fenrir"] and not c.prone
+
+
+static func _m32(c: ExecContext) -> bool:
+	return ExecKit.gun_id(c) == &"m32" and not c.prone
+
+
+static func _prone(c: ExecContext) -> bool:
+	return c.gun != null and c.prone
+
+
+# ------------------------------------------------------------------ sidearms
 
 ## Left hand takes him by the hair and pulls his head back; the muzzle goes in
 ## under his chin; the top of his head goes.
@@ -101,3 +177,569 @@ static func _shotgun_boot(c: ExecContext) -> void:
 	s.cam.shot(0.85, Vector3(1.25, 0.5, 0.9), Vector3(0.0, 0.75, 0.0), 58.0)
 	s.cam.shot(1.25, Vector3(0.95, 0.42, 1.05), Vector3(-0.05, 0.85, 0.05), 54.0)
 	s.cam.shot(2.1, Vector3(1.5, 0.8, 1.2), Vector3(0.0, 0.7, 0.1), 54.0, &"out")
+
+
+## Behind him: a hand on the crown pushes his head down, one round where the
+## neck goes in.
+static func _pistol_nape(c: ExecContext) -> void:
+	var s: CineStage = c.stage
+	var a: Puppet = c.a
+	var v: Puppet = c.v
+	s.length = 2.3
+	ExecKit.close_in(c, CinePose.stand({&"look": v.ref(&"head")}), -0.6, 0.42, 0.05)
+	a.track.move(0.1, 0.42, {&"hand_l": v.ref(&"head", Vector3(0.03, 0.2, -0.05)), &"fist_l": 0.4, &"bend": Vector3(14.0, 6.0, 0.0), &"hips": Vector3(0.0, 0.93, 0.0)}, &"hit")
+	a.track.move(0.5, 0.74, {&"bend": Vector3(20.0, 10.0, 0.0)})
+	a.track.move(0.35, 0.8, {&"hand_r": Vector3(-0.14, 1.16, 0.2), &"tool": CineTool.press(v.ref(&"head", Vector3(0.0, 0.04, -0.1)), Vector3(0.1, -0.5, 1.0), 0.01)}, &"over")
+	a.track.move(1.35, 1.8, {&"tool": CineTool.point(Vector3(0.1, -0.8, 0.6)), &"hand_r": Vector3(-0.27, 0.96, 0.2), &"bend": Vector3(4.0, 0.0, 0.0), &"hand_l": Vector3(0.3, 0.9, 0.12)})
+	v.track.key(0.0, CinePose.kneel())
+	v.track.move(0.42, 0.7, {&"bend": Vector3(18.0, 0.0, 0.0), &"neck_r": Vector3(20.0, 0.0, 0.0), &"head_r": Vector3(24.0, 0.0, 0.0), &"tremble": 2.5}, &"out")
+	s.at(0.44, func() -> void:
+		s.sound(&"clinch_grab", v.point(&"head"))
+		v.hit(s.dir(Vector3.BACK), 0.4))
+	s.at(1.18, func() -> void:
+		s.fire(a, 1.6)
+		s.behead(v, s.dir(Vector3(0.05, 0.1, 1.0)) * 6.0, true)
+		s.punch(0.09, 0.8)
+		ExecKit.neck_fountain(c))
+	s.slow(1.19, 0.32, 0.45)
+	s.at(1.38, func() -> void: s.drop(v, s.dir(Vector3.BACK) * 1.3, s.dir(Vector3.RIGHT) * 2.0))
+	s.cam.lead = -1.0
+	s.cam.shot(0.35, Vector3(1.35, 0.95, 1.3), Vector3(0.0, 1.2, -0.15), 48.0, &"out")
+	s.cam.shot(1.15, Vector3(1.15, 0.9, 0.95), Vector3(0.0, 1.2, -0.1), 44.0)
+	s.cam.shot(2.0, Vector3(1.5, 0.7, 1.4), Vector3(0.0, 0.85, 0.0), 52.0, &"out")
+
+
+## Two in the shoulders to open him up, then walks onto him for the third.
+static func _pistol_three(c: ExecContext) -> void:
+	var s: CineStage = c.stage
+	var a: Puppet = c.a
+	var v: Puppet = c.v
+	s.length = 2.5
+	a.track.key(0.0, CinePose.stand({&"root": Vector3(-0.1, 0.0, -1.35), &"look": v.ref(&"head")}))
+	a.track.move(0.0, 0.26, {&"hand_r": Vector3(-0.12, 1.34, 0.52), &"tool": CineTool.aim(v.ref(&"chest", Vector3(0.14, 0.12, 0.1))), &"bend": Vector3(4.0, 14.0, 0.0)}, &"out")
+	a.track.move(0.42, 0.56, {&"tool": CineTool.aim(v.ref(&"chest", Vector3(-0.14, 0.12, 0.1)))})
+	a.track.walk(0.7, 1.3, Vector3(-0.1, 0.0, -0.72), 0.0, 0.4, 0.95)
+	a.track.move(0.8, 1.32, {&"hand_r": Vector3(-0.12, 1.34, 0.36), &"tool": CineTool.press(v.ref(&"head", Vector3(0.0, 0.1, 0.11)), Vector3(0.1, -0.35, 1.0), 0.01)})
+	a.track.move(1.85, 2.2, {&"tool": CineTool.point(Vector3(0.1, -0.8, 0.6)), &"hand_r": Vector3(-0.27, 0.96, 0.2), &"bend": Vector3(3.0, 0.0, 0.0)})
+	v.track.key(0.0, CinePose.kneel({&"yaw": 180.0}))
+	v.track.move(0.3, 0.42, {&"chest_r": Vector3(-6.0, -30.0, 6.0), &"hand_l": Vector3(0.38, 0.62, -0.1), &"elbow_l": null}, &"out")
+	v.track.move(0.6, 0.74, {&"chest_r": Vector3(-8.0, 24.0, -6.0), &"hand_r": Vector3(-0.38, 0.6, -0.1), &"elbow_r": null}, &"out")
+	v.track.move(0.8, 1.3, {&"chest_r": Vector3(4.0, 0.0, 0.0), &"hips": Vector3(0.0, 0.44, -0.08), &"head_r": Vector3(-14.0, 0.0, 0.0), &"tremble": 3.0})
+	s.at(0.3, func() -> void:
+		s.fire(a, 1.2)
+		ExecKit.through(c, &"chest", Vector3(0.15, 0.12, 0.0), s.dir(Vector3.BACK), &"chest", 0.7)
+		v.enemy.vocal(&"enemy_pain")
+		s.punch(0.03, 0.35)
+		s.open_wound(v, &"chest", Vector3(0.15, 0.12, 0.12), Vector3(0.3, 0.2, 1.0), 0.5, 1.4))
+	s.at(0.6, func() -> void:
+		s.fire(a, 1.2)
+		ExecKit.through(c, &"chest", Vector3(-0.15, 0.12, 0.0), s.dir(Vector3.BACK), &"chest", 0.7)
+		s.punch(0.03, 0.35)
+		s.open_wound(v, &"chest", Vector3(-0.15, 0.12, 0.12), Vector3(-0.3, 0.2, 1.0), 0.5, 1.2))
+	s.at(1.55, func() -> void:
+		s.fire(a, 1.7)
+		s.behead(v, s.dir(Vector3(0.05, 0.3, 1.0)) * 7.0, true)
+		s.punch(0.1, 0.8)
+		ExecKit.neck_fountain(c))
+	s.slow(1.56, 0.32, 0.45)
+	s.at(1.72, func() -> void: s.drop(v, s.dir(Vector3.BACK) * 1.8, s.dir(Vector3.LEFT) * -2.0))
+	s.cam.lead = -1.0
+	s.cam.shot(0.25, Vector3(-1.0, 1.55, -1.75), Vector3(0.0, 1.1, 0.0), 52.0, &"out")
+	s.cam.shot(0.75, Vector3(-0.95, 1.5, -1.6), Vector3(0.0, 1.1, 0.0), 50.0)
+	s.cam.cut(0.76, Vector3(1.35, 0.75, 0.55), Vector3(-0.05, 1.15, -0.4), 50.0)
+	s.cam.shot(1.5, Vector3(1.0, 0.85, 0.4), Vector3(-0.05, 1.2, -0.3), 44.0)
+	s.cam.shot(2.3, Vector3(1.4, 0.8, 0.5), Vector3(0.0, 0.8, 0.0), 54.0, &"out")
+
+
+## The .44: the muzzle in his brow bends him over backwards. No head after it.
+static func _magnum_brow(c: ExecContext) -> void:
+	var s: CineStage = c.stage
+	var a: Puppet = c.a
+	var v: Puppet = c.v
+	s.length = 2.6
+	ExecKit.close_in(c, CinePose.stand({&"look": v.ref(&"head")}), -0.78, 0.4)
+	a.track.move(0.12, 0.44, {&"hand_r": Vector3(-0.12, 1.32, 0.36), &"tool": CineTool.press(v.ref(&"head", Vector3(0.0, 0.12, 0.11)), Vector3(0.12, -0.3, 1.0), 0.0), &"bend": Vector3(8.0, 16.0, 0.0)}, &"hit")
+	a.track.move(0.5, 1.05, {&"root": Vector3(0.0, 0.0, -0.66), &"bend": Vector3(16.0, 18.0, 0.0), &"hips": Vector3(0.0, 0.92, 0.06)})
+	a.track.move(1.42, 1.52, {&"hand_r": Vector3(-0.36, 1.62, 0.34), &"tool": CineTool.point(Vector3(-0.1, 0.9, 0.5), Vector3(0.0, 0.4, -0.9)), &"bend": Vector3(-4.0, 6.0, 0.0)}, &"out")
+	a.track.move(1.85, 2.3, {&"hand_r": Vector3(-0.27, 0.96, 0.2), &"tool": CineTool.point(Vector3(0.1, -0.8, 0.6)), &"bend": Vector3(3.0, 0.0, 0.0)})
+	v.track.key(0.0, CinePose.kneel({&"yaw": 180.0}))
+	v.track.move(0.44, 1.05, {&"hips_r": Vector3(-8.0, 0.0, 0.0), &"bend": Vector3(-22.0, 0.0, 0.0), &"neck_r": Vector3(-16.0, 0.0, 0.0), &"head_r": Vector3(-18.0, 0.0, 0.0), &"hips": Vector3(0.0, 0.48, -0.02), &"tremble": 3.0})
+	v.track.move(0.5, 0.9, {&"hand_l": Vector3(0.42, 0.95, 0.2), &"hand_r": Vector3(-0.42, 0.95, 0.2), &"elbow_l": null, &"elbow_r": null, &"fist_l": 0.0, &"fist_r": 0.0})
+	s.at(0.44, func() -> void:
+		s.sound(&"exec_flick", v.point(&"head"), 0.0)
+		v.hit(s.dir(Vector3.BACK), 0.5))
+	s.at(1.4, func() -> void:
+		s.fire(a, 1.0)
+		s.behead(v, s.dir(Vector3(0.0, 0.35, 1.0)) * 11.0, true)
+		s.punch(0.13, 1.3)
+		ExecKit.neck_fountain(c, 1.4, 1.8))
+	s.slow(1.41, 0.25, 0.5)
+	s.at(1.52, func() -> void: s.drop(v, s.dir(Vector3(0.0, 0.2, 1.0)) * 3.2, s.dir(Vector3.LEFT) * -3.0))
+	s.cam.lead = -1.0
+	s.cam.shot(0.35, Vector3(1.5, 1.05, -0.9), Vector3(0.0, 1.2, -0.3), 50.0, &"out")
+	s.cam.shot(1.35, Vector3(1.05, 0.95, -0.35), Vector3(0.0, 1.22, -0.2), 42.0)
+	s.cam.shot(2.2, Vector3(1.7, 0.75, -0.6), Vector3(0.0, 0.95, 0.0), 54.0, &"out")
+
+
+## The welder's gun: charged against his breastbone, let go, and he can look
+## through himself.
+static func _slagger_core(c: ExecContext) -> void:
+	var s: CineStage = c.stage
+	var a: Puppet = c.a
+	var v: Puppet = c.v
+	s.length = 2.7
+	ExecKit.close_in(c, CinePose.stand({&"look": v.ref(&"head")}), -0.68, 0.42)
+	a.track.move(0.12, 0.44, {&"hand_l": v.ref(&"chest", Vector3(0.12, 0.22, -0.02)), &"fist_l": 0.8, &"bend": Vector3(14.0, -4.0, 0.0), &"hips": Vector3(0.0, 0.91, 0.02)}, &"hit")
+	a.track.move(0.3, 0.7, {&"hand_r": Vector3(-0.2, 0.98, 0.25), &"tool": CineTool.press(v.ref(&"chest", Vector3(-0.02, 0.06, 0.13)), Vector3(0.15, 0.05, 1.0), 0.0)}, &"over")
+	a.track.move(1.62, 1.95, {&"hand_l": Vector3(0.34, 1.05, 0.3), &"fist_l": 0.1, &"bend": Vector3(2.0, 0.0, 0.0), &"root": Vector3(0.0, 0.0, -0.8), &"hand_r": Vector3(-0.27, 0.98, 0.18), &"tool": CineTool.point(Vector3(0.1, -0.7, 0.7))}, &"out")
+	v.track.key(0.0, CinePose.kneel({&"yaw": 0.0 if c.behind else 180.0}))
+	v.track.move(0.5, 0.9, {&"hand_l": Vector3(0.24, 0.75, 0.32), &"hand_r": Vector3(-0.24, 0.75, 0.32), &"elbow_l": null, &"elbow_r": null, &"tremble": 3.0})
+	v.track.move(1.45, 1.7, {&"head_r": Vector3(34.0, 0.0, 0.0), &"neck_r": Vector3(14.0, 0.0, 0.0), &"hand_l": Vector3(0.12, 0.86, 0.24), &"hand_r": Vector3(-0.12, 0.86, 0.24)})
+	s.at(0.44, func() -> void:
+		s.sound(&"clinch_grab", v.point(&"chest"))
+		v.hit(s.dir(Vector3.FORWARD), 0.5))
+	s.at(0.72, func() -> void: s.sound(&"slagger_charge", v.point(&"chest"), 0.0))
+	s.during(0.75, 1.3, func(k: float, _d: float) -> void:
+		s.cam.shake(0.05 * k)
+		Fx._emit(&"sparks", v.point(&"chest", Vector3(0.0, 0.06, 0.13)), s.dir(Vector3.FORWARD), Color(0.6, 0.85, 1.0), 2, 1.5 + k * 2.0))
+	s.at(1.3, func() -> void:
+		s.fire(a, 2.4)
+		s.kill(v, &"chest", s.dir(Vector3.BACK) * 4.0, DamageInfo.Type.FIRE, &"death_scream")
+		v.hit(s.dir(Vector3.BACK), 1.4)
+		s.wound(v, &"chest", v.point(&"chest", Vector3(0.0, 0.06, 0.12)), s.dir(Vector3.BACK), 0.1, 0.8)
+		Gore.charred_chunks(v.point(&"chest", Vector3(0.0, 0.06, -0.14)), s.dir(Vector3.BACK), 9, 5.0, 2.0)
+		Fx.burn_at(v.enemy.body, v.point(&"chest", Vector3(0.0, 0.06, 0.12)), s.dir(Vector3.FORWARD), 4.0, true)
+		v.enemy.body.set_char(0.7)
+		s.punch(0.12, 1.0))
+	s.slow(1.31, 0.3, 0.5)
+	s.at(2.05, func() -> void: s.drop(v, s.dir(Vector3.FORWARD) * 0.5, s.dir(Vector3.RIGHT) * -1.2))
+	s.cam.lead = 1.0
+	s.cam.shot(0.35, Vector3(-1.6, 0.85, -0.75), Vector3(0.0, 0.95, -0.25), 54.0, &"out")
+	s.cam.shot(1.28, Vector3(-1.4, 0.75, -0.35), Vector3(0.0, 0.98, -0.2), 50.0)
+	s.cam.shot(2.1, Vector3(-1.5, 0.95, 0.7), Vector3(0.0, 0.95, -0.1), 50.0)
+
+
+# ------------------------------------------------------------------ submachine guns
+
+## By the collar, the muzzle in his belly, and the whole burst walked up him.
+static func _smg_zipper(c: ExecContext) -> void:
+	var s: CineStage = c.stage
+	var a: Puppet = c.a
+	var v: Puppet = c.v
+	s.length = 2.6
+	ExecKit.close_in(c, CinePose.low_ready({&"look": v.ref(&"head"), &"support": 0.0, &"hand_l": Vector3(0.3, 0.9, 0.12)}), -0.8, 0.4)
+	a.track.move(0.1, 0.4, {&"hand_l": v.ref(&"chest", Vector3(0.1, 0.22, 0.06)), &"fist_l": 0.95, &"bend": Vector3(12.0, 6.0, 0.0), &"hips": Vector3(0.0, 0.92, 0.0)}, &"hit")
+	a.track.move(0.25, 0.6, {&"hand_r": Vector3(-0.22, 0.86, 0.02), &"tool": CineTool.press(v.ref(&"hips", Vector3(0.0, 0.1, 0.14)), Vector3(0.12, -0.05, 1.0), 0.0)}, &"over")
+	a.track.move(0.75, 1.05, {&"tool": CineTool.press(v.ref(&"chest", Vector3(0.0, 0.0, 0.16)), Vector3(0.12, 0.1, 1.0), 0.02)}, &"lin")
+	a.track.move(1.05, 1.35, {&"tool": CineTool.press(v.ref(&"head", Vector3(0.0, 0.04, 0.12)), Vector3(0.1, 0.35, 1.0), 0.04)}, &"lin")
+	a.track.move(1.62, 1.95, {&"hand_l": Vector3(0.36, 1.0, 0.36), &"fist_l": 0.1, &"bend": Vector3(4.0, 0.0, 0.0)}, &"out")
+	a.track.move(1.7, 2.2, {&"tool": CineTool.point(Vector3(0.3, -0.6, 0.8)), &"hand_r": Vector3(-0.2, 1.05, 0.12)})
+	v.track.key(0.0, CinePose.kneel({&"yaw": 180.0}))
+	# Hauled up off his heels.
+	v.track.move(0.4, 0.6, {&"hips": Vector3(0.0, 0.6, 0.06), &"bend": Vector3(8.0, 0.0, 0.0), &"hand_l": a.ref(&"forearm.L"), &"hand_r": Vector3(-0.3, 0.9, 0.3), &"elbow_l": null, &"elbow_r": null, &"fist_l": 0.8}, &"out")
+	v.track.move(0.75, 1.3, {&"bend": Vector3(-10.0, 0.0, 0.0), &"hand_l": Vector3(0.46, 0.85, 0.0), &"hand_r": Vector3(-0.46, 0.85, 0.0), &"fist_l": 0.1, &"fist_r": 0.1, &"tremble": 6.0}, &"lin")
+	s.at(0.4, func() -> void:
+		s.sound(&"clinch_grab", v.point(&"chest"))
+		v.hit(s.dir(Vector3.FORWARD), 0.7)
+		v.enemy.vocal(&"enemy_pain"))
+	ExecKit.rounds(c, 0.75, 9, 0.072, 0.55, func(i: int) -> void:
+		var bone: StringName = [&"hips", &"spine", &"spine", &"chest", &"chest", &"chest", &"chest", &"neck", &"neck"][i]
+		var off: Vector3 = Vector3(randf_range(-0.07, 0.07), 0.08, 0.0)
+		ExecKit.through(c, bone, off, s.dir(Vector3(0.0, 0.12, 1.0)), &"stomach" if i < 3 else &"chest", 0.55)
+		Rumble.pulse(Vector3(0.4, 0.6, 0.05), Rumble.Rank.HIT)
+		s.cam.shake(0.14))
+	s.at(1.42, func() -> void:
+		s.fire(a, 1.0)
+		s.behead(v, s.dir(Vector3(0.0, 0.5, 1.0)) * 7.0, true)
+		s.punch(0.09, 0.8)
+		ExecKit.neck_fountain(c))
+	s.slow(1.43, 0.32, 0.4)
+	s.at(1.64, func() -> void: s.drop(v, s.dir(Vector3.BACK) * 1.2, s.dir(Vector3.RIGHT) * 1.4))
+	s.cam.lead = -1.0
+	s.cam.shot(0.35, Vector3(1.45, 0.8, -0.95), Vector3(0.0, 1.0, -0.2), 52.0, &"out")
+	s.cam.shot(1.4, Vector3(1.15, 1.05, -0.35), Vector3(0.0, 1.15, -0.1), 48.0)
+	s.cam.shot(2.2, Vector3(1.6, 0.9, -0.7), Vector3(0.0, 0.85, 0.0), 54.0, &"out")
+
+
+# ------------------------------------------------------------------ shotguns
+
+## The muzzle under his ribs, up off his knees on the end of it, and off it.
+static func _shotgun_lift(c: ExecContext) -> void:
+	var s: CineStage = c.stage
+	var a: Puppet = c.a
+	var v: Puppet = c.v
+	s.length = 2.5
+	ExecKit.close_in(c, CinePose.low_ready({&"look": v.ref(&"head")}), -1.0, 0.36, 0.0, -1.3)
+	a.track.move(0.05, 0.28, {&"hand_r": Vector3(-0.22, 0.9, -0.08), &"tool": CineTool.point(Vector3(0.12, -0.2, 1.0)), &"bend": Vector3(14.0, -14.0, 0.0), &"hips": Vector3(0.0, 0.84, 0.0)}, &"out")
+	a.track.move(0.3, 0.44, {&"tool": CineTool.press(v.ref(&"spine", Vector3(0.0, 0.06, 0.13)), Vector3(0.08, 0.25, 1.0), 0.0), &"hand_r": Vector3(-0.2, 0.92, 0.12), &"bend": Vector3(18.0, 8.0, 0.0)}, &"in")
+	# Lifts.
+	a.track.move(0.56, 1.0, {&"tool": CineTool.press(v.ref(&"spine", Vector3(0.0, 0.06, 0.13)), Vector3(0.05, 0.8, 1.0), 0.0), &"hand_r": Vector3(-0.2, 1.05, 0.14), &"bend": Vector3(-6.0, 4.0, 0.0), &"hips": Vector3(0.0, 0.97, 0.0)}, &"io")
+	a.track.move(1.5, 2.1, {&"tool": CineTool.point(Vector3(0.3, -0.5, 0.8)), &"hand_r": Vector3(-0.18, 1.08, 0.14), &"bend": Vector3(5.0, 0.0, 0.0)})
+	v.track.key(0.0, CinePose.kneel({&"yaw": 180.0}))
+	v.track.move(0.43, 0.56, {&"bend": Vector3(34.0, 0.0, 0.0), &"head_r": Vector3(16.0, 0.0, 0.0), &"hand_l": Vector3(0.14, 0.72, 0.3), &"hand_r": Vector3(-0.14, 0.72, 0.3), &"elbow_l": null, &"elbow_r": null}, &"out")
+	v.track.move(0.6, 1.0, {&"ground": 0.0, &"hips": Vector3(0.0, 1.0, 0.02), &"hips_r": Vector3(12.0, 0.0, 0.0), &"bend": Vector3(38.0, 0.0, 0.0),
+		&"foot_l": Vector3(0.14, 0.16, -0.2), &"foot_r": Vector3(-0.12, 0.2, -0.32), &"toe_l": Vector3(52.0, 0.0, 0.0), &"toe_r": Vector3(60.0, 0.0, 0.0),
+		&"hand_l": Vector3(0.2, 0.95, 0.42), &"hand_r": Vector3(-0.2, 0.95, 0.42), &"tremble": 4.0})
+	s.at(0.44, func() -> void:
+		s.sound(&"clinch_check", v.point(&"spine"), 1.0)
+		s.sound(&"impact_flesh", v.point(&"spine"), 0.0)
+		v.hit(s.dir(Vector3.BACK), 0.8)
+		Gore.spray(v.point(&"head", Vector3(0.0, 0.04, 0.12)), s.dir(Vector3.FORWARD), 0.5, 10)
+		v.enemy.vocal(&"enemy_pain")
+		s.punch(0.05, 0.45))
+	s.at(1.2, func() -> void:
+		s.fire(a, 3.2)
+		s.kill(v, &"stomach", s.dir(Vector3(0.0, 0.5, 1.0)) * 9.0)
+		for i: int in 5:
+			s.wound(v, &"stomach", v.point(&"spine", Vector3(randf_range(-0.1, 0.1), randf_range(0.0, 0.15), 0.1)), s.dir(Vector3(randf_range(-0.3, 0.3), 0.4, 1.0)), 0.07, 1.4)
+		Gore.burst_chunks(v.point(&"spine", Vector3(0.0, 0.05, -0.1)), s.dir(Vector3(0.0, 0.45, 1.0)), 10, 7.0)
+		if Gore.is_maximum() and randf() < 0.6:
+			s.burst(v, s.dir(Vector3(0.0, 0.4, 1.0)) * 8.0)
+		else:
+			s.drop(v, s.dir(Vector3(0.0, 0.55, 1.0)) * 7.0, s.dir(Vector3.RIGHT) * -5.0)
+		s.punch(0.12, 1.4))
+	s.slow(1.21, 0.28, 0.5)
+	s.cam.shot(0.35, Vector3(1.7, 0.7, -0.7), Vector3(0.0, 0.95, -0.3), 52.0, &"out")
+	s.cam.shot(1.15, Vector3(1.45, 0.45, 0.35), Vector3(0.0, 1.15, -0.25), 54.0)
+	s.cam.shot(2.0, Vector3(1.9, 0.75, -0.6), Vector3(0.0, 0.8, 0.9), 60.0, &"out")
+
+
+# ------------------------------------------------------------------ rifles
+
+## The butt across his jaw lays him out; two rounds, then one more.
+static func _rifle_butt(c: ExecContext) -> void:
+	var s: CineStage = c.stage
+	var a: Puppet = c.a
+	var v: Puppet = c.v
+	s.length = 2.7
+	ExecKit.close_in(c, CinePose.low_ready({&"look": v.ref(&"head")}), -0.72, 0.36)
+	a.track.move(0.08, 0.32, {&"hand_r": Vector3(-0.3, 1.3, -0.02), &"tool": CineTool.point(Vector3(0.5, 0.8, 0.35), Vector3(0.3, 0.2, 1.0)), &"bend": Vector3(4.0, -34.0, 0.0), &"hips_r": Vector3(0.0, -16.0, 0.0), &"support": 1.0}, &"out")
+	a.track.move(0.34, 0.48, {&"hand_r": Vector3(0.0, 1.36, 0.5), &"tool": CineTool.point(Vector3(-0.35, 0.85, -0.4), Vector3(0.0, 0.4, 1.0)), &"bend": Vector3(16.0, 30.0, 0.0), &"hips_r": Vector3(4.0, 14.0, 0.0), &"hips": Vector3(0.0, 0.92, 0.1)}, &"in")
+	a.track.move(0.48, 0.66, {&"hand_r": Vector3(0.12, 1.3, 0.42), &"bend": Vector3(18.0, 40.0, 0.0)}, &"out")
+	a.track.move(0.75, 1.15, {&"hand_r": Vector3(-0.17, 1.22, 0.1), &"tool": CineTool.aim(v.ref(&"chest", Vector3(0.0, 0.05, 0.1))), &"bend": Vector3(20.0, -4.0, 0.0), &"hips_r": Vector3(3.0, -10.0, 0.0)}, &"io")
+	a.track.move(1.42, 1.58, {&"tool": CineTool.aim(v.ref(&"head", Vector3(0.0, 0.1, 0.08)))})
+	a.track.move(2.0, 2.4, {&"tool": CineTool.point(Vector3(0.3, -0.6, 0.8)), &"hand_r": Vector3(-0.17, 1.1, 0.14), &"bend": Vector3(5.0, 0.0, 0.0)})
+	v.track.key(0.0, CinePose.kneel({&"yaw": 180.0}))
+	v.track.move(0.46, 0.58, {&"hips_r": Vector3(-10.0, 16.0, 12.0), &"bend": Vector3(-14.0, 26.0, 14.0), &"head_r": Vector3(-14.0, 44.0, 10.0), &"hand_l": Vector3(0.44, 0.9, -0.05), &"hand_r": Vector3(-0.4, 0.8, 0.1), &"elbow_l": null, &"elbow_r": null}, &"out")
+	v.track.move(0.58, 0.95, ExecKit.on_back({&"root": Vector3(0.05, 0.0, 0.2), &"hips_r": Vector3(-86.0, 0.0, 10.0), &"head_r": Vector3(8.0, 24.0, 0.0)}), &"in")
+	v.track.move(1.0, 1.2, {&"hand_l": Vector3(0.16, 0.6, -0.42), &"hand_r": Vector3(-0.2, 0.62, -0.4), &"tremble": 3.0})
+	s.at(0.48, func() -> void:
+		s.sound(&"exec_punch", v.point(&"head"), 2.0)
+		s.sound(&"exec_skull", v.point(&"head"), -5.0)
+		v.hit(s.dir(Vector3(0.6, 0.0, 0.6)), 1.6)
+		Gore.spray(v.point(&"head", Vector3(0.0, 0.03, 0.1)), s.dir(Vector3(0.9, 0.3, 0.4)), 0.9, 22)
+		v.enemy.vocal(&"enemy_pain")
+		s.punch(0.08, 0.7))
+	ExecKit.thud(c, 0.95)
+	var auto: bool = c.gun.automatic
+	ExecKit.rounds(c, 1.2, 3 if auto else 2, 0.08 if auto else 0.16, 1.3, func(i: int) -> void:
+		ExecKit.through(c, &"chest", Vector3(0.05 - 0.06 * i, 0.02 + 0.05 * i, 0.05), s.dir(Vector3(0.0, -1.0, 0.5)), &"chest", 0.6)
+		Gore.pulse(v.point(&"chest", Vector3(0.0, 0.05, 0.13)), Vector3.UP, 2.6, 0.2, Vector3.ZERO, s.xf.origin.y)
+		s.cam.shake(0.3))
+	s.at(1.72, func() -> void:
+		s.fire(a, 1.8)
+		s.behead(v, s.dir(Vector3(0.0, 0.2, 1.0)) * 6.0, true)
+		s.punch(0.1, 0.9)
+		ExecKit.neck_fountain(c, 0.9, 1.4))
+	s.slow(1.73, 0.32, 0.4)
+	s.at(1.92, func() -> void: s.drop(v))
+	s.cam.shot(0.3, Vector3(-1.5, 1.2, -0.6), Vector3(0.0, 1.2, -0.25), 52.0, &"out")
+	s.cam.shot(0.6, Vector3(-1.35, 1.0, -0.2), Vector3(0.0, 1.1, -0.15), 52.0)
+	s.cam.shot(1.15, Vector3(-1.1, 0.5, 1.35), Vector3(0.0, 0.8, 0.0), 58.0)
+	s.cam.shot(1.75, Vector3(-0.85, 0.38, 1.5), Vector3(0.0, 0.85, 0.0), 56.0)
+	s.cam.shot(2.5, Vector3(-1.3, 0.9, 1.4), Vector3(0.0, 0.7, 0.1), 56.0, &"out")
+
+
+## The muzzle against his forehead, held there until he shuts his eyes.
+static func _rifle_brow(c: ExecContext) -> void:
+	var s: CineStage = c.stage
+	var a: Puppet = c.a
+	var v: Puppet = c.v
+	s.length = 2.4
+	ExecKit.close_in(c, CinePose.low_ready({&"look": v.ref(&"head")}), -1.12, 0.4, 0.06, -1.4)
+	a.track.move(0.1, 0.5, {&"hand_r": Vector3(-0.17, 1.26, 0.06), &"tool": CineTool.press(v.ref(&"head", Vector3(0.0, 0.12, 0.11)), Vector3(0.06, -0.16, 1.0), 0.0), &"bend": Vector3(10.0, -6.0, 0.0), &"hips_r": Vector3(3.0, -14.0, 0.0)}, &"over")
+	a.track.move(0.7, 1.05, {&"root": Vector3(0.06, 0.0, -1.0), &"bend": Vector3(16.0, -6.0, 0.0)})
+	a.track.move(1.7, 2.1, {&"tool": CineTool.point(Vector3(0.3, -0.6, 0.8)), &"hand_r": Vector3(-0.17, 1.1, 0.14), &"bend": Vector3(5.0, 0.0, 0.0)})
+	v.track.key(0.0, CinePose.kneel({&"yaw": 180.0}))
+	v.track.move(0.5, 0.75, {&"head_r": Vector3(-12.0, 0.0, 0.0), &"tremble": 3.0}, &"out")
+	v.track.move(0.75, 1.05, {&"bend": Vector3(-14.0, 0.0, 0.0), &"neck_r": Vector3(-10.0, 0.0, 0.0), &"head_r": Vector3(-20.0, 0.0, 0.0)})
+	s.at(0.5, func() -> void:
+		s.sound(&"exec_flick", v.point(&"head"), -2.0)
+		v.hit(s.dir(Vector3.BACK), 0.35))
+	s.at(1.22, func() -> void:
+		s.fire(a, 2.0)
+		s.behead(v, s.dir(Vector3(0.0, 0.25, 1.0)) * 10.0, true)
+		s.punch(0.11, 1.0)
+		ExecKit.neck_fountain(c, 1.2, 1.7))
+	s.slow(1.23, 0.28, 0.5)
+	s.at(1.36, func() -> void: s.drop(v, s.dir(Vector3(0.0, 0.1, 1.0)) * 2.4, s.dir(Vector3.RIGHT) * -2.6))
+	s.cam.shot(0.38, Vector3(-0.95, 1.5, -1.9), Vector3(0.05, 1.15, -0.1), 48.0, &"out")
+	s.cam.shot(0.8, Vector3(-0.85, 1.5, -1.8), Vector3(0.05, 1.15, -0.1), 46.0)
+	s.cam.cut(0.81, Vector3(1.2, 0.95, 0.55), Vector3(0.0, 1.22, -0.5), 46.0)
+	s.cam.shot(1.25, Vector3(1.05, 0.95, 0.45), Vector3(0.0, 1.22, -0.45), 44.0)
+	s.cam.shot(2.1, Vector3(1.6, 0.8, 0.3), Vector3(0.0, 0.9, 0.0), 54.0, &"out")
+
+
+## A boot between the shoulder blades keeps him on his face. Also for a man
+## who was crawling.
+static func _long_back(c: ExecContext) -> void:
+	var s: CineStage = c.stage
+	var a: Puppet = c.a
+	var v: Puppet = c.v
+	s.length = 2.5
+	var back: CineRef = v.ref(&"chest", Vector3(0.0, 0.05, -0.13))
+	a.track.key(0.0, CinePose.low_ready({&"root": Vector3(0.0, 0.0, -1.2), &"look": v.ref(&"head")}))
+	a.track.move(0.02, 0.36, {&"root": Vector3(0.0, 0.0, -0.55)})
+	a.track.step(0.04, 0.34, &"foot_l", CineRef.at(Vector3(0.3, 0.0, -0.45)))
+	a.track.move(0.1, 0.34, {&"foot_r": Vector3(-0.1, 0.72, 0.25), &"toe_r": Vector3(-10.0, 0.0, 0.0), &"hips": Vector3(0.0, 0.94, 0.0)}, &"out")
+	a.track.move(0.36, 0.5, {&"foot_r": back, &"hips": Vector3(0.0, 0.9, 0.12), &"bend": Vector3(16.0, 0.0, 0.0), &"toe_r": Vector3(8.0, -6.0, 0.0)}, &"in")
+	a.track.move(0.5, 0.82, {&"bend": Vector3(24.0, 0.0, 0.0), &"root": Vector3(0.0, 0.0, -0.38)})
+	a.track.move(0.6, 1.0, {&"hand_r": Vector3(-0.19, 1.12, 0.18), &"tool": CineTool.aim(v.ref(&"head", Vector3(0.0, 0.1, -0.06)))}, &"over")
+	a.track.move(1.75, 2.2, {&"tool": CineTool.point(Vector3(0.3, -0.5, 0.8)), &"bend": Vector3(5.0, 0.0, 0.0)})
+	if c.prone:
+		v.track.key(0.0, ExecKit.on_face({&"yaw": 0.0, &"root": Vector3(0.0, 0.0, -0.35)}))
+		v.track.move(0.48, 0.6, {&"hips": Vector3(0.0, 0.12, 0.0)}, &"out")
+	else:
+		v.track.key(0.0, CinePose.kneel())
+		v.track.move(0.48, 0.8, ExecKit.on_face({&"root": Vector3(0.0, 0.0, -0.2)}), &"in")
+	v.track.move(0.85, 1.1, {&"hand_l": Vector3(0.3, 0.05, 0.72), &"hand_r": Vector3(-0.3, 0.05, 0.7), &"tremble": 3.0})
+	s.at(0.5, func() -> void:
+		s.sound(&"dropkick_hit", v.point(&"chest"), -4.0)
+		v.hit(s.dir(Vector3.BACK), 1.0)
+		v.enemy.vocal(&"enemy_pain")
+		s.punch(0.05, 0.5))
+	ExecKit.thud(c, 0.62 if c.prone else 0.8)
+	var shell: bool = c.gun_is(WeaponData.WeaponClass.SHOTGUN)
+	s.at(1.25, func() -> void:
+		s.fire(a, 3.0 if shell else 1.8)
+		s.behead(v, s.dir(Vector3(0.0, 0.2, 1.0)) * 7.0, true)
+		Gore.splat(s.world(Vector3(0.0, 0.01, 0.75)), Vector3.UP, 0.9, s.dir(Vector3.BACK))
+		s.punch(0.11, 1.0)
+		ExecKit.neck_fountain(c, 0.9, 1.4))
+	s.slow(1.26, 0.3, 0.45)
+	s.at(1.5, func() -> void: s.drop(v))
+	s.cam.shot(0.35, Vector3(1.35, 0.9, 1.2), Vector3(0.0, 0.95, -0.2), 54.0, &"out")
+	s.cam.shot(1.2, Vector3(0.9, 0.35, 1.7), Vector3(0.0, 0.8, 0.0), 54.0)
+	s.cam.shot(2.1, Vector3(1.4, 0.7, 1.6), Vector3(0.0, 0.7, 0.1), 56.0, &"out")
+
+
+## One hand, no hurry: a round for a man on the floor.
+static func _prone_point(c: ExecContext) -> void:
+	var s: CineStage = c.stage
+	var a: Puppet = c.a
+	var v: Puppet = c.v
+	s.length = 2.2
+	a.track.key(0.0, CinePose.stand({&"root": Vector3(-0.35, 0.0, -1.2), &"look": v.ref(&"head"), &"support": 0.0}))
+	a.track.walk(0.02, 0.75, Vector3(-0.42, 0.0, 0.12), 0.0, 0.6, 0.96)
+	a.track.move(0.45, 0.85, {&"yaw": 24.0})
+	a.track.move(0.4, 0.9, {&"hand_r": Vector3(-0.06, 1.16, 0.34), &"tool": CineTool.aim(v.ref(&"head", Vector3(0.0, 0.1, -0.05))), &"bend": Vector3(8.0, 14.0, 0.0)}, &"io")
+	a.track.move(1.45, 1.8, {&"hand_r": Vector3(-0.27, 0.96, 0.2), &"tool": CineTool.point(Vector3(0.1, -0.7, 0.7)), &"bend": Vector3(3.0, 0.0, 0.0), &"look": null})
+	v.track.key(0.0, ExecKit.on_face({&"root": Vector3(0.0, 0.0, -0.35)}))
+	# Still trying to get away.
+	v.track.move(0.05, 0.5, {&"hand_l": Vector3(0.24, 0.05, 0.86), &"foot_r": Vector3(-0.26, 0.02, -0.6), &"bend": Vector3(-12.0, 8.0, 0.0)})
+	v.track.move(0.5, 0.95, {&"root": Vector3(0.0, 0.0, -0.18), &"hand_l": Vector3(0.24, 0.05, 0.66), &"foot_r": Vector3(-0.2, 0.02, -0.86), &"bend": Vector3(-8.0, -4.0, 0.0), &"hand_r": Vector3(-0.3, 0.05, 0.8)})
+	s.at(1.1, func() -> void:
+		s.fire(a, 2.0)
+		s.behead(v, s.dir(Vector3(0.1, 0.2, 1.0)) * 5.0, true)
+		Gore.splat(s.world(Vector3(0.05, 0.01, 0.6)), Vector3.UP, 0.8, s.dir(Vector3.BACK))
+		s.punch(0.09, 0.8)
+		ExecKit.neck_fountain(c, 0.8, 1.2))
+	s.slow(1.11, 0.32, 0.4)
+	s.at(1.3, func() -> void: s.drop(v))
+	s.cam.shot(0.4, Vector3(0.9, 0.35, 1.75), Vector3(-0.15, 0.75, -0.1), 54.0, &"out")
+	s.cam.shot(1.1, Vector3(0.75, 0.3, 1.6), Vector3(-0.15, 0.78, 0.0), 52.0)
+	s.cam.shot(2.0, Vector3(1.2, 0.8, 1.5), Vector3(-0.1, 0.8, 0.0), 54.0, &"out")
+
+
+# ------------------------------------------------------------------ the heavy ones
+
+## Eleven kilos of machine gun, swung by the barrel end of the idea: over his
+## head and down.
+static func _heavy_club(c: ExecContext) -> void:
+	var s: CineStage = c.stage
+	var a: Puppet = c.a
+	var v: Puppet = c.v
+	s.length = 2.4
+	ExecKit.close_in(c, CinePose.low_ready({&"look": v.ref(&"head")}), -0.95, 0.42, 0.0, -1.25)
+	a.track.move(0.12, 0.56, {&"hand_r": Vector3(-0.08, 1.72, -0.08), &"tool": CineTool.point(Vector3(0.1, 0.95, -0.45), Vector3(0.0, 0.4, 0.9)), &"bend": Vector3(-16.0, 0.0, 0.0), &"hips": Vector3(0.0, 0.98, -0.04)}, &"io")
+	a.track.move(0.6, 0.76, {&"hand_r": Vector3(-0.04, 1.12, 0.42), &"tool": CineTool.point(Vector3(0.02, 0.1, 1.0)), &"bend": Vector3(34.0, 0.0, 0.0), &"hips": Vector3(0.0, 0.84, 0.0)}, &"in")
+	a.track.move(0.76, 0.95, {&"hand_r": Vector3(-0.04, 0.86, 0.4), &"tool": CineTool.point(Vector3(0.02, -0.18, 1.0)), &"bend": Vector3(42.0, 0.0, 0.0), &"hips": Vector3(0.0, 0.8, 0.0)}, &"out")
+	a.track.move(1.35, 1.9, {&"hand_r": Vector3(-0.18, 1.02, 0.12), &"tool": CineTool.point(Vector3(0.3, -0.4, 0.9)), &"bend": Vector3(5.0, 0.0, 0.0), &"hips": Vector3(0.0, 0.95, 0.0)})
+	v.track.key(0.0, CinePose.kneel({&"yaw": 0.0 if c.behind else 180.0}))
+	v.track.move(0.3, 0.6, {&"head_r": Vector3(-16.0, 0.0, 0.0), &"hand_l": Vector3(0.2, 1.3, 0.24), &"hand_r": Vector3(-0.2, 1.3, 0.24), &"fist_l": 0.0, &"fist_r": 0.0})
+	v.track.move(0.76, 0.92, {&"hips": Vector3(0.0, 0.3, -0.14), &"bend": Vector3(40.0, 0.0, 0.0), &"neck_r": Vector3(30.0, 0.0, 0.0), &"hand_l": Vector3(0.36, 0.4, 0.2), &"hand_r": Vector3(-0.36, 0.4, 0.2)}, &"out")
+	s.at(0.77, func() -> void:
+		s.sound(&"exec_skull", v.point(&"head"), 3.0)
+		s.sound(&"dropkick_hit", v.point(&"head"), 0.0)
+		s.behead(v, s.dir(Vector3(0.0, 0.4, 1.0)) * 3.5, true, DamageInfo.Type.BLUNT)
+		v.hit(Vector3.DOWN, 1.4)
+		s.punch(0.14, 1.4, Vector3(1.0, 1.0, 0.24))
+		ExecKit.neck_fountain(c, 1.2, 1.8))
+	s.slow(0.78, 0.3, 0.4)
+	s.at(1.15, func() -> void: s.drop(v, s.dir(Vector3.BACK) * 0.6, s.dir(Vector3.RIGHT) * 0.6))
+	s.cam.shot(0.4, Vector3(1.35, 0.55, 0.95), Vector3(0.0, 1.3, -0.45), 56.0, &"out")
+	s.cam.shot(0.76, Vector3(1.25, 0.6, 0.85), Vector3(0.0, 1.1, -0.3), 54.0)
+	s.cam.shot(1.8, Vector3(1.6, 0.8, 0.9), Vector3(0.0, 0.85, -0.2), 54.0, &"out")
+
+
+## The belt runs until there's nothing left to hold up.
+static func _mg_shred(c: ExecContext) -> void:
+	var s: CineStage = c.stage
+	var a: Puppet = c.a
+	var v: Puppet = c.v
+	s.length = 2.9
+	ExecKit.close_in(c, CinePose.low_ready({&"look": v.ref(&"chest")}), -1.18, 0.4, 0.0, -1.4)
+	a.track.move(0.12, 0.5, {&"hand_r": Vector3(-0.22, 0.96, -0.02), &"tool": CineTool.press(v.ref(&"chest", Vector3(0.0, 0.04, 0.14)), Vector3(0.06, -0.02, 1.0), 0.0), &"bend": Vector3(14.0, -4.0, 0.0), &"hips": Vector3(0.0, 0.88, 0.0), &"hips_r": Vector3(4.0, -14.0, 0.0)}, &"hit")
+	# He's carried back on the end of it.
+	a.track.move(0.72, 1.6, {&"tremble": 2.0, &"bend": Vector3(18.0, 2.0, 0.0)}, &"lin")
+	a.track.move(1.75, 1.8, {&"tremble": 0.0})
+	a.track.move(1.95, 2.5, {&"tool": CineTool.point(Vector3(0.3, -0.45, 0.9)), &"hand_r": Vector3(-0.2, 1.0, 0.1), &"bend": Vector3(4.0, 0.0, 0.0), &"hips": Vector3(0.0, 0.95, 0.0)})
+	v.track.key(0.0, CinePose.kneel({&"yaw": 180.0}))
+	v.track.move(0.48, 0.6, {&"bend": Vector3(12.0, 0.0, 0.0), &"hand_l": Vector3(0.3, 0.95, 0.35), &"hand_r": Vector3(-0.3, 0.95, 0.35), &"elbow_l": null, &"elbow_r": null}, &"out")
+	v.track.move(0.72, 1.0, {&"ground": 1.0, &"hips": Vector3(0.0, 0.66, -0.12), &"bend": Vector3(-18.0, 0.0, 0.0), &"head_r": Vector3(-18.0, 0.0, 0.0), &"hand_l": Vector3(0.62, 1.05, -0.1), &"hand_r": Vector3(-0.6, 1.0, -0.1), &"fist_l": 0.0, &"fist_r": 0.0, &"tremble": 14.0}, &"out")
+	s.at(0.5, func() -> void:
+		s.sound(&"clinch_check", v.point(&"chest"))
+		v.hit(s.dir(Vector3.BACK), 0.6)
+		s.punch(0.04, 0.3))
+	ExecKit.rounds(c, 0.72, 17, 0.055, 0.45, func(i: int) -> void:
+		var x: float = randf_range(-0.14, 0.14)
+		ExecKit.through(c, &"chest" if i % 3 > 0 else &"spine", Vector3(x, randf_range(-0.05, 0.16), 0.0), s.dir(Vector3(x * 2.0, randf_range(0.0, 0.3), 1.0)), &"chest", 0.45)
+		s.cam.shake(0.13)
+		Rumble.pulse(Vector3(0.7, 0.8, 0.05), Rumble.Rank.HIT)
+		if i == 7:
+			s.kill(v, &"chest", s.dir(Vector3.BACK) * 4.0, DamageInfo.Type.BALLISTIC, &"death_scream")
+			s.cut_off(v, &"upper_arm_L", s.dir(Vector3(0.9, 0.5, 0.6)) * 5.0)
+		if i == 12:
+			s.cut_off(v, &"upper_arm_R", s.dir(Vector3(-0.9, 0.6, 0.6)) * 5.0))
+	s.at(1.68, func() -> void:
+		s.fire(a, 1.0)
+		if Gore.is_maximum():
+			s.burst(v, s.dir(Vector3(0.0, 0.35, 1.0)) * 7.0)
+		else:
+			s.drop(v, s.dir(Vector3(0.0, 0.2, 1.0)) * 4.0)
+		s.punch(0.1, 1.2))
+	s.slow(1.69, 0.3, 0.45)
+	s.cam.shot(0.4, Vector3(-1.55, 0.95, -1.35), Vector3(0.0, 1.0, -0.2), 52.0, &"out")
+	s.cam.shot(1.1, Vector3(-1.45, 0.75, -0.5), Vector3(0.0, 1.05, -0.2), 54.0)
+	s.cam.shot(1.7, Vector3(-1.4, 0.8, -0.1), Vector3(0.0, 1.05, -0.1), 52.0)
+	s.cam.shot(2.6, Vector3(-1.9, 1.0, -0.8), Vector3(0.0, 0.8, 0.2), 58.0, &"out")
+
+
+## One bolt. He has time to look at the hole.
+static func _bolter_verdict(c: ExecContext) -> void:
+	var s: CineStage = c.stage
+	var a: Puppet = c.a
+	var v: Puppet = c.v
+	s.length = 2.9
+	ExecKit.close_in(c, CinePose.low_ready({&"look": v.ref(&"head")}), -1.05, 0.4, 0.0, -1.35)
+	a.track.move(0.12, 0.5, {&"hand_r": Vector3(-0.2, 1.06, 0.06), &"tool": CineTool.press(v.ref(&"chest", Vector3(0.0, 0.05, 0.14)), Vector3(0.05, -0.1, 1.0), 0.0), &"bend": Vector3(12.0, -4.0, 0.0), &"hips": Vector3(0.0, 0.92, 0.0)}, &"hit")
+	a.track.move(0.95, 1.35, {&"tool": CineTool.point(Vector3(0.3, -0.3, 0.9)), &"hand_r": Vector3(-0.18, 1.05, 0.1), &"bend": Vector3(4.0, 0.0, 0.0), &"root": Vector3(0.0, 0.0, -1.25)}, &"io")
+	v.track.key(0.0, CinePose.kneel({&"yaw": 0.0 if c.behind else 180.0}))
+	v.track.move(0.86, 1.1, {&"bend": Vector3(16.0, 0.0, 0.0), &"hand_l": Vector3(0.1, 0.86, 0.22), &"hand_r": Vector3(-0.1, 0.86, 0.22), &"elbow_l": null, &"elbow_r": null}, &"out")
+	v.track.move(1.0, 1.35, {&"head_r": Vector3(34.0, 0.0, 0.0), &"neck_r": Vector3(16.0, 0.0, 0.0), &"tremble": 3.0})
+	v.track.move(1.45, 1.6, {&"head_r": Vector3(-6.0, 0.0, 0.0), &"neck_r": Vector3(0.0, 0.0, 0.0)})
+	s.at(0.5, func() -> void:
+		s.sound(&"clinch_check", v.point(&"chest"))
+		v.hit(s.dir(Vector3.BACK), 0.5))
+	s.at(0.82, func() -> void:
+		s.fire(a, 2.6)
+		s.wound(v, &"chest", v.point(&"chest", Vector3(0.0, 0.05, 0.13)), s.dir(Vector3.FORWARD), 0.07, 0.6)
+		v.hit(s.dir(Vector3.BACK), 1.3)
+		s.punch(0.07, 0.9)
+		s.open_wound(v, &"chest", Vector3(0.0, 0.05, 0.14), Vector3(0.0, 0.1, 1.0), 0.5, 0.8))
+	s.at(1.66, func() -> void:
+		var mid: Vector3 = v.point(&"chest")
+		s.sound(&"bolt_burst", mid, 2.0)
+		s.sound(&"bolt_burst_flesh", mid, 3.0)
+		Fx._emit(&"sparks", mid, Vector3.UP, Color(1.0, 0.7, 0.3), 24, 5.0)
+		EventBus.blast_heard.emit(c.player, mid, 0.5)
+		if Gore.is_maximum():
+			s.burst(v, Vector3.UP * 3.0)
+		else:
+			s.drop(v, s.dir(Vector3(0.0, 0.3, 1.0)) * 3.0)
+		s.punch(0.13, 1.4, Vector3(1.0, 1.0, 0.24)))
+	s.slow(1.67, 0.25, 0.55)
+	s.cam.shot(0.4, Vector3(1.6, 1.15, -1.3), Vector3(0.0, 1.05, -0.3), 50.0, &"out")
+	s.cam.shot(0.9, Vector3(1.5, 1.05, -1.0), Vector3(0.0, 1.05, -0.3), 50.0)
+	s.cam.shot(1.6, Vector3(1.25, 0.8, 0.75), Vector3(0.0, 1.0, -0.35), 50.0)
+	s.cam.shot(2.6, Vector3(1.8, 0.9, 1.0), Vector3(0.0, 0.85, -0.3), 54.0, &"out")
+
+
+## The big slow rounds: from the hip, a step away, straight through the middle
+## of him. What's above it comes off what's below.
+static func _amr_halve(c: ExecContext) -> void:
+	var s: CineStage = c.stage
+	var a: Puppet = c.a
+	var v: Puppet = c.v
+	s.length = 2.5
+	var reach: float = c.gun.muzzle_point.x
+	var z: float = -(reach + 0.62)
+	ExecKit.close_in(c, CinePose.low_ready({&"look": v.ref(&"head")}), z, 0.4, 0.0, z - 0.35)
+	# The muzzle tips his chin up first.
+	a.track.move(0.1, 0.5, {&"hand_r": Vector3(-0.2, 1.0, 0.02), &"tool": CineTool.press(v.ref(&"head", Vector3(0.0, -0.02, 0.1)), Vector3(0.04, 0.28, 1.0), 0.01), &"bend": Vector3(8.0, -6.0, 0.0), &"hips": Vector3(0.0, 0.92, 0.0), &"hips_r": Vector3(3.0, -16.0, 0.0)}, &"over")
+	a.track.move(0.85, 1.05, {&"tool": CineTool.press(v.ref(&"spine", Vector3(0.0, 0.1, 0.14)), Vector3(0.04, -0.08, 1.0), 0.02)}, &"io")
+	a.track.move(1.3, 1.42, {&"root": Vector3(0.0, 0.0, z - 0.16), &"bend": Vector3(-6.0, 0.0, 0.0)}, &"out")
+	a.track.move(1.75, 2.2, {&"tool": CineTool.point(Vector3(0.3, -0.45, 0.9)), &"bend": Vector3(4.0, 0.0, 0.0)})
+	v.track.key(0.0, CinePose.kneel({&"yaw": 180.0}))
+	v.track.move(0.45, 0.65, {&"head_r": Vector3(-26.0, 0.0, 0.0), &"neck_r": Vector3(-10.0, 0.0, 0.0), &"tremble": 3.0}, &"out")
+	v.track.move(0.85, 1.05, {&"head_r": Vector3(14.0, 0.0, 0.0), &"neck_r": Vector3(6.0, 0.0, 0.0)})
+	s.at(0.5, func() -> void: s.sound(&"exec_flick", v.point(&"head"), -2.0))
+	s.at(1.3, func() -> void:
+		s.fire(a, 3.4)
+		if Gore.is_maximum():
+			s.burst(v, s.dir(Vector3(0.0, 0.3, 1.0)) * 11.0)
+		else:
+			s.drop(v, s.dir(Vector3(0.0, 0.4, 1.0)) * 7.0, s.dir(Vector3.RIGHT) * -4.0)
+		Gore.spray(s.world(Vector3(0.0, 0.8, 0.1)), s.dir(Vector3(0.0, 0.2, 1.0)), 2.4, 60)
+		s.punch(0.14, 1.5, Vector3(1.0, 1.0, 0.26)))
+	s.slow(1.31, 0.25, 0.5)
+	s.cam.shot(0.4, Vector3(1.5, 1.1, z * 0.7), Vector3(0.0, 1.1, z * 0.35), 54.0, &"out")
+	s.cam.shot(1.25, Vector3(1.6, 0.7, z * 0.4), Vector3(0.0, 1.0, z * 0.35), 54.0)
+	s.cam.shot(2.2, Vector3(2.0, 0.9, z * 0.7), Vector3(0.0, 0.85, 0.2), 60.0, &"out")
+
+
+## Kicked away, and a 40 mm after him. It goes off when it gets there.
+static func _m32_gift(c: ExecContext) -> void:
+	var s: CineStage = c.stage
+	var a: Puppet = c.a
+	var v: Puppet = c.v
+	s.length = 2.8
+	a.track.key(0.0, CinePose.low_ready({&"root": Vector3(0.0, 0.0, -1.2), &"look": v.ref(&"chest")}))
+	a.track.move(0.02, 0.3, {&"root": Vector3(0.0, 0.0, -0.82)})
+	a.track.step(0.02, 0.24, &"foot_l", CineRef.at(Vector3(0.16, 0.0, -0.72)))
+	# He gets up on one foot, begging; the boot meets him on the way.
+	v.track.key(0.0, CinePose.kneel({&"yaw": 180.0}))
+	v.track.move(0.05, 0.36, {&"hand_l": Vector3(0.24, 1.0, 0.36), &"hand_r": Vector3(-0.24, 1.0, 0.36), &"elbow_l": null, &"elbow_r": null, &"fist_l": 0.0, &"fist_r": 0.0})
+	a.track.move(0.12, 0.32, {&"hips": Vector3(0.0, 0.95, -0.06), &"bend": Vector3(-10.0, 0.0, 0.0), &"foot_r": Vector3(-0.1, 0.7, 0.2), &"toe_r": Vector3(-30.0, 0.0, 0.0)}, &"out")
+	a.track.move(0.32, 0.42, {&"foot_r": v.ref(&"chest", Vector3(0.0, 0.0, 0.13)), &"toe_r": Vector3(-78.0, 0.0, 0.0), &"hips": Vector3(0.0, 0.93, 0.12)}, &"in")
+	a.track.move(0.5, 0.85, {&"foot_r": Vector3(-0.16, 0.0, -0.18), &"toe_r": Vector3(0.0, -20.0, 0.0), &"hips": Vector3(0.0, 0.93, 0.0), &"bend": Vector3(8.0, 0.0, 0.0)})
+	a.track.move(0.6, 0.95, {&"hand_r": Vector3(-0.18, 1.2, 0.16), &"tool": CineTool.aim(v.ref(&"chest"))}, &"over")
+	a.track.move(1.35, 1.6, {&"tool": CineTool.point(Vector3(0.3, -0.3, 0.9)), &"hand_r": Vector3(-0.18, 1.05, 0.12)})
+	v.track.move(0.41, 0.95, ExecKit.on_back({&"root": Vector3(0.0, 0.0, 3.4)}), &"out")
+	v.track.move(0.95, 1.2, {&"hand_l": Vector3(0.2, 0.5, -0.3), &"hand_r": Vector3(-0.2, 0.5, -0.3), &"bend": Vector3(26.0, 0.0, 0.0), &"head_r": Vector3(24.0, 0.0, 0.0)})
+	s.at(0.42, func() -> void:
+		s.sound(&"dropkick_hit", v.point(&"chest"))
+		v.hit(s.dir(Vector3.BACK), 1.6)
+		v.enemy.vocal(&"enemy_pain")
+		s.punch(0.06, 0.6))
+	ExecKit.thud(c, 0.8)
+	s.at(1.15, func() -> void:
+		s.fire(a, 2.6)
+		s.cam.shake(0.5))
+	s.at(1.24, func() -> void:
+		var mid: Vector3 = v.point(&"chest")
+		Fx.explosion(mid, Vector3.UP, 1.5, false)
+		s.sound(&"grenade_blast", mid, 0.0)
+		EventBus.blast_heard.emit(c.player, mid, 1.0)
+		if Gore.is_maximum():
+			s.burst(v, Vector3.UP * 6.0 + s.dir(Vector3.BACK) * 3.0, DamageInfo.Type.EXPLOSIVE)
+		else:
+			s.drop(v, Vector3.UP * 4.5 + s.dir(Vector3.BACK) * 3.0, s.dir(Vector3.RIGHT) * 6.0)
+		s.punch(0.12, 1.6, Vector3(1.0, 1.0, 0.3)))
+	s.slow(1.25, 0.3, 0.55)
+	s.cam.shot(0.38, Vector3(1.5, 0.8, -1.2), Vector3(0.0, 1.0, -0.3), 54.0, &"out")
+	s.cam.shot(0.6, Vector3(1.6, 0.8, -1.0), Vector3(0.0, 0.95, 0.4), 58.0)
+	s.cam.cut(0.62, Vector3(0.7, 0.35, 5.6), Vector3(0.0, 0.85, 1.6), 50.0)
+	s.cam.shot(1.18, Vector3(0.6, 0.35, 5.4), Vector3(0.0, 0.85, 1.6), 48.0)
+	s.cam.cut(1.2, Vector3(1.0, 1.65, -2.5), Vector3(-0.1, 0.95, 1.4), 54.0)
+	s.cam.shot(2.4, Vector3(1.2, 1.6, -2.9), Vector3(-0.1, 1.05, 1.4), 56.0, &"out")

@@ -133,7 +133,7 @@ func primary_target() -> Enemy:
 	var fwd: Vector3 = -cam.global_basis.z
 	var best: Enemy = null
 	var best_ang: float = cfg.cone_deg
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(get_tree()):
 		var e: Enemy = n as Enemy
 		if e == null or not e.alive:
 			continue
@@ -196,7 +196,7 @@ func _fire() -> void:
 		# The next body: the nearest one in reach that the arc hasn't been through.
 		var next: Enemy = null
 		var best: float = cfg.chain_reach
-		for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+		for n: Node in Enemy.in_reach(get_tree()):
 			var o: Enemy = n as Enemy
 			if o == null or not o.alive or o in last_targets:
 				continue
