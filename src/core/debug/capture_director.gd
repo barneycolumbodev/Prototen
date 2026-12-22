@@ -15,6 +15,7 @@ extends Node
 ##   --capture-weapon=<name>    put this gun in the player's hands first (display name, "_" for spaces)
 ##   --capture-ads              hold aim down sights for the active shot
 ##   --capture-views[=<json>]   the map's fixed views instead (FixedViews; tools/views.sh)
+##   --set=<setting>=<value>    a Settings value for this run only, e.g. --set=picture=1
 ## Nodes in the "capture_busy" group (e.g. GunplayDemo) delay the first shot.
 
 const GROUP: StringName = &"capture_cameras"
@@ -53,11 +54,24 @@ func _ready() -> void:
 	if _dir.is_empty():
 		set_process(false)
 		return
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--set="):
+			_set_setting(arg.trim_prefix("--set="))
+	Settings.apply()
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	# Software rendering is slow: keep captures at full resolution.
 	Settings.adaptive.held = true
 	DirAccess.make_dir_recursive_absolute(_dir)
 	_run.call_deferred()
+
+
+## Changed in memory, never saved: "picture=1", "bloom=true", "render_scale=0.8".
+func _set_setting(pair: String) -> void:
+	var id: StringName = pair.get_slice("=", 0)
+	if id not in Settings:
+		push_error("capture: no setting called %s" % id)
+		return
+	Settings.set(id, type_convert(str_to_var(pair.get_slice("=", 1)), typeof(Settings.get(id))))
 
 
 func is_capturing() -> bool:

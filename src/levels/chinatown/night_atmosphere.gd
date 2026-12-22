@@ -19,6 +19,7 @@ var water_material: ShaderMaterial
 var probe_nodes: Array[ReflectionProbe] = []
 var steam: Array[GPUParticles3D] = []
 var _follow: Node3D
+var _picture: int = -1
 
 const SKY_TEXTURE: String = "res://assets/env/sky/harbour_night.png"
 ## Switches for the per-feature cost benchmark (FeatureSweep) and quality settings.
@@ -45,13 +46,11 @@ func _ready() -> void:
 	_build_sounds()
 	if not config.daylight:
 		_build_lamp_haze()
-		map.set_world_param(&"shadow_bounce", config.shadow_bounce)
-		map.set_world_param(&"lm_gain", config.lightmap_gain)
-	map.set_world_param(&"emission_gain", config.emission_gain)
 	if map.is_outdoor():
 		map.set_world_param(&"rain", config.rain_wetness)
 		map.set_world_param(&"puddles", config.puddles)
 	Gore.base_light = config.blood_light
+	_apply_picture()
 
 
 func _exit_tree() -> void:
@@ -105,10 +104,8 @@ func _build_environment() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = config.ambient_color
-	env.ambient_light_energy = config.ambient_energy
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
-	env.tonemap_exposure = config.exposure
 	env.glow_enabled = true
 	env.glow_intensity = config.glow_intensity
 	env.glow_bloom = config.glow_bloom
@@ -122,16 +119,10 @@ func _build_environment() -> void:
 	env.set_glow_level(3, 0.8)
 	env.set_glow_level(4, 0.5)
 	env.fog_enabled = true
-	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
-	env.fog_light_color = config.fog_color
-	env.fog_density = config.fog_density
 	env.fog_sky_affect = config.fog_sky_affect
 	env.fog_height = config.fog_height
-	env.fog_height_density = config.fog_height_density
 	env.fog_sun_scatter = config.fog_sun_scatter
 	env.adjustment_enabled = true
-	env.adjustment_saturation = config.saturation
-	env.adjustment_contrast = config.contrast
 	if "--nofog" in OS.get_cmdline_user_args():
 		env.fog_enabled = false
 	env.glow_enabled = Settings.bloom and not ("--noglow" in OS.get_cmdline_user_args())
@@ -147,6 +138,39 @@ func _on_settings_changed() -> void:
 	# The cost sweep switches glow itself; otherwise the setting rules.
 	if env:
 		env.glow_enabled = Settings.bloom
+		if _picture != Settings.picture:
+			_apply_picture()
+		env.adjustment_brightness = Settings.brightness_gain()
+
+
+## Settings.picture: 0 Deep (config.deep), 1 Open (the config itself).
+func _apply_picture() -> void:
+	_picture = Settings.picture
+	var d: PictureLook = config.deep if _picture == 0 else null
+	env.tonemap_exposure = d.exposure if d else config.exposure
+	env.ambient_light_energy = d.ambient_energy if d else config.ambient_energy
+	env.adjustment_brightness = Settings.brightness_gain()
+	env.adjustment_saturation = d.saturation if d else config.saturation
+	env.adjustment_contrast = 1.0 if d else config.contrast
+	env.adjustment_color_correction = d.curve_texture() if d else null
+	env.fog_light_color = d.fog_color if d else config.fog_color
+	if d:
+		# Clear air near the player; fog only builds up past fog_begin.
+		env.fog_mode = Environment.FOG_MODE_DEPTH
+		env.fog_depth_begin = d.fog_begin
+		env.fog_depth_end = d.fog_end
+		env.fog_depth_curve = d.fog_curve
+		env.fog_density = d.fog_amount
+		env.fog_height_density = 0.0
+	else:
+		env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+		env.fog_density = config.fog_density
+		env.fog_height_density = config.fog_height_density
+	if not config.daylight:
+		map.set_world_param(&"shadow_bounce", d.shadow_bounce if d else config.shadow_bounce)
+		map.set_world_param(&"lm_gain", d.lightmap_gain if d else config.lightmap_gain)
+	map.set_world_param(&"emission_gain", d.emission_gain if d else config.emission_gain)
+	map.set_shadow_lift(d.shadow_lift if d else 1.0)
 
 
 func _moon_dir() -> Vector3:

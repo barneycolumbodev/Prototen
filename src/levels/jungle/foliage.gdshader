@@ -8,7 +8,9 @@ shader_type spatial;
 // Wind: UV2.x is how much a vertex sways (0 at a stem), UV2.y its phase.
 // Far away the cut-off rises so cards thin out instead of popping
 // (fade_start/fade_end; grass sets them short).
-render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded, shadows_disabled;
+// With 4x MSAA the cut-out edge is spread over the samples (alpha to
+// coverage), so leaves get the same smooth edges as walls.
+render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded, shadows_disabled, alpha_to_coverage;
 
 uniform sampler2DArray albedo_arr : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec3 sun_color : source_color = vec3(1.0, 0.92, 0.78);
@@ -67,5 +69,8 @@ void fragment() {
 	// unshaded: ALBEDO is the final colour (EMISSION is ignored)
 	ALBEDO = a.rgb * v_tint;
 	ALPHA = a.a;
-	ALPHA_SCISSOR_THRESHOLD = v_thresh;
+	// The edge sits at v_thresh: drop what is well outside it, fade across it.
+	ALPHA_SCISSOR_THRESHOLD = v_thresh - 0.25;
+	ALPHA_ANTIALIASING_EDGE = 0.25;
+	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(albedo_arr, 0).xy);
 }

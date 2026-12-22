@@ -152,6 +152,11 @@ func set_world_param(key: StringName, val: Variant) -> void:
 		m.set_shader_parameter(key, val)
 
 
+## How much of a day map's shadow lift the picture keeps (Red Teak).
+func set_shadow_lift(_keep: float) -> void:
+	pass
+
+
 ## Where Squad.build_cover samples cover: [origin, half extent] pairs.
 func level_cover_regions() -> Array:
 	return cover_regions()

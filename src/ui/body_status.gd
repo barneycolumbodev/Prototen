@@ -178,6 +178,7 @@ func _ready() -> void:
 	_viewport.own_world_3d = true
 	_viewport.transparent_bg = true
 	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	Settings.smooth_edges(_viewport)
 	svc.add_child(_viewport)
 	# Middle: the grid (loadout) or the colour list.
 	var middle: Control = Control.new()

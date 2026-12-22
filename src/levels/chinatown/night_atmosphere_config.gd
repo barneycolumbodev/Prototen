@@ -16,6 +16,10 @@ extends Resource
 @export var beds: PackedStringArray = PackedStringArray(["rain", "harbour"])
 @export var bed_volumes: PackedFloat32Array = PackedFloat32Array([-9.0, -12.0])
 
+## The picture for Settings.picture 0 ("Deep"). This file's own exposure,
+## contrast and fog are picture 1 ("Open"); null: always this file's.
+@export var deep: PictureLook
+
 @export_group("Exposure")
 @export var exposure: float = 1.35
 @export var lightmap_gain: float = 1.0
