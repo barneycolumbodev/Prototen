@@ -65,7 +65,7 @@ func _on_shot(shooter: Node, _origin: Vector3, _dir: Vector3) -> void:
 	if shooter == null or not shooter.is_in_group(&"player"):
 		return
 	shots += 1
-	var now: int = Time.get_ticks_msec()
+	var now: int = TimeControl.now_ms()
 	if _last_shot_ms >= 0:
 		var split: float = (now - _last_shot_ms) / 1000.0
 		if split < 2.0:  # ignore pauses between strings

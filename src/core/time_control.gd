@@ -19,6 +19,15 @@ var dilation_impact_boost: float = 1.0
 var window_scale: float = 1.0
 var _hitstop_scale: float = 1.0
 var _hitstop_until_ms: int = 0
+## Tests and scripted captures run at a fixed frame rate, faster or slower than
+## real time (tools/check.sh sets GRAFT_FIXED_FPS with Godot's --fixed-fps).
+var _fixed_fps: int = OS.get_environment("GRAFT_FIXED_FPS").to_int()
+
+
+## Real milliseconds since the start. At a fixed frame rate it counts frames,
+## so a slow machine sees the same fight as a fast one.
+func now_ms() -> int:
+	return Time.get_ticks_msec() if _fixed_fps <= 0 else Engine.get_process_frames() * 1000 / _fixed_fps
 
 
 func _ready() -> void:
@@ -42,7 +51,7 @@ func reset() -> void:
 func hitstop(seconds: float, time_scale: float) -> void:
 	if seconds <= 0.0:
 		return
-	var until: int = Time.get_ticks_msec() + int(seconds * 1000.0)
+	var until: int = now_ms() + int(seconds * 1000.0)
 	if until > _hitstop_until_ms:
 		_hitstop_until_ms = until
 	_hitstop_scale = minf(_hitstop_scale, time_scale) if is_hitstopped() else time_scale
@@ -102,7 +111,7 @@ func player_pitch() -> float:
 
 
 func is_hitstopped() -> bool:
-	return Time.get_ticks_msec() < _hitstop_until_ms
+	return now_ms() < _hitstop_until_ms
 
 
 func scale() -> float:

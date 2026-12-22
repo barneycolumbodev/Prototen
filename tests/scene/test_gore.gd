@@ -161,7 +161,7 @@ func test_a_few_pistol_rounds_take_the_hand() -> void:
 		await _shoot(pistol, at, at + Vector3(0, 0.1, 4.0))
 		shots += 1
 	assert_true(e.body.is_severed(&"hand_L"), "the hand is off after %d pistol rounds" % shots)
-	assert_gt(shots, 1, "but not from the first")
+	assert_gt(shots, 1, "but not from the first (at the wrist: %s)" % e._cut_volley)
 	assert_false(e.body.is_severed(&"upper_arm_L"), "only the hand")
 
 

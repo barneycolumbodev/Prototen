@@ -64,7 +64,7 @@ func show_offers(p_offers: Array[RunState.Offer], p_heading: String, p_sub: Stri
 	_build_cards()
 	visible = true
 	RunUi.reveal(_row)
-	_open_time = Time.get_ticks_msec()
+	_open_time = TimeControl.now_ms()
 	get_tree().paused = true
 	# Opening sound: the supply-drop stinger (MusicDirector, music_cue from SurvivalRun).
 
@@ -135,7 +135,7 @@ func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 	# A beat before input counts, so a held trigger or a mashed A doesn't take a card unseen.
-	if Time.get_ticks_msec() - _open_time < 450:
+	if TimeControl.now_ms() - _open_time < 450:
 		return
 	var handled: bool = true
 	if event.is_action_pressed(&"ui_left"):

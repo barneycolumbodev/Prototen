@@ -60,6 +60,11 @@ func _ready() -> void:
 	EventBus.player_died.connect(_on_player_died)
 
 
+## The same arrivals every time (BenchFight).
+func use_seed(value: int) -> void:
+	_rng.seed = value
+
+
 func start() -> void:
 	if running:
 		return

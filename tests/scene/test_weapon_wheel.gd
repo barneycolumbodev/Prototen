@@ -54,8 +54,8 @@ func _frames() -> void:
 func _real_wait(seconds: float) -> void:
 	# Measure from when the weapon first sees Y, including on slow frames.
 	await _frames()
-	var until: int = Time.get_ticks_msec() + int(seconds * 1000.0)
-	while Time.get_ticks_msec() < until:
+	var until: int = TimeControl.now_ms() + int(seconds * 1000.0)
+	while TimeControl.now_ms() < until:
 		await get_tree().process_frame
 	await get_tree().process_frame
 

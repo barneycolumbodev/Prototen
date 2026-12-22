@@ -45,7 +45,9 @@ if [[ " $STEPS " == *" tests "* ]]; then
   where=(-gdir=res://tests -ginclude_subdirs)
   # With -gtest, GUT must not read the folders in .gutconfig.json as well.
   [ -n "${SHARD:-}" ] && where=(-gconfig= "$(python3 tools/test_shards.py "$SHARD")")
-  timeout "${TEST_TIMEOUT:-900}" "$GODOT" --headless -s addons/gut/gut_cmdln.gd "${where[@]}" -gexit \
+  # A fixed time step: the result doesn't depend on how fast the machine is,
+  # and quick tests don't wait for the clock (TimeControl.now_ms).
+  GRAFT_FIXED_FPS=60 timeout "${TEST_TIMEOUT:-900}" "$GODOT" --headless --fixed-fps 60 -s addons/gut/gut_cmdln.gd "${where[@]}" -gexit \
     -gjunit_xml_file="$LOG_DIR/junit.xml" "$@" >"$LOG_DIR/gut.log" 2>&1
   status=$?
   sed -i 's/\x1b\[[0-9;]*m//g' "$LOG_DIR/gut.log"

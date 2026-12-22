@@ -229,6 +229,8 @@ func wants_menu() -> bool:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	if force_menu or "--menu" in args:
 		return true
+	if BenchFight.wanted_on(scene_file_path):
+		return false
 	if not menu_on_load or not LoadoutStore.enabled():
 		return false
 	for a: String in args:
@@ -437,11 +439,18 @@ func _start_game(survival_mode: bool = false) -> void:
 			player.invulnerable = true
 			spawns_on = true
 			add_child(probe)
+		if arg.begins_with("--bench-fight="):
+			BenchFight.queue = [scene_file_path]
 		if arg.begins_with("--bench="):
 			_quit_after_bench = true
 			spawns_on = false
 			start_benchmark.call_deferred(arg.trim_prefix("--bench=").to_float())
-	if spawns_on:
+	if BenchFight.wanted_on(scene_file_path):
+		var fight := BenchFight.new()
+		fight.map = self
+		fight.player = player
+		add_child(fight)
+	elif spawns_on:
 		_start_spawns.call_deferred()
 
 

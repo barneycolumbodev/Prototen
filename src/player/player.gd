@@ -743,7 +743,7 @@ func on_near_miss(shooter: Node, _weapon: WeaponData, distance: float, point: Ve
 	if shooter == self or dead or piloting:
 		return
 	suppression = minf(suppression + 0.25 * (1.0 - distance / Ballistics.NEAR_MISS_RADIUS), 1.0)
-	var now: int = Time.get_ticks_msec()
+	var now: int = TimeControl.now_ms()
 	if now - _last_whizz_ms >= 110:
 		_last_whizz_ms = now
 		Sfx.play_at(&"whizz", point, -2.0, 0.12)

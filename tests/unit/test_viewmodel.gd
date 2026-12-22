@@ -62,9 +62,9 @@ func test_skipped_wheel_preview_releases_threaded_requests() -> void:
 	skipped.preload_async()
 	skipped.preload_async()  # same choice during wheel selection and holster
 	skipped.free()
-	var deadline: int = Time.get_ticks_msec() + 3000
+	var deadline: int = TimeControl.now_ms() + 3000
 	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS \
-			and Time.get_ticks_msec() < deadline:
+			and TimeControl.now_ms() < deadline:
 		await wait_process_frames(1)
 	await wait_process_frames(2)
 	assert_eq(ResourceLoader.load_threaded_get_status(path), ResourceLoader.THREAD_LOAD_INVALID_RESOURCE,

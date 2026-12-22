@@ -50,7 +50,7 @@ func _draw() -> void:
 	var font: Font = RunUi.DISPLAY
 	if _jammed:
 		var vp: Vector2 = get_viewport_rect().size
-		var tick: int = floori(Time.get_ticks_msec() * 0.02)
+		var tick: int = floori(TimeControl.now_ms() * 0.02)
 		for i: int in 12:
 			var y: float = fposmod(float((i * 181 + tick) * 37), vp.y)
 			draw_rect(Rect2(0, y, vp.x, 2.0 + i % 4), Color(FieldKit.BLUE, 0.12))

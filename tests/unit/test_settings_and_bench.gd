@@ -90,3 +90,19 @@ func test_cutout_margins_follow_the_window_and_canvas_scale() -> void:
 	assert_eq(Settings.canvas_insets(screen, right, canvas), Vector4(0, 0, 55, 20))
 	assert_eq(Settings.canvas_insets(left, left, canvas), Vector4.ZERO, "the OS already inset this window")
 	assert_eq(Settings.canvas_insets(screen, Rect2i(), canvas), Vector4.ZERO, "no cutout information")
+
+
+func test_benchmark_report_reads_without_the_app() -> void:
+	var r: Dictionary = FrameBench.summarize(PackedFloat32Array([16.0, 17.0, 50.0]))
+	r.merge({"map": "Red Teak camp", "gpu_avg_ms": 11.0, "gpu_p95_ms": 14.0, "render_cpu_avg_ms": 3.0,
+			"draws_avg": 140.0, "draws_p95": 170.0, "prims_avg": 201000.0, "prims_p95": 260000.0,
+			"memory_peak": 1100000000, "memory_total": 3700000000, "video_memory": 512000000,
+			"slices": [{"fps": 58.2, "heat": -1, "memory": 0}, {"fps": 51.0, "heat": 2, "memory": 0}],
+			"warmup_worst_ms": 120.0, "kills": 14})
+	var reports: Array[Dictionary] = [r]
+	var text: String = BenchFight.report_text(reports, "2026-12-22 12:00")
+	assert_string_contains(text, "RED TEAK CAMP")
+	assert_string_contains(text, "slowest 1 % 20.0 fps")
+	assert_string_contains(text, "GPU 11.0 ms")
+	assert_string_contains(text, "memory 1.10 of 3.7 GB")
+	assert_string_contains(text, "heat every 10 s: ? moderate")

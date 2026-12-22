@@ -136,6 +136,9 @@ var _volley_dep: Dictionary[StringName, float] = {}
 ## total, and into the torso.
 var _cut_volley: Dictionary[StringName, float] = {}
 var _cut_left: Dictionary[StringName, float] = {}
+## The round that last acted on each cut: through the hand and on through the
+## forearm it's one arrival at the wrist, not two.
+var _cut_shot: Dictionary[StringName, int] = {}
 var _cut_total: Dictionary[StringName, float] = {}
 var _torso_volley: float = 0.0
 var _torso_total: float = 0.0
@@ -1897,11 +1900,13 @@ func _try_sever(zone: StringName, hit: BallisticHit) -> bool:
 		return false
 	var cfg: GoreConfig = Gore.config
 	var type: DamageInfo.Type = hit.damage.type if hit.damage else DamageInfo.Type.BALLISTIC
-	var v: float = Dismemberment.violence(cfg, hit.deposited(), hit.energy_in, type)
 	var pick: Array = Dismemberment.nearest_cut(cfg, zone, hit.point, body.cut_points(zone), body.severed)
 	var seg: StringName = pick[0]
 	if seg == &"":
 		return false
+	var again: bool = hit.shot_id != 0 and _cut_shot.get(seg, 0) == hit.shot_id
+	_cut_shot[seg] = hit.shot_id
+	var v: float = Dismemberment.violence(cfg, hit.deposited(), 0.0 if again else hit.energy_in, type)
 	var reach: float = pick[1]
 	var share: float = v * reach
 	_cut_volley[seg] = _cut_volley.get(seg, 0.0) + share

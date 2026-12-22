@@ -1148,14 +1148,14 @@ func _watch_thrown(move: StringName) -> void:
 		if victim and is_instance_valid(victim):
 			_count_kill(victim, move)
 		return
-	_thrown_at_ms = Time.get_ticks_msec()
+	_thrown_at_ms = TimeControl.now_ms()
 	_thrown_move = move
 	if not victim.died.is_connected(_on_thrown_died):
 		victim.died.connect(_on_thrown_died, CONNECT_ONE_SHOT)
 
 
 func _on_thrown_died(e: Enemy) -> void:
-	if Time.get_ticks_msec() - _thrown_at_ms < 4000:
+	if TimeControl.now_ms() - _thrown_at_ms < 4000:
 		_count_kill(e, _thrown_move)
 
 

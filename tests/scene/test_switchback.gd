@@ -166,6 +166,7 @@ func test_grenadier_inherits_his_own_landing_ring() -> void:
 	var man := _man(-6.0, "grenadier")
 	man.config = man.config.duplicate() as EnemyConfig
 	man.config.lob_scatter = 0.0
+	Explosion.rng().seed = 5  # no stray fragment twelve metres out
 	await wait_physics_frames(4)
 	man.sees_player = true
 	man._seen_for = 3.0
