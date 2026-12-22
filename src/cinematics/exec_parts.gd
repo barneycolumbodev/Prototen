@@ -47,12 +47,16 @@ static func _close(c: ExecContext, z: float = -0.66, until: float = 0.34) -> voi
 	c.a.track.key(0.0, CinePose.stand({&"root": Vector3(0.0, 0.0, -1.15), &"look": c.v.ref(&"head", Vector3(0.0, 0.1, 0.0))}))
 	c.a.track.move(0.03, until, {&"root": Vector3(0.0, 0.0, z)}, &"out")
 	c.a.track.step(0.03, until * 0.9, &"foot_l", Vector3(0.15, 0.0, 0.22))
-	CineKit.empty_hands(c)
+	c.a.stow()
+	_kneel(c, until)
+
+
+## On his knees, looking at who's come for him. From behind he's spun round.
+static func _kneel(c: ExecContext, until: float = 0.36) -> void:
 	c.v.track.key(0.0, CinePose.kneel({&"yaw": 180.0}))
-	if CineKit.from_behind(c):
-		# Spun round on his knees by the hand that takes him.
+	if c.behind:
 		c.v.track.key(0.0, {&"yaw": 0.0})
-		c.v.track.move(0.12, until + 0.04, {&"yaw": 180.0}, &"in")
+		c.v.track.move(0.08, until + 0.04, {&"yaw": 180.0}, &"in")
 
 
 ## Flat on his back, his feet toward the one who put him there.
@@ -296,7 +300,7 @@ static func _mw7_garrote(c: ExecContext) -> void:
 	var a: Puppet = c.a
 	var v: Puppet = c.v
 	s.length = 2.75
-	CineKit.empty_hands(c)
+	c.a.stow()
 	var hot: StandardMaterial3D = CineKit.glow(Color(0.75, 0.95, 1.0), 1.5, false)
 	var wire: CineKit.Line = CineKit.line(c, hot)
 	a.track.key(0.0, CinePose.stand({&"root": Vector3(0.0, 0.0, -1.15), &"look": v.ref(&"head", Vector3(0.0, 0.1, 0.0)), &"yaw": 0.0}))
@@ -316,7 +320,7 @@ static func _mw7_garrote(c: ExecContext) -> void:
 	a.track.move(1.62, 1.8, {&"foot_r": Vector3(-0.12, 0.72, 0.46), &"toe_r": Vector3(-20.0, 0.0, 0.0), &"hips": Vector3(0.02, 0.96, -0.04)}, &"out")
 	a.track.move(1.8, 2.1, {&"foot_r": Vector3(-0.16, 0.0, 0.1), &"toe_r": Vector3(0.0, -10.0, 0.0), &"knee_r": -6.0, &"hips": Vector3(0.0, 0.965, 0.0)})
 	a.track.move(1.95, 2.5, {&"hand_l": Vector3(0.3, 0.9, 0.12), &"hand_r": Vector3(-0.34, 0.98, 0.2), &"elbow_l": null, &"elbow_r": null, &"bend": Vector3(3.0, 0.0, 0.0), &"fist_l": 0.4})
-	v.track.key(0.0, CinePose.kneel({&"yaw": 180.0}))
+	_kneel(c)
 	v.track.move(0.1, 0.5, {&"look": CineRef.at(Vector3(-1.4, 1.4, 0.2)), &"bend": Vector3(4.0, -16.0, 0.0)})
 	v.track.move(0.66, 0.9, {&"look": null, &"bend": Vector3(-14.0, 0.0, 0.0), &"neck_r": Vector3(-16.0, 0.0, 0.0), &"head_r": Vector3(-20.0, 0.0, 0.0), &"hips": Vector3(0.0, 0.54, 0.02),
 		&"hand_l": v.ref(&"neck", Vector3(0.06, -0.03, 0.12)), &"hand_r": v.ref(&"neck", Vector3(-0.06, -0.03, 0.12)), &"elbow_l": Vector3(0.45, -1.0, 0.4), &"elbow_r": Vector3(-0.45, -1.0, 0.4), &"fist_l": 0.7, &"fist_r": 0.7}, &"out")
@@ -374,7 +378,7 @@ static func _kr5_knee(c: ExecContext) -> void:
 	var a: Puppet = c.a
 	var v: Puppet = c.v
 	s.length = 2.35
-	CineKit.empty_hands(c)
+	c.a.stow()
 	var jets: Array[CineKit.Plume] = []
 	for x: float in [0.11, -0.11]:
 		jets.append(CineKit.plume(c, &"chest", Vector3(x, 1.3, -0.24), Vector3(x * 0.6, -0.3, -1.0), Color(0.6, 0.82, 1.0), 0.06))
@@ -397,7 +401,7 @@ static func _kr5_knee(c: ExecContext) -> void:
 	a.track.key(1.12, {&"ground": 1.0}, &"cut")
 	a.track.move(1.12, 1.5, {&"root": Vector3(0.0, 0.0, 1.15)}, &"out")
 	a.track.move(1.6, 2.1, {&"hips": Vector3(0.0, 0.95, 0.0), &"hips_r": Vector3.ZERO, &"bend": Vector3(4.0, 0.0, 0.0), &"hand_l": Vector3(0.3, 0.86, 0.1), &"hand_r": Vector3(-0.3, 0.86, 0.1), &"toe_r": Vector3(0.0, -10.0, 0.0), &"foot_r": Vector3(-0.17, 0.0, -0.1), &"look": null})
-	v.track.key(0.0, CinePose.kneel({&"yaw": 180.0}))
+	_kneel(c)
 	v.track.move(0.3, 0.6, {&"hand_l": Vector3(0.2, 1.06, 0.36), &"hand_r": Vector3(-0.2, 1.02, 0.34), &"fist_l": 0.0, &"fist_r": 0.0, &"palm_l": [Vector3(0.0, 0.1, 1.0), Vector3(0.0, 1.0, 0.0)], &"palm_r": [Vector3(0.0, 0.1, 1.0), Vector3(0.0, 1.0, 0.0)], &"elbow_l": null, &"elbow_r": null, &"bend": Vector3(-8.0, 0.0, 0.0), &"tremble": 4.0})
 	v.track.move(0.78, 0.86, {&"bend": Vector3(-34.0, 0.0, 0.0), &"neck_r": Vector3(-30.0, 0.0, 0.0), &"hips": Vector3(0.0, 0.56, -0.12), &"hand_l": Vector3(0.5, 1.0, 0.2), &"hand_r": Vector3(-0.5, 1.0, 0.2)}, &"out")
 	s.at(0.42, func() -> void:
@@ -453,7 +457,7 @@ static func _vj4_drop(c: ExecContext) -> void:
 	var a: Puppet = c.a
 	var v: Puppet = c.v
 	s.length = 2.45
-	CineKit.empty_hands(c)
+	c.a.stow()
 	var cyan: Color = Color(0.4, 0.92, 1.0)
 	var down: Array[CineKit.Plume] = []
 	var up: Array[CineKit.Plume] = []
@@ -472,7 +476,7 @@ static func _vj4_drop(c: ExecContext) -> void:
 	a.track.move(0.95, 1.03, {&"root": Vector3(0.0, 1.0, 0.02), &"foot_l": Vector3(0.09, 0.14, 0.0), &"foot_r": Vector3(-0.09, 0.14, 0.0)}, &"in")
 	a.track.move(1.03, 1.12, {&"root": Vector3(0.0, 0.16, 0.06), &"hips": Vector3(0.0, 0.62, -0.02), &"bend": Vector3(30.0, 0.0, 0.0), &"foot_l": Vector3(0.13, 0.0, 0.04), &"foot_r": Vector3(-0.13, 0.0, 0.0), &"toe_l": Vector3(0.0, 14.0, 0.0), &"toe_r": Vector3(0.0, -14.0, 0.0), &"hand_l": Vector3(0.5, 0.9, 0.24), &"hand_r": Vector3(-0.5, 0.96, -0.1)}, &"lin")
 	a.track.move(1.6, 2.1, {&"root": Vector3(0.0, 0.0, -0.42), &"hips": Vector3(0.0, 0.95, 0.0), &"hips_r": Vector3.ZERO, &"bend": Vector3(5.0, 0.0, 0.0), &"hand_l": Vector3(0.3, 0.86, 0.1), &"hand_r": Vector3(-0.3, 0.86, 0.1), &"elbow_l": null, &"elbow_r": null})
-	v.track.key(0.0, CinePose.kneel({&"yaw": 180.0}))
+	_kneel(c)
 	v.track.move(0.3, 0.62, {&"look": a.ref(&"hips"), &"neck_r": Vector3(-22.0, 0.0, 0.0), &"bend": Vector3(-16.0, 0.0, 0.0), &"hand_l": Vector3(0.24, 1.3, 0.24), &"hand_r": Vector3(-0.22, 1.26, 0.26), &"elbow_l": null, &"elbow_r": null, &"fist_l": 0.0, &"fist_r": 0.0, &"tremble": 3.0})
 	v.track.move(1.02, 1.1, {&"look": null, &"hips": Vector3(0.0, 0.2, -0.12), &"hips_r": Vector3(38.0, 0.0, 0.0), &"bend": Vector3(62.0, 0.0, 0.0), &"neck_r": Vector3(26.0, 0.0, 0.0), &"head_r": Vector3(30.0, 0.0, 0.0),
 		&"hand_l": Vector3(0.52, 0.06, 0.1), &"hand_r": Vector3(-0.52, 0.06, 0.16), &"knee_l": 40.0, &"knee_r": -40.0, &"tremble": 0.0}, &"lin")
@@ -750,7 +754,7 @@ static func _nt5_ragdoll(c: ExecContext) -> void:
 	var a: Puppet = c.a
 	var v: Puppet = c.v
 	s.length = 2.85
-	CineKit.empty_hands(c)
+	c.a.stow()
 	var data: MeshArmData = c.parts[&"nt5_mesh_arm"].data as MeshArmData
 	CineKit.no_hand(c, "L")
 	var braid: ShaderMaterial = ShaderMaterial.new()
@@ -774,7 +778,7 @@ static func _nt5_ragdoll(c: ExecContext) -> void:
 	a.track.move(1.64, 1.78, {&"hand_l": Vector3(-0.2, 0.84, 0.5), &"bend": Vector3(36.0, -36.0, 0.0), &"hips": Vector3(0.0, 0.8, 0.06), &"hips_r": Vector3(10.0, -24.0, 0.0)}, &"in")
 	a.track.move(2.2, 2.6, {&"hand_l": Vector3(0.3, 0.96, 0.2), &"bend": Vector3(4.0, 0.0, 0.0), &"hips": Vector3(0.0, 0.95, 0.0), &"hips_r": Vector3(2.0, -8.0, 0.0)})
 	a.track.move(0.3, 0.6, {&"hand_r": Vector3(-0.34, 0.96, 0.12), &"fist_r": 1.0})
-	v.track.key(0.0, CinePose.kneel({&"yaw": 180.0}))
+	_kneel(c)
 	var throat: Vector3 = Vector3(0.0, 0.02, 0.0)
 	var hold: Array[Vector3] = [Vector3(0.0, 1.13, 0.0), Vector3(0.1, 2.5, -0.25), Vector3(1.25, 0.2, -0.35), Vector3(0.0, 2.6, -0.3), Vector3(-1.1, 0.16, -0.5)]
 	v.track.key(0.4, {&"pin": null, &"ground": 1.0}, &"cut")
@@ -861,7 +865,7 @@ static func _tc4_ghost(c: ExecContext) -> void:
 	var a: Puppet = c.a
 	var v: Puppet = c.v
 	s.length = 2.8
-	CineKit.empty_hands(c)
+	c.a.stow()
 	var blade: Node3D = CineKit.knife(c)
 	var ghost: ShaderMaterial = ShaderMaterial.new()
 	var shader: Shader = Shader.new()
@@ -884,7 +888,7 @@ static func _tc4_ghost(c: ExecContext) -> void:
 	a.track.move(1.7, 1.86, {&"hand_r": Vector3(-0.5, 1.28, 0.2), &"palm_r": null}, &"out")
 	a.track.move(2.1, 2.24, {&"hand_l": Vector3(0.3, 1.2, 0.46), &"palm_l": null, &"fist_l": 0.0, &"bend": Vector3(8.0, 0.0, 0.0)}, &"out")
 	a.track.move(2.3, 2.7, {&"hand_l": Vector3(0.3, 0.9, 0.14), &"hand_r": Vector3(-0.32, 0.92, 0.2), &"elbow_l": null, &"elbow_r": null, &"bend": Vector3(4.0, 0.0, 0.0), &"hips": Vector3(0.0, 0.965, 0.0)})
-	v.track.key(0.0, CinePose.kneel({&"yaw": 180.0}))
+	_kneel(c)
 	v.track.move(0.22, 0.44, {&"hand_l": Vector3(0.3, 0.82, 0.26), &"hand_r": Vector3(-0.3, 0.82, 0.26), &"elbow_l": null, &"elbow_r": null, &"fist_l": 0.1, &"fist_r": 0.1, &"bend": Vector3(8.0, 0.0, 0.0), &"head_r": Vector3(-4.0, 0.0, 0.0)})
 	v.track.move(0.4, 0.62, {&"head_r": Vector3(-4.0, 46.0, 0.0), &"neck_r": Vector3(0.0, 14.0, 0.0), &"bend": Vector3(4.0, 14.0, 0.0)})
 	v.track.move(0.72, 0.96, {&"head_r": Vector3(-4.0, -40.0, 0.0), &"neck_r": Vector3(0.0, -12.0, 0.0), &"bend": Vector3(4.0, -12.0, 0.0)})
@@ -930,7 +934,7 @@ static func _xs4_trade(c: ExecContext) -> void:
 	var a: Puppet = c.a
 	var v: Puppet = c.v
 	s.length = 2.75
-	CineKit.empty_hands(c)
+	c.a.stow()
 	var arm: CineKit.Gear = CineKit.on_arm(c, &"xs4_switchback", "L", ["wrist", "sleeve"], Vector3(0.62, 1.0, 1.0))
 	arm.instead_of(c.player.operative.appearance, &"xs4_switchback")
 	var shell: Node3D = CineKit.thing(c, "res://assets/weapons/m32/grenade_40mm.gltf")
@@ -950,7 +954,7 @@ static func _xs4_trade(c: ExecContext) -> void:
 	a.track.walk(1.06, 2.7, Vector3(0.0, 0.0, 2.1), 0.0, 0.8)
 	a.track.move(1.78, 1.9, {&"bend": Vector3(14.0, 0.0, 0.0), &"head_r": Vector3(8.0, 0.0, 0.0)}, &"out")
 	a.track.move(1.95, 2.3, {&"bend": Vector3(3.0, 0.0, 0.0), &"head_r": Vector3.ZERO})
-	v.track.key(0.0, CinePose.kneel({&"yaw": 180.0}))
+	_kneel(c)
 	v.track.key(1.02, {&"root": Vector3.ZERO}, &"cut")
 	v.track.key(1.03, {&"root": here}, &"cut")
 	v.track.move(0.55, 0.8, {&"look": CineRef.at(here + Vector3(0.0, 0.0, 0.3)), &"bend": Vector3(8.0, 0.0, 0.0)})
@@ -1174,7 +1178,7 @@ static func _bl8_wall(c: ExecContext) -> void:
 	var a: Puppet = c.a
 	var v: Puppet = c.v
 	s.length = 2.75
-	CineKit.empty_hands(c)
+	c.a.stow()
 	var wall: CineKit.Gear = CineKit.loose(c, &"bl8_breakwater")
 	var screen: ShaderMaterial = ShaderMaterial.new()
 	screen.shader = load("res://src/augments/active/breakwater/screen.gdshader") as Shader
@@ -1197,7 +1201,7 @@ static func _bl8_wall(c: ExecContext) -> void:
 		a.track.move(0.94 + 0.16 * k, 1.0 + 0.16 * k, {&"hand_r": Vector3(-0.1, 1.24, 0.42), &"fist_r": 1.0, &"palm_r": [Vector3(0.0, -1.0, 0.0), Vector3(0.0, 0.2, 1.0)]}, &"in")
 		a.track.move(1.02 + 0.16 * k, 1.08 + 0.16 * k, {&"hand_r": Vector3(-0.12, 1.24, 0.34)}, &"out")
 	a.track.move(1.36, 1.6, {&"hand_r": Vector3(-0.3, 0.92, 0.12), &"palm_r": null, &"fist_r": 0.3, &"head_r": Vector3(0.0, 0.0, 8.0)})
-	v.track.key(0.0, CinePose.kneel({&"yaw": 180.0}))
+	_kneel(c)
 	v.track.move(0.2, 0.42, {&"bend": Vector3(-10.0, 0.0, 0.0), &"hand_l": Vector3(0.24, 1.1, 0.26), &"hand_r": Vector3(-0.24, 1.1, 0.26), &"elbow_l": null, &"elbow_r": null, &"fist_l": 0.0, &"fist_r": 0.0}, &"out")
 	# Shuffles up to it, palms and then his face against it.
 	v.track.move(0.62, 0.95, {&"root": Vector3(0.0, 0.0, -0.14), &"bend": Vector3(10.0, 0.0, 0.0), &"hand_l": CineRef.at(Vector3(0.24, 1.18, -0.46)), &"hand_r": CineRef.at(Vector3(-0.22, 1.1, -0.46)),
@@ -1597,7 +1601,7 @@ static func _rk8_salvo(c: ExecContext) -> void:
 		cuff.seek(0.6 + 0.4 * k)
 		cuff.light("signal", 8.0 * k)
 		cuff.light("confirm", 8.0 * k))
-	s.during(0.66, 1.26, func(k: float, _d: float) -> void:
+	s.during(0.66, 1.2, func(k: float, _d: float) -> void:
 		var on: float = 1.0 if fmod(s.t * 12.0, 1.0) < 0.6 or k > 0.5 else 0.0
 		var dot: Vector3 = v.point(&"chest", Vector3(0.12 - 0.12 * k, -0.12 + 0.18 * k, 0.13))
 		if on > 0.0:

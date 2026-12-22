@@ -338,26 +338,6 @@ static func plume(c: ExecContext, bone: StringName, at: Vector3, way: Vector3, c
 	return p
 
 
-## Both hands free: what he held is out of sight until the scene ends.
-static func empty_hands(c: ExecContext) -> void:
-	var gun: Node3D = c.a.held.node if c.a.held else null
-	c.a.held = null
-	if gun == null:
-		return
-	gun.hide()
-	var keeper: Node3D = c.stage.prop(Node3D.new())
-	keeper.tree_exiting.connect(func() -> void:
-		if is_instance_valid(gun):
-			gun.show())
-
-
-## The operative walked up to his back.
-static func from_behind(c: ExecContext) -> bool:
-	var way: Vector3 = c.player.global_position - c.victim.global_position
-	way.y = 0.0
-	return way.length() > 0.05 and c.victim.global_basis.z.dot(way.normalized()) < -0.25
-
-
 ## His own hand out of the way of the machine that takes its place.
 static func no_hand(c: ExecContext, side: String) -> void:
 	var sk: Skeleton3D = c.player.operative.appearance.skeleton

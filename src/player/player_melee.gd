@@ -107,7 +107,7 @@ func target() -> Enemy:
 	var fwd: Vector3 = -cam.global_basis.z
 	var best: Enemy = null
 	var best_score: float = INF
-	for n: Node in player.get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(player.get_tree()):
 		var e: Enemy = n as Enemy
 		if e == null or not e.alive:
 			continue

@@ -1278,7 +1278,7 @@ func _dash(delta: float) -> void:
 	var moved: float = (global_position - before).length()
 	var dir: Vector3 = _dash_vel.normalized()
 	if _dash_on_hit.is_valid():
-		for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+		for n: Node in Enemy.in_reach(get_tree()):
 			if n in _dash_struck or not FieldImpact.center(n).is_finite():
 				continue
 			var to: Vector3 = (n as Node3D).global_position - global_position
@@ -1440,7 +1440,7 @@ func _slide_knock(dir: Vector3, speed: float) -> void:
 	if speed < cfg.slide_knock_min_speed:
 		return
 	var me: Vector3 = global_position
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(get_tree()):
 		var e: Enemy = n as Enemy
 		if e == null or not e.alive or e.launched or n in _slide_hit:
 			continue
@@ -1704,7 +1704,7 @@ func _dropkick_target(cam_fwd: Vector3) -> Node3D:
 	var me: Vector3 = global_position
 	var best: Node3D = null
 	var best_score: float = INF
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(get_tree()):
 		var n3: Node3D = n as Node3D
 		if n3 == null:
 			continue
@@ -1814,7 +1814,7 @@ func _dropkick_check_hits(impact_speed: float) -> bool:
 	var hit_point: Vector3 = me + travel_dir * 0.9 + Vector3.UP * 1.1
 	var primary_away: Vector3 = travel_dir
 
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
+	for n: Node in Enemy.in_reach(get_tree()):
 		if n in _dk_hit:
 			continue
 		var e: Enemy = n as Enemy

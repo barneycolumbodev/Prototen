@@ -524,7 +524,7 @@ class ClinchPrompt:
 						int(c.grenade_ready()), int(c.launch_ready()), int(_no_sidearm())]
 			elif c.prompt != &"":
 				key = "%s%d" % [c.prompt, int(c.prompt_brace * 50.0)]
-				animate = c.prompt in [&"braced", &"catch", &"wrench"]
+				animate = c.prompt in [&"braced", &"catch", &"wrench", &"execute"]
 		visible = key != ""
 		if key != _key or (visible and animate):
 			_key = key
@@ -613,6 +613,9 @@ class ClinchPrompt:
 				_pill("", "NO SIDEARM", y - 116.0, Color(RED, 0.85))
 			return
 		match c.prompt:
+			&"execute":
+				_pill("RB", "EXECUTE", y, RED.lerp(AMBER, 0.25 + 0.25 * sin(t * 9.0)))
+				_row([PackedStringArray(["LT+RB", "SHIELD"])], y + 30.0, Color(WHITE, 0.7))
 			&"saw":
 				_pill("RB", "CLINCH  /  SAW RISK", y, RED)
 			&"clinch":
@@ -652,7 +655,7 @@ class ClinchPrompt:
 		var widths: Array[float] = []
 		var total: float = 0.0
 		for it: PackedStringArray in items:
-			var bw: float = 28.0 if it[0].length() < 2 else 32.0
+			var bw: float = 28.0 if it[0].length() < 2 else (32.0 if it[0].length() < 3 else 58.0)
 			var wdt: float = bw + 6.0 + font.get_string_size(it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 			widths.append(wdt)
 			total += wdt
@@ -660,7 +663,7 @@ class ClinchPrompt:
 		var x: float = (vp.x - total) * 0.5
 		for i: int in items.size():
 			var it: PackedStringArray = items[i]
-			var bw: float = 28.0 if it[0].length() < 2 else 32.0
+			var bw: float = 28.0 if it[0].length() < 2 else (32.0 if it[0].length() < 3 else 58.0)
 			Instrument.key(self, Rect2(x, y - 14, bw, 19), it[0], col, 14)
 			draw_string_outline(font, Vector2(x + bw + 6.0, y + 0.5), it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(0, 0, 0, 0.75))
 			draw_string(font, Vector2(x + bw + 6.0, y + 0.5), it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
