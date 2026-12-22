@@ -228,8 +228,7 @@ func try_snatch(forced: SnatchableWeapon = null) -> bool:
 	Sfx.play_ui(&"snatch_catch", 1.5, 0.08)
 	if chaining:
 		Sfx.play_ui(&"snatch_toss", -4.0, 0.1)
-	if w and w.cam_recoil:
-		w.cam_recoil.kick(cfg.catch_kick_deg * (1.25 if chaining else 1.0))
+	player.kick_view(cfg.catch_kick_deg * (1.25 if chaining else 1.0))
 	TimeControl.hitstop(cfg.catch_hitstop.x, cfg.catch_hitstop.y)
 	_rumble(cfg.catch_rumble)
 	snatched.emit(id, label)

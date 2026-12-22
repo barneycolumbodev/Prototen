@@ -100,9 +100,8 @@ var fov_add_deg: float = 0.0
 var fov_punch_deg: float = 0.0
 ## A gun's shot punch (WeaponData.shot_fov_punch_deg): eases back on its own.
 var shot_fov_punch: float = 0.0
-## Blast shake (add_shake): strength 0..2 and its clock (real seconds).
-var _shake: float = 0.0
-var _shake_time: float = 0.0
+## Shake, blows, landings and recoil on the view, under one ceiling (docs/design.md §5.3b).
+var view: ViewMotion = ViewMotion.new(preload("res://data/player/view_motion.tres"))
 var fov_extra_scale: float = 1.0
 ## The Clinch's pull-in (degrees, negative zooms in); it eases back on its own.
 var fov_clinch_deg: float = 0.0
@@ -213,6 +212,9 @@ var _jump_held: bool = false
 var _land_spring: Spring
 var _move_fov: float = 0.0
 var _strafe_roll: float = 0.0
+## The stride's and the landing's turn of the head, and the gun's recoil (degrees, as `view`).
+var _gait_deg: Vector3 = Vector3.ZERO
+var _recoil_deg: Vector3 = Vector3.ZERO
 ## Wall-run entry: velocity swings onto the wall over a moment.
 var _wall_entry_left: float = 0.0
 var _wall_entry_speed: float = 0.0
@@ -790,29 +792,45 @@ func stop_sprint() -> void:
 	_full_tilt_time = -0.25
 
 
-## Camera recoil offset on top of the view, degrees: x = up, y = right, z = roll.
-## The blast shake (add_shake) rides on top.
-func set_camera_recoil(deg: Vector3) -> void:
-	var d: Vector3 = deg + shake_offset()
-	_camera.rotation = Vector3(deg_to_rad(d.x), -deg_to_rad(d.y), deg_to_rad(d.z))
+## The weapon calls this each frame with its recoil spring (degrees: x = up,
+## y = right, z = roll). Everything else that turns the view goes on top.
+func set_camera_recoil(recoil: Spring, delta: float) -> void:
+	view.step_kick(delta, recoil)
+	_recoil_deg = recoil.value
+	_turn_view()
 
 
 ## Shakes the view (a blast close by): `amount` 1 is a grenade at arm's
 ## length. Decays over about a second of real time.
 func add_shake(amount: float) -> void:
-	if piloting:
-		return
-	_shake = clampf(maxf(_shake, amount) + amount * 0.25, 0.0, 2.0)
+	if not piloting:
+		view.add_shake(amount)
 
 
-## The shake's turn of the view now, degrees (pitch, yaw, roll).
-func shake_offset() -> Vector3:
-	if _shake <= 0.001:
-		return Vector3.ZERO
-	var t: float = _shake_time
-	var k: float = _shake * _shake
-	return Vector3(sin(t * 41.0) + 0.5 * sin(t * 67.0 + 1.3), sin(t * 37.0 + 2.1) + 0.5 * sin(t * 59.0),
-			sin(t * 29.0 + 0.7)) * Vector3(2.4, 1.8, 1.6) * k
+## Kicks the view for anything but a shot (a stroke, a grab, a landing blow):
+## peaks at `deg` and settles. A gun's own recoil is PlayerWeapon.cam_recoil.
+func kick_view(deg: Vector3) -> void:
+	view.kick.kick(deg)
+
+
+## The look rate the hands trail behind, for a viewmodel's sway.
+func look_sway() -> Vector2:
+	return look_velocity * Settings.motion_scale()
+
+
+## Turns head and camera off the aim by the recoil and everything in `view`.
+func _turn_view() -> void:
+	var motion: float = Settings.motion_scale()
+	var shake: Vector3 = view.shake_offset() * motion
+	var kick: Vector3 = view.kick.value * motion
+	# A blow's kick and the body behind it are one move.
+	var body_deg: Vector3 = body_motion_rot * Vector3(1.0, -1.0, 1.0) * (180.0 / PI) * motion
+	var k: float = view.limit(_recoil_deg, [shake, kick + body_deg, _gait_deg])
+	var d: Vector3 = _recoil_deg + (shake + kick) * k
+	_camera.rotation = Vector3(deg_to_rad(d.x), -deg_to_rad(d.y), deg_to_rad(d.z))
+	var body_rot: Vector3 = body_motion_rot * motion * k
+	_head.rotation = Vector3(pitch + deg_to_rad(_gait_deg.x) * k + body_rot.x, body_rot.y,
+			(_roll + _strafe_roll) * motion + deg_to_rad(_gait_deg.z) * k + body_rot.z)
 
 
 ## The camera jumps with the body (after a teleport: spawn, respawn).
@@ -870,9 +888,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	# Looking is a reflex: real time, whatever the world's time scale.
 	var look_dt: float = TimeControl.real_delta(delta)
-	if _shake > 0.0:
-		_shake_time += look_dt
-		_shake = maxf(0.0, _shake - look_dt * (0.6 + _shake * 1.6))
+	view.fade_shake(look_dt)
 	# Read LT here before applying camera motion, even on the first frame.
 	var whip: Whip = hands[&"right"] as Whip if hands.has(&"right") else null
 	if whip:
@@ -917,9 +933,11 @@ func _process(delta: float) -> void:
 	_move_fov = lerpf(_move_fov, fov_target * fov_scale, 1.0 - exp(-movement.fov_smooth * real_dt))
 	shot_fov_punch = move_toward(shot_fov_punch, 0.0, (shot_fov_punch * 14.0 + 2.0) * real_dt)
 	fov_clinch_deg = move_toward(fov_clinch_deg, 0.0, (absf(fov_clinch_deg) * 9.0 + 1.0) * real_dt)
-	var melee_fov: float = melee_weapon.fov_scale() if melee_weapon else 1.0
+	# Aiming's zoom is gameplay. The rest is motion, and follows the Camera motion setting.
+	var motion: float = Settings.motion_scale()
+	var melee_fov: float = lerpf(1.0, melee_weapon.fov_scale(), motion) if melee_weapon else 1.0
 	var pulse := fov_punch_deg + shot_fov_punch + fov_clinch_deg + augments.switchback.feedback.fov
-	_camera.fov = Settings.vertical_fov * fov_scale * fov_extra_scale * melee_fov + fov_add_deg + _move_fov + pulse
+	_camera.fov = Settings.vertical_fov * fov_scale * fov_extra_scale * melee_fov + (fov_add_deg + _move_fov + pulse) * motion
 	if delta > 0.0:
 		var measured: Vector2 = Vector2(-angle_difference(_last_yaw, yaw), angle_difference(_last_pitch, pitch)) / delta
 		look_velocity = look_velocity.lerp(Vector2(rad_to_deg(measured.x), rad_to_deg(measured.y)), clampf(delta * 20.0, 0.0, 1.0))
@@ -1370,9 +1388,7 @@ func _slide_knock(dir: Vector3, speed: float) -> void:
 		# Feel it: a hard thump in the pads, then a slow beat to line up the shot.
 		TimeControl.hitstop(cfg.slide_launch_slowmo_time, cfg.slide_launch_slowmo_scale)
 		Rumble.pulse(Vector3(0.6, 0.9, 0.16), Rumble.Rank.HIT)
-		var w: PlayerWeapon = weapon()
-		if w and w.cam_recoil:
-			w.cam_recoil.kick(Vector3(-1.2, 0.0, 2.0 * signf(to.x if absf(to.x) > 0.01 else 1.0)))
+		kick_view(Vector3(-1.2, 0.0, 2.0 * signf(to.x if absf(to.x) > 0.01 else 1.0)))
 
 
 ## Launch velocity (m/s, world) for a slide hit of strength `push` along
@@ -1601,9 +1617,7 @@ func _start_dropkick(horizontal: Vector3, wish: Vector3, stick: Vector2) -> void
 		dropkick_view.start(yaw, pitch, _dk_roll_sign, is_lateral)
 	Sfx.play_ui(&"dropkick_launch", -1.5, 0.06)
 	_rumble_pad(cfg.rumble_launch)
-	var w: PlayerWeapon = weapon()
-	if w and w.cam_recoil:
-		w.cam_recoil.kick(Vector3(cfg.launch_kick_deg.x, cfg.launch_kick_deg.y, cfg.launch_kick_deg.z * _dk_roll_sign))
+	kick_view(cfg.launch_kick_deg * Vector3(1.0, 1.0, _dk_roll_sign))
 	dropkicked.emit()
 
 
@@ -1823,9 +1837,7 @@ func _dropkick_rebound(hit_point: Vector3, away: Vector3, sound: StringName = &"
 	Sfx.play_ui(&"dropkick_hit", 0.5, 0.05)
 	Sfx.play_at(sound, hit_point, 2.5, 0.08)
 	_rumble_pad(cfg.rumble_impact)
-	var w: PlayerWeapon = weapon()
-	if w and w.cam_recoil:
-		w.cam_recoil.kick(Vector3(cfg.impact_kick_deg.x, cfg.impact_kick_deg.y, cfg.impact_kick_deg.z * _dk_roll_sign))
+	kick_view(cfg.impact_kick_deg * Vector3(1.0, 1.0, _dk_roll_sign))
 	# Crisp impact crunch hitstop; if RX-9 time dilation isn't already slowing the
 	# world, follow with a short slow-mo rebound beat to line up the midair shot.
 	_dive_beat(cfg.hitstop_time, cfg.hitstop_scale, cfg.slowmo_time, cfg.slowmo_scale)
@@ -2103,11 +2115,11 @@ func _update_crouch_pose(delta: float) -> void:
 	_strafe_roll = lerpf(_strafe_roll, strafe, 1.0 - exp(-6.0 * delta))
 	_roll = lerpf(_roll, roll, 1.0 - exp(-10.0 * delta))
 	# The stride, the heel strikes and the weight shift (Gait); less with the sights up.
-	var g_k: float = lerpf(1.0, cfg.ads_bob_scale, view_steady) if not dead else 0.0
-	var g_rot: Vector3 = gait.head_rotation_deg() * g_k
-	_head.rotation.z = _roll + _strafe_roll + deg_to_rad(g_rot.z) + body_motion_rot.z
-	_head.rotation.x = pitch - deg_to_rad(g_rot.x) + body_motion_rot.x
-	_head.rotation.y = body_motion_rot.y
+	var motion: float = Settings.motion_scale()
+	gait.motion = motion
+	var g_k: float = (lerpf(1.0, cfg.ads_bob_scale, view_steady) if not dead else 0.0) * motion
+	_gait_deg = gait.head_rotation_deg() * Vector3(-g_k, g_k, g_k)
+	_turn_view()
 	_crouch_blend = move_toward(_crouch_blend, target, cfg.crouch_transition_speed * delta)
 	# Eased in and out (smoothstep), so the camera doesn't drop at a constant rate.
 	var ease_c: float = _crouch_blend * _crouch_blend * (3.0 - 2.0 * _crouch_blend)
@@ -2131,7 +2143,9 @@ func _update_crouch_pose(delta: float) -> void:
 			camera_lag = Vector3.ZERO  # teleported this frame
 	var local_lag: Vector3 = global_basis.inverse() * camera_lag
 	var g_pos: Vector3 = gait.head_offset() * g_k
-	_head.position = Vector3(local_lag.x + g_pos.x, base_eye + _step_offset + _land_spring.value.y + local_lag.y + g_pos.y, local_lag.z + g_pos.z) + body_motion_pos
+	var moved: Vector3 = g_pos + (Vector3(0.0, _land_spring.value.y, 0.0) + body_motion_pos) * motion
+	moved.y = maxf(moved.y, -view.cfg.dip_max)
+	_head.position = local_lag + moved + Vector3(0.0, base_eye + _step_offset, 0.0)
 
 
 func _on_settings_changed() -> void:

@@ -32,6 +32,9 @@ var weight: float = 1.0
 var tremor_deg: float = 0.0
 var tremor: Vector3 = Vector3.ZERO
 var _tremor_t: float = 0.0
+## Settings.motion_scale(): how much of the sway, bob and landing dip shows.
+## Recoil and poses stay, and so does a sway the rounds follow (aim_follows_gun).
+var motion_scale: float = 1.0
 ## 0..1, how far the slide is back.
 var slide: float = 0.0
 var _slide_time: float = 1.0
@@ -187,7 +190,7 @@ func update(delta: float, ads: float, look_rate: Vector2, move_fraction: float,
 		# Locked to the feet: across once per two steps, down at each heel
 		# strike (shaped like the head's), a beat behind the head so it trails.
 		var p: float = gait.phase - 0.08
-		var amp_g: float = data.bob_amount * gait.intensity * steady
+		var amp_g: float = data.bob_amount * gait.bob_amount() * steady
 		var down: float = lerpf(0.5 - 0.5 * cos(TAU * p), absf(sin(PI * p)), gait.cfg.bob_cusp) - 0.5
 		# The sprint carry swings wider across the body.
 		var across: float = (1.6 if pose == 1 else 1.0)
@@ -261,12 +264,17 @@ func aim_rotation_deg() -> Vector3:
 	return sway.value + pose_rot.value + tremor
 
 
+## The sway on screen.
+func sway_shown() -> Vector3:
+	return sway.value * (motion_scale if data.aim_follows_gun <= 0.0 else 1.0)
+
+
 func compose(hip: Transform3D, ads_xform: Transform3D, ads: float) -> Transform3D:
 	var base: Transform3D = hip.interpolate_with(ads_xform, ads)
 	var f: float = _flip_curve(_flip_t)
 	var flip: Vector3 = Vector3(data.vm_flip_roll_deg, 0.0, data.vm_flip_deg) * f
-	var rot: Vector3 = (recoil_rot.value + sway.value + pose_rot.value + gait_rot + flip + tremor) * (PI / 180.0)
+	var rot: Vector3 = (recoil_rot.value + sway_shown() + pose_rot.value + gait_rot + flip + tremor) * (PI / 180.0)
 	var pivot: Vector3 = data.grip_pivot
 	var local: Transform3D = Transform3D(Basis(), pivot) * Transform3D(Basis.from_euler(rot), Vector3.ZERO) * Transform3D(Basis(), -pivot)
-	var offset: Vector3 = recoil_pos.value + pose_pos.value + land.value + bob + gait_pos + data.vm_flip_offset * maxf(f, 0.0)
+	var offset: Vector3 = recoil_pos.value + pose_pos.value + land.value * motion_scale + bob + gait_pos + data.vm_flip_offset * maxf(f, 0.0)
 	return Transform3D(Basis(), offset) * base * local

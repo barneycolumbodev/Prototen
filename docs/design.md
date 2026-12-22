@@ -708,6 +708,14 @@ Shared timing lives in `data/input/active_reload.tres`. Each perk uses the weapo
 - Settings → `vibration` (off, low 45 %, full) applies in this one place. `Rumble.preview()` plays a sample in the paused menu.
 - Patterns by name: `light_tap` (a round going in), `heavy_thud` (a blade or fist in you), `tear` (a blade wrenched free), `saw` and `heartbeat`. Each is a list of steps in the `.tres`.
 
+**Camera** (`ViewMotion`, `src/core/feel/view_motion.gd`, tuning `data/player/view_motion.tres`). Blast shake, blows given and taken, landings, the body's lunges and the gun's recoil add up in one place before they turn the view.
+
+- **A ceiling.** Together they turn the view at most 15° off the aim. One event that is stronger alone (the boss's ground pound, a blade wrenched free) still shows whole. Recoil counts against the ceiling and is never cut. Stacked blasts stop at a shake strength of 1.45, where three grenades used to reach 1.75 and up. The view sinks 19 cm at most.
+- **One event alone looks as it did.** The kicks that aren't recoil have their own spring, tuned like that of the gun in hand, so the sum of the two is the old motion.
+- **The aim stays put.** `Player.yaw` and `pitch` are never written by any of it, and the view always returns to them. Rounds leave through the centre of the view, as they always have.
+- **Settings → `camera_motion`** (off, reduced 40 %, full) scales everything but recoil: shake, blows, head bob, landing dips, strafe, slide and wall-run roll, field-of-view punches, and the bob and sway of the gun and arms. The sway stays for guns whose rounds follow it (`aim_follows_gun`), as does the tremor of a gun too heavy for the arms, because those are gameplay. Aiming's zoom isn't touched.
+- A new kick: `player.kick_view(deg)`. A new shake: `player.add_shake(strength)`. Only a shot kicks `PlayerWeapon.cam_recoil`.
+
 ### 5.4 First-person animation
 
 Weapon and arm motion is procedural: springs for sway, bob, recoil, landing, turning inertia, sprint, and slide and wall-run tilt, blended with a few authored poses. Spring values live in weapon resources and in an on-device tuning menu, so the owner can tune by feel and send the numbers back.

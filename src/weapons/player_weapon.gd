@@ -1600,7 +1600,7 @@ func _process(delta: float) -> void:
 	_update_wheel()
 	# Camera recoil always steps so melee strikes & snatch catches kick the view smoothly.
 	cam_recoil.step(delta)
-	_player.set_camera_recoil(cam_recoil.value)
+	_player.set_camera_recoil(cam_recoil, delta)
 	if _melee_stowed:
 		enemy_amount = 0.0
 		_player.fov_scale = 1.0
@@ -1660,6 +1660,7 @@ func _process(delta: float) -> void:
 	_player.view_steady = a
 	# A gun too heavy for the arms swings wider and shakes when held up (docs/design.md §4.15).
 	s.motion.weight = strained(data.strain_sway)
+	s.motion.motion_scale = Settings.motion_scale()
 	s.motion.tremor_deg = data.strain_tremor_deg * clampf(strain() - 0.85, 0.0, 2.0) * lerpf(0.55, 1.0, a)
 	s.motion.update(delta, a, _player.look_velocity, _move_fraction(), _player.is_on_floor(), pose, _player.gait)
 	# The Clinch's over-the-shoulder stance (docs/design.md §5.7c): from the hip
@@ -1812,6 +1813,11 @@ func _process(delta: float) -> void:
 	s.rig.update_reload(mechanism, delta, h_e)
 	_update_laser(s)
 	_update_smoke(delta, s)
+
+
+## How far the view is kicked off the aim now (degrees): recoil and blows.
+func view_kick() -> Vector3:
+	return cam_recoil.value + _player.view.kick.value * Settings.motion_scale()
 
 
 ## Rounds leave along this line (world space, unit). The centre of the view,

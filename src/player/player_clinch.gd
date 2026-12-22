@@ -1795,6 +1795,4 @@ func _rumble(r: Vector3) -> void:
 
 
 func _kick(deg: Vector3) -> void:
-	var w: PlayerWeapon = player.weapon()
-	if w and w.cam_recoil:
-		w.cam_recoil.kick(deg)
+	player.kick_view(deg)

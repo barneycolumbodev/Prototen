@@ -94,9 +94,7 @@ func _start() -> void:
 	windup_left = cfg.windup / maxf(player.body.stat(&"melee_speed"), 0.1)
 	cooldown = windup_left + recovery()
 	player.stop_sprint()
-	var w: PlayerWeapon = player.weapon()
-	if w and w.cam_recoil:
-		w.cam_recoil.kick(cfg.windup_kick_deg)
+	player.kick_view(cfg.windup_kick_deg)
 	if knife:
 		knife.play(player.body.stat(&"melee_speed"))
 	Sfx.play_ui(&"mw7_swish", -7.0, 0.12)
@@ -133,8 +131,7 @@ func _land() -> void:
 	var cam: Camera3D = player.camera()
 	var w: PlayerWeapon = player.weapon()
 	var dog: AttackDog = dog_target() if e == null else null
-	if w and w.cam_recoil:
-		w.cam_recoil.kick(cfg.camera_kick_deg * (1.0 if e or dog else 0.4))
+	player.kick_view(cfg.camera_kick_deg * (1.0 if e or dog else 0.4))
 	if dog:
 		_land_on_dog(dog)
 		return
