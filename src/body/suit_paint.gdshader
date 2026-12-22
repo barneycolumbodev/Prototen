@@ -7,6 +7,7 @@ shader_type spatial;
 // so grime, edge wear and the weave still show. A part with no region map
 // is painted as one piece (`single_region`).
 render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_schlick_ggx;
+#include "res://src/player/first_person.gdshaderinc"
 #include "res://src/body/equipment_finish.gdshaderinc"
 uniform bool prosthetic = false;
 
@@ -46,6 +47,7 @@ uniform float bend_max_y = -0.015;
 uniform float bend_min_z = -0.045;
 
 void vertex() {
+	Z_CLIP_SCALE = held_depth;
 	// Project before bending the lever hand so the weave moves with it.
 	service_uv = finish_projection(VERTEX);
 	if (bend_angle != 0.0) {

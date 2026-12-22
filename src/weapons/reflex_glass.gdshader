@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;
+#include "res://src/player/first_person.gdshaderinc"
 
 // Coated windows on the open reflex sights. Derive the clear aperture
 // from the imported lens bounds. Keep a clear centre even on a two-pane
@@ -8,6 +9,7 @@ uniform vec4 aperture;
 varying vec2 pane;
 
 void vertex() {
+	Z_CLIP_SCALE = held_depth;
 	pane = (VERTEX.zy - aperture.xy) * aperture.zw;
 }
 

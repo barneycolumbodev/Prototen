@@ -4,6 +4,8 @@ extends Node3D
 ## viewmodel. The mount, hand and sleeve stay on the camera rig.
 
 var _parts: Array[Node3D] = []
+var _glow: StandardMaterial3D
+var _glow_held: StandardMaterial3D
 var _disc: Node3D
 var _trail: ImmediateMesh = ImmediateMesh.new()
 var _points: PackedVector3Array = PackedVector3Array()
@@ -38,7 +40,11 @@ func setup(rig: ArmRig, cfg: FanShieldData, glow: StandardMaterial3D, colors: Bo
 	var merged: MeshInstance3D = RigidMerge.apply(_disc).merged
 	for i: int in merged.mesh.get_surface_count():
 		if merged.mesh.surface_get_material(i).resource_name == "glow":
-			merged.set_surface_override_material(i, glow)
+			# Thrown, it's out in the world: the arm's lights, at ordinary depth.
+			_glow_held = glow
+			_glow = glow.duplicate() as StandardMaterial3D
+			_glow.use_z_clip_scale = false
+			merged.set_surface_override_material(i, _glow)
 	add_to_group(&"suit_painted")
 	repaint(colors)
 	var ribbon: MeshInstance3D = MeshInstance3D.new()
@@ -87,6 +93,9 @@ func launch(dir: Vector3) -> void:
 
 func fly(at: Vector3, dir: Vector3, dt: float) -> void:
 	_spin += dt * 36.0
+	if _glow:
+		_glow.emission = _glow_held.emission
+		_glow.emission_energy_multiplier = _glow_held.emission_energy_multiplier
 	var up: Vector3 = Vector3.UP if absf(dir.y) < 0.98 else Vector3.RIGHT
 	# Cant into a turn. A side-on rebound still shows the lit inner
 	# face instead of vanishing into a thin line against the ground.

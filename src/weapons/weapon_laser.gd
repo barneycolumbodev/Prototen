@@ -84,6 +84,8 @@ func update_laser(emitter: Vector3, eye: Vector3, dir: Vector3, space: PhysicsDi
 	else:
 		hit_collider = null
 	_place_beam(emitter, end, not on_surface)
+	if (end - emitter).dot(dir) <= 0.0:
+		_beam.visible = false  # the muzzle is up against the wall
 	_dot.visible = on_surface
 	if on_surface:
 		var dist: float = eye.distance_to(hit_point)

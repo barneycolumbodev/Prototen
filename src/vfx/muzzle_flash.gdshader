@@ -2,12 +2,14 @@ shader_type spatial;
 // Hot core, separated tongues of unburnt propellant and a short amber tail.
 // Normal depth testing keeps flashes behind cover.
 render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+#include "res://src/player/first_person.gdshaderinc"
 
 uniform vec3 tint : source_color = vec3(1.0, 0.72, 0.42);
 uniform float phase = 0.0;
 uniform float seed = 0.0;
 
 void vertex() {
+	Z_CLIP_SCALE = held_depth;
 	// Burn out from the muzzle as the plume expands, in game time.
 	VERTEX.x += phase * 0.044;
 	VERTEX.yz *= 0.85 + 0.34 * phase;

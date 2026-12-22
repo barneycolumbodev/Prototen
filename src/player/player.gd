@@ -284,6 +284,7 @@ func _ready() -> void:
 	yaw = rotation.y
 	pitch = _head.rotation.x
 	_camera.make_current()
+	FirstPersonDepth.watch(_camera)
 	augments = Augments.new()
 	augments.name = "Augments"
 	add_child(augments)

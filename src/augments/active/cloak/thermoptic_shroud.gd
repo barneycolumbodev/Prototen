@@ -32,8 +32,12 @@ void fragment() {
 const BODY_SHADER: String = """
 shader_type spatial;
 render_mode unshaded, depth_draw_always, cull_back;
+#include "res://src/player/first_person.gdshaderinc"
 uniform vec4 tint : source_color = vec4(0.5, 0.75, 1.0, 0.2);
 uniform float solid = 0.0;
+void vertex() {
+	Z_CLIP_SCALE = held_depth;
+}
 void fragment() {
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
 	float wave = 0.5 + 0.5 * sin(TIME * 5.0 + FRAGCOORD.y * 0.05);

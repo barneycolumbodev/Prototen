@@ -269,11 +269,11 @@ func live_beams() -> int:
 	return n
 
 
-func muzzle_flash(muzzle: Transform3D, data: WeaponData) -> void:
+func muzzle_flash(muzzle: Transform3D, data: WeaponData, held: bool = false) -> void:
 	if not enabled:
 		return
 	var size: float = data.flash_scale * _rng.randf_range(0.8, 1.2)
-	_flashes[_next_flash].fire(muzzle, data.flash_color, size, _rng.randf() * TAU, 0.035)
+	_flashes[_next_flash].fire(muzzle, data.flash_color, size, _rng.randf() * TAU, 0.035, held)
 	_next_flash = (_next_flash + 1) % _flashes.size()
 	if data.flash_light_energy > 0.0:
 		_light.global_position = muzzle.origin + muzzle.basis.x * 0.05
@@ -950,11 +950,11 @@ func _new_fire() -> CPUParticles3D:
 	return e
 
 
-func _shell_mesh(mesh: PrimitiveMesh, material: StandardMaterial3D, count: int) -> MultiMesh:
+func _shell_mesh(mesh: PrimitiveMesh, material: ShaderMaterial, count: int) -> MultiMesh:
 	mesh.material = material
 	var mm: MultiMesh = MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = material.vertex_color_use_as_albedo
+	mm.use_colors = material.get_shader_parameter(&"tinted") == true
 	mm.mesh = mesh
 	mm.instance_count = count
 	mm.visible_instance_count = 0
@@ -972,11 +972,11 @@ func _build_shells() -> void:
 	mesh.height = 0.0288
 	mesh.radial_segments = 8
 	mesh.rings = 1
-	var brass: StandardMaterial3D = StandardMaterial3D.new()
-	brass.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
-	brass.albedo_color = Color(0.85, 0.66, 0.33)
-	brass.metallic = 1.0
-	brass.roughness = 0.32
+	var brass: ShaderMaterial = ShaderMaterial.new()
+	brass.shader = preload("res://src/vfx/shell_case.gdshader")
+	brass.set_shader_parameter(&"albedo", Color(0.85, 0.66, 0.33))
+	brass.set_shader_parameter(&"metallic", 1.0)
+	brass.set_shader_parameter(&"roughness", 0.32)
 	_brass = ShellBatch.new()
 	_brass.cases = _shell_mesh(mesh, brass, MAX_SHELLS)
 	# 12-gauge: plastic hull (tinted per load) with a brass head, 70 mm long.
@@ -992,11 +992,9 @@ func _build_shells() -> void:
 	head.height = 0.014
 	head.radial_segments = 10
 	head.rings = 1
-	var plastic: StandardMaterial3D = StandardMaterial3D.new()
-	plastic.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
-	plastic.roughness = 0.5
-	plastic.vertex_color_use_as_albedo = true
-	plastic.vertex_color_is_srgb = true
+	var plastic: ShaderMaterial = ShaderMaterial.new()
+	plastic.shader = brass.shader
+	plastic.set_shader_parameter(&"tinted", true)
 	_hulls = ShellBatch.new()
 	_hulls.cases = _shell_mesh(hull, plastic, MAX_HULLS)
 	_hulls.heads = _shell_mesh(head, brass, MAX_HULLS)

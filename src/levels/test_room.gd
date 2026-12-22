@@ -233,6 +233,11 @@ func _ready() -> void:
 			sp.room = self
 			sp.shot = arg.trim_prefix("--demo=spas12:")
 			add_child(sp)
+		elif arg.begins_with("--demo=wall:"):
+			var wall: WallDemo = WallDemo.new()
+			wall.room = self
+			wall.mode = arg.trim_prefix("--demo=wall:")
+			add_child(wall)
 		elif arg == "--demo=slide":
 			var sd: SlideDemo = SlideDemo.new()
 			sd.room = self

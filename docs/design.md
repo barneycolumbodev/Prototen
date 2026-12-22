@@ -1014,6 +1014,16 @@ Owner, 2026-12-01: now that enemy weapons are real 3D models, hitting an enemy "
 - **Audio & tuning:** 38 synthesized clips (`raw_assets/audio/build_snatch_sfx.py` → `assets/audio/sfx/{snatch_*,axe_*,cleaver_*,melee_*}`), plus Ithaca 37 pump rack fallback to `spas12_pump_*` in `Sfx`. Live tunable under **Pause → Tuning → Snatch** (pop chances, upward/toward velocities, gravity scale, reach/cone, ground grace, draw/return boosts, empty discard delay).
 - **Evidence:** `tests/unit/test_snatch.gd` and `tests/scene/test_snatch.gd`; cloud capture demo `-- --demo=snatch` (`src/core/debug/snatch_demo.gd`); in-engine contact sheet `docs/previews/snatch_ingame.png`.
 
+### 5.7e Nothing held is cut by a wall (owner, 2026-12-22)
+
+Owner: "Fix guns clipping into walls permanently." The capsule stops the eye 0.4 m from a wall and a gun is up to 1.5 m long, so at its true depth the wall sliced off everything past the receiver, on every gun and every arm.
+
+- **How:** everything under the player's camera is drawn in a thin slice of depth right in front of the eye (3 to 4 cm), nearer than any surface can get. Only the depth moves. Shape, size, position, lighting and how the parts sort against each other are unchanged, and the gun doesn't tuck or drop, so handling and aim are as before. Rounds already left from the eye, or short of a wall the muzzle is through (`_launch_origin`).
+- **Code:** `FirstPersonDepth` (`src/player/first_person_depth.gd`), made by `Player`, covers whatever enters the tree under the camera: guns, arms, actives, knife, kick, snatched weapons. A shader used there includes `src/player/first_person.gdshaderinc` and writes `Z_CLIP_SCALE = held_depth;` in `vertex()`. Built-in materials get `z_clip_scale`; code that hands a held mesh a new built-in material later calls `FirstPersonDepth.cover()`.
+- **Loose pieces:** the player's muzzle flash is at the gun's depth; spent cases (`shell_case.gdshader`) and barrel smoke start at it and return to the world's between 0.9 and 1.6 m. The laser beam hides when its emitter is past the lit surface; the dot stays.
+- **Exception:** the boss execution's hands keep their true depth (`FirstPersonDepth.TRUE_DEPTH`), because the grip goes under his chin.
+- **Evidence:** `tests/scene/test_first_person_depth.gd` puts every gun, snatched weapon and active in hand and fails for any mesh a wall could cut, new ones included. Captures: `-- --demo=wall:<guns|oblique|actives>` (`src/core/debug/wall_demo.gd`), `docs/previews/wall_clip.jpg`.
+
 ### 5.8 Smooth between steps (polish plan C1, 2026-12-22)
 
 The world advances 60 times a second; the camera is drawn in between. Until now men, bodies, thrown weapons and casings weren't, so on the phone's 120 Hz screen (or at 40 fps) a running man moved 70 mm on one frame and 0 on the next while the view glided. The engine's 3D interpolation is now on, but only for what opts in (`SmoothMotion`, `src/core/smooth_motion.gd`; the scene root is off, so the player, the maps and the first-person arms, which smooth themselves, are untouched).
