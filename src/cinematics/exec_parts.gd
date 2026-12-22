@@ -1248,9 +1248,10 @@ static func _bl8_wall(c: ExecContext) -> void:
 		lamp.global_position = wall.global_position + Vector3.UP
 		lamp.light_energy = 14.0 * (1.0 - k))
 	s.at(1.62, func() -> void: CineKit.dust(wall.global_position, 24, 2.0))
-	s.cam.shot(0.3, Vector3(1.9, 1.1, -1.5), Vector3(0.0, 1.0, -0.5), 54.0, &"out")
-	s.cam.shot(0.9, Vector3(1.5, 1.2, -1.5), Vector3(0.0, 1.15, -0.4), 50.0)
-	s.cam.shot(1.4, Vector3(1.3, 1.2, -1.35), Vector3(0.0, 1.15, -0.35), 48.0)
+	# From over his shoulder, so the screen's frame stands round the man.
+	s.cam.shot(0.3, Vector3(1.8, 1.15, -2.3), Vector3(0.05, 1.0, -0.5), 56.0, &"out")
+	s.cam.shot(0.9, Vector3(1.55, 1.2, -2.25), Vector3(0.1, 1.05, -0.4), 54.0)
+	s.cam.shot(1.4, Vector3(1.45, 1.2, -2.1), Vector3(0.1, 1.05, -0.35), 52.0)
 	s.cam.shot(1.7, Vector3(1.9, 1.0, -1.9), Vector3(0.0, 1.05, 0.3), 58.0, &"out")
 	s.cam.shot(2.7, Vector3(1.6, 1.0, -2.6), Vector3(0.0, 0.9, 0.8), 54.0)
 
