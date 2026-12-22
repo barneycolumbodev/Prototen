@@ -41,12 +41,12 @@ for map in ${MAPS:-chinatown hotel jungle}; do
   # A script that doesn't parse would sit there until the timeout.
   while kill -0 $pid 2>/dev/null; do
     if grep -q "SCRIPT ERROR: Parse Error" "$log" 2>/dev/null; then
-      kill $pid 2>/dev/null
+      pkill -P "$(pgrep -P $pid | head -1)" 2>/dev/null
       break
     fi
     sleep 1
   done
-  wait $pid
+  wait $pid 2>/dev/null
   grep -E "capture: [0-9]+ views|SCRIPT ERROR|SHADER ERROR" "$log" | sort | uniq -c | head -12
   grep -qE "capture: [0-9]+ views" "$log" || { echo "views: $map failed, see $log"; bad=1; }
 done

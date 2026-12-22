@@ -140,9 +140,10 @@ func _capture_views() -> void:
 		RenderingServer.render_loop_enabled = false
 		for m: Node in men:
 			m.free()
-	RenderingServer.render_loop_enabled = true
 	print("capture: %d views of %s in %s" % [shots, scene_name, _dir])
-	get_tree().quit(0 if shots > 0 else 1)
+	# Freeing a whole map under the software renderer sometimes never returns
+	# and keeps 3 GB with it. The pictures are saved: end the process here.
+	OS.kill(OS.get_process_id())
 
 
 ## Switch the current camera exactly as an observer would. These shots
