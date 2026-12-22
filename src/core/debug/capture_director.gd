@@ -14,6 +14,7 @@ extends Node
 ##   --capture-strike=<frames>  R3 strike, then the active shot that many frames later
 ##   --capture-weapon=<name>    put this gun in the player's hands first (display name, "_" for spaces)
 ##   --capture-ads              hold aim down sights for the active shot
+##   --capture-views[=<json>]   the map's fixed views instead (FixedViews; tools/views.sh)
 ## Nodes in the "capture_busy" group (e.g. GunplayDemo) delay the first shot.
 
 const GROUP: StringName = &"capture_cameras"
@@ -26,6 +27,7 @@ var _open_tuning: bool = false
 var _strike: int = -1
 var _weapon: String = ""
 var _ads: bool = false
+var _views: String = ""
 
 
 func _ready() -> void:
@@ -46,6 +48,8 @@ func _ready() -> void:
 			_weapon = arg.trim_prefix("--capture-weapon=").replace("_", " ")
 		elif arg == "--capture-ads":
 			_ads = true
+		elif arg.begins_with("--capture-views"):
+			_views = arg.get_slice("=", 1) if arg.contains("=") else FixedViews.PATH
 	if _dir.is_empty():
 		set_process(false)
 		return
@@ -61,6 +65,9 @@ func is_capturing() -> bool:
 
 
 func _run() -> void:
+	if not _views.is_empty():
+		await _capture_views()
+		return
 	await _frames(_warmup)
 	# Scripted demos (GunplayDemo) hold the capture until they finish.
 	while get_tree().get_node_count_in_group(&"capture_busy") > 0:
@@ -105,6 +112,36 @@ func _run() -> void:
 		shots += _save("%s_active.png" % scene_name)
 		Input.action_release(&"aim")
 	print("capture: %d screenshots in %s (renderer %s)" % [shots, _dir, RenderingServer.get_current_rendering_method()])
+	get_tree().quit(0 if shots > 0 else 1)
+
+
+## The map's fixed views (FixedViews). Only the last frames before a shot are
+## drawn: the software renderer needs about a second for each.
+func _capture_views() -> void:
+	var scene: Node = get_tree().current_scene
+	var scene_name: String = scene.scene_file_path.get_file().get_basename()
+	RenderingServer.render_loop_enabled = false
+	await _frames(_warmup)
+	FixedViews.steady(scene)
+	var cam: Camera3D = Camera3D.new()
+	scene.add_child(cam)
+	var shots: int = 0
+	for v: Dictionary in FixedViews.of_scene(_views, scene_name):
+		var view_name: String = v["name"]
+		if not _only.is_empty() and view_name not in _only.split(","):
+			continue
+		var men: Array[Node] = await FixedViews.place(get_tree(), v, cam)
+		await _frames(FixedViews.SETTLE)
+		FixedViews.hide_hud(get_tree())
+		RenderingServer.render_loop_enabled = true
+		await _frames(FixedViews.DRAWN)
+		await RenderingServer.frame_post_draw
+		shots += _save("%s_%s.png" % [scene_name, view_name])
+		RenderingServer.render_loop_enabled = false
+		for m: Node in men:
+			m.free()
+	RenderingServer.render_loop_enabled = true
+	print("capture: %d views of %s in %s" % [shots, scene_name, _dir])
 	get_tree().quit(0 if shots > 0 else 1)
 
 
