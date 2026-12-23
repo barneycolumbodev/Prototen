@@ -1126,6 +1126,9 @@ Asked for 2026-11-27: "Adaptive Industrial Combat Score & Event Stingers". Comba
 - **RX-9**: the Music bus gets a resonant low-pass pulled to 340 Hz and the score's pitch and tempo bend to 0.86 with dilation (half that much under the weapon wheel's slow motion): a thick underwater throb.
 - **Golden Dragon**: the lobby and bar speakers play on a "Lounge" bus. During a wave or a fight it ducks 16 dB and goes muffled behind the score; between waves it swells back over 5 s and the Tension layer drops 8 dB so the jazz carries the breather.
 - **Stingers** (1.6–2.6 s, in key, the layers dip 6 dB under them): wave start (riser into a slam and a braam), wave cleared (a hydraulic release and a ringing fifth), supply drop (three latches and a ping; it replaced the UI click), Mk III (a capacitor charge into a power-chord hit; any active reaching Mk III), boss kneel (a slam, a sheet crash, a braam that sags a semitone), run over (a braam falling a fourth).
+- **A theme for each map** (2026-12-23, polish plan G6): a fourth layer, a plucked or bowed line that comes in for 16-second phrases about 60 % of the time between fights: a guzheng-like pluck on the docks, a muted vibraphone in the hotel, a bamboo-flute line at Red Teak. Same key and chords, so it never clashes.
+- **A wave cleared ends the music properly.** Combat stops on the beat and an ending phrase in the map's own instrument plays instead of a fade.
+- **Badly hurt**: a fifth layer, a heartbeat and a thin high string, under 35 % health. All stems are 64.00 s, the score is under 6 MB. Nobody has listened to any of it yet.
 - **Settings**: Pause → Music: Full / Medium / Low / Off.
 - Tuning: `data/audio/music.tres` (layer levels, fades, hold, engage range, dilation filter and pitch, lounge duck, stinger levels).
 
@@ -1142,6 +1145,8 @@ Asked for 2026-11-27: "Adaptive Industrial Combat Score & Event Stingers". Comba
 - **Edges** (`Settings.anti_aliasing`): 4x MSAA by default, SMAA or off. In the captures MSAA closes broken cables and smooths beams and leaves (alpha to coverage on the foliage). In the engine source the Mobile renderer keeps its single render pass with MSAA, which suits a tile GPU, while SMAA forces separate full-screen passes. Neither has been measured on the phone, and SMAA hasn't been captured. The project setting matches the default because shaders are built for it while a map loads.
 - **Picture** (`Settings.picture`): Deep (default) and Open, which keeps the values of PR #104. Deep is a `PictureLook` inside each map's `NightAtmosphereConfig` .tres: exposure, a black point, contrast, one colour contrast per map, and fog that starts 12 to 14 m out. `Settings.brightness_gain()` is the last multiplier; step 0 is 1.0.
 - **The hotel's light** (2026-12-23, B3). Its lightmap had been baked for an older unwrap than the shipped mesh, so whole walls, ceilings and pillar faces were black or flat grey. It's baked again by a baker of our own, `raw_assets/levels/_lib/lightbake.py`, that asks every lamp for every texel and gathers three bounces: Cycles left blotches at any time worth waiting for. `_lib/lightmap_uv.py` packs the charts at 24 texels a metre instead of 15. Faces buried in others are left out of the mesh. Pure black is 0.8 % of the eight hotel views on average; what is left is the black marble (1.7 % by the lifts, 2.9 % beside the stairs).
+- **Sharper at an angle** (B2): 4x anisotropic filtering, twice what it was, and Red Teak's ground and buildings now ask for it.
+- **Tight glow** (B6): `Halo`, one small additive picture on muzzle flashes and plasma, like the lamps already had. No full-screen bloom.
 - **Not possible.** FSR 1 doesn't exist in the Mobile renderer of Godot 4.7.2 (it falls back to bilinear), so `Settings.upscaler` does nothing yet and "Sharp" needs a sharpening pass of our own.
 
 ### 6.3 The light people stand in (2026-12-23, docs/polish-plan.md B4)
@@ -1152,6 +1157,15 @@ Men, dogs, jet rigs and Hunter-Killers used to get the same fill light everywher
 - **In the game** `PeopleLight` gives it to two people a frame, and only to those who moved 45 cm. The light is worked out per vertex (`character_light.gdshaderinc`): it colours the fill and the rim and adds what the walls get.
 - **Never darker than before.** The fill keeps its strength in dark places, so a man is as easy to find at 28 m as he was. Enemy sight doesn't read any of this.
 - **Hunter-Killers** use the same light through `hk09/plating.gdshader`. Their bare metal had nothing to reflect away from a lamp and went black.
+
+### 6.4 What a fight leaves behind (2026-12-23, docs/polish-plan.md G4)
+
+- **Bullet marks by material** (`impact_marks.gdshader`, one picture made by `raw_assets/vfx/impact_marks.py`): craters in concrete and plaster, splinters in wood, dimples with bright rims in steel, stars in glass, tears in cardboard. Which one and how large is in `data/surfaces/*.tres`.
+- **Lamps go out** (`BreakableLamps`): your round puts out a bulb or a lantern with a flash, sparks and falling glass, at most 24 on a map. The glass goes dark and its haze goes. The baked light on the walls stays, and so does what enemies can see. Not on Red Teak by day.
+
+### 6.5 A mix for the phone's own speaker (2026-12-23, docs/polish-plan.md D7)
+
+A phone's speaker has no bass, so shots lost their weight and steps vanished. `SpeakerMix` lifts the middle of the whole mix, thins the music and evens out the peaks. By calculation for a speaker that starts at 450 Hz: steps +7 dB, dry fire +4 to 6, shots +3. Pause → Preferences → Listening on: Auto (default; headphones and Bluetooth get the full mix), Phone speaker, Headphones. Not heard on the phone yet.
 
 ## 7. Maps
 
@@ -1245,6 +1259,10 @@ Map 3, the first by day and the first with nature in it. Owner: "a little map th
 **Sound** (`raw_assets/audio/build_jungle_ambience.py`): a bed of cicadas swelling in waves, crickets, barbets, a koel, a gibbon pair far off and wind in the canopy; birds in the trees; the generator; the campfire; a radio in the longhouse playing a slow bolero; frogs in the paddies; the mine pump.
 
 **On the menu:** Map ◀ Red Teak camp ▶, then Begin (Sandbox) or Survival. Pause → Map cycles to it too. Evidence: `tests/scene/test_jungle.gd`.
+
+### 7.4 Small life (2026-12-23, docs/polish-plan.md G3)
+
+`Wildlife`, two draw calls, moved by their shaders: moths round every bulb on the docks, and a flock that takes off at the first shot after 25 quiet seconds, gulls over the harbour and white egrets off Red Teak's paddies. They tell nobody where anyone is. Steam, rain, ripples, campfire smoke and swaying leaves were there before. Not built: swaying signs and flags (they are part of the baked map) and rain on the gun.
 
 ## 8. Survival: the main mode (owner, 2026-11-15)
 

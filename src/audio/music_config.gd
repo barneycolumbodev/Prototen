@@ -1,6 +1,6 @@
 class_name MusicConfig
 extends Resource
-## Tuning for the adaptive score (MusicDirector, docs/design.md §6.4).
+## Tuning for the adaptive score (MusicDirector, docs/design.md §6.1).
 ## Volumes are dB on the stem inside the Music bus; fades are real seconds.
 
 @export_group("Layers")
