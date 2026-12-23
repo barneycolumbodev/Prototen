@@ -39,10 +39,23 @@ The docks fight, both builds side by side on two cores each, cores swapped every
 
 So the stutters got shorter, by about a sixth, and **the typical frame did not measurably change**: single runs of one build differ by 25 %. Four earlier pairs on a busier machine gave 26.5 → 22.4 for the slowest 1 %, but a slightly dearer typical frame (8.5 → 9.8). The absolute numbers are higher than under "What was found" because the machine was busier. "After" includes the new sound mix. The other two maps weren't compared.
 
+## Shaders
+
+**A freeze on new installs.** Godot 4.7.2 can lock up for good. A shader that isn't in the phone's cache is compiled by worker threads. If all of them are busy building pipelines at that moment, each side waits for the other. Every mesh that loads asks for pipelines, so the first start after an install is the dangerous one, and a shader that froze the game is never cached, so the next start can freeze too. It happened in the cloud on this branch, and also on the build from before it (`fc35de6b`, Chinatown with an empty cache). It was never seen on the phone, which has twice the threads.
+
+What prevents it now:
+
+1. **The APK has the shaders compiled.** The Android preset turns the shader baker on. It needs a renderer, so CI exports under a virtual screen with software Vulkan, and falls back to an export without compiled shaders if that fails (a warning on the run). The export log says how many are in: look for "Compiled shaders in the APK".
+2. **Every shader is made first.** The `Shaders` autoload runs before all other scripts and makes everything in `data/shaders/made.tres` and every `.gdshader`, before any model is read.
+3. **`made.tres` is kept complete.** `tools/shaders/files.gd` adds what files have, before each export. Materials made in code are noted while the tests run; a CI warning says when one is missing, and `tools/shaders/merge.gd` adds it from the test logs.
+
+Chinatown, the hotel, Red Teak and the test range each load from an empty cache in the cloud; Chinatown and Red Teak were checked not to compile a single shader on the way.
+
+**The first sight of a thing.** Godot draws it with a general-purpose shader, 5 to 30 times dearer on this chip, until the right one is ready. The loading screen now draws one of everything first (`ShaderPrep`): each man, the dog, blood, smoke, sparks and every gun, tiny, under each combination of lights the map can give.
+
 ## Next, in order of expected gain
 
-1. Prepare shaders behind a loading screen (C2 with F1).
-2. The first cut of a body (its split mesh) and several voices starting in one frame: the largest parts left of a killing hit.
-3. Draw Red Teak's leaves near to far, so hidden ones cost nothing. An experiment was written, not finished.
-4. Move the 18 hit zones of each man only when something could hit him: about half of a body's cost.
-5. The automatic 60/40/30 step and heat steps (C3, C5; draft in commit `295f2ab`).
+1. The first cut of a body (its split mesh) and several voices starting in one frame: the largest parts left of a killing hit.
+2. Draw Red Teak's leaves near to far, so hidden ones cost nothing. An experiment was written, not finished.
+3. Move the 18 hit zones of each man only when something could hit him: about half of a body's cost.
+4. The automatic 60/40/30 step and heat steps (C3, C5; draft in commit `295f2ab`).

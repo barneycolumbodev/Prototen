@@ -39,7 +39,7 @@ const FADE_OUT: float = 0.55
 ## Small jobs go on in one frame until they've had this long.
 const SHARE_US: int = 12000
 ## The longest the fight's shaders may hold the screen up (s).
-const PREP_LIMIT: float = 9.0
+var prep_limit: float = 9.0
 
 ## The word over the map's name.
 var mode: String = "SANDBOX"
@@ -142,7 +142,7 @@ func prepare(scene: Node, spots: Array[Vector3], extra: Array[Node], turns: Dict
 			prep.also(from, turns[from])
 		scene.add_child(prep)
 		get_viewport().disable_3d = false
-		await prep.run(spots, PREP_LIMIT)
+		await prep.run(spots, prep_limit)
 		if is_instance_valid(prep):
 			prep.queue_free()
 	for n: Node in extra:

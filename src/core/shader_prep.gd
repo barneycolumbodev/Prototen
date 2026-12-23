@@ -11,9 +11,11 @@ extends Node3D
 ## one specimen for each pair of shader and mesh layout. The finished shader
 ## also depends on how many lights reach a thing: none, one or more, omnis
 ## and spots apart, and on how many reflection probes it stands in. Lit
-## specimens are therefore drawn in nine cells, one for each pair of lights,
-## at up to three spots on the map (`spots_for`). The map's own lights are out
-## meanwhile, so a cell has only its own.
+## specimens are therefore drawn in up to seven cells, one for each pair of
+## lights that comes up in a fight on this map (measured, 2026-12-23: two
+## spots and an omni at once is about 2 % on the docks, and the hotel and Red
+## Teak have no spots), at up to three spots on the map (`spots_for`). The
+## map's own lights are out meanwhile, so a cell has only its own.
 
 const CELL_GAP: float = 0.24
 const DISTANCE: float = 0.8
@@ -28,6 +30,8 @@ var camera: Camera3D
 var _specimens: Array[Specimen] = []
 var _keys: Dictionary[String, bool] = {}
 var _at: int = 0
+## Omnis + 3 x spots.
+var _cells: Array[int] = [0, 1, 2]
 
 
 class Specimen:
@@ -174,7 +178,9 @@ func run(spots: Array[Vector3], limit: float) -> void:
 	camera.near = 0.05
 	add_child(camera)
 	camera.make_current()
-	for cell: int in 9:
+	if not get_tree().root.find_children("*", "SpotLight3D", true, false).is_empty():
+		_cells.append_array([3, 4, 5, 6])
+	for cell: int in _cells:
 		_light_cell(cell)
 	var dark: Array[Light3D] = []
 	for n: Node in get_tree().root.find_children("*", "Light3D", true, false):
@@ -233,7 +239,7 @@ func _show(s: Specimen) -> void:
 	var alone: Mesh = s.mesh
 	var box: AABB = alone.get_aabb()
 	var k: float = SIZE / maxf(box.get_longest_axis_size(), 0.001)
-	for cell: int in (9 if s.lit else 1):
+	for cell: int in (_cells if s.lit else _cells.slice(0, 1)):
 		var gi: GeometryInstance3D
 		if s.multi > 0:
 			var mm: MultiMesh = MultiMesh.new()
