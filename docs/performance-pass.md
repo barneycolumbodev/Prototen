@@ -58,6 +58,10 @@ Chinatown, the hotel, Red Teak and the test range each load from an empty cache 
 - **One skin for eleven pairs of arms** (`raw_assets/characters/fp_arms/share_skin.py`). Each gun's arms had their own four 2K pictures of the same prosthetic parts. They share one set now: 165 MB of files became 22 MB, about 67 MB of the download, and a new gun loads 14 MB less. Old and new differ by at most 1.2 of 255 in 22 pictures.
 - **The two Hunter-Killers' pictures** lay inside their model files in a form the phone had to unpack at each load. They are ordinary textures now (28 MB → about 24, and nothing to unpack).
 
+## What the new props cost (polish plan G1, G2)
+
+In the eight fixed views of each map, before and after: the hotel draws 85,000 triangles instead of 42,000 on average, Red Teak 165,000 instead of 140,000, the docks 184,000 instead of 178,000. Draw calls go up by at most 6. Texture memory goes down by about 19 MB. The busiest view with men in it is on the docks: 292,000 triangles, over the starting budget of 250,000, where it was 262,000 before. The benchmark on the phone has to say whether that matters; the props' LODs are the first thing to tighten.
+
 ## Next, in order of expected gain
 
 1. The first cut of a body (its split mesh) and several voices starting in one frame: the largest parts left of a killing hit.
