@@ -422,6 +422,12 @@ func _start_game(survival_mode: bool = false) -> void:
 			ftd.map = self
 			ftd.shot = arg.trim_prefix("--demo=flamethrower:")
 			add_child.call_deferred(ftd)
+		if arg.begins_with("--demo=ironstave:"):
+			spawns_on = false
+			var isd: IronstaveDemo = IronstaveDemo.new()
+			isd.map = self
+			isd.shot = arg.trim_prefix("--demo=ironstave:")
+			add_child.call_deferred(isd)
 		if arg == "--demo=clinch_glass":
 			spawns_on = false
 			var cg: ClinchDemo = ClinchDemo.new()

@@ -78,6 +78,7 @@ func test_textures_are_vram_compressed() -> void:
 			"res://assets/weapons/mp40/textures/mp40", "res://assets/characters/fp_arms_mp40/textures/fp_arms_mp40",
 			"res://assets/weapons/kestrel/textures/kestrel", "res://assets/weapons/fenrir/textures/fenrir", "res://assets/weapons/bolter/textures/bolter", "res://assets/characters/fp_arms_bolter/textures/fp_arms_bolter",
 			"res://assets/weapons/flamethrower/textures/flamethrower", "res://assets/characters/fp_arms_flamethrower/textures/fp_arms_flamethrower",
+			"res://assets/weapons/ironstave/textures/ironstave", "res://assets/characters/fp_arms_ironstave/textures/fp_arms_ironstave",
 			"res://assets/weapons/governor/textures/governor",
 			"res://assets/characters/fp_arms_governor/textures/fp_arms_governor",
 			"res://assets/characters/operative/textures/operative", "res://assets/characters/operative/textures/operative_head"]:
@@ -276,7 +277,7 @@ func test_mp40_parts_size_and_budget() -> void:
 ## gun's arms have the left hand and arm as their own node, hidden then.
 func test_every_guns_arms_have_a_separate_support_arm() -> void:
 	for d: String in ["fp_arms", "fp_arms_mg42", "fp_arms_saiga", "fp_arms_rail", "fp_arms_m14p", "fp_arms_mp5", "fp_arms_aug", "fp_arms_spas12",
-			"fp_arms_mp40", "fp_arms_governor", "fp_arms_bolter"]:
+			"fp_arms_mp40", "fp_arms_governor", "fp_arms_bolter", "fp_arms_ironstave"]:
 		var arms: Node = (load("res://assets/characters/%s/%s.gltf" % [d, d]) as PackedScene).instantiate()
 		var sup: MeshInstance3D = arms.find_child("support_arm", true, false) as MeshInstance3D
 		assert_not_null(sup, "%s has a support_arm" % d)
@@ -364,7 +365,7 @@ func test_m14p_arms_budget() -> void:
 
 func test_every_gun_has_a_wheel_icon() -> void:
 	for path: String in ["pistol_57", "mg42", "saiga12k", "rail_carbine", "m14p", "mp5", "glock22", "m32", "governor",
-			"slagger", "aug", "spas12", "magnum44", "mp40", "bolter", "fenrir", "kestrel", "flamethrower"]:
+			"slagger", "aug", "spas12", "magnum44", "mp40", "bolter", "fenrir", "kestrel", "flamethrower", "ironstave"]:
 		var d: WeaponData = load("res://data/weapons/%s.tres" % path) as WeaponData
 		assert_not_null(d.icon, "%s has a weapon wheel icon" % path)
 

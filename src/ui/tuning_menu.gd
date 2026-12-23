@@ -95,6 +95,16 @@ const WEAPON_PARAMS: Array = [
 	["Hand cannon", "shot_fov_punch_deg", 0.0, 8.0, 0.25, "View punch (° FOV)"],
 	["Hand cannon", "blast_smoke", 0.0, 2.5, 0.05, "Muzzle cloud"],
 	["Hand cannon", "barrel_smoke", 0.0, 5.0, 0.1, "Barrel smokes for (s)"],
+	["Bow", "draw_time", 0.2, 2.0, 0.02, "Full draw after (s)"],
+	["Bow", "tap_time", 0.05, 0.4, 0.01, "A tap draws for (s)"],
+	["Bow", "stack", 1.0, 3.0, 0.1, "Gets heavier toward the end (curve)"],
+	["Bow", "steady_time", 0.5, 10.0, 0.1, "Steady at full draw for (s)"],
+	["Bow", "full_speed", 40.0, 300.0, 2.0, "Arrow speed, full draw (m/s)"],
+	["Bow", "snap_power", 0.2, 1.0, 0.05, "Speed left in a snap shot (×)"],
+	["Bow", "unfold_time", 0.1, 1.5, 0.05, "Unfolds in (s)"],
+	["Bow", "nail_time", 0.0, 15.0, 0.5, "Nailed alive for (s)"],
+	["Bow", "dread", 0.0, 1.0, 0.02, "Nerve a pinning costs his friends"],
+	["Bow", "call_speed", 15.0, 150.0, 1.0, "Arrows fly home at (m/s)"],
 	["Plasma", "full_charge_time", 0.5, 5.0, 0.05, "Full charge after (s)"],
 	["Plasma", "min_charge", 0.0, 0.5, 0.01, "Fizzles below (charge)"],
 	["Plasma", "overload_time", 0.5, 8.0, 0.25, "Overload after full (s)"],
@@ -440,6 +450,7 @@ const GRENADE_KEY: String = "grenade/"
 const PLASMA_KEY: String = "plasma/"
 const BOLT_KEY: String = "bolt/"
 const UNDER_KEY: String = "underbarrel/"
+const BOW_KEY: String = "bow/"
 
 
 static func key_prefix(param: Array) -> String:
@@ -451,6 +462,8 @@ static func key_prefix(param: Array) -> String:
 		return BOLT_KEY
 	if param[0] == "Underbarrel":
 		return UNDER_KEY
+	if param[0] == "Bow":
+		return BOW_KEY
 	return ""
 
 
@@ -473,6 +486,8 @@ static func shows(param: Array, data: WeaponData) -> bool:
 		return data.bolt != null
 	if param[0] == "Underbarrel":
 		return data.underbarrel != null
+	if param[0] == "Bow":
+		return data.bow != null
 	if param[0] == "Strength":
 		return data.wield_strength > 0.0
 	if param[0] == "Lever":
@@ -482,7 +497,7 @@ static func shows(param: Array, data: WeaponData) -> bool:
 	if param[0] == "Hand cannon":
 		return data.vm_flip_deg > 0.0 or data.barrel_smoke > 0.0
 	if param[0] == "Ballistics":
-		return data.grenade == null and data.plasma == null and data.bolt == null
+		return data.grenade == null and data.plasma == null and data.bolt == null and data.bow == null
 	return true
 
 
@@ -496,6 +511,8 @@ static func param_target(param: Array, data: WeaponData) -> Resource:
 		return data.bolt
 	if param[0] == "Underbarrel":
 		return data.underbarrel
+	if param[0] == "Bow":
+		return data.bow
 	return data
 
 
@@ -621,6 +638,10 @@ static func load_saved(data: WeaponData, assist: AimAssistConfig) -> void:
 				var up: String = prop.trim_prefix(UNDER_KEY)
 				if data.underbarrel and up in data.underbarrel:
 					data.underbarrel.set(up, cfg.get_value(section, prop))
+			elif prop.begins_with(BOW_KEY):
+				var wp: String = prop.trim_prefix(BOW_KEY)
+				if data.bow and wp in data.bow:
+					data.bow.set(wp, cfg.get_value(section, prop))
 			elif prop.begins_with(BOLT_KEY):
 				var bp: String = prop.trim_prefix(BOLT_KEY)
 				if data.bolt and bp in data.bolt:

@@ -187,6 +187,8 @@ func sync() -> void:
 		part.visible = mesh.visible or mesh.name == &"stock"
 		if part.transform != mesh.transform:
 			part.transform = mesh.transform
+		if part.mesh != mesh.mesh:
+			part.mesh = mesh.mesh  # another head on the string
 		var material := cloak if cloak else mesh.material_override
 		if part.material_override != material:
 			part.material_override = material
@@ -313,6 +315,11 @@ func _fit(model: String, config: ViewmodelConfig, pistol: bool) -> void:
 			cradle = true
 		"uzi_fp":
 			cradle = true
+		"ironstave":
+			# The drawing hand on the string, the bow out in the other.
+			_firing = _grip(Vector3(-0.175, 0.0, 0.0), -1.0, 0.0)
+			_support = _grip(Vector3(-0.022, -0.08, 0.0), 1.0, 0.1)
+			return
 		"saiga12k", "fenrir", "kestrel", "type56_fp":
 			back.x = -0.056
 			cradle = true

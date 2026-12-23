@@ -23,6 +23,7 @@ static func moves() -> Array[ExecMove]:
 		ExecMove.make(&"amr_halve", g, _amr, _amr_halve),
 		ExecMove.make(&"m32_gift", g, _m32, _m32_gift, 2.0),
 		ExecMove.make(&"flame_pyre", g, _flame, _flame_pyre, 3.0),
+		ExecMove.make(&"ironstave_stake", g, _bow, _ironstave_stake, 3.0),
 	]
 
 
@@ -92,8 +93,12 @@ static func _flame(c: ExecContext) -> bool:
 	return c.gun != null and c.gun.fuel != null and _on_knees(c)
 
 
+static func _bow(c: ExecContext) -> bool:
+	return c.gun != null and c.gun.bow != null and _on_knees(c)
+
+
 static func _prone(c: ExecContext) -> bool:
-	return c.gun != null and c.prone and c.gun.fuel == null
+	return c.gun != null and c.prone and c.gun.fuel == null and c.gun.bow == null
 
 
 # ------------------------------------------------------------------ sidearms
@@ -806,3 +811,105 @@ static func _flame_pyre(c: ExecContext) -> void:
 	s.cam.shot(1.0, Vector3(1.75, 0.85, 0.3), Vector3(0.0, 0.7, -0.2), 54.0)
 	s.cam.shot(1.8, Vector3(1.5, 0.6, 1.35), Vector3(0.0, 0.75, -0.2), 54.0)
 	s.cam.shot(3.2, Vector3(1.75, 0.55, 1.5), Vector3(0.0, 0.8, -0.2), 54.0, &"out")
+
+
+# ------------------------------------------------------------------ the Ironstave
+
+## A boot puts him on his back. The operative stands over him, draws, and
+## stakes him to the floor; then holds out a hand, and the arrow comes back to
+## it the way it went in.
+static func _ironstave_stake(c: ExecContext) -> void:
+	var s: CineStage = c.stage
+	var a: Puppet = c.a
+	var v: Puppet = c.v
+	var w: PlayerWeapon = c.player.weapon()
+	var b: BowData = c.gun.bow
+	var view: BowView = w.bow.view
+	var slot: PlayerWeapon.Slot = w.slots[w.index_of(c.gun.display_name)]
+	s.length = 3.5
+	ExecKit.close_in(c, CinePose.low_ready({&"look": v.ref(&"head"), &"hand_r": Vector3(-0.14, 1.14, 0.12)}), -0.82, 0.3)
+	v.track.key(0.0, CinePose.kneel({&"yaw": 180.0}))
+	ExecKit.kick_over(c, 0.44, 0.84)
+	var heart: CineRef = v.ref(&"chest", Vector3(0.0, 0.05, 0.12))
+	# Astride him, the bow down over his chest.
+	a.track.step(0.52, 0.86, &"foot_r", Vector3(-0.24, 0.0, 0.16))
+	a.track.step(0.72, 1.02, &"foot_l", Vector3(0.26, 0.0, 0.24))
+	a.track.move(0.54, 1.02, {&"root": Vector3(0.0, 0.0, -0.36), &"hips": Vector3(0.0, 0.91, -0.04), &"bend": Vector3(20.0, -10.0, 0.0), &"toe_r": Vector3.ZERO}, &"io")
+	a.track.move(0.66, 1.02, {&"hand_r": Vector3(-0.1, 1.24, 0.24), &"tool": CineTool.aim(heart, Vector3(0.5, 0.0, 0.86))}, &"over")
+	a.track.move(1.04, 1.62, {&"hand_r": Vector3(-0.2, 1.52, 0.06), &"bend": Vector3(14.0, -20.0, 0.0), &"hips": Vector3(0.0, 0.93, -0.06)}, &"io")
+	# Loosed: the string hand goes on back, the bow drops forward.
+	a.track.move(1.86, 1.98, {&"hand_r": Vector3(-0.32, 1.5, -0.12), &"bend": Vector3(16.0, -28.0, 0.0)}, &"out")
+	# The hand goes out over him, open; what comes back, it closes on.
+	a.track.move(2.24, 2.5, {&"hand_r": Vector3(-0.24, 1.3, 0.34), &"tool": CineTool.point(Vector3(0.7, -0.4, 0.6)), &"fist_r": 0.05, &"bend": Vector3(8.0, 0.0, 0.0), &"hips": Vector3(0.0, 0.95, -0.04)}, &"over")
+	a.track.key(2.72, {&"fist_r": 0.05})
+	a.track.move(2.72, 2.78, {&"fist_r": 1.0}, &"hit")
+	a.track.move(2.78, 2.92, {&"hand_r": Vector3(-0.27, 1.36, 0.18), &"bend": Vector3(3.0, 4.0, 0.0)}, &"out")
+	# He sees it. Both hands come up.
+	v.track.move(0.95, 1.2, {&"hand_l": v.ref(&"chest", Vector3(0.12, 0.2, 0.34)), &"hand_r": v.ref(&"chest", Vector3(-0.12, 0.16, 0.36)), &"tremble": 4.0, &"head_r": Vector3(30.0, 0.0, 0.0)})
+	v.track.move(1.87, 1.93, {&"bend": Vector3(24.0, 0.0, 0.0), &"tremble": 0.0, &"head_r": Vector3(-14.0, 0.0, 0.0), &"foot_l": Vector3(0.24, 0.22, 0.5), &"foot_r": Vector3(-0.26, 0.16, 0.44)}, &"hit")
+	v.track.move(1.95, 2.3, {&"bend": Vector3(2.0, 0.0, 0.0), &"head_r": Vector3(8.0, 30.0, 0.0), &"hand_l": Vector3(0.44, 0.08, -0.36), &"hand_r": Vector3(-0.46, 0.08, -0.3), &"foot_l": Vector3(0.22, 0.0, 0.66), &"foot_r": Vector3(-0.24, 0.0, 0.6)})
+	# The bow in his hands follows the draw.
+	var arrow: Mesh = w.bow.flight().mesh_of(b.heads[0])
+	var grip: Transform3D = a.held.grip if a.held else Transform3D.IDENTITY
+	view.posed_arrow = true
+	s.during(0.0, 3.5, func(_k: float, d: float) -> void:
+		var pull: float = smoothstep(1.06, 1.62, s.t) if s.t < 1.86 else 0.0
+		view.posed = pull
+		view.posed_arrow = s.t < 1.86
+		view.update(d, w.bow, slot)
+		if a.held and s.t < 2.24:
+			a.held.grip = Transform3D(grip.basis, grip.origin - Vector3(b.draw_length * pull, 0.0, 0.0)))
+	s.at(1.06, func() -> void: s.sound(&"ironstave_draw", a.muzzle(), 2.0))
+	s.at(1.62, func() -> void: s.sound(&"ironstave_set", a.muzzle(), 2.0))
+	var stake: MeshInstance3D = MeshInstance3D.new()
+	stake.mesh = arrow
+	stake.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stake.visible = false
+	s.prop(stake)
+	var ends: Array[Transform3D] = [Transform3D.IDENTITY]
+	s.at(1.86, func() -> void:
+		var along: Vector3 = (heart.world(s.xf) - a.muzzle()).normalized()
+		var at: Vector3 = heart.world(s.xf)
+		s.sound(&"ironstave_shot", a.muzzle(), 2.0)
+		s.sound(&"arrow_pin", at, 3.0)
+		a.recoil(0.7)
+		ends[0] = Transform3D(_along(along), at - along * (b.arrow_length - 0.3))
+		stake.global_transform = ends[0]
+		stake.visible = true
+		s.wound(v, &"chest", at, along, 0.05, 0.9)
+		s.wound(v, &"chest", at, -along, 0.03, 0.7)
+		v.hit(s.dir(Vector3.FORWARD) + Vector3.DOWN, 1.2)
+		s.kill(v, &"chest", Vector3.ZERO, DamageInfo.Type.BALLISTIC, &"death_scream")
+		s.punch(0.08, 0.8))
+	s.slow(1.87, 0.4, 0.35)
+	s.at(2.3, func() -> void: s.sound(&"ironstave_recall", a.muzzle(), 0.0))
+	s.at(2.5, func() -> void:
+		var out: Vector3 = -ends[0].basis.x
+		s.sound(&"arrow_rip", heart.world(s.xf), 4.0)
+		s.wound(v, &"chest", heart.world(s.xf), out, 0.07, 1.6)
+		s.open_wound(v, &"chest", Vector3(0.0, 0.05, 0.12), Vector3(0.0, 0.3, 1.0), 0.8, 1.2)
+		v.hit(Vector3.UP, 1.4)
+		s.cam.shake(0.4))
+	s.during(2.5, 2.74, func(_k: float, _d: float) -> void:
+		var k: float = clampf((s.t - 2.5) / 0.24, 0.0, 1.0)
+		var to: Transform3D = Transform3D(ends[0].basis, a.point(&"hand.R") - ends[0].basis.x * b.arrow_length * 0.55)
+		stake.global_transform = ends[0].interpolate_with(to, k * k * (3.0 - 2.0 * k)))
+	s.at(2.74, func() -> void:
+		s.sound(&"ironstave_catch", a.point(&"hand.R"), 3.0)
+		a.recoil(0.3)
+		s.cam.shake(0.25))
+	s.during(2.74, 3.5, func(_k: float, _d: float) -> void:
+		stake.global_position = a.point(&"hand.R") - stake.global_basis.x * b.arrow_length * 0.55)
+	s.at(3.0, func() -> void: s.drop(v))
+	s.at(3.48, func() -> void: view.posed = -1.0)
+	s.cam.shot(0.35, Vector3(1.55, 0.95, -0.7), Vector3(0.0, 0.9, -0.2), 54.0, &"out")
+	s.cam.shot(1.0, Vector3(1.8, 0.9, 0.2), Vector3(0.0, 0.85, -0.1), 54.0)
+	s.cam.shot(1.84, Vector3(1.45, 0.75, 0.6), Vector3(0.0, 0.85, 0.05), 52.0)
+	s.cam.shot(2.4, Vector3(1.6, 0.6, 0.9), Vector3(0.0, 0.8, 0.05), 54.0, &"out")
+	s.cam.shot(3.4, Vector3(1.5, 0.95, 1.3), Vector3(0.0, 1.0, 0.0), 52.0, &"out")
+
+
+## An arrow lying along `d` (+X to the tip).
+static func _along(d: Vector3) -> Basis:
+	var z: Vector3 = d.cross(Vector3.UP if absf(d.y) < 0.95 else Vector3.BACK).normalized()
+	return Basis(d, z.cross(d), z)

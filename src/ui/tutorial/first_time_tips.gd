@@ -26,6 +26,7 @@ const TIPS: Dictionary[StringName, Array] = {
 	&"whip_angle": ["DIRECTIONAL LASH", "Hold LT. Point the stick to a starting side, then tap RT to lash across the centre."],
 	&"whip_curve": ["FOLLOW THROUGH", "Move the stick with LT held as the lash crosses the centre. Try curving the return."],
 	&"flamethrower": ["FLAMETHROWER", "Hold RT to pour fire. D-pad up shuts the igniter: soak men and floors first, then hold LT with RT to light it all. Your own fire burns you too."],
+	&"ironstave": ["IRONSTAVE", "Hold RT to draw, let go to loose. Press X to call every arrow back: they tear out of whoever they're in. D-pad up changes the head."],
 	&"low_health": ["HURT", "Get out of sight. Health comes back once you stop taking hits."],
 }
 
@@ -113,6 +114,8 @@ func _process(delta: float) -> void:
 		trigger(&"low_health")
 	if player and player.weapon().data.fuel != null:
 		trigger(&"flamethrower")
+	if player and player.weapon().data.bow != null:
+		trigger(&"ironstave")
 	if showing != &"":
 		_left -= delta
 		if _left <= 0.0:

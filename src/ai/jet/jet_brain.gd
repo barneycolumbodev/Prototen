@@ -791,7 +791,7 @@ func on_death() -> void:
 # ------------------------------------------------------------------ helpers
 
 func _can_fly() -> bool:
-	if pack_dead or e.arm_lost or e.held or e.clinched or e.engulfed or e.melee_embedded or e.launched:
+	if pack_dead or e.arm_lost or e.held or e.clinched or e.engulfed or e.melee_embedded or e.nailed or e.launched:
 		return false
 	return e.state == Enemy.State.COMBAT or e.state == Enemy.State.ALERT or e.state == Enemy.State.FLEE or e.state == Enemy.State.IDLE
 

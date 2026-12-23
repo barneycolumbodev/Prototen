@@ -955,7 +955,7 @@ func _nav_point(ref: Enemy, want: Vector3) -> Vector3:
 
 
 func _can_fight(e: Enemy) -> bool:
-	return not e.clinched and not e.held and not e.engulfed and not e.melee_embedded \
+	return not e.clinched and not e.held and not e.engulfed and not e.melee_embedded and not e.nailed \
 			and not e.launched and e.state != Enemy.State.SURRENDER \
 			and e.state != Enemy.State.CRAWL and e.state != Enemy.State.FLEE \
 			and e.state != Enemy.State.COWER and e.state != Enemy.State.GUT

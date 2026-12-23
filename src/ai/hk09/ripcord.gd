@@ -45,7 +45,7 @@ func _eligible(e: Enemy) -> bool:
 		return false
 	if e.state not in [Enemy.State.IDLE, Enemy.State.ALERT, Enemy.State.COMBAT]:
 		return false
-	return not (e.held or e.clinched or e.engulfed or e.melee_embedded or e.launched or e._thrown_speed > 0.0
+	return not (e.held or e.clinched or e.engulfed or e.melee_embedded or e.nailed or e.launched or e._thrown_speed > 0.0
 			or e.stun_left > 0.0 or e.panicked() or e.staggered() or (e.melee and e.melee.is_vaulting())
 			or e.body.is_severed(&"hand_L"))
 
