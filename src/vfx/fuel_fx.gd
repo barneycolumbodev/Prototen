@@ -30,6 +30,9 @@ var _life: PackedFloat32Array = PackedFloat32Array()
 var _kind: PackedInt32Array = PackedInt32Array()
 var _seed: PackedFloat32Array = PackedFloat32Array()
 var _next: int = 0
+## Which use of its slot each quad is: a gob only ends what is still its own.
+var _use: PackedInt64Array = PackedInt64Array()
+var _uses: int = 0
 var _next_stain: int = 0
 var _until: float = -1.0
 var _stains_until: float = -1.0
@@ -62,6 +65,7 @@ func _ready() -> void:
 	_life.resize(total)
 	_seed.resize(total)
 	_kind.resize(total)
+	_use.resize(total)
 	_birth.fill(-100.0)
 	var flat: QuadMesh = QuadMesh.new()
 	flat.size = Vector2(2.0, 2.0)
@@ -111,6 +115,7 @@ func clear() -> void:
 		_stains.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ONE * 0.001), Vector3(0, -500, 0)))
 	_until = -1.0
 	_stains_until = -1.0
+	_last_poured = -10.0
 	_stream_glow = 0.0
 	_quads.visible = false
 	_stains.visible = false
@@ -161,6 +166,8 @@ func _put(i: int, kind: Kind, at: Vector3, vel: Vector3, dim: Vector3, mov: Vect
 	_quads.multimesh.set_instance_custom_data(i, Color(birth, seed, float(kind), life))
 	_birth[i] = birth
 	_life[i] = life
+	_uses += 1
+	_use[i] = _uses
 	_kind[i] = kind
 	_seed[i] = seed
 	_until = maxf(_until, birth + life)
@@ -168,9 +175,21 @@ func _put(i: int, kind: Kind, at: Vector3, vel: Vector3, dim: Vector3, mov: Vect
 
 
 func _loose(kind: Kind, at: Vector3, vel: Vector3, dim: Vector3, mov: Vector3, birth: float, life: float) -> int:
-	var i: int = PER_POOL * FuelFire.MAX_POOLS + _next
+	# A burnt-out slot first; with none left, the one that has gone longest.
+	var first: int = PER_POOL * FuelFire.MAX_POOLS
+	for k: int in LOOSE:
+		var s: int = first + (_next + k) % LOOSE
+		if _life[s] <= 0.0 or _birth[s] + _life[s] <= now:
+			_next = (_next + k) % LOOSE
+			break
+	var i: int = first + _next
 	_next = (_next + 1) % LOOSE
 	return _put(i, kind, at, vel, dim, mov, birth, life)
+
+
+## A quad's slot and which use of it this is, for `cut`.
+func _ticket(i: int) -> int:
+	return _use[i] * _life.size() + i
 
 
 func _set_life(i: int, life: float) -> void:
@@ -182,31 +201,33 @@ func _set_life(i: int, life: float) -> void:
 # ------------------------------------------------------------------ the stream
 
 ## Draws one gob's stretch of the rod and the flames that will roll off it on
-## its way. Returns its quads: `cut` ends them where the gob lands.
-func stream(from: Vector3, vel: Vector3, fd: FuelData, lit: bool, interval: float) -> PackedInt32Array:
-	var ids: PackedInt32Array = PackedInt32Array()
+## its way. Returns its quads: `cut` ends them where the gob lands. A gob
+## that skids or lights in the air (`from_nozzle` false) starts a rod of its own.
+func stream(from: Vector3, vel: Vector3, fd: FuelData, lit: bool, interval: float, from_nozzle: bool = true) -> PackedInt64Array:
+	var ids: PackedInt64Array = PackedInt64Array()
 	var mov: Vector3 = Vector3(fd.gravity, fd.drag, 0.0)
 	# The lengths between this gob and the last one, turned from its line to
 	# this one's: a sweep bends the jet instead of breaking it.
-	var joined: bool = now - _last_poured < interval * 2.5
+	var joined: bool = from_nozzle and now - _last_poured < interval * 2.5
 	var parts: int = 3 if lit else 6
 	for k: int in parts:
 		var u: float = float(k) / parts
 		var v0: Vector3 = vel.lerp(_last_vel, u) if joined else vel
 		var at0: Vector3 = from.lerp(_last_from, u) if joined else from
-		var birth: float = now - interval * u if joined else now
+		var birth: float = now - interval * u
 		if lit:
-			ids.append(_loose(Kind.ROD, at0, v0, Vector3(0.12, 0.5, 4.0), mov, birth, fd.lifetime))
+			ids.append(_ticket(_loose(Kind.ROD, at0, v0, Vector3(0.12, 0.5, 4.0), mov, birth, fd.lifetime)))
 		else:
-			ids.append(_loose(Kind.WET, at0, v0, Vector3(0.075, 0.18, 2.6), mov, birth, fd.lifetime))
-	# Until the next gob brings its own, the nozzle's end of it.
-	for k: int in range(1, 3 if lit else 4):
-		var soon: float = interval * float(k) / (3.0 if lit else 4.0)
-		var dim: Vector3 = Vector3(0.12, 0.5, 4.0) if lit else Vector3(0.075, 0.18, 2.6)
-		ids.append(_loose(Kind.ROD if lit else Kind.WET, from, vel, dim, mov, now + soon, interval * 1.6 - soon))
-	_last_vel = vel
-	_last_from = from
-	_last_poured = now
+			ids.append(_ticket(_loose(Kind.WET, at0, v0, Vector3(0.075, 0.18, 2.6), mov, birth, fd.lifetime)))
+	if from_nozzle:
+		# Until the next gob brings its own, the nozzle's end of it.
+		for k: int in range(1, 3 if lit else 4):
+			var soon: float = interval * float(k) / (3.0 if lit else 4.0)
+			var dim: Vector3 = Vector3(0.12, 0.5, 4.0) if lit else Vector3(0.075, 0.18, 2.6)
+			ids.append(_ticket(_loose(Kind.ROD if lit else Kind.WET, from, vel, dim, mov, now + soon, interval * 1.6 - soon)))
+		_last_vel = vel
+		_last_from = from
+		_last_poured = now
 	if not lit:
 		return ids
 	_stream_glow = 1.0
@@ -221,14 +242,14 @@ func stream(from: Vector3, vel: Vector3, fd: FuelData, lit: bool, interval: floa
 		var at: Vector3 = from + vel * t + Vector3.DOWN * 0.5 * fd.gravity * t * t
 		var v: Vector3 = (vel + Vector3.DOWN * fd.gravity * t) * _rng.randf_range(0.45, 0.75)
 		var s: float = lerpf(0.36, 1.2, clampf(t / 0.7, 0.0, 1.0)) * _rng.randf_range(0.8, 1.25)
-		ids.append(_loose(Kind.GOUT, at, v, Vector3(s, s * 2.4, 1.0), Vector3(-2.6, 2.4, _rng.randf_range(-1.5, 1.5)), now + t,
-				_rng.randf_range(0.42, 0.75)))
+		ids.append(_ticket(_loose(Kind.GOUT, at, v, Vector3(s, s * 2.4, 1.0), Vector3(-2.6, 2.4, _rng.randf_range(-1.5, 1.5)), now + t,
+				_rng.randf_range(0.42, 0.75))))
 	_smoke_turn += 1
 	if _smoke_turn % 3 == 0:
 		var t2: float = _rng.randf_range(0.35, 1.0)
 		var at2: Vector3 = from + vel * t2 + Vector3.DOWN * 0.5 * fd.gravity * t2 * t2 + Vector3.UP * 0.4
-		ids.append(_loose(Kind.SMOKE, at2, vel * 0.22 + Vector3.UP * 0.8, Vector3(0.5, 1.7, 1.0), Vector3(-1.1, 1.4, _rng.randf_range(-0.6, 0.6)),
-				now + t2, _rng.randf_range(1.3, 1.9)))
+		ids.append(_ticket(_loose(Kind.SMOKE, at2, vel * 0.22 + Vector3.UP * 0.8, Vector3(0.5, 1.7, 1.0), Vector3(-1.1, 1.4, _rng.randf_range(-0.6, 0.6)),
+				now + t2, _rng.randf_range(1.3, 1.9))))
 	return ids
 
 
@@ -246,8 +267,11 @@ func gush(from: Vector3, to: Vector3, fd: FuelData) -> void:
 
 
 ## The gob is gone: its rod ends, and the flames it hadn't shed yet never are.
-func cut(ids: PackedInt32Array) -> void:
-	for i: int in ids:
+func cut(ids: PackedInt64Array) -> void:
+	for ticket: int in ids:
+		var i: int = ticket % _life.size()
+		if _ticket(i) != ticket:
+			continue
 		if _birth[i] > now:
 			_set_life(i, 0.0)
 		elif _kind[i] == Kind.ROD or _kind[i] == Kind.WET:

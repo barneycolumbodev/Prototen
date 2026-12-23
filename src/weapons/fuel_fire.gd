@@ -31,7 +31,7 @@ class Gob:
 	var tick: int = 0
 	var shooter: Node
 	var weapon: WeaponData
-	var fx: PackedInt32Array = PackedInt32Array()
+	var fx: PackedInt64Array = PackedInt64Array()
 
 class Pool:
 	extends RefCounted
@@ -288,7 +288,7 @@ func _land(g: Gob, res: Dictionary) -> void:
 		g.pos = at + n * 0.05
 		g.vel = (g.vel.slide(n) + n * 0.9) * fd.skid_keep
 		fx.cut(g.fx)
-		g.fx = fx.stream(g.pos, g.vel, fd, g.lit, g.weapon.fire_interval)
+		g.fx = fx.stream(g.pos, g.vel, fd, g.lit, g.weapon.fire_interval, false)
 		return
 	_end_gob(g)
 	if n.y < 0.5:

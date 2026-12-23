@@ -132,3 +132,18 @@ func test_the_pack_runs_dry_and_takes_a_new_hose() -> void:
 	weapon.script_input(false, false)
 	await wait_seconds(weapon.data.reload_empty_time + 0.5)
 	assert_eq(_fuel(), weapon.data.magazine_size)
+
+
+func test_a_landing_gob_ends_only_its_own_flames() -> void:
+	var fx: FuelFx = FuelFire.get_for(player).fx
+	var fd: FuelData = load("res://data/weapons/ammo/thickened_fuel.tres") as FuelData
+	var along: Vector3 = Vector3.FORWARD * fd.speed
+	var first: PackedInt64Array = fx.stream(Vector3.UP, along, fd, true, 0.05)
+	# A long pour takes over every quad, the first gob's too.
+	for k: int in FuelFx.LOOSE:
+		fx.stream(Vector3.UP, along, fd, true, 0.05)
+	await wait_physics_frames(3)
+	var burning: int = fx.live()
+	assert_gt(burning, 0, "the jet is drawn")
+	fx.cut(first)
+	assert_eq(fx.live(), burning, "the first gob lands and puts out nobody else's fire")
