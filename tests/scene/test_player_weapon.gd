@@ -211,6 +211,10 @@ func test_what_leaves_the_hands_drops_out_of_view() -> void:
 	assert_true(weapon.rig().visible, "the next one is up already")
 	await wait_seconds(ViewmodelMotion.FEEL.leave_time + 0.1)
 	assert_false(old.visible, "and is gone once it's out of view")
+	weapon.select_now(0)
+	weapon.select_now(1)
+	await wait_physics_frames(3)
+	assert_true(weapon.rig().visible, "changed back at once, the gun is in the hand")
 	var hand: Node3D = weapon.rig().find_child("support_arm", true, false) as Node3D
 	weapon.rig().set_support_hidden(true)
 	assert_true(hand.visible, "the free hand comes off the gun")
