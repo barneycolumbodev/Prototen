@@ -60,6 +60,8 @@
 [ext_resource type="Shader" path="res://src/vfx/gauss_beam.gdshader" id="56_vbc6f"]
 [ext_resource type="Shader" path="res://src/vfx/laser_beam.gdshader" id="57_txiey"]
 [ext_resource type="Shader" path="res://src/vfx/laser_dot.gdshader" id="58_i112s"]
+[ext_resource type="Shader" path="res://src/vfx/halo.gdshader" id="58_o388j"]
+[ext_resource type="Shader" path="res://src/vfx/impact_marks.gdshader" id="59_qr0as"]
 [ext_resource type="Shader" path="res://src/vfx/muzzle_flash.gdshader" id="59_rp4k8"]
 [ext_resource type="Shader" path="res://src/vfx/nanite_rim.gdshader" id="60_etpbf"]
 [ext_resource type="Shader" path="res://src/vfx/pilot_flame.gdshader" id="61_2crx8"]
@@ -1317,6 +1319,12 @@ shader_parameter/cloth_dye = null
 shader_parameter/signal_color = null
 shader_parameter/fabric = null
 shader_parameter/insignia = null
+shader_parameter/eyes = null
+shader_parameter/mouth = null
+shader_parameter/lid_color = null
+shader_parameter/lids = null
+shader_parameter/jaw = null
+shader_parameter/hem = null
 shader_parameter/wounds = null
 shader_parameter/wound_flow = null
 shader_parameter/wound_count = null
@@ -1341,6 +1349,12 @@ shader_parameter/cloth_dye = null
 shader_parameter/signal_color = null
 shader_parameter/fabric = null
 shader_parameter/insignia = null
+shader_parameter/eyes = null
+shader_parameter/mouth = null
+shader_parameter/lid_color = null
+shader_parameter/lids = null
+shader_parameter/jaw = null
+shader_parameter/hem = null
 shader_parameter/wounds = null
 shader_parameter/wound_flow = null
 shader_parameter/wound_count = null
@@ -1519,6 +1533,8 @@ shader_parameter/lm_max = null
 shader_parameter/lm_gain = null
 shader_parameter/emission_gain = null
 shader_parameter/shadow_bounce = null
+shader_parameter/lamps_out = null
+shader_parameter/lamps_out_count = null
 shader_parameter/rain = null
 shader_parameter/puddles = null
 shader_parameter/debug_view = null
@@ -1530,6 +1546,8 @@ shader_parameter/lm_max = null
 shader_parameter/lm_gain = null
 shader_parameter/emission_gain = null
 shader_parameter/shadow_bounce = null
+shader_parameter/lamps_out = null
+shader_parameter/lamps_out_count = null
 shader_parameter/debug_view = null
 
 [sub_resource type="ShaderMaterial" id="m02c83a8db5"]
@@ -1677,6 +1695,14 @@ shader_parameter/beam_len = null
 shader_parameter/expand = null
 shader_parameter/core_width = null
 
+[sub_resource type="ShaderMaterial" id="mda99f4fbd5"]
+render_priority = 0
+shader = ExtResource("58_o388j")
+
+[sub_resource type="ShaderMaterial" id="m5419c35b10"]
+render_priority = 0
+shader = ExtResource("59_qr0as")
+
 [sub_resource type="ShaderMaterial" id="m0d01b6f28a"]
 render_priority = 0
 shader = ExtResource("57_txiey")
@@ -1785,4 +1811,4 @@ shader_parameter/aperture = null
 
 [resource]
 script = ExtResource("1_rirdh")
-materials = Array[Material]([SubResource("m6bb66f4b69"), SubResource("m16f8e4e359"), SubResource("m743872c23a"), SubResource("mec8957346d"), SubResource("m49d52db180"), SubResource("mbb5788fb1f"), SubResource("m14322c632a"), SubResource("m3ab4070f13"), SubResource("m10c033f72f"), SubResource("m77f8c72c98"), SubResource("m3afc22fab8"), SubResource("mc79cc0e35b"), SubResource("m966add01a6"), SubResource("m1dc26b5cdb"), SubResource("m0a53bf96f7"), SubResource("m53cd328344"), SubResource("mafdc92caf8"), SubResource("m364373e209"), SubResource("mbe553f22ce"), SubResource("mea5060b2b2"), SubResource("m1b3dd8df10"), SubResource("mee95b0bc5d"), SubResource("me110c71f18"), SubResource("meb3491c808"), SubResource("mc371d2e77c"), SubResource("m7aa7bccdf0"), SubResource("mf95b626db8"), SubResource("me9bec383a3"), SubResource("m53ec704b76"), SubResource("m9c5085751a"), SubResource("m4edea9a89e"), SubResource("m1a9590f2b1"), SubResource("m73201b7b63"), SubResource("mf09b7f2a06"), SubResource("m069d74b0e1"), SubResource("med8f090b8d"), SubResource("mee1df164d4"), SubResource("mf6f5ed7967"), SubResource("m5d038f5257"), SubResource("m6cce10e5de"), SubResource("m4ece389c6b"), SubResource("mfd06381e90"), SubResource("m0d7e18da2a"), SubResource("mf7e28191b9"), SubResource("m7280876c48"), SubResource("m45a083dc9a"), SubResource("md7fb21e7eb"), SubResource("mbaca13adad"), SubResource("mf15a8324dd"), SubResource("m801f0edda2"), SubResource("m9cbcb6995f"), SubResource("m4e22a12f77"), SubResource("m5f01cf9eb5"), SubResource("m2a93bae098"), SubResource("md3b3dce418"), SubResource("m30083f5a43"), SubResource("m7eb3c22254"), SubResource("m825dec68ef"), SubResource("m113a456f6c"), SubResource("m009c0b8f5a"), SubResource("m1e3cad5f16"), SubResource("m4c10fbcb90"), SubResource("m2a95c9342b"), SubResource("mcc7eebf849"), SubResource("m7f7e957278"), SubResource("m0c884c3569"), SubResource("m9317eb7581"), SubResource("m7ea760ecea"), SubResource("me8cab46fdb"), SubResource("mf9bc146df1"), SubResource("m409460db63"), SubResource("m7788c7f463"), SubResource("m9a7565733d"), SubResource("maa50a15b48"), SubResource("m098f762272"), SubResource("mb272e37131"), SubResource("m44411e43e0"), SubResource("m9f370afd87"), SubResource("mf8c808bc8e"), SubResource("m69f3b6b18e"), SubResource("m7b64d42c3c"), SubResource("m08db46a0ee"), SubResource("m0b627ecfba"), SubResource("m5e7ab030b1"), SubResource("m260cf02965"), SubResource("m9a30e48fec"), SubResource("mefd8757bc9"), SubResource("m46a2fc51c9"), SubResource("ma42697089f"), SubResource("m1859c40f46"), SubResource("m246552685d"), SubResource("ma9b4d9adaa"), SubResource("ma3fe6599f2"), SubResource("m6fb1ea59ec"), SubResource("m10dd009d41"), SubResource("m460cf2db0a"), SubResource("md1911954e7"), SubResource("m2d83fa7f51"), SubResource("me9d6a62aa1"), SubResource("m4f111f3a14"), SubResource("m25cb179a61"), SubResource("md34a52e5c5"), SubResource("m1316ecda39"), SubResource("m5ff54eba83"), SubResource("m33e09bbb5e"), SubResource("m7845b4eab4"), SubResource("m2ce74fa680"), SubResource("m11d3cb4b02"), SubResource("mc7bb9f93cc"), SubResource("m0659c79c77"), SubResource("me68bde6ef6"), SubResource("ma8007e274a"), SubResource("m02c83a8db5"), SubResource("m81d0507287"), SubResource("mc7298bd011"), SubResource("mea92c387dd"), SubResource("m29ced9ea2d"), SubResource("mf78d84213b"), SubResource("m8a79e45aaf"), SubResource("m9991d6ab42"), SubResource("m501bb04bc3"), SubResource("mdbd1cd3bf5"), SubResource("m19fc8cf104"), SubResource("md6165eed96"), SubResource("ma23f7d46cf"), SubResource("m67b4ecd959"), SubResource("m5ff7dfc06d"), SubResource("m0138505630"), SubResource("m12bf02f3fb"), SubResource("m733901a4bc"), SubResource("m5bd6710f77"), SubResource("me96b9d665a"), SubResource("m58a0b66599"), SubResource("m0d01b6f28a"), SubResource("m38a3aa3e04"), SubResource("m8ea199d7ff"), SubResource("m441bda3098"), SubResource("m65763caf6a"), SubResource("m4bba06a7f2"), SubResource("m1ffea4ade2"), SubResource("m6921663e00"), SubResource("mf2b53b318f"), SubResource("m1186580667"), SubResource("m3dd12fa6e5"), SubResource("m4807886e09"), SubResource("m82ebcfaa47"), SubResource("m9178ddd52b"), SubResource("mf53a2d77fe")])
+materials = Array[Material]([SubResource("m6bb66f4b69"), SubResource("m16f8e4e359"), SubResource("m743872c23a"), SubResource("mec8957346d"), SubResource("m49d52db180"), SubResource("mbb5788fb1f"), SubResource("m14322c632a"), SubResource("m3ab4070f13"), SubResource("m10c033f72f"), SubResource("m77f8c72c98"), SubResource("m3afc22fab8"), SubResource("mc79cc0e35b"), SubResource("m966add01a6"), SubResource("m1dc26b5cdb"), SubResource("m0a53bf96f7"), SubResource("m53cd328344"), SubResource("mafdc92caf8"), SubResource("m364373e209"), SubResource("mbe553f22ce"), SubResource("mea5060b2b2"), SubResource("m1b3dd8df10"), SubResource("mee95b0bc5d"), SubResource("me110c71f18"), SubResource("meb3491c808"), SubResource("mc371d2e77c"), SubResource("m7aa7bccdf0"), SubResource("mf95b626db8"), SubResource("me9bec383a3"), SubResource("m53ec704b76"), SubResource("m9c5085751a"), SubResource("m4edea9a89e"), SubResource("m1a9590f2b1"), SubResource("m73201b7b63"), SubResource("mf09b7f2a06"), SubResource("m069d74b0e1"), SubResource("med8f090b8d"), SubResource("mee1df164d4"), SubResource("mf6f5ed7967"), SubResource("m5d038f5257"), SubResource("m6cce10e5de"), SubResource("m4ece389c6b"), SubResource("mfd06381e90"), SubResource("m0d7e18da2a"), SubResource("mf7e28191b9"), SubResource("m7280876c48"), SubResource("m45a083dc9a"), SubResource("md7fb21e7eb"), SubResource("mbaca13adad"), SubResource("mf15a8324dd"), SubResource("m801f0edda2"), SubResource("m9cbcb6995f"), SubResource("m4e22a12f77"), SubResource("m5f01cf9eb5"), SubResource("m2a93bae098"), SubResource("md3b3dce418"), SubResource("m30083f5a43"), SubResource("m7eb3c22254"), SubResource("m825dec68ef"), SubResource("m113a456f6c"), SubResource("m009c0b8f5a"), SubResource("m1e3cad5f16"), SubResource("m4c10fbcb90"), SubResource("m2a95c9342b"), SubResource("mcc7eebf849"), SubResource("m7f7e957278"), SubResource("m0c884c3569"), SubResource("m9317eb7581"), SubResource("m7ea760ecea"), SubResource("me8cab46fdb"), SubResource("mf9bc146df1"), SubResource("m409460db63"), SubResource("m7788c7f463"), SubResource("m9a7565733d"), SubResource("maa50a15b48"), SubResource("m098f762272"), SubResource("mb272e37131"), SubResource("m44411e43e0"), SubResource("m9f370afd87"), SubResource("mf8c808bc8e"), SubResource("m69f3b6b18e"), SubResource("m7b64d42c3c"), SubResource("m08db46a0ee"), SubResource("m0b627ecfba"), SubResource("m5e7ab030b1"), SubResource("m260cf02965"), SubResource("m9a30e48fec"), SubResource("mefd8757bc9"), SubResource("m46a2fc51c9"), SubResource("ma42697089f"), SubResource("m1859c40f46"), SubResource("m246552685d"), SubResource("ma9b4d9adaa"), SubResource("ma3fe6599f2"), SubResource("m6fb1ea59ec"), SubResource("m10dd009d41"), SubResource("m460cf2db0a"), SubResource("md1911954e7"), SubResource("m2d83fa7f51"), SubResource("me9d6a62aa1"), SubResource("m4f111f3a14"), SubResource("m25cb179a61"), SubResource("md34a52e5c5"), SubResource("m1316ecda39"), SubResource("m5ff54eba83"), SubResource("m33e09bbb5e"), SubResource("m7845b4eab4"), SubResource("m2ce74fa680"), SubResource("m11d3cb4b02"), SubResource("mc7bb9f93cc"), SubResource("m0659c79c77"), SubResource("me68bde6ef6"), SubResource("ma8007e274a"), SubResource("m02c83a8db5"), SubResource("m81d0507287"), SubResource("mc7298bd011"), SubResource("mea92c387dd"), SubResource("m29ced9ea2d"), SubResource("mf78d84213b"), SubResource("m8a79e45aaf"), SubResource("m9991d6ab42"), SubResource("m501bb04bc3"), SubResource("mdbd1cd3bf5"), SubResource("m19fc8cf104"), SubResource("md6165eed96"), SubResource("ma23f7d46cf"), SubResource("m67b4ecd959"), SubResource("m5ff7dfc06d"), SubResource("m0138505630"), SubResource("m12bf02f3fb"), SubResource("m733901a4bc"), SubResource("m5bd6710f77"), SubResource("me96b9d665a"), SubResource("m58a0b66599"), SubResource("mda99f4fbd5"), SubResource("m5419c35b10"), SubResource("m0d01b6f28a"), SubResource("m38a3aa3e04"), SubResource("m8ea199d7ff"), SubResource("m441bda3098"), SubResource("m65763caf6a"), SubResource("m4bba06a7f2"), SubResource("m1ffea4ade2"), SubResource("m6921663e00"), SubResource("mf2b53b318f"), SubResource("m1186580667"), SubResource("m3dd12fa6e5"), SubResource("m4807886e09"), SubResource("m82ebcfaa47"), SubResource("m9178ddd52b"), SubResource("mf53a2d77fe")])

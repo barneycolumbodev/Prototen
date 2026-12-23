@@ -17,6 +17,8 @@ const TORSO_SHARE: float = EnemyPose.YAW_SHARE[0] + EnemyPose.YAW_SHARE[1]
 
 ## What he does between actions; null for the ones who don't stand about (bosses).
 var life: EnemyLife
+## Blinking and pain; null when his face is covered.
+var face: EnemyFace
 var _body: EnemyBody
 var _sk: Skeleton3D
 var _spine: int = -1
@@ -42,6 +44,7 @@ func _init(body: EnemyBody) -> void:
 	_neck = _sk.find_bone(&"neck")
 	if body.owner_node is Enemy and body.config.boss == null:
 		life = EnemyLife.new(body)
+	face = EnemyFace.of(body)
 	go_last()
 
 
@@ -103,6 +106,8 @@ func _draw() -> void:
 	var changed: bool = f < 1.0 and _draw_between(f)
 	if life and not _body.ragdolling and not _body.puppet:
 		changed = life.draw() or changed
+	if face:
+		face.draw(_body.owner_node as Enemy)
 	if changed:
 		# All of it, and last: a bone set in here can leave the skeleton waiting
 		# for an update that never comes. It then skips every second frame, and

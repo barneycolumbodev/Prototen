@@ -896,6 +896,16 @@ All of it is drawn, none of it is real: it runs in `DrawnPose`, after the hit zo
 
 **Cost.** Only within 18 m and on screen, checked four times a second; 8 to 16 µs a man and frame (cloud, headless), no draw calls. Two identical men, one with it and one without, turning, looking and changing stance for 600 steps: every hit zone and the muzzle stay at the same place to the micrometre. **Tuning:** `data/enemies/enemy_life.tres`. [Before and after](previews/polish3/e4_at_rest.jpg).
 
+### 5.6e Faces and loose clothes (polish plan G5, 2026-12-23)
+
+The men's faces are painted into their textures and never moved, which showed in the Clinch and beside a body. `EnemyFace` (`src/ai/enemy_face.gd`) draws lids and a mouth over the painted ones (`face.gdshaderinc`), placed on each man by measuring his texture in the rest pose:
+
+- He **blinks**. A **hit** screws his eyes shut and opens his mouth; burning and being choked do too. **Dead**, both go slack.
+- Eight of the men show a mouth and nine show eyes. Behind shades, a visor or a mask there is nothing to draw.
+- **Hems** of jackets, robes and open shirts stir, and flap when he runs (`loose_cloth.gdshaderinc`, per vertex, outwards only).
+
+Only within 9 m, only drawn, no extra draw calls. [Open, blink, pain, dead](previews/polish3/g5_faces.jpg). Not built: eyes that follow you (the painted ones can't turn; his head does, §5.6d) and moving hair.
+
 ### 5.6b The cast, made with Tripo3D (2026-11-17)
 
 Owner, 2026-11-17: "look for models that you're not impressed by or don't fit the narrative or vision... remake them in Tripo... one attempted generation per asset... if you're doing a person... I want them to have the skeleton and be animated." Claude's pass over every model: the guns, the map and the augment hardware hold up; the people didn't. The triad men's metaball bodies and mannequin faces were the weakest thing in the game and the most seen, and the Incense Master's face is on screen through his entrance and his execution. The first-person arms are the other weak model (metaball fingers); left for later because a Tripo arm needs finger rigging and a grip pose per gun (six of them), on hands Tripo tends to fuse. Rebuilt 2026-11-25 in Blender as prosthetic hands on the existing poses (§3.4a).

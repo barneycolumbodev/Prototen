@@ -10,6 +10,8 @@ uniform sampler2D base_tex : source_color, filter_linear_mipmap;
 uniform sampler2D orm_tex : hint_default_white, filter_linear_mipmap;
 uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap;
 #include "res://src/ai/triad_finish.gdshaderinc"
+#include "res://src/ai/face.gdshaderinc"
+#include "res://src/ai/loose_cloth.gdshaderinc"
 #include "res://src/gore/wound_surface.gdshaderinc"
 uniform float char_amount : hint_range(0.0, 1.0) = 0.0;
 // Overall blood on the body (heavy hits, lying in a pool).
@@ -49,6 +51,9 @@ void vertex() {
 	rest_pos = CUSTOM0.xyz;
 	rest_nrm = CUSTOM1.xyz;
 	int seg = int(CUSTOM0.w + 0.5) % 16;
+	if (hem > 0.0) {
+		VERTEX = flap(VERTEX, NORMAL, rest_pos, seg);
+	}
 	if (seg > 0 && ((severed_mask >> (seg - 1)) & 1) != 0) {
 		VERTEX = vec3(0.0);  // collapsed: nothing to draw
 	}
@@ -58,6 +63,9 @@ void fragment() {
 	vec3 col, orm, bump, lamp;
 	street_finish(UV, rest_pos, rest_nrm, col, orm, bump, lamp);
 	float rough = orm.g;
+	if (UV.x < 1.0) {
+		face(rest_pos, col, rough);
+	}
 	float metal = orm.b;
 
 	float n1 = 0.0;

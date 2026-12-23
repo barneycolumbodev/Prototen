@@ -631,6 +631,8 @@ func add_wound(zone: StringName, hit_point: Vector3, radius: float, exit_wound: 
 		return
 	if drawn and drawn.life:
 		drawn.life.hurt(zone)
+	if drawn and drawn.face:
+		drawn.face.hurt()
 	var zone_bone: StringName = spec[0]
 	_mark_wound(zone_bone, hit_point, radius, exit_wound)
 
