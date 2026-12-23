@@ -497,7 +497,10 @@ var _leave_t: float = 0.0
 func _let_go(r: ViewmodelRig, speed: float = 0.0, gun_gone: bool = false) -> void:
 	if r == null or not is_instance_valid(r) or r == _leaving:
 		return
-	_end_leave()
+	_end_leave(not _in_hand(_leaving))
+	for s: Slot in slots:
+		if s.rig == r and s.plasma_fx:
+			s.plasma_fx.set_state(0.0, 0.0, 0.0)  # Nothing keeps up a charge out of the hands.
 	if not r.visible or not r.is_loaded() or r.is_scoped():
 		r.visible = false
 		return
@@ -509,6 +512,11 @@ func _let_go(r: ViewmodelRig, speed: float = 0.0, gun_gone: bool = false) -> voi
 	r.show_gun(not gun_gone)
 
 
+## Taken up again, maybe before it had fallen out of view.
+func _in_hand(r: ViewmodelRig) -> bool:
+	return r != null and not _melee_stowed and not slots.is_empty() and r == active_slot().rig
+
+
 func _end_leave(hide_it: bool = true) -> void:
 	if _leaving and is_instance_valid(_leaving):
 		_leaving.show_gun(true)
@@ -518,8 +526,8 @@ func _end_leave(hide_it: bool = true) -> void:
 
 
 func _step_leave(delta: float) -> void:
-	if not _melee_stowed and _leaving == active_slot().rig:
-		_end_leave(false)  # Back in the hand before it was gone.
+	if _in_hand(_leaving):
+		_end_leave(false)
 		return
 	_leave_t += delta
 	var feel: ArmsFeel = ViewmodelMotion.FEEL
