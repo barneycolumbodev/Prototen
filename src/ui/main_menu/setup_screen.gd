@@ -36,6 +36,7 @@ var _list: VBoxContainer
 var _help: Label
 var _next: Button
 var _skip: Button
+var _change_hint: HBoxContainer
 var _pad: PadCheck
 var _picture: TextureRect
 var _shot: AudioStreamPlayer
@@ -84,7 +85,7 @@ func _ready() -> void:
 	_body.add_theme_constant_override("separation", 14)
 	column.add_child(_body)
 	_picture = TextureRect.new()
-	_picture.texture = preload("res://assets/ui/setup/dark.webp")
+	_picture.texture = load("res://assets/ui/setup/dark.webp") as Texture2D  # Only while this is open.
 	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_picture.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -97,7 +98,9 @@ func _ready() -> void:
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 26)
 	column.add_child(foot)
-	RunUi.command(foot, "‹  ›", "Change")
+	_change_hint = HBoxContainer.new()
+	RunUi.command(_change_hint, "‹  ›", "Change")
+	foot.add_child(_change_hint)
 	RunUi.command(foot, "B", "Back")
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -155,6 +158,7 @@ func show_page(to: Page) -> void:
 		(_steps.get_child(i) as ColorRect).color = RunUi.C_FOCUS if i == page else (RunUi.C_ACCENT if i < page else RunUi.C_LINE)
 	_picture.visible = page == Page.PICTURE
 	_pad.visible = page == Page.CONTROLLER
+	_change_hint.visible = not _rows.is_empty()
 	_pad.set_process_input(_pad.visible)
 	RunUi.key_text(_next, "A", "Start Boot camp" if page == Page.READY else "Continue")
 	RunUi.key_text(_skip, "Y", "Main menu" if page == Page.READY else "Skip setup")
@@ -208,7 +212,7 @@ func _refresh() -> void:
 		row.shown.text = str(row.value.call())
 	match page:
 		Page.PICTURE:
-			_help.text = "Raise it until you can just make out the man in the doorway on the right."
+			_help.text = "Raise it until you can just make out the ladder on the wall behind him."
 			var gain: float = Settings.brightness_gain()
 			_picture.modulate = Color(gain, gain, gain)
 		Page.SOUND:
@@ -217,7 +221,7 @@ func _refresh() -> void:
 			_help.text = GORE_WORDS[clampi(Settings.gore_level, 0, 2)]
 		Page.CONTROLLER:
 			var pads: Array[int] = Input.get_connected_joypads()
-			_help.text = "%s. Press every button and see it light." % Input.get_joy_name(pads[0]) if not pads.is_empty() \
+			_help.text = "%s. Try the sticks, triggers, bumpers and D-pad: each lights as it works." % Input.get_joy_name(pads[0]) if not pads.is_empty() \
 					else "No controller yet. Connect one by Bluetooth or USB-C: the game is played with one."
 		Page.READY:
 			_help.text = "Boot camp takes about 3 minutes and teaches the moves, the guns and your first two active parts. After it comes Survival: waves, new gear after each, and a boss every fifth."
@@ -328,7 +332,7 @@ class PadCheck:
 			queue_redraw()
 
 	func _draw() -> void:
-		var c := size * 0.5 + Vector2(0, 24)
+		var c := size * 0.5 + Vector2(0, 8)
 		var s := 250.0
 		var body := PackedVector2Array()
 		for p: Vector2 in [Vector2(-0.62, -0.30), Vector2(0.62, -0.30), Vector2(0.86, -0.06), Vector2(0.98, 0.52), Vector2(0.80, 0.56), Vector2(0.52, 0.40),
