@@ -42,11 +42,11 @@ func start() -> void:
 		if e.first_wave <= 2:
 			_fill_looks(e.role, LOOKS_AHEAD + 2)
 	enemy_config("mg42_loader")
+	AttackDog.prefetch()
 	var men: Array[String] = []
 	for role: String in _configs:
 		men.append(role)
 	_warm_up(men)
-	AttackDog.prefetch()
 	for b: String in survival.bosses:
 		_fill_looks(b, 1)
 	VoiceBank.preload_all()
@@ -83,8 +83,7 @@ func begin_wave(n: int) -> void:
 ## escorts come in after it.
 func _bring_boss(role: String) -> void:
 	var e: Enemy = Enemy.new()
-	e.config = enemy_config(role)
-	e.look = _take_look(role)
+	_dress(e, role)
 	squad.add(e)
 	level.add_child(e)
 	var at: Vector3 = BossIntro.find_landing(player, e.config.boss)
@@ -136,6 +135,17 @@ func _spawn_bias(at: Vector3) -> float:
 	return 0.0
 
 
+## This wave's, in the order they come.
+func _stock_roles() -> Array:
+	var out: Array[String] = []
+	for role: String in queue:
+		if role not in out:
+			out.append(role)
+		if role == "mg42_gunner" and "mg42_loader" not in out:
+			out.append("mg42_loader")
+	return out
+
+
 func left() -> int:
 	var q: int = 0
 	for r: String in queue:
@@ -168,6 +178,7 @@ func _process(delta: float) -> void:
 				_timer = config.spawn_gap
 			else:
 				_timer = 0.3
+		_stock_up()
 	var n: int = left()
 	if queue.is_empty() and fighting() == 0:
 		# The last kill can land before the camera hands back. Give the

@@ -255,20 +255,74 @@ func setup(p_owner: Node, p_config: EnemyConfig, p_look: TriadLook = null, seed:
 
 
 func _ready() -> void:
-	_model = MODEL.instantiate() as Node3D
-	# Uniform scale: the skinned mesh, hitboxes, gun and ragdoll joints follow
-	# it (test_enemies_are_bigger_and_ragdoll_keeps_proportions).
-	_model.scale = Vector3.ONE * config.body_scale
-	add_child(_model)
-	skeleton = _model.find_child("Skeleton3D", true, false) as Skeleton3D
-	_setup_meshes()
-	_setup_hitboxes()
-	_setup_gun()
-	_setup_animation()
-	pose = EnemyPose.new()
-	pose.name = "EnemyPose"
-	skeleton.add_child(pose)
-	drawn = DrawnPose.new(self)
+	while build_step():
+		pass
+
+
+## A man is put together in six jobs of up to a millisecond each. A spawner
+## runs them one a frame ahead of time (RollingSpawner); whatever is left when
+## he enters the tree is done then. Returns whether there's more to do.
+var _built: int = 0
+
+
+func build_step() -> bool:
+	_built += 1
+	match _built:
+		1:
+			_model = MODEL.instantiate() as Node3D
+			# Uniform scale: the skinned mesh, hitboxes, gun and ragdoll joints follow
+			# it (test_enemies_are_bigger_and_ragdoll_keeps_proportions).
+			_model.scale = Vector3.ONE * config.body_scale
+			add_child(_model)
+			skeleton = _model.find_child("Skeleton3D", true, false) as Skeleton3D
+		2:
+			_setup_meshes()
+		3:
+			_setup_hitboxes()
+		4:
+			_setup_gun()
+		5:
+			_setup_animation()
+		6:
+			_tree.active = true
+			_tree.set(&"parameters/stance/transition_request", String(stance))
+			pose = EnemyPose.new()
+			pose.name = "EnemyPose"
+			skeleton.add_child(pose)
+			drawn = DrawnPose.new(self)
+	return not is_built()
+
+
+func is_built() -> bool:
+	return _built >= 6
+
+
+## His pieces for the first cut, asked for while there's time (each look's are kept).
+func ready_pieces() -> void:
+	split_mesh()
+
+
+## Built ahead of the man himself (`setup` with no owner): this is him.
+func adopt(p_owner: Node) -> void:
+	owner_node = p_owner
+	for part: HitboxPart in hitboxes.values():
+		part.target = p_owner
+	for plate: StaticBody3D in _plates:
+		plate.set(&"target", p_owner)
+
+
+## Nothing left to wait for: his mesh is baked and his maps are loaded.
+static func can_build(p_look: TriadLook) -> bool:
+	if not TriadMeshBaker.is_settled(p_look):
+		return false
+	var whole: Garment = p_look.whole_body()
+	if whole == null or _body_tex.has(_body_map_id(whole.mesh)):
+		return true
+	var id: String = String(_body_map_id(whole.mesh)).trim_prefix("tp_")
+	for suffix: String in ["_basecolor.png", "_orm.png", "_normal.png"]:
+		if ResourceLoader.load_threaded_get_status(BODY_DIR % [id, id + suffix]) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			return false
+	return true
 
 
 func _notification(what: int) -> void:
@@ -1794,8 +1848,6 @@ func _setup_animation() -> void:
 	_model.add_child(_tree)
 	_tree.root_node = NodePath("..")
 	_tree.anim_player = _tree.get_path_to(ap)
-	_tree.active = true
-	_tree.set(&"parameters/stance/transition_request", String(stance))
 
 
 func _add_timed_oneshot(root: AnimationNodeBlendTree, prev: StringName, one: StringName, fade_in: float, fade_out: float) -> StringName:

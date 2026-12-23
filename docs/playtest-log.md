@@ -1173,3 +1173,14 @@ Design §8.8k. [In the game](previews/hk12_ingame.jpg) · [Piloting it](previews
 - **Cloud checks:** walked out of all 18 hotel spawns, hunted the player down on the docks and at Red Teak. Not measured on the phone.
 - **Noticed, not changed:** on the docks every Hunter-Killer is nearly a black silhouette away from the lamps.
 - Notes from the owner:
+
+## 2026-12-23 — Fewer stutters in a fight (waiting for the owner)
+
+[`performance-pass.md`](performance-pass.md). Meant to look and play exactly as before.
+
+- **Try:** Pause → Benchmark first, about 5 minutes, then paste the results into the chat.
+- **Watch for** a stutter when men arrive, when a limb comes off, and at the first dog, flamer or MG42.
+- **Red Teak:** are the leaves' edges smooth and the leaves all there? They changed for the phone's graphics chip.
+- **Listen:** in a crowded fight, can you tell what is about to hurt you (a chop, a machine gun, a boss) from the rest? [Sample](previews/polish3/d2_mix.ogg).
+- **If it's slow:** Pause → Display → Edge smoothing off, and say whether that helps.
+- Notes from the owner:

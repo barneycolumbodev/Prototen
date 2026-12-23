@@ -343,9 +343,12 @@ func _ready() -> void:
 	cs.position = Vector3(0, cap.height * 0.5, 0)
 	add_child(cs)
 	SmoothMotion.on(self)
-	body = EnemyBody.new()
+	if body == null:
+		body = EnemyBody.new()
+		body.setup(self, config, look, look_seed)
+	else:
+		body.adopt(self)  # built ahead of him by the spawner
 	body.name = "Body"
-	body.setup(self, config, look, look_seed)
 	add_child(body)
 	nav = NavigationAgent3D.new()
 	nav.path_desired_distance = 0.6

@@ -138,6 +138,14 @@ static func prefetch() -> void:
 		ResourceLoader.load_threaded_request(SCENE)
 
 
+## What the first dog costs once: his coat's shader and the shadow under him.
+static func warm() -> void:
+	var first: AttackDog = AttackDog.new()
+	first.config = load("res://data/enemies/%s.tres" % ROLE) as DogConfig
+	first._build_model()
+	first.free()
+
+
 func _build_model() -> void:
 	var ps: PackedScene
 	if ResourceLoader.load_threaded_get_status(SCENE) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:

@@ -32,6 +32,12 @@ var _seed: float = 0.0
 
 func _ready() -> void:
 	top_level = true
+	build()
+
+
+func build() -> void:
+	if _cone:
+		return
 	_seed = randf() * 10.0
 	_build_cone()
 	_build_particles()
