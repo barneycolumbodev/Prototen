@@ -8,8 +8,10 @@ extends Resource
 ##
 ## This is not only for speed. Godot 4.7.2 locks up for good when a shader is
 ## compiled while all its worker threads are building pipelines: the compiler
-## waits for a free thread, holding what those threads wait for. A new phone
-## with an empty shader cache could meet that while a map loaded.
+## waits for a free thread, holding what those threads wait for. Every mesh
+## that loads asks for pipelines, so a new phone with an empty shader cache
+## could meet that from the first script that preloads a model. The `Shaders`
+## autoload (shaders_first.gd) runs before all others for that reason.
 
 const MADE: String = "res://data/shaders/made.tres"
 const FOLDERS: Array[String] = ["res://src", "res://assets"]
@@ -19,21 +21,19 @@ static var _kept: Array[Resource] = []
 @export var materials: Array[Material] = []
 
 
-## Jobs that make them all, a few each. Nothing to do the second time.
-static func jobs() -> Array[Callable]:
-	var out: Array[Callable] = []
-	if not _kept.is_empty():
-		return out
-	out.append(func() -> void:
-		_kept.append(load(MADE)))
-	var files: Array[String] = []
-	for folder: String in FOLDERS:
-		_find(folder, files)
-	for i: int in range(0, files.size(), 6):
-		out.append(func() -> void:
-			for path: String in files.slice(i, i + 6):
-				_wear(load(path) as Shader))
-	return out
+## Makes them all. Returns how many there are.
+static func make() -> int:
+	if _kept.is_empty():
+		var made: ShaderSet = load(MADE) as ShaderSet
+		_kept.append(made)
+		for m: Material in made.materials:
+			m.get_rid()  # Built-in materials only choose their shader when asked.
+		var files: Array[String] = []
+		for folder: String in FOLDERS:
+			_find(folder, files)
+		for path: String in files:
+			_wear(load(path) as Shader)
+	return _kept.size()
 
 
 ## A shader is only compiled for a material that has it.

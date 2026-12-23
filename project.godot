@@ -15,6 +15,7 @@ config/project_settings_override="user://settings_override.cfg"
 
 [autoload]
 
+Shaders="*res://src/core/shaders_first.gd"
 EventBus="*res://src/core/event_bus.gd"
 Settings="*res://src/core/settings.gd"
 DebugOverlay="*res://src/ui/debug_overlay.gd"

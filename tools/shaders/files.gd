@@ -34,7 +34,14 @@ func _run() -> void:
 					hook.call(&"_mesh", v)
 				elif v is Material:
 					hook.call(&"_material", v)
+	# Held things wear a copy that keeps them out of the walls (FirstPersonDepth),
+	# often for a moment only, until the finish goes on.
 	var found: ShaderSet = hook.get(&"_set")
+	for m: Material in found.materials.duplicate():
+		if m is BaseMaterial3D:
+			var held: BaseMaterial3D = m.duplicate() as BaseMaterial3D
+			held.use_z_clip_scale = true
+			hook.call(&"_material", held)
 	found.materials.append_array(shaders)
 	var merge: GDScript = load("res://tools/shaders/merge.gd") as GDScript
 	var parts: Array[ShaderSet] = [load(ShaderSet.MADE) as ShaderSet, found]

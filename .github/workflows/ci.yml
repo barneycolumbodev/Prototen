@@ -284,7 +284,7 @@ jobs:
           # Uses the release C++ template (strips debug checks/locks for 15-25% faster mobile
           # CPU/driver perf) signed with the same rolling dev key so phone updates install cleanly.
           STEPS=import tools/check.sh || true
-          godot --headless -s tools/shaders/files.gd | tail -1
+          godot --headless -s tools/shaders/files.gd
           # The export compiles every shader into the APK (preset option
           # shader_baker/enabled), which needs a renderer: software Vulkan.
           sudo apt-get update -q && sudo apt-get install -yq xvfb mesa-vulkan-drivers libvulkan1 >/dev/null || true

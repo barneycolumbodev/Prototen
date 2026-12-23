@@ -75,11 +75,70 @@
 
 [sub_resource type="PanoramaSkyMaterial" id="m6bb66f4b69"]
 
+[sub_resource type="Curve" id="Curve_k6px8"]
+_limits = [0.0, 4.0, 0.0, 1.0]
+_data = [Vector2(0, 0.3), 0.0, 0.0, 0, 0, Vector2(1, 2.2), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_s0xxo"]
+curve = SubResource("Curve_k6px8")
+
+[sub_resource type="ParticleProcessMaterial" id="m16f8e4e359"]
+direction = Vector3(0, 1, 0)
+spread = 14.0
+initial_velocity_min = 0.05
+initial_velocity_max = 0.12
+gravity = Vector3(0.02, 0.09, 0)
+damping_min = 0.4
+damping_max = 0.9
+scale_min = 0.8
+scale_max = 1.3
+scale_curve = SubResource("CurveTexture_s0xxo")
+
+[sub_resource type="Curve" id="Curve_wtx4x"]
+_data = [Vector2(0, 0.4), 0.0, 0.0, 0, 0, Vector2(1, 1), 0.0, 0.0, 0, 0]
+point_count = 2
+
+[sub_resource type="CurveTexture" id="CurveTexture_bom24"]
+curve = SubResource("Curve_wtx4x")
+
+[sub_resource type="ParticleProcessMaterial" id="m743872c23a"]
+emission_shape = 1
+emission_sphere_radius = 0.25
+angle_max = 360.0
+direction = Vector3(0, 1, 0)
+spread = 12.0
+initial_velocity_min = 0.35
+initial_velocity_max = 0.7
+gravity = Vector3(0.12, 0.05, -0.05)
+scale_min = 0.8
+scale_max = 1.4
+scale_curve = SubResource("CurveTexture_bom24")
+
+[sub_resource type="ParticleProcessMaterial" id="mec8957346d"]
+emission_shape = 3
+emission_box_extents = Vector3(18, 1, 18)
+direction = Vector3(0.07248804, -0.99671054, -0.03624402)
+spread = 2.0
+initial_velocity_min = 9.9
+initial_velocity_max = 12.1
+gravity = Vector3(0, 0, 0)
+
+[sub_resource type="StandardMaterial3D" id="m49d52db180"]
+shading_mode = 0
+
+[sub_resource type="StandardMaterial3D" id="mbb5788fb1f"]
+shading_mode = 0
+use_z_clip_scale = true
+
 [sub_resource type="StandardMaterial3D" id="m14322c632a"]
 shading_mode = 0
 vertex_color_use_as_albedo = true
 
 [sub_resource type="StandardMaterial3D" id="m3ab4070f13"]
+
+[sub_resource type="StandardMaterial3D" id="m10c033f72f"]
+use_z_clip_scale = true
 
 [sub_resource type="StandardMaterial3D" id="m77f8c72c98"]
 texture_filter = 5
@@ -116,6 +175,22 @@ normal_enabled = true
 ao_enabled = true
 metadata/_gltf_primary_texture_coord = 0
 
+[sub_resource type="StandardMaterial3D" id="mafdc92caf8"]
+metallic_texture_channel = 2
+roughness_texture_channel = 1
+normal_enabled = true
+ao_enabled = true
+use_z_clip_scale = true
+metadata/_gltf_primary_texture_coord = 0
+
+[sub_resource type="StandardMaterial3D" id="m364373e209"]
+metallic_texture_channel = 2
+roughness_texture_channel = 1
+emission_operator = 1
+normal_enabled = true
+ao_enabled = true
+metadata/_gltf_primary_texture_coord = 0
+
 [sub_resource type="StandardMaterial3D" id="mbe553f22ce"]
 metallic_texture_channel = 2
 roughness_texture_channel = 1
@@ -124,6 +199,39 @@ emission_operator = 1
 normal_enabled = true
 ao_enabled = true
 metadata/_gltf_primary_texture_coord = 0
+
+[sub_resource type="StandardMaterial3D" id="mea5060b2b2"]
+metallic_texture_channel = 2
+roughness_texture_channel = 1
+emission_enabled = true
+emission_operator = 1
+normal_enabled = true
+ao_enabled = true
+use_z_clip_scale = true
+metadata/_gltf_primary_texture_coord = 0
+
+[sub_resource type="StandardMaterial3D" id="m1b3dd8df10"]
+vertex_color_use_as_albedo = true
+
+[sub_resource type="StandardMaterial3D" id="mee95b0bc5d"]
+diffuse_mode = 1
+
+[sub_resource type="StandardMaterial3D" id="me110c71f18"]
+diffuse_mode = 1
+use_z_clip_scale = true
+
+[sub_resource type="StandardMaterial3D" id="meb3491c808"]
+diffuse_mode = 1
+emission_enabled = true
+
+[sub_resource type="StandardMaterial3D" id="mc371d2e77c"]
+diffuse_mode = 1
+emission_enabled = true
+use_z_clip_scale = true
+
+[sub_resource type="StandardMaterial3D" id="m7aa7bccdf0"]
+diffuse_mode = 1
+vertex_color_use_as_albedo = true
 
 [sub_resource type="StandardMaterial3D" id="mf95b626db8"]
 cull_mode = 2
@@ -149,6 +257,42 @@ normal_enabled = true
 ao_enabled = true
 metadata/_gltf_primary_texture_coord = 0
 
+[sub_resource type="StandardMaterial3D" id="m1a9590f2b1"]
+cull_mode = 2
+metallic_texture_channel = 2
+roughness_texture_channel = 1
+normal_enabled = true
+ao_enabled = true
+use_z_clip_scale = true
+metadata/_gltf_primary_texture_coord = 0
+
+[sub_resource type="StandardMaterial3D" id="m73201b7b63"]
+cull_mode = 2
+metallic_texture_channel = 2
+roughness_texture_channel = 1
+normal_enabled = true
+rim_enabled = true
+ao_enabled = true
+texture_filter = 5
+metadata/_gltf_primary_texture_coord = 0
+
+[sub_resource type="StandardMaterial3D" id="mf09b7f2a06"]
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="StandardMaterial3D" id="m069d74b0e1"]
+transparency = 1
+shading_mode = 0
+
+[sub_resource type="StandardMaterial3D" id="med8f090b8d"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+billboard_mode = 1
+billboard_keep_scale = true
+
 [sub_resource type="StandardMaterial3D" id="mee1df164d4"]
 transparency = 1
 shading_mode = 0
@@ -158,6 +302,62 @@ billboard_keep_scale = true
 particles_anim_h_frames = 1
 particles_anim_v_frames = 1
 particles_anim_loop = false
+
+[sub_resource type="StandardMaterial3D" id="mf6f5ed7967"]
+transparency = 1
+diffuse_mode = 1
+rim_enabled = true
+use_z_clip_scale = true
+
+[sub_resource type="StandardMaterial3D" id="m5d038f5257"]
+transparency = 1
+depth_draw_mode = 2
+shading_mode = 0
+
+[sub_resource type="StandardMaterial3D" id="m6cce10e5de"]
+transparency = 1
+cull_mode = 2
+shading_mode = 0
+
+[sub_resource type="StandardMaterial3D" id="m4ece389c6b"]
+transparency = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
+[sub_resource type="StandardMaterial3D" id="mfd06381e90"]
+transparency = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+billboard_keep_scale = true
+
+[sub_resource type="StandardMaterial3D" id="m0d7e18da2a"]
+transparency = 1
+cull_mode = 2
+diffuse_mode = 1
+
+[sub_resource type="StandardMaterial3D" id="mf7e28191b9"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+
+[sub_resource type="StandardMaterial3D" id="m7280876c48"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+billboard_mode = 1
+
+[sub_resource type="StandardMaterial3D" id="m45a083dc9a"]
+transparency = 1
+blend_mode = 1
+shading_mode = 0
+billboard_mode = 3
+billboard_keep_scale = true
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+particles_anim_loop = false
+use_z_clip_scale = true
 
 [sub_resource type="StandardMaterial3D" id="md7fb21e7eb"]
 transparency = 1
@@ -183,6 +383,19 @@ shading_mode = 0
 vertex_color_use_as_albedo = true
 disable_receive_shadows = true
 
+[sub_resource type="StandardMaterial3D" id="m801f0edda2"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+
+[sub_resource type="StandardMaterial3D" id="m9cbcb6995f"]
+transparency = 1
+blend_mode = 1
+cull_mode = 2
+shading_mode = 0
+vertex_color_use_as_albedo = true
+
 [sub_resource type="StandardMaterial3D" id="m4e22a12f77"]
 transparency = 1
 blend_mode = 1
@@ -190,6 +403,12 @@ cull_mode = 2
 shading_mode = 0
 vertex_color_use_as_albedo = true
 billboard_keep_scale = true
+
+[sub_resource type="StandardMaterial3D" id="m5f01cf9eb5"]
+transparency = 2
+alpha_scissor_threshold = 0.5
+alpha_antialiasing_mode = 0
+diffuse_mode = 1
 
 [sub_resource type="StandardMaterial3D" id="m2a93bae098"]
 transparency = 2
@@ -201,6 +420,11 @@ vertex_color_use_as_albedo = true
 [sub_resource type="StandardMaterial3D" id="md3b3dce418"]
 transparency = 4
 cull_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="m30083f5a43"]
+transparency = 4
+cull_mode = 2
+use_z_clip_scale = true
 
 [sub_resource type="Shader" id="s7eb3c22254"]
 code = "
@@ -221,6 +445,125 @@ void fragment() {
 shader = SubResource("s7eb3c22254")
 shader_parameter/tint = null
 shader_parameter/amount = null
+
+[sub_resource type="Shader" id="s825dec68ef"]
+code = "
+shader_type canvas_item;
+uniform vec4 tint : source_color = vec4(0.5, 0.75, 1.0, 0.2);
+uniform float amount = 0.0;
+uniform float broken = 0.0;
+void fragment() {
+	vec2 d = UV - 0.5;
+	d.x *= 1.7;
+	float r = length(d);
+	// A hexagonal lattice crawling at the edge of the view.
+	vec2 p = UV * vec2(64.0, 36.0);
+	p.x += 0.5 * mod(floor(p.y), 2.0);
+	vec2 c = fract(p) - 0.5;
+	float cell = smoothstep(0.42, 0.5, max(abs(c.x), abs(c.y)));
+	float wave = 0.5 + 0.5 * sin(TIME * 2.3 + r * 22.0);
+	float edge = smoothstep(0.38, 0.95, r);
+	float a = edge * (0.45 + 0.55 * cell * wave) * tint.a * 2.4 * amount;
+	a += broken * 0.18 * (0.5 + 0.5 * sin(TIME * 90.0));
+	COLOR = vec4(mix(tint.rgb, vec3(1.0, 0.5, 0.3), broken), min(a, 0.6));
+}
+"
+
+[sub_resource type="ShaderMaterial" id="m825dec68ef"]
+shader = SubResource("s825dec68ef")
+shader_parameter/tint = null
+shader_parameter/amount = null
+shader_parameter/broken = null
+
+[sub_resource type="Shader" id="s113a456f6c"]
+code = "
+shader_type canvas_item;
+uniform vec4 tint : source_color = vec4(0.55, 0.12, 0.04, 0.5);
+uniform float amount = 0.0;
+void fragment() {
+	vec2 d = UV - 0.5;
+	d.x *= 1.7;
+	float r = length(d);
+	float edge = smoothstep(0.22, 0.9, r);
+	float band = 0.06 * sin(UV.y * 620.0 + TIME * 30.0);
+	COLOR = vec4(tint.rgb * (1.0 - edge * 0.85), clamp((0.10 + edge * 0.9 + band * edge) * tint.a * amount, 0.0, 0.85));
+}
+"
+
+[sub_resource type="ShaderMaterial" id="m113a456f6c"]
+shader = SubResource("s113a456f6c")
+shader_parameter/tint = null
+shader_parameter/amount = null
+
+[sub_resource type="Shader" id="s009c0b8f5a"]
+code = "
+shader_type canvas_item;
+uniform vec4 tint : source_color = vec4(0.75, 0.9, 1.0, 0.5);
+uniform float amount = 0.0;
+float hash(float n) { return fract(sin(n) * 43758.5453); }
+void fragment() {
+	vec2 d = UV - 0.5;
+	d.x *= 1.7;
+	float r = length(d);
+	float a = atan(d.y, d.x);
+	float ray = hash(floor(a * 60.0));
+	float streak = smoothstep(0.72, 1.0, ray) * smoothstep(0.22, 0.75, r);
+	float flick = 0.6 + 0.4 * sin(TIME * 70.0 + ray * 40.0);
+	COLOR = vec4(tint.rgb, streak * flick * tint.a * amount + smoothstep(0.5, 1.0, r) * 0.12 * amount);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="m009c0b8f5a"]
+shader = SubResource("s009c0b8f5a")
+shader_parameter/tint = null
+shader_parameter/amount = null
+
+[sub_resource type="Shader" id="s1e3cad5f16"]
+code = "
+shader_type canvas_item;
+uniform vec4 tint : source_color = vec4(0.9, 0.12, 0.08, 0.55);
+uniform float amount = 0.0;
+void fragment() {
+	vec2 d = UV - 0.5;
+	d.x *= 1.7;
+	float r = length(d);
+	// A rush of blood in from the edges.
+	float edge = smoothstep(0.3, 0.95, r);
+	COLOR = vec4(tint.rgb, clamp(edge * tint.a * amount, 0.0, 0.8));
+}
+"
+
+[sub_resource type="ShaderMaterial" id="m1e3cad5f16"]
+shader = SubResource("s1e3cad5f16")
+shader_parameter/tint = null
+shader_parameter/amount = null
+
+[sub_resource type="Shader" id="s4c10fbcb90"]
+code = "
+shader_type canvas_item;
+uniform vec4 tint : source_color = vec4(1.0, 0.72, 0.3, 1.0);
+uniform float noise = 0.0;
+uniform float alarm = 0.0;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void fragment() {
+	vec2 d = UV - 0.5;
+	d.x *= 1.7;
+	float r = length(d);
+	float line = 0.5 + 0.5 * sin(UV.y * 720.0);
+	float n = hash(floor(UV * vec2(320.0, 180.0)) + floor(TIME * 30.0));
+	float tear = step(0.985 - noise * 0.2, hash(vec2(floor(UV.y * 40.0), floor(TIME * 18.0))));
+	float a = smoothstep(0.45, 1.0, r) * 0.55 + line * 0.05 + n * (0.04 + 0.5 * noise) + tear * noise * 0.5;
+	vec3 col = mix(tint.rgb * 0.25, vec3(1.0, 0.1, 0.05), alarm * (0.5 + 0.5 * sin(TIME * 20.0)) * smoothstep(0.25, 0.9, r));
+	col = mix(col, vec3(n), clamp(noise * 0.8, 0.0, 1.0));
+	COLOR = vec4(col, clamp(a, 0.0, 0.92));
+}
+"
+
+[sub_resource type="ShaderMaterial" id="m4c10fbcb90"]
+shader = SubResource("s4c10fbcb90")
+shader_parameter/tint = null
+shader_parameter/noise = null
+shader_parameter/alarm = null
 
 [sub_resource type="Shader" id="s2a95c9342b"]
 code = "
@@ -277,6 +620,221 @@ shader_parameter/fresh = null
 shader_parameter/tip = null
 shader_parameter/base = null
 
+[sub_resource type="Shader" id="scc7eebf849"]
+code = "
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_back, shadows_disabled;
+#include \"res://src/player/first_person.gdshaderinc\"
+uniform float coat : hint_range(0.0, 1.0) = 0.0;
+uniform float fresh : hint_range(0.0, 1.0) = 1.0;
+uniform vec3 knuckles = vec3(0.0);
+uniform vec3 along = vec3(1.0, 0.0, 0.0);
+varying vec3 v_world;
+float hash(vec3 p) {
+	p = fract(p * 0.3183099 + 0.1);
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float noise(vec3 x) {
+	vec3 i = floor(x);
+	vec3 f = fract(x);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+			mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+void vertex() {
+	Z_CLIP_SCALE = held_depth;
+	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+void fragment() {
+	// Distance back from the striking face, in metres: the knuckles first, then
+	// runs and smears back over the hand and the wrist as the coat builds.
+	float back = dot(knuckles - v_world, along);
+	float side = length((knuckles - v_world) - along * back);
+	float n = noise(v_world * 70.0) * 0.6 + noise(v_world * 230.0) * 0.4;
+	float reach = coat * 0.085 - max(back, 0.0) - side * 0.35 + (n - 0.5) * 0.06;
+	float m = smoothstep(0.0, 0.015, reach);
+	if (m < 0.01) {
+		discard;
+	}
+	vec3 dried = vec3(0.09, 0.008, 0.006);
+	vec3 wet = vec3(0.26, 0.008, 0.006);
+	float w = clamp(fresh * 1.1 - n * 0.45, 0.0, 1.0);
+	// Thinner at the edges of the coat: the suit shows through as a stain.
+	ALBEDO = mix(dried, wet, w) * (0.7 + 0.5 * n);
+	ROUGHNESS = mix(0.55, 0.06, w);
+	SPECULAR = 0.8;
+	ALPHA = m * mix(0.7, 0.97, smoothstep(0.0, 0.03, reach));
+}
+"
+
+[sub_resource type="ShaderMaterial" id="mcc7eebf849"]
+render_priority = 0
+shader = SubResource("scc7eebf849")
+shader_parameter/coat = null
+shader_parameter/fresh = null
+shader_parameter/knuckles = null
+shader_parameter/along = null
+
+[sub_resource type="Shader" id="s7f7e957278"]
+code = "
+shader_type spatial;
+render_mode cull_back, shadows_disabled;
+varying vec3 v_obj;
+float hash(vec3 p) {
+	p = fract(p * 0.3183099 + 0.1);
+	p *= 17.0;
+	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+void vertex() {
+	v_obj = VERTEX;
+}
+void fragment() {
+	float facet = hash(floor(NORMAL * 6.0 + v_obj * 300.0));
+	float ndv = abs(dot(NORMAL, VIEW));
+	float glint = pow(max(sin(facet * 40.0 + ndv * 30.0 + TIME * 1.7), 0.0), 24.0);
+	ALBEDO = vec3(0.86, 0.9, 0.96);
+	ROUGHNESS = 0.02;
+	METALLIC = 0.2;
+	SPECULAR = 1.0;
+	EMISSION = vec3(0.7, 0.85, 1.0) * (0.08 + glint * 3.5);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="m7f7e957278"]
+render_priority = 0
+shader = SubResource("s7f7e957278")
+
+[sub_resource type="Shader" id="s0c884c3569"]
+code = "
+shader_type spatial;
+render_mode cull_disabled;
+#include \"res://src/player/first_person.gdshaderinc\"
+uniform vec4 glow : source_color = vec4(1.0, 0.46, 0.14, 1.0);
+varying float v_t;
+varying float v_glow;
+varying float v_phase;
+void vertex() {
+	Z_CLIP_SCALE = held_depth;
+	float t = UV.y;
+	v_t = t;
+	v_glow = INSTANCE_CUSTOM.a;
+	v_phase = INSTANCE_CUSTOM.b;
+	float limp = 1.0 - v_glow;
+	// Curl toward the hand (custom.g, metres at the tip) and a slow sway: fibres
+	// still soft from the assembler. Lit ones are stiff.
+	VERTEX.x += INSTANCE_CUSTOM.g * t * t + sin(TIME * 2.3 + v_phase + t * 3.0) * 0.011 * t * t * limp;
+	VERTEX.z += sin(TIME * 1.7 + v_phase * 1.3 + t * 2.0) * 0.007 * t * t * limp;
+}
+void fragment() {
+	float fres = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);
+	// Thin-film sheen: the hue drifts along the fibre and with the angle.
+	vec3 film = 0.5 + 0.5 * cos(6.2831 * (v_t * 1.3 + fres * 0.6 + v_phase * 0.05 + vec3(0.0, 0.33, 0.67)));
+	ALBEDO = vec3(0.03, 0.028, 0.027) + film * 0.06;
+	METALLIC = 0.85;
+	ROUGHNESS = 0.2;
+	float run = smoothstep(0.86, 1.0, fract(v_t * 1.4 - TIME * 1.9 + v_phase));
+	float lit = v_glow * (0.7 + 2.6 * v_t * v_t);
+	EMISSION = glow.rgb * ((0.1 + 0.9 * run) * (1.0 - v_glow) + lit + smoothstep(0.9, 1.0, v_t) * 1.2);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="m0c884c3569"]
+render_priority = 0
+shader = SubResource("s0c884c3569")
+shader_parameter/glow = null
+
+[sub_resource type="Shader" id="s9317eb7581"]
+code = "
+shader_type spatial;
+render_mode unshaded, blend_add, cull_back, depth_draw_never, shadows_disabled;
+uniform vec4 rim_color : source_color = vec4(1.0, 0.76, 0.28, 1.0);
+uniform float pulse = 1.0;
+void fragment() {
+	float fres = pow(1.0 - clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.4);
+	ALBEDO = rim_color.rgb * fres * pulse;
+	ALPHA = fres * 0.85 * pulse;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="m9317eb7581"]
+render_priority = 0
+shader = SubResource("s9317eb7581")
+shader_parameter/rim_color = null
+shader_parameter/pulse = null
+
+[sub_resource type="Shader" id="s7ea760ecea"]
+code = "
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+#include \"res://src/player/first_person.gdshaderinc\"
+uniform vec4 glow : source_color = vec4(0.48, 0.78, 1.0, 1.0);
+uniform float amount = 0.0;
+uniform float pulse = 0.0;
+uniform vec2 pulse_at = vec2(0.5);
+uniform float pulse_age = 9.0;
+uniform float fill = 0.0;
+void vertex() {
+	Z_CLIP_SCALE = held_depth;
+}
+
+void fragment() {
+	vec2 d = UV - 0.5;
+	float r = length(d) * 2.0;
+	float ang = atan(d.y, d.x);
+	// The field: a faint lens with eight lobes from the petals, fine bands
+	// drifting inward near the edge, and a thin rim.
+	float lobes = 0.5 + 0.5 * cos(ang * 8.0 - TIME * 1.3);
+	float bands = 0.5 + 0.5 * sin(r * 46.0 + TIME * 7.0);
+	float edge = smoothstep(0.55, 0.92, r) * smoothstep(1.0, 0.92, r);
+	float body = smoothstep(1.0, 0.3, r) * 0.025 + edge * bands * 0.05 * (0.5 + 0.5 * lobes);
+	float rim = smoothstep(0.9, 0.96, r) * smoothstep(1.0, 0.96, r) * (0.12 + 0.2 * lobes);
+	// A ripple where the last round was caught.
+	float pr = length(UV - pulse_at) * 2.0;
+	float wave = pulse * smoothstep(0.05, 0.0, abs(pr - pulse_age * 2.6)) * exp(-pulse_age * 7.0);
+	float core = smoothstep(0.4, 0.0, r) * fill * 0.08;
+	ALBEDO = glow.rgb * (body + rim + wave * 0.9 + core) * amount;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="m7ea760ecea"]
+render_priority = 0
+shader = SubResource("s7ea760ecea")
+shader_parameter/glow = null
+shader_parameter/amount = null
+shader_parameter/pulse = null
+shader_parameter/pulse_at = null
+shader_parameter/pulse_age = null
+shader_parameter/fill = null
+
+[sub_resource type="Shader" id="se8cab46fdb"]
+code = "
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+#include \"res://src/player/first_person.gdshaderinc\"
+uniform vec4 hot : source_color = vec4(1.0, 0.5, 0.16, 1.0);
+uniform vec4 gauss_hot : source_color = vec4(0.45, 0.8, 1.0, 1.0);
+varying float v_heat;
+varying float v_gauss;
+void vertex() {
+	Z_CLIP_SCALE = held_depth;
+	v_heat = INSTANCE_CUSTOM.r;
+	v_gauss = INSTANCE_CUSTOM.g;
+}
+void fragment() {
+	float r = length(UV - 0.5) * 2.0;
+	float a = pow(max(1.0 - r, 0.0), 3.0) * (0.05 + 0.25 * v_heat) * (1.0 + 1.5 * v_gauss);
+	vec3 h = mix(hot.rgb, gauss_hot.rgb, v_gauss);
+	ALBEDO = mix(h, vec3(1.0, 0.8, 0.5) * (1.0 - v_gauss) + vec3(0.8, 0.95, 1.0) * v_gauss, v_heat * v_heat * 0.4) * a;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="me8cab46fdb"]
+render_priority = 0
+shader = SubResource("se8cab46fdb")
+shader_parameter/hot = null
+shader_parameter/gauss_hot = null
+
 [sub_resource type="Shader" id="sf9bc146df1"]
 code = "
 shader_type spatial;
@@ -317,6 +875,271 @@ void fragment() {
 [sub_resource type="ShaderMaterial" id="m409460db63"]
 render_priority = 0
 shader = SubResource("s409460db63")
+
+[sub_resource type="Shader" id="s7788c7f463"]
+code = "
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec4 glow : source_color = vec4(1.0, 0.46, 0.14, 1.0);
+varying float v_t;
+varying float v_body;
+void vertex() {
+	v_t = UV.y;
+	// custom.r: the share of the length that is the needle (the rest is its blur).
+	v_body = INSTANCE_CUSTOM.r;
+	// Never thinner than about two pixels on a 720p screen, however far away.
+	float d = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
+	VERTEX.xz *= max(1.0, d * 0.55);
+}
+void fragment() {
+	float body = smoothstep(1.0 - v_body - 0.03, 1.0 - v_body, v_t);
+	float a = max(body, v_t * v_t * 0.55);
+	ALBEDO = mix(glow.rgb, vec3(1.0, 0.85, 0.6), body * 0.45) * (0.9 + 2.0 * body);
+	ALPHA = a;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="m7788c7f463"]
+render_priority = 0
+shader = SubResource("s7788c7f463")
+shader_parameter/glow = null
+
+[sub_resource type="Shader" id="s9a7565733d"]
+code = "
+shader_type spatial;
+render_mode unshaded, cull_back, shadows_disabled;
+#include \"res://src/player/first_person.gdshaderinc\"
+uniform vec4 hot : source_color = vec4(1.0, 0.5, 0.16, 1.0);
+uniform vec4 gauss_hot : source_color = vec4(0.45, 0.8, 1.0, 1.0);
+varying float v_heat;
+varying float v_gauss;
+void vertex() {
+	Z_CLIP_SCALE = held_depth;
+	v_heat = INSTANCE_CUSTOM.r;
+	v_gauss = INSTANCE_CUSTOM.g;
+}
+void fragment() {
+	// A copper jacket heated by the eddy currents: lit along its edges, the
+	// nose (UV.y near 0) glowing hottest. Kept under ~1.4 so bloom doesn't
+	// turn it into a white blob. A Gauss slug (the Incense Master's) is dark
+	// tungsten crawling with the blue of the charge it still carries.
+	float rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 1.5);
+	vec3 metal = mix(vec3(0.5, 0.28, 0.14), vec3(0.16, 0.17, 0.19), v_gauss) * (0.45 + 0.75 * rim);
+	float nose = smoothstep(0.55, 0.0, UV.y);
+	vec3 h = mix(hot.rgb, gauss_hot.rgb, v_gauss);
+	float crawl = v_gauss * (0.5 + 0.5 * sin(UV.y * 40.0 - TIME * 18.0));
+	vec3 glow = h * (0.35 + 0.95 * v_heat) * (0.6 + 0.6 * nose + crawl);
+	ALBEDO = metal * (1.0 - 0.6 * v_heat) + glow * (0.35 + 0.65 * v_heat);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="m9a7565733d"]
+render_priority = 0
+shader = SubResource("s9a7565733d")
+shader_parameter/hot = null
+shader_parameter/gauss_hot = null
+
+[sub_resource type="Shader" id="saa50a15b48"]
+code = "
+shader_type spatial;
+render_mode unshaded, depth_draw_always, cull_back;
+#include \"res://src/player/first_person.gdshaderinc\"
+uniform vec4 tint : source_color = vec4(0.5, 0.75, 1.0, 0.2);
+uniform float solid = 0.0;
+void vertex() {
+	Z_CLIP_SCALE = held_depth;
+}
+void fragment() {
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
+	float wave = 0.5 + 0.5 * sin(TIME * 5.0 + FRAGCOORD.y * 0.05);
+	ALBEDO = tint.rgb * (0.35 + 1.2 * rim + 0.5 * solid);
+	ALPHA = clamp(0.05 + 0.5 * rim + 0.04 * wave + 0.45 * solid, 0.0, 1.0);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="maa50a15b48"]
+render_priority = 0
+shader = SubResource("saa50a15b48")
+shader_parameter/tint = null
+shader_parameter/solid = null
+
+[sub_resource type="Shader" id="s098f762272"]
+code = "
+shader_type spatial;
+render_mode world_vertex_coords, cull_disabled, shadows_disabled;
+
+uniform vec3 vent = vec3(0.0);
+uniform vec3 vent_dir = vec3(0.0, 0.0, -1.0);
+uniform vec3 cap_a = vec3(0.0);
+uniform vec3 cap_b = vec3(0.0, 1.8, 0.0);
+uniform float cap_r = 0.3;
+// Swarm clock (world seconds since launch) and its phases.
+uniform float t = -1.0;
+uniform float t_out = 0.3;
+uniform float spread_out = 0.12;
+uniform float t_ret = 1e6;
+uniform float t_back = 0.3;
+uniform float spread_back = 0.14;
+// 0 = loose round the body, 1 = on it.
+uniform float squeeze = 0.0;
+uniform float fly_size = 0.014;
+// Minimum size in pixels: px_per_m is metres per pixel per metre of distance.
+uniform float min_px = 2.5;
+uniform float px_per_m = 0.0019;
+uniform vec4 eye_col : source_color = vec4(1.0, 0.22, 0.12, 1.0);
+uniform vec4 full_col : source_color = vec4(0.5, 0.02, 0.015, 1.0);
+
+varying float v_eye;
+varying float v_full;
+
+float h1(float n) {
+	return fract(sin(n * 12.9898 + 78.233) * 43758.5453);
+}
+
+vec3 bez(vec3 a, vec3 b, vec3 c, float u) {
+	return mix(mix(a, b, u), mix(b, c, u), u);
+}
+
+vec3 orbit(float tm, float id) {
+	vec3 axis = cap_b - cap_a;
+	float len = max(length(axis), 0.01);
+	vec3 ax = axis / len;
+	vec3 u = normalize(cross(ax, abs(ax.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+	vec3 v = cross(ax, u);
+	float r1 = h1(id * 1.3);
+	float r2 = h1(id * 2.7);
+	float r3 = h1(id * 3.1);
+	float r4 = h1(id * 4.9);
+	float dir = r4 < 0.5 ? -1.0 : 1.0;
+	float ang = r2 * 6.2832 + dir * (2.6 + 3.2 * r3) * tm + 0.6 * sin(tm * 7.0 + r1 * 20.0);
+	float hh = clamp(r1 * 1.08 - 0.04 + 0.06 * sin(tm * 5.3 + r3 * 30.0), -0.05, 1.05);
+	// Narrower at the head and the feet.
+	float taper = 0.55 + 0.45 * sqrt(clamp(sin(clamp(hh, 0.0, 1.0) * 3.1416), 0.0, 1.0));
+	float rad = cap_r * taper * mix(2.0 + 0.9 * r4, 0.72 + 0.4 * r4, squeeze) + 0.035 * sin(tm * 13.0 + r3 * 40.0);
+	vec3 p = cap_a + ax * (hh * len) + (u * cos(ang) + v * sin(ang)) * rad;
+	return p + 0.025 * vec3(sin(tm * 31.0 + r2 * 50.0), sin(tm * 27.0 + r1 * 50.0), sin(tm * 29.0 + r4 * 50.0));
+}
+
+// The swarm moves as one animal: every harvester follows the same arc
+// (bowed up and to the side), snaking, inside a tube that's pinched at the
+// vent and at the body and fat in the middle.
+vec3 stream(vec3 a, vec3 b, float k, float tm, float id, vec3 side, float sgn) {
+	vec3 ab = b - a;
+	float d = max(length(ab), 0.01);
+	vec3 f = ab / d;
+	vec3 r = normalize(cross(f, abs(f.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+	vec3 u = cross(r, f);
+	vec3 ctrl = mix(a, b, 0.45) + u * d * 0.06 + r * d * 0.08 * sgn + vent_dir * d * 0.06 * sgn;
+	vec3 p = bez(a, ctrl, b, k);
+	float bulge = sin(clamp(k, 0.0, 1.0) * 3.1416);
+	float snake = sin(k * 9.0 - tm * 16.0 + h1(id * 0.37) * 0.8);
+	p += (r * snake * 0.16 + u * cos(k * 7.0 - tm * 13.0) * 0.08) * bulge;
+	p += side * (0.04 + 0.13 * bulge) * (0.3 + 0.7 * h1(id * 11.3));
+	return p;
+}
+
+// Where harvester `id` is at swarm time `tm`; w = 0 when it's in the hive (not drawn).
+vec4 where(float tm, float id) {
+	float dl = h1(id * 5.7) * spread_out;
+	float db = h1(id * 6.3) * spread_back;
+	vec3 side = normalize(vec3(h1(id * 7.1) - 0.5, h1(id * 8.3) - 0.5, h1(id * 9.7) - 0.5) + vec3(0.0, 0.001, 0.0));
+	if (tm < dl) {
+		return vec4(vent, 0.0);
+	}
+	float left = t_ret + db;
+	if (tm < left) {
+		float tau = tm - dl;
+		if (tau < t_out) {
+			float k = tau / t_out;
+			k = k * (2.0 - k);
+			vec3 end = orbit(tm, id);
+			return vec4(stream(vent, end, k, tm, id, side, 1.0), 1.0);
+		}
+		return vec4(orbit(tm, id), 1.0);
+	}
+	float k = (tm - left) / t_back;
+	if (k >= 1.0) {
+		return vec4(vent, 0.0);
+	}
+	k = k * k * (3.0 - 2.0 * k);
+	vec3 start = orbit(left, id);
+	return vec4(stream(start, vent, k, tm, id, side, -1.0), 1.0);
+}
+
+void vertex() {
+	float id = float(INSTANCE_ID) + 1.0;
+	vec4 now = where(t, id);
+	vec4 before = where(t - 0.012, id);
+	v_eye = COLOR.g;
+	v_full = t > t_ret + h1(id * 6.3) * spread_back ? 1.0 : 0.0;
+	vec3 fwd = now.xyz - before.xyz;
+	fwd = length(fwd) > 1e-5 ? normalize(fwd) : vec3(0.0, 0.0, 1.0);
+	vec3 right = normalize(cross(fwd, abs(fwd.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+	vec3 up = cross(right, fwd);
+	vec3 l = VERTEX;
+	// Wings beat (COLOR.r marks a wing tip): too fast to see, a blur of positions.
+	l.y += COLOR.r * sin(TIME * 260.0 + id * 3.0) * 0.45;
+	float d = distance(now.xyz, CAMERA_POSITION_WORLD);
+	float s = fly_size * max(1.0, min_px * d * px_per_m / fly_size) * now.w;
+	VERTEX = now.xyz + (fwd * l.x + up * l.y + right * l.z) * s;
+	NORMAL = normalize(fwd * NORMAL.x + up * NORMAL.y + right * NORMAL.z);
+}
+
+void fragment() {
+	vec3 body = mix(vec3(0.05, 0.052, 0.058), full_col.rgb * 0.35, v_full);
+	ALBEDO = body;
+	METALLIC = 0.8;
+	ROUGHNESS = mix(0.32, 0.2, v_full);
+	EMISSION = (v_full > 0.5 ? full_col.rgb * 2.5 : eye_col.rgb * 4.0) * v_eye + eye_col.rgb * 0.08;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="m098f762272"]
+render_priority = 0
+shader = SubResource("s098f762272")
+shader_parameter/vent = null
+shader_parameter/vent_dir = null
+shader_parameter/cap_a = null
+shader_parameter/cap_b = null
+shader_parameter/cap_r = null
+shader_parameter/t = null
+shader_parameter/t_out = null
+shader_parameter/spread_out = null
+shader_parameter/t_ret = null
+shader_parameter/t_back = null
+shader_parameter/spread_back = null
+shader_parameter/squeeze = null
+shader_parameter/fly_size = null
+shader_parameter/min_px = null
+shader_parameter/px_per_m = null
+shader_parameter/eye_col = null
+shader_parameter/full_col = null
+
+[sub_resource type="Shader" id="sb272e37131"]
+code = "
+shader_type spatial;
+uniform vec4 glow : source_color = vec4(0.36, 0.86, 0.78, 1.0);
+uniform float pulse = 0.0;
+void fragment() {
+	// A braid: two sets of helical strands crossing, thin lit gaps between them.
+	float a = fract(UV.x * 6.0 + UV.y * 9.0);
+	float b = fract(UV.x * 6.0 - UV.y * 9.0);
+	float gap_a = 1.0 - smoothstep(0.0, 0.1, a) * (1.0 - smoothstep(0.9, 1.0, a));
+	float gap_b = 1.0 - smoothstep(0.0, 0.1, b) * (1.0 - smoothstep(0.9, 1.0, b));
+	float gap = max(gap_a, gap_b);
+	ALBEDO = mix(vec3(0.03, 0.032, 0.036), vec3(0.004), gap);
+	ROUGHNESS = mix(0.38, 0.9, gap);
+	METALLIC = 0.4 * (1.0 - gap);
+	float run = smoothstep(0.75, 1.0, fract(UV.y * 0.6 - TIME * 1.8));
+	EMISSION = glow.rgb * gap * (0.25 + 1.6 * run + 4.0 * pulse);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="mb272e37131"]
+render_priority = 0
+shader = SubResource("sb272e37131")
+shader_parameter/glow = null
+shader_parameter/pulse = null
 
 [sub_resource type="ShaderMaterial" id="m44411e43e0"]
 render_priority = 0
@@ -920,4 +1743,4 @@ shader_parameter/aperture = null
 
 [resource]
 script = ExtResource("1_rirdh")
-materials = Array[Material]([SubResource("m6bb66f4b69"), SubResource("m14322c632a"), SubResource("m3ab4070f13"), SubResource("m77f8c72c98"), SubResource("m3afc22fab8"), SubResource("mc79cc0e35b"), SubResource("m966add01a6"), SubResource("m1dc26b5cdb"), SubResource("m0a53bf96f7"), SubResource("m53cd328344"), SubResource("mbe553f22ce"), SubResource("mf95b626db8"), SubResource("me9bec383a3"), SubResource("m53ec704b76"), SubResource("m9c5085751a"), SubResource("m4edea9a89e"), SubResource("mee1df164d4"), SubResource("md7fb21e7eb"), SubResource("mbaca13adad"), SubResource("mf15a8324dd"), SubResource("m4e22a12f77"), SubResource("m2a93bae098"), SubResource("md3b3dce418"), SubResource("m7eb3c22254"), SubResource("m2a95c9342b"), SubResource("mf9bc146df1"), SubResource("m409460db63"), SubResource("m44411e43e0"), SubResource("m9f370afd87"), SubResource("mf8c808bc8e"), SubResource("m69f3b6b18e"), SubResource("m7b64d42c3c"), SubResource("m08db46a0ee"), SubResource("m5e7ab030b1"), SubResource("m260cf02965"), SubResource("m9a30e48fec"), SubResource("mefd8757bc9"), SubResource("m46a2fc51c9"), SubResource("ma42697089f"), SubResource("m1859c40f46"), SubResource("m246552685d"), SubResource("ma9b4d9adaa"), SubResource("ma3fe6599f2"), SubResource("m6fb1ea59ec"), SubResource("m10dd009d41"), SubResource("m460cf2db0a"), SubResource("md1911954e7"), SubResource("m2d83fa7f51"), SubResource("me9d6a62aa1"), SubResource("m4f111f3a14"), SubResource("m25cb179a61"), SubResource("md34a52e5c5"), SubResource("m1316ecda39"), SubResource("m5ff54eba83"), SubResource("m33e09bbb5e"), SubResource("m7845b4eab4"), SubResource("m2ce74fa680"), SubResource("m11d3cb4b02"), SubResource("mc7bb9f93cc"), SubResource("m0659c79c77"), SubResource("me68bde6ef6"), SubResource("ma8007e274a"), SubResource("m02c83a8db5"), SubResource("m81d0507287"), SubResource("mc7298bd011"), SubResource("mea92c387dd"), SubResource("m29ced9ea2d"), SubResource("mf78d84213b"), SubResource("m8a79e45aaf"), SubResource("m9991d6ab42"), SubResource("m501bb04bc3"), SubResource("mdbd1cd3bf5"), SubResource("m19fc8cf104"), SubResource("md6165eed96"), SubResource("ma23f7d46cf"), SubResource("m67b4ecd959"), SubResource("m5ff7dfc06d"), SubResource("m0138505630"), SubResource("m12bf02f3fb"), SubResource("m733901a4bc"), SubResource("m5bd6710f77"), SubResource("me96b9d665a"), SubResource("m58a0b66599"), SubResource("m0d01b6f28a"), SubResource("m38a3aa3e04"), SubResource("m8ea199d7ff"), SubResource("m441bda3098"), SubResource("m65763caf6a"), SubResource("m4bba06a7f2"), SubResource("m1ffea4ade2"), SubResource("m6921663e00"), SubResource("mf2b53b318f"), SubResource("m1186580667"), SubResource("m3dd12fa6e5"), SubResource("m4807886e09"), SubResource("m82ebcfaa47"), SubResource("m9178ddd52b"), SubResource("mf53a2d77fe")])
+materials = Array[Material]([SubResource("m6bb66f4b69"), SubResource("m16f8e4e359"), SubResource("m743872c23a"), SubResource("mec8957346d"), SubResource("m49d52db180"), SubResource("mbb5788fb1f"), SubResource("m14322c632a"), SubResource("m3ab4070f13"), SubResource("m10c033f72f"), SubResource("m77f8c72c98"), SubResource("m3afc22fab8"), SubResource("mc79cc0e35b"), SubResource("m966add01a6"), SubResource("m1dc26b5cdb"), SubResource("m0a53bf96f7"), SubResource("m53cd328344"), SubResource("mafdc92caf8"), SubResource("m364373e209"), SubResource("mbe553f22ce"), SubResource("mea5060b2b2"), SubResource("m1b3dd8df10"), SubResource("mee95b0bc5d"), SubResource("me110c71f18"), SubResource("meb3491c808"), SubResource("mc371d2e77c"), SubResource("m7aa7bccdf0"), SubResource("mf95b626db8"), SubResource("me9bec383a3"), SubResource("m53ec704b76"), SubResource("m9c5085751a"), SubResource("m4edea9a89e"), SubResource("m1a9590f2b1"), SubResource("m73201b7b63"), SubResource("mf09b7f2a06"), SubResource("m069d74b0e1"), SubResource("med8f090b8d"), SubResource("mee1df164d4"), SubResource("mf6f5ed7967"), SubResource("m5d038f5257"), SubResource("m6cce10e5de"), SubResource("m4ece389c6b"), SubResource("mfd06381e90"), SubResource("m0d7e18da2a"), SubResource("mf7e28191b9"), SubResource("m7280876c48"), SubResource("m45a083dc9a"), SubResource("md7fb21e7eb"), SubResource("mbaca13adad"), SubResource("mf15a8324dd"), SubResource("m801f0edda2"), SubResource("m9cbcb6995f"), SubResource("m4e22a12f77"), SubResource("m5f01cf9eb5"), SubResource("m2a93bae098"), SubResource("md3b3dce418"), SubResource("m30083f5a43"), SubResource("m7eb3c22254"), SubResource("m825dec68ef"), SubResource("m113a456f6c"), SubResource("m009c0b8f5a"), SubResource("m1e3cad5f16"), SubResource("m4c10fbcb90"), SubResource("m2a95c9342b"), SubResource("mcc7eebf849"), SubResource("m7f7e957278"), SubResource("m0c884c3569"), SubResource("m9317eb7581"), SubResource("m7ea760ecea"), SubResource("me8cab46fdb"), SubResource("mf9bc146df1"), SubResource("m409460db63"), SubResource("m7788c7f463"), SubResource("m9a7565733d"), SubResource("maa50a15b48"), SubResource("m098f762272"), SubResource("mb272e37131"), SubResource("m44411e43e0"), SubResource("m9f370afd87"), SubResource("mf8c808bc8e"), SubResource("m69f3b6b18e"), SubResource("m7b64d42c3c"), SubResource("m08db46a0ee"), SubResource("m5e7ab030b1"), SubResource("m260cf02965"), SubResource("m9a30e48fec"), SubResource("mefd8757bc9"), SubResource("m46a2fc51c9"), SubResource("ma42697089f"), SubResource("m1859c40f46"), SubResource("m246552685d"), SubResource("ma9b4d9adaa"), SubResource("ma3fe6599f2"), SubResource("m6fb1ea59ec"), SubResource("m10dd009d41"), SubResource("m460cf2db0a"), SubResource("md1911954e7"), SubResource("m2d83fa7f51"), SubResource("me9d6a62aa1"), SubResource("m4f111f3a14"), SubResource("m25cb179a61"), SubResource("md34a52e5c5"), SubResource("m1316ecda39"), SubResource("m5ff54eba83"), SubResource("m33e09bbb5e"), SubResource("m7845b4eab4"), SubResource("m2ce74fa680"), SubResource("m11d3cb4b02"), SubResource("mc7bb9f93cc"), SubResource("m0659c79c77"), SubResource("me68bde6ef6"), SubResource("ma8007e274a"), SubResource("m02c83a8db5"), SubResource("m81d0507287"), SubResource("mc7298bd011"), SubResource("mea92c387dd"), SubResource("m29ced9ea2d"), SubResource("mf78d84213b"), SubResource("m8a79e45aaf"), SubResource("m9991d6ab42"), SubResource("m501bb04bc3"), SubResource("mdbd1cd3bf5"), SubResource("m19fc8cf104"), SubResource("md6165eed96"), SubResource("ma23f7d46cf"), SubResource("m67b4ecd959"), SubResource("m5ff7dfc06d"), SubResource("m0138505630"), SubResource("m12bf02f3fb"), SubResource("m733901a4bc"), SubResource("m5bd6710f77"), SubResource("me96b9d665a"), SubResource("m58a0b66599"), SubResource("m0d01b6f28a"), SubResource("m38a3aa3e04"), SubResource("m8ea199d7ff"), SubResource("m441bda3098"), SubResource("m65763caf6a"), SubResource("m4bba06a7f2"), SubResource("m1ffea4ade2"), SubResource("m6921663e00"), SubResource("mf2b53b318f"), SubResource("m1186580667"), SubResource("m3dd12fa6e5"), SubResource("m4807886e09"), SubResource("m82ebcfaa47"), SubResource("m9178ddd52b"), SubResource("mf53a2d77fe")])

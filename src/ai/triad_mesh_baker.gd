@@ -67,6 +67,11 @@ static func prefetch(look: TriadLook, parts: Dictionary[StringName, Mesh]) -> vo
 	for seg: StringName in EnemyBody.SEGMENT_ORDER:
 		var group: Array[StringName] = EnemyBody.intact_group(seg)
 		gibs[",".join(PackedStringArray(group))] = gib_specs(look, group, parts)
+	if DisplayServer.get_name() == "headless":
+		# Without a renderer the engine's list of meshes isn't safe to use from
+		# two threads at once ("unimplemented base type" in a test now and then).
+		_bake(key, intact, split, gibs)
+		return
 	var id: int = WorkerThreadPool.add_task(_bake.bind(key, intact, split, gibs), false, "triad meshes")
 	_mutex.lock()
 	_jobs[key] = id
