@@ -92,6 +92,8 @@ func shoot(count: int, gap: int = 5) -> void:
 			await RenderingServer.frame_post_draw
 		var frame: Image = get_viewport().get_texture().get_image()
 		frame.convert(Image.FORMAT_RGB8)
+		# The middle of the view: a card is small, and the men have to read.
+		frame = frame.get_region(Rect2i(107, 84, 426, 240))
 		frame.resize(FRAME.x, FRAME.y, Image.INTERPOLATE_LANCZOS)
 		@warning_ignore("integer_division")
 		sheet.blit_rect(frame, Rect2i(Vector2i.ZERO, FRAME), Vector2i(taken % COLUMNS, taken / COLUMNS) * FRAME)
@@ -123,7 +125,7 @@ func aim(m: Enemy, off: Vector3 = Vector3.ZERO) -> void:
 func hail(m: Enemy) -> void:
 	var eye: Vector3 = p.camera().global_position
 	var from: Vector3 = m.body.chest_position() + Vector3(0, 0.25, 0) + (eye - m.global_position).normalized() * 0.6
-	var at: Vector3 = eye + Vector3(randf_range(-0.3, 0.3), randf_range(-0.5, 0.15), 0)
+	var at: Vector3 = eye + Vector3(randf_range(0.5, 1.1) * signf(m.global_position.x), randf_range(-0.7, 0.3), 0)
 	Ballistics.fire(m.config.weapon, from, (at - from).normalized(), m, from)
 
 
@@ -277,7 +279,8 @@ func sx8() -> void:
 	hairs.script_mark(b, &"head")
 	await shoot(1, 2)
 	hairs.script_throw()
-	await shoot(5, 4)
+	await shoot(3, 4)
+	await shoot(2, 14)
 
 
 func lc6() -> void:
@@ -296,9 +299,10 @@ func lc6() -> void:
 			await shoot(1, 1)
 	a.health = 40
 	b.health = 40
+	aim(a, Vector3(0.25, 0, 0))
 	catcher.script_hold(false)
 	await wait(2)
-	await shoot(4, 3)
+	await shoot(4, 6)
 
 
 func hv3() -> void:
@@ -330,32 +334,37 @@ func vj4() -> void:
 	var a := man(Vector3(0.2, 0, 1.4))
 	await wait(20)
 	aim(a)
+	var spot: Vector3 = p.camera().global_position
 	await shoot(1, 1)
-	hail(a)
-	Input.action_press(&"move_right")
-	p.augments.use_selected()
-	Input.action_release(&"move_right")
-	await shoot(3, 4)
-	await until(func() -> bool: return part.can_start())
-	hail(a)
-	Input.action_press(&"move_left")
-	p.augments.use_selected()
-	Input.action_release(&"move_left")
-	await shoot(4, 4)
+	# The rounds go where you just were.
+	for side: StringName in [&"move_right", &"move_left"] as Array[StringName]:
+		await until(func() -> bool: return part.can_start())
+		Input.action_press(side)
+		await wait(2)
+		p.augments.use_selected()
+		for i: int in 3 if side == &"move_right" else 4:
+			await wait(3)
+			var from: Vector3 = a.body.chest_position() + Vector3(0, 0.25, 0.5)
+			Ballistics.fire(a.config.weapon, from, (spot - from).normalized(), a, from)
+			await wait(1)
+			await shoot(1, 1)
+		Input.action_release(side)
+		spot = p.camera().global_position
 
 
 func ps2() -> void:
-	var a := man(Vector3(-1.2, 0, 1.0))
-	var b := man(Vector3(0.4, 0, -0.4))
+	var a := man(Vector3(-1.5, 0, 2.6))
+	var b := man(Vector3(1.4, 0, 1.8))
 	await wait(20)
-	p.set_view(-0.28, -0.24)
+	p.set_view(0, -0.42)
 	await shoot(1, 1)
 	p.augments.use_selected()
 	await wait(4)
-	await shoot(2, 5)
+	await shoot(1, 1)
 	var lure := part as AcousticLure
 	await until(func() -> bool: return lure.landed)
-	for i: int in 5:
+	p.set_view(0, -0.16)
+	for i: int in 6:
 		for m: Enemy in [a, b]:
 			var to: Vector3 = lure.puck.global_position - m.global_position
 			m.face(atan2(to.x, to.z))
@@ -417,15 +426,16 @@ func pd6() -> void:
 func rk8() -> void:
 	var bot := HunterKiller.spawn(room, squad, Vector3(0.4, 0, 1.2))
 	bot.set_physics_process(false)
-	man(Vector3(2.6, 0, -3.0))
+	man(Vector3(-0.7, 0, 9.5))  # Behind you: for the robot's own eyes.
 	await wait(20)
 	GunplayDemo.aim_at(p, bot.global_position + Vector3.UP * 1.4)
 	await shoot(1, 1)
 	Input.action_press(&"active_use")
 	await wait(3)
 	Input.action_release(&"active_use")
-	await shoot(5, 12)
+	await shoot(4, 12)
+	# Not the white flash in between: this plays in a loop.
 	await until(func() -> bool: return bot.piloted, 240)
 	bot.set_physics_process(true)
-	await wait(6)
-	await shoot(2, 12)
+	await wait(12)
+	await shoot(3, 10)

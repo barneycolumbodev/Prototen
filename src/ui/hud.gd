@@ -586,7 +586,7 @@ func _ready() -> void:
 	_wheel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_wheel)
 	_status = _make_label(Control.PRESET_CENTER_TOP, 18)
-	_pad_notice = _make_label(Control.PRESET_CENTER_BOTTOM, 15)
+	_pad_notice = _make_label(Control.PRESET_CENTER_BOTTOM, 16)
 	_pad_notice.text = "No controller detected. Connect one to play."
 	_readouts.add_child(_ammo)
 	_weapon_name = _make_label(Control.PRESET_BOTTOM_RIGHT, 18)

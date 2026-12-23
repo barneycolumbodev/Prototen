@@ -11,7 +11,10 @@ const NEEDS: Dictionary[StringName, Array] = {
 	&"sd3_shrike_drone": [&"nl3_cortical_uplink"], &"ad2_arc_projector": [&"pc3_power_cell"], &"tc4_thermoptic_shroud": [&"hp4_hyperoxic_lungs"],
 	&"vj4_vector_thrusters": [&"kd4_gyro_knees"], &"ps2_acoustic_lure": [&"mr1_mesh_relay"], &"cw7_crosswire": [&"sa2_synaptic_accelerator"],
 	&"bl8_breakwater": [&"fr2_modular_rails"], &"pd6_piledriver": [&"fr2_modular_rails"], &"xs4_switchback": [&"sa2_synaptic_accelerator"],
-	&"rx9_reflex_overclock": [&"sa2_synaptic_accelerator"], &"rk8_requisition_key": [&"nl3_cortical_uplink"],
+	&"rx9_reflex_overclock": [&"sa2_synaptic_accelerator"], &"rk8_requisition_key": [&"nl3_cortical_uplink", &"sa2_synaptic_accelerator"],
+	&"gx4_gauss_arm": [&"tl3_titanium_skeleton"], &"mw7_monofilament_whip": [&"sa2_synaptic_accelerator"], &"nt5_mesh_arm": [&"hm5_hydraulic_myomer", &"cb1_carbon_sheathing"],
+	&"kr5_ram_thrusters": [&"tl3_titanium_skeleton"], &"bw6_fan_shield": [&"tl3_titanium_skeleton"], &"sx8_urticating_setae": [&"sa2_synaptic_accelerator"],
+	&"lc6_lorentz_catcher": [&"hs5_heat_sinks"], &"hv3_harvester_hive": [&"sa2_synaptic_accelerator"],
 }
 const ALL: Array[StringName] = [
 	&"rx9_reflex_overclock", &"gx4_gauss_arm", &"mw7_monofilament_whip", &"nt5_mesh_arm", &"sd3_shrike_drone", &"kr5_ram_thrusters",
@@ -27,6 +30,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	print("shot: boot")
 	var only: PackedStringArray = []
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--out="):

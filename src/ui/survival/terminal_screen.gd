@@ -209,7 +209,11 @@ func _build_gate() -> void:
 		b.pressed.connect(choose_end.bind(_choices.size() == 1))
 		row.add_child(b)
 		_choices.append(b)
-	col.add_child(RunUi.label("‹  ›   Select        A   Confirm", 15, RunUi.C_DIM))
+	var keys := HBoxContainer.new()
+	keys.add_theme_constant_override("separation", 20)
+	col.add_child(keys)
+	RunUi.command(keys, "‹  ›", "Choose")
+	RunUi.command(keys, "A", "Select")
 
 
 func _highlight_gate() -> void:
@@ -862,7 +866,7 @@ func _offer_card(i: int, tint: Color) -> PanelContainer:
 	var part := o.item.item as PartData
 	if part and not o.upgrade:
 		facts = "CAPACITY %d  ·  %s" % [part.capacity, facts]
-	v.add_child(RunUi.label(facts, 15, RunUi.C_DIM, true))
+	v.add_child(RunUi.label(facts, 16, RunUi.C_DIM, true))
 
 	var gun := o.item.item as WeaponData
 	if gun and gun.icon:
@@ -892,11 +896,11 @@ func _offer_card(i: int, tint: Color) -> PanelContainer:
 
 	if not o.taken:
 		if o.prereq_for != "":
-			v.add_child(RunUi.label("Gets you to: %s" % o.prereq_for, 15, RunUi.C_ACCENT, true))
+			v.add_child(RunUi.label("Gets you to: %s" % o.prereq_for, 16, RunUi.C_ACCENT, true))
 		if o.over_capacity_by > 0:
-			v.add_child(RunUi.label("Needs %d more capacity: expand the frame or remove a part." % o.over_capacity_by, 15, RunUi.C_WARN, true))
+			v.add_child(RunUi.label("Needs %d more capacity: expand the frame or remove a part." % o.over_capacity_by, 16, RunUi.C_WARN, true))
 		if o.offline != "":
-			v.add_child(RunUi.label(Glyphs.hint("Offline now: %s  ({Y} pins what it needs)" % o.offline), 15, RunUi.C_WARN, true))
+			v.add_child(RunUi.label(Glyphs.hint("Offline now: %s  ({Y} pins what it needs)" % o.offline), 16, RunUi.C_WARN, true))
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -947,6 +951,9 @@ func _compare(v: VBoxContainer, o: RunState.Offer) -> void:
 	v.add_child(RunUi.heading(heading, 16, RunUi.C_DIM))
 	for line: ItemCompare.Line in c.lines:
 		v.add_child(RunUi.label("%s  %s" % ["+" if line.good else "−", line.text], 16, RunUi.C_ACCENT if line.good else RunUi.C_WARN))
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 3
+	v.add_child(gap)
 
 
 func _build_upgrade_bench_tab(accent: Color) -> void:
@@ -1049,7 +1056,7 @@ func _build_upgrade_bench_tab(accent: Color) -> void:
 		right.add_child(pc2)
 		var r2: HBoxContainer = HBoxContainer.new()
 		pc2.add_child(r2)
-		r2.add_child(RunUi.label("%s  (%.1f kg)" % [p.display_name, p.mass_kg], 15, RunUi.C_GOLD if is_oc else Color.WHITE))
+		r2.add_child(RunUi.label("%s  (%.1f kg)" % [p.display_name, p.mass_kg], 16, RunUi.C_GOLD if is_oc else Color.WHITE))
 		var sp2: Control = Control.new()
 		sp2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		r2.add_child(sp2)
@@ -1247,7 +1254,7 @@ func _add_supply_row(title: String, desc: String, btn_text: String, enabled: boo
 	v.add_theme_constant_override("separation", 3)
 	row.add_child(v)
 	v.add_child(RunUi.heading(title, 19, RunUi.C_TEXT if enabled else RunUi.C_DIM))
-	v.add_child(RunUi.label(desc, 15, RunUi.C_TEXT if enabled else RunUi.C_DIM, true))
+	v.add_child(RunUi.label(desc, 16, RunUi.C_TEXT if enabled else RunUi.C_DIM, true))
 	var b: Button = Button.new()
 	b.custom_minimum_size = Vector2(170, 38)
 	b.add_theme_font_size_override("font_size", 16)

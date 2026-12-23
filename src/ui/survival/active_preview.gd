@@ -10,6 +10,11 @@ const FRAME := Vector2(320, 180)
 const COLUMNS: int = 4
 const FRAMES: int = 8
 const STEP: float = 0.16
+## Filmed with the gore at Maximum: anyone who turned it down gets words only.
+const BLOODY: Array[StringName] = [
+	&"gx4_gauss_arm", &"mw7_monofilament_whip", &"sd3_shrike_drone", &"hv3_harvester_hive", &"sx8_urticating_setae",
+	&"lc6_lorentz_catcher",
+]
 ## The last frame stays a moment before it starts again.
 const HOLD: float = 0.9
 
@@ -19,6 +24,8 @@ var _timer := Timer.new()
 
 
 static func has(id: StringName) -> bool:
+	if id in BLOODY and Settings.gore_level < 2:
+		return false
 	return ResourceLoader.exists("%s%s.webp" % [DIR, id])
 
 

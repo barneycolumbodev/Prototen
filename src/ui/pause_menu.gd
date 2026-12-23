@@ -345,6 +345,9 @@ func _build() -> void:
 	_add(Page.DISPLAY, "renderer", "Renderer", _on_renderer)
 	_add(Page.DISPLAY, "pacing", "Frame pacing", _on_pacing)
 	_add(Page.DISPLAY, "overlay", "Debug overlay", _toggle_overlay)
+	# Eleven rows: a little lower each, or the bottom row falls off the screen.
+	for b: Node in _pages[Page.DISPLAY].get_children():
+		(b as Button).custom_minimum_size.y = 39
 
 	_add(Page.CREDITS, "recording", "Weapon recordings", _change_recording)
 	var credits := _pages[Page.CREDITS]

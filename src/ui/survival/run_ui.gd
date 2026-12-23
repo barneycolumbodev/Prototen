@@ -145,7 +145,7 @@ static func command(row: HBoxContainer, key: String, caption: String) -> void:
 	var pair := HBoxContainer.new()
 	pair.add_theme_constant_override("separation", 7)
 	pair.add_child(keycap(key))
-	pair.add_child(label(caption, 15))
+	pair.add_child(label(caption, 16))
 	row.add_child(pair)
 
 
