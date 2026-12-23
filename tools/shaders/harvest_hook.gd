@@ -1,7 +1,7 @@
 extends GutHookScript
-## GUT pre-run hook (tools/shaders/harvest.sh): notes every material and
-## shader that code makes while the tests run, one of each kind, and saves
-## them to $GRAFT_HARVEST when the run ends.
+## GUT pre-run hook (tools/shaders/harvest.sh): notes every kind of material,
+## and every shader that code makes, while the tests run, one of each, and
+## saves them to $GRAFT_HARVEST when the run ends.
 
 var _seen: Dictionary[int, bool] = {}
 var _keys: Dictionary[String, bool] = {}
@@ -85,8 +85,6 @@ func _material(m: Material) -> void:
 			copy.code = s.code
 			_set.shaders.append(copy)
 		return
-	if not m.resource_path.is_empty():
-		return  # in a file: the export finds it
 	var bare: Material = m.duplicate() as Material
 	bare.next_pass = null
 	bare.render_priority = 0

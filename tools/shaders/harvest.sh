@@ -11,6 +11,7 @@ for i in 1 2 3 4; do
     tools/check.sh -gpre_run_script=res://tools/shaders/harvest_hook.gd > "$work/out$i.txt" 2>&1 &
 done
 wait
+GRAFT_HARVEST="$work/part5.tres" "${GODOT:-godot}" --headless -s tools/shaders/files.gd | tail -1
 tail -qn 3 "$work"/out*.txt
 "${GODOT:-godot}" --headless -s tools/shaders/merge.gd -- "$work"/part*.tres
 status=$?

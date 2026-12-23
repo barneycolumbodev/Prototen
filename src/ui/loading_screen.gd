@@ -81,7 +81,11 @@ func go(path: String, p_mode: String = "SANDBOX", at_once: bool = false) -> void
 		tree.unload_current_scene()
 	await tree.process_frame
 	await tree.process_frame
-	var packed: PackedScene = (await _fetch([path], 0.08))[0] as PackedScene
+	var shaders: Array[Callable] = ShaderSet.jobs()
+	for i: int in shaders.size():
+		shaders[i].call()
+		await next(0.02 + 0.1 * (i + 1) / shaders.size())
+	var packed: PackedScene = (await _fetch([path], maxf(0.08, _target + 0.02)))[0] as PackedScene
 	var scene: Node = packed.instantiate()
 	var in_steps: bool = scene.has_method(&"load_list")
 	if in_steps:
