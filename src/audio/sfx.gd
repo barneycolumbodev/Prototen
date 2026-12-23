@@ -9,12 +9,21 @@ extends Node3D
 ## Impacts are positional, heard from where the round landed.
 ## Pitch follows the time scale so hit-stop and slow motion sound right.
 ## Pellets hitting together share a confirmation and one impact per material.
+##
+## Who is heard when there's too much at once is a table, data/audio/mix.tres
+## (SoundMix): threats have voices of their own and push the world and the
+## music down, sounds too far to hear aren't played, a crowd of guns runs into
+## one bed, and when the world's voices run out the least important gives way.
 
 const DIR: String = "res://assets/audio/sfx/"
 const MIX: SoundMix = preload("res://data/audio/mix.tres")
-const VOICES_3D: int = 16
+const VOICES_3D: int = 12
+## Things about to hurt you: never short of a voice.
+const VOICES_THREAT: int = 3
 const VOICES_2D: int = 8
-const VOICES_SHOT: int = 8
+## Four, because the fifth-last report is over: what's cut is 38 dB under the
+## burst for the worst gun (the Glock at 1,200 rpm).
+const VOICES_SHOT: int = 4
 const VOICES_TAIL: int = 3
 ## The operative's own footsteps: their own voices, so a run never steals a reload beat.
 const VOICES_STEP: int = 3
@@ -22,6 +31,7 @@ const VOICES_STEP: int = 3
 var _banks: Dictionary[StringName, Array] = {}
 var _last_variant: Dictionary[StringName, int] = {}
 var _voices3d: Array[AudioStreamPlayer3D] = []
+var _voices_threat: Array[AudioStreamPlayer3D] = []
 var _voices2d: Array[AudioStreamPlayer] = []
 var _voices_shot: Array[AudioStreamPlayer] = []
 var _voices_tail: Array[AudioStreamPlayer] = []
@@ -47,6 +57,17 @@ var _last_ricochet: float = -10.0
 var map: SoundMap
 ## Plates still ringing: where, and since when.
 var _ringing: Array[Vector4] = []
+var _crowd: GunCrowd = GunCrowd.new()
+var _world_duck: SoundDuck = SoundDuck.new()
+var _ambience_duck: SoundDuck = SoundDuck.new()
+var _music_duck: SoundDuck = SoundDuck.new()
+## What each world voice is playing: its bank, and how loud it is at the ear.
+var _playing3d: Array[StringName] = []
+## Men speaking, and those waiting for a frame of their own to start in.
+var _talking: Array[AudioStreamPlayer3D] = []
+var _waiting: Array[AudioStreamPlayer3D] = []
+var _voice_frame: int = -1
+var _heard3d: PackedFloat32Array = []
 var _death_voices: Array[float] = []
 var _muffle: AudioEffectLowPassFilter
 const DEATH_VOICE_WINDOW: float = 0.6
@@ -57,6 +78,9 @@ const RICOCHET_GAP: float = 0.35
 const RICOCHET_AUDIBLE: float = 0.4
 ## Casing landings: at most one per this many seconds (an MG42 burst drops 20 a second).
 const CASING_GAP: float = 0.15
+## Every world voice falls off the same way: full at 6 m, gone at 80.
+const UNIT_SIZE: float = 6.0
+const MAX_DISTANCE: float = 80.0
 var _last_casing: float = -10.0
 
 
@@ -69,14 +93,22 @@ func _ready() -> void:
 	for cue: StringName in [&"vj4_burn", &"ps2_pop", &"ps2_echo", &"ps2_flash", &"sr1_scan",
 			&"ad9_beat", &"tv6_vent", &"gl2_reel", &"ej4_pulse", &"ba2_clamp", &"kr5_denied"]:
 		bank(cue)
-	for i: int in VOICES_3D:
+	for i: int in VOICES_3D + VOICES_THREAT:
 		var p: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
-		p.bus = &"SFX"
-		p.unit_size = 6.0
-		p.max_distance = 80.0
+		p.bus = &"World" if i < VOICES_3D else &"Threat"
+		p.unit_size = UNIT_SIZE
+		p.max_distance = MAX_DISTANCE
 		p.attenuation_filter_cutoff_hz = 9000.0
+		p.area_mask = 0  # No sound areas anywhere: don't ask the physics for them.
 		add_child(p)
-		_voices3d.append(p)
+		if i < VOICES_3D:
+			_voices3d.append(p)
+			_playing3d.append(&"")
+			_heard3d.append(-80.0)
+		else:
+			_voices_threat.append(p)
+	_crowd.setup(MIX, &"World", next_take(&"gun_crowd"))
+	add_child(_crowd)
 	for i: int in VOICES_2D:
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
 		p.bus = &"SFX"
@@ -107,9 +139,11 @@ func _ready() -> void:
 		_voices_tail.append(p)
 	EventBus.ballistic_hit.connect(_on_hit)
 	EventBus.target_hit.connect(_on_target_hit)
+	EventBus.callout.connect(_on_callout)
 	get_tree().scene_changed.connect(_on_scene_changed)
 	Settings.changed.connect(_apply_bus_volumes)
 	_apply_bus_volumes()
+	apply_mix()
 
 
 func _exit_tree() -> void:
@@ -117,14 +151,25 @@ func _exit_tree() -> void:
 	VoiceBank.stop()
 
 
-func _on_scene_changed() -> void:
-	for p: AudioStreamPlayer3D in _voices3d:
+## Every pooled voice stops, and what was making room comes back.
+func hush() -> void:
+	for p: AudioStreamPlayer3D in _voices3d + _voices_threat:
 		p.stop()
-	# A map change can happen while paused. Don't release the previous
-	# scene's dry fire or ringing shot tail when the new map unpauses.
 	for pool: Array in [_voices2d, _voices_shot, _voices_tail, _voices_step]:
 		for p: AudioStreamPlayer in pool:
 			p.stop()
+	_waiting.clear()
+	_crowd.clear()
+	_world_duck.clear()
+	_ambience_duck.clear()
+	_music_duck.clear()
+	_apply_ducks()
+
+
+func _on_scene_changed() -> void:
+	# A map change can happen while paused. Don't release the previous
+	# scene's dry fire or ringing shot tail when the new map unpauses.
+	hush()
 	_pending_confirms.clear()
 	_pellet_banks.clear()
 	_ringing.clear()
@@ -188,6 +233,7 @@ func play_shot(data: WeaponData, with_tail: bool = true, extra_db: float = 0.0) 
 	if with_tail:
 		_play_pool(_voices_tail, _next_tail, weapon_bank(data, &"tail"), -8.0 + data.shot_volume_db, 0.05)
 		_next_tail = (_next_tail + 1) % _voices_tail.size()
+	_duck(_ambience_duck, MIX.gun_ducks_ambience_db, MIX.gun_hold)
 
 
 ## Reload beats, dry fire etc. for this gun (non-positional).
@@ -251,20 +297,211 @@ func play_ui(name: StringName, volume_db: float = 0.0, pitch_rand: float = 0.03)
 	return p
 
 
+## A sound in the world, or a threat (SoundMix): those have their own voices.
 func play_at(name: StringName, at: Vector3, volume_db: float = 0.0, pitch_rand: float = 0.06) -> void:
-	play_clip_at(next_take(name), at, volume_db, pitch_rand)
+	var rank: SoundMix.Rank = MIX.rank(name)
+	if rank == SoundMix.Rank.THREAT:
+		play_threat(next_take(name), at, volume_db, pitch_rand)
+		return
+	var ear: Vector3 = _ear(at)
+	var far: float = at.distance_to(ear)
+	var heard: float = SoundMix.heard_db(volume_db, far, UNIT_SIZE, MAX_DISTANCE)
+	if heard < MIX.inaudible_db:
+		return
+	if name.ends_with("_shot"):
+		if _crowd.takes(at, ear, far):
+			set_process(true)
+			return
+		_hush_oldest(name, at, MIX.voices_per_gun if far < MIX.guns_near else MIX.voices_per_far_gun, true)
+	else:
+		_hush_oldest(name, at, MIX.voices_per_bank, false)
+	_play_world(name, next_take(name), rank, at, volume_db, heard, pitch_rand)
 
 
+## A recording that isn't in a bank (a man's own roar).
 func play_clip_at(stream: AudioStream, at: Vector3, volume_db: float = 0.0, pitch_rand: float = 0.06) -> void:
+	_play_world(&"", stream, SoundMix.Rank.LANDED, at, volume_db, volume_db, pitch_rand)
+
+
+func _play_world(name: StringName, stream: AudioStream, rank: SoundMix.Rank, at: Vector3, volume_db: float,
+		heard: float, pitch_rand: float) -> void:
 	if stream == null:
 		return
-	var p: AudioStreamPlayer3D = _voices3d[_next3d]
-	_next3d = (_next3d + 1) % _voices3d.size()
+	var voice: int = _free_voice(_next3d)
+	if voice < 0:
+		voice = _least_voice()
+		if MIX.rank(_playing3d[voice]) > rank:
+			return  # Everything playing matters more.
+	_play_3d(_voices3d[voice], stream, at, volume_db, pitch_rand)
+	_playing3d[voice] = name
+	_heard3d[voice] = heard
+	_next3d = (voice + 1) % VOICES_3D
+	var free: int = _free_voice(_next3d)
+	if free >= 0:
+		_next3d = free
+
+
+func _play_3d(p: AudioStreamPlayer3D, stream: AudioStream, at: Vector3, volume_db: float, pitch_rand: float) -> void:
 	p.global_position = at
 	p.stream = stream
 	p.volume_db = volume_db
 	p.pitch_scale = _pitch(pitch_rand)
 	p.play()
+
+
+## Something about to hurt the operative: its own voice, and room to be heard in.
+func play_threat(stream: AudioStream, at: Vector3, volume_db: float = 0.0, pitch_rand: float = 0.06) -> void:
+	if stream == null:
+		return
+	var best: AudioStreamPlayer3D = _voices_threat[0]
+	for p: AudioStreamPlayer3D in _voices_threat:
+		if not p.playing:
+			best = p
+			break
+		if p.get_playback_position() / p.stream.get_length() > best.get_playback_position() / best.stream.get_length():
+			best = p
+	_play_3d(best, stream, at, volume_db, pitch_rand)
+	make_room(at, stream.get_length() / best.pitch_scale)
+
+
+## The world and the score step back for something at `at` the operative has
+## to hear, for as long as it lasts (`seconds`, up to SoundMix.threat_hold).
+func make_room(at: Vector3, seconds: float) -> void:
+	if at.distance_to(_ear(at)) > MAX_DISTANCE:
+		return
+	var hold: float = minf(seconds, MIX.threat_hold)
+	_duck(_world_duck, MIX.threat_ducks_world_db, hold)
+	_duck(_ambience_duck, MIX.threat_ducks_world_db, hold)
+	_duck(_music_duck, MIX.threat_ducks_music_db, hold)
+
+
+## A man opens his mouth: `mouth` has its recording and level set. Not at all if
+## he's too far to hear or enough others are at it. Setting up the decoder of a
+## compressed clip is the dearest part of a sound, and a hit makes several men
+## cry out at once: one starts a frame, the rest wait their turn.
+func voice(mouth: AudioStreamPlayer3D) -> void:
+	mouth.stop()
+	_waiting.erase(mouth)
+	if mouth.stream == null or not _may_speak(mouth):
+		return
+	if _voice_frame == Engine.get_process_frames():
+		_waiting.append(mouth)
+		set_process(true)
+	else:
+		_open_mouth(mouth)
+
+
+## He stops, or never gets to start.
+func cut_voice(mouth: AudioStreamPlayer3D) -> void:
+	mouth.stop()
+	_waiting.erase(mouth)
+
+
+func _open_mouth(mouth: AudioStreamPlayer3D) -> void:
+	_voice_frame = Engine.get_process_frames()
+	mouth.play()
+	_talking.append(mouth)
+
+
+func _next_mouth() -> void:
+	while not _waiting.is_empty():
+		var there: bool = is_instance_valid(_waiting[0]) and _waiting[0].is_inside_tree()
+		if there:
+			_open_mouth(_waiting[0])
+		_waiting.remove_at(0)
+		if there:
+			return
+
+
+func _may_speak(mouth: AudioStreamPlayer3D) -> bool:
+	var loud: float = _mouth_db(mouth)
+	if loud < MIX.mouth_floor_db:
+		return false
+	var others: int = 0
+	var quietest: AudioStreamPlayer3D = null
+	for i: int in range(_talking.size() - 1, -1, -1):
+		if not is_instance_valid(_talking[i]) or not _talking[i].playing:
+			_talking.remove_at(i)
+			continue
+		others += 1
+		var db: float = _mouth_db(_talking[i])
+		if db < loud:
+			loud = db
+			quietest = _talking[i]
+	if others < MIX.mouths:
+		return true
+	if quietest == null:
+		return false
+	quietest.stop()
+	return true
+
+
+func _mouth_db(mouth: AudioStreamPlayer3D) -> float:
+	var at: Vector3 = mouth.global_position
+	return SoundMix.heard_db(mouth.volume_db, at.distance_to(_ear(at)), mouth.unit_size, mouth.max_distance)
+
+
+## A man said `situation` out loud: a warning gets room, a shout a little.
+func line_spoken(situation: StringName, at: Vector3, seconds: float) -> void:
+	if String(situation) in MIX.threat_lines:
+		make_room(at, seconds)
+
+
+func _on_callout(_speaker: String, _text: String, at: Vector3, _seconds: float, _cantonese: bool) -> void:
+	if at.distance_squared_to(_ear(at)) < MIX.shout_range * MIX.shout_range:
+		_duck(_music_duck, MIX.shout_ducks_music_db, MIX.shout_hold)
+
+
+## Where the sound is heard from; `at` itself when there's no camera.
+func _ear(at: Vector3) -> Vector3:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	return camera.global_position if camera else at
+
+
+## A world voice that's doing nothing, looking on from `from`; -1 if there's none.
+func _free_voice(from: int) -> int:
+	for i: int in VOICES_3D:
+		var k: int = (from + i) % VOICES_3D
+		if not _voices3d[k].playing:
+			return k
+	return -1
+
+
+## The voice to take when all are busy: lowest rank first, then the one that
+## is quietest and nearest its end.
+func _least_voice() -> int:
+	var best: int = 0
+	var least: float = INF
+	for i: int in VOICES_3D:
+		var p: AudioStreamPlayer3D = _voices3d[i]
+		var gone: float = p.get_playback_position() / maxf(p.stream.get_length(), 0.01)
+		var worth: float = MIX.rank(_playing3d[i]) \
+				+ 0.5 * clampf(inverse_lerp(MIX.inaudible_db, 3.0, _heard3d[i]), 0.0, 1.0) \
+				+ 0.49 * (1.0 - clampf(gone, 0.0, 1.0))
+		if worth < least:
+			least = worth
+			best = i
+	return best
+
+
+## A bank already holding `most` voices gives up its oldest; a gun counts only
+## its own (`one_place`). The end of a sound is lost under the start of the next.
+func _hush_oldest(name: StringName, at: Vector3, most: int, one_place: bool) -> void:
+	var held: int = 0
+	var oldest: AudioStreamPlayer3D = null
+	var gone: float = -1.0
+	for i: int in VOICES_3D:
+		var p: AudioStreamPlayer3D = _voices3d[i]
+		if _playing3d[i] != name or not p.playing:
+			continue
+		if one_place and p.global_position.distance_squared_to(at) > GunCrowd.SAME_GUN * GunCrowd.SAME_GUN:
+			continue
+		held += 1
+		if p.get_playback_position() > gone:
+			gone = p.get_playback_position()
+			oldest = p
+	if held >= most:
+		oldest.stop()
 
 
 ## A spent case landing near the player: a soft tick, rate-limited.
@@ -325,6 +562,7 @@ func concuss(amount: float) -> void:
 			_ring.play()
 	_concuss = maxf(_concuss, a)
 	_apply_concuss()
+	set_process(true)
 
 
 ## How stunned the hearing is now (0..1).
@@ -332,11 +570,41 @@ func concussion() -> float:
 	return _concuss
 
 
+## Runs only while something is fading: a blast, a duck or the crowd's bed.
 func _process(delta: float) -> void:
-	if _concuss <= 0.0:
-		return
-	_concuss = maxf(0.0, _concuss - TimeControl.real_delta(delta) / CONCUSS_TIME)
-	_apply_concuss()
+	var real: float = TimeControl.real_delta(delta)
+	_next_mouth()
+	var busy: bool = _crowd.step(delta) or not _waiting.is_empty()
+	var world: bool = _world_duck.step(real, MIX.duck_attack, MIX.duck_release)
+	var ambience: bool = _ambience_duck.step(real, MIX.duck_attack, MIX.duck_release)
+	var music: bool = _music_duck.step(real, MIX.duck_attack, MIX.duck_release)
+	_apply_ducks()
+	if _concuss > 0.0:
+		_concuss = maxf(0.0, _concuss - real / CONCUSS_TIME)
+		_apply_concuss()
+	set_process(busy or world or ambience or music or _concuss > 0.0)
+
+
+func _duck(duck: SoundDuck, db: float, hold: float) -> void:
+	duck.push(db, hold)
+	set_process(true)
+
+
+## The parts of the table that sit on a bus.
+func apply_mix() -> void:
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(&"Threat"), MIX.threat_lift_db)
+
+
+## How far the score steps back right now for a threat or a shout (MusicDirector).
+func music_duck_db() -> float:
+	return _music_duck.db
+
+
+## Making room is done on buses inside SFX and DirectSFX, so the volume
+## setting is never written over.
+func _apply_ducks() -> void:
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(&"World"), _world_duck.db)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(&"Ambience"), _ambience_duck.db)
 
 
 func _apply_concuss() -> void:
@@ -507,6 +775,14 @@ func _make_buses() -> void:
 			var idx: int = AudioServer.bus_count - 1
 			AudioServer.set_bus_name(idx, bus_name)
 			AudioServer.set_bus_send(idx, &"Master")
+	# The world and the threats in it are muffled by a blast like the rest of
+	# SFX, and rain and machines aren't, like the rest of DirectSFX.
+	var inside: Dictionary[StringName, StringName] = {&"World": &"SFX", &"Threat": &"SFX", &"Ambience": &"DirectSFX"}
+	for part: StringName in inside:
+		if AudioServer.get_bus_index(part) == -1:
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(AudioServer.bus_count - 1, part)
+			AudioServer.set_bus_send(AudioServer.bus_count - 1, inside[part])
 	var tail: int = AudioServer.get_bus_index(&"Tail")
 	if AudioServer.get_bus_effect_count(tail) == 0:
 		_reverb = AudioEffectReverb.new()

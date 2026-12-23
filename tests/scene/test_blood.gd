@@ -196,6 +196,20 @@ func test_caps_hold() -> void:
 	assert_eq(Gore._spots[2], Gore.MAX_SPOTS, "the ring is full, not over")
 
 
+## A burst too big for one frame goes up over a few, every drop on the path
+## it would have had from the moment of the hit.
+func test_a_big_burst_is_spread_but_loses_nothing() -> void:
+	var before: int = Gore.drops.emitted
+	Gore.drops.cone(SPOT + Vector3.UP * 1.5, Vector3.UP, 260, 1.0, 3.0, 20.0, 0.005, 0.01, 1.0, 0)
+	var hit_at: float = Gore.drops.clock
+	assert_eq(Gore.drops.emitted - before, 260)
+	assert_eq(Gore.drop_count(), BloodDrops.LAUNCHES_PER_FRAME, "one frame's share")
+	Gore.drops.advance(0.016)
+	Gore.drops.advance(0.016)
+	assert_eq(Gore.drop_count(), 260, "all of it, two frames on")
+	assert_almost_eq(Gore.drops._last_end, hit_at + BloodDrops.MAX_FLIGHT, 0.001, "the last ones left when he was hit too")
+
+
 func test_gore_off_spills_nothing() -> void:
 	Settings.gore_level = Gore.Level.OFF
 	Gore.spray(SPOT + Vector3.UP, Vector3.UP, 1.0, 20)

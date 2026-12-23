@@ -161,6 +161,31 @@ func test_three_more_when_fewer_than_four_fight() -> void:
 	assert_eq(map.wave_mode.fighting(), 6)
 
 
+## A man is put together before he's called for, one job a frame.
+func test_men_are_built_before_they_come() -> void:
+	var waves: RollingSpawner = map.wave_mode
+	waves.start()
+	waves._timer = INF  # nobody comes on his own
+	TriadMeshBaker.finish_all()
+	for i: int in 400:
+		var next: EnemyBody = waves._reserve.get("gunman")
+		if next and next.is_built():
+			break
+		await wait_process_frames(1)
+	var ready: EnemyBody = waves._reserve.get("gunman")
+	assert_not_null(ready)
+	var man: Enemy = waves._spawn("gunman", map.spawn_points[0])
+	assert_same(man.body, ready, "he comes in the body that was waiting")
+	assert_same(man.look, ready.look)
+	for part: HitboxPart in man.parts.values():
+		assert_same(part.target, man, "his hit zones know whose they are")
+	await wait_physics_frames(5)
+	assert_ne(man.body.bone_position(&"head"), Vector3.ZERO)
+	assert_almost_eq(man.body.head_position().y - man.global_position.y, 1.75 * man.config.body_scale, 0.35, "standing")
+	waves.stop()
+	assert_eq(waves._reserve.size(), 0, "none left over")
+
+
 func test_enemies_find_their_way_to_the_player() -> void:
 	map.player.invulnerable = true
 	await NavWait.ready(map)

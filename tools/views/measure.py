@@ -9,6 +9,8 @@ Per picture, on display brightness (luma, 0-255):
   dark      the level the darkest 1 % of the picture stays under
   bright    the level the brightest 1 % is over
   black     share of pixels that are pure black (no channel over 3), in %
+and what the frame cost, from the capture's own cost_<map>.json: draw calls,
+thousands of triangles, texture memory (MB, desktop formats).
 Everything is written to <dir>/measure.json too.
 """
 import argparse
@@ -20,6 +22,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 KEYS = ["contrast", "edges", "dark", "bright", "black"]
+COSTS = ["draws", "ktris", "texture_mb"]
 
 
 def luma(a):
@@ -38,6 +41,14 @@ def measure(path):
         "bright": float(np.percentile(y, 99)),
         "black": float((a.max(-1) <= 3).mean() * 100.0),
     }
+
+
+def costs(d):
+    """What each view's frame cost ({} for captures from before this was written)."""
+    out = {}
+    for p in glob.glob(os.path.join(d, "cost_*.json")):
+        out.update(json.load(open(p)))
+    return out
 
 
 def font(size):
@@ -107,25 +118,28 @@ def main():
     names = sorted(os.path.basename(p) for p in glob.glob(os.path.join(args.dir, "*_*.png")))
     if args.views:
         names = [n for n in names if any(v in n for v in args.views.split(","))]
-    now = {n: measure(os.path.join(args.dir, n)) for n in names}
+    spent = costs(args.dir)
+    now = {n: measure(os.path.join(args.dir, n)) | spent.get(n, {}) for n in names}
     json.dump(now, open(os.path.join(args.dir, "measure.json"), "w"), indent=1, sort_keys=True)
     was = {}
     if args.before:
         both = [n for n in names if os.path.exists(os.path.join(args.before, n))]
-        was = {n: measure(os.path.join(args.before, n)) for n in both}
-    print("%-26s" % "" + "".join("%18s" % k for k in KEYS))
+        spent = costs(args.before)
+        was = {n: measure(os.path.join(args.before, n)) | spent.get(n, {}) for n in both}
+    keys = KEYS + [k for k in COSTS if now and all(k in now[n] for n in names)]
+    print("%-26s" % "" + "".join("%18s" % k for k in keys))
     for group in sorted({n.split("_")[0] for n in names}) + ["all"]:
         mine = [n for n in names if group == "all" or n.startswith(group + "_")]
         for n in ([] if group == "all" else mine) + [None]:
             pick = mine if n is None else [n]
             cells = ""
-            for k in KEYS:
+            for k in keys:
                 v = float(np.mean([now[x][k] for x in pick]))
-                old = [was[x][k] for x in pick if x in was]
+                old = [was[x][k] for x in pick if k in was.get(x, {})]
                 note = ""
                 if len(old) == len(pick):
                     o = float(np.mean(old))
-                    if k in ("contrast", "edges"):
+                    if k in ["contrast", "edges"] + COSTS:
                         note = "%+.0f%%" % (100.0 * (v / o - 1.0)) if o else ""
                     else:
                         note = "%+.1f" % (v - o)

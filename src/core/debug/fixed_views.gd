@@ -80,3 +80,16 @@ static func place(tree: SceneTree, v: Dictionary, cam: Camera3D) -> Array[Node]:
 			if n is Enemy:
 				men.append(n)
 	return men
+
+
+## What the frame just drawn asks of the phone: draw calls, thousands of
+## triangles, and megabytes of textures and of all video memory. The cloud
+## loads the desktop texture formats, the same size as the phone's or up to
+## twice it.
+static func cost() -> Dictionary:
+	return {
+		"draws": Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+		"ktris": snappedf(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000.0, 0.1),
+		"texture_mb": snappedf(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0, 0.1),
+		"video_mb": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1),
+	}

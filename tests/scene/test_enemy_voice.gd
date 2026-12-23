@@ -58,8 +58,7 @@ func test_cantonese_is_subtitled_in_english_for_as_long_as_he_talks() -> void:
 	var label: Label = hud._callouts.get_child(-1) as Label
 	assert_string_contains(label.text, _heard[-1])
 	assert_true(label.has_theme_font_override("font"), "a translation is in italics")
-	var hold: float = label.get_meta(&"hold")
-	assert_gte(hold, e.mouth.stream.get_length())
+	assert_gte((label as CombatHud.Subtitle).hold, e.mouth.stream.get_length())
 
 
 func test_he_dies_in_his_own_voice_and_last_words_are_subtitled() -> void:

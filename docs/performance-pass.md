@@ -1,103 +1,48 @@
-# Performance checks for loadouts, weapon previews and casing effects
+# Performance pass, 2026-12-23
 
-These measurements use Godot 4.7.2 on a shared Linux CPU. The rendering
-check uses the Mobile renderer with software Vulkan. The Moto G 5G still
-needs a frame pacing and thermal test. Desktop memory here means
-`OS.get_static_memory_usage()` in MiB, which excludes GPU allocations.
+Asked for by the owner: an audit and optimization for the Moto G 5G (2025), with no loss of polish or fidelity. Stopped early for usage. Everything here was measured in the cloud, **nothing on the phone**. Pause → Benchmark gives the numbers that count.
 
-## Weapon wheel and loadout memory
+## What was found
 
-| Check | Before | After |
-| --- | --- | --- |
-| Completed gun or arm scene requests left uncollected after browsing | 27 | 0 |
-| Gun or arm scenes cached while the last choice is highlighted | 27 | 2 |
-| Gun or arm scenes cached after leaving the map | 27 | 0 |
-| Static memory at the last highlight | 582.8 MiB | 310.6 MiB |
-| Static memory after freeing the player | 564.5 MiB | 253.1 MiB |
-| Nodes under the camera after 12 default loadout rebuilds | 761 | 125 |
+A fight on the docks, processor time per frame, on two reserved cores: 4.4 ms typical, 20 ms for the slowest 1 %. No single system dominates the typical frame:
 
-For the wheel check, instantiate the player in a fresh headless session.
-Call `preload_async()` twice per rig, one rig per frame, across all 17
-choices. This emulates pointing at a gun and requesting it again at
-holster time. Inspect the 28 unique model paths after the loads settle,
-then again 60 process frames after freeing the player. Starting memory
-was 285.0 and 285.3 MiB in the two runs. A completed request needs a
-matching `load_threaded_get()` even when the player never draws the gun.
-The rig now collects skipped requests and retains only the latest preview.
-Snatched guns also participate in the existing three-rig residency limit.
-The snatch test checks five distinct guns and then takes the Type 56
-again. It verifies that evicted rigs release their models, the active rig
-loads its model, and each gun fires its first round.
+| System | ms a frame |
+|---|---|
+| Enemy bodies | 0.67 |
+| The player's weapon | 0.57 |
+| Animation | 0.54 |
+| Path-finding | 0.49 |
+| Hit zones following the bones | 0.40 |
+| The player | 0.37 |
 
-For the loadout check, use the test room and reapply the default loadout
-12 times, waiting two process frames between changes. The GX-4 used to
-leave 53 extra nodes attached to the camera on every rebuild. The new
-rig releases its predecessor, keeping the camera at its initial 125
-descendants and three merged skeletons throughout the run.
+The stutters were the bigger problem. Under the profiler (which inflates them): a killing hit cost 8 to 15 ms, a man arriving 4 to 10, the first dog 6, the first MG42 tripod 7.
 
-Enemy prefetch had the same loader lifetime issue. Requesting the bomber
-textures three times before the first request completed left its base
-colour map cached even after a spawn and a map reset. The same sequence
-now leaves no pending request or cached base colour map. A separate test
-checks that the pilot shares the bomber textures and that a map change
-collects unused enforcer textures without waiting on the loading thread.
+For the graphics chip, Arm's own compiler for the Mali-G57 was run over the shaders Red Teak and the hotel use. Finished shaders are cheap (1 to 4 cycles a pixel for walls, ground and water; about 15 to 20 for the gun and arms). The general-purpose versions Godot draws with until a finished one is ready cost about 105 cycles and spill memory, so the first sight of anything is slow. That is what plan item C2 is for.
 
-## Model assembly and rendering
+## What changed
 
-| Rigid model | Previous median | New median |
-| --- | --- | --- |
-| GX-4 Gauss arm | 50.2 ms | 17.0 ms |
-| BW-6 fan shield | 38.0 ms | 12.7 ms |
-| MW-7 whip | 23.8 ms | 8.6 ms |
-| LC-6 catcher | 44.3 ms | 13.8 ms |
-| SD-3 drone | 12.2 ms | 3.3 ms |
+- **Men are built before they're called for,** one small job a frame, in Sandbox and Survival. Nothing about when or where they come changes.
+- **First uses are paid at load:** the flamer's flame, the dog, the MG42's tripod and ammunition box, the lighter, the jet's left gun.
+- **Big blood bursts are spread over a few frames.** At most 90 launches a frame; the finest drops that go up late take the path they would have had. Nothing is dropped.
+- **Subtitles reuse six rows.** Each Cantonese line used to build a new slanted font.
+- **Red Teak's leaves** used a 16-bit calculation that Arm's compiler rejects as invalid for this chip. The same maths now runs at 32 bits: 2.4 cycles a pixel. One fixed view before and after differs by 0.3 of 255 on average.
 
-Time only `RigidMerge.apply()` on a freshly instantiated model, alternating
-old and new implementations with one warmup and nine measured runs each.
-Free the previous instance before the next sample to exclude geometry reuse.
-Across 13 arm, equipment and knife models the median cost fell 56–75%.
-Surface arrays and materials compared equal on all 13. Absolute times
-vary under host contention. The packer now owns one set of arrays per
-material, avoiding repeated copies and small per-vertex allocations.
-A live rig with matching ordered source meshes and bind transforms can
-also share its assembled geometry. Each rig retains its own skeleton and
-material overrides.
+## Before and after
 
-| Casings visible together | Previous draws | New draws |
-| --- | --- | --- |
-| 24 brass | 24 | 1 |
-| 24 brass and 10 shotshells | 44 | 3 |
+The docks fight, both builds side by side on two cores each, cores swapped every run (mean of six pairs, ms a frame):
 
-The draw counts subtract six baseline draws in an isolated scene with a
-camera and one directional light. The two 896 × 504 captures matched
-pixel for pixel. A separate seeded 600-tick run over a floor matched all
-34 transforms, bounce counters, live counts and random generator states.
-The three batches cover brass cases, coloured hulls and brass heads.
-Verify lighting on the docks at night because each batch shares the local
-light selection for its bounds.
+| | Before | After |
+|---|---|---|
+| Slowest 1 % of frames | 19.8 | 16.3 |
+| Typical frame | 6.9 | 6.6 |
+| Processor time | 7.0 | 6.8 |
 
-## Frame timing and remaining checks
+So the stutters got shorter, by about a sixth, and **the typical frame did not measurably change**: single runs of one build differ by 25 %. Four earlier pairs on a busier machine gave 26.5 → 22.4 for the slowest 1 %, but a slightly dearer typical frame (8.5 → 9.8). The absolute numbers are higher than under "What was found" because the machine was busier. "After" includes the new sound mix. The other two maps weren't compared.
 
-Adaptive resolution and benchmarks now sample the monotonic clock, so
-hit-stop, the weapon wheel and time dilation cannot make slow frames
-look fast. Changing maps during a benchmark releases the temporary
-resolution hold and frame cap. A Chinatown test interrupted the map cost
-test at 50% resolution after selecting an 80% scale and 40 fps cap. Both
-settings were active on exit.
+## Next, in order of expected gain
 
-The benchmark writes JSON under `user://bench`. The 1% low uses the
-average duration of the slowest 1% of frames. Frame buckets are exclusive
-counts by upper bound in milliseconds. The file includes physics tick
-counts per frame, p95 GPU time, p95 draws and primitives, panel refresh
-rate when available, and the Android frame pacing mode.
-
-1. On hardware, run the same camera benchmark at fixed 100%, 80%
-   and 70%. Record the actual scale in each result. Compare
-   p95 GPU time against wall time before reducing visual quality.
-2. Repeat the wheel test across map transitions, including repeated
-   snatches. Track GPU memory and watch for a visible first-draw stall.
-3. Check sustained automatic fire and shotshell changes near overlapping
-   character lights, then repeat after 20 minutes of play.
-4. Check Red Teak's canopy and treeline separately. A dense view of
-   alpha-cut leaves can have a different cost from an open view even
-   with comparable triangle counts.
+1. Prepare shaders behind a loading screen (C2 with F1).
+2. The first cut of a body (its split mesh) and several voices starting in one frame: the largest parts left of a killing hit.
+3. Draw Red Teak's leaves near to far, so hidden ones cost nothing. An experiment was written, not finished.
+4. Move the 18 hit zones of each man only when something could hit him: about half of a body's cost.
+5. The automatic 60/40/30 step and heat steps (C3, C5; draft in commit `295f2ab`).

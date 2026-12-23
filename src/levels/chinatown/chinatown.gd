@@ -437,6 +437,8 @@ func _start_game(survival_mode: bool = false) -> void:
 			for a2: String in OS.get_cmdline_user_args():
 				if a2.begins_with("--perf-exp="):
 					probe.experiment = a2.trim_prefix("--perf-exp=")
+				if a2.begins_with("--perf-ab="):
+					probe.ab = a2.trim_prefix("--perf-ab=").split(",")
 				if a2 == "--perf-calm":
 					probe.calm = true
 				if a2 == "--perf-spin":

@@ -29,6 +29,10 @@ const STEP: float = 0.1
 const MAX_FLIGHT: float = 1.8
 ## Trace rays allowed per frame; past it, drops fall back to the floor rule.
 const RAYS_PER_FRAME: int = 150
+## Launches a frame. A burst bigger than that puts its fine drops in the air over
+## the next few frames, each where it would be by then: its path is known in
+## closed form, so all that changes is that no single frame pays for all of it.
+const LAUNCHES_PER_FRAME: int = 90
 ## `recent` past which crowding() starts to thin what the next hit throws.
 const BUSY: float = 420.0
 const SHADER: Shader = preload("res://src/gore/blood_drop.gdshader")
@@ -77,6 +81,13 @@ var _next: int = 0
 var _last_end: float = 0.0
 var _ends: PackedFloat32Array = PackedFloat32Array()
 var _rays_left: int = RAYS_PER_FRAME
+var _launches_left: int = LAUNCHES_PER_FRAME
+## Drops still to be put in the air: where from, how fast, (left at, size, drag,
+## kind), (floor, life).
+var _late_from: PackedVector3Array = PackedVector3Array()
+var _late_velocity: PackedVector3Array = PackedVector3Array()
+var _late_what: PackedVector4Array = PackedVector4Array()
+var _late_end: PackedVector2Array = PackedVector2Array()
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _query: PhysicsRayQueryParameters3D
 
@@ -112,6 +123,9 @@ func advance(delta: float) -> Array[Landing]:
 	clock += delta
 	recent *= exp(-2.5 * delta)
 	_rays_left = RAYS_PER_FRAME
+	_launches_left = LAUNCHES_PER_FRAME
+	if not _late_from.is_empty():
+		_launch_late()
 	# Landings can outlive their recycled slots. Still deliver them when
 	# there is nothing in flight and the renderer can skip this batch.
 	if _mm.visible_instance_count > 0:
@@ -157,6 +171,7 @@ func crowding() -> float:
 func clear() -> void:
 	recent = 0.0
 	landings.clear()
+	_forget_late(_late_from.size())
 	_ends.fill(0.0)
 	_last_end = 0.0
 	_mm.visible_instance_count = 0
@@ -239,21 +254,55 @@ func emit(origin: Vector3, velocity: Vector3, size: float, drag: float, stain: b
 		if stain and end < life:
 			var p: Vector3 = position_at(origin, velocity, k, end)
 			landings.append(Landing.new(clock + end, Vector3(p.x, floor_y, p.z), Vector3.UP, velocity_at(velocity, k, end), size, stain_size))
+	_launch(origin, velocity, clock, end, size, k, kind)
+	emitted += 1
+	recent += 1.0
+	return end
+
+
+func _launch(origin: Vector3, velocity: Vector3, at: float, end: float, size: float, k: float, kind: int) -> void:
+	_launches_left -= 1
 	var i: int = _next
 	_next = (_next + 1) % MAX_DROPS
 	# The shader reads the launch state out of the instance transform:
 	# X = launch velocity, Y = (launch time, end time, size), Z = (drag, seed, kind).
-	_mm.set_instance_transform(i, Transform3D(Basis(velocity, Vector3(clock, clock + end, size),
+	_mm.set_instance_transform(i, Transform3D(Basis(velocity, Vector3(at, at + end, size),
 			Vector3(k, _rng.randf(), float(kind))), origin))
-	_ends[i] = clock + end
-	_last_end = maxf(_last_end, clock + end)
+	_ends[i] = at + end
+	_last_end = maxf(_last_end, at + end)
 	if _mm.visible_instance_count == 0:
 		_mat.set_shader_parameter(&"now", clock)
 	if _mm.visible_instance_count < MAX_DROPS:
 		_mm.visible_instance_count = maxi(_mm.visible_instance_count, i + 1)
+
+
+## A fine drop for a frame with more room, from here and now.
+func _launch_later(origin: Vector3, velocity: Vector3, size: float, drag: float, floor_y: float, life: float, kind: int) -> void:
+	_late_from.append(origin)
+	_late_velocity.append(velocity)
+	_late_what.append(Vector4(clock, size, maxf(drag, 0.05), float(kind)))
+	_late_end.append(Vector2(floor_y, life))
 	emitted += 1
 	recent += 1.0
-	return end
+
+
+func _launch_late() -> void:
+	var n: int = mini(_late_from.size(), LAUNCHES_PER_FRAME)
+	for i: int in n:
+		var what: Vector4 = _late_what[i]
+		var end: float = _late_end[i].y
+		if _late_end[i].x > -INF:
+			end = time_to_height(_late_from[i], _late_velocity[i], what.z, _late_end[i].x, end)
+		if what.x + end > clock:
+			_launch(_late_from[i], _late_velocity[i], what.x, end, what.y, what.z, int(what.w))
+	_forget_late(n)
+
+
+func _forget_late(n: int) -> void:
+	_late_from = _late_from.slice(n)
+	_late_velocity = _late_velocity.slice(n)
+	_late_what = _late_what.slice(n)
+	_late_end = _late_end.slice(n)
 
 
 ## A cone of `count` drops from `at` along `dir`. Speeds between the two
@@ -279,4 +328,7 @@ func cone(at: Vector3, dir: Vector3, count: int, speed_min: float, speed_max: fl
 		var r: float = sqrt(_rng.randf()) * tan_spread
 		var d: Vector3 = (z + (x * cos(a) + y * sin(a)) * r).normalized()
 		var s: float = lerpf(speed_min, speed_max, pow(_rng.randf(), 1.6))
-		emit(at, d * s + inherit, size, drag_for(size, drag_base), big, floor_y, life, 0.0, kind)
+		if big or _launches_left > 0:
+			emit(at, d * s + inherit, size, drag_for(size, drag_base), big, floor_y, life, 0.0, kind)
+		else:
+			_launch_later(at, d * s + inherit, size, drag_for(size, drag_base), floor_y, life, kind)
