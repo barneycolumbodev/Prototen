@@ -130,11 +130,13 @@ func _ab_switch(what: String, off: bool) -> void:
 		if not is_instance_valid(_ab_targets[i]):
 			continue
 		var t: Node = _ab_targets[i]
-		if t is CollisionObject3D:
+		if t is CollisionObject3D and what != "follow":
 			var space: RID = player.get_world_3d().space
 			PhysicsServer3D.body_set_space((t as CollisionObject3D).get_rid(), RID() if off else space)
 		elif t is AnimationTree:
 			(t as AnimationTree).active = not off
+		elif what == "follow":
+			(t as Node3D).top_level = off  # left where they are: nothing moves them
 		elif what.begins_with("hide:") and t is Node3D:
 			(t as Node3D).visible = not off
 		else:
@@ -154,7 +156,7 @@ func _ab_find(what: String) -> Array[Node]:
 			file = script.resource_path.get_file().get_basename()
 		var hit: bool = false
 		match key:
-			"zones":
+			"zones", "follow":
 				hit = hb != null
 			"livezones":
 				hit = hb != null and hb.target is Enemy and (hb.target as Enemy).alive
@@ -166,6 +168,13 @@ func _ab_find(what: String) -> Array[Node]:
 				hit = n is PhysicalBone3D
 			_:
 				hit = n.get_class() == key or String(n.name) == key or file == key
+		# Only what's running now: switching back on must not wake what was asleep.
+		if hit and n is AnimationTree:
+			hit = (n as AnimationTree).active
+		if hit and n is CollisionObject3D and what != "follow":
+			hit = PhysicsServer3D.body_get_space((n as CollisionObject3D).get_rid()).is_valid()
+		if hit and not what.begins_with("hide:") and not n is CollisionObject3D and not n is AnimationTree:
+			hit = n.process_mode == Node.PROCESS_MODE_INHERIT
 		if hit:
 			out.append(n)
 	return out
@@ -246,6 +255,7 @@ func _process(delta: float) -> void:
 		_last_us = now
 		_cpu0 = _cpu_ms()
 		enabled = true
+		print("perf: measuring")
 		if "--perf-profile" in OS.get_cmdline_user_args() and EngineDebugger.has_profiler(&"scripts"):
 			EngineDebugger.profiler_enable(&"scripts", true)
 		return

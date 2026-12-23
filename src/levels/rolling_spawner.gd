@@ -46,6 +46,8 @@ var _recent: Array[int] = []
 ## Looks picked ahead per role, their meshes building in the background
 ## (TriadMeshBaker), so a spawn costs no merge on the main thread.
 var _looks: Dictionary[String, Array] = {}
+## A body per role, for the first look in `_looks`, being built or ready.
+var _reserve: Dictionary[String, EnemyBody] = {}
 const LOOKS_AHEAD: int = 2
 ## Men left to place in the pack being spawned, and where it came in
 ## (INF: the next man starts a new pack, away from the others).
@@ -80,10 +82,10 @@ func start() -> void:
 	_queue = config.start_count
 	# The first wave: enough of each role in the oven for the opening spawns.
 	var roles: Array[String] = config.men()
+	AttackDog.prefetch()
 	_warm_up(roles)
 	for role: String in roles:
 		_fill_looks(role, LOOKS_AHEAD + (config.start_count if role == "gunman" else 1))
-	AttackDog.prefetch()
 	VoiceBank.preload_all()
 	_timer = 0.5
 	_emit()
@@ -95,6 +97,7 @@ func _warm_up(roles: Array[String]) -> void:
 	for role: String in roles:
 		configs.append(enemy_config(role))
 	RoleWarmup.run(configs)
+	RoleWarmup.dog()
 
 
 ## The squad every spawn joins, with cover sampled over `cover_regions`.
@@ -116,6 +119,7 @@ func _build_squad() -> void:
 
 func stop() -> void:
 	running = false
+	_clear_reserve()
 	_emitted_kills = -1
 	_emitted_left = -1
 	for e: Enemy in enemies:
@@ -210,6 +214,7 @@ func _process(delta: float) -> void:
 				_timer = config.spawn_gap
 			else:
 				_timer = 0.3  # nowhere hidden right now: try again shortly
+	_stock_up()
 	_emit()
 
 
@@ -406,8 +411,7 @@ func _spawn_dog(at: Vector3) -> AttackDog:
 
 func _spawn(role: String, at: Vector3) -> Enemy:
 	var e: Enemy = Enemy.new()
-	e.config = enemy_config(role)
-	e.look = _take_look(role)
+	_dress(e, role)
 	squad.add(e)
 	level.add_child(e)
 	# A little jitter so repeat spawns don't stack, but never into view: at a
@@ -447,6 +451,59 @@ func _relocate(e: Enemy) -> bool:
 	e.velocity = Vector3.ZERO
 	e._stop()
 	return true
+
+
+## What `e` wears and carries, and his body if there's one ready.
+func _dress(e: Enemy, role: String) -> void:
+	e.config = enemy_config(role)
+	var ready: EnemyBody = _reserve.get(role)
+	e.look = _take_look(role)
+	if ready == null:
+		return
+	_reserve.erase(role)
+	if ready.look == e.look:
+		e.body = ready
+	else:
+		ready.free()
+
+
+## Men are put together before they're called for (EnemyBody.build_step), one
+## job a frame, so a spawn doesn't hold up the frame it lands in.
+func _stock_up() -> void:
+	for role: String in _stock_roles():
+		var looks: Array = _looks.get(role, [])
+		if looks.is_empty():
+			continue
+		var next: EnemyBody = _reserve.get(role)
+		if next == null:
+			var look: TriadLook = looks[0]
+			if not EnemyBody.can_build(look):
+				continue
+			next = EnemyBody.new()
+			next.setup(null, enemy_config(role), look)
+			_reserve[role] = next
+			next.build_step()
+			return
+		if not next.is_built():
+			if not next.build_step():
+				next.ready_pieces()
+			return
+
+
+## Whose bodies are worth having ready.
+func _stock_roles() -> Array:
+	return _looks.keys()
+
+
+func _clear_reserve() -> void:
+	for b: EnemyBody in _reserve.values():
+		b.free()
+	_reserve.clear()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_clear_reserve()
 
 
 func _take_look(role: String) -> TriadLook:
