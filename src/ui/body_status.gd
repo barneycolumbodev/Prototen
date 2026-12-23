@@ -354,10 +354,10 @@ func _add_rows(parent: VBoxContainer, title: String, ids: Array[String], color: 
 		parent.add_child(h)
 		var lab: Label = Label.new()
 		lab.text = title if i == 0 else ""
-		lab.custom_minimum_size = Vector2(98, 0)
+		lab.custom_minimum_size = Vector2(105, 0)
 		lab.clip_text = true
 		lab.add_theme_font_override("font", RunUi.DISPLAY)
-		lab.add_theme_font_size_override("font_size", 15)
+		lab.add_theme_font_size_override("font_size", 16)
 		lab.add_theme_color_override("font_color", Color.html(color))
 		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		h.add_child(lab)
@@ -381,7 +381,7 @@ func _make_tile(key: String) -> Button:
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.focus_mode = Control.FOCUS_ALL
 	b.add_theme_font_override("font", RunUi.DISPLAY)
-	b.add_theme_font_size_override("font_size", 15)
+	b.add_theme_font_size_override("font_size", 16)
 	b.add_theme_stylebox_override("focus", _styles["focus"])
 	b.focus_entered.connect(_on_tile_focus.bind(key))
 	b.pressed.connect(_on_tile_pressed.bind(key))
