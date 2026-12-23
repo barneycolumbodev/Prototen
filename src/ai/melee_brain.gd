@@ -323,6 +323,7 @@ func _start_chop() -> void:
 	_windup_damage = 0.0
 	e._stop()
 	e.body.play_chop(cfg.melee_windup)
+	Sfx.play_at(&"hatchet_breath", e.body.head_position(), 2.0, 0.08)
 	e._callout(&"hatchet_charge")
 
 

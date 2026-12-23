@@ -606,6 +606,19 @@ Every gun gets the same loudness per cue (the table `LEVELS`), so a reload never
 
 `python3 raw_assets/audio/likeness.py --materials` compares every material with its own takes and with the others, above 500 Hz. Each one is nearer to itself (0.53 to 0.97) than to any other (0.63 at most, wood and plasterboard). Before, concrete was nearer to plasterboard (0.54) than to itself (0.49).
 
+### 4.14b The mix (polish plan D2, 2026-12-23)
+
+Who is heard, as a table: `data/audio/mix.tres` (`SoundMix`), read by `Sfx`.
+
+- **Order.** Threats to you, your own gun, the hits you land, voices, the rest. Threats (a boss winding up, a dog about to leap, a flamer lighting, a jet diving, a Hatchet Man's breath) have three voices of their own on the `Threat` bus. Your gun has its own four. The world shares twelve: when they run out, the lowest rank goes first, then the quietest and most nearly finished.
+- **Making room.** A threat turns the world and the ambience down 7 dB and the music 9 dB while it lasts (0.9 s at most) and is itself 4 dB up. So does a warning someone shouts (`threat_lines`: the grenade, the chop, the flame, the Gauss shot). Any other shout within 30 m takes 3 dB off the music. Your gun takes 8 dB off rain and machines. All of it is done on buses inside the volume settings, so nothing writes over them.
+- **The Hatchet Man's breath** is new: a sharp breath through the teeth as the blade goes up. His wind-up is unchanged (0.46 s).
+- **A crowd of guns.** The two nearest guns, and any within 12 m, are heard one by one. The rest run into one looping bed placed between them, as loud as they are busy (`GunCrowd`).
+- **Never started at all:** a sound that would reach you under −40 dB, a fourth copy of the same impact while three still sound, a man too far to make out (he keeps his subtitle), a fifth man talking at once. Radios and machines on the map are paused beyond 43 m (`Ambience`), and the three music stems stop when Music is Off.
+- **One compressed voice starts a frame** (`Sfx.voice`). Setting up a decoder is the dearest part of playing a clip, and a blast makes several men cry out together; the others start a frame apart.
+
+Measured in the cloud with eight men firing, music and rain, between 500 Hz and 6 kHz and with your own gun quiet: the breath stands 17 dB over the fight (7 before), the grenade shout 7.5 dB (1 before), a boss charging 3 dB (4 dB under before). [Listen](previews/polish3/d2_mix.ogg). In the same fight on two maps the voices mixed at once went from a mean of 23 to 25 and a worst moment of 33 to 34 down to 19 to 21 and 28 to 29. `raw_assets/audio/build_mix_sfx.py` makes the bed and the breath.
+
 ### 4.15 The bolter (owner, 2026-12-05)
 
 Owner: "a realistic adaptation of a Belisarius Cawl pattern bolter, the standard one that Primaris Marines currently use in the lore, for our operative as a special weapon ... in the full release, we probably will have to change the name ... for now, we can just call it the bolter. The key is that I need it to perform exactly like a bolter does in 40K. And additionally, I need it to be a difficult to wield weapon like the MG42, but probably even more ... based on my strength ... recreate both the full appearance and functionality of a Cawl pattern bolter ... do the method where you do the tracing like you did with the SPAS 12 and the AUG." Then: "Absolutely not an original shape ... exactly a Cawl pattern bolter. Trace it just like the real guns." A novelty weapon that may not make the final cut. **The design and the name are Games Workshop's; both change or get licensed before any release (§13 of CLAUDE.md, CREDITS.md).**

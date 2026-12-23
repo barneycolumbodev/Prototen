@@ -2,6 +2,10 @@ extends GutTest
 ## Playtest 2026-11-05: wrong metal clink on the Chinatown map, no death audio.
 
 
+func before_each() -> void:
+	Sfx.hush()
+
+
 func test_death_cry_picks_by_zone_and_cause() -> void:
 	assert_eq(Enemy.death_cry(&"neck", true, Enemy.State.COMBAT, false, 0.5), &"death_choke")
 	assert_eq(Enemy.death_cry(&"head", true, Enemy.State.COMBAT, false, 0.1), &"death_breath")
@@ -220,3 +224,59 @@ func test_each_map_names_its_ground() -> void:
 	for bank: StringName in [&"impact_water", &"step_water", &"step_tile"]:
 		assert_gt(Sfx.bank(bank).size(), 0, bank)
 	Sfx.map = was
+
+
+## Polish plan D2: with every world voice busy, a tell is still heard and a man
+## hit still beats a round into a wall.
+func test_a_threat_is_heard_through_a_firefight() -> void:
+	for i: int in Sfx.VOICES_3D + 4:
+		Sfx.play_at(&"body_fall", Vector3(i * 3.0, 0, -5))
+	Sfx.play_at(&"boss_charge", Vector3(0, 0, -5))
+	assert_eq(_playing(Sfx._voices_threat, &"boss_charge"), 1)
+	assert_eq(Sfx._voices_threat[0].bus, &"Threat")
+	assert_true(Sfx.is_processing(), "and the world makes room")
+	Sfx.play_at(&"impact_flesh", Vector3(0, 0, -5))
+	assert_eq(_playing(Sfx._voices3d, &"impact_flesh"), 1)
+
+
+func _playing(pool: Array[AudioStreamPlayer3D], bank: StringName) -> int:
+	return pool.filter(func(p: AudioStreamPlayer3D) -> bool: return p.playing and p.stream in Sfx.bank(bank)).size()
+
+
+## Ten men firing from thirty metres are two guns and a bed, not thirty voices.
+func test_a_crowd_of_guns_runs_into_one_bed() -> void:
+	var ear: Camera3D = Camera3D.new()
+	add_child_autofree(ear)
+	ear.make_current()
+	var known: int = 0
+	for round_no: int in 6:
+		for man: int in 10:
+			Sfx.play_at(&"enemy_t56_shot", Vector3(man * 4.0 - 20.0, 0, -30.0))
+		if round_no == 0:
+			known = _playing(Sfx._voices3d, &"enemy_t56_shot")
+		await wait_physics_frames(6)
+	assert_lte(_playing(Sfx._voices3d, &"enemy_t56_shot"), known + Sfx.MIX.guns_heard * Sfx.MIX.voices_per_far_gun)
+	assert_true(Sfx._crowd.playing)
+
+
+## Three men cry out in the frame of one blast: one starts, the others follow a
+## frame apart, a far one not at all, and a cut one never.
+func test_one_voice_starts_a_frame() -> void:
+	var ear: Camera3D = Camera3D.new()
+	add_child_autofree(ear)
+	ear.make_current()
+	var men: Array[AudioStreamPlayer3D] = []
+	for i: int in 4:
+		var m: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
+		m.stream = Sfx.bank(&"death_scream")[0]
+		m.max_distance = 90.0
+		add_child_autofree(m)
+		m.position = Vector3(0, 0, -4.0 if i < 3 else -85.0)
+		men.append(m)
+	await wait_process_frames(1)
+	for m: AudioStreamPlayer3D in men:
+		Sfx.voice(m)
+	Sfx.cut_voice(men[2])
+	assert_eq(men.map(func(m: AudioStreamPlayer3D) -> bool: return m.playing), [true, false, false, false])
+	await wait_process_frames(2)
+	assert_eq(men.map(func(m: AudioStreamPlayer3D) -> bool: return m.playing), [true, true, false, false])
