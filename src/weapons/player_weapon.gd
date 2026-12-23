@@ -102,6 +102,9 @@ class Slot:
 		rounds.clear()
 		for a: AmmoData in data.ammo_types:
 			rounds.append(a.apply_to(data))
+		if data.bow:
+			for h: ArrowData in data.bow.heads:
+				rounds.append(ArrowFlight.build_round(data, h))
 
 	## Round data for load `index` (the gun's own data if it has no shell types).
 	func round_for(index: int) -> WeaponData:
@@ -136,6 +139,7 @@ const CHAMBER_SPENT: int = 2
 	preload("res://data/weapons/fenrir.tres"),
 	preload("res://data/weapons/kestrel.tres"),
 	preload("res://data/weapons/flamethrower.tres"),
+	preload("res://data/weapons/ironstave.tres"),
 ]
 @export var rig_paths: Array[NodePath] = [^"../Head/Camera3D/Viewmodel", ^"../Head/Camera3D/ViewmodelMG42",
 		^"../Head/Camera3D/ViewmodelSaiga", ^"../Head/Camera3D/ViewmodelRail", ^"../Head/Camera3D/ViewmodelM14",
@@ -144,7 +148,7 @@ const CHAMBER_SPENT: int = 2
 		^"../Head/Camera3D/ViewmodelAUG", ^"../Head/Camera3D/ViewmodelSPAS12", ^"../Head/Camera3D/ViewmodelMagnum",
 		^"../Head/Camera3D/ViewmodelMP40", ^"../Head/Camera3D/ViewmodelBolter",
 		^"../Head/Camera3D/ViewmodelFenrir", ^"../Head/Camera3D/ViewmodelKestrel",
-		^"../Head/Camera3D/ViewmodelFlamethrower"]
+		^"../Head/Camera3D/ViewmodelFlamethrower", ^"../Head/Camera3D/ViewmodelIronstave"]
 @export var input_enabled: bool = true
 @export var wheel_config: WeaponWheelConfig = preload("res://data/input/weapon_wheel.tres")
 
@@ -266,6 +270,8 @@ var _plasma_flash: float = 0.0
 ## fuel and LT lights it. `FuelHose` has the levers, the nozzle flame and the roar.
 var igniter_shut: bool = false
 var _hose: FuelHose
+## The bow (WeaponData.bow): the draw, the heads, the Call, the fold (docs/design.md §4.19).
+var bow: BowControl
 ## Lever action (WeaponData.lever_action): wait before the stroke starts
 ## (-1 none), progress through it (0..1, -1 = lever home), whether the hammer
 ## is down (fired, not yet cocked), and the beats already played this stroke.
@@ -306,6 +312,7 @@ var _switch_boost: float = 1.0
 func _ready() -> void:
 	_rng.randomize()
 	_player = get_parent() as Player
+	bow = BowControl.new(self)
 	_player.respawned.connect(_reset_akimbo)
 	for i: int in loadout.size():
 		var rig: ViewmodelRig = get_node(rig_paths[i]) as ViewmodelRig
@@ -401,6 +408,8 @@ func selected_ammo() -> AmmoData:
 func round_data() -> WeaponData:
 	if mechanism.under_selected:
 		return data.underbarrel
+	if data.bow:
+		return active_slot().rounds[bow.head]
 	return active_slot().round_for(mechanism.chamber_ammo)
 
 
@@ -420,6 +429,10 @@ func select_ammo(step: int) -> void:
 		_play(&"igniter", -4.0)
 		motion.jolt(Vector3(0, 0.001, 0), Vector3(0, 0, 0.8))
 		Rumble.play(&"light_tap")
+		return
+	if step != 0 and data.bow:
+		if not bow.drawing:
+			bow.select(step)
 		return
 	if not has_shell_types() or step == 0:
 		return
@@ -514,6 +527,7 @@ func suspend_for_hunter() -> void:
 	plasma_charging = false
 	plasma_held = 0.0
 	_stop_plasma_voice()
+	bow.drop()
 	laser.hide_laser()
 	smoke.hide()
 
@@ -1319,6 +1333,9 @@ func _activate(index: int) -> void:
 	bloom = 0.0
 	sustained = 0.0
 	apply_tuning()
+	bow.drop()
+	if data.bow:
+		bow.wake()
 	if laser:
 		laser.set_data(data)
 	weapon_changed.emit(data)
@@ -1514,6 +1531,13 @@ func _physics_process(delta: float) -> void:
 		pull = _plasma_trigger(delta, held, pull, blocked or wheel_open)
 		held = false
 		_player.sprint_blocked = aim_held or plasma_charging
+	if data.bow:
+		# Held: the string comes back. Let go: it leaves.
+		if reload and bow.on_x():
+			reload = false
+		pull = bow.trigger(delta, held, pull, blocked or wheel_open)
+		held = false
+		_player.sprint_blocked = aim_held or bow.drawing
 
 	if data.overdrive_marks > 0:
 		if mechanism.overdrive_rounds > 0 and aim_held and ads >= 0.5 and not blocked \
@@ -1601,6 +1625,8 @@ func _update_spread(r: WeaponData, powered: bool) -> void:
 	if data.wield_strength > 0.0:
 		# Too heavy for the arms: the cone opens (the hip more than the shoulder).
 		spread *= lerpf(strained(data.strain_spread), strained(data.strain_spread * 0.5), ads)
+	if data.bow:
+		spread *= bow.spread_scale(ads)
 	if hold_fire == &"sidearm" and _player.clinch:
 		# The wrist braced on his shoulder.
 		spread *= lerpf(_player.clinch.cfg.shield_hip_spread, 1.0, ads)
@@ -1655,6 +1681,8 @@ func _process(delta: float) -> void:
 		look = lerpf(1.0, sens, a) / zoom
 	_player.look_scale = look * carry_scale(data.carry_turn_scale)
 	_player.move_scale = lerpf(1.0, data.ads_move_speed, a) * carry_scale(data.carry_speed_scale)
+	if data.bow:
+		_player.move_scale *= lerpf(1.0, data.bow.draw_move_scale, bow.amount)
 	_player.sprint_scale = carry_scale(data.carry_sprint_scale)
 	_player.jump_scale = carry_scale(data.carry_jump_scale)
 	if _player.aim_assist:
@@ -1704,6 +1732,13 @@ func _process(delta: float) -> void:
 		aim_x = aim_x.interpolate_with(bead, k)
 		var roll: Basis = Basis(Vector3.RIGHT, angle * k)
 		hip_x *= Transform3D(roll, data.grip_pivot - roll * data.grip_pivot)
+	if data.bow:
+		# Leaned over at the hip, all but upright at the eye, turning about the arrow or the sight line.
+		hip_x.origin += data.bow.draw_shift * bow.amount
+		hip_x *= Transform3D(Basis(Vector3.RIGHT, deg_to_rad(data.bow.hip_cant_deg)), Vector3.ZERO)
+		var lean: Basis = Basis(Vector3.RIGHT, deg_to_rad(data.bow.aim_cant_deg))
+		var line: Vector3 = data.ads_look_target
+		aim_x *= Transform3D(lean, line - lean * line)
 	s.rig.transform = s.motion.compose(hip_x, aim_x, shoulder)
 	if mechanism.recovery_left > 0.0:
 		# Pitch in camera space so the canted gun kicks up and unwinds together.
@@ -1822,6 +1857,10 @@ func _process(delta: float) -> void:
 		_update_pump(delta, s)
 	if data.plasma:
 		_update_plasma(delta, s)
+	if data.bow:
+		var busy: bool = is_switching() or stowed or _player.is_mantling() or not _player.hand_free(&"left", self) \
+				or not _player.hand_free(&"right", self) or hand_k > 0.05
+		bow.frame(delta, s, busy, pose == 1)
 	if data.fuel:
 		_update_hose(delta, s)
 	elif _hose:
@@ -2036,6 +2075,8 @@ func _fire(secondary: bool = false) -> void:
 	var paired: bool = not secondary and mechanism.last_shot_rounds == 2
 	# The round that just left: the load that was in the chamber.
 	var r: WeaponData = data.underbarrel if secondary else active_slot().round_for(mechanism.fired_ammo)
+	if data.bow:
+		r = active_slot().rounds[bow.head]
 	var shell: AmmoData = active_slot().ammo(mechanism.fired_ammo)
 	var cam: Camera3D = _player.camera()
 	var eye: Transform3D = cam.global_transform
@@ -2089,6 +2130,8 @@ func _fire(secondary: bool = false) -> void:
 		var to_f: Vector3 = Ballistics.random_in_cone((_view_point(eye.origin, forward, 60.0) - from_f).normalized(), spread, _rng)
 		var fast: float = r.fuel.speed * lerpf(1.0, r.fuel.braced_speed, ads_visual()) * (r.fuel.overpressure_speed if powered else 1.0)
 		FuelFire.get_for(self).spray(r, from_f, muzzle.origin, to_f * fast + _player.velocity * 0.6, fuel_lit(), _player)
+	elif r.bow:
+		bow.loose(r, eye.origin, forward, muzzle.origin, spread, _rng)
 	elif r.grenade:
 		_launch(r, muzzle.origin, forward)
 	elif r.bolt:
@@ -2126,6 +2169,8 @@ func _fire(secondary: bool = false) -> void:
 	# Recoil is the round's momentum: for a railgun it goes with speed, √power;
 	# for plasma, with the charge that left.
 	var strength: float = sqrt(power) if r.plasma == null else r.plasma.recoil(plasma_shot_charge)
+	if r.bow:
+		strength = bow.recoil()
 	var control: float = mechanism.recovery_kick if secondary else recoil_scale()
 	var s: float = lerpf(1.0, r.ads_recoil_scale, a) * strength * control
 	if powered:
@@ -2151,7 +2196,7 @@ func _fire(secondary: bool = false) -> void:
 	if data.belt_jiggle > 0.0:
 		_belt_shake.kick(Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf_range(0.2, 1.0), _rng.randf_range(-1.0, 1.0)) * data.belt_jiggle)
 
-	if r.fuel == null:
+	if r.fuel == null and r.bow == null:
 		Fx.muzzle_flash(muzzle, r, true)
 	if paired:
 		Fx.muzzle_flash(left_muzzle, r, true)
@@ -2184,6 +2229,13 @@ func _fire(secondary: bool = false) -> void:
 
 
 func _play_report(r: WeaponData, power: float, secondary: bool, paired: bool) -> void:
+	if r.bow:
+		# A tap is a slap of the string; a full draw is the whole frame letting go.
+		if bow.shot_amount < 0.45:
+			_play(&"snap", lerpf(-5.0, 0.0, bow.shot_amount / 0.45))
+		else:
+			_play(&"shot", lerpf(-3.0, 1.5, bow.shot_amount))
+		return
 	var loud: float = lerpf(0.35, 1.0, plasma_shot_charge) if r.plasma else lerpf(0.55, 1.0, power)
 	Sfx.play_shot(r, secondary or _tail_cooldown <= 0.0, linear_to_db(loud) + (r.akimbo_report_db if paired else 0.0))
 	if _tail_cooldown <= 0.0:

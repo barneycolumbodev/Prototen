@@ -43,6 +43,7 @@ POOL = [
     (W, "fenrir", ["precision", "close", "heavy"], 0.8, 4, False, "SCAR-UH Fenrir fires slow, heavy bursts. D-pad up selects the single 10-gauge shot. It reloads on its own.", {}, {}),
     (W, "kestrel", ["precision", "heavy"], 0.8, 4, False, "AMR-50 Kestrel. A semi-auto .50 BMG with a 6× rangefinding scope. Hits hard. Aim for the HK-09 scanner.", {}, {}),
     (W, "flamethrower", ["close", "heavy"], 0.7, 5, False, "Type 1-1 flamethrower. RT pours burning fuel that sticks to men and floors. D-pad up shuts the igniter: soak them first, light it with LT.", {}, {}),
+    (W, "ironstave", ["precision", "stealth", "heavy"], 0.8, 4, False, "WB-4 Ironstave warbow. Hold RT to draw. A full draw nails men to walls. X calls every arrow back through whoever's in the way; D-pad up changes the head.", {}, {}),
     # ---------------------------------------------------------- actives (mk1, mk2 overrides)
     (P, "rx9_reflex_overclock", ["precision", "mobility"], 1.0, 1, False, "",
      {"charge_max": 4.0, "world_scale": 0.4, "regen_per_s": 0.3},
@@ -185,7 +186,7 @@ DOCTRINES = [
      ["sx8_urticating_setae", "cw7_crosswire"], "precision", "tech",
      ["sx8_urticating_setae", "cw7_crosswire", "fc1_fire_control", "dt2_dual_band_relay", "dg3_dexterity_grafts",
       "vs1_vestibular_stabilizer", "sr3_recoil_struts", "cb1_carbon_sheathing"],
-     ["m14p", "governor", "aug", "rail_carbine"], (0.92, 0.84, 0.42, 1.0)),
+     ["m14p", "governor", "aug", "rail_carbine", "ironstave"], (0.92, 0.84, 0.42, 1.0)),
     ("Handler", "Remote tech and arc chains: cortical uplink, betavoltaic power cell, mesh relay. Feeds tech and precision.",
      ["nl3_cortical_uplink", "pc3_power_cell", "mr1_mesh_relay"],
      ["sd3_shrike_drone", "ad2_arc_projector", "cw7_crosswire", "ps2_acoustic_lure"], "tech", "precision",

@@ -119,6 +119,11 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 ## values live in the PlasmaData; recoil and kick here are the full-charge
 ## values (PlasmaData.recoil scales them).
 @export var plasma: PlasmaData
+## A bow (the WB-4 Ironstave): hold the trigger to draw, let go to loose
+## (docs/design.md §4.19). The arrows fly through ArrowFlight.
+@export var bow: BowData
+## What this round is, when it's an arrow (ArrowFlight.build_round).
+var arrow: ArrowData
 
 @export_group("Bolt")
 ## A bolter (docs/design.md §4.15): each shot launches a mass-reactive bolt

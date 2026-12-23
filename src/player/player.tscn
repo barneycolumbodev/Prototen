@@ -1,4 +1,4 @@
-[gd_scene load_steps=22 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://src/player/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://src/player/viewmodel_rig.gd" id="2_rig"]
@@ -19,6 +19,7 @@
 [ext_resource type="Resource" path="res://data/player/viewmodel_fenrir.tres" id="59_vmfenrir"]
 [ext_resource type="Resource" path="res://data/player/viewmodel_kestrel.tres" id="60_vmkestrel"]
 [ext_resource type="Resource" path="res://data/player/viewmodel_flamethrower.tres" id="61_vmflame"]
+[ext_resource type="Resource" path="res://data/player/viewmodel_ironstave.tres" id="62_vmbow"]
 
 [sub_resource type="CapsuleShape3D" id="capsule"]
 radius = 0.4
@@ -145,6 +146,12 @@ visible = false
 script = ExtResource("2_rig")
 config = ExtResource("61_vmflame")
 model_paths = PackedStringArray("res://assets/weapons/flamethrower/flamethrower.gltf", "res://assets/characters/fp_arms_flamethrower/fp_arms_flamethrower.gltf")
+
+[node name="ViewmodelIronstave" type="Node3D" parent="Head/Camera3D"]
+visible = false
+script = ExtResource("2_rig")
+config = ExtResource("62_vmbow")
+model_paths = PackedStringArray("res://assets/weapons/ironstave/ironstave.gltf", "res://assets/characters/fp_arms_ironstave/fp_arms_ironstave.gltf")
 
 [node name="Weapon" type="Node" parent="."]
 script = ExtResource("6_weapon")

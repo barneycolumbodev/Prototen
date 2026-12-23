@@ -16,6 +16,7 @@ const OCULARS: Dictionary[String, Vector3] = {
 # Guns whose atlas is painted all over: the brushed scoring would read as wood grain.
 const PAINTED: Dictionary[String, float] = {
 	"flamethrower": 0.16,
+	"ironstave": 0.2,
 }
 # Only opaque, stationary finishes. The rig still owns all lamps, loaded
 # rounds, LEDs, reticles, glass, and the separate blood passes on blades.

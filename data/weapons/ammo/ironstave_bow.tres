@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="BowData" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://src/weapons/bow/bow_data.gd" id="1"]
+[ext_resource type="Script" path="res://src/weapons/bow/arrow_data.gd" id="0"]
+[ext_resource type="Resource" path="res://data/weapons/ammo/arrow_razor.tres" id="r1"]
+[ext_resource type="Resource" path="res://data/weapons/ammo/arrow_rhino.tres" id="r2"]
+[ext_resource type="Resource" path="res://data/weapons/ammo/arrow_breaker.tres" id="r3"]
+[ext_resource type="Resource" path="res://data/weapons/ammo/arrow_winch.tres" id="r4"]
+
+[resource]
+script = ExtResource("1")
+heads = Array[ExtResource("0")]([ExtResource("r1"), ExtResource("r2"), ExtResource("r3"), ExtResource("r4")])
+draw_time = 0.62
+draw_strength = 1.0
+strength_share = 0.5
+tap_time = 0.13
+stack = 1.7
+snap_power = 0.5
+steady_time = 2.6
+shake_deg = 0.55
+slack_spread = 1.7
+draw_move_scale = 0.86
+overwound_draw = 1.4
+overwound_speed = 1.12
+full_speed = 138.0
+zero_range = 45.0
+snap_recoil = 0.45
+unfold_time = 0.5
+staff_time = 0.2
+fold_time = 0.26
+limb_hinge = Vector3(0.055, 0.262, 0)
+tip_hinge = Vector3(-0.087, 0.463, 0)
+string_tip = Vector3(-0.175, 0.62, 0)
+limb_fold_deg = -215.24
+tip_fold_deg = 180.0
+hip_cant_deg = 38.0
+aim_cant_deg = 9.0
+draw_shift = Vector3(-0.015, 0.012, 0.03)

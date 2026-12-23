@@ -1006,6 +1006,12 @@ func _settled() -> bool:
 	return true
 
 
+## The bone an arrow through `zone` holds him by.
+func pin_bone(zone: StringName, point: Vector3) -> PhysicalBone3D:
+	_ensure_ragdoll()
+	return _nearest_body(zone, point)
+
+
 func _nearest_body(zone: StringName, point: Vector3) -> PhysicalBone3D:
 	var spec: Array = ZONES.get(zone, [])
 	var bone: StringName = spec[0] if not spec.is_empty() else &"chest"

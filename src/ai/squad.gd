@@ -541,6 +541,28 @@ func on_ambush_witness(victim: Enemy) -> void:
 			e.morale = maxf(0.0, e.morale - 0.12)
 
 
+## One of theirs is nailed to a wall in front of them (docs/design.md §4.19).
+## Everyone who sees it stops dead for a moment; some of them don't start again.
+func on_pinned(victim: Enemy, at: Vector3, bow: BowData) -> void:
+	_prune()
+	var nearest: Enemy
+	var best: float = INF
+	for e: Enemy in members:
+		if not is_instance_valid(e) or not e.alive or e == victim or e.boss or e.held or e.clinched or e.nailed:
+			continue
+		var d: float = e.global_position.distance_to(at)
+		if d > bow.dread_range or not _can_see(e, at):
+			continue
+		e.on_dread(bow.dread * lerpf(1.0, 0.3, d / bow.dread_range), bow.stare_time * randf_range(0.6, 1.3))
+		if d < best and not e.out_of_fight():
+			best = d
+			nearest = e
+	if nearest:
+		# "He's a machine!" / "He's not human! Run!" / "We can't beat him! Go!"
+		var lines: Array[int] = [2, 4, 6]
+		callout(nearest, &"flee", true, lines[randi() % lines.size()])
+
+
 # ------------------------------------------------------------------ the hunt
 
 func _physics_process(delta: float) -> void:

@@ -1196,3 +1196,15 @@ Design §4.18. [On the docks](previews/flamethrower_docks.jpg) · [Poured cold, 
 - **Feel:** is it too strong? Is 7.5 s a tank right? Does your own fire hurt you enough, or too much? Is it too heavy?
 - **Listen:** does the roar sit well with voices and music over it?
 - Notes from the owner:
+
+## 2026-12-23 — The Ironstave warbow (waiting for the owner)
+
+Design §4.19. [Pinned](previews/ironstave_pin.jpg) · [Unfolding](previews/ironstave_unfold.jpg) · [Sound](previews/ironstave_sound_preview.ogg).
+
+- **Get it:** hold Y, point to Special, D-pad right past the flamethrower. In Survival it can drop from wave 4.
+- **Try:** a full draw at a man with a wall behind him, while his friends watch. Then three or four arrows in different men, and press X.
+- **Up close:** tap RT instead of holding it. Is it enough to stay alive with?
+- **Heads (D-pad up):** RHINO through a line of men or into a Hunter-Killer. BREAKER in a doorway, then X. WINCH into a man near another man, or into a wall and wait.
+- **Feel:** is the draw heavy but not slow? Does the clunk at full draw land? Is the kick enough?
+- **Too strong?** The Call can keep the quiver full. If it never runs dry, say so.
+- Notes from the owner:

@@ -207,6 +207,10 @@ var clinched: bool = false
 ## Pinned with a snatched Fire Axe or Cleaver embedded in shoulder/chest (awaiting LT wrench/rip).
 var melee_embedded: bool = false
 var _embed_thrash: float = 0.0
+## Arrows standing in him (null until the first), and nailed to a wall by one
+## of them (docs/design.md §4.19).
+var arrows: ArrowWounds
+var nailed: bool = false
 ## His wrist was caught in the chop's wind-up (the parry-clinch).
 var parried: bool = false
 var _clinch_thrash: float = 0.0
@@ -688,6 +692,7 @@ func launch(v: Vector3, from: Node, morale_loss: float, gravity: float, tumble_d
 		damage: float = 0.0, max_speed: float = 10.0, wall_slam_damage: float = 0.0, domino: DropkickConfig = null) -> void:
 	if not alive or held or clinched or melee_embedded or _thrown_speed > 0.0 or boss:
 		return
+	unnail()
 	var was_winding_up: bool = melee != null and melee.is_winding_up()
 	if melee:
 		melee.reset()
@@ -938,7 +943,7 @@ func brace_against(from: Vector3, cfg: ClinchConfig) -> float:
 ## Keep paired actors, scripted flight and anchored hardware intact.
 func can_displace() -> bool:
 	return alive and not boss and not held and not clinched and not engulfed \
-			and not melee_embedded and not launched and _thrown_speed <= 0.0 \
+			and not melee_embedded and not nailed and not launched and _thrown_speed <= 0.0 \
 			and state != State.SURRENDER and not (mg and mg.is_stationary()) \
 			and not (jet and jet.phase in [JetBrain.Phase.LOOP, JetBrain.Phase.SPIN])
 
@@ -1037,6 +1042,7 @@ func in_air() -> bool:
 func clinch_grab(by: Node) -> bool:
 	if not alive or clinched or held or engulfed or boss:
 		return false
+	unnail()
 	parried = melee != null and melee.is_winding_up()
 	clinched = true
 	if jet:
@@ -1366,7 +1372,7 @@ func pop_weapon(by: Node, _force: bool = false) -> SnatchableWeapon:
 	if sw == null:
 		return null
 	Sfx.play_at(&"snatch_pop", at, 1.0, 0.1)
-	if alive and not clinched and not melee_embedded and not launched and not passive:
+	if alive and not clinched and not melee_embedded and not nailed and not launched and not passive:
 		morale -= 0.28
 		if morale < 0.45 and p and global_position.distance_to(p.global_position) < 16.0:
 			_enter(State.SURRENDER)
@@ -1386,6 +1392,7 @@ func can_be_melee_embedded() -> bool:
 func melee_embed_lock(by: Node, _hit_at: Vector3, _zone: StringName) -> void:
 	if not can_be_melee_embedded():
 		return
+	unnail()
 	melee_embedded = true
 	if jet:
 		jet.cut_out()
@@ -1514,6 +1521,7 @@ func _through_glass(pre_knock: Vector3, pre_velocity: Vector3) -> bool:
 func seize(by: Node) -> bool:
 	if not alive or held or boss:
 		return false
+	unnail()
 	held = true
 	if jet:
 		jet.cut_out()
@@ -1567,6 +1575,7 @@ func release(throw_velocity: Vector3, by: Node) -> void:
 func engulf(by: Node) -> bool:
 	if not alive or engulfed or held or boss:
 		return false
+	unnail()
 	engulfed = true
 	if melee:
 		melee.reset()
@@ -2085,6 +2094,124 @@ func sever(seg: StringName, velocity_out: Vector3, destroy: bool, hit: Ballistic
 	return true
 
 
+# ------------------------------------------------------------------ arrows (docs/design.md §4.19)
+
+## The segment that takes each zone with it when it's cut off.
+const ZONE_SEGMENT: Dictionary[StringName, StringName] = {
+	&"head": &"head", &"neck": &"head",
+	&"l_upper_arm": &"upper_arm_L", &"l_forearm": &"forearm_L", &"l_hand": &"hand_L",
+	&"r_upper_arm": &"upper_arm_R", &"r_forearm": &"forearm_R", &"r_hand": &"hand_R",
+	&"l_thigh": &"thigh_L", &"l_shin": &"shin_L", &"l_foot": &"shin_L",
+	&"r_thigh": &"thigh_R", &"r_shin": &"shin_R", &"r_foot": &"shin_R",
+}
+
+
+func zone_severed(zone: StringName) -> bool:
+	return ZONE_SEGMENT.has(zone) and body.severed.has(ZONE_SEGMENT[zone])
+
+
+## One went in and stayed in.
+func arrow_stood(a: ArrowFlight.Arrow, hit: BallisticHit, power: float, dir: Vector3) -> void:
+	if boss or not alive:
+		return
+	if arrows == null:
+		arrows = ArrowWounds.new(self)
+	arrows.stood(a, hit, power, dir)
+
+
+## One went through him and on.
+func arrow_passed(a: ArrowFlight.Arrow, _hit: BallisticHit) -> void:
+	if not boss:
+		bleed_dps += a.head.bleed_dps * 0.6
+
+
+## Called home, broken off, or left behind in the wall.
+func arrow_gone(a: ArrowFlight.Arrow) -> void:
+	if arrows:
+		arrows.gone(a)
+
+
+## The head tore a hand or a forearm off on its way out.
+func arrow_tears_off(zone: StringName, hit: BallisticHit) -> void:
+	sever(ZONE_SEGMENT[zone], hit.direction * 6.0 + Vector3.UP * 2.0, false, hit, zone)
+
+
+## Nailed up: he drops what he's holding and stays where he is.
+func nail_down(by: Node) -> void:
+	nailed = true
+	if jet:
+		jet.cut_out()
+	_knock = Vector3.ZERO
+	velocity = Vector3.ZERO
+	if melee:
+		melee.reset()
+	if flamer:
+		flamer.reset()
+	if mg:
+		mg.on_disrupted()
+	_release_token()
+	_stop()
+	if has_gun and flamer == null:
+		pop_weapon(by, false)
+	(get_node(^"Capsule") as CollisionShape3D).disabled = true
+	body.set_stance(&"gut")
+	body.set_aim(0.0, 0.0, 0.0)
+	morale = minf(morale, 0.1)
+	vocal(&"death_scream", 2.0, 0.08)
+
+
+func nail_up() -> void:
+	if not nailed:
+		return
+	nailed = false
+	(get_node(^"Capsule") as CollisionShape3D).disabled = false
+	velocity = Vector3.ZERO
+
+
+func unnail() -> void:
+	if arrows:
+		arrows.free_nail()
+
+
+## Pulled himself off the wall.
+func tore_free(damage: float) -> void:
+	health -= damage
+	_pain_cooldown = 1.2
+	vocal(&"death_scream", 1.0, 0.1)
+	if health <= 0.0:
+		die(null, &"chest", &"bleed")
+		return
+	body.play_stumble()
+	if state != State.CRAWL:
+		_enter(State.FLEE)
+
+
+func _update_nailed(delta: float) -> void:
+	_update_bleeders(delta)
+	_update_burn(delta)
+	if not alive:
+		return
+	if flamer:
+		flamer.tick(delta)
+		if not alive:
+			return
+	health -= bleed_dps * delta
+	if health <= 0.0:
+		_bleed_out()
+		return
+	arrows.frame(delta)
+
+
+## Something in front of him he'd rather not have seen: a man on the end of an
+## arrow. `stare`: seconds he forgets what he was doing.
+func on_dread(loss: float, stare: float) -> void:
+	if not alive or boss or nailed or held or clinched:
+		return
+	morale -= loss * (0.55 if config.officer else 1.0)
+	if stare > 0.0 and not passive and state != State.CRAWL and state != State.FLEE:
+		disorient(stare)
+
+
 # ------------------------------------------------------------------ plasma (docs/design.md §4.9)
 
 ## A plasma bolt hit `part` square on. `charge`: the shot's 0..1. Returns
@@ -2472,6 +2599,7 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot", attac
 		gear.on_death()
 	clinched = false
 	melee_embedded = false
+	nailed = false
 	state_before_death = state
 	_enter(State.DEAD)
 	_leave_lists()
@@ -2520,6 +2648,8 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot", attac
 		if hit.weapon.kill_pitch > 0.0:
 			var back := -global_basis.z
 			body.buckle_knee(back, pitch * back.dot(away))
+	if arrows:
+		arrows.on_death()
 	body.ragdoll_frozen.connect(_on_frozen, CONNECT_ONE_SHOT)
 	create_tween().tween_method(body.set_rim, 1.0, 0.0, 0.8)
 	Sfx.play_at(&"body_fall", global_position + Vector3.UP * 0.5, -2.0, 0.1)
@@ -2645,6 +2775,9 @@ func _physics_process(delta: float) -> void:
 	if melee_embedded:
 		_update_melee_embedded(delta)
 		return
+	if nailed:
+		_update_nailed(delta)
+		return
 	if held or _thrown_speed > 0.0:
 		if flamer:
 			flamer.tick(delta)
@@ -2669,6 +2802,8 @@ func _physics_process(delta: float) -> void:
 		# Crawling wounded moan as they drag themselves away.
 		_pain_cooldown = _rng.randf_range(3.5, 6.5)
 		vocal(&"death_groan", -9.0)
+	if arrows:
+		arrows.step(delta)
 	_update_burn(delta)
 	_update_agony(delta)
 	if alive and (arm_lost or _buckle_left > 0.0):
@@ -3633,6 +3768,8 @@ func _move(delta: float, rescue_velocity: Vector3 = Vector3.INF) -> void:
 				speed = 0.0
 		if limping and state != State.CRAWL:
 			speed *= 0.5
+		if arrows:
+			speed *= arrows.pace()
 	var want: Vector3 = Vector3.ZERO
 	if speed > 0.0 and not nav.is_navigation_finished():
 		var next: Vector3 = nav.get_next_path_position()
@@ -3668,7 +3805,7 @@ func _move(delta: float, rescue_velocity: Vector3 = Vector3.INF) -> void:
 		want = rescue_velocity
 	if burn_left <= 0.0 and want != Vector3.ZERO and _knock.length_squared() < 0.01:
 		want = FuelFire.steer(global_position, want)
-	if stun_left > 0.0:
+	if stun_left > 0.0 or (arrows and arrows.root_left > 0.0):
 		want = Vector3.ZERO
 	if want == Vector3.ZERO and absf(velocity.x) < 0.001 and absf(velocity.z) < 0.001 \
 			and is_on_floor() and _knock.length_squared() < 0.0001 and not launched \

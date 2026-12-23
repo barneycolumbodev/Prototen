@@ -358,7 +358,7 @@ class ScopeView:
 
 class Reticle:
 	extends Control
-	enum Shape { CROSS, CIRCLE, DOT, LAUNCHER }
+	enum Shape { CROSS, CIRCLE, DOT, LAUNCHER, BOW }
 	var shape: Shape = Shape.CROSS
 	var color: Color = ReticleStyle.SEAGLASS
 	var gap_px: float = 6.0
@@ -384,6 +384,14 @@ class Reticle:
 	var fcs_alpha: float = 0.0
 	var locks := PackedVector2Array()
 	var sweep_radius: float = 0.0
+	## The Ironstave: how far the string is back (0..1), whether the drum has
+	## clunked, the head's colour, an arrow just caught (1 fading to 0), and
+	## how far below the centre the arrow comes down at this range (pixels).
+	var draw_amount: float = 0.0
+	var draw_set: bool = false
+	var draw_color: Color = Color.WHITE
+	var draw_catch: float = 0.0
+	var draw_drop: float = 0.0
 	const MARKER_SEC: float = 0.28
 
 	var _d_shape: int = -1
@@ -401,10 +409,15 @@ class Reticle:
 	var _d_ftext: String = ""
 	var _d_fsub: String = ""
 	var _d_falpha: float = -1.0
+	var _d_draw: Vector4 = Vector4.INF
+	var _d_dcolor: Color = Color(-1, -1, -1, -1)
+	var _pop: float = 0.0
 
 	func _process(delta: float) -> void:
 		if marker_time > 0.0:
 			marker_time = maxf(0.0, marker_time - delta)
+		_pop = move_toward(_pop, 1.0, delta / 0.12) if draw_set else 0.0
+		var string_now := Vector4(draw_amount, _pop, draw_catch, draw_drop)
 		# Redrawn only when something it shows changed (optimization overhaul U-07).
 		if int(shape) != _d_shape or color != _d_color or absf(gap_px - _d_gap) > 0.05 \
 				or absf(alpha - _d_alpha) > 0.002 or marker_time != _d_mtime \
@@ -412,7 +425,10 @@ class Reticle:
 				or aim_offset != _d_offset \
 				or size != _d_size or impact_px != _d_impact or impact_text != _d_itext \
 				or impact_safe != _d_isafe or fcs_text != _d_ftext or fcs_sub != _d_fsub \
-				or absf(fcs_alpha - _d_falpha) > 0.002:
+				or absf(fcs_alpha - _d_falpha) > 0.002 \
+				or not string_now.is_equal_approx(_d_draw) or draw_color != _d_dcolor:
+			_d_draw = string_now
+			_d_dcolor = draw_color
 			_d_shape = int(shape)
 			_d_color = color
 			_d_gap = gap_px
@@ -448,13 +464,42 @@ class Reticle:
 			draw_string(ThemeDB.fallback_font, badge + Vector2(-10, 5), str(i + 1),
 					HORIZONTAL_ALIGNMENT_CENTER, 20, 14, tint)
 
+	## Two limbs either side of the aim point: they close in and lengthen as the
+	## string comes back, and brighten when the drum clunks. A caught arrow
+	## flashes them. Below the centre, past the range the sight is set for: the
+	## mark the arrow comes down on.
+	func _draw_bow(c: Vector2, col: Color, shadow: Color) -> void:
+		var pull: float = maxf(clampf(draw_amount * 5.0, 0.0, 1.0), clampf(draw_catch * 3.0, 0.0, 1.0))
+		var a: float = maxf(alpha, pull)
+		if a < 0.01:
+			return
+		var ink: Color = Color(shadow, 0.74 * a)
+		var ready: float = 1.0 - pow(1.0 - _pop, 3.0)
+		var lit: Color = Color(col, 0.92 * a).lerp(Color(draw_color.lerp(Color.WHITE, 0.35), a), maxf(ready, draw_catch * 2.0))
+		var r: float = lerpf(maxf(gap_px + 9.0, 26.0), 15.0, draw_amount) + 5.0 * sin(_pop * PI) + 9.0 * draw_catch
+		var half: float = lerpf(0.34, 0.95, draw_amount)
+		var width: float = lerpf(1.6, 2.8, ready)
+		for side: float in [0.0, PI]:
+			draw_arc(c, r, side - half, side + half, 20, ink, width + 2.2, true)
+			draw_arc(c, r, side - half, side + half, 20, lit, width, true)
+		if alpha > 0.01:
+			draw_circle(c, 2.4, shadow, true, -1.0, true)
+			draw_circle(c, 1.5, col, true, -1.0, true)
+		if draw_drop > 5.0:
+			var at: Vector2 = c + Vector2(0.0, draw_drop)
+			var mark := PackedVector2Array([at + Vector2(-5, 5), at, at + Vector2(5, 5)])
+			draw_polyline(mark, ink, 3.8, true)
+			draw_polyline(mark, lit, 1.7, true)
+
 	func _draw() -> void:
 		var c: Vector2 = size * 0.5 + aim_offset
 		if sweep_radius > 0.0:
 			_draw_marks(c)
 		var col: Color = Color(color.r, color.g, color.b, 0.92 * alpha)
 		var shadow: Color = Color(0, 0, 0, 0.74 * alpha)
-		if alpha > 0.01:
+		if shape == Shape.BOW:
+			_draw_bow(c, Color(color, 0.92 * alpha), shadow)
+		elif alpha > 0.01:
 			var g: float = gap_px
 			match shape:
 				Shape.CIRCLE:
@@ -648,6 +693,7 @@ func _process(delta: float) -> void:
 		_reticle.shape = reticle_shape(weapon)
 		_reticle.color = ReticleStyle.color(weapon.enemy_amount)
 		_update_launcher(cam)
+		_update_bow(cam)
 		_scope.lit_color = _reticle.color
 		_wheel.weapon = weapon
 		var show_gauge: bool = weapon.data.is_rail() or (weapon.data.plasma != null and (weapon.plasma_charging or weapon.plasma_locked()))
@@ -788,6 +834,23 @@ func _update_shell(delta: float) -> void:
 			_shell.text = label
 			_shell.modulate = tint
 		return
+	if weapon.data.bow:
+		# The head on the string, and what the Call would bring back.
+		var b: BowControl = weapon.bow
+		var out: int = b.waiting()
+		var bow_txt: String = "↑  %s" % b.arrow().short_name
+		if b.arrow().cost > 1:
+			bow_txt += "  ×%d" % b.arrow().cost
+		if b.flight().charges() > 0:
+			bow_txt += "  ·  X SETS OFF %d" % b.flight().charges()
+		elif out > 0:
+			bow_txt += "  ·  X CALLS %d" % out
+		_shell.visible = true
+		if bow_txt != _last_shell_text:
+			_last_shell_text = bow_txt
+			_shell.text = bow_txt
+		_shell.modulate = b.arrow().color.lerp(Color.WHITE, 0.35 + b.catch_flash)
+		return
 	if weapon.data.fuel:
 		# The igniter: open, everything that leaves is burning; shut, LT lights it.
 		var burning: bool = weapon.fuel_lit()
@@ -869,6 +932,22 @@ func _update_launcher(cam: Camera3D) -> void:
 			_reticle.fcs_color = _reticle.color
 
 
+## The Ironstave's half of the reticle: the draw, the set, the catch, the drop.
+func _update_bow(cam: Camera3D) -> void:
+	var on: bool = weapon.data.bow != null and not weapon.stowed
+	var b: BowControl = weapon.bow
+	_reticle.draw_amount = b.amount if on and b.drawing else 0.0
+	_reticle.draw_set = on and b.is_set
+	_reticle.draw_catch = b.catch_flash if on else 0.0
+	_reticle.draw_drop = 0.0
+	if not on:
+		return
+	_reticle.draw_color = b.arrow().color
+	var far: float = weapon.sight_range
+	if cam and far > 1.0:
+		_reticle.draw_drop = tan(b.drop_at(far) / far) / tan(deg_to_rad(cam.fov) * 0.5) * _reticle.size.y * 0.5
+
+
 ## Launcher readout now (tests): the landing text and the fire control's lines.
 func launcher_state() -> Dictionary:
 	return {"impact": _reticle.impact_px, "impact_text": _reticle.impact_text, "fcs": _reticle.fcs_text,
@@ -885,6 +964,8 @@ func shell_text() -> String:
 static func reticle_shape(w: PlayerWeapon) -> Reticle.Shape:
 	if w.data.grenade:
 		return Reticle.Shape.LAUNCHER
+	if w.data.bow:
+		return Reticle.Shape.BOW
 	var r: WeaponData = w.round_data()
 	if r.pellets > 1 or w.akimbo_active():
 		return Reticle.Shape.CIRCLE
