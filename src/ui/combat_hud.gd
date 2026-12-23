@@ -719,6 +719,7 @@ func _ready() -> void:
 	_callouts = VBoxContainer.new()
 	_callouts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_callouts.alignment = BoxContainer.ALIGNMENT_END
+	_callouts.add_theme_constant_override("separation", 2)
 	_root.add_child(_callouts)
 	_build_subtitles()
 	_banner = Banner.new()
@@ -847,6 +848,8 @@ func _layout() -> void:
 	var wide: float = 640.0 if HudStyle.subtitle_px <= 18 else 760.0
 	_callouts.position = Vector2((vp.x - wide) * 0.5, pad.y if _last_picking else vp.y - 170.0 - pad.w)
 	_callouts.size = Vector2(wide, 40.0 if _last_picking else 120.0)
+	_callouts.alignment = BoxContainer.ALIGNMENT_BEGIN if _last_picking else BoxContainer.ALIGNMENT_END
+	_make_room(_rows())
 	# Under the boss's bar while he's up.
 	_banner.position = Vector2(vp.x * 0.5, pad.y + (47 + 18 * s if _boss_bar.visible else 20.0))
 	_down.position = Vector2(0, vp.y * 0.42)
@@ -922,11 +925,7 @@ func _on_damaged(amount: float, from_dir: Vector3) -> void:
 
 ## A subtitle stays as long as the line is being said. Translated ones are in italics.
 func _on_callout(speaker: String, text: String, _at: Vector3, seconds: float, cantonese: bool) -> void:
-	if callout_count() >= MAX_CALLOUTS:
-		for old: Node in _callouts.get_children():
-			if (old as Subtitle).visible:
-				(old as Subtitle).visible = false  # the oldest makes room
-				break
+	_make_room(_rows() - 1)
 	var l: Subtitle
 	for other: Subtitle in _subtitles:
 		if not other.visible and other.slanted == cantonese:
@@ -938,6 +937,22 @@ func _on_callout(speaker: String, text: String, _at: Vector3, seconds: float, ca
 	l.modulate.a = 1.0
 	l.visible = true
 	_callouts.move_child(l, -1)
+
+
+## How many fit. Over an open wheel, large ones would cover its top.
+func _rows() -> int:
+	return 1 if _last_picking and HudStyle.subtitle_px > HudStyle.SUBTITLE_PX[0] else MAX_CALLOUTS
+
+
+## Hides the oldest until `most` are left.
+func _make_room(most: int) -> void:
+	var over: int = callout_count() - most
+	for old: Node in _callouts.get_children():
+		if over <= 0:
+			return
+		if (old as Subtitle).visible:
+			(old as Subtitle).visible = false
+			over -= 1
 
 
 ## A row of the subtitles. Three upright and three slanted are made once and

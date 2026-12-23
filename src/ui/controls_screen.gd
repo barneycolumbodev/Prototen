@@ -2,8 +2,8 @@ class_name ControlsScreen
 extends CanvasLayer
 ## Every action and the button it's on (docs/polish-plan.md F3). A on a row
 ## waits for the new button. If something else uses it at the same time, a
-## question comes first: swap them, keep both, or leave it. A dot marks the
-## actions that share a button. The menus' own buttons never move.
+## question comes first: swap them, keep both, or leave it. The word
+## "shared" marks the actions on one button. The menus' own buttons never move.
 
 signal closed
 
@@ -213,7 +213,7 @@ func _offer(code: int) -> void:
 		return
 	var other: StringName = with[0]
 	_ask.text = "%s IS TAKEN" % Glyphs.menu(Glyphs.code_name(code)).to_upper()
-	_why.text = "It's %s. With both on it, one press does both %s." % [ControlMap.ACTIONS[other], ControlMap.shared_context(_action, other)]
+	_why.text = "It's %s. With both on it, one press does both while you're %s." % [ControlMap.ACTIONS[other], ControlMap.shared_context(_action, other)]
 	_bar.hide()
 	_answers.show()
 	_dialog.reset_size()
@@ -250,7 +250,7 @@ func _reset_focused() -> void:
 func _describe(action: StringName) -> void:
 	var with: Array[StringName] = ControlMap.clashes(Settings.controls, action)
 	if not with.is_empty():
-		_note.text = "Shares its button with %s %s." % [ControlMap.ACTIONS[with[0]], ControlMap.shared_context(action, with[0])]
+		_note.text = "Shares its button with %s while you're %s." % [ControlMap.ACTIONS[with[0]], ControlMap.shared_context(action, with[0])]
 	elif action == &"active_use":
 		_note.text = "Some parts are held while you look. A thumb can't do both, so a bumper or a trigger works best."
 	elif action == &"clinch":

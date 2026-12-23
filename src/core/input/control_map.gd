@@ -42,7 +42,7 @@ const CONTEXTS: Dictionary[String, Array] = {
 	"on foot": [&"fire", &"aim", &"active_use", &"clinch", &"jump", &"slide", &"reload", &"switch_weapon", &"sprint", &"melee",
 			&"active_select_1", &"active_select_2", &"active_select_3", &"item_next", &"body_status", &"pause"],
 	"in the Clinch": [&"clinch", &"jump", &"slide", &"reload", &"melee", &"active_use", &"fire", &"aim", &"pause"],
-	"with an active out": [&"active_use", &"fire", &"aim", &"jump", &"slide", &"clinch", &"pause"],
+	"using an active": [&"active_use", &"fire", &"aim", &"jump", &"slide", &"clinch", &"pause"],
 	"piloting a robot": [&"fire", &"aim", &"jump", &"slide", &"clinch", &"melee", &"sprint", &"active_use", &"pause"],
 	"in the weapon wheel": [&"switch_weapon", &"active_select_1", &"active_select_3"],
 }

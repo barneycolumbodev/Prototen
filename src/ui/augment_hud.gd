@@ -47,8 +47,12 @@ class View:
 			var why := p.offline_reason()
 			if not why.is_empty():
 				col = Instrument.ALERT
-				label += "   OFFLINE   " + why
-				var hint := BodyStatus.fix_hint(LoadoutStore.LIBRARY, p.data, p.body) if p.body else ""
+				label += "   OFFLINE"
+				# In big letters only the picked one says why, or they'd run over the subtitles.
+				var tell := sel or HudStyle.text <= 1.0
+				if tell:
+					label += "   " + why
+				var hint := BodyStatus.fix_hint(LoadoutStore.LIBRARY, p.data, p.body) if tell and p.body else ""
 				if not hint.is_empty():
 					label += "  (%s · %s)" % [hint, Glyphs.of(&"body_status")]
 			var alpha := 1.0 if sel or p.is_running() else 0.74

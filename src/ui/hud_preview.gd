@@ -23,7 +23,7 @@ func _draw() -> void:
 	var kinds: Array[StringName] = [&"hit", &"headshot", &"kill", &"armor"]
 	var words: Array[String] = ["HIT", "HEAD", "KILL", "ARMOUR"]
 	for i: int in kinds.size():
-		var c := Vector2(size.x * (0.09 + 0.135 * i), 40)
+		var c := Vector2(size.x * (0.07 + 0.12 * i), 40)
 		_cross(c, 11.0, HudStyle.mark(kinds[i]))
 		_centred(font, c + Vector2(0, 44), words[i], HudStyle.px(16), Color.WHITE)
 	var at := Vector2(size.x * 0.68, 50)
@@ -45,7 +45,7 @@ func _draw() -> void:
 	var said: Font = ThemeDB.fallback_font
 	var tw := said.get_string_size(LINE, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 	var base := Vector2((size.x - tw) * 0.5, size.y - 22)
-	draw_style_box(HudStyle.subtitle_box(), Rect2(base - Vector2(14, px + 4), Vector2(tw + 28, px * 1.3 + 8)))
+	draw_style_box(HudStyle.subtitle_box(), Rect2(base - Vector2(14, px * 1.07), Vector2(tw + 28, px * 1.36 + 2)))
 	if HudStyle.subtitle_back == 0:
 		draw_string_outline(said, base, LINE, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 4, Color.BLACK)
 	draw_string(said, base, LINE, HORIZONTAL_ALIGNMENT_LEFT, -1, px, RunUi.C_GOLD)

@@ -53,6 +53,7 @@ static func subtitle_box() -> StyleBox:
 	box.set_corner_radius_all(3)
 	box.content_margin_left = 14
 	box.content_margin_right = 14
-	box.content_margin_top = 3
-	box.content_margin_bottom = 5
+	# Two lines have to fit over the weapon wheel.
+	box.content_margin_top = 0
+	box.content_margin_bottom = 2
 	return box
