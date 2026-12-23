@@ -36,6 +36,7 @@ ap.add_argument("--tags", default="", help="write the LOW mesh's support-arm ver
 ap.add_argument("--tex", type=int, default=2048)
 ap.add_argument("--pose", default="", help="fast unbaked pose check: a folder")
 ap.add_argument("--plates", default="", help="pictures of the exported arms: a folder")
+ap.add_argument("--specks", action="store_true", help="repair the exported maps (patch_specks) without baking")
 ap.add_argument("--only", default="hip,hand,ads,side,palm,left")
 ap.add_argument("--samples", type=int, default=16)
 ap.add_argument("--gun", default="assets/weapons/ironstave/ironstave.gltf")
@@ -292,6 +293,45 @@ def plates(folder):
         shoot(cam, os.path.join(folder, n + ".png"), eye, target, fov_deg=fov)
 
 
+def patch_specks(px, size, most=260):
+    """Black dots on the forearm shells: rays that slipped between two shells and met the frame under them. Their
+    normal points away from the surface (blue near 0), which nothing the eye can see does. Each small patch of such
+    texels takes the maps of the clean shell round it, ring by ring; the long bands along the seams stay."""
+    bad = (px["normal"][:, 2] < 0.02) & (px["orm"][:, 1] >= 0.004)
+    left = set(np.flatnonzero(bad).tolist())
+    specks = texels = 0
+    while left:
+        patch, todo = [], [left.pop()]
+        while todo:
+            i = todo.pop()
+            patch.append(i)
+            for j in (i - 1, i + 1, i - size, i + size, i - size - 1, i - size + 1, i + size - 1, i + size + 1):
+                if j in left:
+                    left.remove(j)
+                    todo.append(j)
+        if len(patch) > most:
+            continue
+        # Its soft edge is off too: two texels more all round.
+        hole = set(patch)
+        for _ in range(2):
+            hole |= {j for i in hole for j in (i - 1, i + 1, i - size, i + size) if 0 <= j < bad.size}
+        specks += 1
+        texels += len(hole)
+        while hole:
+            ring = {i: [j for j in (i - 1, i + 1, i - size, i + size)
+                        if 0 <= j < bad.size and j not in hole and px["orm"][j, 1] >= 0.004 and px["normal"][j, 2] >= 0.02]
+                    for i in hole}
+            ring = {i: n for i, n in ring.items() if n}
+            if not ring:
+                break
+            for k in px:
+                new = {i: px[k][n].mean(axis=0) for i, n in ring.items()}
+                for i, v in new.items():
+                    px[k][i] = v
+            hole -= ring.keys()
+    print(f"fp_arms_ironstave: patched {specks} specks ({texels} texels)")
+
+
 if args.pose:
     ob = build(HIGH)
     part = [d.value for d in ob.data.attributes["part_id"].data]
@@ -311,6 +351,15 @@ if args.pose:
 elif args.plates:
     bpy.ops.import_scene.gltf(filepath="assets/characters/fp_arms_ironstave/fp_arms_ironstave.gltf")
     plates(args.plates)
+elif args.specks:
+    # The same repair on the maps as they are, without baking again.
+    d = os.path.abspath("assets/characters/fp_arms_ironstave/textures")
+    tex = {k: bpy.data.images.load(f"{d}/fp_arms_ironstave_{k}.png") for k in ("basecolor", "orm", "normal", "emission")}
+    px = {k: np.array(t.pixels[:], dtype=np.float32).reshape(-1, 4) for k, t in tex.items()}
+    patch_specks(px, tex["orm"].size[0])
+    for k, t in tex.items():
+        t.pixels.foreach_set(px[k].ravel())
+        t.save()
 elif args.tags:
     bakeutil.write_vertex_tags(build(LOW), args.tags)
 elif args.out:
@@ -330,6 +379,8 @@ elif args.out:
         print(f"fp_arms_ironstave: filled {gap.sum()} texels")
         for k, (a, b) in px.items():
             a[gap] = b[gap]
+        patch_specks({k: a for k, (a, b) in px.items()}, args.tex)
+        for k, (a, b) in px.items():
             tex[k].pixels.foreach_set(a.ravel())
             tex[k].save()
     bpy.data.objects.remove(high)
