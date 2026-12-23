@@ -329,7 +329,7 @@ func _prepare_fight(roles: Array[String]) -> void:
 		await Loading.breathe(0.0)
 	var jobs: Array[Callable] = RoleWarmup.steps(configs)
 	var cast: Array[Node] = []
-	for i: int in configs.size():
+	for i: int in configs.size() if Loading.draws() else 0:
 		var man: EnemyBody = EnemyBody.new()
 		man.setup(null, configs[i], null, i)
 		TriadMeshBaker.prefetch(man.look, EnemyBody.source_meshes())
@@ -346,8 +346,13 @@ func _prepare_fight(roles: Array[String]) -> void:
 			await Loading.next(0.0)
 		while man.build_step():
 			await Loading.breathe(0.0)
-	cast.append_array(AttackDog.sample())
-	if is_inside_tree():
+	if Loading.draws():
+		cast.append_array(AttackDog.sample())
+	if not is_inside_tree():
+		for n: Node in cast:
+			n.free()
+		return
+	if Loading.draws():
 		var probes: Array[ReflectionProbe] = []
 		probes.assign(find_children("*", "ReflectionProbe", true, false))
 		var places: Array[Vector3] = [player_start + Vector3.UP]

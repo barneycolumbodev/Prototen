@@ -217,6 +217,11 @@ func _tween() -> Tween:
 	return create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_ignore_time_scale(true)
 
 
+## Is anything drawn at all?
+static func draws() -> bool:
+	return not _headless()
+
+
 static func _headless() -> bool:
 	return DisplayServer.get_name() == "headless"
 
