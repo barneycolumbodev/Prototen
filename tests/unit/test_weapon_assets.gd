@@ -68,17 +68,15 @@ func test_held_finish_reuses_the_atlas_without_repainting_the_world_model() -> v
 
 func test_textures_are_vram_compressed() -> void:
 	for prefix: String in ["res://assets/weapons/pistol_57/textures/pistol_57", "res://assets/characters/fp_arms/textures/fp_arms",
-			"res://assets/weapons/mg42/textures/mg42", "res://assets/characters/fp_arms_mg42/textures/fp_arms_mg42",
-			"res://assets/weapons/saiga12k/textures/saiga12k", "res://assets/characters/fp_arms_saiga/textures/fp_arms_saiga",
+			"res://assets/weapons/mg42/textures/mg42",
+			"res://assets/weapons/saiga12k/textures/saiga12k",
 			"res://assets/weapons/rail_carbine/textures/rail_carbine",
-			"res://assets/characters/fp_arms_rail/textures/fp_arms_rail",
-			"res://assets/weapons/m14p/textures/m14p", "res://assets/characters/fp_arms_m14p/textures/fp_arms_m14p",
+			"res://assets/weapons/m14p/textures/m14p",
 			"res://assets/weapons/mp5/textures/mp5", "res://assets/weapons/glock22/textures/glock22",
-			"res://assets/weapons/aug/textures/aug", "res://assets/characters/fp_arms_aug/textures/fp_arms_aug",
-			"res://assets/weapons/mp40/textures/mp40", "res://assets/characters/fp_arms_mp40/textures/fp_arms_mp40",
-			"res://assets/weapons/kestrel/textures/kestrel", "res://assets/weapons/fenrir/textures/fenrir", "res://assets/weapons/bolter/textures/bolter", "res://assets/characters/fp_arms_bolter/textures/fp_arms_bolter",
+			"res://assets/weapons/aug/textures/aug",
+			"res://assets/weapons/mp40/textures/mp40",
+			"res://assets/weapons/kestrel/textures/kestrel", "res://assets/weapons/fenrir/textures/fenrir", "res://assets/weapons/bolter/textures/bolter",
 			"res://assets/weapons/governor/textures/governor",
-			"res://assets/characters/fp_arms_governor/textures/fp_arms_governor",
 			"res://assets/characters/operative/textures/operative", "res://assets/characters/operative/textures/operative_head"]:
 		for name: String in ["basecolor", "orm", "normal", "emission"]:
 			if prefix.ends_with("operative_head") and name == "emission":
@@ -88,6 +86,16 @@ func test_textures_are_vram_compressed() -> void:
 			assert_eq(cfg.load(path), OK, path)
 			var mode: int = cfg.get_value("params", "compress/mode", -1)
 			assert_eq(mode, 2, "%s uses VRAM compression" % path)
+
+
+func test_every_pair_of_arms_wears_the_same_maps() -> void:
+	# One set of arm textures for all the guns (raw_assets/characters/fp_arms/share_skin.py).
+	for set_name: String in ["", "_aug", "_bolter", "_governor", "_m14p", "_mg42", "_mp40", "_mp5", "_rail", "_saiga", "_spas12"]:
+		var arms: Node = (load("res://assets/characters/fp_arms%s/fp_arms%s.gltf" % [set_name, set_name]) as PackedScene).instantiate()
+		for mi: MeshInstance3D in _meshes(arms):
+			var mat: StandardMaterial3D = mi.mesh.surface_get_material(0) as StandardMaterial3D
+			assert_eq(mat.albedo_texture.resource_path, "res://assets/characters/fp_arms/textures/fp_arms_basecolor.png", "fp_arms%s" % set_name)
+		arms.free()
 
 
 func test_arms_triangle_budget() -> void:
