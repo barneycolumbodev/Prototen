@@ -481,7 +481,7 @@ func _to_survival() -> void:
 func _to_menu() -> void:
 	DebugOverlay.visible = _overlay_was
 	ChinatownMap.menu_on_load = true
-	get_tree().change_scene_to_file.call_deferred("res://src/levels/chinatown/chinatown.tscn")
+	Loading.go("res://src/levels/chinatown/chinatown.tscn", "")
 
 
 ## Stay on the range: the range targets come back, all the guns, the loadout screen.

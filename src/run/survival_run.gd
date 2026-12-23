@@ -453,10 +453,10 @@ func _retry_run() -> void:
 	var target: String = level.scene_file_path if (level and not level.scene_file_path.is_empty()) else "res://src/levels/chinatown/chinatown.tscn"
 	ChinatownMap.pending_survival = [_start_doctrine, _start_gun, _start_active]
 	ChinatownMap.menu_on_load = false
-	get_tree().change_scene_to_file.call_deferred(target)
+	Loading.go(target, "SURVIVAL")
 
 
 func _to_menu() -> void:
 	get_tree().paused = false
 	ChinatownMap.menu_on_load = true
-	get_tree().change_scene_to_file.call_deferred("res://src/levels/chinatown/chinatown.tscn")
+	Loading.go("res://src/levels/chinatown/chinatown.tscn", "")

@@ -302,12 +302,27 @@ func _spawn_discard_debris(id: StringName) -> void:
 	level.add_child(sw)
 	var fwd: Vector3 = -cam.global_basis.z
 	var side: Vector3 = -cam.global_basis.x
-	sw.global_position = cam.global_position + fwd * 0.42 + side * 0.12 - cam.global_basis.y * 0.18
-	sw.global_basis = cam.global_basis * Basis(Vector3.UP, PI * 0.5)
+	sw.global_transform = _held_transform(mesh_root, cam)
 	sw.linear_velocity = (fwd * 0.55 + side * 0.65 + Vector3.UP * 0.35).normalized() * cfg.discard_throw_speed + player.velocity * 0.5
 	sw.angular_velocity = Vector3(_rng.randf_range(-9.0, 9.0), _rng.randf_range(-8.0, 8.0), _rng.randf_range(-9.0, 9.0))
 	# Empty / tossed weapons are NOT snatchable again.
 	sw.configure(&"", cfg, false, false)
+
+
+## The tossed prop starts where the hand had it, so it's one weapon to the eye.
+func _held_transform(mesh_root: Node3D, cam: Camera3D) -> Transform3D:
+	var w: PlayerWeapon = player.weapon()
+	if w and w.is_snatched_active():
+		return w.rig().global_transform.orthonormalized()
+	if player.melee_weapon and player.melee_weapon.is_active():
+		var meshes: Array[Node] = mesh_root.find_children("*", "MeshInstance3D", true, false)
+		if mesh_root is MeshInstance3D:
+			meshes.push_front(mesh_root)
+		if not meshes.is_empty():
+			var box: AABB = (meshes[0] as MeshInstance3D).get_aabb()
+			return player.melee_weapon.held_model_transform(Vector3(box.end.x, box.end.y, 0.0))
+	var b: Basis = cam.global_basis
+	return Transform3D(b * Basis(Vector3.UP, PI * 0.5), cam.global_position - b.z * 0.42 - b.x * 0.12 - b.y * 0.18)
 
 
 func _get_firearm_data(id: StringName) -> WeaponData:

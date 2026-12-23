@@ -323,7 +323,7 @@ func vent_steam(at: Vector3, up: Vector3, strength: float = 1.0) -> void:
 
 ## `hull`: a 12-gauge shell with this hull colour (alpha 0 = a brass pistol/rifle case).
 func eject_shell(at: Vector3, velocity: Vector3, gun_basis: Basis, hull: Color = Color(0, 0, 0, 0)) -> void:
-	if not enabled:
+	if not enabled or (hull.a <= 0.0 and not EffectLoad.brass(live_shells())):
 		return
 	var s: Shell
 	if hull.a > 0.0:
@@ -648,6 +648,9 @@ func _age_debris(delta: float) -> void:
 # ------------------------------------------------------------------ builders
 
 func _emit(kind: StringName, at: Vector3, dir: Vector3, color: Color, count: int, strength: float) -> void:
+	var eye: Camera3D = get_viewport().get_camera_3d()
+	if eye:
+		count = EffectLoad.particles(kind, count, eye.global_position.distance_to(at))
 	var e: CPUParticles3D = _emitters[_emit_next]
 	_emit_next = (_emit_next + 1) % _emitters.size()
 	_emit_on(e, kind, at, dir, color, count, strength)

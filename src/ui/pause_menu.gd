@@ -13,7 +13,7 @@ const HELP: Dictionary[String, String] = {
 	"map": "Leave this session and start the next map in Sandbox.",
 	"waves": "Switch enemy spawns on or off.",
 	"drill": "Borrow an RK-8. Aim at the scanner and tap LB to take over. Stop Wave mode to end the drill.",
-	"bench": "Watch the same 90-second fight on all three maps, about 5 minutes. The results are saved and copied, ready to paste.",
+	"bench": "Watch the same 90-second fight on all three maps, then a worst case, about 7 minutes. The results are saved and copied, ready to paste.",
 	"sweep": "Compare the cost of each visual effect. This moves your character.",
 	"main_menu": "Return to the title screen. Your current session will end.",
 	"quit": "Close GRAFT. Your current session will end.",
@@ -39,6 +39,7 @@ const HELP: Dictionary[String, String] = {
 	"gore": "Standard shows blood. Maximum also enables dismemberment.",
 	"tips": "Replay Survival tips when they next apply. Keeps your Boot camp progress.",
 	"fps": "On a 120 Hz phone, try 40 fps if 60 feels uneven.",
+	"steady": "Drops to an even 40 or 30 fps when the phone can't hold the frame cap, and goes back up when it can.",
 	"adaptive": "Auto lowers the 3D resolution when frames take too long.",
 	"scale": "Lower values reduce GPU load. Menus and the HUD stay sharp.",
 	"bloom": "Add a glow around bright lights. This uses more GPU time.",
@@ -169,7 +170,7 @@ func close() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if TuningMenu.is_open() or _buttons_screen:
+	if TuningMenu.is_open() or _buttons_screen or Loading.active:
 		return
 	# It opens with the button Pause is on now, and closes with a menu's own.
 	if InputBindings.menu_pressed(event, &"pause") if is_open() else event.is_action_pressed(&"pause"):
@@ -334,6 +335,7 @@ func _build() -> void:
 	_pages[Page.HUD].add_child(_preview)
 
 	_add(Page.DISPLAY, "fps", "Frame cap", Settings.cycle_max_fps)
+	_add(Page.DISPLAY, "steady", "Steady frames", Settings.toggle_steady_frames)
 	_add(Page.DISPLAY, "adaptive", "Resolution", Settings.toggle_adaptive_resolution)
 	_add(Page.DISPLAY, "scale", "Render scale", Settings.cycle_render_scale)
 	_add(Page.DISPLAY, "bloom", "Bloom", Settings.toggle_bloom)
@@ -517,7 +519,7 @@ func _step(id: String, action: Callable, direction: int) -> void:
 	RunUi.click()
 	if id == "look_speed":
 		Settings.step_look_sensitivity(direction)
-	elif id in ["adaptive", "bloom", "renderer", "overlay", "sticks"]:
+	elif id in ["steady", "adaptive", "bloom", "renderer", "overlay", "sticks"]:
 		action.call()
 	else:
 		action.call(direction)
@@ -564,6 +566,7 @@ func _refresh() -> void:
 	_value("scale", ("Up to %d%%" if Settings.adaptive_resolution else "%d%%") % roundi(Settings.render_scale * 100.0))
 	_value("adaptive", "Auto" if Settings.adaptive_resolution else "Fixed")
 	_value("fps", "%d fps" % Settings.max_fps)
+	_value("steady", "On" if Settings.steady_frames else "Off")
 	var pace_now: int = Settings.current_pacing_mode()
 	var pace_next: int = Settings.next_start_pacing_mode()
 	_value("pacing", Settings.pacing_name(pace_next) + (" on restart" if pace_next != pace_now else ""))
@@ -615,14 +618,14 @@ func _on_map() -> void:
 	var i: int = keys.find(_scene_path())
 	var next: String = keys[(i + 1) % keys.size()]
 	close()
-	get_tree().change_scene_to_file.call_deferred(next)
+	Loading.go(next)
 
 
 ## Back to the main menu: Chinatown, opening on the menu again.
 func _on_main_menu() -> void:
 	close()
 	ChinatownMap.menu_on_load = true
-	get_tree().change_scene_to_file.call_deferred("res://src/levels/chinatown/chinatown.tscn")
+	Loading.go("res://src/levels/chinatown/chinatown.tscn", "")
 
 
 ## Boot camp's node (untyped: this autoload loads before the game's classes).

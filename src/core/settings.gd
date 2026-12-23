@@ -45,6 +45,8 @@ var render_scale: float = 1.0
 var adaptive_resolution: bool = true
 var adaptive: AdaptiveResolution
 var max_fps: int = 60
+## Drop to an even 40 or 30 when 60 can't be held (FramePacer).
+var steady_frames: bool = true
 ## Fresh players start with a clear HUD. Existing profiles keep their preference.
 var overlay_visible: bool = false
 ## Godot's bloom. Off by default: on the Moto G it cost 3.2 ms of a 17.9 ms
@@ -182,6 +184,7 @@ func load_settings() -> void:
 	render_scale = cfg.get_value("video", "render_scale", render_scale)
 	adaptive_resolution = cfg.get_value("video", "adaptive_resolution", adaptive_resolution)
 	max_fps = cfg.get_value("video", "max_fps", max_fps)
+	steady_frames = cfg.get_value("video", "steady_frames", steady_frames)
 	vertical_fov = cfg.get_value("video", "vertical_fov", vertical_fov)
 	overlay_visible = cfg.get_value("debug", "overlay_visible", overlay_visible)
 	bloom = cfg.get_value("video", "bloom_v2", bloom)
@@ -218,6 +221,7 @@ func save_settings() -> void:
 	cfg.set_value("video", "render_scale", render_scale)
 	cfg.set_value("video", "adaptive_resolution", adaptive_resolution)
 	cfg.set_value("video", "max_fps", max_fps)
+	cfg.set_value("video", "steady_frames", steady_frames)
 	cfg.set_value("video", "vertical_fov", vertical_fov)
 	cfg.set_value("debug", "overlay_visible", overlay_visible)
 	cfg.set_value("video", "bloom_v2", bloom)
@@ -241,8 +245,6 @@ func save_settings() -> void:
 
 func apply() -> void:
 	# A benchmark owns the temporary frame cap and scale until it finishes.
-	if not adaptive.held:
-		Engine.max_fps = max_fps
 	adaptive.configure(adaptive_resolution, render_scale)
 	_update_insets()
 	smooth_edges(get_tree().root)
@@ -367,6 +369,11 @@ func cycle_max_fps(direction: int = 0) -> void:
 	for c: int in FPS_CAPS:
 		caps.append(float(c))
 	max_fps = int(next_in(caps, float(max_fps), -direction))
+	_commit()
+
+
+func toggle_steady_frames() -> void:
+	steady_frames = not steady_frames
 	_commit()
 
 

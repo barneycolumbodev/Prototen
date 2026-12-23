@@ -29,7 +29,10 @@ const LEVEL_DB: Array[float] = [-80.0, -12.0, -6.0, 0.0]
 
 var config: MusicConfig = preload("res://data/audio/music.tres")
 var armed: bool = false
-var engaged: bool = false
+var engaged: bool = false:
+	set(v):
+		engaged = v
+		Settings.adaptive.fight = v
 var boss: bool = false
 ## A wave is under way (wave modes; the lounge stays ducked through it).
 var in_wave: bool = false

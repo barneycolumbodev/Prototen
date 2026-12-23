@@ -125,10 +125,11 @@ func _build_environment() -> void:
 	env.adjustment_enabled = true
 	if "--nofog" in OS.get_cmdline_user_args():
 		env.fog_enabled = false
-	env.glow_enabled = Settings.bloom and not ("--noglow" in OS.get_cmdline_user_args())
+	env.glow_enabled = Settings.bloom and not Settings.adaptive.gives_up(HeatGuard.Step.GLOW) and not ("--noglow" in OS.get_cmdline_user_args())
 	if "--glow" in OS.get_cmdline_user_args():
 		env.glow_enabled = true
 	Settings.changed.connect(_on_settings_changed)
+	Settings.adaptive.heat_changed.connect(_on_settings_changed)
 	var we: WorldEnvironment = WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -137,7 +138,7 @@ func _build_environment() -> void:
 func _on_settings_changed() -> void:
 	# The cost sweep switches glow itself; otherwise the setting rules.
 	if env:
-		env.glow_enabled = Settings.bloom
+		env.glow_enabled = Settings.bloom and not Settings.adaptive.gives_up(HeatGuard.Step.GLOW)
 		if _picture != Settings.picture:
 			_apply_picture()
 		env.adjustment_brightness = Settings.brightness_gain()

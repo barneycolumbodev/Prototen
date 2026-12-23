@@ -10,12 +10,16 @@ extends Resource
 @export_range(0.0, 1.0) var room_size: float = 0.4
 ## 0 marble .. 1 leaves: how fast the top of the echo dies.
 @export_range(0.0, 1.0) var damping: float = 0.5
-## Time before the first reflection: about 6 ms a metre to the nearest wall and back.
+## Time between two answers of `flutter`: about 6 ms a metre to the wall and back.
+## Without flutter it isn't heard.
 @export_range(1.0, 400.0) var predelay_msec: float = 20.0
 @export_range(0.0, 1.0) var spread: float = 1.0
 ## Cuts the bottom of the echo (small bright places).
 @export_range(0.0, 1.0) var hipass: float = 0.0
-## Your shot sent into the place (dB).
+## How much of each reflection comes back again, once every `predelay_msec`:
+## the slap between two close walls, or a second answer from across a valley.
+@export_range(0.0, 0.9) var flutter: float = 0.0
+## Gunfire and blasts sent into the place, yours and theirs (dB).
 @export_range(-40.0, 12.0) var echo_db: float = -8.0
 ## The gun's own recorded decay, made outdoors: less of it under a roof (dB).
 @export_range(-40.0, 6.0) var tail_db: float = -8.0

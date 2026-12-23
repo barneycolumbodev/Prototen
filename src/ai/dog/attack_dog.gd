@@ -146,6 +146,14 @@ static func warm() -> void:
 	first.free()
 
 
+## One dog, not in the world, for ShaderPrep to look at.
+static func sample() -> Array[Node]:
+	var one: AttackDog = AttackDog.new()
+	one.config = load("res://data/enemies/%s.tres" % ROLE) as DogConfig
+	one._build_model()
+	return [one]
+
+
 func _build_model() -> void:
 	var ps: PackedScene
 	if ResourceLoader.load_threaded_get_status(SCENE) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
