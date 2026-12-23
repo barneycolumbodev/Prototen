@@ -716,6 +716,7 @@ func _ready() -> void:
 	_callouts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_callouts.alignment = BoxContainer.ALIGNMENT_END
 	_root.add_child(_callouts)
+	_build_subtitles()
 	_banner = Banner.new()
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_banner)
@@ -813,16 +814,11 @@ func _process(delta: float) -> void:
 	# Keep the selection wheel clear of secondary combat information.
 	_banner.visible = not picking and not _banner.heading.is_empty()
 	_clinch.visible = _clinch.visible and not picking
-	if _callouts.get_child_count() > 0:
-		for c: Node in _callouts.get_children():
-			var l: Label = c as Label
-			var age: float = l.get_meta(&"age", 0.0)
-			age += delta
-			l.set_meta(&"age", age)
-			var hold: float = l.get_meta(&"hold", CALLOUT_TIME)
-			l.modulate.a = clampf((hold - age) / 0.5, 0.0, 1.0)
-			if age > hold:
-				l.queue_free()
+	for l: Subtitle in _subtitles:
+		if l.visible:
+			l.age += delta
+			l.modulate.a = clampf((l.hold - l.age) / 0.5, 0.0, 1.0)
+			l.visible = l.age <= l.hold
 
 
 func _update_arcs(delta: float) -> void:
@@ -893,27 +889,63 @@ func _on_damaged(amount: float, from_dir: Vector3) -> void:
 
 ## A subtitle stays as long as the line is being said. Translated ones are in italics.
 func _on_callout(speaker: String, text: String, _at: Vector3, seconds: float, cantonese: bool) -> void:
-	var l: Label = Label.new()
+	if callout_count() >= MAX_CALLOUTS:
+		for old: Node in _callouts.get_children():
+			if (old as Subtitle).visible:
+				(old as Subtitle).visible = false  # the oldest makes room
+				break
+	var l: Subtitle
+	for other: Subtitle in _subtitles:
+		if not other.visible and other.slanted == cantonese:
+			l = other
+			break
 	l.text = "%s:  %s" % [speaker, text]
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", 18)
-	l.add_theme_color_override("font_color", RunUi.C_GOLD)
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", 4)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if cantonese:
-		l.add_theme_font_override("font", RunUi.italic(ThemeDB.fallback_font))
-	l.set_meta(&"hold", maxf(CALLOUT_TIME, seconds + 0.5))
-	_callouts.add_child(l)
-	while _callouts.get_child_count() > MAX_CALLOUTS:
-		var old: Node = _callouts.get_child(0)
-		_callouts.remove_child(old)
-		old.queue_free()
+	l.age = 0.0
+	l.hold = maxf(CALLOUT_TIME, seconds + 0.5)
+	l.modulate.a = 1.0
+	l.visible = true
+	_callouts.move_child(l, -1)
+
+
+## A row of the subtitles. Three upright and three slanted are made once and
+## used over: building one in the frame of a hit cost as much as the hit's
+## blood, and a new slanted font each time drew its letters afresh.
+class Subtitle:
+	extends Label
+	var age: float = 0.0
+	var hold: float = 0.0
+	var slanted: bool = false
+
+	func _init(font: Font) -> void:
+		slanted = font != null
+		if font:
+			add_theme_font_override("font", font)
+		autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_theme_font_size_override("font_size", 18)
+		add_theme_color_override("font_color", RunUi.C_GOLD)
+		add_theme_color_override("font_outline_color", Color.BLACK)
+		add_theme_constant_override("outline_size", 4)
+		visible = false
+
+
+var _subtitles: Array[Subtitle] = []
+
+
+func _build_subtitles() -> void:
+	var italic: Font = RunUi.italic(ThemeDB.fallback_font)
+	for i: int in MAX_CALLOUTS * 2:
+		var l: Subtitle = Subtitle.new(italic if i >= MAX_CALLOUTS else null)
+		_subtitles.append(l)
+		_callouts.add_child(l)
 
 
 func callout_count() -> int:
-	return _callouts.get_child_count()
+	var n: int = 0
+	for l: Subtitle in _subtitles:
+		n += int(l.visible)
+	return n
 
 
 ## Rolling spawns: a quiet counter instead of the wave banner.

@@ -642,30 +642,14 @@ func _build_steam() -> void:
 
 
 func _build_sounds() -> void:
+	var sounds: Ambience = Ambience.new()
+	add_child(sounds)
 	for m: Dictionary in map.layout["markers"]:
 		if ChinatownMap.fstr(m, "kind") != "audio":
 			continue
-		var path: String = "res://assets/audio/sfx/amb_%s.wav" % ChinatownMap.fstr(m, "sound")
-		if not ResourceLoader.exists(path):
-			continue
-		var a: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
-		a.bus = &"DirectSFX"
-		a.stream = load(path)
-		a.volume_db = ChinatownMap.fnum(m, "volume", -8.0)
-		a.unit_size = 4.0
-		a.max_distance = 40.0
-		a.autoplay = true
-		add_child(a)
-		a.global_position = ChinatownMap.fpos(m)
-		if ChinatownMap.fstr(m, "sound").ends_with("_music"):
-			MusicDirector.register_lounge(a)
-	for bi: int in config.beds.size():
-		var bed: String = config.beds[bi]
-		var path2: String = "res://assets/audio/sfx/amb_%s.wav" % bed
-		if ResourceLoader.exists(path2):
-			var s: AudioStreamPlayer = AudioStreamPlayer.new()
-			s.bus = &"DirectSFX"
-			s.stream = load(path2)
-			s.volume_db = config.bed_volumes[bi] if bi < config.bed_volumes.size() else -10.0
-			s.autoplay = true
-			add_child(s)
+		var sound: String = ChinatownMap.fstr(m, "sound")
+		var p: AudioStreamPlayer3D = sounds.spot(sound, ChinatownMap.fpos(m), ChinatownMap.fnum(m, "volume", -8.0))
+		if p and sound.ends_with("_music"):
+			MusicDirector.register_lounge(p)
+	for i: int in config.beds.size():
+		sounds.bed(config.beds[i], config.bed_volumes[i] if i < config.bed_volumes.size() else -10.0)

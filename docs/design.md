@@ -578,6 +578,8 @@ The table tracks the actual recording behind each shot. **Proxy** means the sour
 
 `raw_assets/audio/build_real_guns_sfx.py` and the individual gun scripts cut and level the reports offline. The mixes preserve upper bass for small speakers and shorten the decay for automatic fire. `Sfx` skips the last take when a bank has alternatives. The shot and room buses use separate voice pools. The Effects setting also covers sounds that bypass the blast filter, including ringing, ambient beds and continuous augment sounds.
 
+**The eight proxies, searched again (2026-12-23, polish plan D6).** Freesound and OpenGameArt have nothing clearly closer that the project may use, so all eight stay. Five-seveN: two live rounds from a real one (vabadus, 151072 and 151073, CC0) were cut and compared, but the recorder flattened their attack: the mix fell 9 dB in the first 20 ms where the present shot falls 21, a mush instead of a suppressed snap. AUG: the only real recording (883441) is non-commercial. Glock 22: no .40 S&W Glock, only 9 mm, .45 and .50. M14/P: 7.62×51 rifles (a G3, a SCAR-H, an HK51), none suppressed. Governor: a .30-30 and a .357 lever gun, no .45-70. M32A1: single-shot 40 mm launchers only, which it already uses. Type 56: other AKs only. Ithaca 37: a Remington 870 only.
+
 `tests/unit/test_audio_feedback.gd` checks that the firearm banks load with their intended tails, that consecutive automatic rounds use different takes and that muting effects leaves the voice bus alone.
 
 **Hands (polish pass, 2026-12-22).** Trigger, magazine and bolt sounds come from `raw_assets/audio/build_handling_sfx.py`: one table for all nine magazine guns, one recording a gun, no take used by two guns. Before, five guns shared the pistol's takes at different speeds, the Fenrir was the M14 pitched up, the Kestrel the pistol's plain cuts and the Glock had none of its own.
@@ -603,6 +605,19 @@ Every gun gets the same loudness per cue (the table `LEVELS`), so a reload never
 - **Red Teak's ground was concrete.** Its collider said `earth`, which wasn't in the surface library, so rounds cracked and boots clicked on soil. `data/surfaces/earth.tres` has concrete's ballistics unchanged and earth's sound, dust and holes.
 
 `python3 raw_assets/audio/likeness.py --materials` compares every material with its own takes and with the others, above 500 Hz. Each one is nearer to itself (0.53 to 0.97) than to any other (0.63 at most, wood and plasterboard). Before, concrete was nearer to plasterboard (0.54) than to itself (0.49).
+
+### 4.14b The mix (polish plan D2, 2026-12-23)
+
+Who is heard, as a table: `data/audio/mix.tres` (`SoundMix`), read by `Sfx`.
+
+- **Order.** Threats to you, your own gun, the hits you land, voices, the rest. Threats (a boss winding up, a dog about to leap, a flamer lighting, a jet diving, a Hatchet Man's breath) have three voices of their own on the `Threat` bus. Your gun has its own four. The world shares twelve: when they run out, the lowest rank goes first, then the quietest and most nearly finished.
+- **Making room.** A threat turns the world and the ambience down 7 dB and the music 9 dB while it lasts (0.9 s at most) and is itself 4 dB up. So does a warning someone shouts (`threat_lines`: the grenade, the chop, the flame, the Gauss shot). Any other shout within 30 m takes 3 dB off the music. Your gun takes 8 dB off rain and machines. All of it is done on buses inside the volume settings, so nothing writes over them.
+- **The Hatchet Man's breath** is new: a sharp breath through the teeth as the blade goes up. His wind-up is unchanged (0.46 s).
+- **A crowd of guns.** The two nearest guns, and any within 12 m, are heard one by one. The rest run into one looping bed placed between them, as loud as they are busy (`GunCrowd`).
+- **Never started at all:** a sound that would reach you under −40 dB, a fourth copy of the same impact while three still sound, a man too far to make out (he keeps his subtitle), a fifth man talking at once. Radios and machines on the map are paused beyond 43 m (`Ambience`), and the three music stems stop when Music is Off.
+- **One compressed voice starts a frame** (`Sfx.voice`). Setting up a decoder is the dearest part of playing a clip, and a blast makes several men cry out together; the others start a frame apart.
+
+Measured in the cloud with eight men firing, music and rain, between 500 Hz and 6 kHz and with your own gun quiet: the breath stands 17 dB over the fight (7 before), the grenade shout 7.5 dB (1 before), a boss charging 3 dB (4 dB under before). [Listen](previews/polish3/d2_mix.ogg). In the same fight on two maps the voices mixed at once went from a mean of 23 to 25 and a worst moment of 33 to 34 down to 19 to 21 and 28 to 29. `raw_assets/audio/build_mix_sfx.py` makes the bed and the breath.
 
 ### 4.15 The bolter (owner, 2026-12-05)
 

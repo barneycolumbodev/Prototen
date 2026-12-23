@@ -343,9 +343,12 @@ func _ready() -> void:
 	cs.position = Vector3(0, cap.height * 0.5, 0)
 	add_child(cs)
 	SmoothMotion.on(self)
-	body = EnemyBody.new()
+	if body == null:
+		body = EnemyBody.new()
+		body.setup(self, config, look, look_seed)
+	else:
+		body.adopt(self)  # built ahead of him by the spawner
 	body.name = "Body"
-	body.setup(self, config, look, look_seed)
 	add_child(body)
 	nav = NavigationAgent3D.new()
 	nav.path_desired_distance = 0.6
@@ -1262,7 +1265,7 @@ func _crunch_on(dir: Vector3, speed: float) -> void:
 	if body.hitboxes.has(&"neck"):
 		body.add_wound(&"neck", body.hitboxes[&"neck"].global_position, 0.03, false)
 	if mouth:
-		mouth.stop()
+		Sfx.cut_voice(mouth)
 	die(null, &"head", &"impact")
 
 
@@ -2468,7 +2471,7 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot", attac
 	if cry != &"" and Sfx.claim_death_voice():
 		vocal(cry, -1.0, 0.08)
 	elif cry == &"" and mouth:
-		mouth.stop()  # a head shot cuts him off mid-word
+		Sfx.cut_voice(mouth)  # a head shot cuts him off mid-word
 	if squad:
 		squad.on_death(self, hit)
 	var info: DamageInfo = hit.damage if hit else null
@@ -3821,8 +3824,9 @@ func speak(situation: StringName, index: int = -1) -> String:
 		mouth.stream = stream if stream else VoiceBank.CHIRP
 		mouth.volume_db = 3.0 if stream else -3.0
 		mouth.pitch_scale = Sfx.world_pitch(0.02)
-		mouth.play()
+		Sfx.voice(mouth)
 	var text: String = lines[i]
+	Sfx.line_spoken(situation, global_position, stream.get_length() if stream else 0.5)
 	_subtitle(text, stream, stream != null and VoiceLines.is_cantonese(situation, i))
 	return text
 
@@ -3848,7 +3852,7 @@ func vocal(bank: StringName, volume_db: float = 0.0, pitch_rand: float = 0.12) -
 		mouth.stream = streams[_rng.randi() % streams.size()]
 	mouth.volume_db = volume_db
 	mouth.pitch_scale = Sfx.world_pitch(pitch_rand)
-	mouth.play()
+	Sfx.voice(mouth)
 
 
 func _subtitle(text: String, clip: AudioStream, cantonese: bool) -> void:

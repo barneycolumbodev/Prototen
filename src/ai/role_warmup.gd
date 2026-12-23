@@ -27,10 +27,39 @@ static func steps(configs: Array[EnemyConfig]) -> Array[Callable]:
 			for g: Garment in outfit.bodies:
 				if _new("body " + g.mesh, seen):
 					out.append(_body.bind(g))
-		for scene: PackedScene in [cfg.gun_scene] + cfg.melee_scenes:
+		for scene: PackedScene in [cfg.gun_scene, cfg.lighter_scene] + cfg.melee_scenes + _kit(cfg):
 			if scene and _new("gun " + scene.resource_path, seen):
 				out.append(_gun.bind(scene))
+		if cfg.flamer and _new("flame", seen):
+			out.append(_flame)
 	return out
+
+
+## What he sets down or carries besides his gun.
+static func _kit(cfg: EnemyConfig) -> Array[PackedScene]:
+	var out: Array[PackedScene] = []
+	if cfg.mg_role != EnemyConfig.MgRole.NONE:
+		out.append(cfg.mg_tripod_scene if cfg.mg_tripod_scene else load(MgEmplacement.DEFAULT_TRIPOD) as PackedScene)
+		out.append(cfg.mg_ammo_scene)
+	if cfg.jet:
+		out.append(cfg.jet.left_gun_scene)
+	return out
+
+
+static func _flame() -> void:
+	_done["flame"] = true
+	FlameJet.make_pilot_flame().free()
+	var jet: FlameJet = FlameJet.new()
+	jet.build()
+	jet.free()
+
+
+## The dog's coat and textures, once its model has loaded.
+static func dog() -> void:
+	if _done.has("dog"):
+		return
+	_done["dog"] = true
+	AttackDog.warm()
 
 
 static func run(configs: Array[EnemyConfig]) -> void:
