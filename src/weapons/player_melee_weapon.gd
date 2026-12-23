@@ -205,6 +205,16 @@ func _clear_attack() -> void:
 	_im.clear_surfaces()
 
 
+## Where the enemy's own model of this weapon (head up +Y, edge +X, its far
+## corner at `corner`) lies when it's drawn over the one in the hand.
+func held_model_transform(corner: Vector3) -> Transform3D:
+	var tip: Node3D = _rig.part("blade_tip") if _rig else null
+	if tip == null:
+		return Transform3D.IDENTITY
+	var turn: Basis = Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP)
+	return tip.global_transform.orthonormalized() * Transform3D(turn, -(turn * corner))
+
+
 ## Unequips cleanly (weapon switched away, chained to another snatch, or died).
 func unequip() -> void:
 	if not is_active():

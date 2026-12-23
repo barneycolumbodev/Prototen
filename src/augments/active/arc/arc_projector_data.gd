@@ -42,5 +42,7 @@ extends ActivePartData
 @export var bolt_color: Color = Color(0.55, 0.75, 1.0)
 @export var glow_idle: float = 2.0
 @export var glow_flash: float = 16.0
+## The mast swings in from here (m, camera axes) over the first third of the deploy.
+@export var mast_from: Vector3 = Vector3(0.24, 0.05, 0.16)
 @export var camera_kick_deg: Vector3 = Vector3(1.6, 0.5, 1.2)
 @export var rumble_fire: Vector3 = Vector3(0.8, 0.6, 0.18)

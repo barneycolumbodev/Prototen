@@ -772,6 +772,16 @@ Shared timing lives in `data/input/active_reload.tres`. Each perk uses the weapo
 
 Weapon and arm motion is procedural: springs for sway, bob, recoil, landing, turning inertia, sprint, and slide and wall-run tilt, blended with a few authored poses. Spring values live in weapon resources and in an on-device tuning menu, so the owner can tune by feel and send the numbers back.
 
+### 5.4a Between two things (polish plan E5, 2026-12-23)
+
+Nothing in the hands may be gone, or back, from one frame to the next. Looks only: no gun is ready later for any of it. Values: `data/player/arms_feel.tres` (`ArmsFeel`).
+
+- **Letting go** (`PlayerWeapon._let_go`): the gun you leave (a snatch, a fast switch) falls out of view under the one coming up, over 0.16 s. A snatched weapon you toss flies from exactly where the hand held it; only the arms drop.
+- **The free hand** (`ViewmodelRig.set_support_hidden`) comes off the gun over 0.11 s and back over 0.14 s, when an active or the knife needs it.
+- **Cut short:** a feed cover or a swung-out cylinder falls shut in 0.12 s when a switch cancels the reload.
+- **Thrusters** (KR-5, VJ-4) change the body's speed in one frame; the gun's lag follows at `MovementConfig.gun_lean_slew`. The AD-2's mast swings in from the shoulder, and the MW-7 comes down to its rest pose during the deploy instead of after it.
+- **Settling:** a landing pushes the gun down over three frames instead of one; the arms give a little when a burst longer than 0.35 s ends; the gun breathes at rest, more after three seconds of sprint. None of it moves where rounds go.
+
 ### 5.5 Ragdolls and gore
 
 #### Gore 2.0
