@@ -4,8 +4,9 @@ extends Node3D
 ## Banks are WAVs in assets/audio/sfx named `<bank>_<n>.wav`; a random
 ## variant plays each time. A gun's own banks use its `sound_prefix`
 ## ("mg42_shot") and fall back to the shared ones ("shot"). Shots have their
-## own voice pool so 1,200 rpm can't cut off confirms and reload sounds. Own-gun shots are non-positional with a room
-## tail on the "Tail" bus, whose reverb size the level sets (`set_room`).
+## own voice pool so 1,200 rpm can't cut off confirms and reload sounds. Gunfire
+## and blasts, the operative's and everyone's, go through the "Tail" bus, where
+## the place they're in answers (SoundMap, RoomEcho).
 ## Impacts are positional, heard from where the round landed.
 ## Pitch follows the time scale so hit-stop and slow motion sound right.
 ## Pellets hitting together share a confirmation and one impact per material.
@@ -24,6 +25,8 @@ const VOICES_2D: int = 8
 ## Four, because the fifth-last report is over: what's cut is 38 dB under the
 ## burst for the worst gun (the Glock at 1,200 rpm).
 const VOICES_SHOT: int = 4
+## How often the place around the operative is looked up (s).
+const PLACE_EVERY: float = 0.2
 const VOICES_TAIL: int = 3
 ## The operative's own footsteps: their own voices, so a run never steals a reload beat.
 const VOICES_STEP: int = 3
@@ -44,7 +47,9 @@ var _next_tail: int = 0
 var _next3d: int = 0
 var _next2d: int = 0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
-var _reverb: AudioEffectReverb
+## What the place gives back to gunfire: it lives on the Tail bus.
+var _echo: RoomEcho = RoomEcho.new()
+var _place_clock: Timer
 ## Match the reticle when one burst hits armor and an exposed target together.
 const CONFIRM_PRIORITY: Dictionary[StringName, int] = {&"armor": 1, &"hit": 2, &"headshot": 3, &"kill": 4}
 var _pending_confirms: Dictionary[int, StringName] = {}
@@ -55,12 +60,16 @@ var _pellet_banks: Dictionary[int, Array] = {}
 var _last_ricochet: float = -10.0
 ## What the places on this map sound like; null off the maps.
 var map: SoundMap
+## Where there's no map: one plain room of the size the level asked for.
+var _plain: SoundSpace = SoundSpace.new()
 ## Plates still ringing: where, and since when.
 var _ringing: Array[Vector4] = []
 var _crowd: GunCrowd = GunCrowd.new()
 var _world_duck: SoundDuck = SoundDuck.new()
 var _ambience_duck: SoundDuck = SoundDuck.new()
 var _music_duck: SoundDuck = SoundDuck.new()
+## Rain and machines under this roof (dB), on its way to the place's own.
+var _outside_db: float = 0.0
 ## What each world voice is playing: its bank, and how loud it is at the ear.
 var _playing3d: Array[StringName] = []
 ## Men speaking, and those waiting for a frame of their own to start in.
@@ -116,7 +125,7 @@ func _ready() -> void:
 		_voices2d.append(p)
 	for i: int in VOICES_SHOT:
 		var p: AudioStreamPlayer = AudioStreamPlayer.new()
-		p.bus = &"SFX"
+		p.bus = &"Tail"
 		add_child(p)
 		_voices_shot.append(p)
 	for i: int in VOICES_STEP:
@@ -137,6 +146,12 @@ func _ready() -> void:
 		p.bus = &"Tail"
 		add_child(p)
 		_voices_tail.append(p)
+	_place_clock = Timer.new()
+	_place_clock.wait_time = PLACE_EVERY
+	_place_clock.ignore_time_scale = true
+	_place_clock.timeout.connect(_look_around)
+	add_child(_place_clock)
+	enter_map("", 0.55)
 	EventBus.ballistic_hit.connect(_on_hit)
 	EventBus.target_hit.connect(_on_target_hit)
 	EventBus.callout.connect(_on_callout)
@@ -185,16 +200,34 @@ func _on_scene_changed() -> void:
 		set_muffle(0.0)
 
 
-## The map being played, by its scene's name; `size` is the room if it has no SoundMap.
+## The map being played, by its scene's name; `size` (0..1) is the one room it
+## is if it has no SoundMap.
 func enter_map(scene: String, size: float) -> void:
 	map = SoundMap.of(scene)
-	set_room(size)
+	_plain.room_size = clampf(size, 0.0, 1.0)
+	_plain.damping = lerpf(0.3, 0.6, _plain.room_size)
+	_enter_place(map.space if map else _plain, true)
+	if map and not map.zones.is_empty():
+		_place_clock.start()
+	else:
+		_place_clock.stop()
 
 
-## Room size 0..1 for the shot tail (small room = short and bright).
-func set_room(size: float) -> void:
-	_reverb.room_size = clampf(size, 0.0, 1.0)
-	_reverb.damping = lerpf(0.3, 0.6, size)
+## Where the operative stands now decides what a shot sounds like.
+func _look_around() -> void:
+	var camera: Camera3D = get_viewport().get_camera_3d()
+	if map and camera:
+		_enter_place(map.space_at(camera.global_position))
+
+
+func _enter_place(space: SoundSpace, at_once: bool = false) -> void:
+	if space == _echo.space and not at_once:
+		return
+	_echo.enter(space, at_once)
+	if at_once:
+		_outside_db = space.outside_db
+		_apply_ducks()
+	set_process(true)
 
 
 func bank(name: StringName) -> Array:
@@ -231,7 +264,7 @@ func play_shot(data: WeaponData, with_tail: bool = true, extra_db: float = 0.0) 
 	_play_pool(_voices_shot, _next_shot, weapon_bank(data, &"shot"), data.shot_volume_db + extra_db, 0.04)
 	_next_shot = (_next_shot + 1) % _voices_shot.size()
 	if with_tail:
-		_play_pool(_voices_tail, _next_tail, weapon_bank(data, &"tail"), -8.0 + data.shot_volume_db, 0.05)
+		_play_pool(_voices_tail, _next_tail, weapon_bank(data, &"tail"), _echo.space.tail_db + data.shot_volume_db, 0.05)
 		_next_tail = (_next_tail + 1) % _voices_tail.size()
 	_duck(_ambience_duck, MIX.gun_ducks_ambience_db, MIX.gun_hold)
 
@@ -332,6 +365,7 @@ func _play_world(name: StringName, stream: AudioStream, rank: SoundMix.Rank, at:
 		voice = _least_voice()
 		if MIX.rank(_playing3d[voice]) > rank:
 			return  # Everything playing matters more.
+	_voices3d[voice].bus = &"Guns" if MIX.echoes(name) else &"World"
 	_play_3d(_voices3d[voice], stream, at, volume_db, pitch_rand)
 	_playing3d[voice] = name
 	_heard3d[voice] = heard
@@ -578,11 +612,15 @@ func _process(delta: float) -> void:
 	var world: bool = _world_duck.step(real, MIX.duck_attack, MIX.duck_release)
 	var ambience: bool = _ambience_duck.step(real, MIX.duck_attack, MIX.duck_release)
 	var music: bool = _music_duck.step(real, MIX.duck_attack, MIX.duck_release)
+	var walking: bool = _echo.step(real)
+	if not is_equal_approx(_outside_db, _echo.space.outside_db):
+		_outside_db = move_toward(_outside_db, _echo.space.outside_db, MIX.roof_db_per_s * real)
+		walking = true
 	_apply_ducks()
 	if _concuss > 0.0:
 		_concuss = maxf(0.0, _concuss - real / CONCUSS_TIME)
 		_apply_concuss()
-	set_process(busy or world or ambience or music or _concuss > 0.0)
+	set_process(busy or world or ambience or music or walking or _concuss > 0.0)
 
 
 func _duck(duck: SoundDuck, db: float, hold: float) -> void:
@@ -604,7 +642,8 @@ func music_duck_db() -> float:
 ## setting is never written over.
 func _apply_ducks() -> void:
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(&"World"), _world_duck.db)
-	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(&"Ambience"), _ambience_duck.db)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(&"Guns"), _world_duck.db)
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(&"Ambience"), _ambience_duck.db + _outside_db)
 
 
 func _apply_concuss() -> void:
@@ -776,21 +815,13 @@ func _make_buses() -> void:
 			AudioServer.set_bus_name(idx, bus_name)
 			AudioServer.set_bus_send(idx, &"Master")
 	# The world and the threats in it are muffled by a blast like the rest of
-	# SFX, and rain and machines aren't, like the rest of DirectSFX.
-	var inside: Dictionary[StringName, StringName] = {&"World": &"SFX", &"Threat": &"SFX", &"Ambience": &"DirectSFX"}
+	# SFX, and rain and machines aren't, like the rest of DirectSFX. Guns that
+	# go off in the world go through the echo, like the operative's.
+	var inside: Dictionary[StringName, StringName] = {&"World": &"SFX", &"Threat": &"SFX",
+			&"Guns": &"Tail", &"Ambience": &"DirectSFX"}
 	for part: StringName in inside:
 		if AudioServer.get_bus_index(part) == -1:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, part)
 			AudioServer.set_bus_send(AudioServer.bus_count - 1, inside[part])
-	var tail: int = AudioServer.get_bus_index(&"Tail")
-	if AudioServer.get_bus_effect_count(tail) == 0:
-		_reverb = AudioEffectReverb.new()
-		_reverb.dry = 0.35
-		_reverb.wet = 0.65
-		_reverb.predelay_msec = 12.0
-		AudioServer.add_bus_effect(tail, _reverb)
-	else:
-		var fx: AudioEffect = AudioServer.get_bus_effect(tail, 0)
-		_reverb = fx as AudioEffectReverb
-	set_room(0.55)
+	_echo.setup(&"Tail")

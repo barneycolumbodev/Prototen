@@ -280,3 +280,27 @@ func test_one_voice_starts_a_frame() -> void:
 	assert_eq(men.map(func(m: AudioStreamPlayer3D) -> bool: return m.playing), [true, false, false, false])
 	await wait_process_frames(2)
 	assert_eq(men.map(func(m: AudioStreamPlayer3D) -> bool: return m.playing), [true, true, false, false])
+
+
+## Walking from the hotel's lobby into a corridor changes what a shot gets back,
+## and leaves one echo running.
+func test_the_place_answers_a_gun() -> void:
+	Sfx.enter_map("hotel", 0.6)
+	var before: SoundSpace = Sfx._echo.space
+	assert_gt(Sfx.map.zones.size(), 0)
+	var ear: Camera3D = Camera3D.new()
+	add_child_autofree(ear)
+	ear.make_current()
+	ear.position = Sfx.map.zones[2].box.get_center()
+	Sfx._look_around()
+	assert_ne(Sfx._echo.space, before)
+	await wait_process_frames(60)
+	assert_false(Sfx._echo.fading())
+	var tail: int = AudioServer.get_bus_index(&"Tail")
+	assert_ne(AudioServer.is_bus_effect_enabled(tail, 0), AudioServer.is_bus_effect_enabled(tail, 1))
+	Sfx.play_at(&"enemy_t56_shot", ear.position + Vector3(0, 0, -8))
+	Sfx.play_at(&"impact_flesh", ear.position + Vector3(0, 0, -8))
+	var buses: Array = Sfx._voices3d.filter(func(p: AudioStreamPlayer3D) -> bool: return p.playing) \
+			.map(func(p: AudioStreamPlayer3D) -> StringName: return p.bus)
+	assert_eq(buses, [&"Guns", &"World"])
+	Sfx.enter_map("", 0.55)

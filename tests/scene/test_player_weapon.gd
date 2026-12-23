@@ -198,3 +198,19 @@ func test_camera_motion_off_keeps_recoil_and_never_touches_the_aim() -> void:
 	assert_almost_eq(rad_to_deg(cam.rotation.x), weapon.cam_recoil.value.x, 0.01, "recoil is gameplay: it stays")
 	assert_gt(weapon.cam_recoil.value.x, 0.2)
 	Settings.camera_motion = 2
+
+
+## E5: nothing in the hands is gone, or back, from one frame to the next.
+func test_what_leaves_the_hands_drops_out_of_view() -> void:
+	var old: ViewmodelRig = weapon.rig()
+	var at: float = old.position.y
+	weapon.flash_to(1, 1.0)
+	assert_true(old.visible, "the gun let go of is still seen")
+	await wait_physics_frames(4)
+	assert_lt(old.position.y, at, "it falls")
+	assert_true(weapon.rig().visible, "the next one is up already")
+	await wait_seconds(ViewmodelMotion.FEEL.leave_time + 0.1)
+	assert_false(old.visible, "and is gone once it's out of view")
+	var hand: Node3D = weapon.rig().find_child("support_arm", true, false) as Node3D
+	weapon.rig().set_support_hidden(true)
+	assert_true(hand.visible, "the free hand comes off the gun")
