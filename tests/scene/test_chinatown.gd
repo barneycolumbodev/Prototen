@@ -18,6 +18,33 @@ func before_each() -> void:
 	await wait_physics_frames(20)
 
 
+func test_birds_leave_at_the_first_shot_and_come_back() -> void:
+	var life: Wildlife = map.atmos.get_node("Wildlife") as Wildlife
+	assert_not_null(life.get_node_or_null("Moths"), "moths at the lamps")
+	life._since_shot = Wildlife.QUIET
+	EventBus.shot_fired.emit(map.player, map.player.global_position, Vector3.FORWARD)
+	assert_true(life.flying(), "they go")
+	life._process(Wildlife.FLIGHT + 1.0)
+	assert_false(life.flying(), "and are gone")
+	EventBus.shot_fired.emit(map.player, map.player.global_position, Vector3.FORWARD)
+	assert_false(life.flying(), "not again in the same fight")
+
+
+func test_only_the_players_rounds_put_lamps_out() -> void:
+	var lamps: BreakableLamps = map.atmos.get_node("BreakableLamps") as BreakableLamps
+	assert_gt(lamps._at.size(), 40, "lamps on the docks")
+	var at: Vector3 = lamps._at[0]
+	var from: Vector3 = at + Vector3(0.0, -0.5, 0.6)
+	EventBus.shot_fired.emit(map, from, (at - from).normalized())
+	assert_eq(lamps.out(), 0, "an enemy's round")
+	EventBus.shot_fired.emit(map.player, from, (at + Vector3.RIGHT - from).normalized())
+	assert_eq(lamps.out(), 0, "a miss")
+	EventBus.shot_fired.emit(map.player, from, (at - from).normalized())
+	assert_eq(lamps.out(), 1, "a hit")
+	EventBus.shot_fired.emit(map.player, from, (at - from).normalized())
+	assert_eq(lamps.out(), 1, "only once")
+
+
 func test_config_matches_the_owners_rule() -> void:
 	assert_eq(cfg.start_count, 8)
 	assert_eq(cfg.low_water, 4)
@@ -154,11 +181,14 @@ func test_three_more_when_fewer_than_four_fight() -> void:
 		map.wave_mode.dogs.erase(d)
 		d.queue_free()
 		gone += 1
+	# The rest stand still: one of them hurt or running by the end isn't fighting.
+	for e: Enemy in map.wave_mode.enemies:
+		e.passive = true
 	# The batch: a spawn point that's in view or taken is tried again 0.3 s later.
 	await wait_until(func() -> bool: return map.wave_mode.spawned_total >= 11, cfg.spawn_gap * cfg.batch + 5.0)
+	assert_eq(map.wave_mode.fighting(), 6)
 	await wait_seconds(0.5)
 	assert_eq(map.wave_mode.spawned_total, 11, "one batch of three")
-	assert_eq(map.wave_mode.fighting(), 6)
 
 
 ## A man is put together before he's called for, one job a frame.

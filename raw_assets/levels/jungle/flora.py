@@ -72,6 +72,33 @@ def crown_cluster(c, radius, n, size, rects=("broad1", "broad2"), flat=0.45, bas
         K.card(p, right, up, s, s, "foliage_a", rect, leafc(base), wind=(0.25, 0.7), centred=True, flip=RNG.random() < 0.5)
 
 
+def flange(x, y, g, d, s, r, reach, top, tint, steps):
+    """One buttress root: a wing that sweeps down from the trunk in a curve, thick where it joins, wavering a
+    little on its way out, damp and green at the foot. Inside the box that stops rounds and men."""
+    side = unit(s)
+    waver = math.sin(x * 3.1 + y * 5.7 + d[0] * 4.0) * 0.1
+    verts, tints = [], []
+    for i in range(steps + 1):
+        t = i / steps
+        out = r * 0.62 + (reach - r * 0.62) * t
+        up = max(top * (1 - t) ** 1.9, 0.0) + 0.1 * (1 - t)
+        half = np.linalg.norm(s) * (1.5 - 1.05 * t)
+        o = np.array([x, y, 0.0]) + d * out + side * waver * math.sin(t * math.pi)
+        for v, z in ((o - side * half * 1.7, g - 0.12), (o - side * half, g + up * 0.55), (o, g + up), (o + side * half, g + up * 0.55), (o + side * half * 1.7, g - 0.12)):
+            verts.append((v[0], v[1], z))
+            damp = max(0.0, 1.0 - max(z - g, 0.0) / 0.9)
+            tints.append((tint[0] * (1 - 0.5 * damp), tint[1] * (1 - 0.32 * damp), tint[2] * (1 - 0.55 * damp)))
+    faces, uvs = [], []
+    verts = np.array(verts)
+    along = verts @ d / K.tile("pale_bark")
+    for i in range(steps):
+        for j in range(4):
+            f = [i * 5 + j, i * 5 + j + 1, (i + 1) * 5 + j + 1, (i + 1) * 5 + j]
+            faces.append(f)
+            uvs.append(np.array([(along[v] - d @ np.array([x, y, 0]) / K.tile("pale_bark"), verts[v][2] / K.tile("pale_bark")) for v in f]))
+    K.raw(verts, faces, uvs, "pale_bark", vtint=np.array(tints, np.float32), tint=tint)
+
+
 def buttress(x, y, g, r, n, tint=BARK_PALE, collide=True):
     for i in range(n):
         a = i / n * 2 * math.pi + rn(-0.3, 0.3)
@@ -82,9 +109,7 @@ def buttress(x, y, g, r, n, tint=BARK_PALE, collide=True):
         p0 = np.array([x, y, g + top]) + d * r * 0.7
         p1 = np.array([x, y, g - 0.1]) + d * reach
         p2 = np.array([x, y, g - 0.1]) + d * r * 0.6
-        q = [p0 - s, p1 - s, p2 - s, p0 + s, p1 + s, p2 + s]
-        faces = [[0, 1, 2], [5, 4, 3], [0, 3, 4, 1], [1, 4, 5, 2]]
-        K.mesh(np.array(q), faces, np.eye(3), np.zeros(3), "pale_bark", tint, uv_origin=np.zeros(3))
+        flange(x, y, g, d, s, r, reach, top, tint, 6 if collide else 3)
         if collide:
             mid = (p0 + p1 + p2) / 3
             L = float(np.linalg.norm(p1[:2] - p2[:2])) + 0.3
@@ -110,6 +135,8 @@ def big_tree(x, y, h=None, r=None, collide=True):
         K.cyl(pts[i], pts[i + 1], r0, mat, tint, sides=12, caps=False, r1=r1)
     if collide:
         C["cyl_col"](pts[0], pts[2], r * 0.92, "wood")
+    if collide:
+        K.lathe(np.array([x, y, g]), [(r * 1.42, -0.15), (r * 1.14, 0.3), (r * 0.99, 1.15)], mat, tuple(c * 0.8 for c in tint), sides=12, cap_top=False, cap_bottom=False)
     buttress(x, y, g, r, int(RNG.integers(3, 6)), tint, collide=collide)
     top = pts[-1]
     nb = int(RNG.integers(6, 9))
@@ -248,6 +275,44 @@ def grass(x, y, s=1.0):
         K.card((x, y, g), right, (0, 0, 1), 1.3 * s, 0.65 * s, "foliage_b", "grass", leafc(1.0), wind=(0.0, 1.0))
 
 
+def rotten_log(a, b, r, seed):
+    """A trunk long down: swollen and shrunk along its length, snapped at the ends, moss along the top."""
+    from envkit import basis_from_dir
+    rng = np.random.default_rng(int(abs(seed) * 100))
+    d = b - a
+    L = float(np.linalg.norm(d))
+    R = basis_from_dir(d)
+    sides, rings = 12, 7
+    verts, tints = [], []
+    for i in range(rings):
+        t = i / (rings - 1)
+        swell = r * (1.0 + 0.07 * math.sin(t * 9 + seed) - 0.1 * t)
+        for j in range(sides + 1):
+            q = j % sides / sides * math.tau
+            n = R @ np.array([math.cos(q), math.sin(q), 0.0])
+            jag = (0.22 * r * math.sin(q * 3 + seed) + 0.3 * r * math.sin(q * 5 + 1.3)) * (i in (0, rings - 1)) * (1 if i else -1)
+            verts.append(a + d * t + n * swell * (1.0 + 0.035 * math.sin(q * 4 + i)) + d / L * jag)
+            moss = min(max((n[2] - 0.25) * 1.7 + 0.5 * math.sin(t * 13 + q * 2 + seed), 0.0), 1.0)
+            v = 1.0 + rng.uniform(-0.05, 0.05)
+            tints.append(((0.42 - 0.22 * moss) * v, (0.41 + 0.03 * moss) * v, (0.34 - 0.24 * moss) * v))
+    faces, uvs = [], []
+    tile = K.tile("bark")
+    for i in range(rings - 1):
+        for j in range(sides):
+            f = [i * (sides + 1) + j, i * (sides + 1) + j + 1, (i + 1) * (sides + 1) + j + 1, (i + 1) * (sides + 1) + j]
+            faces.append(f)
+            u, v = math.tau * r / tile, L / tile
+            uvs.append(np.array([(j / sides * u, i / (rings - 1) * v), ((j + 1) / sides * u, i / (rings - 1) * v), ((j + 1) / sides * u, (i + 1) / (rings - 1) * v), (j / sides * u, (i + 1) / (rings - 1) * v)]))
+    K.raw(np.array(verts), faces, uvs, "bark", vtint=np.array(tints, np.float32), tint=(0.42, 0.42, 0.34))
+    for i, rev in ((0, True), (rings - 1, False)):   # the hollow, rotten inside
+        ring = np.array(verts[i * (sides + 1):i * (sides + 1) + sides])
+        c = ring.mean(0) + d / L * (0.35 * r if i == 0 else -0.35 * r)
+        v = np.concatenate([ring, [c]])
+        fs = [[j, (j + 1) % sides, sides] for j in range(sides)]
+        fs = [f[::-1] for f in fs] if rev else fs
+        K.raw(v, fs, [((v[f] - c) @ R)[:, :2] / 1.5 for f in fs], "sawdust", tint=(0.3, 0.26, 0.2), smooth=False)
+
+
 def fallen_log(x, y, yaw, L, r):
     g0 = C["gz"](x, y)
     d = np.array([math.cos(math.radians(yaw)), math.sin(math.radians(yaw)), 0.0]) * L / 2
@@ -255,7 +320,7 @@ def fallen_log(x, y, yaw, L, r):
     b = np.array([x, y, 0.0]) + d
     a[2] = C["gz"](a[0], a[1]) + r * 0.7
     b[2] = C["gz"](b[0], b[1]) + r * 0.7
-    K.cyl(a, b, r, "bark", (0.4, 0.42, 0.34), sides=10, caps=True)
+    rotten_log(a, b, r, x * 7.3 + y)
     C["cyl_col"](a, b, r, "wood")
     for t in np.linspace(0.1, 0.9, 4):
         p = a + (b - a) * t

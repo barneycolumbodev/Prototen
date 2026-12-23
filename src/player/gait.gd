@@ -29,6 +29,9 @@ var impact: Spring
 ## The head's lag behind the body's velocity (m/s, body space: x right,
 ## z back). Leans the view and swings the gun when you speed up, stop, strafe.
 var inertia: Spring
+## The same lag as the hands show it: a thruster changes the body's speed in one
+## frame, and the gun mustn't.
+var _hands_lean: Vector3 = Vector3.ZERO
 ## The roll part of a step (deg), its own spring so it can settle slower.
 var roll_kick: Spring
 ## The gun's vertical lag (m/s of the body's up speed, smoothed).
@@ -81,6 +84,7 @@ func update(delta: float, local_vel: Vector3, on_floor: bool, crouched: bool) ->
 		_primed = true
 	inertia.target = flat
 	inertia.step(delta)
+	_hands_lean += (lean() - _hands_lean).limit_length(cfg.gun_lean_slew * delta)
 	vertical.target = Vector3(0.0, clampf(local_vel.y, -12.0, 12.0), 0.0)
 	vertical.step(delta)
 	var walking: bool = on_floor and speed > 0.3
@@ -171,7 +175,7 @@ func head_rotation_deg() -> Vector3:
 ## it trails the body (back and to the side), rides the stride a little
 ## behind the head and sinks as you rise, floats as you fall.
 func gun_offset(inertia_scale: float) -> Vector3:
-	var l: Vector3 = lean()
+	var l: Vector3 = _hands_lean
 	var lag: Vector3 = Vector3(l.x, 0.0, l.z) * cfg.gun_lag_per_mps * inertia_scale
 	var v: float = clampf(-vertical.value.y * cfg.gun_rise_per_mps, -0.03, 0.03) * inertia_scale
 	var strike: Vector3 = Vector3(impact.value.x * 0.5, impact.value.y * cfg.gun_step_scale, 0.0) * inertia_scale
@@ -183,7 +187,7 @@ func gun_offset(inertia_scale: float) -> Vector3:
 ## the arms take the weight pushing off and again as it carries on over a
 ## stop, and nods with each strike.
 func gun_rotation_deg(inertia_scale: float) -> Vector3:
-	var l: Vector3 = lean()
+	var l: Vector3 = _hands_lean
 	var k: float = cfg.gun_turn_per_mps * inertia_scale
 	var roll: float = -l.x * k * 1.4 + roll_kick.value.z * cfg.gun_step_scale
 	# + yaw = muzzle left (as the look sway: turning right, it trails left).

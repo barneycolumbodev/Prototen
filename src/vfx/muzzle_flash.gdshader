@@ -13,12 +13,22 @@ void vertex() {
 	// Burn out from the muzzle as the plume expands, in game time.
 	VERTEX.x += phase * 0.044;
 	VERTEX.yz *= 0.85 + 0.34 * phase;
+	if (UV.x > 3.5) {
+		// The halo faces the eye: its corners are laid out across the view.
+		mat3 view = mat3(MODELVIEW_MATRIX);
+		VERTEX = vec3(VERTEX.x, 0.0, 0.0) + (VERTEX.y * vec3(view[0][0], view[1][0], view[2][0])
+				+ VERTEX.z * vec3(view[0][1], view[1][1], view[2][1])) / length(view[0]);
+	}
 }
 
 void fragment() {
-	float heat;
+	float heat = 0.0;
 	float haze;
-	if (UV.x > 1.5) {
+	if (UV.x > 3.5) {
+		vec2 p = UV * 2.0 - vec2(9.0, 1.0);
+		float r2 = dot(p, p);
+		haze = max(0.0, 1.0 - r2) * inversesqrt(1.0 + 10.0 * r2) * 1.3;
+	} else if (UV.x > 1.5) {
 		vec2 p = UV * 2.0 - vec2(5.0, 1.0);
 		float r = length(p);
 		float radial = atan(p.y, p.x + 0.0001);

@@ -435,6 +435,11 @@ func set_motion(local_velocity: Vector3) -> void:
 			_tree.set(&"parameters/crawl_speed/scale", cs)
 
 
+## Not walking (his feet can stay down while he turns: EnemyLife).
+func stands_still() -> bool:
+	return stance != &"loco" or not _has_walk or _last_walk_weight <= 0.05
+
+
 func _walk(v: Vector2) -> void:
 	# Blend on the diamond's edge by distance per step. Mixing independent
 	# clip clocks makes feet pass each other twice during diagonal walks.
@@ -624,6 +629,10 @@ func add_wound(zone: StringName, hit_point: Vector3, radius: float, exit_wound: 
 	var spec: Array = ZONES.get(zone, [])
 	if spec.is_empty():
 		return
+	if drawn and drawn.life:
+		drawn.life.hurt(zone)
+	if drawn and drawn.face:
+		drawn.face.hurt()
 	var zone_bone: StringName = spec[0]
 	_mark_wound(zone_bone, hit_point, radius, exit_wound)
 
@@ -815,6 +824,11 @@ func push_bone(zone: StringName, impulse: Vector3, point: Vector3) -> void:
 ## The ragdoll's chest (what the mesh arm holds), or null.
 func chest_body() -> PhysicalBone3D:
 	return _bones.get(&"chest", _bones.get(&"spine"))
+
+
+## One body of the ragdoll, or null (DeathStart).
+func ragdoll_part(bone: StringName) -> PhysicalBone3D:
+	return _bones.get(bone)
 
 
 ## Pulls the ragdoll's chest toward `target`; the limbs trail behind.
@@ -1898,6 +1912,8 @@ func _ensure_ragdoll() -> void:
 		var pb: PhysicalBone3D = ragdoll_bone(bone)
 		_sim.add_child(pb)
 		_bones[bone] = pb
+	for bone: StringName in HINGES:
+		set_hinge(_bones[bone], _bones[HINGES[bone]], bone.begins_with("shin"))
 	for seg: StringName in severed:
 		var sp: Array = SEGMENTS[seg]
 		for rb: StringName in sp[7]:
@@ -1905,6 +1921,39 @@ func _ensure_ragdoll() -> void:
 				_bones[rb].collision_layer = 0
 				_bones[rb].collision_mask = 0
 	_sim.active = false
+
+
+## Knees and elbows, and the bone above each.
+const HINGES: Dictionary[StringName, StringName] = {
+	&"shin.L": &"thigh.L", &"shin.R": &"thigh.R", &"forearm.L": &"upper_arm.L", &"forearm.R": &"upper_arm.R",
+}
+## How far a knee and an elbow fold from straight, and how far past straight they give (degrees).
+const FOLD: Vector3 = Vector3(142.0, 148.0, 3.0)
+
+
+## Lets a knee or an elbow bend the way it does, and no further back than
+## straight. A joint counts its angle from the pose the ragdoll was made in, and
+## against the turn about its axis (until 2026-12-23 the limits had it the other
+## way round: dead men's knees stayed locked, or bent forwards).
+static func set_hinge(pb: PhysicalBone3D, above: PhysicalBone3D, knee: bool) -> void:
+	var down: Vector3 = above.global_basis.y.normalized()
+	var own: Basis = pb.global_basis.orthonormalized()
+	var cross: Vector3 = down.cross(own.y)
+	var bent: float = rad_to_deg(down.angle_to(own.y))
+	# The axis it folds about, in the bone's own space: the knee's lies across
+	# the shin; the elbow's is read off the bent arm.
+	var axis: Vector3 = Vector3.LEFT
+	if knee and cross.dot(own * axis) < 0.0:
+		bent = -bent
+	elif not knee:
+		axis = own.inverse() * cross.normalized() if bent > 12.0 else Vector3.RIGHT
+	# A new axis only counts for a joint made after it.
+	pb.joint_type = PhysicalBone3D.JOINT_TYPE_NONE
+	pb.joint_rotation = Quaternion(Vector3.BACK, axis).get_euler()
+	pb.joint_type = PhysicalBone3D.JOINT_TYPE_HINGE
+	pb.set(&"joint_constraints/angular_limit_enabled", true)
+	pb.set(&"joint_constraints/angular_limit_upper", FOLD.z + bent)
+	pb.set(&"joint_constraints/angular_limit_lower", bent - (FOLD.x if knee else FOLD.y))
 
 
 ## One body of the ragdoll, with its joint. The operative falls on the same

@@ -619,6 +619,17 @@ Who is heard, as a table: `data/audio/mix.tres` (`SoundMix`), read by `Sfx`.
 
 Measured in the cloud with eight men firing, music and rain, between 500 Hz and 6 kHz and with your own gun quiet: the breath stands 17 dB over the fight (7 before), the grenade shout 7.5 dB (1 before), a boss charging 3 dB (4 dB under before). [Listen](previews/polish3/d2_mix.ogg). In the same fight on two maps the voices mixed at once went from a mean of 23 to 25 and a worst moment of 33 to 34 down to 19 to 21 and 28 to 29. `raw_assets/audio/build_mix_sfx.py` makes the bed and the breath.
 
+### 4.14c The place answers (polish plan D4, 2026-12-23)
+
+Thirteen kinds of place (`data/audio/spaces/`: street, alley, market roof, hall, room, quay, hotel lobby, gallery, corridor, jungle, longhouse, terraces, range), laid over each map as boxes in `data/audio/maps/<map>.tres`. Every gun and blast, yours and theirs, goes through the echo of the place you stand in: a slap in an alley or a corridor, a tin ring under the market roof, two seconds of marble in the lobby, next to nothing in the jungle, and a late second answer from across the harbour or the valley. The gun's own recorded decay, made outdoors, is turned down under a roof. So are rain and machines: 12 to 14 dB in a room or a corridor.
+
+- **Walking through a door** cross-fades over half a second (`RoomEcho`). The place is looked up five times a second.
+- **Cost:** one reverb on one bus, as before, and a second one only during a cross-fade. The bus sleeps in silence. In the cloud one reverb takes 6 ms of an audio thread's second.
+- **Level:** a burst in the street is within 0.5 dB of what it was. The loudest places are 2 dB over that.
+- To tune: `flutter` repeats the echo once every `predelay_msec`; without flutter the delay isn't heard (that's how the engine's reverb works).
+
+[Listen: the same burst in ten places](previews/polish3/d4_places.ogg).
+
 ### 4.15 The bolter (owner, 2026-12-05)
 
 Owner: "a realistic adaptation of a Belisarius Cawl pattern bolter, the standard one that Primaris Marines currently use in the lore, for our operative as a special weapon ... in the full release, we probably will have to change the name ... for now, we can just call it the bolter. The key is that I need it to perform exactly like a bolter does in 40K. And additionally, I need it to be a difficult to wield weapon like the MG42, but probably even more ... based on my strength ... recreate both the full appearance and functionality of a Cawl pattern bolter ... do the method where you do the tracing like you did with the SPAS 12 and the AUG." Then: "Absolutely not an original shape ... exactly a Cawl pattern bolter. Trace it just like the real guns." A novelty weapon that may not make the final cut. **The design and the name are Games Workshop's; both change or get licensed before any release (§13 of CLAUDE.md, CREDITS.md).**
@@ -761,6 +772,16 @@ Shared timing lives in `data/input/active_reload.tres`. Each perk uses the weapo
 
 Weapon and arm motion is procedural: springs for sway, bob, recoil, landing, turning inertia, sprint, and slide and wall-run tilt, blended with a few authored poses. Spring values live in weapon resources and in an on-device tuning menu, so the owner can tune by feel and send the numbers back.
 
+### 5.4a Between two things (polish plan E5, 2026-12-23)
+
+Nothing in the hands may be gone, or back, from one frame to the next. Looks only: no gun is ready later for any of it. Values: `data/player/arms_feel.tres` (`ArmsFeel`).
+
+- **Letting go** (`PlayerWeapon._let_go`): the gun you leave (a snatch, a fast switch) falls out of view under the one coming up, over 0.16 s. A snatched weapon you toss flies from exactly where the hand held it; only the arms drop.
+- **The free hand** (`ViewmodelRig.set_support_hidden`) comes off the gun over 0.11 s and back over 0.14 s, when an active or the knife needs it.
+- **Cut short:** a feed cover or a swung-out cylinder falls shut in 0.12 s when a switch cancels the reload.
+- **Thrusters** (KR-5, VJ-4) change the body's speed in one frame; the gun's lag follows at `MovementConfig.gun_lean_slew`. The AD-2's mast swings in from the shoulder, and the MW-7 comes down to its rest pose during the deploy instead of after it.
+- **Settling:** a landing pushes the gun down over three frames instead of one; the arms give a little when a burst longer than 0.35 s ends; the gun breathes at rest, more after three seconds of sprint. None of it moves where rounds go.
+
 ### 5.5 Ragdolls and gore
 
 #### Gore 2.0
@@ -828,6 +849,15 @@ Owner: "way more blood splatters and spurts since the game currently looks prett
   - **Cost.** A body with anything cut off is one mesh (all the pieces merged; the shader hides the severed ones), so it costs one draw call however many pieces are gone. A gib in the air is one draw call. The gib pool went from 14 to 32. When it's full, cleared pieces are reused first, then small chunks, then limbs and heads; a chunk is skipped rather than push out a limb that landed less than 20 s ago. Gibs collide as boxes the size of the piece, centred on it, with friction, so they land and stay near where they fell. Before this, a severed limb's collision sat at the character's feet in the rest pose, so limbs rolled away or fell through the floor.
   - **Evidence:** `tests/scene/test_gore.gd` (20 tests: the cut nearest the hit goes, cuts nest, one mesh after a cut, one pistol round takes nothing but a few take the hand, a rifle round takes the arm it goes through and breaks a head, buckshot takes a head at 3 m and a leg at 2 m but not at 22 m, pistol fire saws a shin off a body, toughness ×3 keeps limbs on, the Gauss burst, a corpse under the MG42, blasts by distance, the gib cap, Off and Standard) and `tests/unit/test_ammo_data.gd` (the outcome rules). Captures (cloud, Mobile renderer on software Vulkan, `--demo=gore-lineup`): six men 1.5 m in front of a wall, each shot from 5 m with an ordinary gun: an M14 round through the upper arm, two MG42 rounds through the thigh, three pistol rounds into the hand, a shell of buckshot at the head from 3 m, an M14 round into the head, a Gauss slug into the chest. `docs/previews/gore_burst.png`, `gore_lineup_left.png`, `gore_lineup_close.png` (0.27 s after: pieces and blood in the air), `docs/previews/gore_lineup.png` (landed). Gib pieces: `docs/previews/gibs.png`. The overlay showed 197 draw calls for the whole test room with five dismembered bodies, a burst and its gibs in view (budget 150; gibs cast no shadows). Not measured on the phone: frame time with several bursts in view.
 
+### 5.5a How a man goes down (polish plan E3, 2026-12-23)
+
+- **Knees and elbows fold.** Until now a dead man's knee and elbow limits had the wrong sign. The knees stayed locked, so he bent over backwards like a bridge or toppled as one piece. `EnemyBody.set_hinge()` makes each of the four joints on its real axis, from the pose he dies in: 142° for a knee, 148° for an elbow, 3° past straight. It costs about 25 µs per death (cloud), once.
+- **The injury starts it, physics finishes it.** For the first 0.26 to 0.46 s `DeathStart` (`src/ai/death_start.gd`) steers the ragdoll's bones along a short move, then removes itself. Eight moves: a head or a cut spine drops him straight and the head goes the way of the round; a gut shot folds him forward; a chest shot sends him back a step and down; a neck shot brings the hands up; a leg gives on its own side; a round in the back drives the hips forward; a running man goes on into the ground; with a wall within a metre behind him, he slides down it.
+- **Who gets one.** A man on his feet, killed by the player's bullet, within 24 m and on screen, whole, by a gun with a ragdoll push of 1.4 or less. Shotguns that throw men, blasts, blades, the Clinch, the dropkick, bosses' executions and men already on the ground keep their own falls.
+- **What stays the same.** He's dead and a ragdoll on the same tick as before; collision, the three-ragdoll budget and the 2.5 s freeze are the same. 49 deaths measured after the change: all lay flat by 3 s but one, and the three moves that lingered on their knees were then weighted to spill over (27 more: one still kneeling at 2 s, none at 3 s).
+- **Cost.** About 12 µs per physics step for each man going down (cloud, headless), nothing otherwise. No draw calls.
+- **Tuning:** `data/gore/death_starts.tres`. [Before and after](previews/polish3/e3_kills.jpg).
+
 ### 5.6 Enemy behavior
 
 - Awareness from sight, sound (including suppressed shots at close range) and bodies they find.
@@ -851,6 +881,30 @@ Owner: "way more blood splatters and spurts since the game currently looks prett
 - **Voices, 2026-11-11.** Owner: "I can't hear the actual voices of them in the game." The original callouts went from subtitles to six spoken takes per line (`assets/audio/voice/`, 46 lines in 16 situations × 6 voices; 55 in 19 since 2026-11-16, §5.6a), still with the subtitle: contact, reloading, man down, the Red Pole down, pinned by fire, lost him, push him (Enforcers), fleeing, a Red Pole yelling at runners to hold, surrendering, cowering, gut shot, legs gone, an arm gone, burning, grabbed by the mesh arm. Each man has his own voice and his own sound source at his head, so gunfire and impacts can't cut him off (they used to share 16 voices with every impact sound, which is why the dying screams were often lost too; those use his voice now). The squad spaces routine callouts 2.2 s apart. See §8.13 for reactive lines. Made with Kokoro-82M (Apache-2.0 text-to-speech run locally, `raw_assets/audio/build_callout_voices.py`), shaped into a shout (pitched up, presence lift, soft clipping, compression). Checked by transcribing every clip with Whisper: 275 of 276 come back as written (one "Red Pole" is heard as "red pools"). Lines were in English. **Replaced 2026-12-22** by ElevenLabs voices that mostly speak Cantonese (§8.13).
 - Built: awareness from sight (field of view, distance, the player's speed), gunfire (suppressed guns heard at a quarter of the range) and seeing friends die; contact reports spread through the squad. Cover points are found automatically next to low cover; they hide, peek over it and fire, change spots. Only three shoot at the player at once (tokens). Near misses (rounds within 1.6 m) suppress: worse aim, longer in cover. Morale drops with wounds, casualties, gore and the augment within 5 m; it breaks into fleeing, cowering, blind fire over cover or surrendering (hands up, kneeling). First rounds of an engagement go wide on purpose. Callouts appear as subtitles. Enemies' rounds are real Ballistics rounds (tracers on every other one) that hit the player.
 
+
+### 5.6d Between two actions (polish plan E4, 2026-12-23)
+
+Up close a man who wasn't doing anything looked like a figure on a turntable. `EnemyLife` (`src/ai/enemy_life.gd`) gives him five habits:
+
+- **He turns with his feet.** A boot stays where it stands until he has turned 26° from it, then steps round, the inside foot first and quicker the faster he turns. When he stops he puts the feet straight.
+- **He looks before he turns.** His head goes to a shot or a blast at once; the body follows when the AI turns it. Now and then he looks about on his own.
+- **A friend goes down:** he glances at him, between two bursts even off his own sights.
+- **His weight goes from leg to leg,** standing and in cover. The hips move over the leg that carries him; the chest, the arms and the gun stay where they were.
+- **In cover his free hand holds the wound** (chest, neck, belly, hip or right arm) while he isn't aiming or reloading.
+
+All of it is drawn, none of it is real: it runs in `DrawnPose`, after the hit zones, the gun and the plates have taken their places. What he knows, where he can be hit and when he shoots are the same. Bosses, falling men and scene puppets don't have it.
+
+**Cost.** Only within 18 m and on screen, checked four times a second; 8 to 16 µs a man and frame (cloud, headless), no draw calls. Two identical men, one with it and one without, turning, looking and changing stance for 600 steps: every hit zone and the muzzle stay at the same place to the micrometre. **Tuning:** `data/enemies/enemy_life.tres`. [Before and after](previews/polish3/e4_at_rest.jpg).
+
+### 5.6e Faces and loose clothes (polish plan G5, 2026-12-23)
+
+The men's faces are painted into their textures and never moved, which showed in the Clinch and beside a body. `EnemyFace` (`src/ai/enemy_face.gd`) draws lids and a mouth over the painted ones (`face.gdshaderinc`), placed on each man by measuring his texture in the rest pose:
+
+- He **blinks**. A **hit** screws his eyes shut and opens his mouth; burning and being choked do too. **Dead**, both go slack.
+- Eight of the men show a mouth and nine show eyes. Behind shades, a visor or a mask there is nothing to draw.
+- **Hems** of jackets, robes and open shirts stir, and flap when he runs (`loose_cloth.gdshaderinc`, per vertex, outwards only).
+
+Only within 9 m, only drawn, no extra draw calls. [Open, blink, pain, dead](previews/polish3/g5_faces.jpg). Not built: eyes that follow you (the painted ones can't turn; his head does, §5.6d) and moving hair.
 
 ### 5.6b The cast, made with Tripo3D (2026-11-17)
 
@@ -1072,6 +1126,9 @@ Asked for 2026-11-27: "Adaptive Industrial Combat Score & Event Stingers". Comba
 - **RX-9**: the Music bus gets a resonant low-pass pulled to 340 Hz and the score's pitch and tempo bend to 0.86 with dilation (half that much under the weapon wheel's slow motion): a thick underwater throb.
 - **Golden Dragon**: the lobby and bar speakers play on a "Lounge" bus. During a wave or a fight it ducks 16 dB and goes muffled behind the score; between waves it swells back over 5 s and the Tension layer drops 8 dB so the jazz carries the breather.
 - **Stingers** (1.6–2.6 s, in key, the layers dip 6 dB under them): wave start (riser into a slam and a braam), wave cleared (a hydraulic release and a ringing fifth), supply drop (three latches and a ping; it replaced the UI click), Mk III (a capacitor charge into a power-chord hit; any active reaching Mk III), boss kneel (a slam, a sheet crash, a braam that sags a semitone), run over (a braam falling a fourth).
+- **A theme for each map** (2026-12-23, polish plan G6): a fourth layer that comes in for 16-second phrases about 60 % of the time between fights: a plucked zither and a low gong on the docks, a vibraphone and walking bass in the hotel, marimba and log drums at Red Teak. Same key and chords, so it never clashes.
+- **A wave cleared ends the music properly.** Combat stops on the beat and an ending phrase in the map's own instrument plays instead of a fade.
+- **Badly hurt**: a fifth layer, a heartbeat and a thin high string, under 35 % health. All stems are 64.00 s, the score is under 6 MB. Nobody has listened to any of it yet.
 - **Settings**: Pause → Music: Full / Medium / Low / Off.
 - Tuning: `data/audio/music.tres` (layer levels, fades, hold, engage range, dilation filter and pitch, lounge duck, stinger levels).
 
@@ -1087,7 +1144,28 @@ Asked for 2026-11-27: "Adaptive Industrial Combat Score & Event Stingers". Comba
 - **Fixed views.** `tools/views.sh <out> [before]` captures 24 fixed views (8 per map, `tools/views/views.json`) and measures contrast, edge detail and the darkest and brightest 1 %. `SET="picture=1"` changes a setting for that capture only.
 - **Edges** (`Settings.anti_aliasing`): 4x MSAA by default, SMAA or off. In the captures MSAA closes broken cables and smooths beams and leaves (alpha to coverage on the foliage). In the engine source the Mobile renderer keeps its single render pass with MSAA, which suits a tile GPU, while SMAA forces separate full-screen passes. Neither has been measured on the phone, and SMAA hasn't been captured. The project setting matches the default because shaders are built for it while a map loads.
 - **Picture** (`Settings.picture`): Deep (default) and Open, which keeps the values of PR #104. Deep is a `PictureLook` inside each map's `NightAtmosphereConfig` .tres: exposure, a black point, contrast, one colour contrast per map, and fog that starts 12 to 14 m out. `Settings.brightness_gain()` is the last multiplier; step 0 is 1.0.
-- **Known, not fixed.** The hotel's `lightmap.png` was baked for an older unwrap than the shipped mesh (about 17 % of the texels its surfaces use are black), so some pillar faces get no light: it needs `raw_assets/levels/hotel/bake.py` run again, not a brighter shadow. FSR 1 doesn't exist in the Mobile renderer of Godot 4.7.2 (it falls back to bilinear), so `Settings.upscaler` does nothing yet and "Sharp" needs a sharpening pass of our own.
+- **The hotel's light** (2026-12-23, B3). Its lightmap had been baked for an older unwrap than the shipped mesh, so whole walls, ceilings and pillar faces were black or flat grey. It's baked again by a baker of our own, `raw_assets/levels/_lib/lightbake.py`, that asks every lamp for every texel and gathers three bounces: Cycles left blotches at any time worth waiting for. `_lib/lightmap_uv.py` packs the charts at 24 texels a metre instead of 15. Faces buried in others are left out of the mesh. Pure black is 0.8 % of the eight hotel views on average; what is left is the black marble (1.7 % by the lifts, 2.9 % beside the stairs).
+- **Sharper at an angle** (B2): 4x anisotropic filtering, twice what it was, and Red Teak's ground and buildings now ask for it.
+- **Tight glow** (B6): `Halo`, one small additive picture on muzzle flashes and plasma, like the lamps already had. No full-screen bloom.
+- **Not possible.** FSR 1 doesn't exist in the Mobile renderer of Godot 4.7.2 (it falls back to bilinear), so `Settings.upscaler` does nothing yet and "Sharp" needs a sharpening pass of our own.
+
+### 6.3 The light people stand in (2026-12-23, docs/polish-plan.md B4)
+
+Men, dogs, jet rigs and Hunter-Killers used to get the same fill light everywhere, so they looked pasted into the picture. Now each takes the light of the place he stands in.
+
+- **Baked with the walls.** `raw_assets/levels/_lib/light_grid.py` writes `assets/levels/<map>/light_grid.tres` (`LightGrid`): points 2 to 2.5 m apart at chest height on every floor people walk on, up to two storeys, each with the mean light and its slope along the three axes. `bake.py -- --grid-only` renews it and leaves mesh and lightmap alone. On Red Teak the direct sun is left out, because it lights people live.
+- **In the game** `PeopleLight` gives it to two people a frame, and only to those who moved 45 cm. The light is worked out per vertex (`character_light.gdshaderinc`): it colours the fill and the rim and adds what the walls get.
+- **Never darker than before.** The fill keeps its strength in dark places, so a man is as easy to find at 28 m as he was. Enemy sight doesn't read any of this.
+- **Hunter-Killers** use the same light through `hk09/plating.gdshader`. Their bare metal had nothing to reflect away from a lamp and went black.
+
+### 6.4 What a fight leaves behind (2026-12-23, docs/polish-plan.md G4)
+
+- **Bullet marks by material** (`impact_marks.gdshader`, one picture made by `raw_assets/vfx/impact_marks.py`): craters in concrete and plaster, splinters in wood, dimples with bright rims in steel, stars in glass, tears in cardboard. Which one and how large is in `data/surfaces/*.tres`.
+- **Lamps go out** (`BreakableLamps`): your round puts out a bulb or a lantern with a flash, sparks and falling glass, at most 24 on a map. The glass goes dark and its haze goes. The baked light on the walls stays, and so does what enemies can see. Not on Red Teak by day.
+
+### 6.5 A mix for the phone's own speaker (2026-12-23, docs/polish-plan.md D7)
+
+A phone's speaker has no bass, so shots lost their weight and steps vanished. `SpeakerMix` lifts the middle of the whole mix, thins the music and evens out the peaks. By calculation for a speaker that starts at 450 Hz: steps +7 dB, dry fire +4 to 6, shots +3. Pause → Preferences → Listening on: Auto (default; headphones and Bluetooth get the full mix), Phone speaker, Headphones. Not heard on the phone yet.
 
 ## 7. Maps
 
@@ -1122,6 +1200,12 @@ Three loops connect it all: quay ↔ west alley or market ↔ street; street ↔
 
 **Pause and Options** (`src/ui/pause_menu.gd`). Start opens Pause during play and Options on the title screen. LB and RB switch tabs. Up and down move between rows, left and right adjust a value, and A selects or cycles. B returns to play or to the previous screen. The Session tab appears during play only. Leaving through Main menu or Quit asks for confirmation with Cancel selected. On mobile, sending the app to the background or disconnecting the last controller pauses active play. Reconnecting leaves the game paused until the player resumes.
 
+**Controls** (polish plan F3, `src/core/input/control_map.gd`, `src/ui/controls_screen.gd`). Pause → Controls → Change buttons lists the 16 fight actions; A waits five seconds for a button or trigger. If another action that is live at the same time already has it, the screen says which and when, and asks: swap them, keep both on it, or leave it. X resets one, Y all. Three layouts: Default (the table in `CLAUDE.md` §9.4, unchanged), Left-handed (the sticks, triggers and bumpers trade sides) and Bumper jumper (jump on LB, the active part on RB, Clinch and Snatch on A). The sticks can also be swapped on their own. Menus keep their own buttons whatever the fight is set to.
+
+Every prompt in a fight names the action and shows the button it's on (`Glyphs.say`, `Glyphs.play`); menu prompts go through `Glyphs.hint` and `Glyphs.menu`. Buttons are drawn as the controller has them: Xbox, PlayStation or Switch, chosen from its name or by hand under Controls → Button pictures. Write tokens in new text (`{reload}`, `{move}`) or the default names (`RT`, `D-pad left`); both turn into the bound button.
+
+**HUD options** (F4, `src/ui/hud_style.gd`): HUD text at 100, 120 or 140 %, subtitle size and plate, three colour sets for hit markers and enemy marks (standard, blue and orange, high contrast), a safe margin added to the camera cutout, and under Controls hold or toggle for aim, sprint and crouch. A strip on that page shows the subtitle, the markers and the readouts as they're set.
+
 Preferences separates Sound effects from Music, Voices and Radio. Display includes the debug overlay, off for new profiles. Sound credits lists the source and licence of each featured recording and plays the corresponding in-game samples at reduced volume. The samples respect the Sound effects setting.
 
 **Pipeline.** Materials are a tileable texture array (`raw_assets/env/materials`, `raw_assets/env/atlases`); the map is one generator (`build.py`, with `props.py` and `buildings.py`) and one bake/export step (`bake.py`). Everything rebuilds from scratch.
@@ -1149,7 +1233,7 @@ Map 2. Owner: "a luxurious Chinese 5 star hotel lobby, abandoned ofc but still f
 
 **Fire spreads** (all fire, plasma and Dragon's Breath): a burning man who comes within about a metre of another sets him alight too, and the panic with it.
 
-**Look and sound.** All indoors and all lit (warm 2700 K downlights, chandeliers, sconces, onyx glow, cool fluorescents in the service corridor, sodium lamps outside). Lighting is baked in Cycles into a 4096² lightmap like Chinatown's; reflection probes over the atrium, arcade, gallery, entrance and lift hall put the chandeliers in the polished marble. Its own texture array (`raw_assets/env/hotel/build.py`: Calacatta and Nero Marquina marble, polished brass, a red-and-gold medallion carpet, rosewood panelling, gold silk with a woven cloud motif, back-lit onyx, a sign and art atlas in Traditional Chinese with English, two ink landscapes and a calligraphy scroll; shared layers cut from the world array). Dust dulls the marble in patches, papers lie scattered. Ambient sound: the ceiling speakers still play a slow guzheng air over electric piano (lobby), a lounge loop in the bar, the fountain, the service corridor's hum, rain outside.
+**Look and sound.** All indoors and all lit (warm 2700 K downlights, chandeliers, sconces, onyx glow, cool fluorescents in the service corridor, sodium lamps outside). Lighting is baked into a 4096² lightmap (the baker: §6.2); reflection probes over the atrium, arcade, gallery, entrance and lift hall put the chandeliers in the polished marble. Its own texture array (`raw_assets/env/hotel/build.py`: Calacatta and Nero Marquina marble, polished brass, a red-and-gold medallion carpet, rosewood panelling, gold silk with a woven cloud motif, back-lit onyx, a sign and art atlas in Traditional Chinese with English, two ink landscapes and a calligraphy scroll; shared layers cut from the world array). Dust dulls the marble in patches, papers lie scattered. Ambient sound: the ceiling speakers still play a slow guzheng air over electric piano (lobby), a lounge loop in the bar, the fountain, the service corridor's hum, rain outside.
 
 **On the menu:** Map ◀ Golden Dragon hotel ▶, then Begin (Sandbox) or Survival (the run starts on the hotel). Pause → Map cycles to it too.
 
@@ -1175,6 +1259,10 @@ Map 3, the first by day and the first with nature in it. Owner: "a little map th
 **Sound** (`raw_assets/audio/build_jungle_ambience.py`): a bed of cicadas swelling in waves, crickets, barbets, a koel, a gibbon pair far off and wind in the canopy; birds in the trees; the generator; the campfire; a radio in the longhouse playing a slow bolero; frogs in the paddies; the mine pump.
 
 **On the menu:** Map ◀ Red Teak camp ▶, then Begin (Sandbox) or Survival. Pause → Map cycles to it too. Evidence: `tests/scene/test_jungle.gd`.
+
+### 7.4 Small life (2026-12-23, docs/polish-plan.md G3)
+
+`Wildlife`, two draw calls, moved by their shaders: moths round every bulb on the docks, and a flock that takes off at the first shot after 25 quiet seconds, gulls over the harbour and white egrets off Red Teak's paddies. They tell nobody where anyone is. Steam, rain, ripples, campfire smoke and swaying leaves were there before. Not built: swaying signs and flags (they are part of the baked map) and rain on the gun.
 
 ## 8. Survival: the main mode (owner, 2026-11-15)
 
@@ -1204,7 +1292,7 @@ The Handler gives each run a sense of place with a map briefing and short radio 
 4. **The Field Terminal after every wave** (§8.4, §8.12): awards **Salvage (Creds)** from wave clear + combat style bonuses, offers **3 targeted Requisition cards** (1st pick free, 2nd card buyable, reroll/scrap/pin), an **Upgrade Bench** (direct Mark upgrades, Passive Overclock, Frame Capacity Expansion, Track Pivot), a **Surgical Bay**, and **Field Supplies** (Ammo, Med-Patch, Armor Plates).
 5. **A boss every fifth wave** (§8.7). Bosses drop a gold **Boss Hardware Core** banner above the Terminal: either install the boss's active (with a **Built-In Frame Adapter** so it always runs online regardless of build, or `+1` Mark if owned) or **Salvage Core** for `+1` Free Mark Token + `200` Creds.
 6. **On clearing wave 20, choose Extract or Endless.** Extract records victory immediately. Stay opens the normal Terminal with Vanguard’s core and keeps the current kit for wave 21.
-7. **Death or extraction ends the run.** The results screen shows the map record and offers Retry Run with the same starting kit or Main Menu. The profile keeps wave, kill and boss records and the fastest wave-20 clear.
+7. **Death or extraction ends the run.** The results screen (polish plan F5) says what killed you, with what, how far off and on which side, with a small dial that shows the direction (`KillReport`, `src/run/kill_report.gd`; it reads `Player.last_hurt` when the player keeps one, otherwise it names whoever stands where the last damage came from). Under it the run in five numbers (wave, kills, headshots, Clinch and Snatch kills, time), each against the best on this map, and the kit. A retries with the same starting kit, B goes to the Main Menu. The profile keeps the best of all five, the bosses and the fastest wave-20 clear.
 
 Between waves (updated 2026-12-11, Plan 2026 W2): active charges refill to `100%`, temporary overshield resets, passive regen pauses while the Terminal is open, and health restores by **`+45%` of `max_health`** (clamped to `max_health`). Real attrition carries forward unless you buy a **Full Med-Patch** (`55c`) or **Emergency Armor Plates** (`75c`) on the Field Supplies tab, lean on sustain hardware (`HV-3`), or play cleaner.
 
@@ -1250,7 +1338,8 @@ After each wave the handler opens the **Field Terminal** (`TerminalScreen`, repl
   - **Slot 2 (`SYNERGY`):** Weighted by Track and owned items, preferring gear that fits and comes online now.
   - **Slot 3 (`WILDCARD`):** Drawn with reduced Track bias (`0.5×`) so off-Track combos and pivots remain discoverable.
 - **Economy hooks on the rack:** Your **first card each wave is FREE**; you may buy a 2nd card from the same rack for `90c` on a prerequisite, `130c` on a Track-matching active, or `120–180c` otherwise, **Reroll (`X`)** for `50c` (`+35c` per reroll in the same wave), **Scrap Free Drop** for `60 + 10 × wave` Creds, or **Pin (`Y`)** any card to guarantee prerequisite chaining next wave.
-- **Passives, prerequisites & capacity:** `RunState.prerequisites_for(part)` inspects unmet `StatRequirement`s and finds non-colliding passives that satisfy them (e.g., never suggesting `HS-5` in `SKIN` for `TC-4` which also occupies `SKIN`). Items that exceed remaining capacity are **no longer silently hidden** — they appear with an amber `NEEDS +N CAP — EXPAND FRAME OR SWAP PART` badge so you can buy `+2 Capacity` on the Upgrade Bench or uninstall a part in the Surgical Bay right there. Every card previews live stat deltas (e.g., `COOLING 380 → 560 W`). Power and heat (§3.6) still apply.
+- **Passives, prerequisites & capacity:** `RunState.prerequisites_for(part)` inspects unmet `StatRequirement`s and finds non-colliding passives that satisfy them (e.g., never suggesting `HS-5` in `SKIN` for `TC-4` which also occupies `SKIN`). Items that exceed remaining capacity are **no longer silently hidden** — they appear with an amber `NEEDS +N CAP — EXPAND FRAME OR SWAP PART` badge so you can buy `+2 Capacity` on the Upgrade Bench or uninstall a part in the Surgical Bay right there. Every card compares itself with what you have (below). Power and heat (§3.6) still apply.
+- **The cards** (polish plan F6). They come up one after another when the Terminal opens. Under the name, a gun says how it differs from the gun of its kind you carry, or the one in your hands ("+ Hits harder", "− 8 rounds, not 30"); a part says which of your numbers move and which part it pushes out ("+ Cools faster  380 W → 560 W"). `ItemCompare` (`src/run/item_compare.gd`) works this out from the same data the fight uses and shows the four biggest changes, better in green with a plus, worse in orange with a minus. An active shows itself at work: eight small frames in one sheet, `assets/ui/actives/<part id>.webp`, filmed in the test range by `tools/active_previews.gd` (one quad and a timer; the sheet is freed when the Terminal closes).
 - **Actives:** RX-9 stays on Left. The Surgical Bay can swap Down and Right for free. A full pair stops further active rolls. Regular cards are checked again before payment. A Boss Core names the part it would replace.
 - **Guns:** up to `max_guns = 4` on the wheel; unwanted guns can be dropped on Tab 4 (Field Supplies) for `+40c` (down to a minimum of 1 gun).
 - **Ammunition:** Survival runs finite reserves (`PlayerWeapon.survival_reserve_for()`); Sandbox keeps `infinite_reserve = true`.
@@ -1546,6 +1635,8 @@ That describes the first build. See §8.2 and §§8.6–8.8 for the current Term
 ### 8.11 Boot camp and first-time tips (owner, 2026-11-26)
 
 Asked for: "a guided 3-minute range sequence: move, slide, shoot, knife, dropkick, D-pad and LB, then a small live wave. Add first-time prompts in Survival."
+
+**The first minute of a fresh install** (polish plan F2, `src/ui/main_menu/setup_screen.gd`). Before the main menu takes input, five short pages over the same scene: the **picture** (brightness, against a picture from the Chinatown alley with a ladder on its darkest wall), the **sound** (what you're listening on, effects, voices and music; X plays a shot and a voice at those levels), **gore**, the **controller** (sticks, triggers, bumpers and D-pad light as they work; layout and vibration), and **ready**, where A starts Boot camp and its end card leads into Survival. A goes on, B goes back, Y skips the rest from any page. It shows once, when nothing has been seen or finished on this phone yet, so an existing install never meets it; Options → Preferences → First-time setup brings it back. Tests and captures never open it (`TutorialStore.persistent()`). Every setting is the same one as in Options. Tests: `tests/scene/test_setup.gd`.
 
 **Boot camp** (`src/levels/boot_camp/boot_camp.gd`, tuning `data/ui/tutorial.tres`). **BOOT CAMP** is second on the main menu; until it has been finished once, the cursor starts on it and the menu says it takes about three minutes. It loads the test range with the default body (RX-9 on D-left, GX-4 on D-down, whatever the loadout screen saved) and the Five-seveN only; the range's own targets are cleared and the View button shows the body without changing it. Nine steps, each a card in the top right (step n / 9, a line of text, a checklist that ticks as you go, a bar for the whole sequence). Nothing pauses; when a step is done the card ticks, chimes, and the next comes up a second later:
 

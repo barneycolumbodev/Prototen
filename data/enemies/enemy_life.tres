@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="EnemyLifeConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/ai/enemy_life_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+reach = 18.0
+turn_max = 26.0
+slip_max = 0.13
+turn_rest = 9.0
+step_time = 0.2
+step_lift = 0.055
+step_hurry = 0.32
+shift = 0.052
+hip_drop = 5.5
+hold = Vector2(2.2, 6)
+look_yaw = 68.0
+look_pitch = 24.0
+look_speed = 13.0
+glance_every = Vector2(1.6, 5)
+glance_yaw = Vector2(14, 46)
+look_at_noise = 0.9
+look_at_fallen = 1.1

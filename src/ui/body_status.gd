@@ -216,11 +216,11 @@ func _ready() -> void:
 	buttons.add_theme_constant_override("separation", 6)
 	right.add_child(buttons)
 	_button_bar = buttons
-	_act_button = _bar_button("A  Install", activate)
+	_act_button = _bar_button("A", "Install", activate)
 	buttons.add_child(_act_button)
-	_jump_button = _bar_button("RB  Go to fix", func() -> void: jump_to_fix())
+	_jump_button = _bar_button("RB", "Go to fix", func() -> void: jump_to_fix())
 	buttons.add_child(_jump_button)
-	buttons.add_child(_bar_button("B  Done", close))
+	buttons.add_child(_bar_button("B", "Done", close))
 	var pad: Control = Control.new()
 	pad.custom_minimum_size = Vector2(0, 6)
 	right.add_child(pad)
@@ -265,14 +265,14 @@ func _margin(c: Control, ratio: float) -> MarginContainer:
 	return m
 
 
-func _bar_button(text: String, cb: Callable) -> Button:
+func _bar_button(key: String, words: String, cb: Callable) -> Button:
 	var b: Button = Button.new()
-	b.text = text
+	RunUi.key_text(b, key, words)
 	b.focus_mode = Control.FOCUS_NONE
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.custom_minimum_size = Vector2(0, 40)
 	b.add_theme_font_size_override("font_size", 16)
-	RunUi.action(b, text.begins_with("A  "), RunUi.C_FOCUS, 6)
+	RunUi.action(b, key == "A", RunUi.C_FOCUS, 6)
 	b.pressed.connect(cb)
 	return b
 
@@ -335,7 +335,7 @@ func _build_grid() -> Control:
 	var act_ids: Array[String] = []
 	for a: ActivePartData in library.actives():
 		act_ids.append(String(a.id))
-	_add_rows(rows, "Actives  LB", act_ids, C_ACTIVE)
+	_add_rows(rows, "Actives", act_ids, C_ACTIVE)
 	for loc: int in ORDER:
 		var ids: Array[String] = []
 		for p: PartData in library.at(loc):
@@ -354,10 +354,10 @@ func _add_rows(parent: VBoxContainer, title: String, ids: Array[String], color: 
 		parent.add_child(h)
 		var lab: Label = Label.new()
 		lab.text = title if i == 0 else ""
-		lab.custom_minimum_size = Vector2(98, 0)
+		lab.custom_minimum_size = Vector2(105, 0)
 		lab.clip_text = true
 		lab.add_theme_font_override("font", RunUi.DISPLAY)
-		lab.add_theme_font_size_override("font_size", 15)
+		lab.add_theme_font_size_override("font_size", 16)
 		lab.add_theme_color_override("font_color", Color.html(color))
 		lab.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		h.add_child(lab)
@@ -381,7 +381,7 @@ func _make_tile(key: String) -> Button:
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.focus_mode = Control.FOCUS_ALL
 	b.add_theme_font_override("font", RunUi.DISPLAY)
-	b.add_theme_font_size_override("font_size", 15)
+	b.add_theme_font_size_override("font_size", 16)
 	b.add_theme_stylebox_override("focus", _styles["focus"])
 	b.focus_entered.connect(_on_tile_focus.bind(key))
 	b.pressed.connect(_on_tile_pressed.bind(key))
@@ -630,16 +630,16 @@ func _process(delta: float) -> void:
 		return
 	var real: float = TimeControl.real_delta(delta) if not get_tree().paused else delta
 	# Vertical right stick reaches the lower stats on smaller displays.
-	var scroll := Input.get_axis(&"look_up", &"look_down")
+	var scroll := Input.get_axis(&"menu_scroll_up", &"menu_scroll_down")
 	if absf(scroll) > 0.22:
 		_text.get_v_scroll_bar().value += scroll * real * 460.0
 	if _pivot == null:
 		return
-	var want: float = 1.0 if _zoom_held or Input.is_action_pressed(&"aim") else 0.0
+	var want: float = 1.0 if _zoom_held or Input.is_action_pressed(&"menu_zoom") else 0.0
 	if not is_equal_approx(zoom, want):
 		zoom = move_toward(zoom, want, real * 3.0)
 		_place_camera()
-	var turn: float = Input.get_axis(&"look_left", &"look_right")
+	var turn: float = Input.get_axis(&"menu_turn_left", &"menu_turn_right")
 	if absf(turn) > 0.2:
 		_pivot.rotation.y += turn * real * 2.5
 		_manual_turn = 2.0
@@ -654,7 +654,8 @@ func _input(event: InputEvent) -> void:
 	# A hidden menu preview has no player. Let MainMenu handle View on the title screen.
 	if not visible and player == null:
 		return
-	if event.is_action_pressed(&"body_status"):
+	# It opens with the button it's on now, and closes with a menu's own.
+	if InputBindings.menu_pressed(event, &"body_status") if visible else event.is_action_pressed(&"body_status"):
 		if visible:
 			close()
 		elif not get_tree().paused and not menu_mode:
@@ -664,17 +665,17 @@ func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 	var handled: bool = true
-	if event.is_action_pressed(&"active_use"):
+	if InputBindings.menu_pressed(event, &"active_use"):
 		set_page(Page.COLOURS if page == Page.LOADOUT else Page.LOADOUT)
 	elif page == Page.COLOURS:
 		handled = _colour_input(event)
-	elif event.is_action_pressed(&"switch_weapon"):
+	elif InputBindings.menu_pressed(event, &"switch_weapon"):
 		toggle_helmet()
-	elif event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"pause"):
+	elif event.is_action_pressed(&"ui_cancel") or InputBindings.menu_pressed(event, &"pause"):
 		close()
-	elif event.is_action_pressed(&"menu_jump"):
+	elif InputBindings.menu_pressed(event, &"menu_jump"):
 		jump_to_fix()
-	elif event.is_action_pressed(&"reload"):
+	elif InputBindings.menu_pressed(event, &"reload"):
 		secondary()
 	else:
 		# The D-pad, the stick and A go to the tiles (focus and press).
@@ -732,7 +733,7 @@ func _on_tile_focus(key: String) -> void:
 		select_preset(key.get_slice(":", 1).to_int())
 	else:
 		select_part(StringName(key))
-	Sfx.play_ui(&"wheel_tick", -12.0, 0.02)
+	RunUi.tick()
 
 
 ## A finger or mouse coming down on a tile that this same press just moved
@@ -762,14 +763,14 @@ func _on_tile_pressed(key: String) -> void:
 func _on_meta(meta: Variant) -> void:
 	var id: StringName = StringName(str(meta))
 	if select_part(id):
-		Sfx.play_ui(&"wheel_tick", -8.0, 0.02)
+		RunUi.tick()
 
 
 ## A: install the selected part, or take it out if it's in; on a preset,
 ## apply the preset.
 func activate() -> void:
 	if locked:
-		Sfx.play_ui(&"wheel_tick", -14.0)
+		RunUi.tick()
 		return
 	if selected_preset >= 0:
 		working = _presets[selected_preset].copy()
@@ -801,7 +802,7 @@ func secondary() -> void:
 		return
 	if p.is_active() and working.actives().size() >= 2:
 		working.cycle_slot(p.id)
-		Sfx.play_ui(&"wheel_tick", -6.0)
+		RunUi.click()
 	elif not p.fixed:
 		working.remove(p.id)
 		Sfx.play_menu(&"menu_back", -6.0)
@@ -830,7 +831,7 @@ func set_page(p: Page) -> void:
 	page = p
 	editing = false
 	_livery_preview = null
-	Sfx.play_ui(&"wheel_tick", -8.0, 0.02)
+	RunUi.click()
 	_refresh()
 	if page == Page.LOADOUT:
 		if selected_preset >= 0:
@@ -922,7 +923,7 @@ func jump_to_fix() -> StringName:
 	var to: StringName = fix_target()
 	if to != &"":
 		select_part(to)
-		Sfx.play_ui(&"wheel_tick", -6.0, 0.02)
+		RunUi.click()
 	return to
 
 
@@ -970,11 +971,14 @@ func _refresh() -> void:
 	if locked:
 		_act_button.text = "Edit at Field Terminal"
 	elif selected_preset >= 0:
-		_act_button.text = "A  Apply preset"
+		RunUi.key_text(_act_button, "A", "Apply preset")
 	elif p and working.has_part(p.id):
-		_act_button.text = "A  Remove" if not p.fixed else "Built in"
+		if p.fixed:
+			_act_button.text = "Built in"
+		else:
+			RunUi.key_text(_act_button, "A", "Remove")
 	else:
-		_act_button.text = "A  Install"
+		RunUi.key_text(_act_button, "A", "Install")
 	_act_button.disabled = locked
 	_jump_button.disabled = fix_ids.is_empty()
 
@@ -1063,8 +1067,8 @@ func _header_text() -> String:
 		var off: bool = working_body.offline.has(a.id)
 		acts.append("[color=%s]%s %s[/color]" % [C_BAD if off else C_ACTIVE, ["←", "↓", "→"][working.slot_of(a.id) - 1], a.display_name.get_slice(" ", 0)])
 	var off_n: int = working_body.offline.size()
-	var warn: String = "   [color=%s]%d offline: RB finds the fix[/color]" % [C_BAD, off_n] if off_n > 0 else ""
-	var controls := "D-pad  Browse    " + ("" if locked else "X  Active slot    ") + "LB  Colours    Y  Helmet    RS  Scroll stats" + ("" if menu_mode else "    LT  Zoom")
+	var warn: String = Glyphs.hint("   [color=%s]%d offline: {RB} finds the fix[/color]" % [C_BAD, off_n]) if off_n > 0 else ""
+	var controls := Glyphs.hint("D-pad  Browse    " + ("" if locked else "{X}  Active slot    ") + "{LB}  Colours    {Y}  Helmet    Right stick  Scroll" + ("" if menu_mode else "    {LT}  Zoom"))
 	var title := "[font_size=24][b]LOADOUT[/b][/font_size]    [color=%s]%s[/color]    [color=%s]%d / %d capacity  ·  %.0f kg[/color]" % [
 			C_NAME, working.display_name, C_DIM, working_body.capacity_used, working_body.capacity_total(), working_body.mass_kg]
 	var kit := "  ".join(acts) + warn
@@ -1078,7 +1082,7 @@ func _card() -> String:
 	var lines: PackedStringArray = PackedStringArray()
 	if selected_preset >= 0:
 		var lo: BodyLoadout = _presets[selected_preset]
-		lines.append("[b][color=%s]PRESET: %s[/color][/b]   [color=%s]%s[/color]" % [C_NAME, lo.display_name, C_DIM, "Sandbox preview" if locked else "A   Apply"])
+		lines.append("[b][color=%s]PRESET: %s[/color][/b]   [color=%s]%s[/color]" % [C_NAME, lo.display_name, C_DIM, "Sandbox preview" if locked else Glyphs.hint("{A}   Apply")])
 		lines.append(lo.description)
 		return "\n".join(lines)
 	var c: PartData = selected_part()
@@ -1093,7 +1097,7 @@ func _card() -> String:
 	var kind: String = "passive"
 	if c.is_active():
 		var s_c: int = preview.slot_of(c.id)
-		kind = "ACTIVE (LB, %s)" % Augments.SLOT_NAMES[s_c - 1] if s_c > 0 else "ACTIVE"
+		kind = "ACTIVE (%s)" % Augments.slot_key(s_c) if s_c > 0 else "ACTIVE"
 	lines.append("[font_size=21][b][color=%s]%s[/color][/b][/font_size]%s" % [C_NAME, c.display_name, state])
 	lines.append("[color=%s]%s · %s · %.1f kg · %+.0f W · %+.0f W heat · capacity %d[/color]" % [C_DIM, PartData.location_name(c.location), kind, c.mass_kg, c.power_draw_w, c.heat_w, c.capacity])
 	if not inn:
@@ -1110,7 +1114,7 @@ func _card() -> String:
 		var it: RunItem = cfg.item_by_id(c.id)
 		if it:
 			description = it.description()
-	lines.append(description)
+	lines.append(Glyphs.say(description))
 	if c is RequisitionKeyData and (inn or not locked):
 		var radio := (working.find(c.id) if inn else c) as RequisitionKeyData
 		var mode := "Ally" if radio.mark == 1 else "Pilot"
@@ -1132,9 +1136,9 @@ func _card() -> String:
 				var tag: String = " (in)" if working.has_part(q.id) else ""
 				links.append("[url=%s][color=%s]%s[/color][/url] [color=%s]%s%s[/color]" % [q.id, C_FIX, q.display_name, C_DIM, PartData.location_name(q.location), tag])
 			if not links.is_empty():
-				lines.append("[b][color=%s]RB   Go to fix[/color][/b]\n" % C_NAME + "\n".join(links))
+				lines.append(Glyphs.hint("[b][color=%s]{RB}   Go to fix[/color][/b]\n" % C_NAME) + "\n".join(links))
 	if c.synergy != "":
-		lines.append("[color=%s]%s[/color]" % ["#9ec7ff", c.synergy])
+		lines.append("[color=%s]%s[/color]" % ["#9ec7ff", Glyphs.say(c.synergy)])
 	return "\n".join(lines)
 
 
@@ -1204,7 +1208,7 @@ static func describe(b: BodyModel, was: BodyModel = null, card: String = "") -> 
 	lines.append("")
 	lines.append("[font_size=19][b]INSTALLED[/b][/font_size]")
 	for p: PartData in b.loadout.parts:
-		var kind: String = "ACTIVE (LB, %s)" % Augments.SLOT_NAMES[clampi(b.loadout.slot_of(p.id), 1, 3) - 1] if p.is_active() else "passive"
+		var kind: String = "ACTIVE (%s)" % Augments.slot_key(clampi(b.loadout.slot_of(p.id), 1, 3)) if p.is_active() else "passive"
 		var off: String = "  [color=%s]OFFLINE: %s[/color]" % [C_BAD, b.offline[p.id]] if b.offline.has(p.id) else ""
 		lines.append("[color=%s]%s[/color]  [color=%s]%s · %s[/color]%s" % [C_NAME, p.display_name, C_DIM, PartData.location_name(p.location).to_lower(), kind, off])
 	return "\n".join(lines)
@@ -1331,13 +1335,13 @@ func reset_channel() -> void:
 
 
 func _colour_input(event: InputEvent) -> bool:
-	if event.is_action_pressed(&"switch_weapon"):
+	if InputBindings.menu_pressed(event, &"switch_weapon"):
 		toggle_helmet()
-	elif event.is_action_pressed(&"pause"):
+	elif InputBindings.menu_pressed(event, &"pause"):
 		close()
 	elif _livery_preview:
 		return _livery_input(event)
-	elif event.is_action_pressed(&"menu_jump"):
+	elif InputBindings.menu_pressed(event, &"menu_jump"):
 		editing = false
 		_scope = BodyColors.Scope.OUTFIT
 		for i: int in LIVERIES.size():
@@ -1356,7 +1360,7 @@ func _colour_input(event: InputEvent) -> bool:
 		slider = 0
 		Sfx.play_menu(&"menu_accept", -8.0)
 		_refresh_colour_text()
-	elif event.is_action_pressed(&"reload"):
+	elif InputBindings.menu_pressed(event, &"reload"):
 		reset_channel()
 		Sfx.play_menu(&"menu_back", -6.0)
 	elif event.is_action_pressed(&"ui_up", true) or event.is_action_pressed(&"ui_down", true):
@@ -1365,7 +1369,7 @@ func _colour_input(event: InputEvent) -> bool:
 			slider = wrapi(slider + step, 0, 3 if _is_light(channel()) else SLIDERS.size())
 		else:
 			color_row = wrapi(color_row + step, 0, _channels.size())
-		Sfx.play_ui(&"wheel_tick", -12.0, 0.02)
+		RunUi.tick()
 		_refresh_colour_text()
 	elif event.is_action_pressed(&"ui_left", true) or event.is_action_pressed(&"ui_right", true):
 		var step: int = -1 if event.is_action_pressed(&"ui_left", true) else 1
@@ -1373,14 +1377,14 @@ func _colour_input(event: InputEvent) -> bool:
 			step_slider(step)
 		else:
 			step_palette(step)
-		Sfx.play_ui(&"wheel_tick", -10.0, 0.04)
+		RunUi.click()
 	else:
 		return false
 	return true
 
 
 func _livery_input(event: InputEvent) -> bool:
-	if event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"menu_jump"):
+	if event.is_action_pressed(&"ui_cancel") or InputBindings.menu_pressed(event, &"menu_jump"):
 		_livery_preview = null
 		appearance.colors = working_colors
 		appearance.repaint()
@@ -1391,7 +1395,7 @@ func _livery_input(event: InputEvent) -> bool:
 		colors_changed = true
 		_refresh_colour_text()
 		Sfx.play_menu(&"menu_accept", -8.0)
-	elif event.is_action_pressed(&"reload"):
+	elif InputBindings.menu_pressed(event, &"reload"):
 		_preview_livery(LIVERIES.size())
 	elif event.is_action_pressed(&"ui_up", true) or event.is_action_pressed(&"ui_down", true):
 		var step: int = -1 if event.is_action_pressed(&"ui_up", true) else 1
@@ -1414,7 +1418,7 @@ func _preview_livery(index: int) -> void:
 	appearance.repaint()
 	_list.text = _livery_list()
 	_text.text = _livery_card(livery)
-	Sfx.play_ui(&"wheel_tick", -10.0, 0.02)
+	RunUi.tick()
 
 
 func _livery_list() -> String:
@@ -1445,8 +1449,8 @@ func _livery_list() -> String:
 		table += "%s%s[/cell]" % [cell, swatches]
 	lines.append(table + "[/table]")
 	lines.append("")
-	lines.append("[color=%s]Up/down   Livery      Left/right   What to paint      X   As built[/color]" % C_DIM)
-	lines.append("[b]A   Apply      B   Cancel[/b]      Y   Helmet" + ("" if menu_mode else "      LT   Zoom      RS   Turn"))
+	lines.append(Glyphs.hint("[color=%s]Up/down   Livery      Left/right   What to paint      {X}   As built[/color]" % C_DIM))
+	lines.append(Glyphs.hint("[b]{A}   Apply      {B}   Cancel[/b]      {Y}   Helmet" + ("" if menu_mode else "      {LT}   Zoom      Right stick   Turn")))
 	return "\n".join(lines)
 
 
@@ -1513,7 +1517,7 @@ func _colour_list_text() -> String:
 	var lines: PackedStringArray = PackedStringArray()
 	lines.append("[font_size=24][b]COLOURS[/b][/font_size]    [color=%s]%s[/color]    [color=%s]%02d / %02d[/color]" % [
 		C_NAME, working.display_name, C_DIM, color_row + 1, _channels.size()])
-	lines.append("[b][color=%s]RB   LIVERIES[/color][/b]     Preview suit and hardware colours." % C_GOOD)
+	lines.append(Glyphs.hint("[b][color=%s]{RB}   LIVERIES[/color][/b]     Preview suit and hardware colours." % C_GOOD))
 	lines.append("")
 	var table: String = "[table=3]"
 	# The list can be longer than the phone screen with a full loadout.
@@ -1532,11 +1536,11 @@ func _colour_list_text() -> String:
 	lines.append(table + "[/table]")
 	lines.append("")
 	if editing:
-		lines.append("[color=%s]Up/down   Slider    Left/right   Change    A or B   Back    X   As built[/color]" % C_DIM)
+		lines.append(Glyphs.hint("[color=%s]Up/down   Slider    Left/right   Change    {A} or {B}   Back    {X}   As built[/color]" % C_DIM))
 	else:
-		lines.append("[color=%s]Up/down   Piece    Left/right   Palette    A   Sliders    X   As built[/color]" % C_DIM)
-	var view: String = "" if menu_mode else "    LT   Zoom    RS   Turn"
-	lines.append("[color=%s]LB   Loadout    Y   Helmet%s    B   Done[/color]" % [C_DIM, view])
+		lines.append(Glyphs.hint("[color=%s]Up/down   Piece    Left/right   Palette    {A}   Sliders    {X}   As built[/color]" % C_DIM))
+	var view: String = "" if menu_mode else "    {LT}   Zoom    Right stick   Turn"
+	lines.append(Glyphs.hint("[color=%s]{LB}   Loadout    {Y}   Helmet%s    {B}   Done[/color]" % [C_DIM, view]))
 	return "\n".join(lines)
 
 
@@ -1549,7 +1553,7 @@ func _colour_card() -> String:
 	var hex: String = "#" + c.to_html(false).to_upper() if working_colors.has(ch) else ""
 	lines.append("[font_size=20][b][color=%s]%s[/color][/b][/font_size]   %s   %s" % [C_NAME, _channel_labels[color_row].to_upper(), _chip(ch), hex])
 	if not working_colors.has(ch):
-		lines.append("[color=%s]As built. Use left or right to pick a colour or A to open the sliders.[/color]" % C_DIM)
+		lines.append(Glyphs.hint("[color=%s]As built. Use left or right to pick a colour or {A} to open the sliders.[/color]" % C_DIM))
 	lines.append("")
 	var values: Array[float] = [c.h, c.s, c.v]
 	var sliders := "[table=2]"

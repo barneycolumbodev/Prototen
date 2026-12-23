@@ -12,8 +12,11 @@ import math
 import numpy as np
 
 from envkit import rot_z, rot_x, rot_y
+from fittings import RUBBER, wheel  # noqa: F401 (build.py's forklift too)
 
 RNG = np.random.default_rng(1977)
+LOOK = np.random.default_rng(1911)  # for what only decorates: RNG's order decides the layout
+BRASSY = "paint_metal"
 
 
 def frame(pos, yaw):
@@ -24,6 +27,10 @@ def frame(pos, yaw):
 
 def rnd(a, b):
     return float(RNG.uniform(a, b))
+
+
+def look(a, b):
+    return float(LOOK.uniform(a, b))
 
 
 def pick(seq):
@@ -137,21 +144,30 @@ def barrel(k, pos, tint=None, rust=False, col=True):
 
 
 def gas_cylinder(k, pos):
-    prof = [(0.15, 0), (0.16, 0.05), (0.16, 0.95), (0.12, 1.08), (0.04, 1.12), (0.04, 1.2)]
-    k.lathe(np.asarray(pos), prof, "paint_metal", pick([(0.5, 0.45, 0.1), (0.2, 0.35, 0.6), (0.6, 0.15, 0.1)]), sides=12)
-    k.cyl((pos[0], pos[1], pos[2] + 1.2), (pos[0], pos[1], pos[2] + 1.28), 0.05, "galv", sides=8)
+    tint = pick([(0.5, 0.45, 0.1), (0.2, 0.35, 0.6), (0.6, 0.15, 0.1)])
+    p = np.asarray(pos, np.float64)
+    k.turned(p, [(0.15, 0.0), (0.165, 0.02), (0.165, 0.07), (0.155, 0.08)], "paint_metal", tuple(c * 0.6 for c in tint), sides=16)
+    k.lathe(p, [(0.155, 0.08), (0.16, 0.12), (0.16, 0.93), (0.145, 1.02), (0.095, 1.09), (0.04, 1.12)], "paint_metal", tint, sides=16, cap_bottom=False)
+    k.cyl(p + (0, 0, 1.12), p + (0, 0, 1.17), 0.028, "galv", sides=8, caps=False)
+    k.box(p + (0, 0, 1.2), (0.05, 0.05, 0.07), BRASSY, (0.55, 0.42, 0.2), chamfer=0.008)
+    k.cyl(p + (0.02, 0, 1.2), p + (0.075, 0, 1.2), 0.016, BRASSY, (0.55, 0.42, 0.2), sides=8)
+    k.cyl(p + (0, 0, 1.235), p + (0, 0, 1.28), 0.032, "paint_metal", (0.5, 0.06, 0.04), sides=8)
+    k.box(p + (0, -0.161, 0.72), (0.12, 0.004, 0.14), "plastic", (0.6, 0.58, 0.5))
 
 
 def bollard(k, pos):
-    prof = [(0.22, 0.0), (0.2, 0.05), (0.15, 0.1), (0.13, 0.35), (0.16, 0.42), (0.19, 0.5), (0.2, 0.56), (0.17, 0.6), (0.0, 0.62)]
-    k.lathe(np.asarray(pos), prof, "paint_metal", (0.1, 0.1, 0.1), sides=14)
+    prof = [(0.22, 0.03), (0.2, 0.06), (0.15, 0.1), (0.13, 0.35), (0.16, 0.42), (0.19, 0.5), (0.2, 0.56), (0.17, 0.6), (0.0, 0.62)]
+    k.lathe(np.asarray(pos), prof, "paint_metal", (0.17, 0.17, 0.17), sides=18, cap_bottom=False)
     k.box((pos[0], pos[1], pos[2] + 0.015), (0.5, 0.5, 0.03), "rust")
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            k.cyl((pos[0] + sx * 0.2, pos[1] + sy * 0.2, pos[2] + 0.03), (pos[0] + sx * 0.2, pos[1] + sy * 0.2, pos[2] + 0.055), 0.025, "rust", sides=6)
     k.collider((pos[0], pos[1], pos[2] + 0.3), (0.4, 0.4, 0.6), 0, "steel_post")
 
 
 def tyre(k, centre, R, r=0.38, tube=0.11, sides=14):
     pts = [np.asarray(centre) + R @ np.array([math.cos(a) * r, 0, math.sin(a) * r]) for a in np.linspace(0, 2 * math.pi, sides, endpoint=False)]
-    k.tube(pts, tube, "plastic", (0.05, 0.05, 0.05), sides=8, closed=True)
+    k.tube(pts, tube, "plastic", RUBBER, sides=8, closed=True)
 
 
 def rope(k, pts, r=0.02, tint=(0.5, 0.45, 0.35)):
@@ -201,15 +217,15 @@ def lantern(k, pos, r=0.22, tint=(0.75, 0.08, 0.05), energy=18.0, tassel=True, d
     h = r * 1.9
     cx, cy, cz = pos
     base = np.array((cx, cy, cz - 0.08 - h))
-    prof = [(r * 0.55, 0.0)] + [(r * math.sin(math.pi * (0.12 + 0.76 * t)), h * t) for t in np.linspace(0.04, 0.96, 9)] + [(r * 0.55, h)]
+    prof = [(r * 0.55, 0.0)] + [(r * math.sin(math.pi * (0.12 + 0.76 * t)), h * t) for t in (0.05, 0.2, 0.38, 0.62, 0.8, 0.95)] + [(r * 0.55, h)]
     k.lathe(base, prof, "lantern", tint, sides=14, emit=2.6, cap_top=False, cap_bottom=False)
     gold = (0.55, 0.42, 0.18)
     with k.atlas("props", "gold_pad"):
-        k.cyl(base + (0, 0, h - 0.005), base + (0, 0, h + 0.04), r * 0.58, "props", gold, sides=12)
-        k.cyl(base + (0, 0, -0.04), base + (0, 0, 0.005), r * 0.58, "props", gold, sides=12)
-    k.cyl(base + (0, 0, h + 0.04), (cx, cy, cz), 0.006, "galv", sides=4, caps=False)
+        k.lathe(base + (0, 0, h - 0.005), [(r * 0.58, 0.0), (r * 0.58, 0.045)], "props", gold, sides=10, cap_bottom=False)
+        k.lathe(base + (0, 0, -0.04), [(r * 0.58, 0.0), (r * 0.58, 0.045)], "props", gold, sides=10, cap_top=False)
+    k.cyl(base + (0, 0, h + 0.04), (cx, cy, cz), 0.006, "galv", sides=3, caps=False)
     if tassel:
-        k.cyl(base + (0, 0, -0.04), base + (0, 0, -0.06 - r * 0.9), 0.025, "lantern", tint, sides=6, emit=0.4, r1=0.04)
+        k.cyl(base + (0, 0, -0.06 - r * 0.9), base + (0, 0, -0.04), 0.04, "lantern", tint, sides=6, emit=0.4, r1=0.02, caps=False)
     light(k, base + (0, 0, h * 0.5), (1.0, 0.32, 0.16), energy, radius=r * 0.8, dyn=dyn, rng=5.0)
 
 
@@ -344,13 +360,20 @@ def window_cage(k, x0, x1, y, z0, z1, facing=-1):
 # ------------------------------------------------------------------ street furniture
 
 def hydrant(k, pos):
-    prof = [(0.14, 0), (0.12, 0.05), (0.1, 0.08), (0.1, 0.55), (0.12, 0.58), (0.11, 0.62), (0.07, 0.72), (0.03, 0.78)]
-    k.lathe(np.asarray(pos), prof, "paint_metal", (0.6, 0.6, 0.1), sides=12)
-    for yaw in (0, 180):
-        R = rot_z(yaw)
-        a = np.asarray(pos) + R @ np.array([0.08, 0, 0.45])
-        b = np.asarray(pos) + R @ np.array([0.18, 0, 0.45])
-        k.cyl(a, b, 0.04, "paint_metal", (0.6, 0.6, 0.1), sides=8)
+    paint = (0.6, 0.55, 0.08)
+    p = np.asarray(pos, np.float64)
+    k.turned(p, [(0.17, 0.0), (0.17, 0.03), (0.12, 0.04), (0.11, 0.5), (0.145, 0.51), (0.145, 0.55), (0.12, 0.56)], "paint_metal", paint, sides=16)
+    k.lathe(p + (0, 0, 0.56), [(0.12, 0.0), (0.115, 0.05), (0.085, 0.11), (0.03, 0.14)], "paint_metal", paint, sides=16)
+    k.cyl(p + (0, 0, 0.7), p + (0, 0, 0.76), 0.035, "paint_metal", paint, sides=5)
+    for i in range(8):
+        a = i / 8 * math.tau
+        k.cyl(p + (math.cos(a) * 0.13, math.sin(a) * 0.13, 0.55), p + (math.cos(a) * 0.13, math.sin(a) * 0.13, 0.572), 0.012, "rust", sides=5)
+    for yaw, r in ((0, 0.045), (180, 0.045), (270, 0.06)):
+        d = rot_z(yaw) @ np.array([1.0, 0, 0])
+        c = p + (0, 0, 0.4)
+        k.cyl(c + d * 0.09, c + d * 0.17, r, "paint_metal", paint, sides=12, caps=False)
+        k.cyl(c + d * 0.17, c + d * 0.205, r + 0.014, "paint_metal", paint, sides=12)
+        k.cyl(c + d * 0.205, c + d * 0.225, 0.018, "paint_metal", paint, sides=5)
     k.collider((pos[0], pos[1], pos[2] + 0.38), (0.3, 0.3, 0.76), 0, "steel_post")
 
 
@@ -364,8 +387,20 @@ def trash_bags(k, pos, n=4):
     for i in range(n):
         p = (pos[0] + rnd(-0.5, 0.5), pos[1] + rnd(-0.4, 0.4), pos[2])
         s = rnd(0.25, 0.38)
-        prof = [(s * 0.7, 0), (s, s * 0.4), (s * 0.9, s * 0.9), (s * 0.4, s * 1.25), (s * 0.12, s * 1.4), (s * 0.06, s * 1.55)]
-        k.lathe(np.asarray(p), prof, "plastic", pick([(0.04, 0.04, 0.045), (0.05, 0.05, 0.06), (0.3, 0.28, 0.1)]), sides=9, R=rot_z(rnd(0, 360)) @ rot_x(rnd(-12, 12)))
+        tint = pick([(0.1, 0.1, 0.11), (0.13, 0.13, 0.15), (0.3, 0.28, 0.1)])
+        R = rot_z(rnd(0, 360)) @ rot_x(rnd(-12, 12))
+        # Creased, slumped, tied at the neck.
+        rows, sides = [(s * 0.75, 0.0), (s, s * 0.35), (s * 0.92, s * 0.8), (s * 0.45, s * 1.15), (s * 0.1, s * 1.28), (s * 0.2, s * 1.48)], 12
+        verts, faces = [], []
+        for j, (r, z) in enumerate(rows):
+            for a in range(sides):
+                f = r * (1.0 + (0.09 if a % 2 else -0.07) * (1 if 0 < j < 4 else 2.0) + look(-0.03, 0.03))
+                verts.append((math.cos(a / sides * math.tau) * f, math.sin(a / sides * math.tau) * f, max(z + look(-0.02, 0.02) * (j > 0), 0.0)))
+        for j in range(len(rows) - 1):
+            for a in range(sides):
+                b = (a + 1) % sides
+                faces.append([j * sides + a, j * sides + b, (j + 1) * sides + b, (j + 1) * sides + a])
+        k.mesh(np.array(verts), faces, R, np.asarray(p), "plastic", tint, smooth=True)
     k.collider((pos[0], pos[1], pos[2] + 0.25), (1.3, 1.1, 0.5), 0, "sandbag")
 
 
@@ -373,14 +408,14 @@ def dumpster(k, pos, yaw=0.0, tint=(0.12, 0.28, 0.16)):
     R, w = frame(pos, yaw)
     sx, sy, sz = 1.9, 1.1, 1.15
     k.box(w((0, 0, 0.2 + sz / 2)), (sx, sy, sz), "paint_metal", tint, yaw=yaw, chamfer=0.03)
-    k.box(w((0, -0.05, 0.2 + sz + 0.04)), (sx + 0.06, sy + 0.1, 0.06), "plastic", (0.06, 0.06, 0.06), yaw=yaw)
+    k.box(w((0, -0.05, 0.2 + sz + 0.04)), (sx + 0.06, sy + 0.1, 0.06), "plastic", RUBBER, yaw=yaw)
     for i in (-1, 0, 1):
         k.box(w((i * 0.6, -sy / 2 - 0.02, 0.2 + sz * 0.55)), (0.06, 0.05, sz * 0.8), "paint_metal", tint, yaw=yaw)
     k.box(w((0, -sy / 2 - 0.03, 0.2 + sz - 0.08)), (sx, 0.06, 0.1), "paint_metal", tint, yaw=yaw)
     for ix in (-1, 1):
         for iy in (-1, 1):
             c = w((ix * (sx / 2 - 0.15), iy * (sy / 2 - 0.15), 0.09))
-            k.cyl(c - R @ np.array([0.03, 0, 0]), c + R @ np.array([0.03, 0, 0]), 0.09, "plastic", (0.05, 0.05, 0.05), sides=10)
+            k.cyl(c - R @ np.array([0.03, 0, 0]), c + R @ np.array([0.03, 0, 0]), 0.09, "plastic", RUBBER, sides=10)
     k.collider(w((0, 0, 0.2 + sz / 2)), (sx, sy, sz + 0.2), yaw, "sheet_metal")
 
 
@@ -392,8 +427,10 @@ def jersey(k, pos, yaw=0.0, tint=(0.5, 0.5, 0.5)):
 
 
 def cone(k, pos):
-    k.box((pos[0], pos[1], pos[2] + 0.015), (0.36, 0.36, 0.03), "plastic", (0.06, 0.06, 0.06))
-    k.lathe(np.asarray(pos), [(0.14, 0.03), (0.03, 0.7), (0.0, 0.72)], "plastic", (0.7, 0.25, 0.04), sides=10)
+    k.box((pos[0], pos[1], pos[2] + 0.015), (0.36, 0.36, 0.03), "plastic", RUBBER, chamfer=0.01)
+    r = lambda z: 0.14 - 0.11 * (z - 0.03) / 0.67
+    for z0, z1, tint in ((0.03, 0.26, (0.7, 0.22, 0.04)), (0.26, 0.38, (0.6, 0.6, 0.58)), (0.38, 0.5, (0.7, 0.22, 0.04)), (0.5, 0.58, (0.6, 0.6, 0.58)), (0.58, 0.7, (0.7, 0.22, 0.04))):
+        k.lathe(np.asarray(pos), [(r(z0), z0), (r(z1), z1)], "plastic", tint, sides=14, cap_bottom=False, cap_top=z1 == 0.7)
 
 
 def produce_stand(k, pos, yaw=0.0):
@@ -411,8 +448,7 @@ def produce_stand(k, pos, yaw=0.0):
             for a in range(nx):
                 for b in range(ny):
                     p = base + R @ np.array([-0.21 + r + a * r * 2, -0.14 + r + b * r * 2, 0.12 + r * 0.8])
-                    k.lathe(p - (0, 0, r), [(0.0, 0), (r * 0.8, r * 0.3), (r, r), (r * 0.8, r * 1.7), (0.0, r * 2)], "plastic",
-                            tuple(c * rnd(0.85, 1.1) for c in tint), sides=6)
+                    k.lathe(p - (0, 0, r), [(r, r * 0.8), (r * 0.8, r * 1.65), (0.0, r * 2)], "plastic", tuple(c * rnd(0.85, 1.1) for c in tint), sides=7, cap_bottom=False)
 
 
 def bicycle(k, pos, yaw=0.0):
@@ -420,7 +456,7 @@ def bicycle(k, pos, yaw=0.0):
     t = (0.08, 0.08, 0.08)
     for x in (-0.52, 0.52):
         pts = [w((x + math.cos(a) * 0.33, 0, 0.34 + math.sin(a) * 0.33)) for a in np.linspace(0, 2 * math.pi, 16, endpoint=False)]
-        k.tube(pts, 0.02, "plastic", (0.03, 0.03, 0.03), sides=5, closed=True)
+        k.tube(pts, 0.02, "plastic", RUBBER, sides=5, closed=True)
     fr = [w((-0.52, 0, 0.34)), w((-0.05, 0, 0.36)), w((0.42, 0, 0.82)), w((0.52, 0, 0.34))]
     k.tube(fr, 0.016, "paint_metal", (0.12, 0.3, 0.45), sides=5)
     k.tube([w((-0.05, 0, 0.36)), w((-0.2, 0, 0.82)), w((0.42, 0, 0.82))], 0.016, "paint_metal", (0.12, 0.3, 0.45), sides=5)
@@ -443,50 +479,62 @@ def newspaper_stand(k, pos, yaw=0.0):
 # ------------------------------------------------------------------ market
 
 def fish(k, pos, yaw, length, species, lying=True):
-    """A fish on its side (lying) as a lofted body with tail fin, mapped to its skin rect."""
+    """A fish. Lying: on its side at `pos`, only the half you can see. Swimming: whole, flat-sided."""
     R, w = frame(pos, yaw)
     u0, v0, u1, v1 = k.rect("props", species)
-    n_len, n_rad = 7, 8
     L = length
-    hmax = L * (0.32 if species == "fish_pomfret" else 0.22)
-    wmax = L * 0.07
-    verts, uvs_v = [], []
+    body = L * (0.4 if species == "fish_pomfret" else 0.26)
+    thick = L * 0.075
+    n_len, ring = 5, 4
+    arc = [math.pi * j / ring for j in range(ring + 1)]
+    rows = []
     for i in range(n_len + 1):
         t = i / n_len
-        x = -L / 2 + t * L * 0.84
-        prof = math.sin(math.pi * min(1.0, (t * 0.96 + 0.04))) ** 0.7
-        hh, ww = hmax * prof / 2, wmax * prof
-        for j in range(n_rad):
-            a = j / n_rad * 2 * math.pi
-            verts.append((x, math.sin(a) * ww, math.cos(a) * hh))
-    faces, uvs = [], []
-    for i in range(n_len):
-        for j in range(n_rad):
-            a, b = i * n_rad + j, i * n_rad + (j + 1) % n_rad
-            c, d = (i + 1) * n_rad + (j + 1) % n_rad, (i + 1) * n_rad + j
-            faces.append([a, b, c, d])
-            fu = []
-            for vi in (a, b, c, d):
-                vx, vy, vz = verts[vi]
-                uu = u0 + (vx + L / 2) / L * (u1 - u0)
-                vv = v0 + (0.5 - vz / (hmax * 1.1)) * (v1 - v0)
-                fu.append((uu, 1.0 - vv))
-            uvs.append(fu)
-    tail0 = len(verts)
-    xt = -L / 2 + L * 0.84
-    verts += [(xt, 0, 0), (L / 2, 0, hmax * 0.4), (L / 2, 0, -hmax * 0.4)]
-    faces.append([tail0, tail0 + 1, tail0 + 2])
-    uvs.append([(u0 + 0.9 * (u1 - u0), 1 - (v0 + 0.5 * (v1 - v0))), (u1, 1 - v0), (u1, 1 - v1)])
-    faces.append([tail0, tail0 + 2, tail0 + 1])
-    uvs.append([(u0 + 0.9 * (u1 - u0), 1 - (v0 + 0.5 * (v1 - v0))), (u1, 1 - v1), (u1, 1 - v0)])
-    verts = np.array(verts)
-    if lying:
-        Rl = R @ rot_x(90 + rnd(-10, 10))
-        T = np.asarray(pos) + (0, 0, wmax * 0.8)
-    else:
-        Rl = R
-        T = np.asarray(pos)
-    k.mesh(verts, faces, Rl, T, "props", uvs=[np.array(u) for u in uvs], smooth=True)
+        prof = math.sin(math.pi * (t * 0.88 + 0.045)) ** 0.75
+        rows.append((-L / 2 + t * L * 0.82, body * prof / 2, thick * prof))
+    verts, faces, uvs = [], [], []
+
+    def uv(x, z):
+        return (u0 + (x + L / 2) / L * (u1 - u0) * 0.98 + 0.004, 1.0 - (v0 + (0.5 - z / (body * 1.12)) * (v1 - v0)))
+    for side in ((1,) if lying else (1, -1)):
+        base = len(verts)
+        for x, hh, ww in rows:
+            verts += [(x, side * math.sin(a) * ww, math.cos(a) * hh) for a in arc]
+        for i in range(n_len):
+            for j in range(ring):
+                a, b = base + i * (ring + 1) + j, base + i * (ring + 1) + j + 1
+                c, d = b + ring + 1, a + ring + 1
+                f = [a, b, c, d][::-1 if side > 0 else 1]
+                faces.append(f)
+                uvs.append([uv(verts[v][0], verts[v][2]) for v in f])
+        xt = rows[-1][0]
+        tail = len(verts)
+        verts += [(xt - L * 0.04, side * thick * 0.25, 0.0), (L / 2, side * 0.002, body * 0.42), (L * 0.42, side * 0.002, 0.0), (L / 2, side * 0.002, -body * 0.42)]
+        for f in ([tail, tail + 1, tail + 2], [tail, tail + 2, tail + 3]):
+            f = f[::-1 if side > 0 else 1]
+            faces.append(f)
+            uvs.append([(u0 + (0.86 + 0.1 * (verts[v][0] > xt)) * (u1 - u0), 1.0 - (v0 + (0.45 - 0.3 * np.sign(verts[v][2])) * (v1 - v0))) for v in f])
+    Rl = R @ rot_x(90) @ rot_z(0) if lying else R
+    k.mesh(np.array(verts), faces, Rl, np.asarray(pos, np.float64), "props", (0.4, 0.4, 0.4), uvs=[np.array(u) for u in uvs], smooth=True)
+
+
+def ice_bed(k, w, R, length, depth, z):
+    """Crushed ice heaped in a tray: a lumpy mound, 10 cm high."""
+    nx, ny = max(int(length / 0.3), 3), 5
+    verts, faces, uvs = [], [], []
+    u0, v0, u1, v1 = k.rect("props", "ice")
+    for j in range(ny + 1):
+        for i in range(nx + 1):
+            rim = min(i, j, nx - i, ny - j) == 0
+            verts.append((-length / 2 + length * i / nx, -depth / 2 + depth * j / ny, 0.0 if rim else 0.075 + look(-0.014, 0.014)))
+    for j in range(ny):
+        for i in range(nx):
+            a = j * (nx + 1) + i
+            faces.append([a, a + 1, a + nx + 2, a + nx + 1])
+            du, dv = (u1 - u0) * 0.25, (v1 - v0) * 0.5
+            su, sv = u0 + 0.005 + (i % 3) * du, 1 - v1 + 0.005 + (j % 2) * dv * 0.9
+            uvs.append(np.array([(su, sv), (su + du, sv), (su + du, sv + dv * 0.9), (su, sv + dv * 0.9)]))
+    k.mesh(np.array(verts), faces, R, w((0, 0, z)), "props", (0.2, 0.215, 0.23), uvs=uvs, smooth=True)
 
 
 def stall(k, pos, yaw=0.0, length=3.0, depth=1.2, species=None):
@@ -500,21 +548,21 @@ def stall(k, pos, yaw=0.0, length=3.0, depth=1.2, species=None):
         for iy in (-1, 1):
             k.cyl(w((ix * (length / 2 - 0.08), iy * (depth / 2 - 0.08), 0)), w((ix * (length / 2 - 0.08), iy * (depth / 2 - 0.08), top - 0.04)), 0.025, "galv", sides=8)
     k.box(w((0, 0, 0.18)), (length - 0.1, depth - 0.1, 0.02), "galv", yaw=yaw)  # shelf
-    # crushed ice: a lumpy slab
-    with k.atlas("props", "ice"):
-        k.box(w((0, 0, top + 0.04)), (length - 0.08, depth - 0.08, 0.06), "props", (0.36, 0.38, 0.4), yaw=yaw)
-        k.extrude([(-depth / 2 + 0.06, 0), (depth / 2 - 0.06, 0), (depth / 2 - 0.2, 0.08), (-depth / 2 + 0.2, 0.08)],
-                  w((-length / 2 + 0.06, 0, top + 0.07)), w((length / 2 - 0.06, 0, top + 0.07)), "props", (0.36, 0.38, 0.4))
+    # Crushed ice, heaped, with the catch laid out on it in overlapping rows.
+    ice_bed(k, w, R, length - 0.08, depth - 0.1, top + 0.04)
     species = species or ["fish_mackerel", "fish_snapper", "fish_grouper", "fish_pomfret"]
     nsec = max(1, int(length / 0.75))
     for s in range(nsec):
         sp = species[s % len(species)]
         x0 = -length / 2 + (s + 0.5) * length / nsec
-        size = {"fish_mackerel": 0.32, "fish_snapper": 0.4, "fish_grouper": 0.5, "fish_pomfret": 0.25}[sp]
-        for r in range(3):
-            for c in range(2):
-                p = w((x0 + (c - 0.5) * size * 0.55 + rnd(-0.03, 0.03), -depth / 2 + 0.25 + r * (depth - 0.4) / 2, top + 0.11 + rnd(0, 0.03)))
-                fish(k, p, yaw + 90 + rnd(-15, 15) + (180 if c else 0), size * rnd(0.85, 1.1), sp)
+        size = {"fish_mackerel": 0.32, "fish_snapper": 0.36, "fish_grouper": 0.44, "fish_pomfret": 0.26}[sp]
+        RNG.uniform(size=30)  # what the old catch drew: the layout's sequence goes on from here
+        n = {"fish_mackerel": 6, "fish_snapper": 5, "fish_grouper": 4, "fish_pomfret": 5}[sp]
+        for r in range(3 if size < 0.4 else 2):
+            y = -depth / 2 + 0.29 + r * (depth - 0.58) / (2 if size < 0.4 else 1)
+            for c in range(n):
+                p = w((x0 + ((c + 0.5) / n - 0.5) * (length / nsec - 0.1), y + look(-0.015, 0.015), top + 0.125 + 0.008 * (c % 2)))
+                fish(k, p, yaw + 90 + look(-6, 6) + (180 if r % 2 else 0) + 12, size * look(0.88, 1.08), sp)
         # price tag on a stick
         tag = w((x0, -depth / 2 + 0.05, top + 0.28))
         x = R @ np.array([1.0, 0, 0])
@@ -546,7 +594,7 @@ def hand_trolley(k, pos, yaw=0.0):
     k.box(w((0, -0.12, 0.03)), (0.45, 0.25, 0.02), "paint_metal", (0.5, 0.12, 0.08), yaw=yaw)
     for s in (-1, 1):
         c = w((s * 0.25, 0.05, 0.12))
-        k.cyl(c - R @ np.array([0.03, 0, 0]), c + R @ np.array([0.03, 0, 0]), 0.12, "plastic", (0.04, 0.04, 0.04), sides=10)
+        k.cyl(c - R @ np.array([0.03, 0, 0]), c + R @ np.array([0.03, 0, 0]), 0.12, "plastic", RUBBER, sides=12)
 
 
 def hose(k, pts):
@@ -562,28 +610,67 @@ def scale_hanging(k, pos):
 
 # ------------------------------------------------------------------ vehicles
 
+def shell(k, w, R, profile, width, bevel, mat, tint):
+    """A vehicle body: a side profile [(x, z)] (nose to tail, seen from -y) drawn out sideways, its edges eased."""
+    P2 = np.asarray(profile, np.float64)
+    mid = P2.mean(0)
+    n = len(P2)
+    inner = mid + (P2 - mid) * (1 - bevel * 1.6 / np.abs(P2 - mid).max(0))
+    ys = ((-width / 2, inner), (-width / 2 + bevel * 0.35, mid + (P2 - mid) * (1 - bevel * 0.45 / np.abs(P2 - mid).max(0))), (-width / 2 + bevel, P2),
+          (width / 2 - bevel, P2), (width / 2 - bevel * 0.35, mid + (P2 - mid) * (1 - bevel * 0.45 / np.abs(P2 - mid).max(0))), (width / 2, inner))
+    verts = [(x, y, z) for y, pr in ys for x, z in pr]
+    faces = []
+    area = sum(P2[i][0] * P2[(i + 1) % n][1] - P2[(i + 1) % n][0] * P2[i][1] for i in range(n))
+    ccw = area > 0  # seen from -y with x to the right
+    for r in range(len(ys) - 1):
+        for i in range(n):
+            j = (i + 1) % n
+            f = [r * n + i, (r + 1) * n + i, (r + 1) * n + j, r * n + j]
+            faces.append(f if not ccw else f[::-1])
+    a, b = list(range(n)), [(len(ys) - 1) * n + i for i in range(n)]
+    k.mesh(np.array(verts), faces, R, w((0, 0, 0)), mat, tint, smooth=False)
+    k.mesh(np.array(verts), [a if ccw else a[::-1], b[::-1] if ccw else b], R, w((0, 0, 0)), mat, tint)
+
 def van(k, pos, yaw=0.0, tint=(0.62, 0.62, 0.6)):
-    """Small boxy delivery van (Toyota HiAce-ish proportions, unbranded)."""
+    """Small delivery van (Toyota HiAce-ish proportions, unbranded)."""
     R, w = frame(pos, yaw)
     L, W, H = 4.7, 1.7, 1.95
-    k.box(w((0.25, 0, 0.35 + (H - 0.35) / 2)), (L - 0.5, W, H - 0.35), "paint_metal", tint, yaw=yaw, chamfer=0.06)
-    k.box(w((-L / 2 + 0.25, 0, 0.75)), (0.5, W, 0.8), "paint_metal", tint, yaw=yaw, chamfer=0.08)  # nose
-    # windscreen and side windows
-    xw = -L / 2 + 0.53
-    Rw = R @ rot_y(-12)
-    k.box(w((xw, 0, 1.55)), (0.04, W - 0.12, 0.62), "glass", yaw=yaw, R=Rw)
+    shell(k, w, R, [(-2.3, 0.3), (-2.35, 0.5), (-2.34, 0.82), (-2.24, 1.0), (-1.72, 1.78), (-1.5, 1.92), (-0.4, 1.95), (2.15, 1.93), (2.29, 1.82), (2.35, 1.1), (2.35, 0.4), (2.3, 0.3)],
+          W, 0.07, "paint_metal", tint)
+    seam = tuple(c * 0.35 for c in tint)
+    black = (0.09, 0.09, 0.09)
+    # windscreen on its slope, wipers, grille
+    sl = math.degrees(math.atan2(0.52, 0.78))
+    Rw = R @ rot_y(sl)
+    k.box(w((-1.985, 0, 1.4)), (0.014, W - 0.24, 0.82), "glass", R=Rw)
     for s in (-1, 1):
-        k.box(w((-L / 2 + 1.0, s * (W / 2 + 0.002), 1.5)), (0.75, 0.01, 0.5), "glass", yaw=yaw)
-        k.box(w((0.7, s * (W / 2 + 0.002), 1.45)), (2.0, 0.01, 0.38), "glass", yaw=yaw)
+        k.box(w((-2.16, s * 0.3, 1.15)), (0.012, 0.5, 0.018), "plastic", black, R=Rw)
+    k.box(w((-2.35, 0, 0.72)), (0.02, 0.8, 0.12), "plastic", black, yaw=yaw)
+    for i in range(3):
+        k.box(w((-2.362, 0, 0.685 + i * 0.035)), (0.01, 0.76, 0.01), "galv", yaw=yaw)
+    for s in (-1, 1):
+        o = s * (W / 2 + 0.004)
+        k.box(w((-1.28, o, 1.42)), (0.72, 0.012, 0.52), "glass", yaw=yaw)
+        k.box(w((0.75, o, 1.46)), (2.3, 0.012, 0.42), "glass", yaw=yaw)
+        for x, z0, z1 in ((-1.72, 0.45, 1.7), (-0.82, 0.4, 1.8), (0.55, 0.4, 1.8)):
+            k.box(w((x, o, (z0 + z1) / 2)), (0.014, 0.006, z1 - z0), "plastic", seam, yaw=yaw)
+        k.box(w((1.35, o + s * 0.01, 1.1)), (2.2, 0.03, 0.03), "plastic", black, yaw=yaw)   # sliding-door rail
+        for x in (-0.95, -0.68):
+            k.box(w((x, o + s * 0.012, 1.05)), (0.14, 0.025, 0.035), "plastic", black, yaw=yaw)
+        k.box(w((0.1, o, 0.52)), (4.0, 0.02, 0.1), "plastic", black, yaw=yaw)
+        k.tube([w((-1.72, s * W / 2, 1.3)), w((-1.8, s * (W / 2 + 0.12), 1.34))], 0.014, "plastic", black, sides=5)
+        k.box(w((-1.83, s * (W / 2 + 0.17), 1.36)), (0.07, 0.17, 0.24), "plastic", black, yaw=yaw, chamfer=0.02)
         for x in (-L / 2 + 0.8, L / 2 - 0.75):
-            c = w((x, s * (W / 2 - 0.12), 0.32))
-            k.cyl(c - R @ np.array([0, 0.12, 0]), c + R @ np.array([0, 0.12, 0]), 0.32, "plastic", (0.04, 0.04, 0.04), sides=12)
-            k.cyl(c + R @ np.array([0, s * 0.121, 0]), c + R @ np.array([0, s * 0.125, 0]), 0.18, "galv", sides=10)
-    k.box(w((-L / 2 - 0.02, 0, 0.45)), (0.08, W + 0.04, 0.18), "plastic", (0.06, 0.06, 0.06), yaw=yaw)
-    k.box(w((L / 2 + 0.02, 0, 0.45)), (0.08, W + 0.04, 0.18), "plastic", (0.06, 0.06, 0.06), yaw=yaw)
-    for s in (-1, 1):
-        k.box(w((-L / 2 + 0.01, s * 0.62, 0.78)), (0.03, 0.22, 0.14), "emissive", (0.9, 0.85, 0.7), yaw=yaw, emit=1.2)
-        k.box(w((L / 2 - 0.01, s * 0.7, 0.9)), (0.03, 0.12, 0.3), "emissive", (0.6, 0.05, 0.03), yaw=yaw, emit=0.8)
+            k.cyl(w((x, s * (W / 2 - 0.02), 0.34)), w((x, s * (W / 2 + 0.006), 0.34)), 0.39, "plastic", (0.05, 0.05, 0.05), sides=18)  # arch
+            wheel(k, w((x, s * (W / 2 - 0.05), 0.32)), R @ np.array([0, float(s), 0]), 0.32, 0.2)
+        k.box(w((-L / 2 - 0.0, s * 0.62, 0.8)), (0.03, 0.26, 0.17), "galv", yaw=yaw)
+        k.box(w((-L / 2 - 0.018, s * 0.62, 0.8)), (0.012, 0.21, 0.12), "emissive", (0.9, 0.85, 0.7), yaw=yaw, emit=1.2)
+        k.box(w((L / 2 + 0.0, s * 0.72, 0.95)), (0.03, 0.12, 0.34), "emissive", (0.6, 0.05, 0.03), yaw=yaw, emit=0.8)
+    for x in (-L / 2 - 0.03, L / 2 + 0.03):
+        k.box(w((x, 0, 0.45)), (0.1, W + 0.04, 0.18), "plastic", black, yaw=yaw, chamfer=0.03)
+        k.box(w((x + math.copysign(0.052, x), 0, 0.46)), (0.004, 0.4, 0.11), "plastic", (0.6, 0.6, 0.55) if x < 0 else (0.6, 0.5, 0.05), yaw=yaw)
+    k.box(w((L / 2 + 0.002, 0, 1.4)), (0.012, W - 0.3, 0.5), "glass", yaw=yaw)
+    k.box(w((L / 2 + 0.004, 0, 0.98)), (0.01, 0.4, 0.05), "plastic", black, yaw=yaw)
     k.collider(w((0, 0, 1.0)), (L, W, H - 0.1), yaw, "sheet_metal")
 
 
@@ -597,9 +684,7 @@ def box_truck(k, pos, yaw=0.0, tint=(0.62, 0.62, 0.6), box_tint=(0.6, 0.58, 0.55
     k.box(w((0.0, 0, 0.55)), (6.6, 1.0, 0.25), "paint_metal", (0.08, 0.08, 0.08), yaw=yaw)
     for x in (-2.4, 0.9, 2.1):
         for s in (-1, 1):
-            c = w((x, s * 0.92, 0.45))
-            k.cyl(c - R @ np.array([0, 0.15, 0]), c + R @ np.array([0, 0.15, 0]), 0.45, "plastic", (0.04, 0.04, 0.04), sides=14)
-            k.cyl(c + R @ np.array([0, s * 0.151, 0]), c + R @ np.array([0, s * 0.155, 0]), 0.26, "galv", sides=10)
+            wheel(k, w((x, s * 0.92, 0.45)), R @ np.array([0, float(s), 0]), 0.45, 0.3)
     k.collider(w((1.0, 0, 1.9)), (5.0, 2.3, 2.6), yaw, "sheet_metal")
     k.collider(w((-2.4, 0, 1.2)), (1.7, 2.1, 1.9), yaw, "sheet_metal")
 
@@ -628,7 +713,15 @@ def container(k, pos, yaw=0.0, tint=(0.45, 0.12, 0.08), length=6.06):
 def round_table(k, pos, seats=6, cloth=(0.55, 0.06, 0.05)):
     x, y, z = pos
     k.lathe(np.array(pos), [(0.25, 0), (0.06, 0.05), (0.04, 0.72)], "darkwood", sides=10)
-    k.lathe(np.array((x, y, z + 0.72)), [(0.0, 0.0), (0.72, 0.0), (0.74, -0.25), (0.75, -0.26), (0.76, 0.03), (0.0, 0.04)], "canvas", cloth, sides=20)
+    # The cloth: flat on top, hanging in folds.
+    n, verts, faces, uvs = 40, [], [], []
+    for r, dz, fold in ((0.0, 0.04, 0.0), (0.735, 0.04, 0.0), (0.755, 0.02, 0.0), (0.765, -0.1, 0.012), (0.775, -0.27, 0.03)):
+        verts += [(math.cos(i / n * math.tau) * (r + fold * math.cos(i * math.pi / 2)), math.sin(i / n * math.tau) * (r + fold * math.cos(i * math.pi / 2)), dz) for i in range(n)]
+    for ring in range(4):
+        for i in range(n):
+            j = (i + 1) % n
+            faces.append([(ring + 1) * n + i, (ring + 1) * n + j, ring * n + j, ring * n + i] if ring else [n + i, n + j, i])
+    k.mesh(np.array(verts), faces, np.eye(3), (x, y, z + 0.72), "canvas", cloth, smooth=True, uv_scale=2.0)
     k.lathe(np.array((x, y, z + 0.76)), [(0.0, 0.0), (0.4, 0.0), (0.4, 0.02), (0.0, 0.025)], "glass", sides=16)  # lazy susan
     for i in range(seats):
         a = i / seats * 2 * math.pi + rnd(-0.1, 0.1)
@@ -644,15 +737,17 @@ def round_table(k, pos, seats=6, cloth=(0.55, 0.06, 0.05)):
 
 
 def chair(k, pos, yaw):
+    """A lacquered dining chair: raked back posts, a splat, a padded seat."""
     R, w = frame(pos, yaw)
-    t = (0.5, 0.12, 0.08)
-    k.box(w((0, 0, 0.45)), (0.42, 0.42, 0.05), "lacquer", t, yaw=yaw, chamfer=0.01)
+    t, red = (0.5, 0.42, 0.4), (0.5, 0.08, 0.06)
+    k.box(w((0, 0, 0.43)), (0.43, 0.42, 0.045), "darkwood", t, yaw=yaw)
+    k.box(w((0, -0.005, 0.468)), (0.41, 0.4, 0.045), "canvas", red, yaw=yaw, chamfer=0.018)
     for ix in (-1, 1):
-        for iy in (-1, 1):
-            k.box(w((ix * 0.18, iy * 0.18, 0.22)), (0.035, 0.035, 0.45), "lacquer", t, yaw=yaw)
-    for ix in (-1, 1):
-        k.box(w((ix * 0.18, 0.19, 0.7)), (0.035, 0.035, 0.5), "lacquer", t, yaw=yaw)
-    k.box(w((0, 0.19, 0.85)), (0.4, 0.03, 0.12), "lacquer", t, yaw=yaw)
+        k.cyl(w((ix * 0.185, -0.175, 0.0)), w((ix * 0.18, -0.17, 0.42)), 0.017, "darkwood", t, sides=7, r1=0.023, caps=False)
+        k.tube([w((ix * 0.18, 0.2, 0.0)), w((ix * 0.18, 0.18, 0.45)), w((ix * 0.18, 0.215, 0.98))], 0.02, "darkwood", t, sides=6)
+        k.box(w((ix * 0.183, 0.0, 0.2)), (0.016, 0.36, 0.024), "darkwood", t, yaw=yaw)
+    k.tube([w((-0.2, 0.215, 0.95)), w((-0.08, 0.235, 0.97)), w((0.08, 0.235, 0.97)), w((0.2, 0.215, 0.95))], 0.026, "darkwood", t, sides=6)
+    k.box(w((0, 0.205, 0.7)), (0.13, 0.014, 0.5), "darkwood", t, yaw=yaw, R=R @ rot_x(-4))
 
 
 def roast_rack(k, x0, x1, y, z, n=5):
@@ -672,13 +767,22 @@ def roast_rack(k, x0, x1, y, z, n=5):
 def fish_tank_wall(k, x0, x1, y, z0, facing=-1):
     """Restaurant display tanks: stacked glowing tanks with fish."""
     L = x1 - x0
+    yf = y + facing * 0.3
     for row in range(2):
         zc = z0 + 0.45 + row * 0.62
-        k.box(((x0 + x1) / 2, y, zc), (L, 0.6, 0.55), "emissive", (0.1, 0.3, 0.42), emit=1.4)
+        k.box(((x0 + x1) / 2, y, zc), (L, 0.6, 0.55), "emissive", (0.06, 0.24, 0.34), emit=1.1)
+        k.box(((x0 + x1) / 2, yf + facing * 0.004, zc + 0.255), (L - 0.02, 0.008, 0.03), "emissive", (0.5, 0.85, 0.95), emit=5.0)
+        k.box(((x0 + x1) / 2, yf + facing * 0.004, zc - 0.25), (L - 0.02, 0.012, 0.05), "canvas", (0.42, 0.36, 0.26))
         k.box(((x0 + x1) / 2, y, zc + 0.3), (L + 0.04, 0.64, 0.05), "galv")
-        for i in range(int(L / 0.5)):
-            p = (x0 + 0.3 + i * 0.5 + rnd(-0.1, 0.1), y + facing * 0.31, zc + rnd(-0.12, 0.12))
-            fish(k, p, 90 * facing + rnd(-20, 20), rnd(0.25, 0.4), pick(["fish_grouper", "fish_snapper"]), lying=False)
+        n = int(L / 0.5)
+        for i in range(n + 1):
+            k.box((x0 + L * i / n, yf + facing * 0.006, zc), (0.02, 0.014, 0.55), "galv", (0.4, 0.4, 0.4))
+        for i in range(n):
+            RNG.uniform(size=4)
+            RNG.integers(0, 2)
+        for i in range(int(L / 0.24)):
+            p = (x0 + 0.2 + i * (L - 0.4) / (int(L / 0.24) - 1), yf + facing * 0.012, zc + look(-0.15, 0.17))
+            fish(k, p, (0 if LOOK.random() < 0.5 else 180) + look(-8, 8), look(0.18, 0.3), ("fish_grouper", "fish_snapper", "fish_pomfret")[int(LOOK.integers(0, 3))], lying=False)
     k.box(((x0 + x1) / 2, y, z0 + 0.1), (L + 0.04, 0.64, 0.2), "galv")
     light(k, ((x0 + x1) / 2, y + facing * 0.8, z0 + 0.9), (0.3, 0.75, 1.0), 10.0, radius=0.4)
     k.collider(((x0 + x1) / 2, y, z0 + 0.7), (L, 0.64, 1.4), 0, "glass")
@@ -715,23 +819,23 @@ def shelf_unit(k, pos, yaw=0.0, w_=1.2, h=2.0, d=0.4, goods=True, mat="darkwood"
                 kind = int(RNG.integers(0, 4))
                 if kind == 0:  # jars
                     r = rnd(0.04, 0.06)
-                    k.lathe(w((x + r, 0, z + 0.013)), [(r, 0), (r, r * 3), (r * 0.6, r * 3.4), (r * 0.6, r * 3.8)], "glass", sides=8)
-                    k.cyl(w((x + r, 0, z + 0.013 + r * 3.8)), w((x + r, 0, z + 0.03 + r * 3.8)), r * 0.62, "plastic", pick([(0.6, 0.1, 0.08), (0.6, 0.5, 0.1)]), sides=8)
+                    k.lathe(w((x + r, 0, z + 0.013)), [(r, 0), (r, r * 3), (r * 0.6, r * 3.5)], "glass", sides=8, cap_bottom=False, cap_top=False)
+                    k.lathe(w((x + r, 0, z + 0.013 + r * 3.5)), [(r * 0.66, 0), (r * 0.66, 0.03)], "plastic", pick([(0.6, 0.1, 0.08), (0.6, 0.5, 0.1)]), sides=8, cap_bottom=False)
                     x += r * 2 + 0.02
                 elif kind == 1:  # boxes
                     bw = rnd(0.12, 0.25)
                     bh = rnd(0.12, (h - 0.15) / 4 - 0.05)
                     with k.atlas("props", pick(["posters", "styro", "crate", "newspaper", "red_pad"])):
-                        k.box(w((x + bw / 2, 0, z + 0.013 + bh / 2)), (bw, d * 0.8, bh), "props", (0.5, 0.5, 0.5), yaw=yaw)
+                        k.box(w((x + bw / 2, 0, z + 0.013 + bh / 2)), (bw, d * 0.8, bh), "props", (0.5, 0.5, 0.5), yaw=yaw, faces=["+z", "-y", "+y", "-x", "+x"])
                     x += bw + 0.02
                 elif kind == 2:  # tins
                     r = 0.04
                     for j in range(2):
-                        k.cyl(w((x + r, 0, z + 0.013 + j * 0.11)), w((x + r, 0, z + 0.013 + j * 0.11 + 0.1)), r, "plastic", pick([(0.6, 0.15, 0.1), (0.15, 0.3, 0.5), (0.6, 0.55, 0.2)]), sides=8)
+                        k.lathe(w((x + r, 0, z + 0.013 + j * 0.11)), [(r, 0.0), (r, 0.1)], "plastic", pick([(0.6, 0.15, 0.1), (0.15, 0.3, 0.5), (0.6, 0.55, 0.2)]), sides=8, cap_bottom=False)
                     x += r * 2 + 0.02
                 else:  # bags of dried goods
                     bw = rnd(0.15, 0.25)
-                    k.lathe(w((x + bw / 2, 0, z + 0.013)), [(bw / 2, 0), (bw / 2 * 1.05, 0.08), (bw / 2 * 0.7, 0.18), (0.02, 0.22)], "canvas", pick([(0.6, 0.5, 0.35), (0.5, 0.15, 0.1), (0.55, 0.55, 0.5)]), sides=7)
+                    k.lathe(w((x + bw / 2, 0, z + 0.013)), [(bw / 2, 0), (bw / 2 * 1.05, 0.08), (bw / 2 * 0.7, 0.18), (0.02, 0.22)], "canvas", pick([(0.6, 0.5, 0.35), (0.5, 0.15, 0.1), (0.55, 0.55, 0.5)]), sides=7, cap_bottom=False)
                     x += bw + 0.02
     k.collider(w((0, 0, h / 2)), (w_, d, h), yaw, "wood")
 

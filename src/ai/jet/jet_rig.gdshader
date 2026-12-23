@@ -27,7 +27,10 @@ uniform float paint_metallic = 0.55;
 uniform float paint_rough = 0.28;
 uniform vec3 visor_tint : source_color = vec3(0.35, 0.6, 1.0);
 
+varying vec3 v_place;
+
 void vertex() {
+	v_place = place_light(normalize(MODEL_NORMAL_MATRIX * NORMAL));
 	int part = clamp(int(floor(COLOR.r * 16.0)), 0, 15);
 	if (((hidden_mask >> part) & 1) != 0) {
 		VERTEX = vec3(0.0);
@@ -78,5 +81,5 @@ void fragment() {
 	// Glowing metal: dull red where it's warm, orange-yellow at the lip.
 	// (Kept under 1: brighter tone-maps to a flat cream block, not hot metal.)
 	vec3 glow = mix(vec3(0.75, 0.1, 0.02), vec3(1.0, 0.42, 0.08), clamp((hot - 1.0) * 0.5, 0.0, 1.0));
-	EMISSION = character_light(col, NORMAL, facing, length(VERTEX), orm.r) + texture(emit_tex, UV).rgb + glow * min(hot, 3.0) * 0.28 + sheen * rim_alive;
+	EMISSION = character_light(col, NORMAL, v_place, facing, length(VERTEX), orm.r) + texture(emit_tex, UV).rgb + glow * min(hot, 3.0) * 0.28 + sheen * rim_alive;
 }

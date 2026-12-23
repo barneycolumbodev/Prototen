@@ -162,10 +162,16 @@ jobs:
           SHARD: ${{ matrix.group }}/4
           TEST_TIMEOUT: "840"
           LOG_DIR: ${{ runner.temp }}/check
+          # For tools/shaders/merge.gd, when new shaders are made in code.
+          GRAFT_HARVEST: ${{ runner.temp }}/check/shaders.tres
         run: |
           set -o pipefail
           mkdir -p "$LOG_DIR"
           tools/check.sh | tee "$LOG_DIR/check.out"
+
+      - name: Shaders the APK doesn't have yet
+        if: always()
+        run: godot --headless -s tools/shaders/merge.gd -- --check "${{ runner.temp }}/check/shaders.tres" 2>/dev/null | tail -1 || true
 
       - name: Keep the results
         if: always()
@@ -176,6 +182,7 @@ jobs:
             ${{ runner.temp }}/check/check.out
             ${{ runner.temp }}/check/gut.log
             ${{ runner.temp }}/check/junit.xml
+            ${{ runner.temp }}/check/shaders.tres
           retention-days: 14
 
   apk:
@@ -281,8 +288,18 @@ jobs:
           # Uses the release C++ template (strips debug checks/locks for 15-25% faster mobile
           # CPU/driver perf) signed with the same rolling dev key so phone updates install cleanly.
           STEPS=import tools/check.sh || true
-          timeout 900 godot --headless --export-release "Android" build/graft-debug.apk 2>&1 | tee build/export.log
+          godot --headless -s tools/shaders/files.gd
+          # The export compiles every shader into the APK (preset option
+          # shader_baker/enabled), which needs a renderer: software Vulkan.
+          sudo apt-get update -q && sudo apt-get install -yq xvfb mesa-vulkan-drivers libvulkan1 >/dev/null || true
+          timeout 900 xvfb-run -a "$HOME/godot/godot" --rendering-method mobile --rendering-driver vulkan --audio-driver Dummy \
+            --export-release "Android" build/graft-debug.apk 2>&1 | tee build/export.log || true
+          if [ ! -s build/graft-debug.apk ]; then
+            echo "::warning::The export with compiled shaders failed; exporting without them."
+            timeout 900 godot --headless --export-release "Android" build/graft-debug.apk 2>&1 | tee build/export.log
+          fi
           test -s build/graft-debug.apk
+          echo "Compiled shaders in the APK: $(unzip -l build/graft-debug.apk | grep -c 'shader_cache\|shader_baker' || true)"
           ls -la build/graft-debug.apk
 
       - name: Shrink, re-sign and verify APK

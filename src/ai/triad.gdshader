@@ -129,7 +129,10 @@ float covered_inset(vec3 p) {
 	return inset_torso;
 }
 
+varying vec3 v_place;
+
 void vertex() {
+	v_place = place_light(normalize(MODEL_NORMAL_MATRIX * NORMAL));
 	rest_pos = CUSTOM0.xyz;
 	rest_nrm = CUSTOM1.xyz;
 	int code = int(CUSTOM0.w + 0.5);
@@ -234,7 +237,7 @@ void fragment() {
 	}
 	ALBEDO = col;
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	EMISSION = character_light(col, NORMAL, facing, length(VERTEX), orm.r) * (1.0 - c);
+	EMISSION = character_light(col, NORMAL, v_place, facing, length(VERTEX), orm.r) * (1.0 - c);
 	hk09_signature(facing, ALBEDO, EMISSION);
 	ROUGHNESS = mix(mix(rough, 0.18, wet), 0.95, c);
 	METALLIC = metal * (1.0 - wet);

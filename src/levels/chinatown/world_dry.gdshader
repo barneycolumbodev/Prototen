@@ -12,6 +12,7 @@ uniform float lm_max = 8.0;
 uniform float lm_gain = 1.0;
 uniform float emission_gain = 1.0;
 #include "res://src/levels/chinatown/bounce.gdshaderinc"
+#include "res://src/levels/lamps_out.gdshaderinc"
 // 0 = normal, 1 = albedo only, 2 = lightmap only, 3 = UV (debug captures)
 uniform int debug_view = 0;
 
@@ -23,8 +24,9 @@ const float CARPET = 22.0;
 
 void vertex() {
 	v_layer = floor(COLOR.a * 255.0 + 0.5);
-	v_emit = CUSTOM0.x;
-	wing_x = (MODEL_MATRIX * vec4(VERTEX, 1.0)).x;
+	vec3 at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_emit = still_lit(CUSTOM0.x, at);
+	wing_x = at.x;
 }
 
 void fragment() {

@@ -6,7 +6,7 @@ config_version=5
 [application]
 
 config/name="GRAFT"
-run/main_scene="res://src/levels/chinatown/chinatown.tscn"
+run/main_scene="res://src/ui/boot.tscn"
 config/description="Prototype: augmented-soldier FPS for Android with a controller."
 config/version="0.0.1"
 config/features=PackedStringArray("4.7", "Mobile")
@@ -15,9 +15,11 @@ config/project_settings_override="user://settings_override.cfg"
 
 [autoload]
 
+Shaders="*res://src/core/shaders_first.gd"
 EventBus="*res://src/core/event_bus.gd"
 Settings="*res://src/core/settings.gd"
 DebugOverlay="*res://src/ui/debug_overlay.gd"
+Loading="*res://src/ui/loading_screen.gd"
 PauseMenu="*res://src/ui/pause_menu.gd"
 TuningMenu="*res://src/ui/tuning_menu.gd"
 CaptureDirector="*res://src/core/debug/capture_director.gd"
@@ -84,7 +86,7 @@ common/max_physics_steps_per_frame=3
 renderer/rendering_method="mobile"
 renderer/rendering_method.mobile="mobile"
 textures/vram_compression/import_etc2_astc=true
-textures/default_filters/anisotropic_filtering_level=1
+textures/default_filters/anisotropic_filtering_level=2
 ; Same as the default of Settings.anti_aliasing: shaders are built for this
 ; sample count while a map loads.
 anti_aliasing/quality/msaa_3d=2

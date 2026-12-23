@@ -153,6 +153,27 @@ func test_a_pistol_round_takes_nothing_off() -> void:
 		assert_true(e.body.severed.is_empty(), "one 5.7 mm round to the %s severs nothing" % zone)
 
 
+func test_a_kill_starts_with_the_wound_and_the_knees_fold() -> void:
+	var e: Enemy = _target()
+	var from: Vector3 = e.global_position + e.global_basis.z * 6.0 + Vector3.UP * 1.6
+	player.global_position = from - Vector3.UP * 1.6
+	player.set_view(atan2(e.global_basis.z.x, e.global_basis.z.z), 0.0)
+	e.health = 1.0
+	Ballistics.fire(pistol, e.body.hitboxes[&"l_thigh"].global_position + e.global_basis.z * 5.0, -e.global_basis.z, player)
+	await wait_physics_frames(2)
+	assert_false(e.alive)
+	assert_true(e.body.is_simulating(), "a ragdoll at once, as ever")
+	assert_eq(DeathStart.last, &"leg")
+	TimeControl.reset()
+	await wait_physics_frames(45)
+	assert_null(e.body.get_node_or_null("DeathStart"), "gone once he's going")
+	var ahead: Vector3 = e.body.skeleton.global_basis.z
+	for side: String in ["L", "R"]:
+		var knee: Vector3 = e.body.bone_position(StringName("shin." + side))
+		var line: Vector3 = (e.body.bone_position(StringName("thigh." + side)) + e.body.bone_position(StringName("foot." + side))) * 0.5
+		assert_gt((knee - line).dot(ahead), 0.05, "the knee goes forward, the heel back")
+
+
 func test_a_few_pistol_rounds_take_the_hand() -> void:
 	var e: Enemy = _target(1)
 	var shots: int = 0

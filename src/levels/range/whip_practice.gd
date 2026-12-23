@@ -16,7 +16,7 @@ const GUIDES: Array[String] = [
 	"Hold LT. Extend the wire, then flick the stick back across the pad.",
 	"Lash through a pad. Steer with LT mid-swing to touch a second pad on the same pass.",
 	"Contact a pad while sliding or strafing.",
-	"Connect with another augment running. Try a shield or RX-9.",
+	"Connect with another active running. Try a shield or RX-9.",
 	"Mix moves freely for 30 seconds. Try a figure eight.",
 ]
 const GOALS: Array[int] = [3, 4, 3, 3, 3, 1, 2, 1, 1, 30]

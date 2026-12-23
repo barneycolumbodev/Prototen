@@ -9,11 +9,16 @@ extends RefCounted
 ## - The aim is set on physics steps against his facing, which is drawn in
 ##   between them (SmoothMotion). The torso and the gun take up the difference,
 ##   or they would shiver against his legs while he turns.
+## - What he does between actions, up close (EnemyLife).
 
 ## Aim differences below this (radians) aren't worth a pose.
 const AIM_SKIP: float = 0.003
 const TORSO_SHARE: float = EnemyPose.YAW_SHARE[0] + EnemyPose.YAW_SHARE[1]
 
+## What he does between actions; null for the ones who don't stand about (bosses).
+var life: EnemyLife
+## Blinking and pain; null when his face is covered.
+var face: EnemyFace
 var _body: EnemyBody
 var _sk: Skeleton3D
 var _spine: int = -1
@@ -37,6 +42,9 @@ func _init(body: EnemyBody) -> void:
 	_sk = body.skeleton
 	_spine = _sk.find_bone(&"spine")
 	_neck = _sk.find_bone(&"neck")
+	if body.owner_node is Enemy and body.config.boss == null:
+		life = EnemyLife.new(body)
+	face = EnemyFace.of(body)
 	go_last()
 
 
@@ -95,20 +103,31 @@ func _sample() -> void:
 
 func _draw() -> void:
 	var f: float = SmoothMotion.fraction(_sk.get_tree())
-	if f >= 1.0:
-		return
+	var changed: bool = f < 1.0 and _draw_between(f)
+	if life and not _body.ragdolling and not _body.puppet:
+		changed = life.draw() or changed
+	if face:
+		face.draw(_body.owner_node as Enemy)
+	if changed:
+		# All of it, and last: a bone set in here can leave the skeleton waiting
+		# for an update that never comes. It then skips every second frame, and
+		# the hit zones with it.
+		_sk.force_update_all_bone_transforms()
+
+
+## Whether it changed anything.
+func _draw_between(f: float) -> bool:
 	if not _falling.is_empty():
 		for i: int in _ids.size():
 			_sk.set_bone_global_pose(_ids[i], _was[i].interpolate_with(_now[i], f))
-		_sk.force_update_bone_child_transform(0)
-	elif not _body.ragdolling:
-		_draw_aim((_aim_was - _aim_now) * (1.0 - f))
+		return true
+	return not _body.ragdolling and _draw_aim((_aim_was - _aim_now) * (1.0 - f))
 
 
-func _draw_aim(yaw: float) -> void:
+func _draw_aim(yaw: float) -> bool:
 	if absf(yaw) < AIM_SKIP or _aim_tick < Engine.get_physics_frames() - 1:
 		_set_gun(Transform3D.IDENTITY)
-		return
+		return false
 	# The chest, the arms and the gun take the torso's share of the aim, the neck the rest.
 	var spine: Transform3D = _sk.get_bone_global_pose(_spine)
 	var turn: Transform3D = _about(spine.origin, yaw * TORSO_SHARE)
@@ -118,7 +137,7 @@ func _draw_aim(yaw: float) -> void:
 	_sk.set_bone_global_pose(_spine, turn * spine)
 	var neck: Transform3D = _sk.get_bone_global_pose(_neck)
 	_sk.set_bone_global_pose(_neck, _about(neck.origin, yaw * (1.0 - TORSO_SHARE)) * neck)
-	_sk.force_update_bone_child_transform(_spine)
+	return true
 
 
 static func _about(at: Vector3, yaw: float) -> Transform3D:

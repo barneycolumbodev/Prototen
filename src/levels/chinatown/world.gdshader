@@ -25,6 +25,7 @@ uniform float lm_max = 8.0;
 uniform float lm_gain = 1.0;
 uniform float emission_gain = 1.0;
 #include "res://src/levels/chinatown/bounce.gdshaderinc"
+#include "res://src/levels/lamps_out.gdshaderinc"
 // 0 = dry, 1 = soaked (outdoor surfaces only)
 uniform float rain : hint_range(0.0, 1.0) = 0.85;
 uniform float puddles : hint_range(0.0, 1.0) = 0.55;
@@ -58,8 +59,8 @@ vec2 ripples(vec2 p, float t) {
 
 void vertex() {
 	v_layer = floor(COLOR.a * 255.0 + 0.5);
-	v_data = CUSTOM0.xy;
 	v_wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_data = vec2(still_lit(CUSTOM0.x, v_wpos), CUSTOM0.y);
 	v_wnrm = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 }
 

@@ -387,7 +387,7 @@ tags = Array[StringName]([&"tech", &"stealth"])
 weight = 1.0
 min_wave = 2
 boss_only = false
-blurb = "LB launches a drone. Fly with the left stick and look with the right. A climbs, B descends and RT detonates. LB cuts the link. Your body stays behind."
+blurb = "LB launches a drone. Fly with the left stick and look with the right stick. {jump} climbs, {slide} descends and RT detonates. LB cuts the link. Your body stays behind."
 mk1 = Dictionary[StringName, Variant]({
 &"charge_max": 1.0,
 &"battery": 12.0,

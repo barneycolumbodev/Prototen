@@ -38,6 +38,8 @@ extends Node3D
 ##   `pump`     a pump gun's fore-end: racked back (−X) and forward each shot
 ##   `support_arm` the support hand and arm (in the arms model): rides the pump
 
+const FEEL: ArmsFeel = preload("res://data/player/arms_feel.tres")
+
 @export var config: ViewmodelConfig
 @export var models: Array[PackedScene] = []
 ## Lazy model paths (used in player.tscn so unequipped guns stay out of VRAM).
@@ -94,6 +96,10 @@ var _pump: Node3D
 var _pump_rest: Vector3
 var _support: Node3D
 var _support_rest: Transform3D
+## The free hand hangs from this, so it can come off the gun whatever the reload or the pump does with it.
+var _support_pivot: Node3D
+var _hand_off: float = 0.0
+var _hand_wanted_off: bool = false
 ## The arms (every model after the gun): their meshes, for the lever hand bend.
 var _arm_roots: Array[Node] = []
 var _bend_ready: bool = false
@@ -129,6 +135,7 @@ func show_offhand(delta: float, d: WeaponData) -> void:
 		offhand._pending_colors = _pending_colors
 		add_child(offhand)
 		offhand.set_support_hidden(true)
+		offhand._place_hand(1.0)
 	offhand.visible = true
 	set_support_hidden(true)
 	_draw_fraction = move_toward(_draw_fraction, 1.0, delta / maxf(d.akimbo_draw_time, 0.001))
@@ -312,6 +319,11 @@ func ensure_loaded() -> void:
 		_pump_rest = _pump.position
 	if _support:
 		_support_rest = _support.transform
+		_support_pivot = Node3D.new()
+		_support_pivot.name = "support_pivot"
+		_support.get_parent().add_child(_support_pivot)
+		_support.reparent(_support_pivot, false)
+		_place_hand(_hand_off)
 	if _load_round:
 		_load_rest = _load_round.position
 		_load_round.visible = false
@@ -397,6 +409,12 @@ func _clear_rim() -> void:
 	_rim_meshes.clear()
 
 
+## Hides the gun and leaves the hands (the gun was tossed away).
+func show_gun(on: bool) -> void:
+	if not _model_nodes.is_empty():
+		(_model_nodes[0] as Node3D).visible = on
+
+
 ## Frees the instantiated weapon and arm models when this rig hasn't been used
 ## recently (keeps weapon VRAM bounded on 4 GB phones). Only runs while hidden.
 func unload_models() -> void:
@@ -438,6 +456,7 @@ func unload_models() -> void:
 	_load_round = null
 	_pump = null
 	_support = null
+	_support_pivot = null
 	reload_motion.reset()
 	_display = Transform3D.IDENTITY
 	_tint_mat = null
@@ -564,6 +583,7 @@ func set_slide(back: float) -> void:
 ## The free hand, box and belt follow the same reload clock. Apply after
 ## the pump stroke so a shell-loading hand can leave its moving fore-end.
 func update_reload(m: GunMechanism, delta: float, one_handed: float) -> void:
+	_move_hand(delta)
 	if not reload_motion.update(m, config, delta):
 		return
 	if _support:
@@ -629,8 +649,27 @@ func support_position() -> Vector3:
 ## The Clinch has the left hand (docs/design.md §5.7c): the gun's support
 ## hand and arm (`support_arm`) are hidden so there's never a second left hand.
 func set_support_hidden(hidden: bool) -> void:
-	if _support and _support.visible == hidden:
-		_support.visible = not hidden
+	_hand_wanted_off = hidden
+	if not is_visible_in_tree():
+		_place_hand(1.0 if hidden else 0.0)
+
+
+## The hand comes off the gun, or back onto it, over a tenth of a second.
+func _move_hand(delta: float) -> void:
+	var to: float = 1.0 if _hand_wanted_off else 0.0
+	if _hand_off != to:
+		_place_hand(move_toward(_hand_off, to, delta / (FEEL.hand_off_time if _hand_wanted_off else FEEL.hand_on_time)))
+
+
+func _place_hand(off: float) -> void:
+	_hand_off = off
+	if _support_pivot == null:
+		return
+	_support.visible = off < 1.0
+	var k: float = smoothstep(0.0, 1.0, off)
+	var turn: Basis = Basis.from_euler(FEEL.hand_away_turn_deg * (PI / 180.0) * k)
+	var palm: Vector3 = config.support_grip
+	_support_pivot.transform = Transform3D(turn, palm - turn * palm + FEEL.hand_away * k)
 
 
 func set_bolt(back: float) -> void:

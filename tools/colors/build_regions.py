@@ -237,6 +237,4 @@ def arms(name):
 
 if __name__ == "__main__":
     operative()
-    for d in sorted(os.listdir(os.path.join(ROOT, "assets", "characters"))):
-        if d.startswith("fp_arms"):
-            arms(d)
+    arms("fp_arms")   # every gun's arms wear these (raw_assets/characters/fp_arms/share_skin.py)

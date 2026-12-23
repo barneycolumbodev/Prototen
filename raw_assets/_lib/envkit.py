@@ -21,6 +21,7 @@ points (spawns, lights for characters, probes, sounds) for the Godot level.
 """
 import json
 import math
+import os
 from contextlib import contextmanager
 
 import numpy as np
@@ -60,6 +61,7 @@ def basis_from_dir(d):
 class Kit:
     def __init__(self, materials_json, bounds, chunks=(4, 3)):
         meta = json.load(open(materials_json))
+        self.meta, self.materials_json, self._sheet = meta, materials_json, None
         self.layers = meta["layers"]
         self.bounds = bounds  # (xmin, ymin, xmax, ymax)
         self.chunks = chunks
@@ -208,8 +210,29 @@ class Kit:
         if double:
             b = c - n * (depth / 2 + 0.002)
             self.quad(b + x * hw - z * hh, b - x * hw - z * hh, b - x * hw + z * hh, b + x * hw + z * hh, mat, tint, emit, rect=rect)
+        if emit >= 2.0:
+            for side in ((1, -1) if double else (1,)):
+                self.glow(c + n * side * (depth / 2 + 0.03), w, h, yaw if side > 0 else yaw + 180, self.mean_color(mat, rect))
         if depth > 0:
             self.box(c, (w + 0.02, depth, h + 0.02), back_mat, back_tint, yaw=yaw, faces=["-z", "+z", "-x", "+x"] + ([] if double else ["+y"]))
+
+    def glow(self, p, w, h, yaw, color):
+        """Where a lit sign is, for the soft halo the game draws round it (src/levels/chinatown/lamp_haze.gdshader)."""
+        self.marker("glow", p, size=[round(w, 2), round(h, 2)], yaw=round(yaw % 360, 1), color=[round(float(c), 3) for c in color])
+
+    def mean_color(self, mat, rect):
+        """What a sign's picture adds up to: linear, its brightest channel 1."""
+        if self._sheet is None:
+            from PIL import Image
+            d = os.path.dirname(self.materials_json)
+            f = [n for n in os.listdir(d) if n.endswith("_albedo.webp")][0]
+            self._sheet = np.asarray(Image.open(os.path.join(d, f)).convert("RGB"), np.float32) / 255.0
+        s, cols, i = self.meta["size"], self.meta["cols"], self.L(mat)
+        u0, v0, u1, v1 = self.rect(mat, rect)
+        y, x = (i // cols) * s, (i % cols) * s
+        px = self._sheet[y + int(v0 * s):y + int(v1 * s), x + int(u0 * s):x + int(u1 * s)] ** 2.2
+        c = px.reshape(-1, 3).mean(0)
+        return c / max(c.max(), 1e-4)
 
     def cyl(self, p0, p1, r, mat, tint=None, sides=12, caps=True, emit=0.0, r1=None, smooth=True, uv_scale=1.0):
         p0, p1 = np.asarray(p0, np.float64), np.asarray(p1, np.float64)
@@ -263,6 +286,52 @@ class Kit:
                 if k == 0:
                     f = f[::-1]
                 self._add(ring @ R.T + base, [f], [ring[:, :2][f] / tile], self.L(mat), tint, emit, False)
+
+    def turned(self, base, profile, mat, tint=None, sides=20, emit=0.0, R=None, cap_top=False, cap_bottom=False):
+        """A lathe whose profile keeps its edges: round about the axis, crisp along it (mouldings, pots)."""
+        for i in range(len(profile) - 1):
+            self.lathe(base, profile[i:i + 2], mat, tint, sides, emit, R, True, cap_top and i == len(profile) - 2, cap_bottom and i == 0)
+
+    def cushion(self, c, size, mat, tint=None, yaw=0.0, R=None, r=0.06, puff=0.0, emit=0.0, uv_scale=1.0):
+        """A soft box (192 triangles): edges rounded by r, faces bulging by puff. Upholstery, bags, bread."""
+        h = np.asarray(size, np.float64) / 2
+        r = min(r, *(h * 0.98))
+        R = rot_z(yaw) if R is None else R
+        knots = [np.array([-1.0, -(1 - r / hh), 0.0, 1 - r / hh, 1.0]) * hh for hh in h]
+        index, verts, faces, uvs = {}, [], [], []
+        origin = R.T @ np.asarray(c, np.float64)
+        tile = self.tile(mat) / uv_scale
+
+        def vert(p):
+            key = tuple(np.round(p, 6))
+            if key not in index:
+                core = np.clip(p, -(h - r), h - r)
+                d = p - core
+                q = core + d / max(np.linalg.norm(d), 1e-9) * r if r > 0 else p
+                for a in range(3):  # bulge each face it lies on, nothing at the rims
+                    if abs(abs(p[a]) - h[a]) < 1e-9:
+                        o = [b for b in range(3) if b != a]
+                        q[a] += np.sign(p[a]) * puff * math.cos(p[o[0]] / h[o[0]] * math.pi / 2) * math.cos(p[o[1]] / h[o[1]] * math.pi / 2)
+                index[key] = len(verts)
+                verts.append(q)
+            return index[key]
+        for a in range(3):
+            b, d = (a + 1) % 3, (a + 2) % 3
+            for sgn in (-1, 1):
+                for i in range(4):
+                    for j in range(4):
+                        ps = []
+                        for ii, jj in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)):
+                            p = np.zeros(3)
+                            p[a], p[b], p[d] = sgn * h[a], knots[b][ii], knots[d][jj]
+                            ps.append(p)
+                        if sgn < 0:
+                            ps = ps[::-1]
+                        faces.append([vert(p) for p in ps])
+                        n = np.zeros(3)
+                        n[a] = sgn
+                        uvs.append(self._proj_uv(np.array(ps) + origin, n, tile))
+        self._add(np.array(verts) @ R.T + np.asarray(c, np.float64), faces, uvs, self.L(mat), tint, emit, True)
 
     def tube(self, pts, r, mat, tint=None, sides=6, emit=0.0, smooth=True, closed=False):
         """Tube along a polyline (wires, ropes, pipes, rails)."""

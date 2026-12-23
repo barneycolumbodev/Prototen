@@ -16,25 +16,45 @@ extends Node
 ## Lounge speakers (the hotel's jazz) register here; they go to the
 ## "Lounge" bus, ducked and muffled while a wave or fight is on, swelling
 ## back in the breathers. Stingers (`stinger()`, or EventBus.music_cue)
-## play over the layers, which dip so they read. Tuning: data/audio/music.tres.
+## play over the layers, which dip so they read. A cleared wave ends on the
+## last phrase of the map's own theme. Tuning: data/audio/music.tres.
 
 const DIR: String = "res://assets/audio/music/"
 const LAYER_TENSION: int = 0
 const LAYER_COMBAT: int = 1
 const LAYER_BOSS: int = 2
+## What tells the maps apart: a stem per map, there for some phrases and gone
+## for others, so the 64 seconds don't come back the same.
+const LAYER_THEME: int = 3
+## A heart and a high strain, with little health left.
+const LAYER_HURT: int = 4
+const LAYERS: int = 5
 const STEMS: Array[String] = ["music_tension", "music_combat", "music_boss"]
+const THEME: String = "music_theme_"
+const HURT: String = "music_hurt"
+const THEMED: Array[String] = ["chinatown", "hotel", "jungle"]
+## Eight bars.
+const PHRASE: float = 16.0
 const SILENT_DB: float = -80.0
 ## Music volume by Settings.music_level (off, low, medium, full).
 const LEVEL_DB: Array[float] = [-80.0, -12.0, -6.0, 0.0]
 
 var config: MusicConfig = preload("res://data/audio/music.tres")
 var armed: bool = false
-var engaged: bool = false
+var engaged: bool = false:
+	set(v):
+		engaged = v
+		Settings.adaptive.fight = v
 var boss: bool = false
 ## A wave is under way (wave modes; the lounge stays ducked through it).
 var in_wave: bool = false
 ## Linear 0..1 of each layer right now (eased toward its target).
-var levels: Array[float] = [0.0, 0.0, 0.0]
+var levels: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
+## The map with a theme of its own ("" for none), and whether it plays in this phrase.
+var theme: String = ""
+var theme_on: bool = true
+## 0 = well, 1 = nearly dead.
+var hurt: float = 0.0
 ## Dilation as the score hears it (0..1, eased).
 var dilation: float = 0.0
 
@@ -44,6 +64,8 @@ var _stingers: Array[AudioStreamPlayer] = []
 var _next_sting: int = 0
 var _sting_cache: Dictionary[StringName, AudioStream] = {}
 var _sting_duck: float = 0.0
+var _ending: bool = false
+var _phrase_left: float = PHRASE
 var _radio_db: float = 0.0
 var _radio_fade: Tween
 ## The score stepping back for a threat or a shout (Sfx.music_duck_db).
@@ -60,15 +82,12 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_make_buses()
 	_stream = AudioStreamSynchronized.new()
-	_stream.stream_count = STEMS.size()
-	for i: int in STEMS.size():
-		var path: String = DIR + STEMS[i] + ".ogg"
-		if ResourceLoader.exists(path):
-			var s: AudioStream = load(path)
-			if s is AudioStreamOggVorbis:
-				(s as AudioStreamOggVorbis).loop = true
-			_stream.set_sync_stream(i, s)
+	_stream.stream_count = LAYERS
+	for i: int in LAYERS:
 		_stream.set_sync_stream_volume(i, SILENT_DB)
+	for i: int in STEMS.size():
+		_load_stem(i, STEMS[i])
+	_load_stem(LAYER_HURT, HURT)
 	_player = AudioStreamPlayer.new()
 	_player.name = "Score"
 	_player.bus = &"Music"
@@ -88,6 +107,9 @@ func _ready() -> void:
 	get_tree().scene_changed.connect(_on_scene_changed)
 	Settings.changed.connect(_apply_volume)
 	_apply_volume()
+	var speaker: SpeakerMix = SpeakerMix.new()
+	speaker.name = "SpeakerMix"
+	add_child(speaker)
 
 
 # ------------------------------------------------------------------ API
@@ -97,6 +119,8 @@ func arm() -> void:
 	if armed:
 		return
 	armed = true
+	_phrase_left = PHRASE
+	theme_on = true
 	if not _player.playing:
 		_player.play()
 
@@ -123,6 +147,7 @@ func stinger(cue: StringName) -> bool:
 	p.pitch_scale = 1.0
 	p.play()
 	_sting_duck = 1.0
+	_ending = cue.begins_with(&"wave_cleared_")
 	return true
 
 
@@ -135,9 +160,11 @@ func register_lounge(p: AudioStreamPlayer3D) -> void:
 
 ## Target linear level of each layer for the state right now (tests read it).
 func targets() -> Array[float]:
-	var t: Array[float] = [0.0, 0.0, 0.0]
+	var t: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
 	if not armed:
 		return t
+	if hurt > 0.0:
+		t[LAYER_HURT] = db_to_linear(config.hurt_db) * hurt
 	var lounge: bool = has_lounge()
 	if boss:
 		t[LAYER_TENSION] = db_to_linear(config.tension_boss_db)
@@ -146,9 +173,13 @@ func targets() -> Array[float]:
 	elif engaged:
 		t[LAYER_TENSION] = db_to_linear(config.tension_combat_db)
 		t[LAYER_COMBAT] = db_to_linear(config.combat_db)
+		if theme and theme_on:
+			t[LAYER_THEME] = db_to_linear(config.theme_combat_db)
 	else:
 		var db: float = config.tension_db + (config.lounge_tension_db if lounge and not in_wave else 0.0)
 		t[LAYER_TENSION] = db_to_linear(db)
+		if theme and theme_on and (in_wave or not lounge):
+			t[LAYER_THEME] = db_to_linear(config.theme_db)
 	return t
 
 
@@ -187,12 +218,17 @@ func _process(delta: float) -> void:
 ## (tests call it directly).
 func step(dt: float) -> void:
 	var t: Array[float] = targets()
-	var duck: float = lerpf(1.0, db_to_linear(config.stinger_duck_db), _sting_duck)
-	_sting_duck = maxf(0.0, _sting_duck - dt / maxf(config.stinger_duck_time, 0.01))
+	var duck: float = lerpf(1.0, db_to_linear(config.ending_duck_db if _ending else config.stinger_duck_db), minf(_sting_duck * 1.6, 1.0) if _ending else _sting_duck)
+	_sting_duck = maxf(0.0, _sting_duck - dt / maxf(config.ending_duck_time if _ending else config.stinger_duck_time, 0.01))
+	if armed:
+		_phrase_left -= dt
+		if _phrase_left <= 0.0:
+			_phrase_left += PHRASE
+			theme_on = not theme_on or randf() < config.theme_share
 	for i: int in levels.size():
 		var rate: float
 		if t[i] > levels[i]:
-			rate = config.boss_fade_in if i == LAYER_BOSS else config.fade_in
+			rate = config.boss_fade_in if i == LAYER_BOSS or i == LAYER_HURT else config.fade_in
 		else:
 			rate = config.fade_out if armed else config.stop_fade
 		levels[i] = move_toward(levels[i], t[i], dt / maxf(rate, 0.01))
@@ -243,6 +279,9 @@ func _scan() -> void:
 	var p: Node3D = get_tree().get_first_node_in_group(&"player") as Node3D
 	var any_boss: bool = false
 	var hot: bool = false
+	var you: Player = p as Player
+	hurt = 0.0 if you == null or you.dead else clampf(1.0 - you.health_fraction() / config.hurt_below, 0.0, 1.0)
+	hurt = sqrt(hurt)
 	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
 		var e: Enemy = n as Enemy
 		if e == null or not e.alive:
@@ -279,7 +318,11 @@ func _on_wave_changed(wave: int, left: int) -> void:
 		stinger(&"wave_start")
 	elif left == 0 and in_wave:
 		in_wave = false
-		stinger(&"wave_cleared")
+		# The fight stops with the last man, and the map's theme has the last word.
+		if not boss:
+			_engaged_left = 0.0
+		if theme == "" or not stinger(StringName("wave_cleared_" + theme)):
+			stinger(&"wave_cleared")
 
 
 func _on_score_changed(_kills: int, _hostiles: int) -> void:
@@ -301,12 +344,33 @@ func _on_player_died() -> void:
 ## lounge speakers it just registered stay (freed ones drop out by themselves).
 func _on_scene_changed() -> void:
 	disarm()
-	levels = [0.0, 0.0, 0.0]
+	hurt = 0.0
+	levels = [0.0, 0.0, 0.0, 0.0, 0.0]
 	_player.stop()
+	var scene: Node = get_tree().current_scene
+	set_theme(scene.scene_file_path.get_file().get_basename() if scene else "")
 	_lounge_level = 1.0
 
 
+## The stem of this map, or none. The score is silent when it changes.
+func set_theme(map: String) -> void:
+	var next: String = map if map in THEMED else ""
+	if next == theme:
+		return
+	theme = next
+	_stream.set_sync_stream(LAYER_THEME, null)
+	if theme:
+		_load_stem(LAYER_THEME, THEME + theme)
+
+
 # ------------------------------------------------------------------ plumbing
+
+func _load_stem(layer: int, stem: String) -> void:
+	var s: AudioStreamOggVorbis = load(DIR + stem + ".ogg") as AudioStreamOggVorbis
+	if s:
+		s.loop = true
+		_stream.set_sync_stream(layer, s)
+
 
 func _sting(cue: StringName) -> AudioStream:
 	if not _sting_cache.has(cue):

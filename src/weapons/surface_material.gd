@@ -37,6 +37,13 @@ extends Resource
 @export var decal_color: Color = Color(0.12, 0.12, 0.12)
 ## Bullet hole radius in metres.
 @export_range(0.001, 0.05) var decal_radius: float = 0.008
+## What a round leaves on a fixed surface (the cells of impact_marks.png): a
+## crater of fresh material, torn grain, a bare-metal dent, a web of cracks.
+@export_enum("Chip", "Splinter", "Dent", "Star") var mark: int = 0
+## The material under the paint and dirt.
+@export var mark_color: Color = Color(0.6, 0.58, 0.54)
+## Metres, from the hole to the edge of the damage.
+@export_range(0.002, 0.2) var mark_radius: float = 0.034
 @export var particle_color: Color = Color(0.6, 0.6, 0.58)
 ## dust, sparks, splinters, chalk, blood
 @export var particle_kind: StringName = &"dust"

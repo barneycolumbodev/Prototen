@@ -550,18 +550,15 @@ class Reticle:
 		_marker_weight = weight
 		marker_kind = kind
 		marker_time = MARKER_SEC
+		marker_color = HudStyle.mark(kind)
 		match kind:
 			&"headshot":
-				marker_color = Color(1.0, 0.78, 0.25)
 				marker_scale = 1.35
 			&"kill":
-				marker_color = Color(1.0, 0.22, 0.18)
 				marker_scale = 1.5
 			&"armor":
-				marker_color = Color(0.55, 0.75, 1.0)
 				marker_scale = 0.9
 			_:
-				marker_color = Color.WHITE
 				marker_scale = 1.0
 
 
@@ -583,27 +580,24 @@ func _ready() -> void:
 	_readouts.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_readouts)
 	Settings.hud_insets_changed.connect(_layout_readouts)
-	_layout_readouts()
 	_readouts.add_child(_reload_view)
 	_wheel = WeaponWheelView.new()
 	_wheel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_wheel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_wheel)
 	_status = _make_label(Control.PRESET_CENTER_TOP, 18)
-	_pad_notice = _make_label(Control.PRESET_CENTER_BOTTOM, 15)
+	_pad_notice = _make_label(Control.PRESET_CENTER_BOTTOM, 16)
 	_pad_notice.text = "No controller detected. Connect one to play."
 	_readouts.add_child(_ammo)
 	_weapon_name = _make_label(Control.PRESET_BOTTOM_RIGHT, 18)
 	_weapon_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_weapon_name.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_weapon_name.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_weapon_name.position.y -= 76
 	_weapon_name.add_theme_font_override("font", Instrument.FACE)
 	_shell = _make_label(Control.PRESET_BOTTOM_RIGHT, 18)
 	_shell.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_shell.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_shell.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_shell.position.y -= 53
 	_shell.add_theme_font_override("font", Instrument.FACE)
 	_gauge = RailGauge.new()
 	_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -611,8 +605,11 @@ func _ready() -> void:
 	_gauge.visible = false
 	_readouts.add_child(_gauge)
 	_gauge.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_gauge.position = _readouts.size - Vector2(RailGauge.W + 32.0, 143.0)
 	Input.joy_connection_changed.connect(func(_device: int, _connected: bool) -> void: _update_pad_notice())
+	for c: Control in [_ammo, _reload_view, _gauge] as Array[Control]:
+		c.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED
+	Settings.changed.connect(_layout_readouts)
+	_layout_readouts()
 	EventBus.target_hit.connect(_on_target_hit)
 	EventBus.clinch_kill.connect(func(_n: Node, _move: StringName) -> void: _reticle.show_marker(&"kill"))
 	EventBus.dropkick_impact.connect(_on_dropkick_impact)
@@ -703,7 +700,7 @@ func _update_stowed() -> void:
 		if _weapon_name.text != name_txt:
 			_weapon_name.text = name_txt
 			_name_time = 2.8
-		var hint_txt: String = "RT SWING · HOLD POWER · LT+RT THROW"
+		var hint_txt: String = Glyphs.say("RT SWING · HOLD POWER · LT+RT THROW")
 		_shell.visible = true
 		if _last_shell_text != hint_txt:
 			_last_shell_text = hint_txt
@@ -942,6 +939,23 @@ func _layout_readouts() -> void:
 	_readouts.offset_top = pad.y
 	_readouts.offset_right = -pad.z
 	_readouts.offset_bottom = -pad.w
+	# Everything in a corner grows out of that corner.
+	var s: float = HudStyle.text
+	_ammo.pivot_offset = _ammo.size
+	_reload_view.pivot_offset = Vector2(_reload_view.size.x, 0)
+	_gauge.pivot_offset = _gauge.size
+	for c: Control in [_ammo, _reload_view, _gauge] as Array[Control]:
+		c.scale = Vector2(s, s)
+	for l: Label in [_weapon_name, _shell] as Array[Label]:
+		l.add_theme_font_size_override("font_size", HudStyle.px(18))
+	_weapon_name.offset_bottom = -20.0 - 80.0 * s
+	_weapon_name.offset_top = _weapon_name.offset_bottom
+	_shell.offset_bottom = -20.0 - 57.0 * s
+	_shell.offset_top = _shell.offset_bottom
+	_gauge.offset_right = -32.0
+	_gauge.offset_left = -32.0 - RailGauge.W
+	_gauge.offset_bottom = -20.0 - 109.0 * s
+	_gauge.offset_top = _gauge.offset_bottom - 14.0
 
 
 func _make_label(preset: Control.LayoutPreset, size: int) -> Label:

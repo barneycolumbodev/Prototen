@@ -1184,3 +1184,15 @@ Design §8.8k. [In the game](previews/hk12_ingame.jpg) · [Piloting it](previews
 - **Listen:** in a crowded fight, can you tell what is about to hurt you (a chop, a machine gun, a boss) from the rest? [Sample](previews/polish3/d2_mix.ogg).
 - **If it's slow:** Pause → Display → Edge smoothing off, and say whether that helps.
 - Notes from the owner:
+
+## 2026-12-23 — The polish plan, finished (waiting for the owner)
+
+What changed is in [`polish-plan.md`](polish-plan.md) under "Status". Nothing about how the game plays was meant to change.
+
+- **First:** install, open, and wait out the first start. It prepares the graphics once and no longer freezes in the cloud; does it on the phone, and how long does it take?
+- **Then:** Pause → Benchmark on each map, and paste the results into the chat. They decide what the defaults should be.
+- **Pause → Display → Steady frames:** does it feel smoother than before?
+- **Listen,** on the phone's speaker and then with headphones (Pause → Preferences → Listening on): are the shots and steps clear? Are the three maps' themes any good?
+- **Look at:** a man's face in the Clinch; the hotel's rooms and corridors; the docks' alleys; a lamp you shoot out; birds at your first shot on Red Teak.
+- **Say if** anything looks worse, plays differently or stutters.
+- Notes from the owner:

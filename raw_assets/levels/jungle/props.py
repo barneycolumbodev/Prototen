@@ -9,6 +9,8 @@ import math
 import numpy as np
 
 from envkit import rot_x, rot_y, rot_z  # noqa: F401
+import fittings
+from fittings import RUBBER, wheel
 from jkit import frame
 
 K = None
@@ -20,7 +22,7 @@ POST = (0.44, 0.4, 0.36)
 
 def setup(ctx):
     global K, C
-    K = ctx["k"]
+    K = fittings.K = ctx["k"]
     C = ctx
     ctx.setdefault("keepout", [])
 
@@ -76,22 +78,28 @@ def plank_quad_double(p0, p1, p2, p3, mat, tint=None, tint_back=None):
 
 
 def stool(p, color, h=0.45):
-    """A plastic stool / low chair, the camp's furniture."""
-    x, y, z = p
-    K.box((x, y, z + h - 0.02), (0.32, 0.32, 0.04), "plastic", color, chamfer=0.01)
+    """A plastic stool, the camp's furniture."""
+    q = np.asarray(p, np.float64)
+    K.box(q + (0, 0, h - 0.02), (0.32, 0.32, 0.04), "plastic", color, chamfer=0.014)
+    K.box(q + (0, 0, h - 0.055), (0.29, 0.29, 0.04), "plastic", tuple(c * 0.85 for c in color), faces=["-x", "+x", "-y", "+y"])
     for sx in (-1, 1):
         for sy in (-1, 1):
-            K.box((x + sx * 0.13, y + sy * 0.13, z + (h - 0.04) / 2), (0.04, 0.04, h - 0.04), "plastic", color)
+            K.cyl(q + (sx * 0.165, sy * 0.165, 0.0), q + (sx * 0.125, sy * 0.125, h - 0.05), 0.018, "plastic", color, sides=5, caps=False, r1=0.026)
 
 
 def chair(p, yaw, color):
-    """A monobloc plastic chair."""
+    """A monobloc plastic chair: slatted back, arms, splayed legs."""
     R, L = frame(p, yaw)
-    K.box(L((0, 0, 0.43)), (0.44, 0.42, 0.04), "plastic", color, R=R, chamfer=0.01)
-    K.box(L((0, 0.2, 0.68)), (0.42, 0.04, 0.48), "plastic", color, R=R @ rot_x(-10))
+    K.box(L((0, -0.01, 0.43)), (0.45, 0.43, 0.03), "plastic", color, R=R, chamfer=0.012)
+    K.box(L((0, -0.22, 0.405)), (0.44, 0.02, 0.05), "plastic", color, R=R)
+    Rb = R @ rot_x(-12)
+    for i in range(5):
+        K.box(L((-0.15 + i * 0.075, 0.235, 0.645)), (0.05, 0.014, 0.4), "plastic", color, R=Rb)
+    K.tube([L((-0.2, 0.19, 0.44)), L((-0.215, 0.27, 0.8)), L((-0.12, 0.29, 0.885)), L((0.12, 0.29, 0.885)), L((0.215, 0.27, 0.8)), L((0.2, 0.19, 0.44))], 0.018, "plastic", color, sides=6)
     for sx in (-1, 1):
+        K.tube([L((sx * 0.215, 0.24, 0.66)), L((sx * 0.25, 0.0, 0.655)), L((sx * 0.245, -0.18, 0.63)), L((sx * 0.22, -0.2, 0.44))], 0.019, "plastic", color, sides=6)
         for sy in (-1, 1):
-            K.box(L((sx * 0.19, sy * 0.18, 0.21)), (0.045, 0.045, 0.42), "plastic", color, R=R)
+            K.cyl(L((sx * 0.235, sy * 0.225, 0.0)), L((sx * 0.19, sy * 0.18, 0.42)), 0.017, "plastic", color, sides=6, caps=False, r1=0.03)
 
 
 def table(p, yaw, w, d, h=0.75, mat="boards", tint=WOOD, col=True):
@@ -112,26 +120,36 @@ def drum(p, color, lying=False, yaw=0.0):
         K.cyl(c - d, c + d, 0.29, "paint_metal", color, sides=12)
         C["cyl_col"](c - d, c + d, 0.29, "sheet_metal")
     else:
-        K.cyl((x, y, z), (x, y, z + 0.88), 0.29, "paint_metal", color, sides=12)
-        for hz in (0.29, 0.59):
-            K.cyl((x, y, z + hz - 0.015), (x, y, z + hz + 0.015), 0.3, "rust", (0.5, 0.45, 0.4), sides=12, caps=False)
+        q = np.asarray(p, np.float64)
+        K.lathe(q, [(0.285, 0.0), (0.285, 0.27), (0.3, 0.285), (0.3, 0.305), (0.285, 0.32), (0.285, 0.57), (0.3, 0.585), (0.3, 0.605), (0.285, 0.62), (0.285, 0.86)], "paint_metal", color, sides=16,
+                cap_bottom=False, cap_top=False)
+        K.turned(q, [(0.297, 0.85), (0.297, 0.885), (0.275, 0.885), (0.272, 0.865), (0.0, 0.868)], "rust", (0.5, 0.45, 0.4), sides=16)
+        K.cyl(q + (0.17, 0.05, 0.866), q + (0.17, 0.05, 0.89), 0.035, "galv", (0.4, 0.4, 0.4), sides=8)
         C["cyl_col"]((x, y, z), (x, y, z + 0.88), 0.29, "sheet_metal")
 
 
 def jerrycan(p, yaw, color):
     R, L = frame(p, yaw)
-    K.box(L((0, 0, 0.23)), (0.34, 0.17, 0.46), "plastic", color, R=R, chamfer=0.02)
-    K.box(L((0.0, 0, 0.5)), (0.2, 0.05, 0.05), "plastic", color, R=R)
+    K.cushion(L((0, 0, 0.215)), (0.34, 0.17, 0.43), "plastic", color, R=R, r=0.035)
+    for s in (-1, 1):   # the pressed cross on each face
+        for r in (-52, 52):
+            K.box(L((0, s * 0.086, 0.21)), (0.36, 0.006, 0.02), "plastic", tuple(c * 0.8 for c in color), R=R @ rot_y(r))
+    K.tube([L((-0.13, 0, 0.42)), L((-0.12, 0, 0.485)), L((0.03, 0, 0.485)), L((0.04, 0, 0.42))], 0.014, "plastic", color, sides=6)
+    K.cyl(L((0.11, 0, 0.42)), L((0.135, 0, 0.475)), 0.028, "plastic", (0.12, 0.12, 0.12), sides=8)
 
 
 def sack(p, yaw, tint=(0.5, 0.5, 0.5), rice=True):
+    """A full woven sack, slumped, its ends pinched."""
     R, L = frame(p, yaw)
     if rice:
-        with K.atlas("camp_atlas", "rice_sack"):
-            K.box(L((0, 0, 0.14)), (0.62, 0.42, 0.28), "camp_atlas", tint, R=R, faces=["-y", "+y"])
-        K.box(L((0, 0, 0.14)), (0.62, 0.42, 0.28), "canvas", (0.82, 0.8, 0.72), R=R, chamfer=0.06, faces=["+z", "-x", "+x"])
+        K.cushion(L((0, 0, 0.14)), (0.62, 0.4, 0.27), "canvas", (0.82, 0.8, 0.72), R=R, r=0.1, puff=0.02, uv_scale=2.0)
+        for s in (-1, 1):
+            n = R @ np.array([0, float(s), 0])
+            c, x = L((0, s * 0.222, 0.14)), R @ np.array([-float(s), 0, 0])
+            up = np.array([0, 0, 1.0])
+            K.quad(c - x * 0.22 - up * 0.085, c + x * 0.22 - up * 0.085, c + x * 0.22 + up * 0.085 - n * 0.004, c - x * 0.22 + up * 0.085 - n * 0.004, "camp_atlas", tint, rect="rice_sack")
     else:
-        K.box(L((0, 0, 0.16)), (0.55, 0.42, 0.32), "canvas", tint, R=R, chamfer=0.08)
+        K.cushion(L((0, 0, 0.155)), (0.55, 0.42, 0.3), "canvas", tint, R=R, r=0.11, puff=0.02, uv_scale=2.0)
 
 
 def crate_beer(p, yaw, n=1):
@@ -146,12 +164,53 @@ def crate_beer(p, yaw, n=1):
                       0.03, "glass", (0.35, 0.22, 0.08), sides=5, caps=True)
 
 
+def boulder(c, half, R, tint, seed, detail):
+    """A rock of `half` extents: a sphere cut by random planes, so it has faces and worn edges. Mossy on top."""
+    rng = np.random.default_rng(900 + seed)
+    f = (1 + math.sqrt(5)) / 2
+    v = [np.array(q, np.float64) / math.hypot(1, f) for q in ((-1, f, 0), (1, f, 0), (-1, -f, 0), (1, -f, 0), (0, -1, f), (0, 1, f), (0, -1, -f), (0, 1, -f), (f, 0, -1), (f, 0, 1), (-f, 0, -1), (-f, 0, 1))]
+    t = [(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11),
+         (6, 2, 10), (8, 6, 7), (9, 8, 1)]
+    for _ in range(detail):
+        mid, out = {}, []
+
+        def m(a, b):
+            key = (min(a, b), max(a, b))
+            if key not in mid:
+                q = v[a] + v[b]
+                mid[key] = len(v)
+                v.append(q / np.linalg.norm(q))
+            return mid[key]
+        for a, b, d in t:
+            ab, bd, da = m(a, b), m(b, d), m(d, a)
+            out += [(a, ab, da), (b, bd, ab), (d, da, bd), (ab, bd, da)]
+        t = out
+    pts = np.array(v)
+    for _ in range(11):
+        n = rng.normal(size=3)
+        n /= np.linalg.norm(n)
+        cut_at = rng.uniform(0.66, 0.9)
+        over = np.maximum(pts @ n - cut_at, 0.0)
+        pts = pts - over[:, None] * n * 0.92
+    pts = pts / np.abs(pts).max(0) * (1 + 0.02 * rng.normal(size=(len(pts), 1)))
+    world = (pts * half) @ R.T + c
+    nz = (pts @ R.T)[:, 2]
+    moss = np.clip((nz - 0.35) * 1.6 + 0.35 * np.sin(world[:, 0] * 4 + world[:, 1] * 3), 0, 1)[:, None]
+    vt = np.array(tint) * (1 - moss) + np.array((0.24, 0.32, 0.12)) * moss
+    faces = [list(q) for q in t]
+    uvs = []
+    for q in faces:
+        nrm = np.cross(world[q[1]] - world[q[0]], world[q[2]] - world[q[0]])
+        uvs.append(K._proj_uv(world[q], nrm, K.tile("limestone") * 0.7))
+    K.raw(world, faces, uvs, "limestone", vtint=vt.astype(np.float32), tint=tint)
+
+
 def rock(p, s, tint=(0.5, 0.5, 0.5), yaw=0.0, col=True, squash=0.7, seed=0):
-    """A limestone boulder: a chamfered, squashed box with a random twist."""
+    """A limestone boulder: a squashed lump of flat breaks, with a random twist."""
     rng = np.random.default_rng(seed)
     R = rot_z(yaw) @ rot_x(rng.uniform(-12, 12)) @ rot_y(rng.uniform(-12, 12))
     size = (s * rng.uniform(0.8, 1.2), s * rng.uniform(0.7, 1.1), s * squash)
-    K.box((p[0], p[1], p[2] + size[2] * 0.35), size, "limestone", tint, R=R, chamfer=s * 0.3)
+    boulder(np.array((p[0], p[1], p[2] + size[2] * 0.35)), np.array(size) / 2 * 1.04, R, tint, seed, 2 if s > 0.9 else 1)
     if col and s > 0.6:
         col_box((p[0], p[1], p[2] + size[2] * 0.3), (size[0] * 0.85, size[1] * 0.85, size[2] * 0.75), yaw, "concrete")
 
@@ -353,10 +412,19 @@ def generator(x, y):
     K.quad((x - 2.1, y - 1.7, g + 2.15), (x + 2.1, y - 1.7, g + 2.15), (x + 2.1, y + 1.7, g + 2.65), (x - 2.1, y + 1.7, g + 2.65), "tin", (0.5, 0.5, 0.5), double=True)
     K.box((x, y, g + 0.08), (3.6, 2.8, 0.16), "concrete", (0.45, 0.42, 0.38))
     col_box((x, y, g + 0.08), (3.6, 2.8, 0.16), 0, "concrete")
-    K.box((x - 0.3, y + 0.2, g + 0.55), (1.4, 0.8, 0.8), "paint_metal", (0.75, 0.58, 0.08), chamfer=0.04)
-    with K.atlas("camp_atlas", "plate"):
-        K.quad((x - 0.9, y - 0.205, g + 0.4), (x + 0.3, y - 0.205, g + 0.4), (x + 0.3, y - 0.205, g + 0.85), (x - 0.9, y - 0.205, g + 0.85),
-               "camp_atlas", None, uv=K.rect("camp_atlas", "plate"))
+    K.box((x - 0.3, y + 0.2, g + 0.6), (1.36, 0.76, 0.7), "paint_metal", (0.75, 0.58, 0.08), chamfer=0.04)
+    for s in (-1, 1):   # skid, lifting frame, hinges
+        K.box((x - 0.3, y + 0.2 + s * 0.34, g + 0.2), (1.5, 0.08, 0.09), "rust", (0.4, 0.36, 0.32))
+        K.tube([(x - 0.3 + s * 0.66, y - 0.12, g + 0.24), (x - 0.3 + s * 0.66, y - 0.12, g + 1.02), (x - 0.3 + s * 0.66, y + 0.52, g + 1.02), (x - 0.3 + s * 0.66, y + 0.52, g + 0.24)], 0.02, "paint_metal",
+               (0.2, 0.2, 0.2), sides=6)
+    for i in range(6):  # radiator end
+        K.box((x + 0.382, y + 0.2, g + 0.36 + i * 0.09), (0.014, 0.56, 0.03), "plastic", (0.12, 0.12, 0.12))
+    K.box((x + 0.1, y - 0.19, g + 0.62), (0.36, 0.02, 0.34), "plastic", (0.12, 0.12, 0.12), chamfer=0.008)      # panel
+    for i in range(3):
+        K.cyl((x - 0.02 + i * 0.11, y - 0.2, g + 0.7), (x - 0.02 + i * 0.11, y - 0.212, g + 0.7), 0.035, "glass", (0.6, 0.6, 0.55), sides=10)
+        K.cyl((x - 0.02 + i * 0.11, y - 0.2, g + 0.54), (x - 0.02 + i * 0.11, y - 0.218, g + 0.54), 0.016, "lacquer", ((0.6, 0.08, 0.05), (0.1, 0.4, 0.15), (0.6, 0.5, 0.1))[i], sides=8)
+    K.cyl((x - 0.75, y + 0.2, g + 0.95), (x - 0.75, y + 0.2, g + 0.99), 0.06, "galv", None, sides=10)
+    K.quad((x - 0.9, y - 0.184, g + 0.42), (x - 0.18, y - 0.184, g + 0.42), (x - 0.18, y - 0.184, g + 0.82), (x - 0.9, y - 0.184, g + 0.82), "camp_atlas", None, rect="plate")
     K.cyl((x + 0.3, y + 0.4, g + 0.95), (x + 0.3, y + 0.4, g + 1.6), 0.05, "rust", (0.4, 0.36, 0.32), sides=6)
     col_box((x - 0.3, y + 0.2, g + 0.55), (1.4, 0.8, 0.8), 0, "sheet_metal")
     drum((x + 1.2, y + 0.6, g + 0.16), (0.12, 0.25, 0.55))
@@ -481,13 +549,40 @@ def spirit_house(x, y):
 
 
 def motorbike(x, y, yaw, color):
+    """A Honda-Win-ish workhorse: spoked wheels, a fork, a tank, a rack."""
     R, L = frame((x, y, C["gz"](x, y)), yaw)
+    dark = (0.13, 0.13, 0.13)
     for fx in (-0.62, 0.62):
-        K.cyl(L((fx, -0.05, 0.3)), L((fx, 0.05, 0.3)), 0.29, "plastic", (0.08, 0.08, 0.08), sides=12)
-    K.box(L((0.0, 0, 0.55)), (1.0, 0.24, 0.26), "paint_metal", color, R=R, chamfer=0.06)
-    K.box(L((-0.15, 0, 0.78)), (0.6, 0.26, 0.1), "plastic", (0.1, 0.1, 0.1), R=R, chamfer=0.03)
-    K.box(L((0.52, 0, 0.75)), (0.2, 0.3, 0.45), "paint_metal", color, R=R @ rot_y(-20), chamfer=0.04)
-    K.box(L((0.6, 0, 1.0)), (0.08, 0.62, 0.04), "galv", (0.4, 0.4, 0.4), R=R)
+        pts = [L((fx + math.cos(a) * 0.255, 0, 0.3 + math.sin(a) * 0.255)) for a in np.linspace(0, math.tau, 17)[:-1]]
+        K.tube(pts, 0.042, "plastic", RUBBER, sides=6, closed=True)
+        for s in (-1, 1):
+            K.turned(L((fx, s * 0.012, 0.3)), [(0.075, 0.0), (0.07, 0.03), (0.02, 0.05)], "galv", None, sides=10, R=R @ rot_x(-90 * s), cap_top=True)
+        for i in range(8):
+            a = i / 8 * math.tau
+            K.cyl(L((fx, 0.02 * (-1) ** i, 0.3)), L((fx + math.cos(a) * 0.235, 0, 0.3 + math.sin(a) * 0.235)), 0.004, "galv", None, sides=3, caps=False)
+        K.tube([L((fx - 0.27, 0, 0.44)), L((fx - 0.13, 0, 0.6)), L((fx + 0.1, 0, 0.61)), L((fx + 0.26, 0, 0.47))], 0.05, "paint_metal", color, sides=6)
+    for s in (-1, 1):
+        K.cyl(L((0.62, s * 0.075, 0.3)), L((0.42, s * 0.075, 0.95)), 0.022, "galv", None, sides=7)
+        K.tube([L((-0.62, s * 0.09, 0.3)), L((-0.1, s * 0.08, 0.34)), L((0.28, s * 0.05, 0.75)), L((-0.35, s * 0.09, 0.72)), L((-0.62, s * 0.09, 0.3))], 0.016, "paint_metal", dark, sides=5)
+        K.cyl(L((-0.6, s * 0.11, 0.34)), L((-0.42, s * 0.11, 0.7)), 0.022, "galv", None, sides=7)
+        K.tube([L((0.42, 0.0, 0.98)), L((0.4, s * 0.2, 1.04)), L((0.28, s * 0.34, 1.0))], 0.013, "galv", None, sides=5)
+        K.cyl(L((0.31, s * 0.31, 1.01)), L((0.25, s * 0.38, 0.99)), 0.018, "plastic", dark, sides=6)
+        K.cyl(L((0.38, s * 0.22, 1.05)), L((0.36, s * 0.26, 1.17)), 0.005, "galv", None, sides=3)
+        K.cyl(L((0.365, s * 0.27, 1.18)), L((0.35, s * 0.27, 1.18)), 0.045, "galv", None, sides=10)
+    K.cushion(L((0.1, 0, 0.8)), (0.46, 0.24, 0.2), "paint_metal", color, R=R @ rot_y(6), r=0.08)                       # tank
+    K.cushion(L((-0.33, 0, 0.8)), (0.62, 0.24, 0.1), "plastic", dark, R=R, r=0.04)                                      # seat
+    K.box(L((0.02, 0, 0.42)), (0.32, 0.22, 0.24), "galv", (0.35, 0.35, 0.35), R=R, chamfer=0.04)                         # engine
+    for i in range(5):
+        K.box(L((0.12, 0, 0.55 + i * 0.03)), (0.16, 0.18, 0.014), "galv", (0.3, 0.3, 0.3), R=R)                          # fins
+    K.cyl(L((0.03, -0.11, 0.4)), L((0.03, -0.14, 0.4)), 0.08, "galv", None, sides=12)
+    K.tube([L((0.18, -0.08, 0.52)), L((0.24, -0.12, 0.3)), L((-0.05, -0.14, 0.24))], 0.02, "galv", None, sides=6)
+    K.cyl(L((-0.05, -0.14, 0.24)), L((-0.68, -0.15, 0.32)), 0.034, "galv", None, sides=8, r1=0.042)                       # exhaust
+    K.cyl(L((0.5, 0, 0.86)), L((0.44, 0, 0.86)), 0.09, "galv", None, sides=12)
+    K.cyl(L((0.507, 0, 0.86)), L((0.5, 0, 0.86)), 0.075, "glass", (0.6, 0.6, 0.55), sides=12)                            # lamp
+    K.box(L((-0.68, 0, 0.8)), (0.03, 0.1, 0.06), "lacquer", (0.7, 0.12, 0.08), R=R)
+    for s in (-1, 0, 1):
+        K.box(L((-0.68, s * 0.07, 0.85)), (0.34, 0.012, 0.012), "galv", None, R=R)
+    K.tube([L((0.0, 0.08, 0.3)), L((-0.05, 0.22, 0.02))], 0.012, "galv", None, sides=5)                                  # stand
     col_box(L((0, 0, 0.5)), (1.6, 0.4, 0.8), yaw, "sheet_metal")
 
 
@@ -503,8 +598,8 @@ def camp():
     # sandbags at the corner of the yard (the camp is guarded)
     for i in range(7):
         a = i / 6
-        K.box((5.0 + a * 3.2, -12.0 + a * 1.2, 0.14), (0.62, 0.36, 0.26), "canvas", (0.48, 0.44, 0.34), yaw=20, chamfer=0.08)
-        K.box((5.2 + a * 3.0, -11.95 + a * 1.2, 0.4), (0.62, 0.36, 0.26), "canvas", (0.46, 0.42, 0.33), yaw=18, chamfer=0.08)
+        K.cushion((5.0 + a * 3.2, -12.0 + a * 1.2, 0.14), (0.62, 0.36, 0.26), "canvas", (0.48, 0.44, 0.34), yaw=20, r=0.09, puff=0.015, uv_scale=2.0)
+        K.cushion((5.2 + a * 3.0, -11.95 + a * 1.2, 0.4), (0.62, 0.36, 0.26), "canvas", (0.46, 0.42, 0.33), yaw=18, r=0.09, puff=0.015, uv_scale=2.0)
     col_box((6.6, -11.4, 0.27), (3.6, 0.5, 0.54), 20, "sandbag")
     keep(4.0, -13.0, 9.5, -10.0)
     # a clothesline with laundry
@@ -606,15 +701,30 @@ def truck(x, y, yaw):
     K.box(L((0.0, 0, 0.75)), (8.4, 1.0, 0.25), "rust", (0.32, 0.3, 0.28), R=R)
     for wx in (3.2, -1.2, -2.5):
         for wy in (-1.0, 1.0):
-            K.cyl(L((wx, wy - 0.18, 0.52)), L((wx, wy + 0.18, 0.52)), 0.52, "plastic", (0.07, 0.07, 0.07), sides=14)
-            K.cyl(L((wx, wy + (0.19 if wy > 0 else -0.19), 0.52)), L((wx, wy + (0.2 if wy > 0 else -0.2), 0.52)), 0.3, "galv", (0.45, 0.42, 0.4), sides=10)
+            wheel(K, L((wx, wy, 0.52)), R @ np.array([0, float(np.sign(wy)), 0]), 0.52, 0.34, sides=18)
     # cab: hood forward (+x), cab behind it
     K.box(L((3.45, 0, 1.25)), (1.5, 2.1, 0.9), "paint_metal", cab, R=R, chamfer=0.08)
     K.box(L((2.0, 0, 1.75)), (1.6, 2.3, 1.9), "paint_metal", cab, R=R, chamfer=0.06)
     K.quad(L((2.81, -1.05, 1.95)), L((2.81, 1.05, 1.95)), L((2.81, 1.05, 2.55)), L((2.81, -1.05, 2.55)), "glass", (0.16, 0.2, 0.2))
     for side in (-1, 1):
         K.quad(L((1.5, side * 1.16, 1.95)), L((2.6, side * 1.16, 1.95)), L((2.6, side * 1.16, 2.5)), L((1.5, side * 1.16, 2.5)), "glass", (0.16, 0.2, 0.2), double=True)
-    K.box(L((4.22, 0, 1.0)), (0.08, 2.1, 0.5), "galv", (0.35, 0.34, 0.33), R=R)
+    K.box(L((4.22, 0, 0.8)), (0.1, 2.2, 0.22), "galv", (0.35, 0.34, 0.33), R=R, chamfer=0.03)
+    K.box(L((4.205, 0, 1.32)), (0.02, 1.1, 0.58), "plastic", (0.1, 0.1, 0.1), R=R)
+    for i in range(7):
+        K.box(L((4.225, 0, 1.08 + i * 0.08)), (0.02, 1.06, 0.03), "galv", (0.4, 0.4, 0.4), R=R)
+    for side in (-1, 1):
+        K.cyl(L((4.2, side * 0.82, 1.3)), L((4.26, side * 0.82, 1.3)), 0.14, "galv", None, sides=14)
+        K.cyl(L((4.26, side * 0.82, 1.3)), L((4.266, side * 0.82, 1.3)), 0.12, "glass", (0.7, 0.7, 0.62), sides=14)
+        arch = [L((3.2 + math.cos(a) * 0.68, side * 1.0, 0.55 + math.sin(a) * 0.62)) for a in np.linspace(0.05, math.pi - 0.05, 9)]
+        K.tube(arch, 0.12, "paint_metal", cab, sides=6)
+        K.box(L((2.0, side * 1.17, 1.72)), (0.16, 0.03, 0.03), "galv", None, R=R)
+        for x0_, z0_, z1_ in ((1.3, 0.95, 2.6), (2.72, 0.95, 2.6)):
+            K.box(L((x0_, side * 1.153, (z0_ + z1_) / 2)), (0.014, 0.008, z1_ - z0_), "plastic", (0.12, 0.14, 0.15), R=R)
+        K.tube([L((2.75, side * 1.15, 2.35)), L((2.85, side * 1.4, 2.4))], 0.014, "galv", None, sides=5)
+        K.box(L((2.86, side * 1.45, 2.3)), (0.05, 0.2, 0.34), "plastic", (0.12, 0.12, 0.12), R=R, chamfer=0.015)
+        K.box(L((2.1, side * 1.1, 0.62)), (0.7, 0.24, 0.05), "galv", (0.3, 0.3, 0.3), R=R)
+        K.cyl(L((0.95, side * 0.75, 0.62)), L((0.05, side * 0.75, 0.62)), 0.24, "galv", (0.35, 0.34, 0.33), sides=12)
+    K.cyl(L((1.05, -0.95, 0.9)), L((1.05, -0.95, 3.1)), 0.06, "rust", (0.42, 0.38, 0.34), sides=8)
     col_box(L((2.6, 0, 1.4)), (3.2, 2.3, 1.9), yaw, "sheet_metal")
     # the bed: bunks and logs
     K.box(L((-1.6, 0, 1.0)), (5.0, 2.3, 0.18), "boards", DARK, R=R)
@@ -655,12 +765,32 @@ def excavator(x, y, yaw):
     keep(x - 4.5, y - 4.5, x + 4.5, y + 4.5)
     yel = (0.72, 0.52, 0.08)
     for side in (-1, 1):
-        K.box(L((0, side * 1.15, 0.45)), (3.6, 0.6, 0.9), "rust", (0.24, 0.22, 0.2), R=R, chamfer=0.15)
+        run = [(math.cos(a) * 0.42 + 1.36, math.sin(a) * 0.42 + 0.44) for a in np.linspace(-math.pi / 2, math.pi / 2, 7)]
+        run += [(-math.cos(a) * 0.42 - 1.36, -math.sin(a) * 0.42 + 0.44) for a in np.linspace(-math.pi / 2, math.pi / 2, 7)]
+        K.extrude([(-px_, pz_ - 0.44) for px_, pz_ in run], L((0, side * 0.85, 0.44)), L((0, side * 1.45, 0.44)), "rust", (0.24, 0.22, 0.2), up=(0, 0, 1))
+        K.extrude([(-px_ * 0.93, (pz_ - 0.44) * 0.7) for px_, pz_ in run], L((0, side * 1.44, 0.44)), L((0, side * 1.47, 0.44)), "paint_metal", (0.3, 0.25, 0.12), up=(0, 0, 1))
+        for i in range(-7, 8):      # grousers, top and bottom
+            for zz in (0.87, 0.01):
+                K.box(L((i * 0.19, side * 1.15, zz)), (0.045, 0.62, 0.04), "rust", (0.3, 0.27, 0.24), R=R)
+        for i in range(5):
+            K.cyl(L((-1.0 + i * 0.5, side * 1.46, 0.2)), L((-1.0 + i * 0.5, side * 1.5, 0.2)), 0.13, "rust", (0.32, 0.28, 0.25), sides=12)
+        for i in (-1.36, 1.36):
+            K.cyl(L((i, side * 1.46, 0.44)), L((i, side * 1.51, 0.44)), 0.26, "rust", (0.34, 0.3, 0.27), sides=14)
     col_box(L((0, 0, 0.45)), (3.6, 2.9, 0.9), yaw, "sheet_metal")
     K.box(L((-0.3, 0, 1.35)), (3.0, 2.4, 0.9), "paint_metal", yel, R=R, chamfer=0.08)
     K.box(L((0.5, 0.65, 2.25)), (1.2, 1.0, 1.3), "paint_metal", yel, R=R, chamfer=0.05)
     K.quad(L((1.11, 0.2, 1.95)), L((1.11, 1.1, 1.95)), L((1.11, 1.1, 2.75)), L((1.11, 0.2, 2.75)), "glass", (0.15, 0.18, 0.18))
     col_box(L((-0.3, 0, 1.6)), (3.0, 2.4, 1.6), yaw, "sheet_metal")
+    dark = (0.14, 0.14, 0.14)
+    for side in (0.144, 1.156):
+        K.quad(*[L((px_, side, pz_)) for px_, pz_ in (((0.0, 2.0), (1.0, 2.0), (1.0, 2.75), (0.0, 2.75))[::-1 if side > 1 else 1])], "glass", (0.15, 0.18, 0.18))
+        K.box(L((0.5, side, 1.98)), (1.06, 0.02, 0.03), "plastic", dark, R=R)
+    for px_, py_ in ((1.11, 0.17), (1.11, 1.13), (-0.09, 0.17), (-0.09, 1.13)):
+        K.box(L((px_, py_, 2.3)), (0.05, 0.05, 1.2), "paint_metal", dark, R=R)
+    K.cushion(L((-1.55, 0, 1.38)), (0.6, 2.36, 0.86), "paint_metal", (0.62, 0.45, 0.07), R=R, r=0.16)                         # counterweight
+    for i in range(7):
+        K.box(L((-0.75 + i * 0.1, -1.206, 1.4)), (0.05, 0.014, 0.42), "plastic", dark, R=R)                                 # louvres
+    K.cyl(L((-0.9, -0.6, 1.8)), L((-0.9, -0.6, 2.25)), 0.06, "rust", (0.4, 0.36, 0.32), sides=8)
     # boom up and out, the stick down into the pit, the bucket
     b0 = L((1.2, -0.4, 1.6))
     b1 = L((4.4, -0.4, 3.9))
@@ -668,6 +798,19 @@ def excavator(x, y, yaw):
     K.extrude([(-0.22, -0.3), (0.22, -0.3), (0.22, 0.3), (-0.22, 0.3)], b0, b1, "paint_metal", yel)
     K.extrude([(-0.16, -0.22), (0.16, -0.22), (0.16, 0.22), (-0.16, 0.22)], b1, b2, "paint_metal", yel)
     K.box(b2 + R @ np.array([0.2, 0, -0.2]), (0.9, 1.0, 0.7), "rust", (0.3, 0.27, 0.24), R=R @ rot_y(30), chamfer=0.05)
+    fwd = R @ np.array([1.0, 0, 0])
+    lat = R @ np.array([0, 1.0, 0])
+    for side in (-1, 1):   # rams: barrel, then the bright rod
+        p, q = L((1.25, -0.4 + side * 0.3, 1.35)), b0 + (b1 - b0) * 0.5 + lat * side * 0.27
+        K.cyl(p, p + (q - p) * 0.6, 0.07, "paint_metal", yel, sides=10)
+        K.cyl(p + (q - p) * 0.6, q, 0.04, "galv", (0.62, 0.62, 0.62), sides=8)
+        K.cyl(b1 - lat * side * 0.24, b1 - lat * side * 0.3, 0.16, "rust", (0.34, 0.3, 0.27), sides=12)
+    p, q = b0 + (b1 - b0) * 0.62 + np.array([0, 0, 0.38]), b1 + (b2 - b1) * -0.06 + np.array([0, 0, 0.2])
+    K.cyl(p, p + (q - p) * 0.62, 0.07, "paint_metal", yel, sides=10)
+    K.cyl(p + (q - p) * 0.62, q, 0.04, "galv", (0.62, 0.62, 0.62), sides=8)
+    K.tube([b0 + (b1 - b0) * 0.1 + lat * 0.26, b0 + (b1 - b0) * 0.6 + lat * 0.28, b1 + lat * 0.24, b1 + (b2 - b1) * 0.4 + lat * 0.2], 0.025, "plastic", dark, sides=5)
+    for i in range(5):
+        K.box(b2 + fwd * 0.62 + lat * (-0.4 + i * 0.2) + np.array([0, 0, -0.52]), (0.22, 0.07, 0.05), "galv", (0.35, 0.33, 0.3), R=R @ rot_y(48))
     C["cyl_col"](b0, b1, 0.3, "sheet_metal")
     C["cyl_col"](b1, b2, 0.22, "sheet_metal")
 
@@ -697,7 +840,20 @@ def mine():
     # the pump at the rim, hoses into the pond and to the sluice head
     pxp, pyp = -24.0, -12.5
     g = C["gz"](pxp, pyp)
-    K.box((pxp, pyp, g + 0.45), (1.2, 0.7, 0.8), "paint_metal", (0.55, 0.12, 0.08), chamfer=0.05)
+    red, iron = (0.55, 0.12, 0.08), (0.3, 0.3, 0.3)
+    K.box((pxp - 0.12, pyp, g + 0.42), (0.56, 0.46, 0.5), "paint_metal", iron, chamfer=0.05)                                   # the diesel
+    for i in range(6):
+        K.box((pxp - 0.12, pyp, g + 0.66 + i * 0.022), (0.4, 0.4, 0.01), "galv", (0.3, 0.3, 0.3))
+    K.cushion((pxp - 0.12, pyp, g + 0.83), (0.62, 0.5, 0.12), "paint_metal", red, r=0.045)                                       # tank
+    K.cyl((pxp - 0.26, pyp, g + 0.88), (pxp - 0.26, pyp, g + 0.92), 0.05, "galv", None, sides=10)
+    K.turned(np.array((pxp - 0.12, pyp - 0.235, g + 0.42)), [(0.25, 0.0), (0.25, 0.05), (0.21, 0.055), (0.2, 0.03), (0.06, 0.03), (0.055, 0.075), (0.0, 0.075)], "paint_metal", red, sides=18, R=rot_x(90))
+    K.turned(np.array((pxp + 0.24, pyp, g + 0.4)), [(0.12, 0.0), (0.21, 0.03), (0.22, 0.1), (0.21, 0.17), (0.12, 0.2), (0.075, 0.2), (0.075, 0.33), (0.1, 0.33), (0.1, 0.36), (0.06, 0.36)], "paint_metal", red,
+             sides=16, R=rot_y(90))                                                                                          # the pump's volute
+    K.cyl((pxp + 0.36, pyp, g + 0.55), (pxp + 0.36, pyp, g + 0.8), 0.06, "paint_metal", red, sides=10)
+    K.tube([(pxp - 0.36, pyp + 0.12, g + 0.6), (pxp - 0.5, pyp + 0.12, g + 0.62), (pxp - 0.52, pyp + 0.12, g + 1.15)], 0.03, "rust", (0.4, 0.36, 0.32), sides=7)
+    for s in (-1, 1):
+        K.box((pxp, pyp + s * 0.26, g + 0.14), (1.2, 0.07, 0.08), "rust", (0.4, 0.36, 0.32))
+        K.tube([(pxp - 0.55, pyp + s * 0.3, g + 0.14), (pxp - 0.55, pyp + s * 0.3, g + 0.9), (pxp + 0.55, pyp + s * 0.3, g + 0.9), (pxp + 0.55, pyp + s * 0.3, g + 0.14)], 0.018, "paint_metal", (0.2, 0.2, 0.2), sides=6)
     K.box((pxp, pyp, g + 0.05), (1.5, 0.9, 0.1), "boards", DARK)
     col_box((pxp, pyp, g + 0.45), (1.2, 0.7, 0.8), 0, "sheet_metal")
     K.tube([(pxp - 0.6, pyp, g + 0.3), (pxp - 2.0, pyp - 2.0, g - 0.1), (-28.0, -19.5, C["PIT_FLOOR"] + 0.3), (-31.5, -23.0, C["PIT_FLOOR"] - 0.2)], 0.07, "plastic", (0.08, 0.08, 0.08), sides=6)

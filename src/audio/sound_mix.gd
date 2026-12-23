@@ -14,6 +14,13 @@ enum Rank { WORLD, LANDED, THREAT }
 ## What a man shouts just before it hurts (VoiceLines situations).
 @export var threat_lines: PackedStringArray = []
 
+@export_group("Echo")
+## Banks the place answers, besides every gun's `_shot`: what's loud enough to
+## come back off a wall. By the start of the name, like the ranks.
+@export var loud: PackedStringArray = []
+## How fast rain and machines fade as a roof comes over you (dB a second).
+@export_range(1.0, 100.0) var roof_db_per_s: float = 20.0
+
 @export_group("Making room")
 ## dB every threat is turned up by.
 @export_range(0.0, 12.0) var threat_lift_db: float = 4.0
@@ -69,12 +76,20 @@ enum Rank { WORLD, LANDED, THREAT }
 @export_range(0.1, 5.0) var ring_radius: float = 1.2
 
 var _ranks: Dictionary[StringName, int] = {}
+var _echoes: Dictionary[StringName, bool] = {}
 
 
 func rank(bank: StringName) -> Rank:
 	if not _ranks.has(bank):
 		_ranks[bank] = _look_up(String(bank))
 	return _ranks[bank] as Rank
+
+
+func echoes(bank: StringName) -> bool:
+	if not _echoes.has(bank):
+		_echoes[bank] = bank.ends_with("_shot") or Array(loud).any(
+				func(start: String) -> bool: return bank.begins_with(start))
+	return _echoes[bank]
 
 
 func _look_up(bank: String) -> int:

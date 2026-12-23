@@ -77,6 +77,7 @@ static func spawn(level: Node3D, team: Squad, at: Vector3, role := ROLE) -> Hunt
 
 func fit_turbines() -> void:
 	flight = HK09Flight.new(chest, kit.skeleton)
+	rig.plating.dress(chest)
 	for side: int in [-1, 1]:
 		_zone("Thorax", Vector3(side * 0.598, 0.28, -0.355), Vector3(0.30, 0.77, 0.33))
 	_enter(State.FLIGHT)
@@ -104,6 +105,7 @@ func _ready() -> void:
 	nav.radius = capsule.radius
 	add_child(nav)
 	_assemble()
+	rig.plating.dress(rig)
 
 
 ## The chassis, its weapons and its armour.

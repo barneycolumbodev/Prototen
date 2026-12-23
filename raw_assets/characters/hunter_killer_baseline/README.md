@@ -72,7 +72,7 @@ Select the 27-bone `Chassis` armature in Pose Mode. Choose an action in the Acti
 
 ## Baked models
 
-**hunter_killer_baseline.glb** contains 32,796 triangles and one material with four embedded 4096 × 4096 maps. The same bake generates **hunter_killer_baseline_2K.glb** with identical geometry and 2048 × 2048 maps. Copy the smaller file to `assets/characters/hk09/hk09.glb` for Godot. Both exports face +Z in Godot (−Y in Blender) and exclude the studio.
+**hunter_killer_baseline.glb** contains 32,796 triangles and one material with four embedded 4096 × 4096 maps. The same bake generates **hunter_killer_baseline_2K.glb** with identical geometry and 2048 × 2048 maps. Copy the smaller file to `assets/characters/hk09/hk09.glb` for Godot, then run `python3 raw_assets/_lib/glb_textures.py assets/characters/hk09/hk09.glb`, which moves its maps to `textures/`. Both exports face +Z in Godot (−Y in Blender) and exclude the studio.
 
 | Map | Encoding |
 | --- | --- |

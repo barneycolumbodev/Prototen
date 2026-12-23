@@ -124,10 +124,9 @@ func test_colours_round_trip_and_reset() -> void:
 	assert_eq(BodyColors.SUIT_CHANNELS.size(), BodyColors.SUIT_REF.size())
 
 
-func test_region_maps_exist_for_the_suit_and_every_arm_set() -> void:
-	for path: String in ["res://assets/characters/operative/textures/operative_regions.png", "res://assets/characters/fp_arms/textures/fp_arms_regions.png",
-			"res://assets/characters/fp_arms_m14p/textures/fp_arms_m14p_regions.png", "res://assets/characters/fp_arms_mg42/textures/fp_arms_mg42_regions.png",
-			"res://assets/characters/fp_arms_rail/textures/fp_arms_rail_regions.png", "res://assets/characters/fp_arms_saiga/textures/fp_arms_saiga_regions.png"]:
+func test_region_maps_exist_for_the_suit_and_the_arms() -> void:
+	# Every pair of arms wears the fp_arms maps (test_weapon_assets.gd checks it).
+	for path: String in ["res://assets/characters/operative/textures/operative_regions.png", "res://assets/characters/fp_arms/textures/fp_arms_regions.png"]:
 		assert_true(ResourceLoader.exists(path), path)
 	var img: Image = (load("res://assets/characters/operative/textures/operative_regions.png") as Texture2D).get_image()
 	var seen: Dictionary[int, bool] = {}

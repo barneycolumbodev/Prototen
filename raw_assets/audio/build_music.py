@@ -16,8 +16,15 @@ any mix of them is in key:
   filter, then driven), heavy toms in a driving pattern, sheet-metal
   crashes on the phrase. Boss fights.
 
+- music_theme_<map>: what tells the maps apart, over the first two. Docks: a
+  plucked zither in the D in-scale with a low gong. Hotel: vibraphone, a
+  walking double bass and brushes, a lounge band heard through the smoke.
+  Red Teak: marimba and log drums over a reed drone.
+- music_hurt: a heartbeat and a high strain, when there's little left.
+
 Stingers (1-2 s, in key, so they land on top of any layer):
-  sting_wave_start, sting_wave_cleared, sting_supply_drop,
+  sting_wave_start, sting_wave_cleared (and one per map: the theme's own
+  last phrase), sting_supply_drop,
   sting_mk3, sting_boss_kneel, sting_run_over.
 
 Loops are rendered circularly (reverb tails fold back onto the start) so
@@ -401,6 +408,149 @@ def stem_boss():
     return _seam(buf)
 
 
+# ------------------------------------------------------------- map themes
+
+def pluck(f, sec, bright=0.5, decay=0.996, seed=1):
+    """A plucked steel or silk string (Karplus-Strong), with a slight bend in."""
+    n = int(sec * SR)
+    period = SR / f
+    p = int(period)
+    r = np.random.default_rng(seed)
+    burst = lp(r.uniform(-1, 1, p), 1500 + 9000 * bright, 1)
+    x = np.zeros(n)
+    x[:p] = burst - burst.mean()
+    # y[i] = x[i] + decay * (y[i-p] + y[i-p-1]) / 2, with the pitch's fraction in the two taps.
+    frac = np.clip(period - p, 0.0, 1.0)
+    a = np.zeros(p + 2)
+    a[0] = 1.0
+    a[p] = -decay * (1 - 0.5 * (frac + 0.5))
+    a[p + 1] = -decay * 0.5 * (frac + 0.5)
+    y = signal.lfilter([1.0], a, x)
+    y *= np.clip((sec - tt(sec)[:n]) / 0.05, 0, 1)
+    return y / (np.abs(y).max() + 1e-9)
+
+
+def bar_mode(f, sec, ratios, damp, strike=0.2):
+    """A struck wooden or metal bar: vibraphone, marimba, log drum."""
+    x = tt(sec)
+    out = np.zeros_like(x)
+    for r, a, d in ratios:
+        out += a * np.sin(2 * np.pi * f * r * x) * np.exp(-x / (damp * d))
+    out += strike * lp(rng.standard_normal(len(x)), 3000) * np.exp(-x / 0.004)
+    return out * np.clip((sec - x) / 0.02, 0, 1) * np.clip(x / 0.001, 0, 1)
+
+
+VIBES = ((1, 1.0, 1.0), (3.93, 0.25, 0.35), (9.6, 0.06, 0.15))
+MARIMBA = ((1, 1.0, 1.0), (3.9, 0.35, 0.3), (9.2, 0.12, 0.12))
+LOG = ((1, 1.0, 1.0), (1.72, 0.5, 0.6), (3.1, 0.2, 0.3))
+
+# Four-bar phrases as (bar, step, semitones over the root of that bar, level).
+# Each map has two and an answer; `phrases` says which plays in which four bars
+# (-1: silence), so eight of them pass before anything comes back.
+def melody(buf, phrases, order, sound, gain, spread=0.5):
+    for k, which in enumerate(order):
+        if which < 0:
+            continue
+        for j, (bar, step, semi, level) in enumerate(phrases[which]):
+            b = k * 4 + bar
+            place(buf, bar_time(b, step), sound(ROOTS[b] + semi, j) * level * gain,
+                  spread * np.sin(j * 2.4 + k))
+
+
+def theme_chinatown():
+    buf = np.zeros((2, N))
+    # In-scale over the root: 0 1 5 7 8 12, bent notes into the fifth.
+    phrases = [
+        [(0, 0, 12, 1.0), (0, 6, 13, 0.7), (0, 8, 12, 0.8), (1, 0, 8, 0.9), (1, 3, 7, 0.6), (1, 10, 5, 0.7),
+         (2, 0, 7, 1.0), (2, 1, 7, 0.4), (2, 2, 7, 0.5), (2, 3, 7, 0.6), (2, 4, 7, 0.7), (3, 0, 12, 0.8)],
+        [(0, 0, 0, 0.8), (0, 2, 7, 0.7), (0, 4, 12, 0.9), (0, 10, 17, 0.8), (1, 0, 19, 1.0), (1, 8, 17, 0.6),
+         (2, 0, 13, 0.9), (2, 6, 12, 0.8), (3, 0, 7, 0.7), (3, 8, 5, 0.5)],
+        [(0, 4, 24, 0.5), (0, 6, 20, 0.6), (0, 8, 19, 0.7), (1, 4, 17, 0.6), (1, 6, 13, 0.7), (1, 8, 12, 0.8),
+         (3, 0, 7, 0.8), (3, 2, 12, 0.7), (3, 4, 19, 0.6)],
+    ]
+    melody(buf, phrases, [0, -1, 1, 2, 0, 1, -1, 2],
+           lambda s, j: pluck(hz(s + 12), 2.6, 0.45, 0.9965, 100 + j), 0.55)
+    for b in range(0, BARS, 8):
+        place(buf, bar_time(b), lp(sheet(5.0, hz(-12)), 700) * 0.4, -0.2)
+    # A wooden block far off, off the beat.
+    for b in range(1, BARS, 2):
+        for s, g in ((6, 0.25), (14, 0.16)):
+            place(buf, bar_time(b, s), bar_mode(hz(31), 0.2, LOG, 0.03) * g, 0.7)
+    return _seam(reverb(buf, sec=3.0, decay=0.9, mix=0.32, lo=250, hi=5000, seed=61))
+
+
+def theme_hotel():
+    buf = np.zeros((2, N))
+    # Minor ninth and flat fifth: a tired lounge band.
+    phrases = [
+        [(0, 0, 14, 0.9), (0, 5, 10, 0.7), (0, 8, 7, 0.8), (1, 2, 3, 0.6), (1, 8, 2, 0.8), (2, 0, 6, 0.9),
+         (2, 5, 7, 0.7), (3, 0, 12, 0.8), (3, 6, 10, 0.6)],
+        [(0, 2, 7, 0.7), (0, 5, 10, 0.7), (0, 8, 14, 0.9), (1, 0, 15, 1.0), (1, 6, 14, 0.7), (2, 2, 10, 0.8),
+         (2, 8, 6, 0.7), (3, 0, 7, 0.9)],
+        [(0, 0, 19, 0.7), (0, 1, 15, 0.6), (0, 2, 10, 0.6), (2, 0, 18, 0.7), (2, 1, 14, 0.6), (2, 2, 7, 0.6)],
+    ]
+    vibe = lambda s, j: bar_mode(hz(s + 24), 3.0, VIBES, 1.1, 0.06)
+    x = np.arange(N) / SR
+    v = np.zeros((2, N))
+    melody(v, phrases, [0, 1, -1, 2, 1, 0, 2, -1], vibe, 0.42)
+    v *= 0.82 + 0.18 * np.sin(2 * np.pi * q(5.1) * x)  # the motor
+    buf += v
+    # Walking double bass, in two; brushes on two and four.
+    walk = [0, 3, 7, 6]
+    for b in range(BARS):
+        for k, s in enumerate((0, 8)):
+            n = pluck(hz(ROOTS[b] + walk[(2 * b + k) % 4], D2 / 2), 0.95, 0.05, 0.994, 7)
+            place(buf, bar_time(b, s), lp(n, 700) * 0.6, 0.0)
+        for s in (4, 12):
+            brush = bp(rng.standard_normal(int(0.22 * SR)), 2500, 8000) * env_ad(0.22, 0.03, 0.06)
+            place(buf, bar_time(b, s) + 0.01, brush * 0.05, 0.35)
+    return _seam(reverb(buf, sec=2.2, decay=0.6, mix=0.28, lo=250, hi=4500, seed=62))
+
+
+def theme_jungle():
+    buf = np.zeros((2, N))
+    phrases = [
+        [(0, 0, 0, 0.9), (0, 3, 7, 0.7), (0, 6, 12, 0.8), (0, 9, 10, 0.6), (0, 12, 7, 0.7), (1, 0, 3, 0.8),
+         (1, 3, 5, 0.6), (1, 6, 7, 0.8), (2, 0, 0, 0.9), (2, 3, 7, 0.7), (2, 6, 12, 0.8), (2, 9, 15, 0.7), (3, 0, 12, 0.8)],
+        [(0, 0, 12, 0.8), (0, 2, 12, 0.5), (0, 6, 10, 0.8), (0, 8, 7, 0.6), (1, 0, 5, 0.8), (1, 2, 5, 0.5),
+         (1, 6, 3, 0.8), (2, 0, 7, 0.9), (2, 10, 3, 0.6), (3, 0, 0, 0.9)],
+        [(1, 0, 19, 0.6), (1, 3, 17, 0.6), (1, 6, 15, 0.7), (1, 9, 12, 0.7), (3, 0, 10, 0.6), (3, 6, 7, 0.7)],
+    ]
+    melody(buf, phrases, [0, 1, 0, 2, -1, 1, 2, -1],
+           lambda s, j: bar_mode(hz(s + 12), 0.9, MARIMBA, 0.22, 0.25), 0.55)
+    # A reed drone, a fifth, breathing.
+    x = np.arange(N) / SR
+    for semi, pan in ((12, -0.4), (19, 0.4)):
+        reed = np.zeros(N)
+        for h in range(1, 8):
+            reed += np.sin(2 * np.pi * q(hz(semi) * h) * x) / h ** 1.3 * (1.0 if h % 2 else 0.5)
+        breath = 0.45 + 0.4 * np.sin(2 * np.pi * x / (4 * BAR) + pan)
+        place(buf, 0.0, reed * breath * 0.035, pan)
+    # Log drums: a three against the four.
+    for b in range(BARS):
+        for s, semi, g in ((0, 0, 0.5), (3, 7, 0.28), (6, 0, 0.38), (9, 5, 0.26), (12, 7, 0.34)):
+            if (b * 5 + s) % 7 != 0:
+                place(buf, bar_time(b, s), bar_mode(hz(semi), 0.5, LOG, 0.11, 0.3) * g, 0.3 if s % 2 else -0.3)
+    return _seam(reverb(buf, sec=2.0, decay=0.5, mix=0.25, lo=250, hi=5000, seed=63))
+
+
+def stem_hurt():
+    buf = np.zeros((2, N))
+    for b in range(BARS * 2):  # a beat a second: 60 bpm, two bars of it to a bar
+        t0 = b * BAR / 2
+        for dt, g in ((0.0, 1.0), (0.27, 0.65)):
+            x = tt(0.35)
+            f = 48 + 40 * np.exp(-x / 0.02)
+            # The upper part is what a phone speaker can play of it.
+            th = np.sin(2 * np.pi * np.cumsum(f) / SR) + 0.5 * lp(np.sin(2 * np.pi * 3 * np.cumsum(f) / SR), 500)
+            place(buf, t0 + dt, drive(th * np.exp(-x / 0.09), 2.0) * g, 0.0, 0.8)
+    x = np.arange(N) / SR
+    for k, (f, pan) in enumerate(((hz(36), -0.7), (hz(37), 0.7), (hz(43), 0.0))):
+        w = 0.5 + 0.5 * np.sin(2 * np.pi * x * (k + 2) / LOOP * 2 + k)
+        place(buf, 0.0, np.sin(2 * np.pi * q(f) * x) * w * 0.045, pan)
+    return _seam(reverb(buf, sec=2.0, decay=0.6, mix=0.2, lo=100, hi=4000, seed=64))
+
+
 def _seam(buf):
     """Every note is placed circularly and every drone runs a whole number of
     cycles over the loop (`q`), so the end already meets the start."""
@@ -512,6 +662,33 @@ def sting_run_over():
     return reverb(b, 3.0, 1.0, 0.45, seed=56, circular=False)
 
 
+def ending(notes, sound, low, gain=0.6):
+    """The last phrase of a map's theme over a held root: the wave is over."""
+    b = sting_buf(4.2)
+    for k, (t0, semi, level) in enumerate(notes):
+        place(b, t0, sound(semi, k) * level * gain, 0.4 * np.sin(k * 2.1), wrap=False)
+    place(b, 0.0, tom(hz(0), 0.9) * 0.55, 0.0, wrap=False)
+    place(b, notes[-1][0], low, 0.0, wrap=False)
+    pad = brass([-12, 0, 7], 2.4, swell=0.5, bright=700)
+    place(b, notes[-1][0], pad * 0.3, 0.0, wrap=False)
+    return reverb(b, 2.6, 0.8, 0.35, seed=65, circular=False)
+
+
+def sting_wave_cleared_chinatown():
+    return ending([(0.0, 19, 0.9), (0.25, 17, 0.7), (0.5, 13, 0.8), (0.75, 12, 0.8), (1.0, 7, 0.9), (1.5, 12, 1.0), (1.56, 24, 0.5)],
+                  lambda s, k: pluck(hz(s + 12), 2.6, 0.45, 0.9965, 140 + k), lp(sheet(2.6, hz(-12)), 700) * 0.4)
+
+
+def sting_wave_cleared_hotel():
+    return ending([(0.0, 15, 0.8), (0.33, 14, 0.7), (0.5, 10, 0.8), (1.0, 6, 0.7), (1.33, 7, 0.9), (1.38, 10, 0.7), (1.43, 14, 0.7)],
+                  lambda s, k: bar_mode(hz(s + 24), 2.6, VIBES, 1.1, 0.06), lp(pluck(hz(0, D2 / 2), 2.4, 0.05, 0.996, 7), 700) * 0.7)
+
+
+def sting_wave_cleared_jungle():
+    return ending([(0.0, 12, 0.8), (0.19, 10, 0.7), (0.38, 7, 0.8), (0.75, 5, 0.7), (0.94, 3, 0.7), (1.13, 0, 0.9), (1.5, 12, 1.0), (1.5, 7, 0.6)],
+                  lambda s, k: bar_mode(hz(s + 12), 1.2, MARIMBA, 0.3, 0.25), bar_mode(hz(-12), 1.4, LOG, 0.4) * 0.6)
+
+
 # ---------------------------------------------------------------- output
 
 def finish(buf, peak_db, loop):
@@ -539,8 +716,13 @@ def write_ogg(name, buf, quality):
 
 def main():
     only = sys.argv[2:] if len(sys.argv) > 2 else None
-    stems = {"music_tension": stem_tension, "music_combat": stem_combat, "music_boss": stem_boss}
+    stems = {"music_tension": stem_tension, "music_combat": stem_combat, "music_boss": stem_boss,
+             "music_theme_chinatown": theme_chinatown, "music_theme_hotel": theme_hotel,
+             "music_theme_jungle": theme_jungle, "music_hurt": stem_hurt}
     stings = {"sting_wave_start": sting_wave_start, "sting_wave_cleared": sting_wave_cleared,
+              "sting_wave_cleared_chinatown": sting_wave_cleared_chinatown,
+              "sting_wave_cleared_hotel": sting_wave_cleared_hotel,
+              "sting_wave_cleared_jungle": sting_wave_cleared_jungle,
               "sting_supply_drop": sting_supply_drop, "sting_mk3": sting_mk3,
               "sting_boss_kneel": sting_boss_kneel, "sting_run_over": sting_run_over}
     for name, f in stems.items():

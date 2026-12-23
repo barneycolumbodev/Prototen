@@ -8,7 +8,7 @@ atrium's long sight lines for stalking.
 
 Run (Blender 5.2 / bpy):
     tools/blender.sh raw_assets/levels/hotel/build.py
-    tools/blender.sh raw_assets/levels/hotel/bake.py -- [--size 4096] [--samples 128]
+    tools/blender.sh raw_assets/levels/hotel/bake.py -- [--size 4096] [--samples 96]
 
 Writes raw_assets/levels/hotel/_build/hotel.blend (for the bake) and
 assets/levels/hotel/layout.json (colliders, spawns, lifts, lights, cameras).
@@ -18,8 +18,9 @@ mezzanine z = 4.5). Rooms and corridors are painted in as rectangles of a
 cell type (TYPES: walkable or not, ceiling height, floor, wall style).
 `generate()` turns them into walls along every boundary between a walkable
 cell and a solid one, headers where ceilings step, floors, ceilings,
-balustrades along the atrium void, and merged box colliders. Furniture,
-light fittings and set dressing are placed on top by hand.
+balustrades along the atrium void, and merged box colliders. Furniture and
+light fittings are placed on top by hand; dressing.py models them, and hangs
+the doors and everything else that only decorates.
 
 Plan (Blender coordinates, metres: +X east, +Y north, +Z up; Godot: x, z, -y):
 
@@ -45,6 +46,8 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "_lib"))
 sys.path.insert(0, os.path.join(HERE, "..", "chinatown"))
+sys.path.insert(0, HERE)
+import dressing as D  # noqa: E402
 from envkit import Kit, rot_x, rot_y, rot_z  # noqa: E402
 
 ROOT = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
@@ -62,10 +65,16 @@ RNG = np.random.default_rng(2026)
 
 k = Kit(MATS, (XMIN, YMIN, XMAX, YMAX), chunks=(4, 3))
 k.wet = 0.0  # indoors: the rain never reaches anything
+D.use(k)
 
 
 def rnd(a, b):
     return float(RNG.uniform(a, b))
+
+
+def burn(n):
+    """Skip n numbers of the layout's sequence: what they used to shape has moved to dressing.py."""
+    RNG.uniform(size=n)
 
 
 def frame(pos, yaw):
@@ -232,6 +241,9 @@ def ceil_of(level, ch, x=None, y=None):
 
 # ====================================================================== wall styles
 
+CORRIDOR_WALLS = []  # full-height damask runs: (a, b, n, floor), for the doors
+
+
 def wall_quad(a, b, z0, z1, mat, tint=None, emit=0.0, off=0.0, n=None):
     if z1 - z0 < 0.005:
         return
@@ -260,6 +272,8 @@ def wall_style(style, a, b, n, z0, z1, base):
     if style in ("silk", "silkpale", "damask"):
         main = {"silk": ("silk", (0.55, 0.47, 0.32)), "silkpale": ("silk", (0.58, 0.55, 0.47)), "damask": ("wallpaper", None)}[style]
         if full and z1 - z0 > 2.0:
+            if style == "damask":
+                CORRIDOR_WALLS.append((np.array(a), np.array(b), np.array(n), z0))
             wall_quad(a, b, z0, z0 + 1.0, "rosewood", None)
             trim(a, b, n, z0 + 0.98, 0.05, 0.03, "brass", None)
             trim(a, b, n, z0, 0.12, 0.02, "marble_dark", None)
@@ -708,23 +722,14 @@ def stairs():
 # ====================================================================== furniture and fittings
 
 def column(x, y, z0, z1, r=0.42):
-    k.lathe(np.array((x, y, z0)), [(r + 0.12, 0.0), (r + 0.12, 0.18), (r + 0.04, 0.24), (r + 0.04, 0.3), (r, 0.34)], "brass", (0.45, 0.4, 0.33), sides=16)
-    k.cyl((x, y, z0 + 0.34), (x, y, z1 - 0.42), r, "marble", None, sides=18, caps=False)
-    k.lathe(np.array((x, y, z1 - 0.42)), [(r, 0.0), (r + 0.06, 0.1), (r + 0.06, 0.16), (r + 0.18, 0.3), (r + 0.18, 0.42)], "brass", None, sides=16)
+    D.column(x, y, z0, z1, r)
     k.collider((x, y, (z0 + z1) / 2), (2 * r, 2 * r, z1 - z0), 0, "concrete")
 
 
 def sofa(pos, yaw, length=2.2, tint=(0.42, 0.08, 0.08), col=True):
-    R, w = frame(pos, yaw)
-    k.box(w((0, 0, 0.22)), (length, 0.9, 0.3), "canvas", tint, yaw=yaw, chamfer=0.04)
-    k.box(w((0, 0.0, 0.42)), (length - 0.3, 0.75, 0.14), "canvas", tuple(c * 1.1 for c in tint), yaw=yaw, chamfer=0.05)
-    k.box(w((0, 0.36, 0.62)), (length, 0.2, 0.55), "canvas", tint, yaw=yaw, chamfer=0.06)
-    for s in (-1, 1):
-        k.box(w((s * (length / 2 - 0.1), 0, 0.5)), (0.2, 0.9, 0.36), "canvas", tint, yaw=yaw, chamfer=0.05)
-        for f in (-1, 1):
-            k.cyl(w((s * (length / 2 - 0.12), f * 0.35, 0.0)), w((s * (length / 2 - 0.12), f * 0.35, 0.07)), 0.03, "brass", None, sides=6)
+    D.sofa(pos, rot_z(yaw), length, tint)
     if col:
-        k.collider(w((0, 0, 0.45)), (length, 0.9, 0.9), yaw, "wood")
+        k.collider(frame(pos, yaw)[1]((0, 0, 0.45)), (length, 0.9, 0.9), yaw, "wood")
 
 
 def armchair(pos, yaw, tint=(0.42, 0.08, 0.08)):
@@ -738,34 +743,24 @@ def coffee_table(pos, yaw, w_=1.3, d=0.7):
     for ix in (-1, 1):
         for iy in (-1, 1):
             k.box(w((ix * (w_ / 2 - 0.08), iy * (d / 2 - 0.08), 0.18)), (0.04, 0.04, 0.36), "brass", None, yaw=yaw)
+    k.box(w((0, 0, 0.1)), (w_ - 0.16, 0.025, 0.025), "brass", None, yaw=yaw)
+    D.coffee_table(w, yaw)
     k.collider(w((0, 0, 0.22)), (w_, d, 0.45), yaw, "wood")
 
 
 def planter(pos, size=1.0, dead=True):
     x, y, z = pos
-    k.lathe(np.array(pos), [(0.3 * size, 0), (0.42 * size, 0.2 * size), (0.46 * size, 0.6 * size), (0.4 * size, 0.85 * size),
-                            (0.43 * size, 0.9 * size), (0.0, 0.86 * size)], "lacquer", (0.1, 0.16, 0.3), sides=14)
-    k.cyl((x, y, z + 0.5 * size), (x, y, z + 0.52 * size), 0.462 * size, "brass", None, sides=14, caps=False)
-    leaf = (0.32, 0.27, 0.12) if dead else (0.15, 0.3, 0.12)
-    for i in range(9):
-        a = i / 9 * 6.28 + rnd(-0.3, 0.3)
-        reach = rnd(0.5, 0.9) * size
-        mid = (x + math.cos(a) * reach * 0.4, y + math.sin(a) * reach * 0.4, z + (1.4 + rnd(0, 0.4)) * size)
-        tip = (x + math.cos(a) * reach, y + math.sin(a) * reach, z + (1.0 + rnd(-0.3, 0.2)) * size)
-        k.tube([(x, y, z + 0.8 * size), mid, tip], 0.035 * size, "canvas", leaf, sides=4)
+    burn(36)
+    D.planter(pos, size, dead)
     k.collider((x, y, z + 0.45 * size), (0.85 * size, 0.85 * size, 0.9 * size), 0, "wood")
 
 
 def luggage_cart(pos, yaw):
     R, w = frame(pos, yaw)
-    k.box(w((0, 0, 0.2)), (1.2, 0.65, 0.06), "carpet", None, yaw=yaw)
-    for s in (-1, 1):
-        k.cyl(w((s * 0.55, 0, 0.2)), w((s * 0.55, 0, 1.85)), 0.025, "brass", None, sides=8)
-        k.cyl(w((s * 0.55, -0.3, 0.1)), w((s * 0.55, 0.3, 0.1)), 0.06, "plastic", (0.06, 0.06, 0.06), sides=8)
-    k.tube([w((-0.55, 0, 1.85)), w((-0.45, 0, 2.0)), w((0.45, 0, 2.0)), w((0.55, 0, 1.85))], 0.025, "brass", None, sides=8)
+    D.cart_frame(w, R)
     for i in range(int(rnd(1, 4))):
         sz = (rnd(0.5, 0.8), rnd(0.25, 0.35), rnd(0.4, 0.6))
-        k.box(w((rnd(-0.3, 0.3), 0, 0.23 + sz[2] / 2 + i * 0.02)), sz, "plastic", (rnd(0.1, 0.5), rnd(0.08, 0.2), rnd(0.05, 0.15)), yaw=yaw + rnd(-15, 15), chamfer=0.03)
+        D.suitcase(w((rnd(-0.3, 0.3), 0, 0.23 + sz[2] / 2 + i * 0.02)), sz, tint=(rnd(0.1, 0.5), rnd(0.08, 0.2), rnd(0.05, 0.15)), yaw=yaw + rnd(-15, 15))
     k.collider(w((0, 0, 0.6)), (1.25, 0.7, 1.2), yaw, "thin_metal")
 
 
@@ -857,11 +852,14 @@ def reception():
         k.box((xm, y + 0.7, 1.35), (0.5, 0.04, 0.32), "plastic", (0.05, 0.05, 0.05))
         k.box((xm, y + 0.69, 1.35), (0.46, 0.01, 0.28), "emissive", (0.15, 0.2, 0.3), emit=1.5)
     k.lathe(np.array((0.6, y - 0.2, 1.16)), [(0.0, 0.0), (0.06, 0.0), (0.05, 0.05), (0.0, 0.07)], "brass", None, sides=10)
+    D.desk_front(x0, x1, y - 0.45, 1.1)
+    D.desk_top(y, 1.16)
     # Screen wall behind (cover from the lift hall's line of sight).
     sx0, sx1, sy = -7.0, 7.0, 15.4
     k.box(((sx0 + sx1) / 2, sy, 1.6), (sx1 - sx0, 0.3, 3.2), "rosewood", None)
     k.box(((sx0 + sx1) / 2, sy, 3.25), (sx1 - sx0 + 0.2, 0.36, 0.12), "brass", None)
     k.sign((0.0, sy - 0.16, 2.3), 6.0, 1.03, 0.0, "hotel_atlas", "logo", emit=1.6, depth=0.04, back_mat="brass", back_tint=(0.4, 0.33, 0.24))
+    D.key_rack(-6.4, -3.6, sy - 0.15, 1.05, 2.3)
     k.sign((0.0, sy + 0.16, 2.3), 2.4, 2.4, 180.0, "hotel_atlas", "roundel", depth=0.04, back_mat="brass", back_tint=(0.4, 0.33, 0.24))
     k.collider(((sx0 + sx1) / 2, sy, 1.6), (sx1 - sx0, 0.3, 3.2), 0, "wood")
     light((0.0, sy - 1.5, 3.6), WARM, 20.0, kind="SPOT", spot=70, direction=(0, 0.5, -1), rng=8.0)
@@ -879,10 +877,8 @@ def lounge_cluster(cx, cy, yaw, tint):
 
 def toppled_sofa(pos, yaw, tint):
     """A sofa pushed over on its back: chest-high cover."""
-    R = rot_z(yaw) @ rot_x(80)
-    p = np.asarray(pos)
-    k.box(tuple(p + rot_z(yaw) @ np.array([0, 0, 0.45])), (2.2, 0.9, 0.85), "canvas", tint, R=R, chamfer=0.05)
-    k.collider(tuple(p + np.array([0, 0, 0.5])), (2.2, 0.9, 1.0), yaw, "wood")
+    D.toppled_sofa(pos, yaw, tint)
+    k.collider(tuple(np.asarray(pos) + np.array([0, 0, 0.5])), (2.2, 0.9, 1.0), yaw, "wood")
 
 
 def sandbags(x0, y0, x1, y1, rows=3):
@@ -1139,7 +1135,8 @@ def lift_hall():
         downlight(x, 24.5, 4.0, 9.0, dyn=x == 0)
     for x in (-12.0, 12.0):
         planter((x, 21.0, 0), 1.0)
-    k.box((0.0, 22.0, 0.25), (3.0, 0.8, 0.5), "marble_dark", None, col="concrete")
+    D.bench((0.0, 22.0, 0.25), (3.0, 0.8, 0.5))
+    k.collider((0.0, 22.0, 0.25), (3.0, 0.8, 0.5), 0, "concrete")
     luggage_cart((-4.0, 21.5, 0.0), 10)
 
 
@@ -1148,16 +1145,19 @@ def wings():
     k.box((-29.6, 9.5, 0.55), (0.8, 9.0, 1.1), "rosewood", None)
     k.box((-29.6, 9.5, 1.12), (1.0, 9.2, 0.06), "marble_dark", None)
     k.collider((-29.6, 9.5, 0.56), (1.0, 9.2, 1.12), 0, "wood")
+    D.bar_front(-29.2, 5.0, 14.0, 1.09)
+    D.bar_top(-29.6, 5.0, 14.0, 1.15)
     k.box((-30.95, 9.5, 1.9), (0.08, 8.0, 1.6), "onyx", None, emit=2.0)
     for z in (1.4, 2.0, 2.6):
         k.box((-30.75, 9.5, z), (0.3, 8.0, 0.03), "glass", (0.7, 0.7, 0.7))
         for i in range(24):
             yb = 5.8 + i * 0.32 + rnd(-0.05, 0.05)
-            k.cyl((-30.75, yb, z + 0.02), (-30.75, yb, z + rnd(0.24, 0.34)), 0.035, "glass", (rnd(0.2, 0.6), rnd(0.25, 0.5), rnd(0.1, 0.3)), sides=6)
+            tall, hue = rnd(0.24, 0.34), (rnd(0.2, 0.6), rnd(0.25, 0.5), rnd(0.1, 0.3))
+            # The game stands these up, so they can be shot off the shelf (breakables.gd).
+            k.marker("bottle", (-30.72, yb, z + 0.015), h=round(tall, 3), color=[round(c, 2) for c in hue])
     light((-30.0, 9.5, 2.2), (1.0, 0.6, 0.25), 25.0, kind="AREA", radius=6.0, rng=6.0)
     for yb in (5.0, 7.5, 10.0, 12.5):
-        k.cyl((-28.6, yb, 0.0), (-28.6, yb, 0.75), 0.03, "brass", None, sides=6)
-        k.cyl((-28.6, yb, 0.75), (-28.6, yb, 0.8), 0.2, "canvas", (0.4, 0.07, 0.07), sides=10)
+        D.stool(-28.6, yb)
     for x, y in ((-25.0, 5.5), (-25.0, 10.0), (-25.0, 14.5)):
         k.lathe(np.array((x, y, 0.0)), [(0.3, 0), (0.05, 0.05), (0.04, 0.72), (0.5, 0.74), (0.5, 0.78), (0.0, 0.78)], "lacquer", (0.25, 0.05, 0.04), sides=14)
         k.collider((x, y, 0.39), (0.9, 0.9, 0.78), 0, "wood")
@@ -1246,10 +1246,80 @@ def service():
     for x, n in ((-30.0, 3), (-12.0, 2), (8.0, 3), (28.0, 2)):
         crates(x, 31.6, 0, n)
     for x in (-20.0, 16.0):
-        k.box((x, 30.6, 0.55), (1.2, 0.7, 1.0), "canvas", (0.45, 0.45, 0.48), chamfer=0.05)
-        k.box((x, 30.6, 0.06), (1.2, 0.7, 0.12), "galv", None)
+        D.linen_bin((x, 30.6, 0.55), (1.2, 0.7, 1.1))
         k.collider((x, 30.6, 0.55), (1.2, 0.7, 1.1), 0, "thin_metal")
+    D.pipes(-36.0, 36.0, 31.7, 2.55)
     k.marker("audio", (0.0, 31.0, 2.0), sound="hum", volume=-14.0)
+
+
+def taken(p, reach=1.25):
+    """Is there already something on the wall here?"""
+    return any(m["kind"] == "taken" and math.dist(m["p"], p) < reach for m in WALL_THINGS)
+
+
+WALL_THINGS = [dict(kind="taken", p=p) for p in (
+    (-36.97, 8.0, 0.0), (36.97, 8.0, 0.0), (-27.97, -6.0, 0.0), (27.97, -6.0, 0.0), (-19.0, -12.03, 0.0), (19.0, -12.03, 0.0),
+    (-36.97, -1.0, 0.0), (36.97, -1.0, 0.0), (-24.03, 28.0, 0.0), (24.03, 28.0, 0.0), (-36.0, 20.0, 0.0), (36.0, 20.0, 0.0),
+    (-37.0, -8.0, 0.0), (37.0, -8.0, 0.0))]
+# A wing's doors: lacquer colour by the corridor they're on.
+DOOR_TINTS = {"outer_w": (0.34, 0.05, 0.05), "outer_e": (0.05, 0.2, 0.17), "south_w": (0.2, 0.1, 0.06), "south_e": (0.07, 0.11, 0.2), "north": (0.3, 0.2, 0.07)}
+
+
+def corridor_dressing():
+    """Guest rooms along the damask walls, and something of its own at the end
+    of every corridor, so you know which one you're in."""
+    room = {-1: 101, 1: 131}
+    for i, (a, b, n, z) in enumerate(sorted(CORRIDOR_WALLS, key=lambda r: tuple(np.round(np.concatenate([r[0], r[1]]), 1)))):
+        run = b - a
+        length = float(np.linalg.norm(run))
+        if z > 0.1 or length < 2.5:
+            continue
+        x = run / length
+        count = max(int(length / 3.8), 1)
+        for j in range(count):
+            p = a + x * (length * (j + 0.5) / count + (0.55 if i % 2 else -0.55) * (length > 6))
+            if taken((p[0], p[1], 0.0)):
+                continue
+            side = 1 if p[0] > 0 else -1
+            where = "north" if p[1] > 17 else ("outer" if abs(p[0]) > 30 and p[1] > -3 else "south") + ("_e" if side > 0 else "_w")
+            tag = {3: (0.55, 0.05, 0.04), 7: (0.05, 0.35, 0.12)}.get((room[side] * 7) % 10)
+            D.door((p[0], p[1], z), x, n, DOOR_TINTS[where], str(room[side]), lit=room[side] % 5 == 0, tag=tag)
+            room[side] += 1
+    for s in (-1, 1):
+        # The far end of the long outer corridors: the tank in the west, the dragon in the east.
+        if s < 0:
+            D.aquarium((-36.0, 20.0, 1.55), (1, 0), (0, -1), 1.5, 1.0)
+            light((-36.0, 19.3, 1.6), (0.25, 0.8, 1.0), 9.0, kind="AREA", radius=0.8, rng=5.0)
+        else:
+            k.sign((36.0, 19.975, 1.75), 1.3, 1.3, 0.0, "hotel_atlas", "roundel", emit=1.5, depth=0.05, back_mat="brass", back_tint=(0.4, 0.33, 0.24))
+            light((36.0, 19.3, 1.8), (1.0, 0.5, 0.2), 9.0, kind="AREA", radius=0.8, rng=5.0)
+        # The dog-leg: a room nobody goes into.
+        D.door((s * 37.0, -8.0, 0.0), (0, 1), (-s, 0), (0.12, 0.1, 0.09), "113")
+        D.police_tape((s * 36.92, -8.6, 1.1), (s * 36.92, -7.4, 1.1), 0.0, (-s, 0, 0))
+        D.panel_out(s * 22.5, -13.0, 3.0, True)
+        D.panel_out(-36.0 if s < 0 else 27.0, 12.7 if s < 0 else -7.0, 3.0, False)
+        for x, y, n in ((26.0, -10.6, (1, 0)), (37.0, 2.9, (-1, 0)), (24.0, 26.2, (1, 0))):
+            D.extinguisher((s * x, y, 0.55), (s * n[0], 0))
+        # Which way: hung from the ceiling at the turnings.
+        for x, y, yaw, rect in ((27.0, -1.0, 0.0, "guests"), (25.0, 21.6, 0.0, "lifts"), (25.4, 19.0, 90.0, "guests")):
+            k.sign((s * x, y, 2.62), 1.2, 0.24, yaw, "hotel_atlas", rect, emit=1.0, depth=0.05, double=True, back_mat="brass", back_tint=(0.4, 0.33, 0.24))
+            for d in (-0.5, 0.5):
+                o = rot_z(yaw) @ np.array((d, 0, 0))
+                k.cyl((s * x + o[0], y + o[1], 2.74), (s * x + o[0], y + o[1], 3.0), 0.008, "brass", None, sides=5, caps=False)
+    # Service corridor: what makes one stretch of it different from the next.
+    D.vending((-6.0, 32.0, 0.0), (1, 0), (0, -1))
+    light((-6.0, 31.5, 1.3), (0.6, 0.9, 1.0), 9.0, kind="AREA", radius=0.8, rng=4.0)
+    D.vending((21.5, 32.0, 0.0), (1, 0), (0, -1))
+    light((21.5, 31.5, 1.3), (0.6, 0.9, 1.0), 9.0, kind="AREA", radius=0.8, rng=4.0)
+    for x in (-33.0, 2.0, 31.5):
+        D.switchgear((x, 32.0, 1.45), (1, 0), (0, -1))
+    for x in (-17.0, 12.5):
+        D.hose_box((x, 32.0, 1.35), (1, 0), (0, -1))
+    for x in (-24.0, 5.5, 25.5):
+        D.extinguisher((x, 32.0, 0.6), (0, -1))
+    D.panel_out(3.0, 31.0, 2.8, True)
+    for bay, x in enumerate((-29.0, -14.5, -1.0, 13.5, 28.5)):
+        D.number(str(bay + 1), np.array((x, 30.0, 1.95)), np.array((-1.0, 0, 0)), np.array((0, 1.0, 0)), 0.5)
 
 
 def fluoro_light(x, y, z, energy=22.0):
@@ -1265,14 +1335,16 @@ def room_lights():
             continue
         z = (0.0 if level == 1 else FLOOR2) + TYPES[ch]["ceil"]
         w, h = x1 - x0, y1 - y0
+        # The west wing's bulbs have aged to amber; the east's are the paler replacements.
+        color = (1.0, 0.72, 0.44) if x1 <= -28 else (1.0, 0.84, 0.66) if x0 >= 28 else WARM
         if w >= h:
             n = max(int(round(w / 4.0)), 1)
             for i in range(n):
-                downlight(x0 + (i + 0.5) * w / n, (y0 + y1) / 2, z, 9.0 if ch == "c" else 7.0)
+                downlight(x0 + (i + 0.5) * w / n, (y0 + y1) / 2, z, 9.0 if ch == "c" else 7.0, color)
         else:
             n = max(int(round(h / 4.0)), 1)
             for i in range(n):
-                downlight((x0 + x1) / 2, y0 + (i + 0.5) * h / n, z, 9.0 if ch == "c" else 7.0)
+                downlight((x0 + x1) / 2, y0 + (i + 0.5) * h / n, z, 9.0 if ch == "c" else 7.0, color)
 
 
 # ====================================================================== gameplay markers
@@ -1324,6 +1396,7 @@ def main():
     wings()
     service()
     room_lights()
+    corridor_dressing()
     gameplay_markers()
     print("walls:", nw, "cell colliders:", ncol, "kit:", k.stats(), flush=True)
 

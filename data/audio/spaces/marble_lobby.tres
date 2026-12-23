@@ -5,12 +5,13 @@
 [resource]
 script = ExtResource("1")
 id = &"marble_lobby"
-room_size = 0.86
-damping = 0.1
-predelay_msec = 40.0
+room_size = 0.8
+damping = 0.06
+predelay_msec = 90.0
 spread = 1.0
-hipass = 0.04
-echo_db = -6.0
-tail_db = -16.0
+hipass = 0.05
+flutter = 0.15
+echo_db = -9.3
+tail_db = -17.0
 outside_db = 0.0
 concrete = &"tile"

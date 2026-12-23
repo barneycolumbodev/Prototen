@@ -4,33 +4,36 @@ Written 2026-12-22, after a review of PR #104 ("Polish GRAFT lighting, character
 
 **Rule for every item: no gameplay changes.** Damage, timings, recoil, spread, movement speeds, AI decisions, spawns, prices and drops stay exactly as they are. Anything that could change how the game plays goes in as a setting that defaults to today's behaviour, or it isn't in this plan.
 
-**Status, 2026-12-22 (first session, stopped early when the owner's usage ran out).** The owner asked for all seven phases. Built so far:
+**Status, 2026-12-23: every item is built, or marked below with what is left and why.** Checked in the cloud (tests, pictures, films, measurements). Nothing has been measured, heard or played on the phone yet.
 
-| Item | State | Still open |
+| Item | State | What only the phone, or the owner, can tell |
 |---|---|---|
-| A1, A2 | Built. Import, four test jobs, APK and publish run side by side; the release notes open with the failing tests. Tests run at a fixed 60 steps a second (`TimeControl.now_ms()`). | Three clean runs in a row |
-| A3 | Built: the import is cached between runs and tried twice | Ten runs without a stall |
-| A4 | Built: Pause → Benchmark, all three maps, one text file in Download and on the clipboard | The owner's numbers |
-| A5 | Built: `tools/views.sh <out> [before]`, 24 fixed views measured and set side by side | |
-| B1 | Built: 4x MSAA by default (Pause → Display → Edge smoothing) | Its cost on the phone; SMAA was never captured |
-| B3 | Built, short of its target: Picture → Deep (default) has 13 % more contrast in 8 views, Open is the old look (design §6.2) | Pure black is over 1 % in 4 of those views, worst in the hotel at 2.3 % |
-| B5 | Not possible as planned: the Mobile renderer in Godot 4.7.2 has no FSR | Another way to sharpen |
-| B7 | Replaced: the XS-4 Switchback is a real active now, and its marker shows only while LB is held (design §3.4f) | |
-| C1 | Built (design §5.8): men, dogs, robots, bodies, casings and thrown weapons are drawn between steps | A look at 120 Hz |
-| C2, C3 | Part: sounds load on a thread at start, and bodies and guns are prepared before the first wave. Worst frame in the cloud 178 ms → 15 ms. 2026-12-23: men are put together a small job a frame before they're called for, big blood bursts are spread over a few frames ([`performance-pass.md`](performance-pass.md)) | Shaders, the loading screen, the automatic 40/30 step |
-| D1, D3 | Built. Listen: [gun handling](previews/polish2/d1_own_hands.ogg), [impacts](previews/polish2/d3_impacts.ogg) | The owner's ear; nobody has listened yet |
-| D2 | Built 2026-12-23 (design, "a mix with priorities"): threats stand 6 to 10 dB further above the fight; about 4 fewer sounds at once. [Listen](previews/polish3/d2_mix.ogg) | The owner's ear; nobody has listened yet |
-| D4 | Echo by place, untuned and untested: [`wip/d4_echo.patch.xz`](wip/d4_echo.patch.xz). Applies on commit `2e2840ff` | Tune it, check the cross-fade for clicks, test |
-| E1, E2 | Built: `Rumble` and the camera budget, with Vibration and Camera motion under Pause → Preferences | Playtest |
-| C5 | Draft in commit `295f2ab` (`frame_pacer.gd`); `HeatGuard` only reads the phone's heat for the benchmark | |
-| D6 | Searched again 2026-12-23: nothing free is clearly closer to the eight guns than what they have, so none changed (design §4.14) | Better sources, before a release |
-| F2 to F7 | Code written, not finished: [`wip/f2_f7_screens.patch.xz`](wip/f2_f7_screens.patch.xz) (controls, options, first run, wave cards, results, screen rules). Applies on commit `329c4a8f` | Import, validate, the ~70 touched test files, pictures. Its `design.md` text describes it as built |
-| B2, B4, B6, G1, G2, G4 | Code written, never seen running: [`wip/b2_g4_image.patch.xz`](wip/b2_g4_image.patch.xz) (scripts only, no assets). Applies on commit `2e734a7b` | Bake the light grids and the hotel lightmap, rebuild the maps, tests, pictures |
-| A6 | Tried: one shared texture set for all gun arms, about 100 files fewer. The patch above has the script (`share_skin.py`), not the rebuilt arms | Rebuild, compare, weigh the APK |
-| C4, D7, E3 to E6, F1, G3, G5, G6 | Not started, or see "Next" in the playtest log | |
-| D5 | Done 2026-12-22 with ElevenLabs: everyone, mostly in Cantonese (design §8.13) | `test_voice_lines.gd` |
-
-Found on the way: the hotel's lightmap doesn't match its mesh, so about 17 % of the texels in use are black (unlit pillar faces). Rebuild it with `raw_assets/levels/hotel/build.py`, then `bake.py`.
+| A1 to A3 | Built. Four test jobs, APK and publish side by side; the import is cached; the release notes open with failing tests | |
+| A4 | Built: Pause → Benchmark, all three maps | The owner's numbers |
+| A5 | Built: `tools/views.sh`, 24 fixed views measured and set side by side | |
+| A6 | Part. One skin for eleven pairs of arms, the robots' textures as files ([`performance-pass.md`](performance-pass.md)). **Short of the 350 MB goal:** what is left is 82 MB of map surfaces, about 150 MB of weapons and people, 40 MB of sound and voices and 24 MB of engine, and cutting those costs sharpness | |
+| B1 | Built: 4x MSAA by default | Its cost |
+| B2, B6 | Built (design §6.2) | |
+| B3 | Built, and the hotel's light baked again (design §6.2) | |
+| B4 | Built (design §6.3) | |
+| B5 | Not possible as planned: no FSR in Godot 4.7.2's Mobile renderer | |
+| B7 | Replaced: the XS-4 Switchback is a real active (design §3.4f) | |
+| C1 | Built (design §5.8) | A look at 120 Hz |
+| C2 | Built: every shader is made at start and ships compiled, a loading screen draws one of everything. It also fixed a freeze on a fresh install | A first start after installing |
+| C3 to C5 | Built: Steady frames (60, 40 or 30), effects that thin out in a fixed order when frames come late, heat steps | 20 minutes on one map |
+| D1 to D4 | Built (design §4.14, §5). Listen: [gun handling](previews/polish2/d1_own_hands.ogg), [impacts](previews/polish2/d3_impacts.ogg), [mix](previews/polish3/d2_mix.ogg), [places](previews/polish3/d4_places.ogg) | Nobody has listened yet |
+| D5 | Built with ElevenLabs (design §8.13) | |
+| D6 | Searched twice; nothing free is closer to the eight guns than what they have (design §4.14) | Better sources, before a release |
+| D7 | Built: a mix for the phone's speaker (design §6.5) | Listen with and without headphones |
+| E1, E2 | Built: Vibration and Camera motion under Pause → Preferences | Playtest |
+| E3 to E5 | Built (design §5.5, §5.6d): deaths that follow the wound, men who move at rest, hands that never blink in or out | |
+| E6 | Filmed at the slowest moment; casings, blood, smoke and the gun hold up at any frame. [Six frames](previews/polish3/e6_rx9.jpg). No change needed | |
+| F1 to F7 | Built: loading screen, first ten minutes, controls, options, results, wave cards, one page of rules ([`ui-rules.md`](ui-rules.md)) | Is it readable at arm's length? |
+| G1, G2 | Built: furniture, doors, fittings, plants and landmarks on all three maps. [Hotel](previews/polish3/g1_hotel.jpg), [docks](previews/polish3/g1_docks.jpg), [Red Teak](previews/polish3/g1_jungle.jpg), before and after | |
+| G3 | Moths, birds. Not built: swaying signs and flags, rain on the gun (design §7.4) | |
+| G4 | Built (design §6.4). Not built: bottles that break | |
+| G5 | Blinking, pain, slack in death, loose hems (design §5.6e). Not built: eyes that follow you, moving hair | |
+| G6 | Built: a theme per map, an ending phrase, a layer for low health (design §6.1) | Nobody has listened yet |
 
 ---
 

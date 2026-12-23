@@ -14,7 +14,7 @@ extends CharacterBody3D
 @export var snatch_config: SnatchConfig = preload("res://data/player/snatch_default.tres")
 @export var body_config: PlayerBodyConfig = preload("res://data/player/body_default.tres")
 ## Installed parts (docs/design.md §3). The loadout screen replaces this in M2.
-@export var loadout: BodyLoadout = preload("res://data/body/loadout_default.tres")
+@export var loadout: BodyLoadout = load("res://data/body/loadout_default.tres") as BodyLoadout
 ## The body as numbers: frame + parts (stats, mass, power, heat).
 var body: BodyModel
 ## The visible suit. Bare controller tests omit the weapon rig and avatar.
@@ -194,6 +194,7 @@ var _return_left: float
 var _return_time: float
 var _sprinting: bool = false
 var _crouching: bool = false
+var _crouch_on: bool = false
 var _crouch_blend: float = 0.0
 var _coyote: float = 0.0
 var _jump_buffer: float = 0.0
@@ -813,6 +814,7 @@ func on_near_miss(shooter: Node, _weapon: WeaponData, distance: float, point: Ve
 
 func respawn() -> void:
 	_end_hunter()
+	_crouch_on = false
 	dead = false
 	_dash_left = 0.0
 	_end_dropkick_immediate()
@@ -844,6 +846,12 @@ func health_fraction() -> float:
 
 func max_health() -> float:
 	return body.stat(&"max_health") if body else body_config.max_health
+
+
+## L3 lowers a gun aimed on Toggle and runs, in one press (polish plan F4).
+func sprint_from_aim() -> void:
+	sprint_blocked = false
+	_sprinting = true
 
 
 func stop_sprint() -> void:
@@ -1065,6 +1073,7 @@ func _physics_body(delta: float) -> void:
 		b_held = false
 		jump_pressed = false
 		_sprinting = false
+		_crouch_on = false
 	if move_lock:
 		stick = Vector2.ZERO
 	_move_stick = stick
@@ -1104,13 +1113,19 @@ func _physics_body(delta: float) -> void:
 			return
 
 	# Sprint: press L3 to start; ends when the stick stops pushing forward.
+	# With Sprint on Hold (polish plan F4) it also ends when L3 comes up, and
+	# comes back after a shot only while it's down.
+	var hold_sprint: bool = Settings.sprint_mode == 1
+	var sprint_held: bool = hold_sprint and input_enabled and Input.is_action_pressed(&"sprint")
+	if hold_sprint and not sprint_held:
+		_sprinting = false
 	if input_enabled and Input.is_action_just_pressed(&"sprint") and not sprint_blocked:
 		_sprinting = true
 	if forward_push < cfg.auto_sprint_tilt or auto_sprint_blocked:
 		_full_tilt_time = minf(_full_tilt_time, 0.0)
 	else:
 		_full_tilt_time += delta
-	if cfg.auto_sprint and _full_tilt_time >= cfg.auto_sprint_delay and not sprint_blocked and is_on_floor():
+	if (sprint_held if hold_sprint else cfg.auto_sprint) and _full_tilt_time >= cfg.auto_sprint_delay and not sprint_blocked and is_on_floor():
 		_sprinting = true
 	if not cfg.sprint_holds(stick) or holding:
 		_sprinting = false
@@ -1119,9 +1134,10 @@ func _physics_body(delta: float) -> void:
 	var slide_now: bool = b_pressed or (_slide_buffer > 0.0 and b_held)
 	if slide_now and is_on_floor() and horizontal.length() >= cfg.slide_min_speed * 0.9 and _slide_cd <= 0.0:
 		_slide_buffer = 0.0
+		_crouch_on = false
 		_start_slide(horizontal)
 		return
-	_crouching = b_held
+	_crouching = b_held if Settings.crouch_mode == 0 else _toggled_crouch(b_pressed, jump_pressed)
 	if _crouching or sprint_blocked:
 		_sprinting = false
 	var speed: float = cfg.walk_speed
@@ -1173,6 +1189,15 @@ func _physics_body(delta: float) -> void:
 	# Airborne next to a wall, pushing forward at speed: run along it.
 	if not is_on_floor() and forward_push > 0.5 and _wall_cd <= 0.0 and horizontal.length() >= cfg.wallrun_min_speed and wallrun_time() > 0.05:
 		_try_wallrun(horizontal)
+
+
+## Crouch on Toggle (polish plan F4): B down and up again, a jump or a sprint stands him up.
+func _toggled_crouch(b_pressed: bool, jump_pressed: bool) -> bool:
+	if b_pressed:
+		_crouch_on = not _crouch_on
+	elif jump_pressed or (input_enabled and Input.is_action_just_pressed(&"sprint")):
+		_crouch_on = false
+	return _crouch_on
 
 
 func _on_landed(fall_speed: float) -> void:

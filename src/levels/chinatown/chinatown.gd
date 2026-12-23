@@ -186,10 +186,27 @@ const SURVIVAL_MAPS: Array[String] = ["res://src/levels/chinatown/chinatown.tscn
 
 
 func _ready() -> void:
+	var steps: Array[Callable] = [_build_world, _build_colliders, _build_occluders, _build_air]
+	if not Loading.active:
+		for step: Callable in steps:
+			step.call()
+		_open()
+		return
+	# Behind the loading screen: a job a frame, so its picture keeps moving.
+	set_process(false)
+	for i: int in steps.size():
+		steps[i].call()
+		await Loading.next(0.45 + 0.04 * (i + 1))
+	set_process(true)
+	_open()
+
+
+func _build_world() -> void:
 	layout = _read_layout()
 	_build_map_meshes()
-	_build_colliders()
-	_build_occluders()
+
+
+func _build_air() -> void:
 	_build_markers()
 	_assign_world_buckets(player_start)
 	atmos = NightAtmosphere.new()
@@ -198,6 +215,22 @@ func _ready() -> void:
 	atmos.map = self
 	add_child(atmos)
 	Sfx.enter_map(scene_file_path.get_file().get_basename(), room_size())
+
+
+## The files worth reading before the map is put together (LoadingScreen
+## reads them on a thread and holds on to them until it's in).
+func load_list() -> PackedStringArray:
+	var out: PackedStringArray = [map_scene_path(), world_texture_prefix() + "albedo.webp", world_texture_prefix() + "orm.webp",
+		atmos_config_path(), spawn_config_path(), "res://data/run/survival.tres"]
+	if uses_world_normals():
+		out.append(world_texture_prefix() + "normal.webp")
+	if ResourceLoader.exists(lightmap_path()):
+		out.append(lightmap_path())
+	return out
+
+
+## Built: on to the menu, a Survival run or Sandbox.
+func _open() -> void:
 	if not pending_survival.is_empty():
 		var kd: Doctrine = pending_survival[0]
 		var kg: WeaponData = pending_survival[1]
@@ -253,60 +286,86 @@ func _open_menu() -> void:
 	atmos.follow(menu.camera)
 	menu.begin_requested.connect(_on_begin)
 	menu.survival_requested.connect(_on_survival)
+	Loading.finish()
 
 
 ## Begin on the main menu: Chinatown starts here (the map is already
-## built), anything else loads its scene. Fades in from the menu's black.
+## built), anything else loads its scene.
 func _on_begin(scene_path: String) -> void:
 	if scene_path != scene_file_path and scene_path != "":
-		get_tree().change_scene_to_file.call_deferred(scene_path)
+		Loading.go(scene_path, "BOOT CAMP" if TestRoom.boot_camp_pending else "SANDBOX")
 		return
-	var black: CanvasLayer = CanvasLayer.new()
-	black.layer = 120
-	var rect: ColorRect = ColorRect.new()
-	rect.color = Color.BLACK
-	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	black.add_child(rect)
-	add_child(black)
+	Loading.mode = "SANDBOX"
+	await Loading.cover(scene_file_path)
 	menu.queue_free()
 	menu = null
 	_start_game()
-	var tw: Tween = black.create_tween()
-	tw.tween_interval(0.1)
-	tw.tween_property(rect, "color:a", 0.0, 0.6)
-	tw.tween_callback(black.queue_free)
 
 
 ## Survival on the main menu: the menu goes, the run starts here (or on the
 ## map picked on the menu: it loads and starts the run).
 func _on_survival(doctrine: Doctrine, gun: WeaponData, active: ActivePartData) -> void:
 	var want: String = menu.map_path()
+	pending_survival = [doctrine, gun, active]
 	if want != scene_file_path and want in SURVIVAL_MAPS:
-		pending_survival = [doctrine, gun, active]
-		get_tree().change_scene_to_file.call_deferred(want)
+		Loading.go(want, "SURVIVAL")
 		return
-	var black: CanvasLayer = CanvasLayer.new()
-	black.layer = 120
-	var rect: ColorRect = ColorRect.new()
-	rect.color = Color.BLACK
-	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
-	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	black.add_child(rect)
-	add_child(black)
+	Loading.mode = "SURVIVAL"
+	await Loading.cover(scene_file_path)
+	pending_survival = []
 	menu.queue_free()
 	menu = null
 	start_survival(doctrine, gun, active)
-	var tw: Tween = black.create_tween()
-	tw.tween_interval(0.1)
-	tw.tween_property(rect, "color:a", 0.0, 0.6)
-	tw.tween_callback(black.queue_free)
+
+
+## Behind the loading screen, once the operative is in: what the men who can
+## come here cost the first time, then every shader a fight needs.
+func _prepare_fight(roles: Array[String]) -> void:
+	player.input_enabled = false
+	AttackDog.prefetch()
+	var configs: Array[EnemyConfig] = []
+	for role: String in roles:
+		configs.append(load("res://data/enemies/%s.tres" % role) as EnemyConfig)
+		await Loading.breathe(0.0)
+	var jobs: Array[Callable] = RoleWarmup.steps(configs)
+	var cast: Array[Node] = []
+	for i: int in configs.size() if Loading.draws() else 0:
+		var man: EnemyBody = EnemyBody.new()
+		man.setup(null, configs[i], null, i)
+		TriadMeshBaker.prefetch(man.look, EnemyBody.source_meshes())
+		cast.append(man)
+	for i: int in jobs.size():
+		jobs[i].call()
+		await Loading.breathe(0.65 + 0.15 * (i + 1) / jobs.size())
+	RoleWarmup.dog()
+	for n: Node in cast:
+		var man: EnemyBody = n as EnemyBody
+		for i: int in 240:
+			if EnemyBody.can_build(man.look):
+				break
+			await Loading.next(0.0)
+		while man.build_step():
+			await Loading.breathe(0.0)
+	if Loading.draws():
+		cast.append_array(AttackDog.sample())
+	if not is_inside_tree():
+		for n: Node in cast:
+			n.free()
+		return
+	if Loading.draws():
+		var probes: Array[ReflectionProbe] = []
+		probes.assign(find_children("*", "ReflectionProbe", true, false))
+		var places: Array[Vector3] = [player_start + Vector3.UP]
+		places.append_array(spawn_points)
+		await Loading.prepare(self, ShaderPrep.spots_for(places, probes), cast,
+				{EnemyBody.SHADER_TRIPO: EnemyBody.SHADER_TRIPO_HOLED})
+	player.input_enabled = true
 
 
 ## Starts a Survival run (docs/design.md §8) with this kit.
 func start_survival(doctrine: Doctrine, gun: WeaponData, active: ActivePartData, seed_value: int = 0) -> void:
 	if player == null:
-		_start_game(true)
+		await _start_game(true)
 	else:
 		# Already playing Sandbox here (tests): its spawner goes, the operative stays.
 		if wave_mode:
@@ -325,6 +384,14 @@ func start_survival(doctrine: Doctrine, gun: WeaponData, active: ActivePartData,
 	survival.spawn_points = spawn_points
 	survival.cover_regions = level_cover_regions()
 	add_child(survival)
+	if Loading.active:
+		var roles: Array[String] = []
+		for e: WaveEnemy in survival.config.roster:
+			if e.role != AttackDog.ROLE and e.role not in HunterKiller.ROLES:
+				roles.append(e.role)
+		roles.append("mg42_loader")
+		roles.append_array(survival.config.bosses)
+		await _prepare_fight(roles)
 	# Physics needs a frame to register the colliders before cover sampling.
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -332,6 +399,7 @@ func start_survival(doctrine: Doctrine, gun: WeaponData, active: ActivePartData,
 		return
 	survival.begin(doctrine, gun, active, seed_value)
 	_on_spawner(survival.director)
+	Loading.finish()
 
 
 ## Cover: the whole ground level, and the gallery on the east tenement.
@@ -339,6 +407,7 @@ static func cover_regions() -> Array:
 	return [[Vector3(0, 0, 5), 47.0], [Vector3(35, 3.95, 14.1), 11.0]]
 
 
+## In one go; behind the loading screen, a frame between the big parts.
 func _start_game(survival_mode: bool = false) -> void:
 	player = PLAYER_SCENE.instantiate() as Player
 	add_child(player)
@@ -350,6 +419,8 @@ func _start_game(survival_mode: bool = false) -> void:
 		TuningMenu.load_saved_all(player.weapon(), player.aim_assist.config)
 		player.weapon().apply_tuning.call_deferred()
 	atmos.follow(player)
+	if Loading.active:
+		await Loading.next(0.63)
 	_bench = FrameBench.new()
 	add_child(_bench)
 	_bench.finished.connect(_on_bench_finished)
@@ -372,6 +443,8 @@ func _start_game(survival_mode: bool = false) -> void:
 	add_child(combat_hud)
 	EventBus.benchmark_requested.connect(start_benchmark)
 	EventBus.feature_sweep_requested.connect(start_feature_sweep)
+	if Loading.active:
+		await Loading.next(0.64)
 	_build_navigation()
 	if survival_mode:
 		return
@@ -456,9 +529,12 @@ func _start_game(survival_mode: bool = false) -> void:
 		var fight := BenchFight.new()
 		fight.map = self
 		fight.player = player
-		add_child(fight)
-	elif spawns_on:
-		_start_spawns.call_deferred()
+		spawns_on = false
+		if Loading.active:
+			Loading.finished.connect(add_child.bind(fight), CONNECT_ONE_SHOT)
+		else:
+			add_child(fight)
+	_start_spawns.call_deferred(spawns_on)
 
 
 ## Capture aid (--line-up): three passive triad men down the street ahead of
@@ -480,13 +556,17 @@ func _line_up() -> void:
 		e.face(atan2(to.x, to.z))
 
 
-func _start_spawns() -> void:
+func _start_spawns(spawns_on: bool) -> void:
+	if Loading.active:
+		await _prepare_fight(wave_mode.config.men())
 	# Physics needs a frame to register the colliders before cover sampling.
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	if not is_inside_tree() or not is_instance_valid(wave_mode):
 		return
-	wave_mode.start()
+	if spawns_on:
+		wave_mode.start()
+	Loading.finish()
 
 
 static func load_layout() -> Dictionary:

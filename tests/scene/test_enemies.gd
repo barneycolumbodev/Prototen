@@ -54,6 +54,36 @@ func test_hitboxes_follow_the_bones() -> void:
 	assert_lt(foot.y, 0.2, "feet on the floor")
 
 
+func test_turning_he_keeps_his_feet_down_but_his_hit_zones_turn() -> void:
+	var e: Enemy = _target()
+	player.global_position = e.global_position + e.global_basis.z * 5.0
+	player.set_view(atan2(e.global_basis.z.x, e.global_basis.z.z), 0.0)
+	await wait_seconds(0.8)
+	e.set_physics_process(false)
+	var sk: Skeleton3D = e.body.skeleton
+	var foot: int = sk.find_bone(&"foot.L")
+	var seen: Array[Vector3] = [Vector3.ZERO]
+	var updates: Array[int] = [0]
+	sk.skeleton_updated.connect(func() -> void:
+		seen[0] = SmoothMotion.drawn(sk) * sk.get_bone_global_pose(foot).origin
+		updates[0] += 1)
+	await wait_physics_frames(3)
+	var was: Vector3 = seen[0]
+	var zone: Vector3 = e.body.hitboxes[&"l_foot"].global_position
+	for i: int in 10:
+		e._turn_toward(e.rotation.y + 1.0, 1.0 / 60.0 * 0.5)
+		await wait_physics_frames(1)
+	await wait_physics_frames(1)
+	assert_lt(seen[0].distance_to(was), 0.015, "the boot stays where it stands")
+	assert_gt(e.body.hitboxes[&"l_foot"].global_position.distance_to(zone), 0.03, "what can be hit turns as it always did")
+	e.body.drawn.life.look(e.global_position + e.global_basis.x * 6.0 + Vector3.UP * 1.6, 1.0)
+	var from: int = Engine.get_process_frames()
+	updates[0] = 0
+	await wait_physics_frames(25)
+	assert_gt(e.body.drawn.life._look.x, 0.6, "his head goes to a noise")
+	assert_almost_eq(updates[0], Engine.get_process_frames() - from, 1, "and his skeleton, hit zones and all, skips no frame for it")
+
+
 func test_idle_shift_keeps_the_neck_centred() -> void:
 	# A level shot down the centre should still pass between the two
 	# arteries at every phase of the idle, including the weight shift.

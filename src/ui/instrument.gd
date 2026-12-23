@@ -21,7 +21,19 @@ static func plate(view: CanvasItem, area: Rect2, color: Color = GLASS, cut: floa
 
 ## A solid keycap separates the button from the verb, including on snow,
 ## muzzle flashes and bright sky where a hollow outline can disappear.
+## `button` is a default name ("RB", or "LT+RB"); the picture is of whatever
+## that action is on now (Glyphs). Ask key_width() for the room it needs.
 static func key(view: CanvasItem, area: Rect2, button: String, tint: Color, px: int = 15) -> void:
-	plate(view, area, tint, 4.0)
-	var at := area.position + Vector2(0, (area.size.y + px * 0.7) * 0.5)
-	view.draw_string(FACE, at.round(), button, HORIZONTAL_ALIGNMENT_CENTER, area.size.x, px, INK)
+	var x := area.position.x
+	for part: String in button.split("+"):
+		var shown := Glyphs.play(part)
+		var w := Glyphs.cap_width(shown, area.size.y) if button.contains("+") else area.size.x
+		Glyphs.draw_cap(view, Rect2(x, area.position.y, w, area.size.y), shown, FACE, px, tint, INK)
+		x += w + 3.0
+
+
+static func key_width(button: String, height: float) -> float:
+	var w := -3.0
+	for part: String in button.split("+"):
+		w += Glyphs.cap_width(Glyphs.play(part), height) + 3.0
+	return w

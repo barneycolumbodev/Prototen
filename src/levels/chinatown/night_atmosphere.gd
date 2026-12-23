@@ -20,6 +20,8 @@ var probe_nodes: Array[ReflectionProbe] = []
 var steam: Array[GPUParticles3D] = []
 var _follow: Node3D
 var _picture: int = -1
+## The bulbs outdoors at night.
+var _moth_lamps: PackedVector3Array = PackedVector3Array()
 
 const SKY_TEXTURE: String = "res://assets/env/sky/harbour_night.png"
 ## Switches for the per-feature cost benchmark (FeatureSweep) and quality settings.
@@ -46,11 +48,28 @@ func _ready() -> void:
 	_build_sounds()
 	if not config.daylight:
 		_build_lamp_haze()
+	if config.outdoor or config.daylight:
+		var life: Wildlife = Wildlife.new()
+		add_child(life)
+		life.setup(map, _moth_lamps, config.daylight)
 	if map.is_outdoor():
 		map.set_world_param(&"rain", config.rain_wetness)
 		map.set_world_param(&"puddles", config.puddles)
+	_build_people_light()
 	Gore.base_light = config.blood_light
 	_apply_picture()
+
+
+## The map's own light on whoever stands in it (light_grid.tres, baked with
+## the lightmap), for maps that have one.
+func _build_people_light() -> void:
+	var path: String = map.layout_path().get_base_dir().path_join("light_grid.tres")
+	if not ResourceLoader.exists(path):
+		return
+	var people: PeopleLight = PeopleLight.new()
+	people.name = "PeopleLight"
+	people.grid = load(path) as LightGrid
+	add_child(people)
 
 
 func _exit_tree() -> void:
@@ -125,10 +144,11 @@ func _build_environment() -> void:
 	env.adjustment_enabled = true
 	if "--nofog" in OS.get_cmdline_user_args():
 		env.fog_enabled = false
-	env.glow_enabled = Settings.bloom and not ("--noglow" in OS.get_cmdline_user_args())
+	env.glow_enabled = Settings.bloom and not Settings.adaptive.gives_up(HeatGuard.Step.GLOW) and not ("--noglow" in OS.get_cmdline_user_args())
 	if "--glow" in OS.get_cmdline_user_args():
 		env.glow_enabled = true
 	Settings.changed.connect(_on_settings_changed)
+	Settings.adaptive.heat_changed.connect(_on_settings_changed)
 	var we: WorldEnvironment = WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -137,7 +157,7 @@ func _build_environment() -> void:
 func _on_settings_changed() -> void:
 	# The cost sweep switches glow itself; otherwise the setting rules.
 	if env:
-		env.glow_enabled = Settings.bloom
+		env.glow_enabled = Settings.bloom and not Settings.adaptive.gives_up(HeatGuard.Step.GLOW)
 		if _picture != Settings.picture:
 			_apply_picture()
 		env.adjustment_brightness = Settings.brightness_gain()
@@ -294,6 +314,9 @@ func _build_campfire(pot: Vector3) -> void:
 ## Fixture positions already match the lighting bake. Only place halos on
 ## physical luminaires (skip window fill, signs, and bounce markers).
 func _build_lamp_haze() -> void:
+	var lamps: BreakableLamps = BreakableLamps.new()
+	lamps.name = "BreakableLamps"
+	lamps.map = map
 	var points: Array[Vector3] = []
 	var colors: Array[Color] = []
 	var sizes: Array[float] = []
@@ -320,9 +343,15 @@ func _build_lamp_haze() -> void:
 			color.a = 0.14
 		else:
 			continue
+		# By day nobody looks at a bulb, and one of these is the campfire.
+		if type == "POINT" and radius <= 0.25 and not config.daylight:
+			lamps.add(p, radius, ChinatownMap.fcolor(m), points.size())
+			if config.outdoor and not config.daylight:
+				_moth_lamps.append(p)
 		points.append(p)
 		colors.append(color)
 	if points.is_empty():
+		lamps.free()
 		return
 	var quad: QuadMesh = QuadMesh.new()
 	quad.size = Vector2.ONE
@@ -342,6 +371,8 @@ func _build_lamp_haze() -> void:
 	lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lights.multimesh = batch
 	add_child(lights)
+	lamps.halos = batch
+	add_child(lamps)
 
 
 func _build_water() -> void:

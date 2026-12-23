@@ -20,6 +20,7 @@ About 2.7 m tall, 32,468 triangles in two meshes: `HK-12` (everything a pilot si
 P=/opt/bpy-venv/bin/python
 $P build.py --view study --pose Slam 0.95 --draft --out rebuild
 $P build.py --bake 2048 --out rebuild        # then copy rebuild/hk12.glb to assets/characters/hk12/
+python3 ../../_lib/glb_textures.py ../../../assets/characters/hk12/hk12.glb   # its maps move to textures/
 $P armament.py                               # writes assets/characters/hk12/
 ```
 

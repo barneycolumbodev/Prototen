@@ -6,7 +6,7 @@ shader_type spatial;
 // lighting/IBL loop eliminates both fragment cost and ~25 MB of normal VRAM.
 render_mode blend_mix, depth_draw_opaque, cull_back, unshaded, shadows_disabled;
 
-uniform sampler2DArray albedo_arr : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2DArray albedo_arr : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray orm_arr : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform sampler2D lightmap : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform float lm_max = 8.0;

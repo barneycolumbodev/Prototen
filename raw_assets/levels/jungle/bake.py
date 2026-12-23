@@ -2,7 +2,7 @@
 
 The hotel and Chinatown bake night scenes lit by lamps; this one is lit by the
 sun and the sky. Run after build.py:
-    tools/blender.sh raw_assets/levels/jungle/bake.py --size 2048 --samples 16
+    tools/blender.sh raw_assets/levels/jungle/bake.py --size 2048 --samples 16 [--grid-only]
 
 1. Opens _build/jungle.blend.
 2. Lightmap UVs (UV2) for the props and a separate top-down terrain map.
@@ -17,7 +17,9 @@ sun and the sky. Run after build.py:
    stored as sqrt(light / LM_MAX) like the other maps.
 5. Foliage (cards) is baked to its vertices instead, both faces, and the
    light goes in the Data channel (the foliage shader reads it).
-6. Exports assets/levels/jungle/jungle.gltf and re-cuts it into mobile cells.
+6. The same scene bakes the light in the air for the people in it, without the
+   sun itself, which lights them live (_lib/light_grid.py -> light_grid.tres).
+7. Exports assets/levels/jungle/jungle.gltf and re-cuts it into mobile cells.
 """
 import json
 import math
@@ -52,7 +54,14 @@ def arg(name, default):
 
 SIZE = arg("--size", 4096)
 SAMPLES = arg("--samples", 64)
+THREADS = arg("--threads", 0)  # 0: every core
 NOBAKE = "--nobake" in args
+GRID_ONLY = "--grid-only" in args  # people's light only: the mesh and lightmaps stay
+
+sys.path.insert(0, os.path.join(HERE, "..", "_lib"))
+import light_grid  # noqa: E402
+import lightbake  # noqa: E402
+import lightmap_uv  # noqa: E402
 T0 = time.time()
 
 
@@ -66,36 +75,6 @@ def kind(o):
 
 def objs(*kinds):
     return [o for o in bpy.data.objects if o.type == "MESH" and o.name.startswith("jg_") and kind(o) in kinds]
-
-
-def unwrap(obs):
-    names = [o.name for o in obs]
-    for o in obs:
-        o.data.materials.clear()
-        o.data.materials.append(bpy.data.materials.new("src:" + o.name))
-    bpy.ops.object.select_all(action="DESELECT")
-    for o in obs:
-        o.select_set(True)
-    bpy.context.view_layer.objects.active = obs[0]
-    bpy.ops.object.join()
-    big = bpy.context.view_layer.objects.active
-    big.data.uv_layers.active = big.data.uv_layers["UV2"]
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(55), island_margin=0.0, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
-    bpy.ops.uv.pack_islands(margin=3.0 / SIZE, rotate=True, scale=True, shape_method="CONCAVE")
-    bpy.ops.mesh.separate(type="MATERIAL")
-    bpy.ops.object.mode_set(mode="OBJECT")
-    out = []
-    for o in list(bpy.context.selected_objects):
-        src = o.data.materials[0].name[4:]
-        o.name = src
-        o.data.name = src
-        o.data.materials.clear()
-        o.data.uv_layers.active = o.data.uv_layers["UVMap"]
-        out.append(o)
-    assert sorted(x.name for x in out) == sorted(names), "chunk names changed in the unwrap"
-    return out
 
 
 TERRAIN_LM = 2048
@@ -324,29 +303,6 @@ def calibrate_sky(layout):
     return irr
 
 
-def denoise(px, cover, sigma):
-    from scipy import ndimage
-    m = cover.astype(np.float32)
-    w = ndimage.gaussian_filter(m, sigma)
-    out = px.copy()
-    for c in range(3):
-        out[..., c] = np.where(m > 0, ndimage.gaussian_filter(px[..., c] * m, sigma) / np.maximum(w, 1e-4), 0)
-    return out
-
-
-def dilate(rgb, cover, n=8):
-    from scipy import ndimage
-    rgb = rgb.copy()
-    m = cover.astype(np.float32)
-    for _ in range(n):
-        s = ndimage.uniform_filter(rgb * m[..., None], size=(3, 3, 1))
-        w = ndimage.uniform_filter(m, size=3)
-        grow = (m == 0) & (w > 0)
-        rgb[grow] = s[grow] / w[grow][:, None]
-        m = np.maximum(m, grow.astype(np.float32))
-    return rgb
-
-
 def flip_normals(obs):
     for o in obs:
         bpy.context.view_layer.objects.active = o
@@ -400,6 +356,27 @@ def bake_foliage(fol, samples):
     log("foliage light mean %.3f" % float(np.mean(list(res.values()))))
 
 
+def bake_grid():
+    """People's light, 2.5 m apart: the ground, and the floors on stilts."""
+    leaves = objs("foliage", "grass", "water", "far")
+    for o in leaves:
+        o.hide_viewport = True  # the rays that look for floors pass through
+
+    def walkable(hs):
+        low = hs[-1:]  # the terrain
+        up = [h for h in hs if low and low[0] + 1.2 < h < low[0] + 4.0]
+        return low + up[:1]
+    bounds, step = (-50.0, -46.0, 52.0, 48.0), 2.5
+    cols, nx, ny = light_grid.columns(bounds, step, 30.0, -30.0, walkable)
+    for o in leaves:
+        o.hide_viewport = False
+
+    def sun_alone():
+        bpy.context.scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.0
+        bpy.context.scene.cycles.max_bounces = 0
+    light_grid.bake(os.path.join(OUT_DIR, "light_grid.tres"), cols, nx, ny, bounds, step, light_grid.cycles(256, sun_alone), log)
+
+
 def export(path):
     bpy.ops.object.select_all(action="DESELECT")
     for o in bpy.data.objects:
@@ -424,9 +401,9 @@ def main():
     lit = objs("main", "detail")
     ter = objs("terrain")
     log("lit objects:", len(lit), "faces:", sum(len(o.data.polygons) for o in lit), "terrain:", len(ter))
-    lit = unwrap(lit)
+    lit = lightmap_uv.chart(lit)
+    lightmap_uv.Atlas(lit, log).pack(SIZE)
     terrain_uv2(ter)
-    log("unwrapped")
     if not NOBAKE:
         sys.path.insert(0, os.path.join(HERE, "..", "..", "_lib"))
         sys.path.insert(0, HERE)
@@ -456,6 +433,9 @@ def main():
         sc.render.engine = "CYCLES"
         sc.cycles.device = "CPU"
         sc.cycles.samples = SAMPLES
+        if THREADS:
+            sc.render.threads_mode = "FIXED"
+            sc.render.threads = THREADS
         sc.cycles.use_denoising = False
         sc.cycles.max_bounces = 4
         sc.cycles.diffuse_bounces = 2
@@ -463,19 +443,20 @@ def main():
         sc.cycles.transmission_bounces = 1
         sc.cycles.transparent_max_bounces = 12
         sc.cycles.use_light_tree = True
-        sc.render.bake.margin = 6
+        if GRID_ONLY:
+            bake_grid()
+            return
         bpy.ops.object.select_all(action="DESELECT")
         for o in lit + ter:
             o.select_set(True)
         bpy.context.view_layer.objects.active = lit[0]
         log("baking lightmap %d² at %d spp ..." % (SIZE, SAMPLES))
-        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, uv_layer="UV2", margin=6, use_clear=True)
+        bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, uv_layer="UV2", margin=0, use_clear=True)
         log("baked")
         for im, name, sz in ((img, "lightmap.png", SIZE), (timg, "terrain_lightmap.png", TERRAIN_LM)):
             raw = np.array(im.pixels[:], np.float32).reshape(sz, sz, 4)
             cover = raw[..., 3] > 0.5
-            px = denoise(raw, cover, 1.1 * sz / 4096)
-            rgb = dilate(px[..., :3], cover | (px[..., :3].sum(-1) > 0))
+            rgb = lightbake.dilate(lightbake.clean(raw), cover)
             enc = np.sqrt(np.clip(rgb / LM_MAX, 0, 1))
             pixels = (enc[::-1] * 255 + 0.5).astype(np.uint8)
             if im == timg:
@@ -488,6 +469,10 @@ def main():
             o.data.materials.clear()
             o.data.materials.append(cutv)
         bake_foliage(fol, max(16, SAMPLES // 2))
+        for o in fol:
+            o.data.materials.clear()
+            o.data.materials.append(cut)
+        bake_grid()
     export(os.path.join(OUT_DIR, "jungle.gltf"))
     log("exported")
     sys.path.insert(0, os.path.join(HERE, "..", "chinatown"))

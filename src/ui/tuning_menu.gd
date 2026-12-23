@@ -219,7 +219,7 @@ const SNATCH_PARAMS: Array = [
 	["Snatch", "collar_check_pop_chance", 0.0, 1.0, 0.05, "Collar Check pop chance"],
 	["Snatch", "stagger_pop_chance", 0.0, 1.0, 0.05, "Stagger shot pop chance"],
 	["Snatch", "chop_interrupt_pop_chance", 0.0, 1.0, 0.05, "Chop interrupt pop chance"],
-	["Snatch", "melee_strike_pop_chance", 0.0, 1.0, 0.05, "R3 strike pop chance"],
+	["Snatch", "melee_strike_pop_chance", 0.0, 1.0, 0.05, "Knife pop chance"],
 	["Snatch", "launch_pop_chance", 0.0, 1.0, 0.05, "Slide/dropkick pop chance"],
 	["Snatch", "close_kill_pop_chance", 0.0, 1.0, 0.05, "Close kill pop chance"],
 	["Snatch", "pop_up_speed", 2.0, 9.0, 0.2, "Pop upward speed (m/s)"],
@@ -313,7 +313,7 @@ func back() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_open():
 		return
-	if event.is_action_pressed(&"pause"):
+	if InputBindings.menu_pressed(event, &"pause"):
 		close()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"ui_cancel"):
@@ -806,7 +806,7 @@ func _slider(target: Resource, prop: String, lo: float, hi: float, step: float, 
 	slider.value_changed.connect(func(v: float) -> void:
 		target.set(prop, v)
 		if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-			Sfx.play_menu(&"wheel_tick", -14)
+			RunUi.tick()
 		value_label.text = _fmt(v, step)
 		_weapon.apply_tuning()
 		if _readout:
