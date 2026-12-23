@@ -435,6 +435,11 @@ func set_motion(local_velocity: Vector3) -> void:
 			_tree.set(&"parameters/crawl_speed/scale", cs)
 
 
+## Not walking (his feet can stay down while he turns: EnemyLife).
+func stands_still() -> bool:
+	return stance != &"loco" or not _has_walk or _last_walk_weight <= 0.05
+
+
 func _walk(v: Vector2) -> void:
 	# Blend on the diamond's edge by distance per step. Mixing independent
 	# clip clocks makes feet pass each other twice during diagonal walks.
@@ -624,6 +629,8 @@ func add_wound(zone: StringName, hit_point: Vector3, radius: float, exit_wound: 
 	var spec: Array = ZONES.get(zone, [])
 	if spec.is_empty():
 		return
+	if drawn and drawn.life:
+		drawn.life.hurt(zone)
 	var zone_bone: StringName = spec[0]
 	_mark_wound(zone_bone, hit_point, radius, exit_wound)
 
