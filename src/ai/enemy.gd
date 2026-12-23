@@ -2452,6 +2452,7 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot", attac
 		var heavy: float = clampf(hit.damage.impulse, 4.0, 40.0) * (hit.weapon.ragdoll_push if hit.weapon else 1.0)
 		impulse = (hit.direction * heavy * 1.4 + Vector3.UP * heavy * 0.15) * TimeControl.impact_multiplier()
 		point = hit.point
+	var was_down: bool = body.ragdolling
 	body.ragdoll(impulse + velocity * 40.0, point, zone)
 	if cause == &"shot" and hit and hit.weapon and hit.weapon.kill_throw != Vector2.ZERO:
 		var launch := hit.weapon.kill_throw
@@ -2461,6 +2462,8 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot", attac
 		if hit.weapon.kill_pitch > 0.0:
 			var back := -global_basis.z
 			body.buckle_knee(back, pitch * back.dot(away))
+	elif cause == &"shot" and not was_down:
+		DeathStart.begin(body, hit, zone, velocity)
 	body.ragdoll_frozen.connect(_on_frozen, CONNECT_ONE_SHOT)
 	create_tween().tween_method(body.set_rim, 1.0, 0.0, 0.8)
 	Sfx.play_at(&"body_fall", global_position + Vector3.UP * 0.5, -2.0, 0.1)
