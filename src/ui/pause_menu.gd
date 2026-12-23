@@ -48,6 +48,7 @@ const HELP: Dictionary[String, String] = {
 	"brightness": "Raise it if you can't make out men in the shade.",
 	"picture": "Deep has darker shadows and a clearer view. Open shows more in the dark.",
 	"anti_aliasing": "Smooths jagged edges. Turn it off if the frame rate drops.",
+	"speaker": "The phone's speaker has no bass, so it gets its own mix. Auto notices headphones.",
 	"vibration": "How strongly the controller shakes.",
 	"camera_motion": "How much the view shakes and sways. Recoil stays the same.",
 	"overlay": "Show frame times, memory, draw calls and benchmark results while playing.",
@@ -309,6 +310,7 @@ func _build() -> void:
 	_add(Page.PREFERENCES, "effects", "Sound effects", Settings.cycle_effects_level)
 	_add(Page.PREFERENCES, "voice", "Voices", Settings.cycle_voice_level)
 	_add(Page.PREFERENCES, "radio", "Radio", Settings.cycle_radio_level)
+	_choice(Page.PREFERENCES, "speaker", "Listening on")
 	_add(Page.PREFERENCES, "gore", "Gore", Settings.cycle_gore_level)
 	_choice(Page.PREFERENCES, "camera_motion", "Camera motion")
 	_add(Page.PREFERENCES, "tips", "Show first-time tips again", _on_tips)
@@ -345,9 +347,10 @@ func _build() -> void:
 	_add(Page.DISPLAY, "renderer", "Renderer", _on_renderer)
 	_add(Page.DISPLAY, "pacing", "Frame pacing", _on_pacing)
 	_add(Page.DISPLAY, "overlay", "Debug overlay", _toggle_overlay)
-	# Eleven rows: a little lower each, or the bottom row falls off the screen.
-	for b: Node in _pages[Page.DISPLAY].get_children():
-		(b as Button).custom_minimum_size.y = 39
+	# Ten rows or more: a little lower each, or the bottom row falls off the screen.
+	for page: Page in [Page.DISPLAY, Page.PREFERENCES] as Array[Page]:
+		for b: Node in _pages[page].get_children():
+			(b as Button).custom_minimum_size.y = 39
 
 	_add(Page.CREDITS, "recording", "Weapon recordings", _change_recording)
 	var credits := _pages[Page.CREDITS]

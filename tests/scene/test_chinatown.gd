@@ -18,6 +18,21 @@ func before_each() -> void:
 	await wait_physics_frames(20)
 
 
+func test_only_the_players_rounds_put_lamps_out() -> void:
+	var lamps: BreakableLamps = map.atmos.get_node("BreakableLamps") as BreakableLamps
+	assert_gt(lamps._at.size(), 40, "lamps on the docks")
+	var at: Vector3 = lamps._at[0]
+	var from: Vector3 = at + Vector3(0.0, -0.5, 0.6)
+	EventBus.shot_fired.emit(map, from, (at - from).normalized())
+	assert_eq(lamps.out(), 0, "an enemy's round")
+	EventBus.shot_fired.emit(map.player, from, (at + Vector3.RIGHT - from).normalized())
+	assert_eq(lamps.out(), 0, "a miss")
+	EventBus.shot_fired.emit(map.player, from, (at - from).normalized())
+	assert_eq(lamps.out(), 1, "a hit")
+	EventBus.shot_fired.emit(map.player, from, (at - from).normalized())
+	assert_eq(lamps.out(), 1, "only once")
+
+
 func test_config_matches_the_owners_rule() -> void:
 	assert_eq(cfg.start_count, 8)
 	assert_eq(cfg.low_water, 4)

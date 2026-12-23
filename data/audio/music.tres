@@ -11,6 +11,11 @@ combat_db = -2.0
 combat_boss_db = -6.0
 boss_db = -1.0
 lounge_tension_db = -8.0
+theme_db = -5.0
+theme_combat_db = -4.0
+theme_share = 0.6
+hurt_db = 0.0
+hurt_below = 0.35
 fade_in = 1.6
 fade_out = 4.0
 boss_fade_in = 0.8
@@ -34,7 +39,12 @@ stinger_db = Dictionary[StringName, float]({
 &"run_over": -1.0,
 &"supply_drop": -5.0,
 &"wave_cleared": -3.0,
+&"wave_cleared_chinatown": -3.0,
+&"wave_cleared_hotel": -3.0,
+&"wave_cleared_jungle": -2.0,
 &"wave_start": -2.0
 })
 stinger_duck_db = -6.0
 stinger_duck_time = 1.6
+ending_duck_db = -22.0
+ending_duck_time = 4.5

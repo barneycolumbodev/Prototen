@@ -17,6 +17,7 @@ var ball_mat: ShaderMaterial
 var rings: Array[MeshInstance3D] = []
 var ring_mat: ShaderMaterial
 var light: OmniLight3D
+var halo: Halo
 var sparks: CPUParticles3D
 var charge: float = 0.0
 var strain: float = 0.0
@@ -54,6 +55,7 @@ func _ready() -> void:
 	ball.material_override = ball_mat
 	ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(ball)
+	halo = Halo.on(self, 0.1, data.hot_color)
 	ring_mat = ShaderMaterial.new()
 	ring_mat.shader = preload("res://src/vfx/plasma_field.gdshader")
 	ring_mat.set_shader_parameter(&"noise_tex", noise())
@@ -131,6 +133,7 @@ func _apply() -> void:
 	ball_mat.set_shader_parameter(&"heat", clampf(charge * 0.9 + strain * 0.3, 0.0, 1.0))
 	ball_mat.set_shader_parameter(&"churn", 1.0 + 2.5 * charge + 3.0 * strain)
 	ball_mat.set_shader_parameter(&"flicker", flick)
+	halo.burn(r * 9.0, data.hot_color, (0.25 + 1.1 * charge) * flick)
 	ring_mat.set_shader_parameter(&"strain", strain)
 	ring_mat.set_shader_parameter(&"intensity", lerpf(0.4, 2.2, charge) * (1.0 + strain))
 	ring_mat.set_shader_parameter(&"speed", 1.0 + 3.0 * charge + 4.0 * strain)

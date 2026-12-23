@@ -308,6 +308,9 @@ func _build_campfire(pot: Vector3) -> void:
 ## Fixture positions already match the lighting bake. Only place halos on
 ## physical luminaires (skip window fill, signs, and bounce markers).
 func _build_lamp_haze() -> void:
+	var lamps: BreakableLamps = BreakableLamps.new()
+	lamps.name = "BreakableLamps"
+	lamps.map = map
 	var points: Array[Vector3] = []
 	var colors: Array[Color] = []
 	var sizes: Array[float] = []
@@ -334,9 +337,13 @@ func _build_lamp_haze() -> void:
 			color.a = 0.14
 		else:
 			continue
+		# By day nobody looks at a bulb, and one of these is the campfire.
+		if type == "POINT" and radius <= 0.25 and not config.daylight:
+			lamps.add(p, radius, ChinatownMap.fcolor(m), points.size())
 		points.append(p)
 		colors.append(color)
 	if points.is_empty():
+		lamps.free()
 		return
 	var quad: QuadMesh = QuadMesh.new()
 	quad.size = Vector2.ONE
@@ -356,6 +363,8 @@ func _build_lamp_haze() -> void:
 	lights.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lights.multimesh = batch
 	add_child(lights)
+	lamps.halos = batch
+	add_child(lamps)
 
 
 func _build_water() -> void:

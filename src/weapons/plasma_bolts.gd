@@ -36,6 +36,7 @@ class Bolt:
 	var node: Node3D
 	var ball: MeshInstance3D
 	var ball_mat: ShaderMaterial
+	var halo: Halo
 	var trail: CPUParticles3D
 	var light: OmniLight3D
 	var tick: int = 0
@@ -86,6 +87,7 @@ func _ensure(pd: PlasmaData) -> void:
 		b.ball.material_override = b.ball_mat
 		b.ball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.node.add_child(b.ball)
+		b.halo = Halo.on(b.node, 0.1, pd.hot_color)
 		b.trail = CPUParticles3D.new()
 		b.trail.amount = 40
 		b.trail.lifetime = 0.4
@@ -176,6 +178,7 @@ func clear() -> void:
 func _dress(b: Bolt) -> void:
 	var r: float = b.pd.radius(b.charge)
 	b.ball.scale = Vector3.ONE * r * 1.25
+	b.halo.burn(r * 11.0, b.pd.hot_color, 0.6 + 0.8 * b.charge)
 	b.ball_mat.set_shader_parameter(&"intensity", lerpf(2.5, 5.0, b.charge))
 	b.ball_mat.set_shader_parameter(&"heat", b.charge)
 	b.ball_mat.set_shader_parameter(&"churn", 2.0 + 3.0 * b.charge)

@@ -37,7 +37,7 @@ var _body_active: ActivePartData
 
 
 func _init(p_config: SurvivalConfig = null) -> void:
-	config = p_config if p_config else preload("res://data/run/survival.tres")
+	config = p_config if p_config else load("res://data/run/survival.tres") as SurvivalConfig
 	layer = 42
 	# Start opens Options. Ignore the D-pad, A and B until that screen closes.
 	process_mode = Node.PROCESS_MODE_PAUSABLE

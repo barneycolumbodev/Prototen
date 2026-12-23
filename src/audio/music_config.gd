@@ -20,6 +20,15 @@ extends Resource
 ## (the Golden Dragon's speakers), so the jazz carries the breather.
 @export var lounge_tension_db: float = -8.0
 
+## The map's own theme between fights and in one.
+@export var theme_db: float = -5.0
+@export var theme_combat_db: float = -4.0
+## Chance that it plays on into the next eight bars. After eight without it, it's back.
+@export_range(0.0, 1.0) var theme_share: float = 0.6
+## The heartbeat at no health at all; it comes in under this share of it.
+@export var hurt_db: float = 0.0
+@export_range(0.05, 0.9) var hurt_below: float = 0.35
+
 @export_group("Fades")
 @export var fade_in: float = 1.6
 @export var fade_out: float = 4.0
@@ -71,3 +80,6 @@ extends Resource
 ## The layers dip by this much while a stinger rings, so it reads.
 @export var stinger_duck_db: float = -6.0
 @export var stinger_duck_time: float = 1.6
+## The last phrase of a wave has the floor for longer.
+@export var ending_duck_db: float = -22.0
+@export var ending_duck_time: float = 4.5

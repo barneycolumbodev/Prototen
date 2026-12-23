@@ -14,7 +14,7 @@ extends CharacterBody3D
 @export var snatch_config: SnatchConfig = preload("res://data/player/snatch_default.tres")
 @export var body_config: PlayerBodyConfig = preload("res://data/player/body_default.tres")
 ## Installed parts (docs/design.md §3). The loadout screen replaces this in M2.
-@export var loadout: BodyLoadout = preload("res://data/body/loadout_default.tres")
+@export var loadout: BodyLoadout = load("res://data/body/loadout_default.tres") as BodyLoadout
 ## The body as numbers: frame + parts (stats, mass, power, heat).
 var body: BodyModel
 ## The visible suit. Bare controller tests omit the weapon rig and avatar.

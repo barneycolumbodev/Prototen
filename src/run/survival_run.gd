@@ -17,7 +17,7 @@ signal boss_defeated
 
 const BETWEEN_WAVE_HEAL_FRAC: float = 0.45
 
-var config: SurvivalConfig = preload("res://data/run/survival.tres")
+var config: SurvivalConfig = load("res://data/run/survival.tres") as SurvivalConfig
 var level: Node3D
 var player: Player
 var spawn_config: RollingSpawnConfig

@@ -20,7 +20,7 @@ signal begin_requested(scene_path: String)
 signal survival_requested(doctrine: Doctrine, gun: WeaponData, active: ActivePartData)
 
 const CONFIG_PATH: String = "res://data/levels/main_menu.tres"
-const DEFAULT_LOADOUT: BodyLoadout = preload("res://data/body/loadout_default.tres")
+static var DEFAULT_LOADOUT: BodyLoadout = load("res://data/body/loadout_default.tres") as BodyLoadout
 ## Maps Begin can start (scene path, name).
 const MAPS: Array[Array] = [
 	["res://src/levels/chinatown/chinatown.tscn", "Chinatown docks"],

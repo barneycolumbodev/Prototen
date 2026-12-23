@@ -4,7 +4,9 @@ extends RefCounted
 ## part ids) and loads it when the game starts. Tests and cloud captures
 ## don't read or write it, so they always see the default loadout.
 
-const LIBRARY: PartLibrary = preload("res://data/body/part_library.tres")
+## Not a preload: the parts' own scripts lead back here, and then it depends on
+## which script is compiled first whether any of them compiles.
+static var LIBRARY: PartLibrary = load("res://data/body/part_library.tres") as PartLibrary
 const DEFAULT_PATH: String = "res://data/body/loadout_default.tres"
 ## Presets on the loadout screen, in order.
 const PRESETS: Array[String] = [

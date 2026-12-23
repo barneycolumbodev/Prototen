@@ -20,7 +20,9 @@ extends Node3D
 ## - Blasts (grenades, the drone): fireball, smoke, dust ring, scorch (ExplosionFx).
 
 const MAX_HOLES: int = 24
-const MAX_STATIC_HOLES: int = 128
+const MAX_STATIC_HOLES: int = 256
+## SurfaceMaterial.mark of torn wood.
+const SPLINTER: int = 1
 const MAX_SHELLS: int = 24
 const MAX_HULLS: int = 10
 const MAX_FIRES: int = 6
@@ -308,6 +310,15 @@ func blade_strike(at: Vector3, normal: Vector3, forward: Vector3) -> void:
 	_emit(&"splinters", at, kick, Color(0.45, 0.42, 0.38), 8, 0.76)
 
 
+## A lamp shot out (BreakableLamps): its filament flares, and glass comes down.
+func lamp_burst(at: Vector3, dir: Vector3, color: Color) -> void:
+	if not enabled:
+		return
+	_emit(&"sparks", at, (dir + Vector3.UP * 0.4).normalized(), color.lerp(Color(1.0, 0.9, 0.7), 0.6), 22, 0.7)
+	_emit(&"glass", at, (dir * 0.6 + Vector3.DOWN).normalized(), Color(0.85, 0.88, 0.9), 16, 0.5)
+	_emit(&"smoke", at, Vector3.UP, Color(0.7, 0.7, 0.7, 0.2), 4, 0.8)
+
+
 ## Railgun vent: steam and heat haze rising off the rails (rate-limited).
 func vent_steam(at: Vector3, up: Vector3, strength: float = 1.0) -> void:
 	if not enabled:
@@ -532,17 +543,24 @@ func bullet_hole(target: Node3D, point: Vector3, normal: Vector3, s: SurfaceMate
 	var up: Vector3 = Vector3.UP if absf(normal.y) < 0.95 else Vector3.RIGHT
 	var x: Vector3 = up.cross(normal).normalized().rotated(normal, _rng.randf() * TAU)
 	var y: Vector3 = normal.cross(x)
-	var r: float = s.decal_radius * size_scale * _rng.randf_range(0.85, 1.2) * 2.0
-	var xform: Transform3D = Transform3D(Basis(x * r, y * r, normal), point + normal * 0.0015)
+	var across: float = size_scale * _rng.randf_range(0.85, 1.2) * 2.0
 	if not _is_dynamic(target):
+		if s.mark == SPLINTER:
+			x = up.cross(normal).normalized().rotated(normal, _rng.randf_range(-0.12, 0.12))  # along the grain
+			y = normal.cross(x)
+		var w: float = s.mark_radius * across
 		var i: int = _static_next
 		_static_next = (_static_next + 1) % MAX_STATIC_HOLES
-		_static_mm.set_instance_transform(i, xform)
-		_static_mm.set_instance_color(i, s.decal_color)
+		_static_mm.set_instance_transform(i, Transform3D(Basis(x * w, y * w, normal), point + normal * 0.002))
+		var bare: Color = s.mark_color.srgb_to_linear() * Gore.lamp_light(point + normal * 0.3)
+		_static_mm.set_instance_color(i, Color(bare, 1.0))
+		_static_mm.set_instance_custom_data(i, Color(s.mark, 0, 0, 0))
 		if i + 1 > _static_mm.visible_instance_count:
 			_static_mm.visible_instance_count = i + 1
 		_static_pos[i] = point
 		return
+	var r: float = s.decal_radius * across
+	var xform: Transform3D = Transform3D(Basis(x * r, y * r, normal), point + normal * 0.0015)
 	var q: MeshInstance3D = _holes[_hole_next]
 	if not is_instance_valid(q):
 		q = _new_hole()
@@ -814,6 +832,7 @@ func _build_holes() -> void:
 	_static_mm = MultiMesh.new()
 	_static_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_static_mm.use_colors = true
+	_static_mm.use_custom_data = true
 	_static_mm.mesh = _hole_mesh
 	_static_mm.instance_count = MAX_STATIC_HOLES
 	_static_mm.visible_instance_count = 0
@@ -825,13 +844,9 @@ func _build_holes() -> void:
 	mmi.multimesh = _static_mm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.top_level = true
-	var m: StandardMaterial3D = StandardMaterial3D.new()
-	m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
-	m.albedo_texture = _hole_tex
-	m.vertex_color_use_as_albedo = true
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-	m.alpha_scissor_threshold = 0.4
-	m.roughness = 1.0
+	var m: ShaderMaterial = ShaderMaterial.new()
+	m.shader = preload("res://src/vfx/impact_marks.gdshader")
+	m.set_shader_parameter(&"atlas", preload("res://assets/vfx/impact_marks.png"))
 	mmi.material_override = m
 	add_child(mmi)
 
