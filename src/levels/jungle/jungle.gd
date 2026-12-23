@@ -154,6 +154,8 @@ func _build_map_meshes() -> void:
 	_terrain_far_material.render_priority = WORLD_PRIORITY + WORLD_BUCKETS - 1
 	foliage_material = _foliage(albedo_arr, sun_dir, look.foliage_fade_start, look.foliage_fade_end)
 	grass_material = _foliage(albedo_arr, sun_dir, look.grass_fade_start, look.grass_fade_end)
+	_on_heat()
+	Settings.adaptive.heat_changed.connect(_on_heat)
 	water_material = ShaderMaterial.new()
 	water_material.shader = preload("res://src/levels/jungle/paddy_water.gdshader")
 	water_material.render_priority = WORLD_PRIORITY + WORLD_BUCKETS
@@ -200,6 +202,13 @@ func _build_map_meshes() -> void:
 	var cfg: NightAtmosphereConfig = load(atmos_config_path()) as NightAtmosphereConfig
 	if cfg and cfg.sun_shadows and not ("--no-sun-shadows" in OS.get_cmdline_user_args()):
 		_build_shadow_proxies()
+
+
+## A hot phone keeps the near grass only (HeatGuard, its last step).
+func _on_heat() -> void:
+	var share: float = look.grass_when_hot if Settings.adaptive.gives_up(HeatGuard.Step.FOLIAGE) else 1.0
+	grass_material.set_shader_parameter(&"fade_start", look.grass_fade_start * share)
+	grass_material.set_shader_parameter(&"fade_end", look.grass_fade_end * share)
 
 
 func set_shadow_lift(keep: float) -> void:

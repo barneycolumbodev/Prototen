@@ -30,6 +30,8 @@ extends Resource
 ## ...and grass clumps.
 @export var grass_fade_start: float = 26.0
 @export var grass_fade_end: float = 38.0
+## The part of the grass distances that's left on a phone that got hot.
+@export var grass_when_hot: float = 0.6
 
 @export_group("Water")
 ## The mud under the paddy water, and the sky's tint on it.

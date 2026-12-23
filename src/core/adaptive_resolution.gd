@@ -10,6 +10,12 @@ extends Node
 ## while: step back up toward the player's chosen render scale. Never below
 ## MIN_SCALE. Off in the pause menu (Render scale: fixed), and held still
 ## during benchmarks.
+##
+## Two more things live off the same windows: the frame rate the phone can
+## hold evenly (FramePacer) and what a hot phone gives up (HeatGuard).
+
+## HeatGuard took something away or gave it back; `gives_up` says what.
+signal heat_changed
 
 const WINDOW: float = 0.75
 const MIN_SCALE: float = 0.6
@@ -28,6 +34,8 @@ const BUDGET_SHARE: float = 0.88
 ## wouldn't bring it back, only blur the picture (2026-11-12: the owner saw
 ## 45 fps at 70 % and at the 60 % floor alike, and a grainier image).
 const GPU_BUSY: float = 0.75
+## Seconds between two questions to Android about its temperature.
+const HEAT_ASK: float = 5.0
 ## A GPU this far under budget may climb back up even while frames miss.
 const GPU_IDLE: float = 0.6
 
@@ -41,6 +49,14 @@ var scale: float = 1.0
 ## and the map's benchmark. Both still need it at a fixed render scale.
 var frame_seconds: float = 0.0
 var _last_us: int = 0
+var pacer: FramePacer = FramePacer.new()
+var heat: HeatGuard = HeatGuard.new()
+## Pause → Display → Steady frames.
+var steady: bool = true
+## Is there a fight on? MusicDirector says (this autoload can't ask it).
+var fight: bool = false
+var _heat_ask: float = 0.0
+var _status: int = -1
 
 var _t: float = 0.0
 var _gpu_sum: float = 0.0
@@ -64,9 +80,29 @@ func reset() -> void:
 	_clear_window()
 	_calm_windows = 0
 	_settle = SETTLE_TIME
+	pacer.reset(Settings.max_fps)
+	pacer.refresh = DisplayServer.screen_get_refresh_rate()
+	heat.new_map()
 	if not held:
-		scale = max_scale
+		scale = top_scale()
 		_apply()
+		_apply_rate()
+
+
+## The most resolution there is now: the player's, or a step less when hot.
+func top_scale() -> float:
+	if heat.level >= HeatGuard.Step.SCALE and max_scale > MIN_SCALE:
+		return maxf(MIN_SCALE, _snap_down(max_scale, max_scale))
+	return max_scale
+
+
+## Has a hot phone given this up?
+func gives_up(step_name: HeatGuard.Step) -> bool:
+	return heat.level >= step_name
+
+
+func _apply_rate() -> void:
+	Engine.max_fps = pacer.rate if steady else Settings.max_fps
 
 
 func configure(on: bool, user_scale: float) -> void:
@@ -75,7 +111,12 @@ func configure(on: bool, user_scale: float) -> void:
 		_calm_windows = 0
 	enabled = on
 	max_scale = user_scale
-	scale = user_scale if not on else minf(scale, user_scale)
+	scale = top_scale() if not on else minf(scale, top_scale())
+	if steady != Settings.steady_frames or pacer.limit != Settings.max_fps:
+		steady = Settings.steady_frames
+		pacer.reset(Settings.max_fps)
+	if not held:
+		_apply_rate()
 	if not held and not is_equal_approx(get_tree().root.scaling_3d_scale, scale):
 		_apply()
 
@@ -98,7 +139,7 @@ func _process(_delta: float) -> void:
 	var now: int = Time.get_ticks_usec()
 	frame_seconds = (now - _last_us) * 0.000001 if _last_us else 0.0
 	_last_us = now
-	if not enabled or held or Loading.active or get_tree().paused or frame_seconds <= 0.0:
+	if held or Loading.active or get_tree().paused or frame_seconds <= 0.0:
 		return
 	# Keep a single load stall from dominating a whole control window.
 	var delta: float = minf(frame_seconds, 0.1)
@@ -117,12 +158,31 @@ func _process(_delta: float) -> void:
 	var frame: float = _t * 1000.0 / _n
 	_clear_window()
 	var budget: float = frame_budget_ms()
-	var next: float = clampf(step(scale, gpu, frame, budget, _calm_windows), MIN_SCALE, max_scale)
-	_calm_windows = _calm_windows + 1 if is_calm(gpu, frame, budget) else 0
-	if not is_equal_approx(next, scale):
-		scale = next
-		_calm_windows = 0
+	if enabled:
+		var next: float = clampf(step(scale, gpu, frame, budget, _calm_windows), MIN_SCALE, top_scale())
+		_calm_windows = _calm_windows + 1 if is_calm(gpu, frame, budget) else 0
+		if not is_equal_approx(next, scale):
+			scale = next
+			_calm_windows = 0
+			_apply()
+	_pace(gpu, frame, budget)
+
+
+## The slower things, from the same window: an even rate, and the heat.
+func _pace(gpu: float, frame: float, budget: float) -> void:
+	var cpu: float = (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
+	if steady:
+		var pixels_help: bool = enabled and scale > MIN_SCALE + 0.001 and (gpu <= 0.0 or gpu > budget * BUDGET_SHARE * GPU_BUSY)
+		if pacer.window(WINDOW, frame, maxf(cpu, gpu), pixels_help, fight):
+			_apply_rate()
+	_heat_ask -= WINDOW
+	if _heat_ask <= 0.0:
+		_heat_ask = HEAT_ASK
+		_status = HeatGuard.thermal_status()
+	if heat.window(WINDOW, maxf(cpu, gpu / (scale * scale)), 1000.0 / Settings.max_fps, fight, Settings.bloom, _status):
+		scale = minf(scale, top_scale())
 		_apply()
+		heat_changed.emit()
 
 
 func frame_budget_ms() -> float:

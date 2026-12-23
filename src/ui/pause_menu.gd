@@ -39,6 +39,7 @@ const HELP: Dictionary[String, String] = {
 	"gore": "Standard shows blood. Maximum also enables dismemberment.",
 	"tips": "Replay Survival tips when they next apply. Keeps your Boot camp progress.",
 	"fps": "On a 120 Hz phone, try 40 fps if 60 feels uneven.",
+	"steady": "Drops to an even 40 or 30 fps when the phone can't hold the frame cap, and goes back up when it can.",
 	"adaptive": "Auto lowers the 3D resolution when frames take too long.",
 	"scale": "Lower values reduce GPU load. Menus and the HUD stay sharp.",
 	"bloom": "Add a glow around bright lights. This uses more GPU time.",
@@ -334,6 +335,7 @@ func _build() -> void:
 	_pages[Page.HUD].add_child(_preview)
 
 	_add(Page.DISPLAY, "fps", "Frame cap", Settings.cycle_max_fps)
+	_add(Page.DISPLAY, "steady", "Steady frames", Settings.toggle_steady_frames)
 	_add(Page.DISPLAY, "adaptive", "Resolution", Settings.toggle_adaptive_resolution)
 	_add(Page.DISPLAY, "scale", "Render scale", Settings.cycle_render_scale)
 	_add(Page.DISPLAY, "bloom", "Bloom", Settings.toggle_bloom)
@@ -517,7 +519,7 @@ func _step(id: String, action: Callable, direction: int) -> void:
 	RunUi.click()
 	if id == "look_speed":
 		Settings.step_look_sensitivity(direction)
-	elif id in ["adaptive", "bloom", "renderer", "overlay", "sticks"]:
+	elif id in ["steady", "adaptive", "bloom", "renderer", "overlay", "sticks"]:
 		action.call()
 	else:
 		action.call(direction)
@@ -564,6 +566,7 @@ func _refresh() -> void:
 	_value("scale", ("Up to %d%%" if Settings.adaptive_resolution else "%d%%") % roundi(Settings.render_scale * 100.0))
 	_value("adaptive", "Auto" if Settings.adaptive_resolution else "Fixed")
 	_value("fps", "%d fps" % Settings.max_fps)
+	_value("steady", "On" if Settings.steady_frames else "Off")
 	var pace_now: int = Settings.current_pacing_mode()
 	var pace_next: int = Settings.next_start_pacing_mode()
 	_value("pacing", Settings.pacing_name(pace_next) + (" on restart" if pace_next != pace_now else ""))
