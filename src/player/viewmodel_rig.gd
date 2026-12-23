@@ -84,6 +84,11 @@ var _speedloader: Node3D
 var _speedloader_rest: Vector3
 var _lever: Node3D
 var _lever_rest: Transform3D
+## A flamethrower's grip levers: the fuel valve (RT) and the igniter (LT).
+var _valve: Node3D
+var _valve_rest: Transform3D
+var _igniter: Node3D
+var _igniter_rest: Transform3D
 var _bolt: Node3D
 var _bolt_rest: Vector3
 var _hammer: Node3D
@@ -270,6 +275,10 @@ func ensure_loaded() -> void:
 			_speedloader = model.find_child("speedloader", true, false) as Node3D
 		if _lever == null:
 			_lever = model.find_child("lever", true, false) as Node3D
+		if _valve == null:
+			_valve = model.find_child("valve_lever", true, false) as Node3D
+		if _igniter == null:
+			_igniter = model.find_child("igniter_lever", true, false) as Node3D
 		if _bolt == null:
 			_bolt = model.find_child("bolt", true, false) as Node3D
 		if _hammer == null:
@@ -304,6 +313,10 @@ func ensure_loaded() -> void:
 		_handle_rest = _handle.position
 	if _lever:
 		_lever_rest = _lever.transform
+	if _valve:
+		_valve_rest = _valve.transform
+	if _igniter:
+		_igniter_rest = _igniter.transform
 	if _bolt:
 		_bolt_rest = _bolt.position
 	if _hammer:
@@ -433,6 +446,8 @@ func unload_models() -> void:
 	_crane = null
 	_speedloader = null
 	_lever = null
+	_valve = null
+	_igniter = null
 	_bolt = null
 	_hammer = null
 	_load_round = null
@@ -470,6 +485,10 @@ func has_part(part_name: StringName) -> bool:
 	match part_name:
 		&"lever":
 			return _lever != null
+		&"valve_lever":
+			return _valve != null
+		&"igniter_lever":
+			return _igniter != null
 		&"bolt":
 			return _bolt != null
 		&"hammer":
@@ -602,6 +621,14 @@ func set_cover_open(angle_deg: float, hinge: Vector3) -> void:
 func set_lever(angle_deg: float, hinge: Vector3) -> void:
 	if _lever:
 		_lever.transform = _hinged(angle_deg, hinge) * _lever_rest
+
+
+## A flamethrower's grip levers, 0 (out) to 1 (pulled in).
+func set_fuel_levers(valve: float, igniter: float, d: WeaponData) -> void:
+	if _valve:
+		_valve.transform = _hinged(d.lever_squeeze_deg * valve, d.valve_hinge) * _valve_rest
+	if _igniter:
+		_igniter.transform = _hinged(d.lever_squeeze_deg * igniter, d.igniter_hinge) * _igniter_rest
 
 
 func lever_transform() -> Transform3D:

@@ -99,6 +99,9 @@ var charred: float = 0.0
 ## Plasma (docs/design.md §4.9): seconds left of burning agony (he runs
 ## blind, flails and screams, and doesn't fight), and when he next lurches.
 var agony: float = 0.0
+## Unlit fuel has soaked him once already; gobs until the next hit marker.
+var _drenched: bool = false
+var _fuel_mark: float = 0.0
 var _agony_turn: float = 0.0
 var _agony_cry: float = 0.0
 var _spread_check: float = 0.0
@@ -2158,15 +2161,19 @@ func on_plasma_graze(part: HitboxPart, hit: BallisticHit, charge: float, pd: Pla
 func ignite(part: HitboxPart, hit: BallisticHit, seconds: float, dps: float, agony_s: float) -> void:
 	if not alive:
 		return
-	var first: bool = burn_left <= 0.0
-	burn_left = maxf(burn_left, seconds)
-	burn_dps = maxf(burn_dps, dps)
 	charred = minf(charred + 0.12, 1.0)
-	body.set_char(charred)
 	var on: Node3D = part
 	if on == null:
 		on = body
 	Fx.burn_at(on, hit.point, hit.normal, seconds, true)
+	_catch_fire(seconds, dps, agony_s)
+
+
+func _catch_fire(seconds: float, dps: float, agony_s: float) -> void:
+	var first: bool = burn_left <= 0.0
+	burn_left = maxf(burn_left, seconds)
+	burn_dps = maxf(burn_dps, dps)
+	body.set_char(charred)
 	if agony_s <= 0.0 or boss:
 		return
 	var was: float = agony
@@ -2181,6 +2188,58 @@ func ignite(part: HitboxPart, hit: BallisticHit, seconds: float, dps: float, ago
 		_agony_turn = 0.0
 	if first or was <= 0.0:
 		_agony_cry = 0.0
+
+
+## Burning fuel on him (FuelFire, docs/design.md §4.18): `soak` is all he has on
+## him now, `gobs` how much of it just landed, `flash` when he only now goes up.
+## The more there is on him the hotter and longer he burns.
+func on_burning_fuel(hit: BallisticHit, soak: float, gobs: float, flash: bool, fd: FuelData) -> void:
+	if not alive or (boss and (boss.phase == BossBrain.Phase.INTRO or boss.is_down())):
+		return
+	last_hit = hit
+	if gobs > 0.9:
+		_alerted_by(hit.shooter)
+		velocity += Vector3(hit.direction.x, 0.0, hit.direction.z) * fd.push * (0.3 if boss else 1.0)
+	var share: float = fd.boss_scale if boss else 1.0
+	if flash:
+		charred = minf(charred + 0.12 + 0.3 * soak, 1.0)
+		Sfx.play_at(&"flamethrower_whoosh", hit.point, -5.0 + 5.0 * soak, 0.08)
+		speak(&"burning")
+	_catch_fire(lerpf(fd.burn_time.x, fd.burn_time.y, soak), lerpf(fd.burn_dps.x, fd.burn_dps.y, soak) * share,
+			lerpf(fd.agony_time.x, fd.agony_time.y, soak))
+	var hurt: float = (fd.contact_damage * minf(gobs, 1.0) + (fd.flash_damage * soak if flash else 0.0)) * share
+	scorch(hurt)
+	_fuel_mark -= gobs
+	if alive and (flash or _fuel_mark <= 0.0):
+		_fuel_mark = 3.0
+		EventBus.target_hit.emit(&"hit", hit)
+	if boss:
+		boss.on_hurt(hurt, hit)
+
+
+## Unlit fuel on him: his clothes go dark with it, and he knows what comes next.
+func on_fuel(hit: BallisticHit, soak: float) -> void:
+	if not alive:
+		return
+	_alerted_by(hit.shooter)
+	body.set_char(maxf(charred, soak * 0.42))
+	suppression = maxf(suppression, soak * 0.8)
+	morale -= 0.02
+	if soak >= 0.5 and not _drenched:
+		_drenched = true
+		morale -= 0.25
+		_callout(&"pinned")
+
+
+## Heat, a little at a time (standing in burning fuel).
+func scorch(amount: float) -> void:
+	if not alive or (boss and (boss.phase == BossBrain.Phase.INTRO or boss.is_down())):
+		return
+	health -= amount
+	if health <= 0.0:
+		die(last_hit, &"chest", &"burn")
+		if last_hit:
+			EventBus.target_hit.emit(&"kill", last_hit)
 
 
 ## Takes off the piece nearest a plasma hit, cauterised: whole and burning,
@@ -3607,6 +3666,8 @@ func _move(delta: float, rescue_velocity: Vector3 = Vector3.INF) -> void:
 			want = bv
 	if rescue_velocity.is_finite():
 		want = rescue_velocity
+	if burn_left <= 0.0 and want != Vector3.ZERO and _knock.length_squared() < 0.01:
+		want = FuelFire.steer(global_position, want)
 	if stun_left > 0.0:
 		want = Vector3.ZERO
 	if want == Vector3.ZERO and absf(velocity.x) < 0.001 and absf(velocity.z) < 0.001 \

@@ -16,6 +16,7 @@
  "tests/scene/test_enemies.gd": 7.8,
  "tests/scene/test_enemy_voice.gd": 1.3,
  "tests/scene/test_fenrir.gd": 2.1,
+ "tests/scene/test_flamethrower.gd": 2.9,
  "tests/scene/test_flamer.gd": 1.4,
  "tests/scene/test_gauss_arm.gd": 5.7,
  "tests/scene/test_glock22.gd": 1.2,

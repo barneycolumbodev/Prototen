@@ -25,6 +25,7 @@ const TIPS: Dictionary[StringName, Array] = {
 	&"whip_steer": ["FREE STEERING", "Hold LT and move the right stick. Sweep quickly to build momentum."],
 	&"whip_angle": ["DIRECTIONAL LASH", "Hold LT. Point the stick to a starting side, then tap RT to lash across the centre."],
 	&"whip_curve": ["FOLLOW THROUGH", "Move the stick with LT held as the lash crosses the centre. Try curving the return."],
+	&"flamethrower": ["FLAMETHROWER", "Hold RT to pour fire. D-pad up shuts the igniter: soak men and floors first, then hold LT with RT to light it all. Your own fire burns you too."],
 	&"low_health": ["HURT", "Get out of sight. Health comes back once you stop taking hits."],
 }
 
@@ -110,6 +111,8 @@ func _process(delta: float) -> void:
 		_watch_whip()
 	if player and not player.dead and player.health_fraction() < config.low_health:
 		trigger(&"low_health")
+	if player and player.weapon().data.fuel != null:
+		trigger(&"flamethrower")
 	if showing != &"":
 		_left -= delta
 		if _left <= 0.0:

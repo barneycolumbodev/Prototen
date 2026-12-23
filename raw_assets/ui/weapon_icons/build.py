@@ -42,9 +42,13 @@ GUNS = {
     "bolter": "assets/weapons/bolter/bolter.gltf",
     "kestrel": "assets/weapons/kestrel/kestrel.gltf",
     "fenrir": "assets/weapons/fenrir/fenrir.gltf",
+    "flamethrower": "assets/weapons/flamethrower/flamethrower.gltf",
 }
 # Parts left out of the icon (shown only in some states in game).
 HIDE = {"lens", "reticle", "load_round", "plasma_core", "mag_rounds", "speedloader"}
+
+# The hose hangs down out of the frame: the gun alone reads better.
+HIDE_FOR = {"flamethrower": {"magazine"}}
 
 
 def render(name, path, out_dir, w, h):
@@ -53,7 +57,8 @@ def render(name, path, out_dir, w, h):
     bpy.ops.import_scene.gltf(filepath=path)
     meshes = [o for o in scene.objects if o.type == "MESH"]
     for o in meshes:
-        if o.name.split(".")[0] in HIDE:
+        part = o.name.split(".")[0]
+        if part in HIDE or part in HIDE_FOR.get(name, ()):
             o.hide_render = True
     lo = Vector((1e9, 1e9, 1e9))
     hi = Vector((-1e9, -1e9, -1e9))

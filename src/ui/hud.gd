@@ -49,6 +49,7 @@ class AmmoPanel:
 	const W := 244.0
 	const H := 54.0
 	var rounds := -1
+	var figure := ""
 	var capacity := 0
 	var reserve_text := ""
 	var accent := Instrument.PAPER
@@ -78,6 +79,12 @@ class AmmoPanel:
 		rounds = loaded
 		capacity = m.capacity()
 		reserve_text = "∞" if w.data.infinite_reserve else str(reserve)
+		figure = str(loaded)
+		if w.data.fuel:
+			# A tank is read in hundredths; the reserve in tanks.
+			figure = str(ceili(loaded * 100.0 / maxf(m.capacity(), 1.0)))
+			if not w.data.infinite_reserve:
+				reserve_text = "%.1f" % (float(reserve) / w.data.magazine_size)
 		icon = w.data.icon
 		special = ""
 		queue_redraw()
@@ -117,7 +124,7 @@ class AmmoPanel:
 		var notches := capacity if capacity <= 32 else 10
 		for i: int in range(1, notches):
 			draw_rect(Rect2(roundf(10 + track * i / notches), 45, 2, 3), Instrument.INK)
-		draw_string(Instrument.FACE, Vector2(102, 38), str(rounds), HORIZONTAL_ALIGNMENT_RIGHT, 72, 40, accent)
+		draw_string(Instrument.FACE, Vector2(102, 38), figure, HORIZONTAL_ALIGNMENT_RIGHT, 72, 40, accent)
 		if reserve_text == "∞":
 			draw_string(ThemeDB.fallback_font, Vector2(W - 48, 33), reserve_text, HORIZONTAL_ALIGNMENT_CENTER, 40, 28, Instrument.STEEL)
 		else:
@@ -780,6 +787,16 @@ func _update_shell(delta: float) -> void:
 			_last_shell_text = label
 			_shell.text = label
 			_shell.modulate = tint
+		return
+	if weapon.data.fuel:
+		# The igniter: open, everything that leaves is burning; shut, LT lights it.
+		var burning: bool = weapon.fuel_lit()
+		var fuel_txt: String = "↑  IGNITER  LIT" if not weapon.igniter_shut else ("IGNITER  HELD" if burning else "↑  FUEL ONLY  ·  LT LIGHTS")
+		_shell.visible = true
+		if fuel_txt != _last_shell_text:
+			_last_shell_text = fuel_txt
+			_shell.text = fuel_txt
+		_shell.modulate = Color(1.0, 0.62, 0.28) if burning else Color(0.86, 0.78, 0.55)
 		return
 	var loaded: AmmoData = weapon.chamber_ammo()
 	var show_shell: bool = loaded != null

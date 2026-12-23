@@ -3,7 +3,7 @@ extends Node
 ## The player's guns (docs/m1-gunplay-plan.md). Holds a small loadout (the
 ## suppressed pistol, the MG42, the Saiga-12K, the RC-6 rail carbine, the M14/P, the MP5, the switched Glock 22, the M32A1,
 ## the Governor lever action, the SL-9 Slagger plasma pistol, the Steyr AUG, the SPAS-12 pump gun, the
-## .44 Magnum revolver, MP40, bolter, SCAR-UH Fenrir and AMR-50 Kestrel), one viewmodel
+## .44 Magnum revolver, MP40, bolter, SCAR-UH Fenrir, AMR-50 Kestrel and Type 1-1 flamethrower), one viewmodel
 ## rig per gun. Reads the
 ## controller, runs the active gun's GunMechanism, fires rounds through
 ## Ballistics from the eye (so the round goes exactly where the crosshair or
@@ -135,6 +135,7 @@ const CHAMBER_SPENT: int = 2
 	preload("res://data/weapons/bolter.tres"),
 	preload("res://data/weapons/fenrir.tres"),
 	preload("res://data/weapons/kestrel.tres"),
+	preload("res://data/weapons/flamethrower.tres"),
 ]
 @export var rig_paths: Array[NodePath] = [^"../Head/Camera3D/Viewmodel", ^"../Head/Camera3D/ViewmodelMG42",
 		^"../Head/Camera3D/ViewmodelSaiga", ^"../Head/Camera3D/ViewmodelRail", ^"../Head/Camera3D/ViewmodelM14",
@@ -142,7 +143,8 @@ const CHAMBER_SPENT: int = 2
 		^"../Head/Camera3D/ViewmodelGovernor", ^"../Head/Camera3D/ViewmodelSlagger",
 		^"../Head/Camera3D/ViewmodelAUG", ^"../Head/Camera3D/ViewmodelSPAS12", ^"../Head/Camera3D/ViewmodelMagnum",
 		^"../Head/Camera3D/ViewmodelMP40", ^"../Head/Camera3D/ViewmodelBolter",
-		^"../Head/Camera3D/ViewmodelFenrir", ^"../Head/Camera3D/ViewmodelKestrel"]
+		^"../Head/Camera3D/ViewmodelFenrir", ^"../Head/Camera3D/ViewmodelKestrel",
+		^"../Head/Camera3D/ViewmodelFlamethrower"]
 @export var input_enabled: bool = true
 @export var wheel_config: WeaponWheelConfig = preload("res://data/input/weapon_wheel.tres")
 
@@ -260,6 +262,10 @@ var _plasma_voice: AudioStreamPlayer
 var _plasma_full_sound: float = 0.0
 var _plasma_rumble: float = 0.0
 var _plasma_flash: float = 0.0
+## Fuel (WeaponData.fuel): the igniter is shut (D-pad up), so RT pours unlit
+## fuel and LT lights it. `FuelHose` has the levers, the nozzle flame and the roar.
+var igniter_shut: bool = false
+var _hose: FuelHose
 ## Lever action (WeaponData.lever_action): wait before the stroke starts
 ## (-1 none), progress through it (0..1, -1 = lever home), whether the hammer
 ## is down (fired, not yet cocked), and the beats already played this stroke.
@@ -408,6 +414,12 @@ func select_ammo(step: int) -> void:
 	if step != 0 and data.underbarrel:
 		if mechanism.toggle_underbarrel():
 			_play(&"cant", -5.0)
+		return
+	if step != 0 and data.fuel:
+		igniter_shut = not igniter_shut
+		_play(&"igniter", -4.0)
+		motion.jolt(Vector3(0, 0.001, 0), Vector3(0, 0, 0.8))
+		Rumble.play(&"light_tap")
 		return
 	if not has_shell_types() or step == 0:
 		return
@@ -1810,6 +1822,10 @@ func _process(delta: float) -> void:
 		_update_pump(delta, s)
 	if data.plasma:
 		_update_plasma(delta, s)
+	if data.fuel:
+		_update_hose(delta, s)
+	elif _hose:
+		_hose.shut()
 	s.rig.update_reload(mechanism, delta, h_e)
 	_update_laser(s)
 	_update_smoke(delta, s)
@@ -2067,6 +2083,12 @@ func _fire(secondary: bool = false) -> void:
 		var to_aim: Vector3 = (_view_point(eye.origin, forward, 400.0) - muzzle.origin).normalized()
 		PlasmaBolts.get_for(self).launch(r, _launch_origin(eye.origin, muzzle.origin),
 				Ballistics.random_in_cone(to_aim, spread, _rng), plasma_shot_charge, _player)
+	elif r.fuel:
+		# Poured, not shot: it leaves with your own way on it.
+		var from_f: Vector3 = _launch_origin(eye.origin, muzzle.origin)
+		var to_f: Vector3 = Ballistics.random_in_cone((_view_point(eye.origin, forward, 60.0) - from_f).normalized(), spread, _rng)
+		var fast: float = r.fuel.speed * lerpf(1.0, r.fuel.braced_speed, ads_visual()) * (r.fuel.overpressure_speed if powered else 1.0)
+		FuelFire.get_for(self).spray(r, from_f, muzzle.origin, to_f * fast + _player.velocity * 0.6, fuel_lit(), _player)
 	elif r.grenade:
 		_launch(r, muzzle.origin, forward)
 	elif r.bolt:
@@ -2129,7 +2151,8 @@ func _fire(secondary: bool = false) -> void:
 	if data.belt_jiggle > 0.0:
 		_belt_shake.kick(Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf_range(0.2, 1.0), _rng.randf_range(-1.0, 1.0)) * data.belt_jiggle)
 
-	Fx.muzzle_flash(muzzle, r, true)
+	if r.fuel == null:
+		Fx.muzzle_flash(muzzle, r, true)
 	if paired:
 		Fx.muzzle_flash(left_muzzle, r, true)
 	if r.blast_smoke > 0.0 or r.barrel_smoke > 0.0:
@@ -2151,7 +2174,7 @@ func _fire(secondary: bool = false) -> void:
 		if (secondary or data.bolt) and r.shotshell:
 			hull = r.hull_color
 		Fx.eject_shell(gun * r.ejection_point, eject_vel, gun.basis, hull)
-	if not r.is_rail():
+	if not r.is_rail() and r.fuel == null:
 		_play_report(r, power, secondary, paired)
 	if r.plasma:
 		_plasma_flash = 1.0
@@ -2193,6 +2216,25 @@ func _on_target_hit(kind: StringName, hit: BallisticHit) -> void:
 ## `r`: weak motor, strong motor, seconds.
 func _rumble(r: Vector3, rank: Rumble.Rank = Rumble.Rank.GEAR) -> void:
 	Rumble.pulse(r, rank)
+
+
+# ------------------------------------------------------------------ fuel (docs/design.md §4.18)
+
+## Fuel leaving now is lit: the igniter is open, or held in with LT.
+func fuel_lit() -> bool:
+	return not igniter_shut or aim_held
+
+
+func _update_hose(delta: float, s: Slot) -> void:
+	if _hose == null:
+		_hose = FuelHose.new()
+		_hose.name = "FuelHose"
+		add_child(_hose)
+		FuelFire.get_for(self).fx.warm()
+	var knife: float = _player.melee.gun_away() if _player.melee else 0.0
+	var ready_now: bool = not stowed and not is_switching() and not is_reloading() and s.rig.visible and knife < 0.5
+	_hose.update(delta, s.rig, data, ready_now and trigger_held and _since_shot < data.fire_interval * 2.5,
+			fuel_lit() and ready_now, ready_now and mechanism.loaded() > 0, mechanism.overdrive_rounds > 0)
 
 
 # ------------------------------------------------------------------ plasma (docs/design.md §4.9)

@@ -42,6 +42,7 @@ POOL = [
     (W, "bolter", ["heavy", "tech"], 0.6, 6, False, "A .75 bolter: every round a rocket that bursts inside what it hits. Built for stronger arms than yours; it fights a weak body.", {}, {}),
     (W, "fenrir", ["precision", "close", "heavy"], 0.8, 4, False, "SCAR-UH Fenrir fires slow, heavy bursts. D-pad up selects the single 10-gauge shot. It reloads on its own.", {}, {}),
     (W, "kestrel", ["precision", "heavy"], 0.8, 4, False, "AMR-50 Kestrel. A semi-auto .50 BMG with a 6× rangefinding scope. Hits hard. Aim for the HK-09 scanner.", {}, {}),
+    (W, "flamethrower", ["close", "heavy"], 0.7, 5, False, "Type 1-1 flamethrower. RT pours burning fuel that sticks to men and floors. D-pad up shuts the igniter: soak them first, light it with LT.", {}, {}),
     # ---------------------------------------------------------- actives (mk1, mk2 overrides)
     (P, "rx9_reflex_overclock", ["precision", "mobility"], 1.0, 1, False, "",
      {"charge_max": 4.0, "world_scale": 0.4, "regen_per_s": 0.3},
@@ -178,7 +179,7 @@ DOCTRINES = [
      ["bw6_fan_shield", "kr5_ram_thrusters", "bl8_breakwater", "pd6_piledriver"], "heavy", "close",
      ["bl8_breakwater", "pd6_piledriver", "dl1_dorsal_load_frame", "tn9_tungsten_cores",
       "hm5_hydraulic_myomer", "sr3_recoil_struts", "pc5_phase_sink", "ch2_cardiac_pump"],
-     ["mg42", "bolter", "spas12", "m32"], (1.0, 0.66, 0.24, 1.0)),
+     ["mg42", "bolter", "spas12", "m32", "flamethrower"], (1.0, 0.66, 0.24, 1.0)),
     ("Marksman", "Every round placed: synaptic accelerator, ballistic eyes, threat graph. Feeds precision and tech.",
      ["sa2_synaptic_accelerator", "ob5_ocular_ballistics", "tg6_threat_graph"],
      ["sx8_urticating_setae", "cw7_crosswire"], "precision", "tech",
