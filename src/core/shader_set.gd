@@ -1,9 +1,10 @@
 class_name ShaderSet
 extends Resource
 ## Every shader in the game, made before anything is drawn and kept for good
-## (docs/performance-pass.md, "Shaders"). `data/shaders/made.tres` has one of
-## each kind of material the game uses and each shader its code makes; the
-## export compiles them into the APK. Written by tools/shaders/harvest.sh.
+## (docs/performance-pass.md, "Shaders"). `data/shaders/made.tres` has a
+## material of each kind the game uses and one for each shader, those made in
+## code too. The export compiles a shader into the APK when it finds it on a
+## material. Written by tools/shaders/harvest.sh; CI adds new files itself.
 ##
 ## This is not only for speed. Godot 4.7.2 locks up for good when a shader is
 ## compiled while all its worker threads are building pipelines: the compiler
@@ -16,7 +17,6 @@ const FOLDERS: Array[String] = ["res://src", "res://assets"]
 static var _kept: Array[Resource] = []
 
 @export var materials: Array[Material] = []
-@export var shaders: Array[Shader] = []
 
 
 ## Jobs that make them all, a few each. Nothing to do the second time.
@@ -25,10 +25,7 @@ static func jobs() -> Array[Callable]:
 	if not _kept.is_empty():
 		return out
 	out.append(func() -> void:
-		var made: ShaderSet = load(MADE) as ShaderSet
-		_kept.append(made)
-		for s: Shader in made.shaders:
-			_wear(s))
+		_kept.append(load(MADE)))
 	var files: Array[String] = []
 	for folder: String in FOLDERS:
 		_find(folder, files)

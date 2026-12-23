@@ -81,9 +81,10 @@ func _material(m: Material) -> void:
 		var s: Shader = (m as ShaderMaterial).shader
 		if s and s.resource_path.is_empty() and not _keys.has(s.code):
 			_keys[s.code] = true
-			var copy: Shader = Shader.new()
-			copy.code = s.code
-			_set.shaders.append(copy)
+			var copy: ShaderMaterial = ShaderMaterial.new()
+			copy.shader = Shader.new()
+			copy.shader.code = s.code
+			_set.materials.append(copy)
 		return
 	var bare: Material = m.duplicate() as Material
 	bare.next_pass = null
