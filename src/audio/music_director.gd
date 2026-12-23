@@ -46,6 +46,8 @@ var _sting_cache: Dictionary[StringName, AudioStream] = {}
 var _sting_duck: float = 0.0
 var _radio_db: float = 0.0
 var _radio_fade: Tween
+## The score stepping back for a threat or a shout (Sfx.music_duck_db).
+var _mix_db: float = 0.0
 var _lowpass: AudioEffectLowPassFilter
 var _lounge_lowpass: AudioEffectLowPassFilter
 var _lounge: Array[AudioStreamPlayer3D] = []
@@ -199,6 +201,9 @@ func step(dt: float) -> void:
 		_player.stop()
 	_step_dilation(dt)
 	_step_lounge(dt)
+	if _mix_db != Sfx.music_duck_db():
+		_mix_db = Sfx.music_duck_db()
+		_apply_volume()
 
 
 func _silent() -> bool:
@@ -329,8 +334,9 @@ func _set_radio_db(db: float) -> void:
 func _apply_volume() -> void:
 	var bus: int = AudioServer.get_bus_index(&"Music")
 	var level: int = clampi(Settings.music_level, 0, LEVEL_DB.size() - 1)
-	AudioServer.set_bus_volume_db(bus, LEVEL_DB[level] + (_radio_db if Settings.radio_level > 0 else 0.0))
+	AudioServer.set_bus_volume_db(bus, LEVEL_DB[level] + (_radio_db if Settings.radio_level > 0 else 0.0) + _mix_db)
 	AudioServer.set_bus_mute(bus, level == 0)
+	_player.stream_paused = level == 0  # three stems nobody hears cost the same as three you do
 
 
 func _make_buses() -> void:
