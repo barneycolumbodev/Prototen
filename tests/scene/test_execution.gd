@@ -108,7 +108,7 @@ func test_the_move_follows_what_he_has() -> void:
 ## Every move, with what it needs, played through frame by frame.
 func test_every_move_plays_to_the_end_and_kills() -> void:
 	const GUNS: Dictionary[String, String] = {"shotgun": "spas12", "rifle": "aug", "long": "aug", "heavy": "mg42", "mg": "mg42",
-		"smg": "mp5", "magnum": "magnum44", "slagger": "slagger", "bolter": "bolter", "amr": "kestrel", "m32": "m32"}
+		"smg": "mp5", "magnum": "magnum44", "slagger": "slagger", "bolter": "bolter", "amr": "kestrel", "m32": "m32", "flame": "flamethrower"}
 	for m: ExecMove in PlayerExecution.moves():
 		var kind: String = String(m.id).get_slice("_", 0)
 		player.global_position = Vector3(0.0, 0.0, 8.0)

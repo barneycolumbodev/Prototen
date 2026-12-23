@@ -1184,3 +1184,15 @@ Design §8.8k. [In the game](previews/hk12_ingame.jpg) · [Piloting it](previews
 - **Listen:** in a crowded fight, can you tell what is about to hurt you (a chop, a machine gun, a boss) from the rest? [Sample](previews/polish3/d2_mix.ogg).
 - **If it's slow:** Pause → Display → Edge smoothing off, and say whether that helps.
 - Notes from the owner:
+
+## 2026-12-23 — The flamethrower (waiting for the owner)
+
+Design §4.18. [On the docks](previews/flamethrower_docks.jpg) · [Poured cold, then lit](previews/flamethrower_wet.jpg) · [Sound](previews/flamethrower_sound_preview.ogg).
+
+- **Get it:** hold Y, point to Special, D-pad right past the bolter. In Survival it can drop from wave 5.
+- **Try:** a short burst across three men. A doorway set alight while they're coming. Fire banked along a wall into a room.
+- **Then D-pad up:** pour a line across a street, wait for them to stand in it, hold LT and tap RT. A grenade or Dragon's Breath lights it too.
+- **Watch the frame rate** with a street on fire, on the docks in the rain most of all. This is the first thing I'd cut back.
+- **Feel:** is it too strong? Is 7.5 s a tank right? Does your own fire hurt you enough, or too much? Is it too heavy?
+- **Listen:** does the roar sit well with voices and music over it?
+- Notes from the owner:

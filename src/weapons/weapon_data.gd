@@ -128,6 +128,18 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 ## here is its hard tip (what it can cross before the warhead goes off).
 @export var bolt: BoltData
 
+@export_group("Fuel")
+## A flamethrower (docs/design.md §4.18): each "round" is a gob of burning
+## fuel poured from the muzzle (FuelFire) instead of a Ballistics round. How it
+## flies, sticks, pools and burns is in the FuelData. D-pad up shuts the
+## igniter: the fuel leaves unlit until LT (the front grip's lever) lights it.
+@export var fuel: FuelData
+## The two grip levers (rig nodes "valve_lever", "igniter_lever"): where each
+## hinges (weapon space) and how far a hand pulls it in.
+@export var valve_hinge: Vector3 = Vector3.ZERO
+@export var igniter_hinge: Vector3 = Vector3.ZERO
+@export_range(-45.0, 45.0) var lever_squeeze_deg: float = 7.0
+
 @export_group("Wield strength")
 ## The usable strength (body stat, after the skeleton's cap) the gun is built
 ## for (docs/design.md §4.15). Below it the gun fights you: recoil, sway, the

@@ -614,6 +614,8 @@ func _act_spray(p: CharacterBody3D, delta: float) -> void:
 
 
 func _apply_flame_tick(p: CharacterBody3D, origin: Vector3, dir: Vector3, reach: float) -> void:
+	# His jet lights fuel the player has poured (docs/design.md §4.18).
+	EventBus.heat.emit(origin + dir * reach * 0.6, reach * 0.4)
 	if not Enemy.target_alive(p):
 		return
 	var target: Vector3 = Enemy.aim_point(p)

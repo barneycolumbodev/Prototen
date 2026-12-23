@@ -790,6 +790,8 @@ func _contact(p: Projectile, res: Dictionary, space: PhysicsDirectSpaceState3D) 
 		collider.call(&"on_ballistic_hit", hit)
 	if w.burn_time > 0.0 and hit.result != BallisticHit.Result.RICOCHET and collider.has_method(&"on_burn"):
 		collider.call(&"on_burn", hit)
+	if w.burn_time > 0.0:
+		EventBus.heat.emit(hit.point, 0.6)
 	EventBus.ballistic_hit.emit(hit)
 	return next_pos
 

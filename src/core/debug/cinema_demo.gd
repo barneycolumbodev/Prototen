@@ -56,7 +56,7 @@ func _place() -> Vector4:
 ## The gun each move was made for, by the start of its name.
 const GUNS: Dictionary[String, String] = {
 	"shotgun": "spas12", "rifle": "aug", "long": "aug", "heavy": "mg42", "mg": "mg42", "smg": "mp5",
-	"magnum": "magnum44", "slagger": "slagger", "bolter": "bolter", "amr": "kestrel", "m32": "m32",
+	"magnum": "magnum44", "slagger": "slagger", "bolter": "bolter", "amr": "kestrel", "m32": "m32", "flame": "flamethrower",
 }
 
 

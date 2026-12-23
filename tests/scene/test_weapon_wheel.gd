@@ -81,7 +81,7 @@ func test_guns_are_grouped_by_category() -> void:
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.SHOTGUNS)), PackedStringArray(["Saiga-12K", "SPAS-12"]))
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.RIFLES)), PackedStringArray(["M14/P", "The Governor", "AUG A1", "SCAR-UH Fenrir"]))
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.HEAVY)), PackedStringArray(["MG42/A", "M32A1 MGL", "AMR-50 Kestrel"]))
-	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.SPECIAL)), PackedStringArray(["RC-6 Lance", "SL-9 Slagger", "Bolter"]))
+	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.SPECIAL)), PackedStringArray(["RC-6 Lance", "SL-9 Slagger", "Bolter", "Type 1-1 Flamethrower"]))
 	var total: int = 0
 	for c: int in PlayerWeapon.wheel_categories():
 		total += weapon.wheel_guns(c).size()

@@ -13,6 +13,10 @@ const OCULARS: Dictionary[String, Vector3] = {
 	"saiga12k": Vector3(-0.1485, 0.074, 0.0148),
 	"kestrel": Vector3(-0.186, 0.103, 0.025),
 }
+# Guns whose atlas is painted all over: the brushed scoring would read as wood grain.
+const PAINTED: Dictionary[String, float] = {
+	"flamethrower": 0.16,
+}
 # Only opaque, stationary finishes. The rig still owns all lamps, loaded
 # rounds, LEDs, reticles, glass, and the separate blood passes on blades.
 const HARDWARE: Array[String] = [
@@ -41,6 +45,8 @@ static func apply_weapon(gun: Node) -> void:
 				m.set_shader_parameter(&"tex_orm", src.roughness_texture)
 				if OCULARS.has(src.resource_name):
 					m.set_shader_parameter(&"ocular", OCULARS[src.resource_name])
+				if PAINTED.has(src.resource_name):
+					m.set_shader_parameter(&"service_wear", PAINTED[src.resource_name])
 				if src.emission_enabled and src.emission_texture:
 					m.set_shader_parameter(&"tex_emission", src.emission_texture)
 					var c: Color = src.emission.srgb_to_linear()

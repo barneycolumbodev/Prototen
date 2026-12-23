@@ -22,6 +22,7 @@ static func moves() -> Array[ExecMove]:
 		ExecMove.make(&"bolter_verdict", g, _bolter, _bolter_verdict, 2.0),
 		ExecMove.make(&"amr_halve", g, _amr, _amr_halve),
 		ExecMove.make(&"m32_gift", g, _m32, _m32_gift, 2.0),
+		ExecMove.make(&"flame_pyre", g, _flame, _flame_pyre, 3.0),
 	]
 
 
@@ -87,8 +88,12 @@ static func _m32(c: ExecContext) -> bool:
 	return ExecKit.gun_id(c) == &"m32" and not c.prone
 
 
+static func _flame(c: ExecContext) -> bool:
+	return c.gun != null and c.gun.fuel != null and _on_knees(c)
+
+
 static func _prone(c: ExecContext) -> bool:
-	return c.gun != null and c.prone
+	return c.gun != null and c.prone and c.gun.fuel == null
 
 
 # ------------------------------------------------------------------ sidearms
@@ -743,3 +748,61 @@ static func _m32_gift(c: ExecContext) -> void:
 	s.cam.shot(1.18, Vector3(0.6, 0.35, 5.4), Vector3(0.0, 0.85, 1.6), 48.0)
 	s.cam.cut(1.2, Vector3(1.0, 1.65, -2.5), Vector3(-0.1, 0.95, 1.4), 54.0)
 	s.cam.shot(2.4, Vector3(1.2, 1.6, -2.9), Vector3(-0.1, 1.05, 1.4), 56.0, &"out")
+
+
+# ------------------------------------------------------------------ the flamethrower
+
+## A boot puts him on his back; the operative stands over him and opens the
+## valve. He burns where he lies.
+static func _flame_pyre(c: ExecContext) -> void:
+	var s: CineStage = c.stage
+	var a: Puppet = c.a
+	var v: Puppet = c.v
+	var fire: FuelFire = FuelFire.get_for(c.player)
+	var fd: FuelData = c.gun.fuel
+	s.length = 3.4
+	ExecKit.close_in(c, CinePose.low_ready({&"look": v.ref(&"head")}), -0.82, 0.3)
+	v.track.key(0.0, CinePose.kneel({&"yaw": 180.0}))
+	ExecKit.kick_over(c, 0.44, 0.84)
+	# A step back from it: this is no weapon for arm's length.
+	a.track.move(0.52, 0.95, {&"root": Vector3(0.0, 0.0, -1.2), &"hips": Vector3(0.0, 0.93, 0.0), &"bend": Vector3(8.0, 0.0, 0.0), &"toe_r": Vector3.ZERO})
+	a.track.step(0.54, 0.9, &"foot_r", Vector3(-0.17, 0.0, -0.2))
+	a.track.move(0.7, 1.05, {&"hand_r": Vector3(-0.22, 0.98, 0.0), &"tool": CineTool.aim(v.ref(&"hips", Vector3(0.0, 0.0, 0.1)))}, &"over")
+	a.track.move(1.2, 1.75, {&"tool": CineTool.aim(v.ref(&"head", Vector3(0.0, 0.0, 0.1))), &"bend": Vector3(11.0, 0.0, 0.0)}, &"lin")
+	a.track.move(1.95, 2.5, {&"tool": CineTool.point(Vector3(0.25, -0.5, 0.85)), &"hand_r": Vector3(-0.2, 1.0, 0.08), &"bend": Vector3(2.0, 0.0, 0.0), &"hips": Vector3(0.0, 0.95, 0.0)})
+	v.track.move(0.9, 1.15, {&"hand_l": v.ref(&"head", Vector3(0.12, 0.1, 0.3)), &"hand_r": v.ref(&"head", Vector3(-0.1, 0.06, 0.32)), &"tremble": 3.0})
+	v.track.move(1.3, 1.45, {&"bend": Vector3(26.0, 0.0, 0.0), &"hand_l": Vector3(0.52, 0.6, -0.3), &"hand_r": Vector3(-0.5, 0.66, -0.2), &"foot_l": Vector3(0.3, 0.2, 0.5), &"tremble": 12.0}, &"out")
+	v.track.move(1.5, 1.75, {&"bend": Vector3(-14.0, 10.0, 0.0), &"hand_l": Vector3(0.3, 0.75, -0.6), &"hand_r": Vector3(-0.62, 0.35, -0.5), &"foot_l": Vector3(0.24, 0.0, 0.7), &"foot_r": Vector3(-0.3, 0.24, 0.45)})
+	v.track.move(1.8, 2.1, {&"bend": Vector3(18.0, -8.0, 0.0), &"hand_l": Vector3(0.5, 0.4, -0.2), &"hand_r": Vector3(-0.3, 0.7, -0.3), &"foot_r": Vector3(-0.24, 0.0, 0.6)})
+	v.track.move(2.2, 2.7, {&"bend": Vector3(2.0, 0.0, 0.0), &"hand_l": Vector3(0.4, 0.12, -0.4), &"hand_r": Vector3(-0.42, 0.12, -0.35), &"tremble": 0.0})
+	s.at(1.2, func() -> void:
+		s.sound(&"flamethrower_ignite", a.muzzle(), 2.0)
+		a.recoil(0.6)
+		s.cam.shake(0.3))
+	var last: Array[float] = [0.0, 0.0]
+	s.during(1.2, 1.9, func(_k: float, d: float) -> void:
+		last[0] -= d
+		if last[0] > 0.0:
+			return
+		last[0] = 0.05
+		var to: Vector3 = a.muzzle() + a.muzzle_dir() * 0.95
+		fire.fx.gush(a.muzzle(), to, fd)
+		fire.fx.splash(to, Vector3.UP, a.muzzle_dir() * 6.0, true, fd)
+		s.cam.shake(0.06))
+	s.at(1.3, func() -> void:
+		s.sound(&"flamethrower_whoosh", v.point(&"chest"), 3.0)
+		s.kill(v, &"chest", Vector3.ZERO, DamageInfo.Type.FIRE, &"death_scream")
+		s.punch(0.05, 0.8))
+	s.during(1.35, 3.4, func(_k: float, d: float) -> void:
+		last[1] -= d
+		if last[1] <= 0.0:
+			last[1] = 0.1
+			fire.fx.body_flames(v.point(&"chest"), Vector3.ZERO, 1.0, 0.8)
+			fire.fx.body_flames(v.point(&"hips"), Vector3.ZERO, 0.8, 0.8)
+		v.enemy.body.set_char(clampf((s.t - 1.4) / 1.3, 0.0, 1.0) * 0.8))
+	s.at(1.9, func() -> void: s.sound(&"flamethrower_stop", a.muzzle(), 0.0))
+	s.at(2.75, func() -> void: s.drop(v))
+	s.cam.shot(0.35, Vector3(1.55, 0.95, -0.7), Vector3(0.0, 0.9, -0.2), 54.0, &"out")
+	s.cam.shot(1.0, Vector3(1.75, 0.85, 0.3), Vector3(0.0, 0.7, -0.2), 54.0)
+	s.cam.shot(1.8, Vector3(1.5, 0.6, 1.35), Vector3(0.0, 0.75, -0.2), 54.0)
+	s.cam.shot(3.2, Vector3(1.75, 0.55, 1.5), Vector3(0.0, 0.8, -0.2), 54.0, &"out")

@@ -693,6 +693,8 @@ func _resolve_bite(damage: float, push: float, reach: float) -> void:
 
 func _move(want: Vector3, delta: float) -> void:
 	if want != Vector3.INF:
+		if alive:
+			want = FuelFire.steer(global_position, want)
 		var accel: float = config.acceleration if alive else 6.0
 		_run_vel = _run_vel.move_toward(want, accel * delta)
 	var vy: float = velocity.y - GRAVITY * delta if (not is_on_floor() or velocity.y > 0.0) else -0.5

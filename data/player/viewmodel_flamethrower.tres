@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ViewmodelConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/player/viewmodel_config.gd" id="1_vm"]
+
+[resource]
+script = ExtResource("1_vm")
+eye_position = Vector3(-0.4, 0.205, -0.2)
+look_target = Vector3(1.0, 0.125, -0.145)
+support_grip = Vector3(0.365, -0.1, 0)
+reload_grip = Vector3(-0.09, -0.01, 0)
+reload_wrist_deg = Vector3(0, 10, 20)
+reload_lift = Vector3(0.0, 0.06, -0.06)
+reload_turn_deg = Vector3(0, 20, -6)

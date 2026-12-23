@@ -209,6 +209,11 @@ func _ready() -> void:
 			mg.room = self
 			mg.shot = arg.trim_prefix("--demo=magnum44:")
 			add_child(mg)
+		elif arg.begins_with("--demo=flamethrower:"):
+			var fd: FlamethrowerDemo = FlamethrowerDemo.new()
+			fd.room = self
+			fd.shot = arg.trim_prefix("--demo=flamethrower:")
+			add_child(fd)
 		elif arg == "--demo=kestrel":
 			var kestrel := preload("res://src/core/debug/kestrel_demo.gd").new()
 			kestrel.room = self

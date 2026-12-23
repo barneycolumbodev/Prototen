@@ -416,6 +416,12 @@ func _start_game(survival_mode: bool = false) -> void:
 			jd.map = self
 			jd.mode = arg.trim_prefix("--demo=")
 			add_child(jd)
+		if arg.begins_with("--demo=flamethrower:"):
+			spawns_on = false
+			var ftd: FlamethrowerDemo = FlamethrowerDemo.new()
+			ftd.map = self
+			ftd.shot = arg.trim_prefix("--demo=flamethrower:")
+			add_child.call_deferred(ftd)
 		if arg == "--demo=clinch_glass":
 			spawns_on = false
 			var cg: ClinchDemo = ClinchDemo.new()

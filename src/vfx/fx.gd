@@ -476,6 +476,8 @@ func _ember_hit(hit: BallisticHit, target: Node3D, reflect: Vector3) -> void:
 ## along. One new fire per 90 ms at most (a shell's embers land together)
 ## unless `force` (a target catching fire always shows it).
 func burn_at(target: Node3D, point: Vector3, normal: Vector3, seconds: float, force: bool = false) -> void:
+	if seconds > 0.0:
+		EventBus.heat.emit(point, 0.45)
 	if not enabled or seconds <= 0.0:
 		return
 	var now: int = TimeControl.now_ms()
