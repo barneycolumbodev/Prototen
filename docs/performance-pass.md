@@ -27,7 +27,17 @@ For the graphics chip, Arm's own compiler for the Mali-G57 was run over the shad
 - **Subtitles reuse six rows.** Each Cantonese line used to build a new slanted font.
 - **Red Teak's leaves** used a 16-bit calculation that Arm's compiler rejects as invalid for this chip. The same maths now runs at 32 bits: 2.4 cycles a pixel. One fixed view before and after differs by 0.3 of 255 on average.
 
-@@AFTER@@
+## Before and after
+
+The docks fight, both builds side by side on two cores each, cores swapped every run (mean of six pairs, ms a frame):
+
+| | Before | After |
+|---|---|---|
+| Slowest 1 % of frames | 19.8 | 16.3 |
+| Typical frame | 6.9 | 6.6 |
+| Processor time | 7.0 | 6.8 |
+
+So the stutters got shorter, by about a sixth, and **the typical frame did not measurably change**: single runs of one build differ by 25 %. Four earlier pairs on a busier machine gave 26.5 → 22.4 for the slowest 1 %, but a slightly dearer typical frame (8.5 → 9.8). The absolute numbers are higher than under "What was found" because the machine was busier. "After" includes the new sound mix. The other two maps weren't compared.
 
 ## Next, in order of expected gain
 
