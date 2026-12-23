@@ -215,6 +215,8 @@ func _ready() -> void:
 	var map: ChinatownMap = get_parent() as ChinatownMap
 	if map != null and map.wave_mode != null:
 		map.wave_mode.use_seed(7)  # the same men every run
+	if "--pipelines" in OS.get_cmdline_user_args():
+		add_child(PipelineWatch.new())
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	process_priority = -1000
 	process_physics_priority = -1000

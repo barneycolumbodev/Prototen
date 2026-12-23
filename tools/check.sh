@@ -54,8 +54,8 @@ if [[ " $STEPS " == *" tests "* ]]; then
   [ $status -eq 124 ] && echo "TIMED OUT after ${TEST_TIMEOUT:-900} s, in: $(grep -oE "res://tests/\S+\.gd" "$LOG_DIR/gut.log" | tail -1)"
   grep -E "^(Tests|Passing Tests|Failing Tests|Risky|Asserts|Time)|\[Failed\]|FAILED|---- " "$LOG_DIR/gut.log" | head -40
   # GUT exits 0 when a test file fails to load, so check the log as well.
-  if [ $status -ne 0 ] || grep -qE "SCRIPT ERROR|Parse Error|Nothing was run|Ignoring script" "$LOG_DIR/gut.log"; then
-    grep -E "SCRIPT ERROR|Parse Error|Ignoring script|Nothing was run" "$LOG_DIR/gut.log" | head -20
+  if [ $status -ne 0 ] || grep -qE "SCRIPT ERROR|Parse Error|Nothing was run|Ignoring script|Could not find script" "$LOG_DIR/gut.log"; then
+    grep -E "SCRIPT ERROR|Parse Error|Ignoring script|Nothing was run|Could not find script" "$LOG_DIR/gut.log" | head -20
     fail=1
   fi
 fi

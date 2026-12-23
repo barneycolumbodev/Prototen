@@ -98,7 +98,7 @@ func _process(_delta: float) -> void:
 	var now: int = Time.get_ticks_usec()
 	frame_seconds = (now - _last_us) * 0.000001 if _last_us else 0.0
 	_last_us = now
-	if not enabled or held or get_tree().paused or frame_seconds <= 0.0:
+	if not enabled or held or Loading.active or get_tree().paused or frame_seconds <= 0.0:
 		return
 	# Keep a single load stall from dominating a whole control window.
 	var delta: float = minf(frame_seconds, 0.1)

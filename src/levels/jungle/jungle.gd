@@ -438,7 +438,7 @@ func _update_player_sun_shade(delta: float) -> void:
 
 
 func _start_game(survival_mode: bool = false) -> void:
-	super._start_game(survival_mode)
+	await super._start_game(survival_mode)
 	# The valley and the karst towers run out to 1.5 km.
 	player.camera().far = CAMERA_FAR
 

@@ -150,7 +150,7 @@ func close() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if TuningMenu.is_open():
+	if TuningMenu.is_open() or Loading.active:
 		return
 	if event.is_action_pressed(&"pause"):
 		if is_open():
@@ -594,14 +594,14 @@ func _on_map() -> void:
 	var i: int = keys.find(_scene_path())
 	var next: String = keys[(i + 1) % keys.size()]
 	close()
-	get_tree().change_scene_to_file.call_deferred(next)
+	Loading.go(next)
 
 
 ## Back to the main menu: Chinatown, opening on the menu again.
 func _on_main_menu() -> void:
 	close()
 	ChinatownMap.menu_on_load = true
-	get_tree().change_scene_to_file.call_deferred("res://src/levels/chinatown/chinatown.tscn")
+	Loading.go("res://src/levels/chinatown/chinatown.tscn", "")
 
 
 ## Boot camp's node (untyped: this autoload loads before the game's classes).

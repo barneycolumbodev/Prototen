@@ -55,7 +55,7 @@ static func begin(tree: SceneTree, maps: Array[String] = MAPS) -> void:
 	queue = maps.duplicate()
 	reports.clear()
 	stamp = ""
-	tree.change_scene_to_file.call_deferred(queue[0])
+	Loading.go(queue[0], "BENCHMARK")
 
 
 static func wanted_on(scene_path: String) -> bool:
@@ -232,7 +232,7 @@ func _finish() -> void:
 	_let_go()
 	map.wave_mode.stop()
 	if not queue.is_empty():
-		get_tree().change_scene_to_file.call_deferred(queue[0])
+		Loading.go(queue[0], "BENCHMARK")
 		return
 	_status.hide()
 	get_tree().paused = true
@@ -334,7 +334,7 @@ func _show_results(at: String) -> void:
 	back.pressed.connect(func() -> void:
 		get_tree().paused = false
 		ChinatownMap.menu_on_load = true
-		get_tree().change_scene_to_file(MAPS[0]))
+		Loading.go(MAPS[0], ""))
 	column.add_child(back)
 	back.grab_focus()
 	EventBus.benchmark_finished.emit(reports[-1] if not reports.is_empty() else {})
