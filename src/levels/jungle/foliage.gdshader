@@ -10,7 +10,9 @@ shader_type spatial;
 // (fade_start/fade_end; grass sets them short).
 // With 4x MSAA the cut-out edge is spread over the samples (alpha to
 // coverage), so leaves get the same smooth edges as walls.
-render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded, shadows_disabled, alpha_to_coverage;
+// The edge is worked out here, not with ALPHA_ANTIALIASING_EDGE: the engine
+// does that in 16 bits, and a 16-bit derivative isn't valid on the phone's GPU.
+render_mode blend_mix, depth_draw_always, cull_disabled, unshaded, shadows_disabled, alpha_to_coverage;
 
 uniform sampler2DArray albedo_arr : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec3 sun_color : source_color = vec3(1.0, 0.92, 0.78);
@@ -68,9 +70,15 @@ void fragment() {
 	vec4 a = texture(albedo_arr, vec3(UV, v_layer));
 	// unshaded: ALBEDO is the final colour (EMISSION is ignored)
 	ALBEDO = a.rgb * v_tint;
-	ALPHA = a.a;
 	// The edge sits at v_thresh: drop what is well outside it, fade across it.
-	ALPHA_SCISSOR_THRESHOLD = v_thresh - 0.25;
-	ALPHA_ANTIALIASING_EDGE = 0.25;
-	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(albedo_arr, 0).xy);
+	vec2 texel = UV * vec2(textureSize(albedo_arr, 0).xy);
+	vec2 dx = dFdx(texel);
+	vec2 dy = dFdy(texel);
+	float mip = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
+	float edge = a.a * (1.0 + mip * 0.25);
+	edge = clamp((edge - clamp(v_thresh, 0.0, 1.0)) / max(fwidth(edge), 0.0001) + 0.5, 0.0, 1.0);
+	if (a.a < v_thresh - 0.25 || edge < 0.02) {
+		discard;
+	}
+	ALPHA = edge;
 }
