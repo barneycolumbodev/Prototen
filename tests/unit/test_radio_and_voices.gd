@@ -67,6 +67,9 @@ func test_offline_banks_match_the_recording_manifest() -> void:
 
 func test_ptt_carrier_duck_and_restore() -> void:
 	var bus: int = AudioServer.get_bus_index(&"Music")
+	# A fight in the test file before this one may still be holding the music down.
+	Sfx.hush()
+	await wait_process_frames(2)
 	var base: float = AudioServer.get_bus_volume_db(bus)
 	assert_eq(RadioDirector._audio.bus, &"Radio")
 	assert_almost_eq(RadioDirector.OPEN.get_length(), 0.12, 0.001)
