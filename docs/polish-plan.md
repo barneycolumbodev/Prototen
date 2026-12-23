@@ -17,12 +17,17 @@ Written 2026-12-22, after a review of PR #104 ("Polish GRAFT lighting, character
 | B5 | Not possible as planned: the Mobile renderer in Godot 4.7.2 has no FSR | Another way to sharpen |
 | B7 | Replaced: the XS-4 Switchback is a real active now, and its marker shows only while LB is held (design §3.4f) | |
 | C1 | Built (design §5.8): men, dogs, robots, bodies, casings and thrown weapons are drawn between steps | A look at 120 Hz |
-| C2, C3 | Part: sounds load on a thread at start, and bodies and guns are prepared before the first wave. Worst frame in the cloud 178 ms → 15 ms | Shaders, the loading screen, the automatic 40/30 step |
+| C2, C3 | Part: sounds load on a thread at start, and bodies and guns are prepared before the first wave. Worst frame in the cloud 178 ms → 15 ms. 2026-12-23: men are put together a small job a frame before they're called for, big blood bursts are spread over a few frames ([`performance-pass.md`](performance-pass.md)) | Shaders, the loading screen, the automatic 40/30 step |
 | D1, D3 | Built. Listen: [gun handling](previews/polish2/d1_own_hands.ogg), [impacts](previews/polish2/d3_impacts.ogg) | The owner's ear; nobody has listened yet |
-| D2 | Draft that doesn't compile yet: [`wip/d2_mix.patch`](wip/d2_mix.patch) | Finish it |
+| D2 | Built 2026-12-23 (design, "a mix with priorities"): threats stand 6 to 10 dB further above the fight; about 4 fewer sounds at once. [Listen](previews/polish3/d2_mix.ogg) | The owner's ear; nobody has listened yet |
+| D4 | Echo by place, untuned and untested: [`wip/d4_echo.patch.xz`](wip/d4_echo.patch.xz). Applies on commit `2e2840ff` | Tune it, check the cross-fade for clicks, test |
 | E1, E2 | Built: `Rumble` and the camera budget, with Vibration and Camera motion under Pause → Preferences | Playtest |
 | C5 | Draft in commit `295f2ab` (`frame_pacer.gd`); `HeatGuard` only reads the phone's heat for the benchmark | |
-| B2, B4, B6, A6, C4, D4, D6, D7, E3 to E6, F1 to F7, G1 to G6 | Not started. `Settings.CHOICES` and `Glyphs` already hold the values F3 and F4 need, but nothing reads most of them yet | |
+| D6 | Searched again 2026-12-23: nothing free is clearly closer to the eight guns than what they have, so none changed (design §4.14) | Better sources, before a release |
+| F2 to F7 | Code written, not finished: [`wip/f2_f7_screens.patch.xz`](wip/f2_f7_screens.patch.xz) (controls, options, first run, wave cards, results, screen rules). Applies on commit `329c4a8f` | Import, validate, the ~70 touched test files, pictures. Its `design.md` text describes it as built |
+| B2, B4, B6, G1, G2, G4 | Code written, never seen running: [`wip/b2_g4_image.patch.xz`](wip/b2_g4_image.patch.xz) (scripts only, no assets). Applies on commit `2e734a7b` | Bake the light grids and the hotel lightmap, rebuild the maps, tests, pictures |
+| A6 | Tried: one shared texture set for all gun arms, about 100 files fewer. The patch above has the script (`share_skin.py`), not the rebuilt arms | Rebuild, compare, weigh the APK |
+| C4, D7, E3 to E6, F1, G3, G5, G6 | Not started, or see "Next" in the playtest log | |
 | D5 | Done 2026-12-22 with ElevenLabs: everyone, mostly in Cantonese (design §8.13) | `test_voice_lines.gd` |
 
 Found on the way: the hotel's lightmap doesn't match its mesh, so about 17 % of the texels in use are black (unlit pillar faces). Rebuild it with `raw_assets/levels/hotel/build.py`, then `bake.py`.
