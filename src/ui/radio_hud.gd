@@ -6,6 +6,7 @@ extends PanelContainer
 var _body: Label
 var _wave: Waveform
 var _inline: bool
+var _style: StyleBoxFlat
 
 
 class Waveform:
@@ -28,6 +29,7 @@ func _init(inline: bool = false) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style: StyleBoxFlat = StyleBoxFlat.new()
 	style.bg_color = Color(RunUi.C_INK, 0.9)
+	_style = style
 	style.border_color = RunUi.C_ACCENT
 	style.border_width_left = 3
 	style.set_content_margin_all(8.0)
@@ -62,7 +64,18 @@ func _ready() -> void:
 		Settings.hud_insets_changed.connect(_move_panel)
 		_move_panel()
 	RadioDirector.subtitle_changed.connect(_update_message)
+	Settings.changed.connect(_restyle)
+	_restyle()
 	_update_message(RadioDirector.subtitle)
+
+
+## The subtitle options (HudStyle). None leaves the strip's edge and text only.
+func _restyle() -> void:
+	_style.bg_color.a = 0.9 if _inline else [0.0, 0.8, 0.97][HudStyle.subtitle_back]
+	var bare: bool = HudStyle.subtitle_back == 0 and not _inline
+	_body.add_theme_constant_override("outline_size", 5 if bare else 0)
+	_body.add_theme_color_override("font_outline_color", Color.BLACK)
+	_body.add_theme_font_size_override("font_size", HudStyle.subtitle_px - 2)
 
 
 func fit_width(available: float) -> void:
@@ -81,10 +94,12 @@ func _update_message(text: String) -> void:
 	visible = not text.is_empty() and _inline == RadioDirector.terminal_open
 	_wave.set_process(visible)
 	_body.text = text
+	_body.add_theme_font_size_override("font_size", HudStyle.subtitle_px - 2)
 	if visible and not _inline:
 		# The longest boss warning still fits two lines on the 720p canvas.
 		_move_panel()
-		_body.add_theme_font_size_override("font_size", 15 if text.length() > 160 else 16)
+		if text.length() > 160:
+			_body.add_theme_font_size_override("font_size", HudStyle.subtitle_px - 3)
 		reset_size()
 		modulate.a = 0.45
 		create_tween().set_ignore_time_scale(true).tween_property(self, "modulate:a", 1.0, 0.12)

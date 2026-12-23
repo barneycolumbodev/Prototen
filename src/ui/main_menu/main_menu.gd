@@ -89,6 +89,9 @@ func _ready() -> void:
 	status.closed.connect(_on_loadout_closed)
 	_refresh()
 	_focus.call_deferred()
+	PauseMenu.setup_requested.connect(open_setup)
+	if SetupScreen.wanted():
+		open_setup.call_deferred()
 	if open_kit_on_load:
 		open_kit_on_load = false
 		open_kit.call_deferred()
@@ -257,7 +260,7 @@ func _build_ui() -> void:
 	box.add_child(_commands)
 	RunUi.command(_commands, "A", "Select")
 	RunUi.command(_commands, "D-PAD", "Move")
-	RunUi.command(_commands, "VIEW", "Loadout")
+	RunUi.command(_commands, "View", "Loadout")
 	_hints = RunUi.label("Connect a controller to play.", 16, RunUi.C_WARN)
 	box.add_child(_hints)
 	Input.joy_connection_changed.connect(_update_hints)
@@ -315,7 +318,7 @@ func _activate(id: String, cb: Callable) -> void:
 
 func _select(id: String) -> void:
 	if _selected != "" and _selected != id:
-		Sfx.play_menu(&"wheel_tick")
+		RunUi.tick()
 	_selected = id
 	_refresh()
 	RunUi.reveal(_summary)
@@ -387,7 +390,7 @@ func _refresh() -> void:
 	match _selected:
 		"boot_camp":
 			_context.text = "TRAINING   /   3 MIN"
-			_summary.text = "Learn the controls, fire your weapons and try your first augment at Range 7."
+			_summary.text = "Learn the controls, fire your weapons and try your first active part in the test range."
 		"begin", "loadout":
 			var acts := PackedStringArray()
 			for a: ActivePartData in loadout.actives():
@@ -419,7 +422,7 @@ func _on_map_input(event: InputEvent) -> void:
 
 func cycle_map(step: int) -> void:
 	map_index = posmod(map_index + step, MAPS.size())
-	Sfx.play_menu(&"wheel_tick")
+	RunUi.click()
 	_refresh()
 
 
@@ -430,7 +433,7 @@ func _on_options() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _starting or not _panel.visible:
 		return
-	if event.is_action_pressed(&"body_status"):
+	if InputBindings.menu_pressed(event, &"body_status"):
 		open_loadout()
 		get_viewport().set_input_as_handled()
 
@@ -457,6 +460,27 @@ func _on_loadout_closed() -> void:
 		_loadout_return.grab_focus()
 	else:
 		_focus()
+
+
+## The first minute of a fresh install (docs/polish-plan.md F2), then boot camp.
+var setup: SetupScreen
+
+
+func open_setup() -> void:
+	if _starting or setup:
+		return
+	setup = SetupScreen.new()
+	setup.finished.connect(_on_setup_done)
+	_panel.visible = false
+	add_child(setup)
+
+
+func _on_setup_done(boot_camp: bool) -> void:
+	setup = null
+	_panel.visible = true
+	_focus()
+	if boot_camp:
+		begin_boot_camp()
 
 
 ## Survival: the kit screen over the scene (a doctrine, a gun, an active).

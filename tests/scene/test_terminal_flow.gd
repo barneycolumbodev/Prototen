@@ -150,6 +150,11 @@ func test_wave_clear_partial_heal_terminal_shopping_overshield_and_profile() -> 
 	assert_true(term.buy_armor_plates(), "Emergency Armor Plates succeed")
 	assert_eq(run.state.pending_overshield, 50.0)
 
+	term.switch_tab(3)
+	term.back()
+	assert_eq(term.active_tab, 0, "B goes back a level first")
+	assert_true(term.visible, "and doesn't start the wave")
+
 	# Deploy Wave 2 and verify overshield absorbs damage before health!
 	term.deploy_next_wave()
 	assert_false(get_tree().paused)
@@ -169,6 +174,9 @@ func test_wave_clear_partial_heal_terminal_shopping_overshield_and_profile() -> 
 	assert_eq(run.over_screen._buttons.size(), 2, "RETRY RUN and MAIN MENU buttons present")
 	assert_eq(run.over_screen._buttons[0].text, "RETRY RUN")
 	assert_eq(run.over_screen._buttons[1].text, "MAIN MENU")
+	assert_not_null(run.state.killed_by, "the screen knows what ended it")
+	assert_false(is_nan(run.state.killed_by.bearing), "and from where")
+	assert_gt(run.state.seconds, 0.0)
 	assert_not_null(run.last_profile_outcome)
 	assert_true(run.last_profile_outcome.new_record, "first recorded run sets NEW RECORD")
 	var prof: RunProfile = RunProfile.new(TEST_PROFILE)

@@ -274,16 +274,25 @@ func _controls(left: float, right: float, y: float, air: bool) -> void:
 	_key(x + step * (count - 1), y, "LB", "EXIT", false)
 
 
+## `button` is a default name; the box shows what it is on now, up to three letters.
 func _key(x: float, y: float, button: String, action: String, active: bool, cooldown := 0.0) -> void:
 	var available := cooldown <= 0.0 or active
 	var fg := AMBER if available else GRAY
 	_box(x, y - 14, 38, 28, fg)
 	if not active:
 		_box(x + 2, y - 12, 34, 24, INK)
-	_text(x + 19, y, button, 18, INK if active else fg)
+	button = _short(Glyphs.play(button))
+	_text(x + 19, y, button, 18 if button.length() < 3 else 14, INK if active else fg)
 	if not available:
 		action += " %.1f" % cooldown
 	_text(x + 49.0 + 5.4 * action.length(), y, action, 18, WHITE if available else GRAY)
+
+
+const SHORT: Dictionary[String, String] = {"Cross": "X", "Circle": "O", "Square": "SQ", "Triangle": "TRI", "View": "VW", "Menu": "MN",
+	"Options": "OPT", "Create": "CRE", "Share": "SHR", "Touchpad": "PAD", "D-pad up": "D-U", "D-pad down": "D-D", "D-pad left": "D-L", "D-pad right": "D-R"}
+
+static func _short(shown: String) -> String:
+	return SHORT[shown] if SHORT.has(shown) else shown.left(3)
 
 
 ## The firing solution uses the aim ray's first hit. Marking a target adds

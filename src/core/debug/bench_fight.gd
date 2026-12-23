@@ -106,7 +106,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _done and event.is_action_pressed(&"pause"):
+	if not _done and InputBindings.menu_pressed(event, &"pause"):
 		get_viewport().set_input_as_handled()
 		bench.cancel()
 		queue.clear()

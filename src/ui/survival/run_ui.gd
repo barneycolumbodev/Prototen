@@ -76,21 +76,69 @@ static func heading(caption: String, size: int, tint: Color = C_TEXT) -> Label:
 	return l
 
 
-static func keycap(key: String) -> Label:
-	var cap := heading(key, 16)
-	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	cap.custom_minimum_size = Vector2(25, 25)
-	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var sb := StyleBoxFlat.new()
-	sb.set_border_width_all(1)
-	sb.border_color = Color("a6b2b7")
-	sb.bg_color = Color(C_INK, 0.8)
-	sb.set_corner_radius_all(12 if key.length() == 1 else 4)
-	sb.content_margin_left = 6
-	sb.content_margin_right = 6
-	cap.add_theme_stylebox_override("normal", sb)
-	return cap
+## A menu button's picture (Glyphs), or with `play` the button a fight action
+## is on now. It redraws itself when the controller or the buttons change.
+class KeyCap:
+	extends Control
+	const TALL: float = 26.0
+	var key: String
+	var play: bool
+	var tint: Color = Color("d9dfda")
+	var _shown: String
+
+	func _init(p_key: String, p_play: bool = false) -> void:
+		key = p_key
+		play = p_play
+		mouse_filter = MOUSE_FILTER_IGNORE
+		size_flags_vertical = SIZE_SHRINK_CENTER
+		size_flags_horizontal = SIZE_SHRINK_CENTER
+
+	func _ready() -> void:
+		Settings.prompts_changed.connect(fit)
+		fit()
+
+	func fit() -> void:
+		_shown = Glyphs.play(key) if play else Glyphs.menu(key)
+		custom_minimum_size = Vector2(Glyphs.cap_width(_shown, TALL), TALL)
+		queue_redraw()
+
+	func show_key(p_key: String) -> void:
+		key = p_key
+		fit()
+
+	func _draw() -> void:
+		Glyphs.draw_cap(self, Rect2(Vector2(0, (size.y - TALL) * 0.5), Vector2(size.x, TALL)), _shown, DISPLAY, 17, tint, C_INK)
+
+
+static func keycap(key: String) -> KeyCap:
+	return KeyCap.new(key)
+
+
+## Keeps a button's own key in front of its words: "B   Back".
+class KeyText:
+	extends Node
+	var key: String
+	var words: String
+
+	func _ready() -> void:
+		Settings.prompts_changed.connect(apply)
+		apply()
+
+	func apply() -> void:
+		(get_parent() as Button).text = "%s   %s" % [Glyphs.menu(key), words]
+
+
+static func key_text(b: Button, key: String, words: String) -> void:
+	var t: KeyText = b.get_node_or_null(^"KeyText") as KeyText
+	if t == null:
+		t = KeyText.new()
+		t.name = "KeyText"
+	t.key = key
+	t.words = words
+	if t.get_parent() == null:
+		b.add_child(t)
+	if t.is_node_ready():
+		t.apply()
 
 
 static func command(row: HBoxContainer, key: String, caption: String) -> void:
@@ -99,6 +147,38 @@ static func command(row: HBoxContainer, key: String, caption: String) -> void:
 	pair.add_child(keycap(key))
 	pair.add_child(label(caption, 15))
 	row.add_child(pair)
+
+
+static func row_style(lit: bool) -> StyleBoxFlat:
+	var style := box(lit)
+	style.set_content_margin_all(5)
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	if not lit:
+		style.bg_color = Color("121e25")
+		style.set_border_width_all(0)
+	else:
+		style.set_border_width_all(0)
+		style.border_width_left = 4
+	return style
+
+
+## A full-width row: a title, and room on the right for a value.
+static func row_button(title: String, font_size: int = 19) -> Button:
+	var b := Button.new()
+	b.text = title
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size = Vector2(0, 43)
+	b.add_theme_font_size_override("font_size", font_size)
+	b.add_theme_color_override("font_color", C_TEXT)
+	b.add_theme_color_override("font_focus_color", C_FOCUS)
+	b.add_theme_color_override("font_hover_color", C_TEXT)
+	b.focus_entered.connect(func() -> void: tick())
+	b.add_theme_stylebox_override("normal", row_style(false))
+	b.add_theme_stylebox_override("hover", row_style(false))
+	for state: String in ["focus", "pressed", "hover_pressed"]:
+		b.add_theme_stylebox_override(state, row_style(true))
+	return b
 
 
 ## Short reveals never capture input. Restart at a readable opacity if the
@@ -141,6 +221,21 @@ static func wash(alpha: float = 0.72) -> ColorRect:
 	r.set_anchors_preset(Control.PRESET_FULL_RECT)
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
+
+
+## The cursor moved to another row, card or button.
+static func tick() -> void:
+	Sfx.play_menu(&"wheel_tick", -12.0)
+
+
+## A value, a tab or a page changed.
+static func click() -> void:
+	Sfx.play_menu(&"wheel_tick", -8.0)
+
+
+## Money, said the same way on every screen.
+static func creds(amount: int) -> String:
+	return "%d CREDS" % amount
 
 
 static func tags_text(tags: Array[StringName]) -> String:

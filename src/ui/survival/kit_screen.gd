@@ -13,7 +13,7 @@ signal preview(body: BodyLoadout)
 const ROWS: Array[String] = ["TRACK", "WEAPON", "ACTIVE"]
 
 var config: SurvivalConfig
-var map_label: String = "Chinatown Docks"
+var map_label: String = "Chinatown docks"
 var profile: RunProfile
 var row: int = 0
 var doctrine_i: int = 0
@@ -44,7 +44,7 @@ func _init(p_config: SurvivalConfig = null) -> void:
 
 
 func set_map_name(name_text: String, range_selected: bool = false) -> void:
-	map_label = name_text.strip_edges() if not name_text.strip_edges().is_empty() else "Chinatown Docks"
+	map_label = name_text.strip_edges() if not name_text.strip_edges().is_empty() else "Chinatown docks"
 	if _banner:
 		_banner.text = _map_banner()
 		_range_notice.visible = range_selected
@@ -90,10 +90,10 @@ func _ready() -> void:
 	col.add_child(title)
 	_banner = RunUi.heading(_map_banner(), 18, RunUi.C_FOCUS)
 	col.add_child(_banner)
-	_range_notice = RunUi.label("The test range is Sandbox only. Survival will start at the docks.", 15, RunUi.C_WARN)
+	_range_notice = RunUi.label("The test range is Sandbox only. Survival will start at the docks.", 16, RunUi.C_WARN)
 	_range_notice.visible = false
 	col.add_child(_range_notice)
-	_record_lbl = RunUi.label("", 14, RunUi.C_GOLD, true)
+	_record_lbl = RunUi.label("", 16, RunUi.C_GOLD, true)
 	_record_lbl.visible = false
 	col.add_child(_record_lbl)
 	var gap: Control = Control.new()
@@ -126,10 +126,15 @@ func _ready() -> void:
 	var gap2: Control = Control.new()
 	gap2.custom_minimum_size = Vector2(0, 8)
 	col.add_child(gap2)
-	col.add_child(RunUi.heading("LEFT    RX-9 Mk I  /  BUILT IN           DOWN    STARTER           RIGHT    OPEN", 16, RunUi.C_DIM))
+	var slots := HBoxContainer.new()
+	slots.add_theme_constant_override("separation", 8)
+	col.add_child(slots)
+	for pick: PackedStringArray in [PackedStringArray(["D-pad left", "RX-9 Mk I, built in"]), PackedStringArray(["D-pad down", "Your starter"]), PackedStringArray(["D-pad right", "Open"])] as Array[PackedStringArray]:
+		slots.add_child(RunUi.KeyCap.new(pick[0], true))
+		slots.add_child(RunUi.label(pick[1] + "      ", 16, RunUi.C_DIM))
 	_detail_title = RunUi.heading("", 19, RunUi.C_ACCENT)
 	col.add_child(_detail_title)
-	_detail = RunUi.label("", 15, RunUi.C_TEXT, true)
+	_detail = RunUi.label("", 16, RunUi.C_TEXT, true)
 	_detail.custom_minimum_size = Vector2(580, 0)
 	_detail.add_theme_constant_override("line_spacing", 1)
 	_detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -142,8 +147,12 @@ func _ready() -> void:
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	actions.add_child(space)
-	actions.add_child(_action("B   BACK", cancelled.emit))
-	actions.add_child(_action("A   DEPLOY", confirm, true))
+	var back := _action("BACK", cancelled.emit)
+	RunUi.key_text(back, "B", "BACK")
+	actions.add_child(back)
+	var deploy := _action("DEPLOY", confirm, true)
+	RunUi.key_text(deploy, "A", "DEPLOY")
+	actions.add_child(deploy)
 	_refresh()
 
 
@@ -186,13 +195,13 @@ func cycle(step: int) -> void:
 			gun_i = posmod(gun_i + step, config.starter_weapons.size())
 		2:
 			active_i = posmod(active_i + step, doctrine().starter_actives.size())
-	Sfx.play_ui(&"wheel_tick", -8.0, 0.02)
+	RunUi.click()
 	_refresh()
 
 
 func move(step: int) -> void:
 	row = clampi(row + step, 0, ROWS.size() - 1)
-	Sfx.play_ui(&"wheel_tick", -10.0, 0.02)
+	RunUi.tick()
 	_refresh()
 
 
@@ -279,9 +288,9 @@ func _refresh() -> void:
 			_detail_title.text = RunUi.tags_text(wi.tags) if wi else ""
 			_detail_title.add_theme_color_override("font_color", RunUi.C_ACCENT)
 			var res_n: int = PlayerWeapon.survival_reserve_for(gun())
-			_detail.text = "%s\n\nSurvival ammo: %d mag / %d reserve" % [wi.description() if wi else "", gun().magazine_size, res_n]
+			_detail.text = "%s\n\nSurvival ammo: %d mag / %d reserve" % [Glyphs.say(wi.description()) if wi else "", gun().magazine_size, res_n]
 		2:
 			_detail_title.text = "MK I  ·  " + (RunUi.tags_text(it.tags) if it else "")
 			_detail_title.add_theme_color_override("font_color", RunUi.C_ACCENT)
-			var desc: String = it.description() if it else active().description
+			var desc: String = Glyphs.say(it.description() if it else active().description)
 			_detail.text = "%s\nMk I: %s" % [desc, RunUi.mark_changes(it, 0, 1).replace("\n", ",  ")] if it else desc

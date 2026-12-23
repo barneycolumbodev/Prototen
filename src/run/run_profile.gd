@@ -12,6 +12,9 @@ class MapRecord:
 	var best_wave: int = 0
 	var best_kills: int = 0
 	var fastest_wave20_sec: float = -1.0
+	var best_headshots: int = 0
+	var best_hand_kills: int = 0
+	var longest_sec: float = 0.0
 
 
 class TrackRecord:
@@ -25,6 +28,8 @@ class RecordOutcome:
 	extends RefCounted
 	var new_record: bool = false
 	var newly_unlocked: Array[String] = []
+	## The best on this map before this run (null: the first run here).
+	var before: MapRecord = null
 
 
 ## Horizontal cosmetic Suit Paint Finishes unlocked via organic run milestones.
@@ -75,6 +80,9 @@ func load_profile() -> void:
 			mr.best_wave = cfg.get_value(sec, "best_wave", 0)
 			mr.best_kills = cfg.get_value(sec, "best_kills", 0)
 			mr.fastest_wave20_sec = cfg.get_value(sec, "fastest_wave20_sec", -1.0)
+			mr.best_headshots = cfg.get_value(sec, "best_headshots", 0)
+			mr.best_hand_kills = cfg.get_value(sec, "best_hand_kills", 0)
+			mr.longest_sec = cfg.get_value(sec, "longest_sec", 0.0)
 			map_records[mid] = mr
 		elif sec.begins_with("track:"):
 			var tid: String = sec.trim_prefix("track:")
@@ -98,6 +106,9 @@ func save_profile() -> Error:
 		cfg.set_value(sec, "best_wave", mr.best_wave)
 		cfg.set_value(sec, "best_kills", mr.best_kills)
 		cfg.set_value(sec, "fastest_wave20_sec", mr.fastest_wave20_sec)
+		cfg.set_value(sec, "best_headshots", mr.best_headshots)
+		cfg.set_value(sec, "best_hand_kills", mr.best_hand_kills)
+		cfg.set_value(sec, "longest_sec", mr.longest_sec)
 	for tid: String in track_records:
 		var tr: TrackRecord = track_records[tid]
 		var sec2: String = "track:%s" % tid
@@ -120,7 +131,8 @@ static func normalize_map_id(raw: String) -> String:
 
 ## Records a finished Survival run, updates personal bests & unlocks, and saves.
 func record_run(map_id: String, track_name: String, wave: int, kills: int,
-		bosses: int = 0, clinch_snatch: int = 0, wave20_sec: float = -1.0) -> RecordOutcome:
+		bosses: int = 0, clinch_snatch: int = 0, wave20_sec: float = -1.0,
+		headshots: int = 0, seconds: float = 0.0) -> RecordOutcome:
 	var mid: String = normalize_map_id(map_id)
 	var tid: String = track_name.strip_edges() if not track_name.strip_edges().is_empty() else "Phantom"
 	total_runs += 1
@@ -129,9 +141,20 @@ func record_run(map_id: String, track_name: String, wave: int, kills: int,
 	total_clinch_snatch += maxi(clinch_snatch, 0)
 
 	var mr: MapRecord = map_records.get(mid)
+	var before: MapRecord = null
 	if mr == null:
 		mr = MapRecord.new()
 		map_records[mid] = mr
+	else:
+		before = MapRecord.new()
+		before.best_wave = mr.best_wave
+		before.best_kills = mr.best_kills
+		before.best_headshots = mr.best_headshots
+		before.best_hand_kills = mr.best_hand_kills
+		before.longest_sec = mr.longest_sec
+	mr.best_headshots = maxi(mr.best_headshots, headshots)
+	mr.best_hand_kills = maxi(mr.best_hand_kills, clinch_snatch)
+	mr.longest_sec = maxf(mr.longest_sec, seconds)
 	var new_record: bool = wave > mr.best_wave or (wave == mr.best_wave and kills > mr.best_kills and kills > 0)
 	mr.best_wave = maxi(mr.best_wave, wave)
 	mr.best_kills = maxi(mr.best_kills, kills)
@@ -150,6 +173,7 @@ func record_run(map_id: String, track_name: String, wave: int, kills: int,
 
 	var out: RecordOutcome = RecordOutcome.new()
 	out.new_record = new_record
+	out.before = before
 	if wave >= 5:
 		_unlock("brushed_titanium", out.newly_unlocked)
 	if total_clinch_snatch >= 15:

@@ -31,6 +31,8 @@ var over_screen: RunOverScreen
 ## Injectable profile file path (tests redirect this so user://profile.cfg stays clean).
 var profile_path: String = RunProfile.DEFAULT_PATH
 var last_profile_outcome: RunProfile.RecordOutcome = null
+## Where the last damage came from (KillReport).
+var _last_from: Vector3 = Vector3.FORWARD
 ## Seconds until the next step (terminal, wave); -1 = waiting on something else.
 var _wait: float = -1.0
 var _next: Callable
@@ -276,7 +278,8 @@ func _on_clinch_kill(_victim: Node, _kind: StringName) -> void:
 		state.economy.record_clinch_kill()
 
 
-func _on_player_damaged(amount: float, _from_dir: Vector3) -> void:
+func _on_player_damaged(amount: float, from_dir: Vector3) -> void:
+	_last_from = from_dir
 	if not over and state:
 		state.economy.record_player_damage(amount)
 
@@ -410,6 +413,8 @@ func _map_id() -> String:
 
 
 func _on_died() -> void:
+	if state and not over:
+		state.killed_by = KillReport.read(player, _last_from)
 	_finish_run()
 
 
@@ -418,6 +423,7 @@ func _finish_run() -> void:
 		return
 	over = true
 	state.kills = director.kills
+	state.seconds = _now_sec() - _run_start_sec
 	director.halt()
 	_wait = -1.0
 	var prof: RunProfile = RunProfile.new(profile_path)
@@ -428,8 +434,11 @@ func _finish_run() -> void:
 		state.kills,
 		state.bosses_killed,
 		state.economy.run_clinch_snatch_kills,
-		_wave20_sec
+		_wave20_sec,
+		state.economy.run_headshot_kills,
+		state.seconds
 	)
+	state.best_before = last_profile_outcome.before
 	run_over.emit(state)
 	var is_new_record: bool = last_profile_outcome.new_record if last_profile_outcome else false
 	if state.victory:

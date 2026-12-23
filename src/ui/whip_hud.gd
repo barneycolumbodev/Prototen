@@ -45,7 +45,7 @@ func refresh(w: Whip, delta: float) -> void:
 	if left and left.is_running() and (left is MeshArm or left is Setae):
 		var rt: String = w.data.short_name if w.owns_fire() else left.data.short_name
 		var lt: String = w.data.short_name if player.augments.owns_trigger(w, &"aim") else left.data.short_name
-		_owner = "LT  %s    RT  %s" % [lt, rt]
+		_owner = Glyphs.say("LT  %s    RT  %s") % [lt, rt]
 	if _timer <= 0.0:
 		_timer = 0.1
 		var cam: Camera3D = player.camera()
@@ -101,7 +101,7 @@ func _draw() -> void:
 	draw_string(font, edge - Vector2(360, 0), legend, HORIZONTAL_ALIGNMENT_RIGHT, 360, 25, LIGHT)
 	var hint: String = _owner
 	if hint.is_empty() and _hint > 0.0:
-		hint = "LT  STEER    RT  LASH" if not part.is_steering() else "RT  LASH FROM STICK SIDE"
+		hint = Glyphs.say("LT  STEER    RT  LASH" if not part.is_steering() else "RT  LASH FROM STICK SIDE")
 	if not hint.is_empty():
 		var pos: Vector2 = edge - Vector2(360, 34)
 		draw_string_outline(font, pos, hint, HORIZONTAL_ALIGNMENT_RIGHT, 360, 15, 4, EDGE)

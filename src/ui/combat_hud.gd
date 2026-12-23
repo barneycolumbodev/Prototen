@@ -344,11 +344,11 @@ class BossBar:
 		var b: BossBrain = boss.boss
 		var w: float = vp.x * W_SHARE
 		var x0: float = (vp.x - w) * 0.5
-		var y0: float = 40.0 + Settings.hud_insets.y
+		var y0: float = 22.0 + 18.0 * HudStyle.text + Settings.hud_insets.y
 		var gold: Color = RunUi.C_GOLD
-		Instrument.plate(self, Rect2(x0 - 9, y0 - 33, w + 18, 51))
-		draw_string(font, Vector2(x0 + 1.0, y0 - 7), b.cfg.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0, 0, 0, 0.7))
-		draw_string(font, Vector2(x0, y0 - 8), b.cfg.title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, gold)
+		Instrument.plate(self, Rect2(x0 - 9, y0 - 15 - 18 * HudStyle.text, w + 18, 33 + 18 * HudStyle.text))
+		draw_string(font, Vector2(x0 + 1.0, y0 - 7), b.cfg.title, HORIZONTAL_ALIGNMENT_LEFT, -1, HudStyle.px(18), Color(0, 0, 0, 0.7))
+		draw_string(font, Vector2(x0, y0 - 8), b.cfg.title, HORIZONTAL_ALIGNMENT_LEFT, -1, HudStyle.px(18), gold)
 		var f: float = b.health_fraction()
 		draw_rect(Rect2(x0 - 2.0, y0 - 2.0, w + 4.0, 14.0), Color(0, 0, 0, 0.55))
 		draw_rect(Rect2(x0, y0, w * shown, 10.0), Color(0.85, 0.25, 0.2, 0.75))
@@ -378,7 +378,7 @@ class BossBar:
 			var cy: float = vp.y * 0.62
 			var label: String = "EXECUTE"
 			var tw: float = font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-			var bw: float = 46.0
+			var bw: float = Instrument.key_width("RB", 28.0)
 			var total: float = bw + 12.0 + tw
 			var cx: float = (vp.x - total) * 0.5
 			var pulse: float = 0.75 + 0.25 * sin(t * 8.0)
@@ -396,11 +396,11 @@ var _boss_bar: BossBar
 class HostileMarker:
 	extends Control
 	const MARGIN: float = 70.0
-	const COLOR: Color = Color(1.0, 0.16, 0.12)
 	const TEXT: Color = Color(1.0, 0.94, 0.9)
 	var cam: Camera3D
 	var targets: Array[Node3D] = []
 	var font: Font
+	var FONT: int = 22
 	var t: float = 0.0
 
 	## Where the marker for `e` goes: [screen point, on screen, edge direction].
@@ -430,9 +430,10 @@ class HostileMarker:
 	func _draw() -> void:
 		if cam == null:
 			return
+		FONT = HudStyle.px(FONT_PX)
 		var vp: Vector2 = get_viewport_rect().size
 		var pulse: float = 0.85 + 0.15 * sin(t * 6.0)
-		var col: Color = Color(COLOR, pulse)
+		var col: Color = Color(HudStyle.enemy, pulse)
 		var shade: Color = Color(0, 0, 0, 0.75)
 		for e: Node3D in targets:
 			if not is_instance_valid(e) or not e.is_in_group(&"enemies"):
@@ -459,7 +460,7 @@ class HostileMarker:
 				var label_at: Vector2 = pos - dir * 44.0 + Vector2(-tw * 0.5, FONT * 0.35)
 				_label(dist, label_at, col, shade)
 
-	const FONT: int = 22
+	const FONT_PX: int = 22
 
 	func _shape(pts: PackedVector2Array, col: Color, shade: Color) -> void:
 		var ring: PackedVector2Array = pts.duplicate()
@@ -608,14 +609,14 @@ class ClinchPrompt:
 					row.append(PackedStringArray(["X", "GRENADE"]))
 				if c.grip_mode != PlayerClinch.Grip.DOG:
 					row.append(PackedStringArray(["R3", "KNIFE"]))
-				_row(row, y + 30.0, Color(WHITE, 0.8))
+				_row(row, y + 30.0 * HudStyle.text, Color(WHITE, 0.8))
 			if _no_sidearm():
 				_pill("", "NO SIDEARM", y - 116.0, Color(RED, 0.85))
 			return
 		match c.prompt:
 			&"execute":
 				_pill("RB", "EXECUTE", y, RED.lerp(AMBER, 0.25 + 0.25 * sin(t * 9.0)))
-				_row([PackedStringArray(["LT+RB", "SHIELD"])], y + 30.0, Color(WHITE, 0.7))
+				_row([PackedStringArray(["LT+RB", "SHIELD"])], y + 30.0 * HudStyle.text, Color(WHITE, 0.7))
 			&"saw":
 				_pill("RB", "CLINCH  /  SAW RISK", y, RED)
 			&"clinch":
@@ -650,12 +651,13 @@ class ClinchPrompt:
 		if items.is_empty():
 			return
 		var vp: Vector2 = get_viewport_rect().size
-		var size: int = 14
+		var size: int = HudStyle.px(14)
+		var cap: float = 19.0 * HudStyle.text
 		var gap: float = 18.0
 		var widths: Array[float] = []
 		var total: float = 0.0
 		for it: PackedStringArray in items:
-			var bw: float = 28.0 if it[0].length() < 2 else (32.0 if it[0].length() < 3 else 58.0)
+			var bw: float = Instrument.key_width(it[0], cap)
 			var wdt: float = bw + 6.0 + font.get_string_size(it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 			widths.append(wdt)
 			total += wdt
@@ -663,8 +665,8 @@ class ClinchPrompt:
 		var x: float = (vp.x - total) * 0.5
 		for i: int in items.size():
 			var it: PackedStringArray = items[i]
-			var bw: float = 28.0 if it[0].length() < 2 else (32.0 if it[0].length() < 3 else 58.0)
-			Instrument.key(self, Rect2(x, y - 14, bw, 19), it[0], col, 14)
+			var bw: float = Instrument.key_width(it[0], cap)
+			Instrument.key(self, Rect2(x, y - 4.5 - cap * 0.5, bw, cap), it[0], col, size)
 			draw_string_outline(font, Vector2(x + bw + 6.0, y + 0.5), it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Color(0, 0, 0, 0.75))
 			draw_string(font, Vector2(x + bw + 6.0, y + 0.5), it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, size, col)
 			x += widths[i] + gap
@@ -672,16 +674,18 @@ class ClinchPrompt:
 	## A button chip and its word, centred on `y`.
 	func _pill(button: String, word: String, y: float, col: Color) -> void:
 		var vp: Vector2 = get_viewport_rect().size
-		var tw: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x
-		var bw: float = 34.0 if button != "" else 0.0
+		var px: int = HudStyle.px(FONT)
+		var cap: float = 22.0 * HudStyle.text
+		var tw: float = font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		var bw: float = Instrument.key_width(button, cap) if button != "" else 0.0
 		var pad: float = 8.0 if button != "" else 0.0
 		var total: float = bw + pad + tw
 		var x: float = (vp.x - total) * 0.5
-		Instrument.plate(self, Rect2(x - 5, y - 20, total + 17, 30))
+		Instrument.plate(self, Rect2(x - 5, y - 5 - cap * 0.68, total + 17, cap * 1.36))
 		if button != "":
-			Instrument.key(self, Rect2(x, y - 16, bw, 22), button, col, 16)
-		draw_string_outline(font, Vector2(x + bw + pad, y + 1.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, 5, Color(0, 0, 0, 0.75))
-		draw_string(font, Vector2(x + bw + pad, y + 1.0), word, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, col)
+			Instrument.key(self, Rect2(x, y - 5 - cap * 0.5, bw, cap), button, col, HudStyle.px(16))
+		draw_string_outline(font, Vector2(x + bw + pad, y - 5 + px * 0.34), word, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 5, Color(0, 0, 0, 0.75))
+		draw_string(font, Vector2(x + bw + pad, y - 5 + px * 0.34), word, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
 
 
 var _clinch: ClinchPrompt
@@ -744,6 +748,12 @@ func _ready() -> void:
 	EventBus.player_died.connect(func() -> void: _down.visible = true)
 	EventBus.wave_changed.connect(_on_wave)
 	EventBus.score_changed.connect(_on_score)
+	Settings.prompts_changed.connect(_clinch.queue_redraw)
+	# The options show their effect behind the pause menu, where nothing ticks.
+	for c: Control in [_health, _telemetry, _banner] as Array[Control]:
+		c.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED
+	Settings.changed.connect(_layout)
+	Settings.hud_insets_changed.connect(_layout)
 
 
 func telemetry() -> BodyTelemetryBar:
@@ -779,17 +789,7 @@ func _process(delta: float) -> void:
 		_last_insets = pad
 		_last_vp = vp
 		_last_boss_vis = _boss_bar.visible
-		_health.position = Vector2(58.0 + pad.x, vp.y - 61.0 - pad.w)
-		_telemetry.position = Vector2(36.0 + pad.x, vp.y - 36.0 - pad.w)
-		# Keep dialogue readable beside an open wheel without covering the
-		# highlighted gun or the release prompt in its centre.
-		_radio.fit_width(WeaponWheelView.side_width(vp, pad.x) if picking else vp.x - pad.x - pad.z - 490.0)
-		_callouts.position = Vector2(vp.x * 0.5 - 320.0, pad.y if picking else vp.y - 170.0 - pad.w)
-		_callouts.size = Vector2(640.0, 40.0 if picking else 120.0)
-		# Under the boss's bar while he's up.
-		_banner.position = Vector2(vp.x * 0.5, pad.y + (65 if _boss_bar.visible else 20))
-		_down.position = Vector2(0, vp.y * 0.42)
-		_down.size = Vector2(vp.x, 50)
+		_layout()
 	if player:
 		if not player.healed.is_connected(_on_healed):
 			player.healed.connect(_on_healed)
@@ -823,6 +823,27 @@ func _process(delta: float) -> void:
 			l.modulate.a = clampf((hold - age) / 0.5, 0.0, 1.0)
 			if age > hold:
 				l.queue_free()
+
+
+func _layout() -> void:
+	var vp: Vector2 = _root.get_viewport_rect().size
+	var pad: Vector4 = Settings.hud_insets
+	var s: float = HudStyle.text
+	for c: Control in [_health, _telemetry, _banner] as Array[Control]:
+		c.scale = Vector2(s, s)
+	_health.position = Vector2(24.0 + 34.0 * s + pad.x, vp.y - 20.0 - 41.0 * s - pad.w)
+	_telemetry.position = Vector2(24.0 + 12.0 * s + pad.x, vp.y - 20.0 - 16.0 * s - pad.w)
+	# Keep dialogue readable beside an open wheel without covering the
+	# highlighted gun or the release prompt in its centre.
+	_radio.fit_width(WeaponWheelView.side_width(vp, pad.x) if _last_picking else vp.x - pad.x - pad.z - 490.0)
+	var wide: float = 640.0 if HudStyle.subtitle_px <= 18 else 760.0
+	_callouts.position = Vector2((vp.x - wide) * 0.5, pad.y if _last_picking else vp.y - 170.0 - pad.w)
+	_callouts.size = Vector2(wide, 40.0 if _last_picking else 120.0)
+	# Under the boss's bar while he's up.
+	_banner.position = Vector2(vp.x * 0.5, pad.y + (47 + 18 * s if _boss_bar.visible else 20.0))
+	_down.position = Vector2(0, vp.y * 0.42)
+	_down.size = Vector2(vp.x, 50)
+	_marker.queue_redraw()
 
 
 func _update_arcs(delta: float) -> void:
@@ -897,10 +918,13 @@ func _on_callout(speaker: String, text: String, _at: Vector3, seconds: float, ca
 	l.text = "%s:  %s" % [speaker, text]
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.add_theme_font_size_override("font_size", 18)
+	l.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	l.add_theme_font_size_override("font_size", HudStyle.subtitle_px)
 	l.add_theme_color_override("font_color", RunUi.C_GOLD)
-	l.add_theme_color_override("font_outline_color", Color.BLACK)
-	l.add_theme_constant_override("outline_size", 4)
+	l.add_theme_stylebox_override("normal", HudStyle.subtitle_box())
+	if HudStyle.subtitle_back == 0:
+		l.add_theme_color_override("font_outline_color", Color.BLACK)
+		l.add_theme_constant_override("outline_size", 4)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if cantonese:
 		l.add_theme_font_override("font", RunUi.italic(ThemeDB.fallback_font))
