@@ -18,6 +18,18 @@ func before_each() -> void:
 	await wait_physics_frames(20)
 
 
+func test_birds_leave_at_the_first_shot_and_come_back() -> void:
+	var life: Wildlife = map.atmos.get_node("Wildlife") as Wildlife
+	assert_not_null(life.get_node_or_null("Moths"), "moths at the lamps")
+	life._since_shot = Wildlife.QUIET
+	EventBus.shot_fired.emit(map.player, map.player.global_position, Vector3.FORWARD)
+	assert_true(life.flying(), "they go")
+	life._process(Wildlife.FLIGHT + 1.0)
+	assert_false(life.flying(), "and are gone")
+	EventBus.shot_fired.emit(map.player, map.player.global_position, Vector3.FORWARD)
+	assert_false(life.flying(), "not again in the same fight")
+
+
 func test_only_the_players_rounds_put_lamps_out() -> void:
 	var lamps: BreakableLamps = map.atmos.get_node("BreakableLamps") as BreakableLamps
 	assert_gt(lamps._at.size(), 40, "lamps on the docks")

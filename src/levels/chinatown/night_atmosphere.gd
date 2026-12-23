@@ -20,6 +20,8 @@ var probe_nodes: Array[ReflectionProbe] = []
 var steam: Array[GPUParticles3D] = []
 var _follow: Node3D
 var _picture: int = -1
+## The bulbs outdoors at night.
+var _moth_lamps: PackedVector3Array = PackedVector3Array()
 
 const SKY_TEXTURE: String = "res://assets/env/sky/harbour_night.png"
 ## Switches for the per-feature cost benchmark (FeatureSweep) and quality settings.
@@ -46,6 +48,10 @@ func _ready() -> void:
 	_build_sounds()
 	if not config.daylight:
 		_build_lamp_haze()
+	if config.outdoor or config.daylight:
+		var life: Wildlife = Wildlife.new()
+		add_child(life)
+		life.setup(map, _moth_lamps, config.daylight)
 	if map.is_outdoor():
 		map.set_world_param(&"rain", config.rain_wetness)
 		map.set_world_param(&"puddles", config.puddles)
@@ -340,6 +346,8 @@ func _build_lamp_haze() -> void:
 		# By day nobody looks at a bulb, and one of these is the campfire.
 		if type == "POINT" and radius <= 0.25 and not config.daylight:
 			lamps.add(p, radius, ChinatownMap.fcolor(m), points.size())
+			if config.outdoor and not config.daylight:
+				_moth_lamps.append(p)
 		points.append(p)
 		colors.append(color)
 	if points.is_empty():
