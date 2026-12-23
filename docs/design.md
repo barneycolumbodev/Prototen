@@ -619,6 +619,17 @@ Who is heard, as a table: `data/audio/mix.tres` (`SoundMix`), read by `Sfx`.
 
 Measured in the cloud with eight men firing, music and rain, between 500 Hz and 6 kHz and with your own gun quiet: the breath stands 17 dB over the fight (7 before), the grenade shout 7.5 dB (1 before), a boss charging 3 dB (4 dB under before). [Listen](previews/polish3/d2_mix.ogg). In the same fight on two maps the voices mixed at once went from a mean of 23 to 25 and a worst moment of 33 to 34 down to 19 to 21 and 28 to 29. `raw_assets/audio/build_mix_sfx.py` makes the bed and the breath.
 
+### 4.14c The place answers (polish plan D4, 2026-12-23)
+
+Thirteen kinds of place (`data/audio/spaces/`: street, alley, market roof, hall, room, quay, hotel lobby, gallery, corridor, jungle, longhouse, terraces, range), laid over each map as boxes in `data/audio/maps/<map>.tres`. Every gun and blast, yours and theirs, goes through the echo of the place you stand in: a slap in an alley or a corridor, a tin ring under the market roof, two seconds of marble in the lobby, next to nothing in the jungle, and a late second answer from across the harbour or the valley. The gun's own recorded decay, made outdoors, is turned down under a roof. So are rain and machines: 12 to 14 dB in a room or a corridor.
+
+- **Walking through a door** cross-fades over half a second (`RoomEcho`). The place is looked up five times a second.
+- **Cost:** one reverb on one bus, as before, and a second one only during a cross-fade. The bus sleeps in silence. In the cloud one reverb takes 6 ms of an audio thread's second.
+- **Level:** a burst in the street is within 0.5 dB of what it was. The loudest places are 2 dB over that.
+- To tune: `flutter` repeats the echo once every `predelay_msec`; without flutter the delay isn't heard (that's how the engine's reverb works).
+
+[Listen: the same burst in ten places](previews/polish3/d4_places.ogg).
+
 ### 4.15 The bolter (owner, 2026-12-05)
 
 Owner: "a realistic adaptation of a Belisarius Cawl pattern bolter, the standard one that Primaris Marines currently use in the lore, for our operative as a special weapon ... in the full release, we probably will have to change the name ... for now, we can just call it the bolter. The key is that I need it to perform exactly like a bolter does in 40K. And additionally, I need it to be a difficult to wield weapon like the MG42, but probably even more ... based on my strength ... recreate both the full appearance and functionality of a Cawl pattern bolter ... do the method where you do the tracing like you did with the SPAS 12 and the AUG." Then: "Absolutely not an original shape ... exactly a Cawl pattern bolter. Trace it just like the real guns." A novelty weapon that may not make the final cut. **The design and the name are Games Workshop's; both change or get licensed before any release (§13 of CLAUDE.md, CREDITS.md).**
