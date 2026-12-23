@@ -93,7 +93,7 @@ func follow(muzzle: Vector3, delta: float) -> void:
 		if muzzle.is_finite():
 			# Thick just after the shot, a thread as it cools: 4..24 puffs a second.
 			var rate: float = lerpf(4.0, 24.0, clampf(heat / 1.5, 0.0, 1.0))
-			_spawn_acc += rate * delta
+			_spawn_acc += rate * delta * EffectLoad.smoke()
 			while _spawn_acc >= 1.0:
 				_spawn_acc -= 1.0
 				var up: Vector3 = Vector3(_rng.randf_range(-0.03, 0.03), _rng.randf_range(0.1, 0.22), _rng.randf_range(-0.03, 0.03))

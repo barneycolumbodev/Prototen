@@ -6,6 +6,10 @@ extends CanvasLayer
 ## fixed list of guns. The numbers go into one text file in Download, and onto
 ## the clipboard to paste into a chat.
 ##
+## The last leg is the worst case (C4): twelve men on the docks at the most
+## gore, the MG42 held down, and every few seconds two bodies blown apart next
+## to an explosion.
+##
 ## `begin()` queues the maps; each map adds one of these when it starts and
 ## loads the next when it's done. The pause button stops the round and keeps
 ## what's there.
@@ -14,7 +18,11 @@ const MAPS: Array[String] = [
 	"res://src/levels/chinatown/chinatown.tscn",
 	"res://src/levels/hotel/hotel.tscn",
 	"res://src/levels/jungle/jungle.tscn",
+	"res://src/levels/chinatown/chinatown.tscn" + WORST,
 ]
+const WORST: String = "#worst"
+const WORST_SECONDS: float = 40.0
+const WORST_EVERY: float = 4.0
 const SECONDS: float = 90.0
 ## Before the clock starts: the opening men arrive and the guns fire once.
 const WARMUP: float = 10.0
@@ -46,6 +54,9 @@ var _slice_frames: int = 0
 var _peak_memory: int = 0
 var _status: Label
 var _done: bool = false
+var _worst: bool = false
+var _gore_before: int = 0
+var _blast: float = WORST_EVERY
 ## `-- --bench-fight=<seconds>` on a map's scene: that map alone, then quit.
 var _quit: bool = false
 
@@ -55,11 +66,15 @@ static func begin(tree: SceneTree, maps: Array[String] = MAPS) -> void:
 	queue = maps.duplicate()
 	reports.clear()
 	stamp = ""
-	Loading.go(queue[0], "BENCHMARK")
+	_load_next()
+
+
+static func _load_next() -> void:
+	Loading.go(queue[0].trim_suffix(WORST), "BENCHMARK")
 
 
 static func wanted_on(scene_path: String) -> bool:
-	return not queue.is_empty() and queue[0] == scene_path
+	return not queue.is_empty() and queue[0].trim_suffix(WORST) == scene_path
 
 
 func _ready() -> void:
@@ -76,6 +91,17 @@ func _ready() -> void:
 		if a.begins_with("--bench-fight="):
 			seconds = a.trim_prefix("--bench-fight=").to_float()
 			_quit = true
+	_worst = (not queue.is_empty() and queue[0].ends_with(WORST)) or "--bench-worst" in OS.get_cmdline_user_args()
+	if _worst:
+		seconds = minf(seconds, WORST_SECONDS)
+		_gore_before = Settings.gore_level
+		Settings.gore_level = 2
+		var crowd: RollingSpawnConfig = map.wave_mode.config.duplicate() as RollingSpawnConfig
+		crowd.start_count = crowd.max_alive
+		crowd.low_water = crowd.max_alive
+		crowd.batch = 4
+		crowd.spawn_gap = 0.2
+		map.wave_mode.config = crowd
 	if stamp.is_empty():
 		stamp = Time.get_datetime_string_from_system().replace("T", " ")
 	player.invulnerable = true
@@ -99,10 +125,34 @@ func _process(delta: float) -> void:
 	else:
 		_measure()
 	_status.text = "BENCHMARK   %s   %d %%   ·   %s stops it" % [
-		map_name(map.scene_file_path), roundi(bench.progress() * 100.0), Glyphs.of(&"pause")]
+		_leg_name(), roundi(bench.progress() * 100.0), Glyphs.of(&"pause")]
 	_pick_gun()
 	_walk()
 	_fight(delta)
+	if _worst:
+		_blow_up(delta)
+
+
+func _leg_name() -> String:
+	return "Worst case" if _worst else map_name(map.scene_file_path)
+
+
+## Two men in view come apart, and a shell goes off between them.
+func _blow_up(delta: float) -> void:
+	_blast -= delta
+	if _blast > 0.0:
+		return
+	_blast = WORST_EVERY
+	var eye: Vector3 = player.camera().global_position
+	var near: Array[Enemy] = []
+	for e: Enemy in map.wave_mode.enemies:
+		if is_instance_valid(e) and e.alive:
+			near.append(e)
+	near.sort_custom(func(a: Enemy, b: Enemy) -> bool:
+		return a.global_position.distance_squared_to(eye) < b.global_position.distance_squared_to(eye))
+	for e: Enemy in near.slice(0, 2):
+		Fx.explosion(e.global_position + Vector3.UP * 0.3, Vector3.UP, 2.4, false)
+		e.burst((e.global_position - eye).normalized() * 6.0 + Vector3.UP * 3.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -116,7 +166,7 @@ func _unhandled_input(event: InputEvent) -> void:
 # ------------------------------------------------------------------ the bot
 
 func _pick_gun() -> void:
-	var want: int = int(_t / GUN_SECONDS) % GUNS.size()
+	var want: int = GUNS.find("MG42/A") if _worst else int(_t / GUN_SECONDS) % GUNS.size()
 	if want == _gun:
 		return
 	_gun = want
@@ -190,7 +240,7 @@ func _fight(delta: float) -> void:
 	player.set_view(yaw, pitch)
 	_shot -= delta
 	var on_him: bool = best != null and look.normalized().dot(-player.camera().global_basis.z) > 0.997
-	gun.script_hold(on_him and fposmod(_t, 1.2) < 0.8)
+	gun.script_hold(_worst or (on_him and fposmod(_t, 1.2) < 0.8))
 	if gun.mechanism.loaded() == 0:
 		gun.script_input(false, false, true)
 	elif on_him and _shot <= 0.0:
@@ -213,7 +263,7 @@ func _measure() -> void:
 
 
 func _on_measured(result: Dictionary) -> void:
-	result["map"] = map_name(map.scene_file_path)
+	result["map"] = _leg_name()
 	result["warmup_worst_ms"] = _hitch
 	result["slices"] = _slices
 	result["memory_peak"] = maxi(_peak_memory, resident_bytes())
@@ -230,9 +280,11 @@ func _on_measured(result: Dictionary) -> void:
 func _finish() -> void:
 	_done = true
 	_let_go()
+	if _worst:
+		Settings.gore_level = _gore_before
 	map.wave_mode.stop()
 	if not queue.is_empty():
-		Loading.go(queue[0], "BENCHMARK")
+		_load_next()
 		return
 	_status.hide()
 	get_tree().paused = true

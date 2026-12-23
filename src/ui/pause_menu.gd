@@ -13,7 +13,7 @@ const HELP: Dictionary[String, String] = {
 	"map": "Leave this session and start the next map in Sandbox.",
 	"waves": "Switch enemy spawns on or off.",
 	"drill": "Borrow an RK-8. Aim at the scanner and tap LB to take over. Stop Wave mode to end the drill.",
-	"bench": "Watch the same 90-second fight on all three maps, about 5 minutes. The results are saved and copied, ready to paste.",
+	"bench": "Watch the same 90-second fight on all three maps, then a worst case, about 7 minutes. The results are saved and copied, ready to paste.",
 	"sweep": "Compare the cost of each visual effect. This moves your character.",
 	"main_menu": "Return to the title screen. Your current session will end.",
 	"quit": "Close GRAFT. Your current session will end.",

@@ -83,6 +83,7 @@ func reset() -> void:
 	pacer.reset(Settings.max_fps)
 	pacer.refresh = DisplayServer.screen_get_refresh_rate()
 	heat.new_map()
+	EffectLoad.reset()
 	if not held:
 		scale = top_scale()
 		_apply()
@@ -139,6 +140,8 @@ func _process(_delta: float) -> void:
 	var now: int = Time.get_ticks_usec()
 	frame_seconds = (now - _last_us) * 0.000001 if _last_us else 0.0
 	_last_us = now
+	if frame_seconds > 0.0 and not Loading.active and not get_tree().paused:
+		EffectLoad.watch(frame_seconds, frame_budget_ms() * 0.001)
 	if held or Loading.active or get_tree().paused or frame_seconds <= 0.0:
 		return
 	# Keep a single load stall from dominating a whole control window.
