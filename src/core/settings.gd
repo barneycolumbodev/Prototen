@@ -11,6 +11,9 @@ signal changed
 ## Extra room for the display cutout and system bars in canvas units.
 ## The reticle, scope and world-space indicators keep the full viewport.
 signal hud_insets_changed
+## The buttons, their pictures or the controller changed (Glyphs): prompts
+## that only draw once redraw on this.
+signal prompts_changed
 var hud_insets: Vector4 = Vector4.ZERO
 
 const SETTINGS_PATH: String = "user://settings.cfg"
@@ -89,10 +92,15 @@ var hud_text: int = 0
 var aim_mode: int = 0
 var sprint_mode: int = 0
 var crouch_mode: int = 0
-## Extra HUD margin on top of the phone's own cutout, in steps of 12 px.
+## Extra HUD margin on top of the phone's own cutout, in steps of SAFE_STEP.
 var safe_margin: int = 0
 ## Button pictures in prompts.
 var button_glyphs: int = 0
+
+## F3: the button of every action (ControlMap), and move and look swapped.
+var controls: Dictionary[StringName, int] = ControlMap.preset(ControlMap.Preset.DEFAULT)
+var sticks_swapped: bool = false
+var _glyphs_for: Glyphs.Style = Glyphs.Style.AUTO
 
 const CHOICES: Dictionary[StringName, Array] = {
 	&"anti_aliasing": ["Off", "4x MSAA", "SMAA"],
@@ -112,6 +120,8 @@ const CHOICES: Dictionary[StringName, Array] = {
 	&"safe_margin": ["None", "Small", "Medium", "Large", "Largest"],
 	&"button_glyphs": ["Auto", "Xbox", "PlayStation", "Switch"],
 }
+## Canvas units per step of `safe_margin`, half of it at the top and bottom.
+const SAFE_STEP: float = 16.0
 const BRIGHTNESS_STEPS: Array[float] = [0.82, 0.88, 0.94, 1.0, 1.08, 1.16, 1.25, 1.35]
 
 ## Last benchmark per renderer: { "mobile": {...}, "gl_compatibility": {...} }
@@ -127,6 +137,7 @@ func _ready() -> void:
 	add_child(adaptive)
 	load_settings()
 	apply()
+	Input.joy_connection_changed.connect(_on_pad_changed)
 	if OS.has_feature("mobile"):
 		get_viewport().size_changed.connect(_update_insets)
 		# A half turn can swap the side of the camera without a resize.
@@ -137,7 +148,7 @@ func _ready() -> void:
 		timer.timeout.connect(_update_insets)
 		add_child(timer)
 		timer.start(1.0)
-		_update_insets()
+
 
 
 ## Intersect with the app window first. Some phones already inset it.
@@ -152,8 +163,13 @@ static func canvas_insets(window: Rect2i, safe: Rect2i, canvas: Vector2) -> Vect
 
 
 func _update_insets() -> void:
-	var window := Rect2i(DisplayServer.window_get_position(), DisplayServer.window_get_size())
-	var pad: Vector4 = canvas_insets(window, DisplayServer.get_display_safe_area(), get_viewport().get_visible_rect().size)
+	var pad: Vector4 = Vector4.ZERO
+	if OS.has_feature("mobile"):
+		var window := Rect2i(DisplayServer.window_get_position(), DisplayServer.window_get_size())
+		pad = canvas_insets(window, DisplayServer.get_display_safe_area(), get_viewport().get_visible_rect().size)
+	# F4: more room, for a case or a thumb over the edge.
+	var extra: float = safe_margin * SAFE_STEP
+	pad += Vector4(extra, extra * 0.5, extra, extra * 0.5)
 	if pad != hud_insets:
 		hud_insets = pad
 		hud_insets_changed.emit()
@@ -182,6 +198,11 @@ func load_settings() -> void:
 	for id: StringName in CHOICES:
 		var value: int = cfg.get_value("choices", id, get(id))
 		set(id, clampi(value, 0, CHOICES[id].size() - 1))
+	for action: StringName in controls:
+		var code: int = cfg.get_value("controls", action, controls[action])
+		if ControlMap.valid(code):
+			controls[action] = code
+	sticks_swapped = cfg.get_value("controls", "sticks_swapped", sticks_swapped)
 	look_preset = cfg.get_value("input", "look_preset", look_preset)
 	var sens: float = cfg.get_value("input", "look_sensitivity", look_sensitivity)
 	look_sensitivity = clampf(sens, 0.2, 3.0)
@@ -207,6 +228,9 @@ func save_settings() -> void:
 	cfg.set_value("audio", "radio_level", radio_level)
 	for id: StringName in CHOICES:
 		cfg.set_value("choices", id, get(id))
+	for action: StringName in controls:
+		cfg.set_value("controls", action, controls[action])
+	cfg.set_value("controls", "sticks_swapped", sticks_swapped)
 	cfg.set_value("debug", "bench_results", bench_results)
 	cfg.set_value("input", "look_preset", look_preset)
 	cfg.set_value("input", "look_sensitivity", look_sensitivity)
@@ -220,9 +244,72 @@ func apply() -> void:
 	if not adaptive.held:
 		Engine.max_fps = max_fps
 	adaptive.configure(adaptive_resolution, render_scale)
+	_update_insets()
 	smooth_edges(get_tree().root)
 	_look = load("res://data/input/look_%s.tres" % look_preset) as LookConfig
+	ControlMap.apply(controls, sticks_swapped)
+	_check_prompts()
+	HudStyle.apply(mark_colors, hud_text, subtitle_size, subtitle_back)
 	changed.emit()
+
+
+func _on_pad_changed(_device: int, _connected: bool) -> void:
+	_check_prompts()
+
+
+var _controls_for: int = 0
+
+## Prompts redraw only when something they show has changed.
+func _check_prompts() -> void:
+	Glyphs.forget()
+	var now: int = hash([controls, sticks_swapped])
+	if Glyphs.style() == _glyphs_for and now == _controls_for:
+		return
+	_glyphs_for = Glyphs.style()
+	_controls_for = now
+	prompts_changed.emit()
+
+
+## F3: one of ControlMap's presets.
+func use_control_preset(preset: ControlMap.Preset) -> void:
+	controls = ControlMap.preset(preset)
+	sticks_swapped = preset == ControlMap.Preset.LEFT_HANDED
+	_commit()
+
+
+func control_preset() -> ControlMap.Preset:
+	return ControlMap.which(controls, sticks_swapped)
+
+
+## Left and right step through the presets. From Custom, both ways lead to Default.
+func cycle_control_preset(direction: int = 0) -> void:
+	var now: int = control_preset()
+	use_control_preset((0 if now == ControlMap.Preset.CUSTOM else _step(now, direction, ControlMap.Preset.CUSTOM)) as ControlMap.Preset)
+
+
+## Moves `action` to `code`. With `swap`, whatever was there takes its old button.
+func set_control(action: StringName, code: int, swap: bool) -> void:
+	if swap:
+		for other: StringName in ControlMap.clashes(_with(action, code), action):
+			controls[other] = controls[action]
+	controls[action] = code
+	_commit()
+
+
+func _with(action: StringName, code: int) -> Dictionary[StringName, int]:
+	var map: Dictionary[StringName, int] = controls.duplicate()
+	map[action] = code
+	return map
+
+
+## What sharing `code` would clash with (a warning before it's done).
+func would_clash(action: StringName, code: int) -> Array[StringName]:
+	return ControlMap.clashes(_with(action, code), action)
+
+
+func toggle_sticks() -> void:
+	sticks_swapped = not sticks_swapped
+	_commit()
 
 
 ## Anti-aliasing for a viewport that shows the 3D world. MSAA is resolved

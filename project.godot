@@ -6,7 +6,7 @@ config_version=5
 [application]
 
 config/name="GRAFT"
-run/main_scene="res://src/levels/chinatown/chinatown.tscn"
+run/main_scene="res://src/ui/boot.tscn"
 config/description="Prototype: augmented-soldier FPS for Android with a controller."
 config/version="0.0.1"
 config/features=PackedStringArray("4.7", "Mobile")

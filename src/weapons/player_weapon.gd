@@ -172,6 +172,7 @@ var motion: ViewmodelMotion:
 ## 0..1 aim-down-sights amount (linear in time; `ads_visual()` is eased).
 var ads: float = 0.0
 var aim_held: bool = false
+var _aim_on: bool = false
 var roll_call := RollCall.new()
 var _sweep_turn: Quaternion = Quaternion.IDENTITY
 var _sweep_start: Quaternion = Quaternion.IDENTITY
@@ -1299,6 +1300,19 @@ func carry_scale(scale: float) -> float:
 	return clampf(1.0 - (1.0 - scale) * k * strained(data.strain_carry), 0.1, 1.0)
 
 
+## Aim on Toggle (polish plan F4): LT up, LT down again. A sprint, another
+## gun, the wheel or an active in the hands lowers it too.
+func _toggled_aim(switching: bool) -> bool:
+	if Input.is_action_just_pressed(&"aim"):
+		_aim_on = not _aim_on
+	if _aim_on and Input.is_action_just_pressed(&"sprint"):
+		_aim_on = false
+		_player.sprint_from_aim()
+	if switching or wheel_open or stowed or is_switching():
+		_aim_on = false
+	return _aim_on
+
+
 ## Re-reads tuning that springs cache (call after editing `data` live).
 func apply_tuning() -> void:
 	for s: Slot in slots:
@@ -1444,13 +1458,14 @@ func _physics_process(delta: float) -> void:
 		if held and data.progressive_trigger and not full_auto_pull():
 			held = false  # a light pull on the AUG's trigger: one round per pull
 		reload = Input.is_action_just_pressed(&"reload")
-		aim_held = Input.is_action_pressed(&"aim")
+		aim_held = Input.is_action_pressed(&"aim") if Settings.aim_mode == 0 else _toggled_aim(switch)
 		if Input.is_action_just_pressed(&"item_next"):
 			ammo_step += 1
 		if Input.is_action_just_pressed(&"item_prev"):
 			ammo_step -= 1
 	else:
 		aim_held = false
+		_aim_on = false
 
 	# Snatched firearms have a single magazine (0 reserve, no reload); toss away when dry!
 	if _snatched != null:

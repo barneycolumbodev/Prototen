@@ -89,9 +89,10 @@ func _draw() -> void:
 			if _gun.stall_left > 0.0:
 				sub = "%.1f s" % (ceilf(_gun.stall_left * 10.0) * 0.1)
 	var waiting := _gun.timing == GunMechanism.Timing.WAITING and bar
-	var title_x := 48 if waiting else 16
+	var key_w := Instrument.key_width("X", 24)
+	var title_x := 24 + key_w if waiting else 16.0
 	if waiting:
-		Instrument.key(self, Rect2(16, 7, 24, 22), "X", SEA, 17)
+		Instrument.key(self, Rect2(16, 6, key_w, 24), "X", SEA, 17)
 	draw_string(_title, Vector2(title_x, 25), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, accent.lerp(Color.WHITE, pulse))
 	draw_string(ThemeDB.fallback_font, Vector2(16, 45), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, RunUi.C_TEXT)
 	if not bar:

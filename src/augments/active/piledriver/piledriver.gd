@@ -42,7 +42,7 @@ func _exit_tree() -> void:
 
 
 func hud_name() -> String:
-	var move: String = "LT  SLAM" if pressure else "RT  PUNCH"
+	var move: String = Glyphs.say("LT  SLAM" if pressure else "RT  PUNCH")
 	if _descending:
 		move = "DIVING"
 	return "%s   %d/%d   %s" % [data.short_name, pressure, MAX_PRESSURE, move if is_running() else "PRESSURE"]

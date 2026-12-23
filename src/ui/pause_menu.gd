@@ -1,11 +1,11 @@
 extends CanvasLayer
-## Start pauses a session or opens Options from the title screen. LB / RB
+## Start (or wherever Pause is) pauses a session or opens Options from the title screen. LB / RB
 ## switch pages, D-pad up / down moves, left / right changes a setting.
 ## A still cycles through values for players using a single button or touch.
 
 const RECORDINGS = preload("res://src/audio/sound_credits.gd")
-enum Page { SESSION, PREFERENCES, DISPLAY, CREDITS }
-const TABS: Array[String] = ["SESSION", "PREFERENCES", "DISPLAY", "SOUND CREDITS"]
+enum Page { SESSION, PREFERENCES, CONTROLS, HUD, DISPLAY, CREDITS }
+const TABS: Array[String] = ["SESSION", "PREFERENCES", "CONTROLS", "HUD", "DISPLAY", "CREDITS"]
 const HELP: Dictionary[String, String] = {
 	"resume": "Return to the action.",
 	"skip_step": "Continue to the next Boot camp exercise.",
@@ -22,7 +22,20 @@ const HELP: Dictionary[String, String] = {
 	"voice": "Adjust enemy callouts.",
 	"radio": "Adjust the Handler’s transmissions.",
 	"look": "Linear follows stick movement directly. Precise gives finer control near the centre.",
-	"look_speed": "Adjust how fast the right stick turns your view.",
+	"look_speed": "Adjust how fast the stick turns your view.",
+	"layout": "Left-handed swaps the sticks, triggers and bumpers. Bumper jumper puts Jump on the left bumper.",
+	"buttons": "Put any action on any button.",
+	"sticks": "Which stick moves you and which one looks.",
+	"aim_mode": "Hold aims while you press. Toggle aims until you press again or sprint.",
+	"sprint_mode": "Toggle runs until you stop. Hold runs only while you press.",
+	"crouch_mode": "Hold crouches while you press. Toggle stays down until you press again, jump or sprint.",
+	"button_glyphs": "Auto matches the connected controller.",
+	"hud_text": "Size of the HUD: health, ammo, prompts, markers and tips.",
+	"subtitle_size": "Size of callouts and radio messages.",
+	"subtitle_back": "What subtitles sit on.",
+	"mark_colors": "Colours of hits, kills and enemy markers.",
+	"safe_margin": "Moves the HUD in from the edges, on top of the room left for the camera.",
+	"setup": "Go through the picture, sound, gore and controller again.",
 	"gore": "Standard shows blood. Maximum also enables dismemberment.",
 	"tips": "Replay Survival tips when they next apply. Keeps your Boot camp progress.",
 	"fps": "On a 120 Hz phone, try 40 fps if 60 feels uneven.",
@@ -39,6 +52,9 @@ const HELP: Dictionary[String, String] = {
 	"overlay": "Show frame times, memory, draw calls and benchmark results while playing.",
 	"recording": "Use left and right to browse the recordings. Select a link to open it in your browser.",
 }
+
+## Options → "First-time setup": the main menu opens it.
+signal setup_requested
 
 var options_only: bool = false
 var _root: Control
@@ -66,6 +82,8 @@ var _source_link: LinkButton
 var _license_link: LinkButton
 var _sample_player: AudioStreamPlayer
 var _sample_index: int = 0
+var _preview: HudPreview
+var _buttons_screen: ControlsScreen
 
 
 func _ready() -> void:
@@ -100,7 +118,7 @@ func _pause_interrupted_session(reason: String) -> void:
 
 
 func is_open() -> bool:
-	return _root.visible
+	return _root.visible or _buttons_screen != null
 
 
 func open() -> void:
@@ -130,8 +148,9 @@ func open_options() -> void:
 func _open() -> void:
 	_return_focus = get_viewport().gui_get_focus_owner()
 	_title.text = "OPTIONS" if options_only else "PAUSED"
-	_back.text = "B   Back" if options_only else "B   Resume"
+	RunUi.key_text(_back, "B", "Back" if options_only else "Resume")
 	_tabs[Page.SESSION].visible = not options_only
+	_buttons["setup"].visible = options_only
 	_refresh()
 	_root.visible = true
 	RunUi.reveal(_root)
@@ -150,9 +169,10 @@ func close() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if TuningMenu.is_open() or Loading.active:
+	if TuningMenu.is_open() or _buttons_screen or Loading.active:
 		return
-	if event.is_action_pressed(&"pause"):
+	# It opens with the button Pause is on now, and closes with a menu's own.
+	if InputBindings.menu_pressed(event, &"pause") if is_open() else event.is_action_pressed(&"pause"):
 		if is_open():
 			_go_back()
 		elif get_tree().get_first_node_in_group(&"main_menu"):
@@ -163,8 +183,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	elif event.is_action_pressed(&"ui_cancel"):
 		_go_back()
-	elif _pending.is_empty() and (event.is_action_pressed(&"active_use") or event.is_action_pressed(&"menu_jump")):
-		var step: int = -1 if event.is_action_pressed(&"active_use") else 1
+	elif _pending.is_empty() and (InputBindings.menu_pressed(event, &"active_use") or InputBindings.menu_pressed(event, &"menu_jump")):
+		var step: int = -1 if InputBindings.menu_pressed(event, &"active_use") else 1
 		var first: int = Page.PREFERENCES if options_only else Page.SESSION
 		_show_page(first + posmod(_page + step - first, TABS.size() - first))
 	else:
@@ -193,7 +213,7 @@ func _ask_to_leave(id: String) -> void:
 	_pages[_page].visible = false
 	_confirm.visible = true
 	RunUi.reveal(_confirm)
-	_back.text = "B   Cancel"
+	RunUi.key_text(_back, "B", "Cancel")
 	_leave.text = {"quit": "Quit GRAFT", "bench": "Start the benchmark"}.get(id, "Return to main menu")
 	_notice.text = "This will end your session. You won’t be able to resume it."
 	_cancel.grab_focus()
@@ -206,7 +226,7 @@ func _go_back() -> void:
 		return
 	var previous: Button = _buttons[_pending]
 	_show_page(_page)
-	_back.text = "B   Resume"
+	RunUi.key_text(_back, "B", "Resume")
 	previous.grab_focus()
 
 
@@ -230,7 +250,7 @@ func _build() -> void:
 	var center := CenterContainer.new()
 	safe.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(868, 644)
+	panel.custom_minimum_size = Vector2(980, 644)
 	var glass: StyleBoxFlat = RunUi.box(false)
 	glass.bg_color = Color(RunUi.C_INK, 0.98)
 	glass.border_width_top = 3
@@ -259,7 +279,7 @@ func _build() -> void:
 	column.add_child(_tab_row)
 	_tab_row.add_child(RunUi.keycap("LB"))
 	for i: int in TABS.size():
-		var tab: Button = _button(TABS[i], 18)
+		var tab: Button = RunUi.row_button(TABS[i], 18)
 		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tab.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tab.focus_mode = Control.FOCUS_NONE
@@ -288,12 +308,30 @@ func _build() -> void:
 	_add(Page.PREFERENCES, "effects", "Sound effects", Settings.cycle_effects_level)
 	_add(Page.PREFERENCES, "voice", "Voices", Settings.cycle_voice_level)
 	_add(Page.PREFERENCES, "radio", "Radio", Settings.cycle_radio_level)
-	_add(Page.PREFERENCES, "look", "Look curve", Settings.cycle_look_preset)
-	_add(Page.PREFERENCES, "look_speed", "Look speed", Settings.cycle_look_sensitivity)
-	_choice(Page.PREFERENCES, "vibration", "Vibration")
-	_choice(Page.PREFERENCES, "camera_motion", "Camera motion")
 	_add(Page.PREFERENCES, "gore", "Gore", Settings.cycle_gore_level)
+	_choice(Page.PREFERENCES, "camera_motion", "Camera motion")
 	_add(Page.PREFERENCES, "tips", "Show first-time tips again", _on_tips)
+
+	_add(Page.PREFERENCES, "setup", "First-time setup", _on_setup)
+
+	_add(Page.CONTROLS, "layout", "Layout", Settings.cycle_control_preset)
+	_add(Page.CONTROLS, "buttons", "Change buttons", _on_buttons)
+	_add(Page.CONTROLS, "sticks", "Sticks", Settings.toggle_sticks)
+	_add(Page.CONTROLS, "look", "Look curve", Settings.cycle_look_preset)
+	_add(Page.CONTROLS, "look_speed", "Look speed", Settings.cycle_look_sensitivity)
+	_choice(Page.CONTROLS, "aim_mode", "Aim")
+	_choice(Page.CONTROLS, "sprint_mode", "Sprint")
+	_choice(Page.CONTROLS, "crouch_mode", "Crouch")
+	_choice(Page.CONTROLS, "vibration", "Vibration")
+	_choice(Page.CONTROLS, "button_glyphs", "Button pictures")
+
+	_choice(Page.HUD, "hud_text", "HUD size")
+	_choice(Page.HUD, "subtitle_size", "Subtitle size")
+	_choice(Page.HUD, "subtitle_back", "Subtitle background")
+	_choice(Page.HUD, "mark_colors", "Hit and enemy colours")
+	_choice(Page.HUD, "safe_margin", "Space at the edges")
+	_preview = HudPreview.new()
+	_pages[Page.HUD].add_child(_preview)
 
 	_add(Page.DISPLAY, "fps", "Frame cap", Settings.cycle_max_fps)
 	_add(Page.DISPLAY, "adaptive", "Resolution", Settings.toggle_adaptive_resolution)
@@ -319,9 +357,9 @@ func _build() -> void:
 	_sample_player.bus = &"SFX"
 	_sample_player.volume_db = -8.0
 	add_child(_sample_player)
-	var listen := _button("Play in-game sample")
+	var listen := RunUi.row_button("Play in-game sample")
 	listen.pressed.connect(_play_sample)
-	listen.focus_entered.connect(func() -> void: _notice.text = "Press A again to hear the next variation.")
+	listen.focus_entered.connect(func() -> void: _notice.text = Glyphs.hint("Press {A} again to hear the next variation."))
 	listen.mouse_entered.connect(listen.grab_focus)
 	credits.add_child(listen)
 	_source_link = _link(credits)
@@ -334,10 +372,10 @@ func _build() -> void:
 	_confirm.add_theme_constant_override("separation", 10)
 	column.add_child(_confirm)
 	_confirm.add_child(RunUi.heading("END THIS SESSION?", 28, RunUi.C_WARN))
-	_cancel = _button("Cancel")
+	_cancel = RunUi.row_button("Cancel")
 	_cancel.pressed.connect(_go_back)
 	_confirm.add_child(_cancel)
-	_leave = _button("")
+	_leave = RunUi.row_button("")
 	_leave.pressed.connect(_end_session)
 	_confirm.add_child(_leave)
 
@@ -354,7 +392,7 @@ func _build() -> void:
 	var space := Control.new()
 	space.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(space)
-	_back = _button("", 16)
+	_back = RunUi.row_button("", 16)
 	_back.focus_mode = Control.FOCUS_NONE
 	_back.pressed.connect(_go_back)
 	RunUi.action(_back, false, RunUi.C_FOCUS, 12)
@@ -404,42 +442,11 @@ func _play_sample() -> void:
 	_sample_index = (_sample_index + 1) % samples.size()
 
 
-static func _style(lit: bool) -> StyleBoxFlat:
-	var style := RunUi.box(lit)
-	style.set_content_margin_all(5)
-	style.content_margin_left = 16
-	style.content_margin_right = 16
-	if not lit:
-		style.bg_color = Color("121e25")
-		style.set_border_width_all(0)
-	else:
-		style.set_border_width_all(0)
-		style.border_width_left = 4
-	return style
-
-
-static func _button(title: String, font_size: int = 19) -> Button:
-	var b := Button.new()
-	b.text = title
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(0, 43)
-	b.add_theme_font_size_override("font_size", font_size)
-	b.add_theme_color_override("font_color", RunUi.C_TEXT)
-	b.add_theme_color_override("font_focus_color", RunUi.C_FOCUS)
-	b.add_theme_color_override("font_hover_color", RunUi.C_TEXT)
-	b.focus_entered.connect(func() -> void: Sfx.play_menu(&"wheel_tick", -12.0))
-	b.add_theme_stylebox_override("normal", _style(false))
-	b.add_theme_stylebox_override("hover", _style(false))
-	for state: String in ["focus", "pressed", "hover_pressed"]:
-		b.add_theme_stylebox_override(state, _style(true))
-	return b
-
-
 func _add(page: int, id: String, title: String, action: Callable) -> void:
-	var b: Button = _button(title)
+	var b: Button = RunUi.row_button(title)
 	b.pressed.connect(action)
 	b.focus_entered.connect(func() -> void:
-		_notice.text = HELP[id]
+		_notice.text = Glyphs.say(HELP[id])
 		RunUi.reveal(_notice, 0.12))
 	b.mouse_entered.connect(b.grab_focus)
 	_pages[page].add_child(b)
@@ -448,7 +455,7 @@ func _add(page: int, id: String, title: String, action: Callable) -> void:
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_values[id] = value
-	if page == Page.SESSION or id == "tips":
+	if page == Page.SESSION or id in ["tips", "buttons", "setup"]:
 		value.set_anchors_preset(Control.PRESET_FULL_RECT)
 		value.offset_right = -18
 		b.add_child(value)
@@ -507,10 +514,10 @@ func _adjust(event: InputEvent, id: String, action: Callable) -> void:
 
 func _step(id: String, action: Callable, direction: int) -> void:
 	_buttons[id].grab_focus()
-	Sfx.play_menu(&"wheel_tick")
+	RunUi.click()
 	if id == "look_speed":
 		Settings.step_look_sensitivity(direction)
-	elif id in ["adaptive", "bloom", "renderer", "overlay"]:
+	elif id in ["adaptive", "bloom", "renderer", "overlay", "sticks"]:
 		action.call()
 	else:
 		action.call(direction)
@@ -540,6 +547,9 @@ func _refresh() -> void:
 	_values["bench"].text = "All maps"
 	for id: StringName in _choices:
 		_value(id, Settings.choice_name(id))
+	_value("layout", ControlMap.PRESET_NAMES[Settings.control_preset()])
+	_value("sticks", "Look left, move right" if Settings.sticks_swapped else "Move left, look right")
+	_preview.queue_redraw()
 	_values["sweep"].text = "%d s" % roundi(FeatureSweep.total_seconds())
 	_value("gore", Settings.gore_name())
 	_value("music", Settings.music_name())
@@ -559,6 +569,17 @@ func _refresh() -> void:
 	_value("pacing", Settings.pacing_name(pace_next) + (" on restart" if pace_next != pace_now else ""))
 	_value("bloom", "On" if Settings.bloom else "Off")
 	_value("overlay", "On" if Settings.overlay_visible else "Off")
+
+
+## The button list sits on top. Only its B comes back here.
+func _on_buttons() -> void:
+	_buttons_screen = ControlsScreen.new()
+	_buttons_screen.closed.connect(func() -> void:
+		_buttons_screen = null
+		_root.show()
+		_buttons["buttons"].grab_focus())
+	_root.hide()
+	add_child(_buttons_screen)
 
 
 func _toggle_overlay() -> void:
@@ -620,6 +641,11 @@ func _on_skip_step() -> void:
 func _on_tips() -> void:
 	TutorialStore.reset_tips()
 	_notice.text = "Every Survival tip will show again, once each."
+
+
+func _on_setup() -> void:
+	close()
+	setup_requested.emit()
 
 
 func _on_drill() -> void:

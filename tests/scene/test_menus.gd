@@ -73,7 +73,7 @@ func test_tuning_slider_moves_with_dpad_and_b_goes_back() -> void:
 
 func test_all_pause_pages_fit_and_sound_can_be_stepped_both_ways() -> void:
 	await _pad(JOY_BUTTON_START)
-	for first: String in ["resume", "music", "fps", "recording"]:
+	for first: String in ["resume", "music", "layout", "hud_text", "fps", "recording"]:
 		assert_eq(get_viewport().gui_get_focus_owner(), PauseMenu._buttons[first])
 		var viewport: Rect2 = get_viewport().get_visible_rect()
 		for b: Button in PauseMenu._buttons.values():

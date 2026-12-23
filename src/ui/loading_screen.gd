@@ -69,11 +69,12 @@ func _ready() -> void:
 
 
 ## Changes to the scene at `path` behind the loading screen.
-func go(path: String, p_mode: String = "SANDBOX") -> void:
+## `p_mode` "" is the main menu; `at_once` comes up without a fade.
+func go(path: String, p_mode: String = "SANDBOX", at_once: bool = false) -> void:
 	if active:
 		return
 	mode = p_mode
-	await cover(path)
+	await cover(path, at_once)
 	var tree: SceneTree = get_tree()
 	# The old map goes first: two at once don't fit in the phone's memory.
 	if tree.current_scene:
@@ -96,7 +97,7 @@ func go(path: String, p_mode: String = "SANDBOX") -> void:
 
 
 ## The screen comes up over what's there. Returns once it covers it.
-func cover(path: String) -> void:
+func cover(path: String, at_once: bool = false) -> void:
 	active = true
 	_held.clear()
 	_shown = 0.0
@@ -105,15 +106,14 @@ func cover(path: String) -> void:
 	_build(path.get_file().get_basename())
 	visible = true
 	set_process(true)
-	_root.modulate.a = 0.0
-	var tw: Tween = _tween()
-	tw.tween_property(_root, "modulate:a", 1.0, FADE_IN)
-	await tw.finished
+	if not at_once:
+		_root.modulate.a = 0.0
+		var tw: Tween = _tween()
+		tw.tween_property(_root, "modulate:a", 1.0, FADE_IN)
+		await tw.finished
 	if not _headless():
 		await RenderingServer.frame_post_draw
-	# No 3D until everything is made. The engine (4.7.2) locks up for good if a
-	# shader is created while all its worker threads are building pipelines, and
-	# those are asked for by drawing. It also saves the phone drawing half a map.
+	# No 3D until everything is made: the phone needn't draw half a map.
 	get_viewport().disable_3d = true
 
 
@@ -258,7 +258,7 @@ func _build(map: String) -> void:
 	safe.add_child(column)
 	_kicker = RunUi.heading(mode, 20, RunUi.C_ACCENT)
 	column.add_child(_kicker)
-	var place: String = PLACES.get(map, "")
+	var place: String = PLACES.get(map, "") if mode != "" else ProjectSettings.get_setting("application/config/name")
 	_title = RunUi.heading(place.to_upper(), 64)
 	column.add_child(_title)
 	_tip = (_tip + 1) % TIPS.size() if _tip >= 0 else randi() % TIPS.size()

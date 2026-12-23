@@ -64,7 +64,7 @@ POOL = [
     (P, "nt5_mesh_arm", ["close", "tech"], 1.0, 1, False, "LB unfolds the claw. Aim and press RT to pull an enemy in as a shield. Press RT again to throw him.",
      {"reach": 10.0, "charge_max": 2.0, "max_throw": 22.0},
      {"reach": 14.0, "charge_max": 3.0, "max_throw": 28.0}),
-    (P, "sd3_shrike_drone", ["tech", "stealth"], 1.0, 2, False, "LB launches a drone. Fly with the left stick and look with the right. A climbs, B descends and RT detonates. LB cuts the link. Your body stays behind.",
+    (P, "sd3_shrike_drone", ["tech", "stealth"], 1.0, 2, False, "LB launches a drone. Fly with the left stick and look with the right stick. {jump} climbs, {slide} descends and RT detonates. LB cuts the link. Your body stays behind.",
      {"charge_max": 1.0, "battery": 12.0, "blast_radius": 4.5, "blast_damage": 220.0},
      {"charge_max": 2.0, "battery": 17.0, "blast_radius": 5.5, "blast_damage": 260.0}),
     (P, "ad2_arc_projector", ["tech", "close"], 1.0, 2, False, "Aim at an enemy and press LB to discharge the shoulder arc. It draws on your power reserve and leaves your gun free.",

@@ -31,7 +31,6 @@ const TAB_NAMES: Array[String] = [
 	"3  SURGICAL BAY",
 	"4  FIELD SUPPLIES",
 ]
-const DPAD_NAMES: Array[String] = ["", "LEFT", "DOWN", "RIGHT"]
 
 var state: RunState
 var player: Player
@@ -61,12 +60,17 @@ var _content_box: VBoxContainer
 var _status_lbl: Label
 var _deploy_btn: Button
 var _rack_hints: HBoxContainer
+var _tab_hints: HBoxContainer
 var _open_time: int = 0
 var _status_msg: String = ""
 var _status_color: Color = RunUi.C_ACCENT
 var _confirm_uninstall_id: StringName = &""
 var _nav_actions: Array[Callable] = []
 var _nav_nodes: Array[Control] = []
+## The next rack built is dealt card by card (once per visit).
+var _dealing: bool = false
+## B was pressed once with the free card untouched.
+var _warned_free: bool = false
 
 
 func _init() -> void:
@@ -105,7 +109,7 @@ func _ready() -> void:
 	h_top.add_child(spacer)
 	_stats_lbl = RunUi.heading("", 19, RunUi.C_TEXT)
 	h_top.add_child(_stats_lbl)
-	_breakdown_lbl = RunUi.label("", 14, RunUi.C_GOLD, true)
+	_breakdown_lbl = RunUi.label("", 16, RunUi.C_GOLD, true)
 	h_col.add_child(_breakdown_lbl)
 
 	main_col.add_child(RadioHud.new(true))
@@ -167,7 +171,10 @@ func _ready() -> void:
 	hints.add_child(_rack_hints)
 	RunUi.command(_rack_hints, "X", "Reroll")
 	RunUi.command(_rack_hints, "Y", "Pin")
-	RunUi.command(hints, "B", "Deploy")
+	RunUi.command(_rack_hints, "B", "Deploy")
+	_tab_hints = HBoxContainer.new()
+	hints.add_child(_tab_hints)
+	RunUi.command(_tab_hints, "B", "Requisition")
 	_deploy_btn = Button.new()
 	_deploy_btn.custom_minimum_size = Vector2(260, 44)
 	_deploy_btn.add_theme_font_size_override("font_size", 19)
@@ -249,6 +256,8 @@ func open_terminal(p_state: RunState, p_player: Player, p_offers: Array[RunState
 	_open_time = TimeControl.now_ms()
 	visible = true
 	get_tree().paused = true
+	_dealing = true
+	_warned_free = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	deciding = state.wave == 20 and not state.endless
 	_root.visible = not deciding
@@ -267,7 +276,7 @@ func switch_tab(idx: int) -> void:
 	RunUi.reveal(_content_box, 0.16)
 	focus_idx = 0
 	_confirm_uninstall_id = &""
-	Sfx.play_ui(&"wheel_tick", -9.0, 0.02)
+	RunUi.click()
 	rebuild()
 
 
@@ -292,7 +301,7 @@ func pick_offer(idx: int) -> bool:
 		return false
 	state.refresh_offer(o)
 	if o.over_capacity_by > 0:
-		_set_status("NEEDS +%d CAP — EXPAND FRAME (TAB 2) OR SWAP PART (TAB 3)" % o.over_capacity_by, RunUi.C_WARN)
+		_set_status("NEEDS %d MORE CAPACITY: EXPAND THE FRAME (TAB 2) OR REMOVE A PART (TAB 3)" % o.over_capacity_by, RunUi.C_WARN)
 		rebuild()
 		return false
 	if o.item.kind() == RunItem.Kind.WEAPON and state.guns.size() >= state.config.max_guns:
@@ -312,7 +321,7 @@ func pick_offer(idx: int) -> bool:
 	if not pay:
 		free_pick_used = true
 	Sfx.play_menu(&"menu_accept")
-	_set_status("ACQUIRED %s%s" % [o.title().to_upper(), (" (-%dc)" % o.buy_price) if pay else " (FREE)"], RunUi.C_ACCENT)
+	_set_status("ACQUIRED %s%s" % [o.title().to_upper(), ("  ·  −%d CREDS" % o.buy_price) if pay else " (FREE)"], RunUi.C_ACCENT)
 	state.refresh_offers(offers)
 	if boss_offer:
 		state.refresh_offer(boss_offer)
@@ -339,7 +348,7 @@ func pin_offer(idx: int) -> bool:
 		_set_status("PINNED %s — SLOT 1 WILL CHAIN PREREQUISITES NEXT WAVE" % o.item.display_name().to_upper(), RunUi.C_GOLD)
 	else:
 		_set_status("CANNOT PIN %s" % o.item.display_name().to_upper(), RunUi.C_WARN)
-	Sfx.play_ui(&"wheel_tick", -7.0, 0.03)
+	RunUi.click()
 	rebuild()
 	return true
 
@@ -358,7 +367,7 @@ func reroll() -> bool:
 	offers = fresh
 	focus_idx = 0
 	Sfx.play_ui(&"wheel_open", -6.0)
-	_set_status("REROLLED REQUISITION (-%dc  ·  NEXT REROLL %dc)" % [cost, state.reroll_cost()], RunUi.C_ACCENT)
+	_set_status("REROLLED FOR %d CREDS   /   NEXT ONE COSTS %d" % [cost, state.reroll_cost()], RunUi.C_ACCENT)
 	rebuild()
 	return true
 
@@ -379,7 +388,7 @@ func take_boss_core() -> bool:
 		return false
 	state.refresh_offer(boss_offer)
 	if boss_offer.over_capacity_by > 0:
-		_set_status("BOSS CORE NEEDS +%d CAP — EXPAND FRAME (TAB 2) OR SALVAGE IT" % boss_offer.over_capacity_by, RunUi.C_WARN)
+		_set_status("THE CORE NEEDS %d MORE CAPACITY: EXPAND THE FRAME (TAB 2) OR SALVAGE IT" % boss_offer.over_capacity_by, RunUi.C_WARN)
 		rebuild()
 		return false
 	if not state.can_take_offer(boss_offer):
@@ -441,13 +450,13 @@ func buy_overclock(id: StringName) -> bool:
 	if state == null:
 		return false
 	if not state.can_overclock(id):
-		_set_status("CANNOT OVERCLOCK (NEED %dc OR ALREADY OVERCLOCKED)" % SurvivalEconomy.COST_OVERCLOCK, RunUi.C_WARN)
+		_set_status("CANNOT OVERCLOCK: NEEDS %d CREDS, ONCE PER PART" % SurvivalEconomy.COST_OVERCLOCK, RunUi.C_WARN)
 		rebuild()
 		return false
 	if not state.overclock_part(id):
 		return false
 	Sfx.play_menu(&"menu_accept")
-	_set_status("OVERCLOCKED %s (-%dc)" % [String(id).to_upper(), SurvivalEconomy.COST_OVERCLOCK], RunUi.C_GOLD)
+	_set_status("OVERCLOCKED %s  ·  −%d CREDS" % [String(id).to_upper(), SurvivalEconomy.COST_OVERCLOCK], RunUi.C_GOLD)
 	state.refresh_offers(offers)
 	state_changed.emit()
 	rebuild()
@@ -499,7 +508,7 @@ func surgical_uninstall(id: StringName, force_confirm: bool = false) -> bool:
 	var broken: PackedStringArray = state.uninstall_breaks_actives(id)
 	if not broken.is_empty() and not force_confirm and _confirm_uninstall_id != id:
 		_confirm_uninstall_id = id
-		_set_status("WARNING: REMOVING THIS KNOCKS %s OFFLINE — PRESS AGAIN TO CONFIRM" % ", ".join(broken), RunUi.C_WARN)
+		_set_status("WARNING: REMOVING THIS KNOCKS %s OFFLINE. PRESS AGAIN TO CONFIRM" % ", ".join(broken), RunUi.C_WARN)
 		rebuild()
 		return false
 	_confirm_uninstall_id = &""
@@ -518,12 +527,36 @@ func surgical_uninstall(id: StringName, force_confirm: bool = false) -> bool:
 	return true
 
 
+## Taking something off asks first: the first A only lights Confirm.
+func _uninstall_pressed(part: PartData) -> void:
+	if _confirm_uninstall_id == part.id or not state.uninstall_breaks_actives(part.id).is_empty():
+		surgical_uninstall(part.id)
+	else:
+		_ask(part.id, part.display_name)
+
+
+func _drop_pressed(idx: int) -> void:
+	var id := StringName("gun:%d" % idx)
+	if _confirm_uninstall_id == id or state.guns.size() <= 1:
+		_confirm_uninstall_id = &""
+		drop_weapon_at(idx)
+	else:
+		_ask(id, state.guns[idx].display_name)
+
+
+func _ask(id: StringName, what: String) -> void:
+	_confirm_uninstall_id = id
+	RunUi.click()
+	_set_status(Glyphs.hint("{A} AGAIN REMOVES %s" % what.to_upper()), RunUi.C_WARN)
+	rebuild()
+
+
 func surgical_reorder(id: StringName) -> int:
 	if state == null:
 		return 0
 	var slot: int = state.reorder_active_slot(id)
-	Sfx.play_ui(&"wheel_tick", -7.0, 0.02)
-	_set_status("MOVED ACTIVE TO %s (FREE)" % DPAD_NAMES[clampi(slot, 0, 3)], RunUi.C_ACCENT)
+	RunUi.click()
+	_set_status("MOVED ACTIVE TO %s (FREE)" % Augments.pick_name(slot), RunUi.C_ACCENT)
 	state_changed.emit()
 	rebuild()
 	return slot
@@ -541,7 +574,7 @@ func buy_ammo() -> bool:
 		rebuild()
 		return false
 	Sfx.play_menu(&"menu_accept")
-	_set_status("FULL AMMO RESUPPLY DELIVERED (-%dc)" % SurvivalEconomy.COST_AMMO_RESUPPLY, RunUi.C_ACCENT)
+	_set_status("FULL AMMO RESUPPLY DELIVERED  ·  −%d CREDS" % SurvivalEconomy.COST_AMMO_RESUPPLY, RunUi.C_ACCENT)
 	ammo_resupplied.emit()
 	rebuild()
 	return true
@@ -560,7 +593,7 @@ func buy_med_patch() -> bool:
 		return false
 	player.health = player.max_health()
 	Sfx.play_menu(&"menu_accept")
-	_set_status("MED-PATCH APPLIED: HEALTH 100%% (-%dc)" % SurvivalEconomy.COST_MED_PATCH, RunUi.C_ACCENT)
+	_set_status("MED-PATCH APPLIED: HEALTH 100%%  ·  −%d CREDS" % SurvivalEconomy.COST_MED_PATCH, RunUi.C_ACCENT)
 	med_patch_used.emit()
 	rebuild()
 	return true
@@ -578,7 +611,7 @@ func buy_armor_plates() -> bool:
 	if player:
 		player.set_overshield(50.0)
 	Sfx.play_menu(&"menu_accept")
-	_set_status("EMERGENCY ARMOR PLATES FITTED: +50 OVERSHIELD (-%dc)" % SurvivalEconomy.COST_ARMOR_PLATES, RunUi.C_GOLD)
+	_set_status("EMERGENCY ARMOR PLATES FITTED: +50 OVERSHIELD  ·  −%d CREDS" % SurvivalEconomy.COST_ARMOR_PLATES, RunUi.C_GOLD)
 	armor_plates_bought.emit()
 	rebuild()
 	return true
@@ -603,6 +636,20 @@ func drop_weapon_at(idx: int) -> bool:
 	return true
 
 
+## B: from the other tabs back to the first, from the first out to the next
+## wave. A free card still on the rack asks for a second press.
+func back() -> void:
+	if active_tab != 0:
+		switch_tab(0)
+	elif not free_pick_used and not drop_scrapped and not offers.is_empty() and not _warned_free:
+		_warned_free = true
+		_set_status(Glyphs.hint("YOUR FREE CARD IS STILL HERE   /   {B} AGAIN LEAVES IT"), RunUi.C_WARN)
+		RunUi.click()
+		rebuild()
+	else:
+		deploy_next_wave()
+
+
 func deploy_next_wave() -> void:
 	if not visible or deciding:
 		return
@@ -623,7 +670,7 @@ func rebuild() -> void:
 	var m: BodyModel = state.body()
 	var hp_now: int = roundi(player.health) if player else roundi(m.stat(&"max_health"))
 	var hp_max: int = roundi(player.max_health()) if player else roundi(m.stat(&"max_health"))
-	var shield_txt: String = " (+%d SHD)" % roundi(state.pending_overshield) if state.pending_overshield > 0.0 else ""
+	var shield_txt: String = "  +%d SHIELD" % roundi(state.pending_overshield) if state.pending_overshield > 0.0 else ""
 
 	var header := _compact_box(false, accent, 10)
 	header.set_border_width_all(0)
@@ -634,12 +681,12 @@ func rebuild() -> void:
 	_header_panel.add_theme_stylebox_override("panel", header)
 	_title_lbl.text = "WAVE %d CLEARED" % maxi(state.wave, 1)
 	_title_lbl.add_theme_color_override("font_color", RunUi.C_GOLD if not boss_resolved else accent)
-	_stats_lbl.text = "%d CREDS      /      CAP  %d / %d      /      HP  %d / %d%s      /      %s" % [
+	_stats_lbl.text = "%d CREDS     /     CAPACITY  %d / %d     /     HEALTH  %d / %d%s     /     %s" % [
 		state.economy.creds, m.capacity_used, m.capacity_total(), hp_now, hp_max, shield_txt, state.doctrine.display_name.to_upper()
 	]
 	var bd: SurvivalEconomy.WaveBreakdown = state.economy.last_breakdown
 	if bd and bd.summary != "":
-		_breakdown_lbl.text = "SALVAGE +%dc   |   %s" % [bd.total, bd.summary]
+		_breakdown_lbl.text = "SALVAGE +%d CREDS   /   %s" % [bd.total, bd.summary]
 		_breakdown_lbl.visible = true
 	else:
 		_breakdown_lbl.visible = false
@@ -680,6 +727,7 @@ func rebuild() -> void:
 
 	# Footer
 	_rack_hints.visible = active_tab == 0
+	_tab_hints.visible = active_tab != 0
 	if _status_lbl.text != _status_msg:
 		RunUi.reveal(_status_lbl)
 	_status_lbl.text = _status_msg
@@ -702,10 +750,10 @@ func _build_boss_banner() -> void:
 		var b1: Button = Button.new()
 		b1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b1.custom_minimum_size = Vector2(0, 46)
-		b1.add_theme_font_size_override("font_size", 14)
+		b1.add_theme_font_size_override("font_size", 16)
 		var note: String = ""
 		if boss_offer.over_capacity_by > 0:
-			note = "  [NEEDS +%d CAP]" % boss_offer.over_capacity_by
+			note = "  [NEEDS %d MORE CAPACITY]" % boss_offer.over_capacity_by
 		elif boss_offer.adapter_bypass:
 			note = "  [ADAPTED]"
 		elif boss_offer.upgrade:
@@ -721,7 +769,7 @@ func _build_boss_banner() -> void:
 	var b2: Button = Button.new()
 	b2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b2.custom_minimum_size = Vector2(0, 46)
-	b2.add_theme_font_size_override("font_size", 14)
+	b2.add_theme_font_size_override("font_size", 16)
 	b2.text = "SALVAGE CORE:  +1 FREE MARK TOKEN  +  %d CREDS" % SurvivalEconomy.BOSS_SALVAGE_CREDS
 	b2.pressed.connect(salvage_boss_core)
 	_style_button(b2, false, RunUi.C_GOLD)
@@ -736,118 +784,13 @@ func _build_requisition_tab(accent: Color) -> void:
 	_content_box.add_child(rack)
 
 	for i: int in offers.size():
-		var o: RunState.Offer = offers[i]
-		state.refresh_offer(o)
-		var pc: PanelContainer = PanelContainer.new()
-		pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pc.custom_minimum_size = Vector2(0, 310)
-		var card_col: Color = _slot_color(o.slot_tag, accent)
-		pc.add_theme_stylebox_override("panel", _compact_box(false, card_col, 14))
-		rack.add_child(pc)
-
-		var v: VBoxContainer = VBoxContainer.new()
-		v.add_theme_constant_override("separation", 5)
-		pc.add_child(v)
-
-		# Card header badges
-		var top: HBoxContainer = HBoxContainer.new()
-		v.add_child(top)
-		var badge_txt: String = "%s  ·  %s" % [o.slot_badge(), o.kind_label()] if o.slot_badge() != "" else o.kind_label()
-		top.add_child(RunUi.heading(badge_txt, 16, card_col))
-		var sp: Control = Control.new()
-		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		top.add_child(sp)
-		var cost_lbl: String = ""
-		if o.taken:
-			cost_lbl = "CLAIMED"
-		elif not free_pick_used and not drop_scrapped:
-			cost_lbl = "FREE / %dc" % o.buy_price
-		else:
-			cost_lbl = "%dc" % o.buy_price
-		if o.item.kind() != RunItem.Kind.WEAPON and not o.upgrade:
-			var p: PartData = o.item.item as PartData
-			if p:
-				cost_lbl = "CAP %d  ·  %s" % [p.capacity, cost_lbl]
-		top.add_child(RunUi.heading(cost_lbl, 16, RunUi.C_GOLD if (free_pick_used or drop_scrapped) else RunUi.C_ACCENT))
-
-		var title_l := RunUi.heading(o.title(), 25, RunUi.C_TEXT if not o.taken else RunUi.C_DIM)
-		title_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		v.add_child(title_l)
-		v.add_child(RunUi.label(RunUi.tags_text(o.item.tags), 13, RunUi.C_DIM, true))
-		if o.item.kind() == RunItem.Kind.WEAPON:
-			var weapon := o.item.item as WeaponData
-			if weapon and weapon.icon:
-				var icon := TextureRect.new()
-				icon.texture = weapon.icon
-				icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				icon.custom_minimum_size.y = 54
-				icon.modulate = card_col if not o.taken else RunUi.C_DIM
-				icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-				v.add_child(icon)
-
-		if o.prereq_for != "":
-			v.add_child(RunUi.label("UNLOCKS → %s" % o.prereq_for, 12, RunUi.C_ACCENT, true))
-		if o.stat_delta_text != "":
-			v.add_child(RunUi.label(o.stat_delta_text, 14, RunUi.C_ACCENT, true))
-
-		var body_txt: String = o.item.description()
-		if o.item.kind() == RunItem.Kind.ACTIVE and o.upgrade:
-			body_txt = RunUi.mark_changes(o.item, o.mark - 1, o.mark)
-		var desc_l: Label = RunUi.label(body_txt, 15, RunUi.C_TEXT if not o.taken else RunUi.C_DIM, true)
-		desc_l.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		desc_l.max_lines_visible = 8
-		desc_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		v.add_child(desc_l)
-
-		# Capacity / Replace / Offline warnings
-		if o.over_capacity_by > 0 and not o.taken:
-			v.add_child(RunUi.label("NEEDS +%d CAP — EXPAND FRAME OR SWAP PART" % o.over_capacity_by, 12, RunUi.C_WARN, true))
-		if not o.replaces.is_empty() and not o.taken:
-			var rep_names: PackedStringArray = PackedStringArray()
-			for rp: PartData in o.replaces:
-				rep_names.append(rp.display_name)
-			v.add_child(RunUi.label("Replaces: %s" % ", ".join(rep_names), 12, RunUi.C_WARN, true))
-		if o.offline != "" and not o.taken:
-			v.add_child(RunUi.label("Offline now: %s  (Y to Pin prereq)" % o.offline, 12, RunUi.C_WARN, true))
-
-		# Card buttons
-		var btn_row: HBoxContainer = HBoxContainer.new()
-		btn_row.add_theme_constant_override("separation", 6)
-		v.add_child(btn_row)
-		var idx: int = i
-		var take_b: Button = Button.new()
-		take_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		take_b.custom_minimum_size = Vector2(0, 34)
-		take_b.add_theme_font_size_override("font_size", 13)
-		var paid: bool = free_pick_used or drop_scrapped
-		if o.taken:
-			take_b.text = "CLAIMED"
-			take_b.disabled = true
-		elif o.over_capacity_by > 0:
-			take_b.text = "OVER CAP (+%d)" % o.over_capacity_by
-		elif not state.can_take_offer(o):
-			take_b.text = "KIT CONFLICT"
-			take_b.disabled = true
-		elif paid:
-			take_b.text = "BUY CARD (%dc)" % o.buy_price
-		else:
-			take_b.text = "TAKE (FREE)"
-		take_b.pressed.connect(func() -> void: pick_offer(idx))
-		_style_button(take_b, false, card_col)
-		btn_row.add_child(take_b)
-
-		var pin_b: Button = Button.new()
-		pin_b.custom_minimum_size = Vector2(78, 34)
-		pin_b.add_theme_font_size_override("font_size", 12)
-		var is_pinned: bool = state.pinned_id == o.item.id()
-		pin_b.text = "PINNED" if is_pinned else "PIN [Y]"
-		pin_b.disabled = o.taken
-		pin_b.pressed.connect(func() -> void: pin_offer(idx))
-		_style_button(pin_b, is_pinned, RunUi.C_GOLD)
-		btn_row.add_child(pin_b)
-
-		_register_nav(pc, func() -> void: pick_offer(idx))
+		state.refresh_offer(offers[i])
+		var card := _offer_card(i, _slot_color(offers[i].slot_tag, accent))
+		rack.add_child(card)
+		if _dealing:
+			_deal(card, i)
+		_register_nav(card, pick_offer.bind(i))
+	_dealing = false
 
 	# Bottom Requisition action strip
 	var bar: HBoxContainer = HBoxContainer.new()
@@ -856,17 +799,17 @@ func _build_requisition_tab(accent: Color) -> void:
 
 	var reroll_b: Button = Button.new()
 	reroll_b.custom_minimum_size = Vector2(210, 36)
-	reroll_b.add_theme_font_size_override("font_size", 13)
-	reroll_b.text = "REROLL RACK [X]  ·  %dc" % state.reroll_cost()
+	reroll_b.add_theme_font_size_override("font_size", 16)
+	reroll_b.text = Glyphs.hint("REROLL RACK [{X}]  ·  %d CREDS" % state.reroll_cost())
 	reroll_b.pressed.connect(reroll)
 	_style_button(reroll_b, false, RunUi.C_ACCENT if state.can_reroll() else RunUi.C_DIM)
 	bar.add_child(reroll_b)
 
 	var scrap_b: Button = Button.new()
 	scrap_b.custom_minimum_size = Vector2(230, 36)
-	scrap_b.add_theme_font_size_override("font_size", 13)
+	scrap_b.add_theme_font_size_override("font_size", 16)
 	var scrap_val: int = state.economy.scrap_offers_value(state.wave)
-	scrap_b.text = "SCRAP FREE DROP  ·  +%dc" % scrap_val
+	scrap_b.text = "SCRAP FREE DROP  ·  +%d CREDS" % scrap_val
 	scrap_b.disabled = free_pick_used or drop_scrapped
 	scrap_b.pressed.connect(scrap_offers)
 	_style_button(scrap_b, false, RunUi.C_GOLD if not scrap_b.disabled else RunUi.C_DIM)
@@ -877,7 +820,133 @@ func _build_requisition_tab(accent: Color) -> void:
 	if state.pinned_id != &"":
 		var pit: RunItem = state.config.item_by_id(state.pinned_id)
 		var p_name: String = pit.display_name().to_upper() if pit else String(state.pinned_id).to_upper()
-		bar.add_child(RunUi.label("PINNED   /   %s" % p_name, 13, RunUi.C_GOLD))
+		bar.add_child(RunUi.label("PINNED   /   %s" % p_name, 16, RunUi.C_GOLD))
+
+
+## Each card slides in after the one before it, once per visit.
+func _deal(card: Control, i: int) -> void:
+	card.modulate.a = 0.0
+	var t := card.create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	t.tween_interval(0.12 + 0.13 * i)
+	t.tween_callback(func() -> void:
+		card.pivot_offset = card.size * 0.5
+		card.scale = Vector2(0.92, 0.92)
+		RunUi.tick())
+	t.tween_property(card, "modulate:a", 1.0, 0.16)
+	t.parallel().tween_property(card, "scale", Vector2.ONE, 0.24)
+
+
+func _offer_card(i: int, tint: Color) -> PanelContainer:
+	var o: RunState.Offer = offers[i]
+	var ink: Color = RunUi.C_DIM if o.taken else RunUi.C_TEXT
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.custom_minimum_size = Vector2(0, 310)
+	card.add_theme_stylebox_override("panel", _compact_box(false, tint, 14))
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 5)
+	card.add_child(v)
+
+	var top := HBoxContainer.new()
+	v.add_child(top)
+	var kind := RunUi.heading("%s  ·  %s" % [o.slot_badge(), o.kind_label()] if o.slot_badge() != "" else o.kind_label(), 17, tint)
+	kind.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(kind)
+	var paid: bool = free_pick_used or drop_scrapped
+	top.add_child(RunUi.heading("CLAIMED" if o.taken else (RunUi.creds(o.buy_price) if paid else "FREE"), 17, RunUi.C_GOLD if paid else RunUi.C_ACCENT))
+
+	var title := RunUi.heading(o.title(), 25, ink)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(title)
+	var facts: String = RunUi.tags_text(o.item.tags)
+	var part := o.item.item as PartData
+	if part and not o.upgrade:
+		facts = "CAPACITY %d  ·  %s" % [part.capacity, facts]
+	v.add_child(RunUi.label(facts, 15, RunUi.C_DIM, true))
+
+	var gun := o.item.item as WeaponData
+	if gun and gun.icon:
+		var icon := TextureRect.new()
+		icon.texture = gun.icon
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		icon.custom_minimum_size.y = 62
+		icon.modulate = RunUi.C_DIM if o.taken else tint
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		v.add_child(icon)
+	elif o.item.kind() == RunItem.Kind.ACTIVE and not o.taken and ActivePreview.has(o.item.id()):
+		var film := ActivePreview.new(o.item.id())
+		film.custom_minimum_size.y = 150
+		v.add_child(film)
+
+	if not o.taken:
+		_compare(v, o)
+	var words: String = Glyphs.say(o.item.description())
+	if o.item.kind() == RunItem.Kind.ACTIVE and o.upgrade:
+		words = RunUi.mark_changes(o.item, o.mark - 1, o.mark)
+	var about := RunUi.label(words, 16, ink, true)
+	about.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	about.clip_text = true
+	about.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	v.add_child(about)
+
+	if not o.taken:
+		if o.prereq_for != "":
+			v.add_child(RunUi.label("Gets you to: %s" % o.prereq_for, 15, RunUi.C_ACCENT, true))
+		if o.over_capacity_by > 0:
+			v.add_child(RunUi.label("Needs %d more capacity: expand the frame or remove a part." % o.over_capacity_by, 15, RunUi.C_WARN, true))
+		if o.offline != "":
+			v.add_child(RunUi.label(Glyphs.hint("Offline now: %s  ({Y} pins what it needs)" % o.offline), 15, RunUi.C_WARN, true))
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	v.add_child(row)
+	var take := Button.new()
+	take.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	take.custom_minimum_size = Vector2(0, 38)
+	take.add_theme_font_size_override("font_size", 16)
+	if o.taken:
+		take.text = "CLAIMED"
+	elif o.over_capacity_by > 0:
+		take.text = "OVER CAPACITY"
+	elif not state.can_take_offer(o):
+		take.text = "KIT CONFLICT"
+	else:
+		take.text = "BUY  ·  %s" % RunUi.creds(o.buy_price) if paid else "TAKE  ·  FREE"
+	take.disabled = o.taken or (o.over_capacity_by <= 0 and not state.can_take_offer(o))
+	take.pressed.connect(pick_offer.bind(i))
+	_style_button(take, false, tint)
+	row.add_child(take)
+	var pinned: bool = state.pinned_id == o.item.id()
+	var pin := Button.new()
+	pin.custom_minimum_size = Vector2(92, 38)
+	pin.add_theme_font_size_override("font_size", 16)
+	pin.text = "PINNED" if pinned else Glyphs.hint("PIN [{Y}]")
+	pin.disabled = o.taken
+	pin.pressed.connect(pin_offer.bind(i))
+	_style_button(pin, pinned, RunUi.C_GOLD)
+	row.add_child(pin)
+	return card
+
+
+## What taking it changes: better in green, worse in orange, with a sign so
+## colour isn't the only cue.
+func _compare(v: VBoxContainer, o: RunState.Offer) -> void:
+	if o.upgrade:
+		return
+	var c := ItemCompare.of(state, o, player.weapon().data if player and player.weapon() else null)
+	var heading: String = ""
+	if o.item.kind() == RunItem.Kind.WEAPON:
+		heading = "NEXT TO YOUR %s" % c.against
+	elif not o.replaces.is_empty():
+		heading = "REPLACES YOUR %s" % c.against
+	elif not c.lines.is_empty():
+		heading = "ON YOUR BODY"
+	if heading == "" or (o.item.kind() == RunItem.Kind.WEAPON and c.lines.is_empty()):
+		return
+	v.add_child(RunUi.heading(heading, 16, RunUi.C_DIM))
+	for line: ItemCompare.Line in c.lines:
+		v.add_child(RunUi.label("%s  %s" % ["+" if line.good else "−", line.text], 16, RunUi.C_ACCENT if line.good else RunUi.C_WARN))
 
 
 func _build_upgrade_bench_tab(accent: Color) -> void:
@@ -910,14 +979,14 @@ func _build_upgrade_bench_tab(accent: Color) -> void:
 		pc.add_child(vb)
 		var row: HBoxContainer = HBoxContainer.new()
 		vb.add_child(row)
-		var slot_s: String = DPAD_NAMES[clampi(state.loadout.slot_of(id), 0, 3)]
+		var slot_s: String = Augments.pick_name(state.loadout.slot_of(id))
 		row.add_child(RunUi.heading("%s  ·  %s" % [slot_s, a.display_name], 17))
 		var sp: Control = Control.new()
 		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(sp)
 		var btn: Button = Button.new()
 		btn.custom_minimum_size = Vector2(180, 30)
-		btn.add_theme_font_size_override("font_size", 12)
+		btn.add_theme_font_size_override("font_size", 16)
 		var lock: String = state.mark_upgrade_lock_reason(id)
 		if cur_m >= RunItem.MAX_MARK:
 			btn.text = "MAX (Mk III)"
@@ -928,13 +997,13 @@ func _build_upgrade_bench_tab(accent: Color) -> void:
 		elif state.free_mark_tokens > 0:
 			btn.text = "UPGRADE %s (FREE TOKEN)" % RunItem.MARK_NAMES[cur_m + 1]
 		else:
-			btn.text = "UPGRADE %s (%dc)" % [RunItem.MARK_NAMES[cur_m + 1], state.mark_upgrade_price(id)]
+			btn.text = "UPGRADE %s  ·  %d CREDS" % [RunItem.MARK_NAMES[cur_m + 1], state.mark_upgrade_price(id)]
 		btn.pressed.connect(func() -> void: buy_mark_upgrade(id))
 		_style_button(btn, state.can_upgrade_mark(id), RunUi.C_GOLD)
 		row.add_child(btn)
 		if it and cur_m < RunItem.MAX_MARK:
 			var diff: String = RunUi.mark_changes(it, cur_m, cur_m + 1).replace("\n", "  ·  ")
-			vb.add_child(RunUi.label(diff, 14, RunUi.C_ACCENT, true))
+			vb.add_child(RunUi.label(diff, 16, RunUi.C_ACCENT, true))
 		_register_nav(pc, func() -> void: buy_mark_upgrade(id))
 
 	# --- Frame Capacity Expansion ---
@@ -950,17 +1019,17 @@ func _build_upgrade_bench_tab(accent: Color) -> void:
 	var cur_cap: int = state.body().capacity_total()
 	cap_info.add_child(RunUi.label("Permanent +2 Capacity  (%d / %d bought · Now %d)" % [
 		state.capacity_expansions, SurvivalEconomy.CAPACITY_COSTS.size(), cur_cap
-	], 14, Color.WHITE))
-	cap_info.add_child(RunUi.label("Fit more hardware by raising capacity to a maximum of 24.", 14, RunUi.C_DIM, true))
+	], 16, Color.WHITE))
+	cap_info.add_child(RunUi.label("Fit more hardware by raising capacity to a maximum of 24.", 16, RunUi.C_DIM, true))
 	var cap_btn: Button = Button.new()
 	cap_btn.custom_minimum_size = Vector2(170, 34)
-	cap_btn.add_theme_font_size_override("font_size", 13)
+	cap_btn.add_theme_font_size_override("font_size", 16)
 	var cap_cost: int = state.next_capacity_cost()
 	if cap_cost <= 0:
 		cap_btn.text = "MAXED (+8)"
 		cap_btn.disabled = true
 	else:
-		cap_btn.text = "EXPAND +2 (%dc)" % cap_cost
+		cap_btn.text = "EXPAND +2  ·  %d CREDS" % cap_cost
 	cap_btn.pressed.connect(buy_capacity)
 	_style_button(cap_btn, state.can_expand_capacity(), accent)
 	cap_row.add_child(cap_btn)
@@ -986,18 +1055,18 @@ func _build_upgrade_bench_tab(accent: Color) -> void:
 		r2.add_child(sp2)
 		var ob: Button = Button.new()
 		ob.custom_minimum_size = Vector2(150, 28)
-		ob.add_theme_font_size_override("font_size", 12)
-		ob.text = "OVERCLOCKED" if is_oc else "OVERCLOCK (%dc)" % SurvivalEconomy.COST_OVERCLOCK
+		ob.add_theme_font_size_override("font_size", 16)
+		ob.text = "OVERCLOCKED" if is_oc else "OVERCLOCK  ·  %d CREDS" % SurvivalEconomy.COST_OVERCLOCK
 		ob.disabled = is_oc
 		ob.pressed.connect(func() -> void: buy_overclock(pid))
 		_style_button(ob, state.can_overclock(pid), RunUi.C_GOLD)
 		r2.add_child(ob)
 		_register_nav(pc2, func() -> void: buy_overclock(pid))
 	if passives_found == 0:
-		right.add_child(RunUi.label("No non-fixed passives installed.", 13, RunUi.C_DIM))
+		right.add_child(RunUi.label("No non-fixed passives installed.", 16, RunUi.C_DIM))
 
 	# --- Track Pivot Order ---
-	right.add_child(RunUi.heading("CHANGE TRACK   /   %dc   /   WAVE 4+" % SurvivalEconomy.COST_TRACK_PIVOT, 17, RunUi.C_DIM))
+	right.add_child(RunUi.heading("CHANGE TRACK   /   %d CREDS   /   WAVE 4+" % SurvivalEconomy.COST_TRACK_PIVOT, 17, RunUi.C_DIM))
 	var pivot_row: HBoxContainer = HBoxContainer.new()
 	pivot_row.add_theme_constant_override("separation", 6)
 	right.add_child(pivot_row)
@@ -1006,7 +1075,7 @@ func _build_upgrade_bench_tab(accent: Color) -> void:
 		var pb: Button = Button.new()
 		pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pb.custom_minimum_size = Vector2(0, 30)
-		pb.add_theme_font_size_override("font_size", 11)
+		pb.add_theme_font_size_override("font_size", 16)
 		pb.text = doc.display_name.to_upper()
 		var is_cur: bool = doc == state.doctrine
 		pb.disabled = is_cur or state.wave < 4
@@ -1024,12 +1093,12 @@ func _build_surgical_bay_tab(accent: Color, m: BodyModel) -> void:
 	var net_p: float = m.stat(&"power_supply_w") - m.power_draw_w
 	var net_h: float = m.stat(&"heat_dissipation_w") - m.heat_w
 	tel.add_child(RunUi.label(
-		"BODY TELEMETRY   ·   MASS %.1f kg   ·   POWER %.0f / %.0f W (%+.0f W)   ·   COOLING %.0f W (HEAT %.0f W, NET %+.0f W)   ·   CAP %d / %d" % [
+		"BODY   ·   MASS %.1f kg   ·   POWER %.0f / %.0f W (%+.0f W)   ·   COOLING %.0f W (HEAT %.0f W, NET %+.0f W)   ·   CAPACITY %d / %d" % [
 			m.mass_kg, m.power_draw_w, m.stat(&"power_supply_w"), net_p,
 			m.stat(&"heat_dissipation_w"), m.heat_w, net_h, m.capacity_used, m.capacity_total()
-		], 13, RunUi.C_TEXT, true))
+		], 16, RunUi.C_TEXT, true))
 
-	_content_box.add_child(RunUi.heading("ACTIVE D-PAD SLOTS   /   FREE REORDER", 18, RunUi.C_GOLD))
+	_content_box.add_child(RunUi.heading("ACTIVES   /   MOVE THEM BETWEEN SLOTS FREE", 18, RunUi.C_GOLD))
 	for a: ActivePartData in state.loadout.actives():
 		var aid: StringName = a.id
 		var pc: PanelContainer = PanelContainer.new()
@@ -1038,33 +1107,33 @@ func _build_surgical_bay_tab(accent: Color, m: BodyModel) -> void:
 		var row: HBoxContainer = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 10)
 		pc.add_child(row)
-		var slot_s: String = DPAD_NAMES[clampi(state.loadout.slot_of(aid), 0, 3)]
+		var slot_s: String = Augments.pick_name(state.loadout.slot_of(aid))
 		var status_s: String = "ONLINE" if m.is_online(aid) else "OFFLINE: %s" % m.offline.get(aid, "")
-		row.add_child(RunUi.label("[%s]  %s  (%s)" % [slot_s, a.display_name, status_s], 14, Color.WHITE if m.is_online(aid) else RunUi.C_WARN))
+		row.add_child(RunUi.label("[%s]  %s  (%s)" % [slot_s, a.display_name, status_s], 16, Color.WHITE if m.is_online(aid) else RunUi.C_WARN))
 		var sp: Control = Control.new()
 		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(sp)
 		if a.fixed:
-			row.add_child(RunUi.label("BUILT IN  ·  0 CAP  ·  BENCH UPGRADES", 12, RunUi.C_GOLD))
+			row.add_child(RunUi.label("BUILT IN  ·  NO CAPACITY  ·  UPGRADED AT THE BENCH", 16, RunUi.C_GOLD))
 			continue
 		var rb: Button = Button.new()
 		rb.custom_minimum_size = Vector2(150, 28)
-		rb.add_theme_font_size_override("font_size", 12)
-		rb.text = "CYCLE D-PAD (FREE)"
+		rb.add_theme_font_size_override("font_size", 16)
+		rb.text = "MOVE TO OTHER SLOT"
 		rb.disabled = state.loadout.actives().size() < 3
 		rb.pressed.connect(func() -> void: surgical_reorder(aid))
 		_style_button(rb, false, RunUi.C_ACCENT)
 		row.add_child(rb)
 		var ub: Button = Button.new()
 		ub.custom_minimum_size = Vector2(140, 28)
-		ub.add_theme_font_size_override("font_size", 12)
-		ub.text = "UNINSTALL (+%dc)" % state.uninstall_refund_for(aid)
-		ub.pressed.connect(func() -> void: surgical_uninstall(aid))
-		_style_button(ub, false, RunUi.C_WARN)
+		ub.add_theme_font_size_override("font_size", 16)
+		ub.text = "%s  ·  +%d CREDS" % ["CONFIRM" if _confirm_uninstall_id == aid else "UNINSTALL", state.uninstall_refund_for(aid)]
+		ub.pressed.connect(_uninstall_pressed.bind(a))
+		_style_button(ub, _confirm_uninstall_id == aid, RunUi.C_WARN)
 		row.add_child(ub)
 		if not rb.disabled:
 			_register_nav(rb, func() -> void: surgical_reorder(aid))
-		_register_nav(ub, func() -> void: surgical_uninstall(aid))
+		_register_nav(ub, _uninstall_pressed.bind(a))
 
 	_content_box.add_child(RunUi.heading("INSTALLED HARDWARE BY LOCATION", 18, accent))
 	for p: PartData in state.loadout.parts:
@@ -1078,25 +1147,25 @@ func _build_surgical_bay_tab(accent: Color, m: BodyModel) -> void:
 		r2.add_theme_constant_override("separation", 10)
 		pc2.add_child(r2)
 		var loc_name: String = PartData.location_name(p.location).to_upper()
-		r2.add_child(RunUi.label("[%s]  %s  ·  CAP %d  ·  %.1f kg" % [loc_name, p.display_name, p.capacity, p.mass_kg], 13, Color.WHITE))
+		r2.add_child(RunUi.label("[%s]  %s  ·  CAPACITY %d  ·  %.1f kg" % [loc_name, p.display_name, p.capacity, p.mass_kg], 16, Color.WHITE))
 		var sp2: Control = Control.new()
 		sp2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		r2.add_child(sp2)
 		if p.fixed:
-			r2.add_child(RunUi.label("FIXED SUIT", 12, RunUi.C_DIM))
+			r2.add_child(RunUi.label("FIXED SUIT", 16, RunUi.C_DIM))
 		else:
 			var breaks: PackedStringArray = state.uninstall_breaks_actives(pid)
 			if not breaks.is_empty():
-				r2.add_child(RunUi.label("DISABLES %s" % ", ".join(breaks), 13, RunUi.C_WARN))
+				r2.add_child(RunUi.label("DISABLES %s" % ", ".join(breaks), 16, RunUi.C_WARN))
 			var ub2: Button = Button.new()
 			ub2.custom_minimum_size = Vector2(165, 28)
-			ub2.add_theme_font_size_override("font_size", 12)
+			ub2.add_theme_font_size_override("font_size", 16)
 			var refund: int = state.uninstall_refund_for(pid)
-			ub2.text = "CONFIRM REMOVE (+%dc)" % refund if _confirm_uninstall_id == pid else "UNINSTALL (+%dc)" % refund
-			ub2.pressed.connect(func() -> void: surgical_uninstall(pid))
+			ub2.text = "%s  ·  +%d CREDS" % ["CONFIRM" if _confirm_uninstall_id == pid else "UNINSTALL", refund]
+			ub2.pressed.connect(_uninstall_pressed.bind(p))
 			_style_button(ub2, _confirm_uninstall_id == pid, RunUi.C_WARN)
 			r2.add_child(ub2)
-			_register_nav(pc2, func() -> void: surgical_uninstall(pid))
+			_register_nav(pc2, _uninstall_pressed.bind(p))
 
 
 func _build_supplies_tab(accent: Color) -> void:
@@ -1106,20 +1175,20 @@ func _build_supplies_tab(accent: Color) -> void:
 	_add_supply_row(
 		"FULL AMMO RESUPPLY",
 		"All carried weapons are full." if ammo_full else "Refills loaded magazine and finite reserve on all carried weapons. (Current total ammo: %d%%)" % ammo_pct,
-		"FULL AMMO" if ammo_full else "BUY (%dc)" % SurvivalEconomy.COST_AMMO_RESUPPLY,
+		"FULL AMMO" if ammo_full else "BUY  ·  %d CREDS" % SurvivalEconomy.COST_AMMO_RESUPPLY,
 		not ammo_full and state.economy.can_afford(SurvivalEconomy.COST_AMMO_RESUPPLY),
 		accent,
 		buy_ammo
 	)
 
 	var hp_full: bool = player != null and player.health >= player.max_health() - 0.5
-	var hp_txt: String = "Health already 100%." if hp_full else "Restores operative health from %d to %d HP." % [
+	var hp_txt: String = "Health is full." if hp_full else "Health from %d to %d." % [
 		roundi(player.health) if player else 200, roundi(player.max_health()) if player else 200
 	]
 	_add_supply_row(
 		"FULL MED-PATCH",
 		hp_txt,
-		"FULL HP" if hp_full else "BUY (%dc)" % SurvivalEconomy.COST_MED_PATCH,
+		"FULL HEALTH" if hp_full else "BUY  ·  %d CREDS" % SurvivalEconomy.COST_MED_PATCH,
 		not hp_full and state.economy.can_afford(SurvivalEconomy.COST_MED_PATCH),
 		accent,
 		buy_med_patch
@@ -1128,13 +1197,13 @@ func _build_supplies_tab(accent: Color) -> void:
 	_add_supply_row(
 		"EMERGENCY ARMOR PLATES",
 		"Grants +50 temporary overshield for Wave %d (absorbs incoming damage before health)." % (state.wave + 1),
-		"EQUIPPED (+50)" if armor_plates_bought_this_wave else "BUY (%dc)" % SurvivalEconomy.COST_ARMOR_PLATES,
+		"EQUIPPED (+50)" if armor_plates_bought_this_wave else "BUY  ·  %d CREDS" % SurvivalEconomy.COST_ARMOR_PLATES,
 		not armor_plates_bought_this_wave and state.economy.can_afford(SurvivalEconomy.COST_ARMOR_PLATES),
 		RunUi.C_GOLD,
 		buy_armor_plates
 	)
 
-	_content_box.add_child(RunUi.heading("CARRIED WEAPONS (%d / %d  ·  DROP FOR +%dc)" % [
+	_content_box.add_child(RunUi.heading("CARRIED WEAPONS (%d / %d  ·  DROP FOR +%d CREDS)" % [
 		state.guns.size(), state.config.max_guns, SurvivalEconomy.REFUND_DROP_WEAPON
 	], 18, RunUi.C_DIM))
 	for i: int in state.guns.size():
@@ -1149,20 +1218,21 @@ func _build_supplies_tab(accent: Color) -> void:
 		if player and player.weapon() and i < player.weapon().slots.size():
 			var sl: PlayerWeapon.Slot = player.weapon().slots[i]
 			ammo_note = "  ·  %d / %d" % [sl.mechanism.loaded(), sl.mechanism.reserve]
-		r.add_child(RunUi.label("%s%s" % [g.display_name, ammo_note], 14, Color.WHITE))
+		r.add_child(RunUi.label("%s%s" % [g.display_name, ammo_note], 16, Color.WHITE))
 		var sp: Control = Control.new()
 		sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		r.add_child(sp)
 		var db: Button = Button.new()
 		db.custom_minimum_size = Vector2(150, 28)
-		db.add_theme_font_size_override("font_size", 12)
-		db.text = "LAST GUN" if state.guns.size() <= 1 else "DROP (+%dc)" % SurvivalEconomy.REFUND_DROP_WEAPON
+		db.add_theme_font_size_override("font_size", 16)
+		var asked: bool = _confirm_uninstall_id == StringName("gun:%d" % idx)
+		db.text = "LAST GUN" if state.guns.size() <= 1 else "%s  ·  +%d CREDS" % ["CONFIRM" if asked else "DROP", SurvivalEconomy.REFUND_DROP_WEAPON]
 		db.disabled = state.guns.size() <= 1
-		db.pressed.connect(func() -> void: drop_weapon_at(idx))
-		_style_button(db, false, RunUi.C_WARN if not db.disabled else RunUi.C_DIM)
+		db.pressed.connect(_drop_pressed.bind(idx))
+		_style_button(db, asked, RunUi.C_WARN if not db.disabled else RunUi.C_DIM)
 		r.add_child(db)
 		if state.guns.size() > 1:
-			_register_nav(pc, func() -> void: drop_weapon_at(idx))
+			_register_nav(pc, _drop_pressed.bind(idx))
 
 
 func _add_supply_row(title: String, desc: String, btn_text: String, enabled: bool, col: Color, cb: Callable) -> void:
@@ -1180,7 +1250,7 @@ func _add_supply_row(title: String, desc: String, btn_text: String, enabled: boo
 	v.add_child(RunUi.label(desc, 15, RunUi.C_TEXT if enabled else RunUi.C_DIM, true))
 	var b: Button = Button.new()
 	b.custom_minimum_size = Vector2(170, 38)
-	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_font_size_override("font_size", 16)
 	b.text = btn_text
 	b.disabled = not enabled
 	b.pressed.connect(cb)
@@ -1247,7 +1317,7 @@ func _style_button(b: Button, lit: bool, accent: Color) -> void:
 	# Navigation is manual in the terminal. Native focus must not produce
 	# a second cursor after a mouse click followed by a D-pad press.
 	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", maxi(15, b.get_theme_font_size("font_size")))
+	b.add_theme_font_size_override("font_size", maxi(16, b.get_theme_font_size("font_size")))
 	RunUi.action(b, false, RunUi.C_FOCUS, 6)
 	if lit:
 		b.add_theme_color_override("font_color", accent)
@@ -1264,50 +1334,52 @@ func _input(event: InputEvent) -> void:
 	if not visible:
 		return
 	if TimeControl.now_ms() - _open_time < 350:
-		if event.is_action_pressed(&"pause"):
+		if InputBindings.menu_pressed(event, &"pause"):
 			get_viewport().set_input_as_handled()
 		return
 	if deciding:
 		if event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_right"):
 			focus_idx = 1 - focus_idx
 			_highlight_gate()
-			Sfx.play_ui(&"wheel_tick", -9.0)
+			RunUi.tick()
 		elif event.is_action_pressed(&"ui_accept"):
 			choose_end(focus_idx == 1)
-		elif not event.is_action_pressed(&"pause") and not event.is_action_pressed(&"ui_cancel"):
+		elif not InputBindings.menu_pressed(event, &"pause") and not event.is_action_pressed(&"ui_cancel"):
 			return
 		get_viewport().set_input_as_handled()
 		return
 	var handled: bool = true
-	if event.is_action_pressed(&"active_use"):  # LB
+	if InputBindings.menu_pressed(event, &"active_use"):  # LB
 		switch_tab(active_tab - 1)
-	elif event.is_action_pressed(&"menu_jump") or event.is_action_pressed(&"clinch"):  # RB
+	elif InputBindings.menu_pressed(event, &"menu_jump") or InputBindings.menu_pressed(event, &"clinch"):  # RB
 		switch_tab(active_tab + 1)
 	elif event.is_action_pressed(&"ui_left") or event.is_action_pressed(&"ui_up"):
 		if not _nav_nodes.is_empty():
 			focus_idx = posmod(focus_idx - 1, _nav_nodes.size())
-			Sfx.play_ui(&"wheel_tick", -10.0, 0.02)
+			RunUi.tick()
 			_highlight_focus(_track_color())
 	elif event.is_action_pressed(&"ui_right") or event.is_action_pressed(&"ui_down"):
 		if not _nav_nodes.is_empty():
 			focus_idx = posmod(focus_idx + 1, _nav_nodes.size())
-			Sfx.play_ui(&"wheel_tick", -10.0, 0.02)
+			RunUi.tick()
 			_highlight_focus(_track_color())
 	elif event.is_action_pressed(&"ui_accept"):  # A
 		if focus_idx >= 0 and focus_idx < _nav_actions.size():
 			_nav_actions[focus_idx].call()
-	elif event.is_action_pressed(&"reload"):  # X: Reroll on Tab 1
+	elif InputBindings.menu_pressed(event, &"reload"):  # X: Reroll on Tab 1
 		if active_tab == 0:
 			reroll()
 		else:
 			handled = false
-	elif event.is_action_pressed(&"switch_weapon"):  # Y: Pin focused offer on Tab 1
+	elif InputBindings.menu_pressed(event, &"switch_weapon"):  # Y: Pin focused offer on Tab 1
 		if active_tab == 0 and focus_idx < offers.size():
 			pin_offer(focus_idx)
 		else:
 			handled = false
-	elif event.is_action_pressed(&"pause") or event.is_action_pressed(&"ui_cancel"):  # Start / B: Deploy
+	elif InputBindings.menu_pressed(event, &"pause"):  # Start: Deploy
 		deploy_next_wave()
+	elif event.is_action_pressed(&"ui_cancel"):
+		back()
 	else:
 		handled = false
 	if handled:
