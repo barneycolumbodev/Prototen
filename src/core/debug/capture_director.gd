@@ -140,6 +140,7 @@ func _capture_views() -> void:
 	var cam: Camera3D = Camera3D.new()
 	scene.add_child(cam)
 	var shots: int = 0
+	var costs: Dictionary[String, Dictionary] = {}
 	for v: Dictionary in FixedViews.of_scene(_views, scene_name):
 		var view_name: String = v["name"]
 		if not _only.is_empty() and view_name not in _only.split(","):
@@ -151,9 +152,11 @@ func _capture_views() -> void:
 		await _frames(FixedViews.DRAWN)
 		await RenderingServer.frame_post_draw
 		shots += _save("%s_%s.png" % [scene_name, view_name])
+		costs["%s_%s.png" % [scene_name, view_name]] = FixedViews.cost()
 		RenderingServer.render_loop_enabled = false
 		for m: Node in men:
 			m.free()
+	FileAccess.open(_dir.path_join("cost_%s.json" % scene_name), FileAccess.WRITE).store_string(JSON.stringify(costs, "\t"))
 	print("capture: %d views of %s in %s" % [shots, scene_name, _dir])
 	# Freeing a whole map under the software renderer sometimes never returns
 	# and keeps 3 GB with it. The pictures are saved: end the process here.
