@@ -34,7 +34,9 @@ var _height := 0.0
 var _upright: Array[Transform3D] = []
 var _folded: Array[Transform3D] = []
 var _shell: MeshInstance3D
-var _finish: StandardMaterial3D
+var _finish: ShaderMaterial
+## The armour's materials, lit by the place it stands in.
+var plating := HunterPlating.new()
 var _scan: ShaderMaterial
 var _shutters: Array[MeshInstance3D] = []
 ## Per chassis. The heavy (HK12) sets its own before _ready.
@@ -49,6 +51,7 @@ var _shell_name := "HK-09 Baseline"
 
 
 func _ready() -> void:
+	plating.dress(_model)
 	for bank: StringName in [&"hk09_walk", &"hk09_run", &"hk09_wall", &"hk09_swing",
 			&"hk09_drive", &"hk09_load", &"hk09_purge"]:
 		Sfx.bank(bank)
@@ -129,8 +132,7 @@ func _prepare_finish() -> void:
 	if not _shell:
 		_shell = shell()
 		# Only this unit's optic and chest cells go dark.
-		_finish = _shell.get_active_material(0).duplicate() as StandardMaterial3D
-		_finish.emission_enabled = false
+		_finish = plating.dark(_shell.get_active_material(0) as ShaderMaterial)
 		_scan = ShaderMaterial.new()
 		_scan.shader = preload("res://src/ai/hk09/nanites.gdshader")
 

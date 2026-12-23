@@ -40,7 +40,10 @@ float vnoise(vec3 p) {
 #define FLAY_QUADRUPED
 #include "res://src/gore/flay.gdshaderinc"
 
+varying vec3 v_place;
+
 void vertex() {
+	v_place = place_light(normalize(MODEL_NORMAL_MATRIX * NORMAL));
 	rest_pos = CUSTOM0.xyz;
 	rest_nrm = CUSTOM1.xyz;
 	VERTEX -= NORMAL * FL_SHRINK * 0.6 * flay_amount;
@@ -66,6 +69,6 @@ void fragment() {
 	METALLIC = metal;
 	AO = mix(orm.r, 1.0, flay_m);
 	float facing = clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	EMISSION = character_light(col, NORMAL, facing, length(VERTEX), orm.r);
+	EMISSION = character_light(col, NORMAL, v_place, facing, length(VERTEX), orm.r);
 	hk09_signature(facing, ALBEDO, EMISSION);
 }

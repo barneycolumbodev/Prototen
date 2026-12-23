@@ -49,8 +49,21 @@ func _ready() -> void:
 	if map.is_outdoor():
 		map.set_world_param(&"rain", config.rain_wetness)
 		map.set_world_param(&"puddles", config.puddles)
+	_build_people_light()
 	Gore.base_light = config.blood_light
 	_apply_picture()
+
+
+## The map's own light on whoever stands in it (light_grid.tres, baked with
+## the lightmap), for maps that have one.
+func _build_people_light() -> void:
+	var path: String = map.layout_path().get_base_dir().path_join("light_grid.tres")
+	if not ResourceLoader.exists(path):
+		return
+	var people: PeopleLight = PeopleLight.new()
+	people.name = "PeopleLight"
+	people.grid = load(path) as LightGrid
+	add_child(people)
 
 
 func _exit_tree() -> void:

@@ -5,7 +5,7 @@ with the hotel's own texture array, mesh prefix `ht_`, and an indoor world:
 no moon; a dim night sky that only reaches the porte-cochère and the glass.
 
 Run after build.py:
-    tools/blender.sh raw_assets/levels/hotel/bake.py -- [--size 4096] [--nobake]
+    tools/blender.sh raw_assets/levels/hotel/bake.py -- [--size 4096] [--nobake] [--grid-only]
 
 1. Opens _build/hotel.blend.
 2. Lightmap UVs (UV2): every lit chunk is unwrapped together and packed into
@@ -19,12 +19,14 @@ Run after build.py:
 4. _lib/lightbake.py works out the light arriving at each texel: every lamp,
    then three bounces. Denoised, then stored as
    sqrt(light / LM_MAX) in an 8-bit PNG (the shader squares it back).
-5. Exports assets/levels/hotel/hotel.gltf (+ .bin), no materials:
+5. The same scene bakes the light in the air for the people in it
+   (_lib/light_grid.py -> light_grid.tres).
+6. Exports assets/levels/hotel/hotel.gltf (+ .bin), no materials:
    the Godot level assigns its shaders by mesh name.
-6. split_cells.py re-cuts the chunks into 12 m cells (culling, LODs).
+7. split_cells.py re-cuts the chunks into 12 m cells (culling, LODs).
 
 The lightmap only fits the unwrap of the same run: always commit
-hotel.gltf, hotel.bin and lightmap.png together.
+hotel.gltf, hotel.bin, lightmap.png and light_grid.tres together.
 """
 import json
 import os
@@ -56,8 +58,10 @@ SIZE = arg("--size", 4096)
 SMALL = min(SIZE // 2, 2048)  # the atlas the bounces are worked out on
 THREADS = arg("--threads", 0)  # 0: every core
 NOBAKE = "--nobake" in args
+GRID_ONLY = "--grid-only" in args  # people's light only: the mesh and lightmap stay
 
 sys.path.insert(0, os.path.join(HERE, "..", "_lib"))
+import light_grid  # noqa: E402
 import lightbake  # noqa: E402
 import lightmap_uv  # noqa: E402
 
@@ -100,6 +104,17 @@ def bake_attributes(objs, meta):
         me.color_attributes.active_color = me.color_attributes["Col"]
 
 
+def bake_grid(scene):
+    """People's light, 2 m apart on both storeys and out on the drive."""
+    def walkable(hs):
+        # not the tops of counters and cars: a floor, a landing or a stair
+        near = [h for h in hs if h < 0.6 or h > 4.3 and h < 5.0]
+        return near or [h for h in hs if h < 5.0][-1:]
+    bounds, step = (-40.0, -28.0, 40.0, 34.0), 2.0
+    cols, nx, ny = light_grid.columns(bounds, step, 8.0, -0.5, walkable)
+    light_grid.bake(os.path.join(OUT_DIR, "light_grid.tres"), cols, nx, ny, bounds, step, light_grid.lit_by(scene), log)
+
+
 def export(path):
     bpy.ops.object.select_all(action="DESELECT")
     for o in bpy.data.objects:
@@ -135,6 +150,9 @@ def main():
         sky = lightbake.night_sky((0.05, 0.035, 0.03), (0.012, 0.018, 0.035), 6.0)
         scene = lightbake.Scene(atlas, [o for o in allm if o not in objs], lamps, sky, THREADS, log)
         scene.bounce(SMALL)
+        bake_grid(scene)
+        if GRID_ONLY:
+            return
         raw = scene.bake(SIZE)
         rgb = lightbake.clean(raw)
         log("denoised")

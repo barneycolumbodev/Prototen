@@ -1120,6 +1120,15 @@ Asked for 2026-11-27: "Adaptive Industrial Combat Score & Event Stingers". Comba
 - **The hotel's light** (2026-12-23, B3). Its lightmap had been baked for an older unwrap than the shipped mesh, so whole walls, ceilings and pillar faces were black or flat grey. It's baked again by a baker of our own, `raw_assets/levels/_lib/lightbake.py`, that asks every lamp for every texel and gathers three bounces: Cycles left blotches at any time worth waiting for. `_lib/lightmap_uv.py` packs the charts at 24 texels a metre instead of 15. Faces buried in others are left out of the mesh. Pure black is 0.8 % of the eight hotel views on average; what is left is the black marble (1.7 % by the lifts, 2.9 % beside the stairs).
 - **Not possible.** FSR 1 doesn't exist in the Mobile renderer of Godot 4.7.2 (it falls back to bilinear), so `Settings.upscaler` does nothing yet and "Sharp" needs a sharpening pass of our own.
 
+### 6.3 The light people stand in (2026-12-23, docs/polish-plan.md B4)
+
+Men, dogs, jet rigs and Hunter-Killers used to get the same fill light everywhere, so they looked pasted into the picture. Now each takes the light of the place he stands in.
+
+- **Baked with the walls.** `raw_assets/levels/_lib/light_grid.py` writes `assets/levels/<map>/light_grid.tres` (`LightGrid`): points 2 to 2.5 m apart at chest height on every floor people walk on, up to two storeys, each with the mean light and its slope along the three axes. `bake.py -- --grid-only` renews it and leaves mesh and lightmap alone. On Red Teak the direct sun is left out, because it lights people live.
+- **In the game** `PeopleLight` gives it to two people a frame, and only to those who moved 45 cm. The light is worked out per vertex (`character_light.gdshaderinc`): it colours the fill and the rim and adds what the walls get.
+- **Never darker than before.** The fill keeps its strength in dark places, so a man is as easy to find at 28 m as he was. Enemy sight doesn't read any of this.
+- **Hunter-Killers** use the same light through `hk09/plating.gdshader`. Their bare metal had nothing to reflect away from a lamp and went black.
+
 ## 7. Maps
 
 ### Range 7 and Boot camp
