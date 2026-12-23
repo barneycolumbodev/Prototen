@@ -1,18 +1,42 @@
 extends SceneTree
 ## Joins the parts harvest.sh wrote (and what's there) into data/shaders/made.tres.
-## godot --headless -s tools/shaders/merge.gd -- <part.tres>...
+## godot --headless -s tools/shaders/merge.gd -- [--check] <part.tres>...
+## --check only says what made.tres lacks.
 
 
 func _initialize() -> void:
 	var parts: Array[ShaderSet] = [load(ShaderSet.MADE) as ShaderSet]
+	var check: bool = "--check" in OS.get_cmdline_user_args()
 	for path: String in OS.get_cmdline_user_args():
+		if path == "--check":
+			continue
 		var part: ShaderSet = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE_DEEP) as ShaderSet
 		if part == null:
 			printerr("can't read ", path)
 			quit(1)
 			return
 		parts.append(part)
+	if check:
+		_check(parts)
+		quit()
+		return
 	quit(join(parts))
+
+
+func _check(parts: Array[ShaderSet]) -> void:
+	var have: Dictionary[String, bool] = {}
+	for m: Material in parts[0].materials:
+		have[key_of(m)] = true
+	var new: int = 0
+	for part: ShaderSet in parts.slice(1):
+		for m: Material in part.materials:
+			if not have.has(key_of(m)):
+				have[key_of(m)] = true
+				new += 1
+	if new > 0:
+		print("::warning::%d kinds of material aren't in data/shaders/made.tres: they'd be compiled during play. Join shaders.tres from the test logs with tools/shaders/merge.gd." % new)
+	else:
+		print("made.tres has every shader these tests met")
 
 
 static func join(parts: Array[ShaderSet]) -> int:
