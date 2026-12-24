@@ -22,6 +22,8 @@ var _arm: Node3D
 var _arm_rest: Transform3D
 var _glows: Array[GeometryInstance3D] = []
 var _glow_mat: StandardMaterial3D
+var _sight: ShaderMaterial
+var _lens: MeshInstance3D
 var _string: Array[MeshInstance3D] = [null, null]
 var _nocked: MeshInstance3D
 var _rig: ViewmodelRig
@@ -38,6 +40,7 @@ var _shown_head: ArrowData
 func reset() -> void:
 	posed = -1.0
 	_hum = 0.0
+	_light = 0.0
 	_call = 0.0
 	_swap = 1.0
 
@@ -80,6 +83,13 @@ func _find(rig: ViewmodelRig, b: BowData) -> bool:
 		_arm_rest = _arm.transform
 	for n: Node in _limbs[0].get_parent().find_children("*", "MeshInstance3D", true, false):
 		ArrowFlight.dull((n as MeshInstance3D).mesh, 0.28)
+	# Replace the fixed ladder on the imported model with calibrated pins.
+	_lens = rig.find_child("lens", true, false) as MeshInstance3D
+	if _lens:
+		rig.set_reticle_visible(false)
+		_sight = ShaderMaterial.new()
+		_sight.shader = preload("res://src/weapons/bow/bow_sight.gdshader")
+		_lens.material_overlay = _sight
 	_glow_mat = StandardMaterial3D.new()
 	_glow_mat.albedo_color = Color(0.02, 0.02, 0.02)
 	_glow_mat.emission_enabled = true
@@ -159,6 +169,28 @@ func update(delta: float, c: BowControl, s: PlayerWeapon.Slot) -> void:
 	_place_string(b, turn, nock_x, lerpf(1.0, 0.45, c.w.ads_visual()))
 	_place_hand(b, c, s, nock_x)
 	_light_up(b, c)
+	_update_sight(b, c)
+
+
+func _update_sight(b: BowData, c: BowControl) -> void:
+	if not _lens:
+		return
+	if c.w.ads_visual() < 0.6 or posed >= 0.0:
+		if _lens.material_overlay:
+			_lens.material_overlay = null
+		return
+	if not _lens.material_overlay:
+		_lens.material_overlay = _sight
+	var aim: Vector3 = c.w._player.camera().global_basis.inverse() * c.w.aim_forward()
+	_sight.set_shader_parameter(&"aim", Vector2(aim.x, aim.y) / -aim.z)
+	var mid: Vector2 = c.pin_offset(b.pin_ranges.x)
+	var last: Vector2 = c.pin_offset(b.pin_ranges.y)
+	_sight.set_shader_parameter(&"middle", mid if mid.is_finite() else Vector2.ZERO)
+	_sight.set_shader_parameter(&"bottom", last if last.is_finite() else Vector2.ZERO)
+	_sight.set_shader_parameter(&"bead", ReticleStyle.color(c.w.enemy_amount))
+	_sight.set_shader_parameter(&"strain", c.arrow().color)
+	_sight.set_shader_parameter(&"draw", c.amount)
+	_sight.set_shader_parameter(&"set_amount", 1.0 if c.is_set else 0.0)
 
 
 ## Where the string's end is with the limbs turned by `turn`.

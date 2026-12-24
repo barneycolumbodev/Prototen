@@ -323,6 +323,9 @@ func _ready() -> void:
 	_rng.randomize()
 	_player = get_parent() as Player
 	bow = BowControl.new(self)
+	_player.died.connect(_drop_bow)
+	_player.respawned.connect(_reset_bow)
+	tree_exiting.connect(bow.drop)
 	_player.respawned.connect(_reset_akimbo)
 	for i: int in loadout.size():
 		var s: Slot = _new_slot(i, false)
@@ -363,6 +366,20 @@ func all_builds() -> Array[Slot]:
 		if s.alt:
 			out.append(s.alt)
 	return out
+
+
+func _drop_bow() -> void:
+	bow.drop()
+	var flight: ArrowFlight = ArrowFlight.current()
+	if flight:
+		flight.clear()
+
+
+func _reset_bow() -> void:
+	if data.bow:
+		bow.drop()
+		_wait_for_trigger_release = Input.is_action_pressed(&"fire")
+		_sprint_out = 0.0
 
 
 func _reset_akimbo() -> void:
@@ -558,7 +575,6 @@ func suspend_for_hunter() -> void:
 	plasma_charging = false
 	plasma_held = 0.0
 	_stop_plasma_voice()
-	bow.drop()
 	laser.hide_laser()
 	smoke.hide()
 
@@ -577,6 +593,7 @@ func stow() -> void:
 		_close_wheel(false)
 	for ev: StringName in mechanism.holster():
 		_handle(ev)
+	bow.drop()
 	_stop_charge_whine()
 	_finish_lever()
 	_stow_left = data.holster_time / handling()
@@ -608,6 +625,7 @@ func equip_snatched(id: StringName, p_data: WeaponData, model_paths: PackedStrin
 	if not slots.is_empty():
 		for ev: StringName in mechanism.holster():
 			_handle(ev)
+	bow.drop()
 	_stop_charge_whine()
 	_finish_lever()
 	_clinch_return = -1
@@ -706,6 +724,7 @@ func set_melee_stowed(on: bool, boost: float = 2.2, restore_draw: bool = true) -
 		if not slots.is_empty():
 			for ev: StringName in mechanism.holster():
 				_handle(ev)
+		bow.drop()
 		_stop_charge_whine()
 		_finish_lever()
 		switching_to = -1
@@ -989,7 +1008,7 @@ func _check_enemy() -> void:
 	over_enemy = false
 	if res.is_empty():
 		return
-	if data.scope_reticle == &"mil":
+	if data.scope_reticle == &"mil" or data.bow:
 		var point: Vector3 = res["position"]
 		sight_range = from.distance_to(point)
 	var hit_obj: Object = res["collider"]
@@ -1199,6 +1218,7 @@ func request_switch(index: int = -1, boost: float = 1.0) -> void:
 func _put_away(target: int, incoming: ViewmodelRig, boost: float) -> void:
 	for ev: StringName in mechanism.holster():
 		_handle(ev)
+	bow.drop()
 	_stop_charge_whine()
 	_finish_lever()
 	switching_to = target
@@ -1633,9 +1653,12 @@ func _physics_process(delta: float) -> void:
 		_player.sprint_blocked = aim_held or plasma_charging
 	if data.bow:
 		# Held: the string comes back. Let go: it leaves.
-		if reload and bow.on_x():
+		mechanism.arrow_cost = bow.arrow().cost
+		var unavailable: bool = blocked or wheel_open or _player.dead or hold_fire == &"busy"
+		if reload and not is_reloading() and not _player.dead and bow.on_x():
 			reload = false
-		pull = bow.trigger(delta, held, pull, blocked or wheel_open)
+		pull = bow.trigger(delta, held, pull, unavailable)
+		reload = reload or bow.needs_reload
 		held = false
 		_player.sprint_blocked = aim_held or bow.drawing
 
@@ -1963,9 +1986,8 @@ func _process(delta: float) -> void:
 	if data.plasma:
 		_update_plasma(delta, s)
 	if data.bow:
-		var busy: bool = is_switching() or stowed or _player.is_mantling() or not _player.hand_free(&"left", self) \
-				or not _player.hand_free(&"right", self) or hand_k > 0.05
-		bow.frame(delta, s, busy, pose == 1)
+		# A change of carry pose leaves both limbs locked open.
+		bow.frame(delta, s, is_switching() or stowed)
 	if data.fuel:
 		_update_hose(delta, s)
 	elif _hose:

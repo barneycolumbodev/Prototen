@@ -222,6 +222,17 @@ func _nearest_surface(at: Vector3) -> bool:
 	return best < INF
 
 
+## The previous life ends mid-pull. Let go without an impact or a slam.
+func cancel() -> void:
+	if phase == Phase.REEL:
+		for e: Enemy in [caught, other]:
+			if is_instance_valid(e):
+				e.body.hold_awake = false
+				if e.alive:
+					e.release(Vector3.ZERO, arrow.shooter if is_instance_valid(arrow.shooter) else null)
+	_end()
+
+
 func _end() -> void:
 	if phase == Phase.DONE:
 		return

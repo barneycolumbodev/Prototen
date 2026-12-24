@@ -34,6 +34,8 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	for action: StringName in [&"fire", &"move_forward", &"sprint"]:
+		Input.action_release(action)
 	weapon.script_hold(false)
 	weapon.end_script_input()
 	flight.clear()
@@ -51,7 +53,7 @@ func _man(at: Vector3) -> Enemy:
 
 
 ## A wall across the line of fire, its face at `z`.
-func _wall(z: float) -> void:
+func _wall(z: float, y: float = 2.0) -> void:
 	var b: StaticBody3D = StaticBody3D.new()
 	b.set_meta(&"surface", &"concrete")
 	b.collision_layer = Ballistics.LAYER_WORLD
@@ -61,7 +63,7 @@ func _wall(z: float) -> void:
 	s.shape = box
 	b.add_child(s)
 	room.add_child(b)
-	b.global_position = Vector3(0.0, 2.0, z - 0.2)
+	b.global_position = Vector3(0.0, y, z - 0.2)
 
 
 func _look_at(point: Vector3) -> void:
@@ -172,3 +174,128 @@ func test_the_breaker_waits_for_x_and_the_winch_hangs_a_man_up() -> void:
 	await _shoot(60)
 	await wait_physics_frames(130)
 	assert_false(other.alive, "the cable takes him to the nearest thing it can reach")
+
+
+func test_survival_quiver_fires_eight_then_recalls_and_fires_again() -> void:
+	_wall(-5.0)
+	weapon.set_guns([weapon.data], true)
+	var m: GunMechanism = weapon.mechanism
+	var reserve: int = m.reserve
+	await wait_until(func() -> bool: return bow.fold == 0.0, 2.0)
+	for i: int in 8:
+		await _shoot(1)
+		await wait_physics_frames(32)
+	assert_eq(m.loaded(), 0)
+	assert_eq(bow.waiting(), 8)
+	weapon.script_input(true, true)
+	await wait_until(func() -> bool: return flight.arrows.is_empty(), 2.0)
+	assert_eq(m.loaded(), 8, "the nocked shaft counts toward the eight")
+	assert_eq(m.reserve, reserve, "the Call spends no reserve")
+	assert_false(flight._whistle.playing)
+	await _shoot(10)
+	assert_eq(flight.arrows.size(), 1)
+	assert_eq(m.loaded(), 7)
+
+
+func test_last_rhino_is_spent_called_back_and_shoots_again() -> void:
+	_wall(-5.0)
+	weapon.select_ammo(1)
+	var m: GunMechanism = weapon.mechanism
+	m.magazine = 1
+	await _shoot(50)
+	assert_eq(m.loaded(), 0, "the head spent both shafts")
+	await wait_physics_frames(35)
+	assert_eq(bow.waiting(), 1)
+	weapon.script_input(true, true)
+	weapon.script_hold(true)
+	await wait_until(func() -> bool: return flight._whistle.playing, 1.0)
+	await wait_until(func() -> bool: return bow.drawing, 1.0)
+	assert_eq(m.loaded(), 2)
+	assert_true(m.chambered, "the returning arrow was nocked")
+	assert_false(flight._whistle.playing, "the last return went quiet")
+	weapon.script_hold(false)
+	await wait_physics_frames(15)
+	assert_eq(m.loaded(), 0)
+	assert_eq(flight.arrows.size(), 1, "the recovered arrow actually left the string")
+
+
+func test_one_shaft_short_reloads_and_holding_rt_draws_afterwards() -> void:
+	var m: GunMechanism = weapon.mechanism
+	m.magazine = 0
+	weapon.select_ammo(-1)
+	weapon.script_input(true, true)
+	weapon.script_hold(true)
+	await wait_physics_frames(2)
+	assert_true(weapon.is_reloading(), "a Winch needs two shafts")
+	await wait_until(func() -> bool: return bow.drawing, 3.0)
+	assert_eq(m.loaded(), 8)
+	weapon.script_hold(false)
+	await wait_physics_frames(15)
+	assert_eq(m.loaded(), 6)
+	assert_eq(flight.arrows.size(), 1)
+
+
+func test_death_cancels_full_draw_and_respawn_allows_a_fresh_shot() -> void:
+	weapon.end_script_input()
+	Input.action_press(&"fire")
+	await wait_until(func() -> bool: return bow.is_set, 2.0)
+	var loop: AudioStreamPlayer = bow._voice
+	assert_true(loop.playing)
+	player.invulnerable = false
+	player.take_damage(10000.0, Vector3.FORWARD)
+	assert_false(loop.playing)
+	assert_false(bow.drawing)
+	player.respawn()
+	await wait_physics_frames(5)
+	Input.action_release(&"fire")
+	await wait_physics_frames(12)
+	assert_eq(flight.arrows.size(), 0, "the previous life cannot loose a shot")
+	await _shoot(20)
+	assert_eq(flight.arrows.size(), 1)
+
+
+func test_sprint_keeps_the_string_and_buffers_a_snap_shot() -> void:
+	Input.action_press(&"move_forward")
+	Input.action_press(&"sprint")
+	await wait_physics_frames(30)
+	assert_true(player.is_sprinting())
+	assert_eq(bow.fold, 0.0)
+	assert_eq(bow.view.string_shown, 1.0)
+	assert_true(bow.view._nocked.visible)
+	await _shoot(1)
+	assert_false(player.is_sprinting())
+	assert_eq(flight.arrows.size(), 1)
+	assert_eq(bow.fold, 0.0)
+
+
+func test_sight_tracks_the_arrow_at_range() -> void:
+	# Above the range roof, so only the far wall can stop it.
+	player.set_physics_process(false)
+	player.global_position = Vector3(0, 80, 6)
+	player.reset_camera_smoothing()
+	var far: float = bow.bow().pin_ranges.y
+	_wall(6.0 - far, 80.0)
+	weapon.script_input(false, true)
+	await wait_physics_frames(30)
+	assert_between(player.look_scale, 0.65, 0.75)
+	assert_almost_eq(weapon.sight_range, far, 0.1, "the sight reads the wall")
+	var pin: Vector2 = bow.pin_offset(far)
+	assert_lt(pin.y, bow.pin_offset(bow.bow().pin_ranges.x).y)
+	assert_eq(bow.pin_offset(bow.bow().zero_range), Vector2.ZERO)
+	bow.trigger(0.15, true, true, false)
+	assert_lt(bow.pin_offset(far).y, pin.y, "a short draw drops further")
+	bow.drop()
+	weapon.select_ammo(1)
+	assert_lt(bow.pin_offset(far).y, pin.y, "the Rhino is heavier")
+	weapon.select_ammo(-1)
+	weapon.mechanism.overdrive_rounds = 1
+	assert_gt(bow.pin_offset(far).y, pin.y, "Overwound shoots flatter")
+	weapon.mechanism.overdrive_rounds = 0
+	var eye: Transform3D = player.camera().global_transform
+	bow.shot_amount = 1.0
+	bow.loose(weapon.round_data(), eye.origin, weapon.aim_forward(), weapon.rig().global_transform * weapon.data.muzzle_point,
+			0.0, RandomNumberGenerator.new())
+	await wait_physics_frames(60)
+	var at: Vector3 = eye.affine_inverse() * flight.arrows[0].pos
+	assert_almost_eq(-at.z, far, 0.25)
+	assert_almost_eq(at.y, pin.y * far, 0.04, "the bottom pin marks the actual flight without spread")
