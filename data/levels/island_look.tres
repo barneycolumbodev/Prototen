@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="IslandLookConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/levels/island/island_look_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+reflect_gain = 1.0
+relief = 1.0
+sea_chop = 0.34
+sea_reflect = 0.85
+world_gain = 1.0
+terrain_gain = 1.0
+foliage_gain = 1.42
+world_shadow_lift = 0.17
+terrain_shadow_lift = 0.09
+foliage_shadow_lift = 0.17
+sun_color = Color(1, 0.953, 0.8, 1)
+sky_color = Color(0.72, 0.84, 0.95, 1)
+wind_strength = 0.17
+grass_fade_start = 24.0
+grass_fade_end = 34.0
+water_sky_horizon = Color(0.79, 0.88, 0.93, 1)
+water_sky_zenith = Color(0.24, 0.47, 0.76, 1)
+puddle_reflect = 1.0
+far_sun = 1.15
+far_sky = 0.42

@@ -3461,6 +3461,8 @@ func _act(delta: float) -> void:
 		look_at_pos = _drone_target.global_position
 	elif p and (sees_player or state == State.COMBAT):
 		look_at_pos = aim_point(p, 0.3) if sees_player else last_known + Vector3.UP * 1.3
+	elif state == State.ALERT and squad and squad.house and velocity.length() < 0.5:
+		look_at_pos = squad.house.watch_for(self)  # waiting at a door for him
 	if passive and p and state == State.IDLE:
 		look_at_pos = aim_point(p, 0.0)
 	if look_at_pos != Vector3.INF and (state == State.COMBAT or state == State.ALERT or state == State.GUT or state == State.SURRENDER or state == State.IDLE):

@@ -55,6 +55,8 @@ var _last_prune_frame: int = -1
 var decoy_pos: Vector3 = Vector3.INF
 var decoy_until: float = 0.0
 var _decoy_found: bool = false
+## Maps with houses to hide in (Deep Water): what they do when he's gone into one.
+var house: HouseSearch
 ## Last uncloaked operative position so lookouts never track a cloaked player live.
 var _last_uncloaked: Vector3 = Vector3.INF
 
@@ -147,6 +149,8 @@ func hold_point(e: Enemy) -> Vector3:
 	var anchor: Vector3 = p.global_position
 	if has_active_decoy():
 		anchor = decoy_pos
+	elif house and house.active():
+		anchor = house.anchor()
 	elif p.body != null and p.body.cloak > 0.6:
 		if intel.is_finite():
 			anchor = intel
@@ -594,11 +598,15 @@ func _physics_process(delta: float) -> void:
 	var refresh: float = hunt.last_refresh if few else hunt.intel_refresh
 	var decoy: bool = has_active_decoy()
 	var loud: bool = p.noise_level() > 1.0
+	var to_ground: bool = house != null and house.tick(self, p, delta)
 	if decoy:
 		if clock - maxf(seen_at, tip_at) > refresh:
 			_lookout_tip(p, hunt.last_noise if few else hunt.intel_noise)
 	elif hidden and not loud:
 		# Cloaked and quiet: pause lookout tips completely so packs never home in on a ghost.
+		pass
+	elif to_ground:
+		# He's in a building, or lying low: nobody can say where.
 		pass
 	else:
 		var sig: float = clampf(p.body.signature_now(), 0.25, 2.5) if p.body else 1.0
@@ -672,6 +680,10 @@ func unstick(e: Enemy) -> bool:
 func search_point(e: Enemy) -> Vector3:
 	if hunt and not is_hunting(e.pack):
 		return hold_point(e)
+	if house and not has_active_decoy():
+		var ordered: Vector3 = house.point_for(e)
+		if ordered.is_finite():
+			return ordered
 	var base: Vector3 = decoy_pos if has_active_decoy() else (intel if intel != Vector3.INF else e.global_position)
 	var r: float = hunt.search_radius if hunt else 6.0
 	if e.last_known == Vector3.INF or _flat(e.last_known - base).length() > r:

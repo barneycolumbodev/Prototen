@@ -51,7 +51,7 @@ func test_offline_banks_match_the_recording_manifest() -> void:
 		var recorded: Array = enemy[key]
 		assert_eq(recorded, VoiceLines.LINES[key])
 	var handler: Dictionary = manifest.handler.lines
-	assert_eq(handler.size(), 24)
+	assert_eq(handler.size(), 28)
 	for key: StringName in RadioLines.LINES:
 		var lines: Array = RadioLines.LINES[key]
 		for i: int in lines.size():

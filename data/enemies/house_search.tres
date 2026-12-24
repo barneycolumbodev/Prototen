@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="HouseSearchConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/ai/house_search_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+lose_after = 3.0
+quiet_refresh = 11.0
+quiet_noise = 0.95
+men_per_door = 4
+beside = 0.65
+off_wall = 0.8
+back = 3.4
+gather_time = 11.0
+hold_min = 5.0
+hold_max = 10.0
+hurry = 1.2
+shout_every = 3.6
+search_time = 17.0
+cold_time = 6.0
+boot = 0.8

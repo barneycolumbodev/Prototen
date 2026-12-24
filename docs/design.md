@@ -1220,6 +1220,43 @@ Map 3, the first by day and the first with nature in it. Owner: "a little map th
 
 **On the menu:** Map ◀ Red Teak camp ▶, then Begin (Sandbox) or Survival. Pause → Map cycles to it too. Evidence: `tests/scene/test_jungle.gd`.
 
+### 7.4 Deep Water (深水) (owner, 2026-12-24)
+
+Map 4: a private island off Hainan where the syndicates throw their parties. Owner: "an outside map, a day map, but with more navigable interiors, on a small private island ... triads / international crime syndicates use it as like a party island ... draw inspiration from pictures of Epstein's Island"; "surfaces and areas that deliver stealth, like being able to lose your enemies and go inside and then kick the door open as they're gathered outside the door looking for you, and breach ... slip in and out of contact ... shooting through windows, shooting through walls"; "enemies can spawn from a speedboat docked on the island, a trap door on the other side ... just don't have anyone spawn inside the house". The story, his: you go to the island to kill a high-value trafficker; it's empty; he was more connected than you thought and has brought you out into deep water. "Little does he know you aren't so easy to kill, game begins."
+
+**What it is and isn't.** The silhouettes everyone knows from the news photographs (a white house with a turquoise roof round a court, a blue-and-white striped cube with a gold dome alone on a headland, a sundial, a helipad, flags) rebuilt as a fictional place with its own plan, ornament and owner. No real person or place is named. What he did there is told by objects: a drawer of passports, a tray of phones, a ledger, a board of names, a wall of monitors, a passage behind one-way glass. Nobody it happened to is shown.
+
+**Layout** (`raw_assets/levels/island/`; about 124 × 122 m of play, metres, Blender axes; you start on the palm drive, north-west):
+
+- **The House**, one storey round a court with a reflecting pool: the great room (a skylight over it, French doors to the pool), karaoke, bar and kitchen, entrance hall, cloakroom, games room, the study, the watch room, four bedrooms, and a service passage behind the bedroom mirrors. A roof terrace with a stair on each flank. Every room has at least two ways out. Outer walls are masonry and stop rounds; partitions, screens, shutters and doors don't.
+- **The Pavilion** on the south-west headland, on a terrace laid as a labyrinth: one high room, one good door and one bolted one.
+- **The pool terrace** with its bar and a DJ desk still playing; the **cove** below it with a beach bar and a burn pit.
+- **The pier** and the speedboat 浪子, the **boathouse**, three stone **cabanas** in hedges and palms, the **service yard** (staff quarters, generator, containers, tanks), the **helipad**.
+- **The trap door** among the boulders on the north-east shore: two steel leaves over a stair and a tunnel (`TrapHatch`). They swing up when somebody spawns below and shut when it's empty.
+- Hedges, planting, boulders and walls between all of these; a path right round the shore.
+
+**Where they come from:** 25 points: the pier and the boat, the tunnel, the beaches, the headland rocks, the helipad and the yard. None in a building, and a test holds that (`tests/scene/test_island.gd`).
+
+**Doors** (`src/levels/island/breach_door.gd`, `breach_doors.gd`; tuning `data/levels/breach.tres`). 38 of them, modelled in code from the map's own textures, one draw each.
+
+- Shut, a door is a wall to eyes and people and a board to bullets. It swings both ways, always away from whoever opens it.
+- Walk into it and it eases open, crouched slower and quieter, and shuts itself 1.6 s after you've gone. You leave no trace.
+- **Kick it:** R3 at a shut door, or sprint, slide or dropkick into it. Whoever is straight behind it is thrown, whoever stands against the wall beside it staggers, and the world slows for a third of a second so you see what you walked in on. The prompt says KICK in white, and BREACH in amber when somebody is standing there. Strength and weight count: a heavy body takes the door off its hinges in one.
+- A kicked door never shuts again, so it never hides you again. Enough gunfire, a grenade or a Hunter-Killer takes a door off too. A man thrown into one goes through it.
+- Men open doors on their way through, and kick them when they're on your heels; if you're behind it you're shoved. Dogs throw themselves at them.
+
+**Glass.** A whole window hides you from outside (sun on the glass) and not them from you. Shoot through it and you've told them where you are, and it's a hole from then on. The French doors break the same way.
+
+**Losing them** (`HouseSearch`, a part of the squad's hunt, §5.6a; tuning `data/enemies/house_search.tres`). Everywhere else the lookouts phone in where you are every five seconds. Here, once nobody has seen or heard you for 3 s and you're in a building, they have nothing to report but the building. The packs that hunt take its doors, two men beside each and one behind, and shout at the house. After 5 to 10 s they kick them in and go through it room by room. An unsuppressed shot or a run across the floor hurries them; a suppressed one doesn't. If you've left by another way they search the house you were in, and only 6 s after that does anyone find you again. Outdoors, quiet and unseen, the lookouts take 11 s instead of 5. Whoever sees you, it's all off.
+
+**The opening** (`DeepWaterCard`): the map's name for a few seconds and three transmissions from the Handler (text only so far; recording them costs ElevenLabs credits, so it waits for the owner). A fourth comes the first time the squad loses you in a building.
+
+**Look.** Two in the afternoon, sun in the south-east, 44° up. Modelled in Blender through Python (`bkit.py`, `arch.py`, `furniture.py`, `garden_.py`, `machines.py`), the first version's plan (`plan.py`, colliders, spawns) kept to the centimetre. Cycles bakes the daylight (`bake.py`, `cyc.py`): the 4096² lightmap, the ground's 2048² one, the leaves' vertex light and the light on both sides of every door; the sun, the sky with the lamps, and the bounces are separate passes, and pieces too small for a texel are read at their corners. 479,000 triangles in all (the first version had 165,000), 40,000 to 240,000 in a view, drawn by distance: mouldings, handles and bottles within 18 m, furniture within 34 m, buildings always; what stands in a room has its own meshes, so the walls hide it. The world shader adds one thing to Red Teak's: polish (`world_island.gdshader`): marble, lacquer, glazed tile and brass mirror the sky by how much of it they see. The ground has a shore that the sea runs up (`terrain_island.gdshader`); the sea is one opaque mesh coloured by its distance from the beach (`sea.gdshader`). A half-size normal array (512² a layer) bends the baked light over plaster, joints, timber and stone (`relief` in `island_look.tres`); no ORM array.
+
+**Sound** (`raw_assets/audio/build_island_sfx.py`): the doors and the trap door from the CC0 recordings already in the repository; a bed of sea and wind, surf, palms, the boat's rigging, and a house track over the pool speakers with nobody dancing to it.
+
+**On the menu:** Map ◀ Deep Water ▶, then Begin or Survival; Pause → Map; the benchmark. Captures: `-- --demo=breach`.
+
 ## 8. Survival: the main mode (owner, 2026-11-15)
 
 Owner: "we have an insanely expressive, fun-to-play, dynamic base... but there's no game rules to really bound them or any kind of progression. It's just a mindless power fantasy at this point." The main mode is **wave-based survival with a run that builds up**: you start with little, every wave gets harder, and between waves you get new hardware. It should be "a power fantasy that you have to earn working with the tools you have available instead of just instantly having the best tools." The power fantasy can break through late in a run.

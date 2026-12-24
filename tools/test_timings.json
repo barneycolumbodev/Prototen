@@ -30,6 +30,7 @@
  "tests/scene/test_hotel.gd": 5.8,
  "tests/scene/test_incense_master.gd": 5.2,
  "tests/scene/test_jet.gd": 4.3,
+ "tests/scene/test_island.gd": 24.0,
  "tests/scene/test_jungle.gd": 6.6,
  "tests/scene/test_kestrel.gd": 1.8,
  "tests/scene/test_knife_strike.gd": 0.4,

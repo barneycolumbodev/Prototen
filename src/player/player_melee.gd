@@ -74,7 +74,10 @@ func _physics_process(delta: float) -> void:
 	if player.melee_weapon and player.melee_weapon.is_active():
 		pressed = false
 	if pressed and cooldown <= 0.0 and windup_left < 0.0 and not player.dead and not player.is_mantling() and not player.is_dropkicking():
-		_start()
+		if BreachDoors.at_hand:
+			_kick_door()
+		else:
+			_start()
 	if windup_left >= 0.0:
 		windup_left -= delta
 		var t: Enemy = target()
@@ -88,6 +91,15 @@ func _physics_process(delta: float) -> void:
 					player.velocity += dir * (cfg.lunge_speed - along)
 		if windup_left < 0.0:
 			_land()
+
+
+## A shut door in reach (Deep Water): the boot instead of the knife.
+func _kick_door() -> void:
+	var doors: BreachDoors = player.get_tree().get_first_node_in_group(&"breach_doors") as BreachDoors
+	if doors == null:
+		return
+	cooldown = doors.cfg.kick_cooldown
+	doors.start_kick(player, BreachDoors.at_hand)
 
 
 func _start() -> void:

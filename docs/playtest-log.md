@@ -1208,3 +1208,15 @@ Design §4.19. [Pinned](previews/ironstave_pin.jpg) · [Unfolding](previews/iron
 - **Feel:** is the draw heavy but not slow? Does the clunk at full draw land? Is the kick enough?
 - **Too strong?** The Call can keep the quiver full. If it never runs dry, say so.
 - Notes from the owner:
+
+## 2026-12-24 — Deep Water, map 4 (waiting for the owner)
+
+Design §7.4. Main menu → Map ▶ Deep Water, then Begin or Survival. Same day: every model rebuilt in Blender, light rebaked with Cycles; the places, spawns and rules are the same.
+
+- **Do this first:** get seen, run into the House (the white one with the turquoise roof), close a door behind you by just walking on, and crouch. Wait. They come to the doors and shout. When the prompt turns amber (BREACH), press R3.
+- **Then try** leaving by another door while they're still shouting at that one. The men searching the house shouldn't know.
+- **Shoot out through a whole window,** then look at how they answer.
+- **The trap door** is among the rocks past the service yard, north-east. Stand near it, not on it.
+- **Watch the frame rate** on the palm drive looking at the House, and from the roof terrace: the longest views. Pause → Benchmark includes the island. The rebuilt island draws about twice the triangles of the first one: if it drops below 60, say where.
+- **Feel:** are they too slow to find you, or too quick? Does the kick land? Do doors open early enough when you run?
+- Notes from the owner:

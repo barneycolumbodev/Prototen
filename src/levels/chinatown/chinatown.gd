@@ -146,6 +146,11 @@ func uses_world_normals() -> bool:
 	return true
 
 
+## Whether the map has an occlusion/roughness texture array (Deep Water bakes both into its colours).
+func uses_world_orm() -> bool:
+	return true
+
+
 ## Updates a uniform across every distance-bucketed world material.
 func set_world_param(key: StringName, val: Variant) -> void:
 	for m: ShaderMaterial in _world_buckets:
@@ -182,7 +187,7 @@ func _on_spawner(_spawner: RollingSpawner) -> void:
 ## map scene that loads starts the run with it ([doctrine, gun, active]).
 static var pending_survival: Array = []
 ## Maps Survival can be played on (the test range has no spawns).
-const SURVIVAL_MAPS: Array[String] = ["res://src/levels/chinatown/chinatown.tscn", "res://src/levels/hotel/hotel.tscn", "res://src/levels/jungle/jungle.tscn"]
+const SURVIVAL_MAPS: Array[String] = ["res://src/levels/chinatown/chinatown.tscn", "res://src/levels/hotel/hotel.tscn", "res://src/levels/jungle/jungle.tscn", "res://src/levels/island/island.tscn"]
 
 
 func _ready() -> void:
@@ -527,7 +532,8 @@ func _build_map_meshes() -> void:
 	var albedo_arr: Resource = load(tex + "albedo.webp")
 	var use_normals: bool = uses_world_normals()
 	var normal_arr: Resource = load(tex + "normal.webp") if use_normals else null
-	var orm_arr: Resource = load(tex + "orm.webp")
+	var use_orm: bool = uses_world_orm()
+	var orm_arr: Resource = load(tex + "orm.webp") if use_orm else null
 	var lightmap_tex: Resource = load(lightmap_path()) if ResourceLoader.exists(lightmap_path()) else null
 	var outdoor: bool = is_outdoor()
 	var noise_tex: Texture2D = NightAtmosphere._noise_texture(0.06, false, 7) if outdoor else null
@@ -545,7 +551,8 @@ func _build_map_meshes() -> void:
 		m.set_shader_parameter(&"albedo_arr", albedo_arr)
 		if use_normals:
 			m.set_shader_parameter(&"normal_arr", normal_arr)
-		m.set_shader_parameter(&"orm_arr", orm_arr)
+		if use_orm:
+			m.set_shader_parameter(&"orm_arr", orm_arr)
 		if lightmap_tex != null:
 			m.set_shader_parameter(&"lightmap", lightmap_tex)
 		if outdoor:
@@ -556,7 +563,8 @@ func _build_map_meshes() -> void:
 	glass_material = ShaderMaterial.new()
 	glass_material.shader = preload("res://src/levels/chinatown/glass.gdshader")
 	glass_material.set_shader_parameter(&"albedo_arr", albedo_arr)
-	glass_material.set_shader_parameter(&"orm_arr", orm_arr)
+	if use_orm:
+		glass_material.set_shader_parameter(&"orm_arr", orm_arr)
 	glass_material.render_priority = 1
 	var scene: PackedScene = load(map_scene_path()) as PackedScene
 	map_root = scene.instantiate() as Node3D
