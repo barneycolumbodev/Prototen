@@ -518,6 +518,9 @@ class ClinchPrompt:
 			var sw: SnatchableWeapon = s.prompt_weapon
 			key = "snatch%s%d" % [sw.display_name, int(sw.pinned)]
 			animate = true
+		elif BreachDoors.at_hand and not (c and c.is_holding()):
+			key = "door%d" % BreachDoors.behind_it
+			animate = BreachDoors.behind_it > 0
 		elif c:
 			if c.is_holding():
 				key = "hold%d%s%d%d%d%d" % [int(c.hold_fraction() * 40.0), c.throw_kind(), int(c.overcharge_fraction() * 10.0),
@@ -584,6 +587,13 @@ class ClinchPrompt:
 			_pill("RB", "%s %s" % [verb, sw.display_name], y, Color(col_s, pulse_s))
 			return
 		var c: PlayerClinch = player.clinch if player else null
+		if BreachDoors.at_hand and not (c and c.is_holding()):
+			# White: a door. Amber: somebody is standing behind it.
+			if BreachDoors.behind_it > 0:
+				_pill("R3", "BREACH", y, Color(AMBER, 0.78 + 0.22 * sin(t * 11.0)))
+			else:
+				_pill("R3", "KICK", y, Color(WHITE, 0.72))
+			return
 		if c == null:
 			return
 		if c.is_holding():

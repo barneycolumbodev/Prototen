@@ -1,5 +1,5 @@
 #!/bin/bash
-# The 24 fixed views (docs/polish-plan.md A5): 3 maps x 8, tools/views/views.json.
+# The 32 fixed views (docs/polish-plan.md A5): 4 maps x 8, tools/views/views.json.
 # Captures them with software Vulkan and measures contrast, edge detail and the
 # darkest and brightest 1 % (tools/views/measure.py).
 #
@@ -7,7 +7,7 @@
 #   before_dir  an earlier out_dir: prints the change and writes sheet.jpg
 #
 # Environment:
-#   MAPS="chinatown hotel jungle"   only these maps
+#   MAPS="chinatown hotel jungle island"   only these maps
 #   ONLY="pillars,marble"           only these views
 #   VIEWS=<json>                    another set of views
 #   ARGS="--glow"                   more arguments for the game
@@ -31,7 +31,7 @@ extra=()
 [ -n "${ONLY:-}" ] && extra+=("--capture-only=$ONLY")
 for s in ${SET:-}; do extra+=("--set=$s"); done
 bad=0
-for map in ${MAPS:-chinatown hotel jungle}; do
+for map in ${MAPS:-chinatown hotel jungle island}; do
   log="$OUT/$map.log"
   timeout "${VIEW_TIMEOUT:-900}" xvfb-run -a -s "-screen 0 ${RES}x24" \
     "$GODOT" --rendering-method "${METHOD:-mobile}" --rendering-driver vulkan --resolution "$RES" \

@@ -1,0 +1,59 @@
+[gd_resource type="Resource" script_class="NightAtmosphereConfig" format=3]
+
+[ext_resource type="Script" path="res://src/levels/chinatown/night_atmosphere_config.gd" id="1"]
+[ext_resource type="Script" path="res://src/levels/chinatown/picture_look.gd" id="2"]
+
+[sub_resource type="Resource" id="deep"]
+script = ExtResource("2")
+exposure = 1.02
+lightmap_gain = 1.0
+emission_gain = 1.0
+ambient_energy = 0.68
+shadow_lift = 1.0
+saturation = 1.1
+black_point = 0.003
+contrast = 1.04
+pivot = 0.4
+shadow_tint = Color(0.46, 0.68, 0.8, 1)
+light_tint = Color(1, 0.88, 0.66, 1)
+tint_amount = 0.1
+fog_color = Color(0.797, 0.88, 0.93, 1)
+fog_begin = 20.0
+fog_end = 1500.0
+fog_amount = 0.9
+fog_curve = 0.8
+
+[resource]
+script = ExtResource("1")
+deep = SubResource("deep")
+outdoor = true
+daylight = true
+sky_texture = "res://assets/env/sky/island_day.png"
+beds = PackedStringArray("island_day")
+bed_volumes = PackedFloat32Array(-12)
+exposure = 1.0
+lightmap_gain = 1.0
+emission_gain = 1.0
+ambient_color = Color(0.56, 0.64, 0.74, 1)
+ambient_energy = 0.68
+saturation = 1.055
+contrast = 1.023
+viewmodel_fill_color = Color(0.95, 0.92, 0.85, 1)
+viewmodel_fill_energy = 0.0
+sky_energy = 1.0
+glow_intensity = 0.5
+glow_bloom = 0.02
+glow_threshold = 1.2
+fog_color = Color(0.78, 0.87, 0.925, 1)
+fog_density = 0.0009
+fog_sky_affect = 0.0
+fog_height = -20.0
+fog_height_density = 0.0
+rain_amount = 0
+rain_wetness = 0.0
+puddles = 0.0
+sun_color = Color(1, 0.945, 0.83, 1)
+sun_energy = 2.4
+sun_shadows = false
+sun_shadow_distance = 30.0
+fog_sun_scatter = 0.2

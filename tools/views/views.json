@@ -28,5 +28,15 @@
 		{"name": "paddies", "eye": [20, 0.2, 33], "target": [-2, 1, 6], "fov": 65},
 		{"name": "cabin", "eye": [-11.5, 2.4, -7.5], "target": [0, 1.6, -9], "fov": 65},
 		{"name": "men", "player": true, "line_up": true, "eye": [-16, 1.2, 2.5], "yaw": -90}
+	],
+	"island": [
+		{"name": "arrival", "eye": [-27.2, 4.6, -27.6], "target": [-20.0, 4.6, -6.0], "fov": 70},
+		{"name": "house", "eye": [-29.6, 5.6, -5.6], "target": [-10, 5.6, -15], "fov": 70},
+		{"name": "pool", "eye": [-15.2, 4.7, 17.8], "target": [4, 5.4, 0], "fov": 70},
+		{"name": "courtyard", "eye": [-5.2, 5.6, -9.9], "target": [4.0, 5.2, -20.0], "fov": 70},
+		{"name": "great_room", "eye": [-7.8, 5.7, -0.9], "target": [6.5, 5.0, -6.5], "fov": 70},
+		{"name": "pavilion", "eye": [-27.6, 7.3, 15.6], "target": [-43.5, 8.6, 25.0], "fov": 70},
+		{"name": "pier", "eye": [-33.4, 2.7, -59.0], "target": [-22.0, 3.0, -40.0], "fov": 70},
+		{"name": "trap_door", "eye": [33.2, 4.9, -28.9], "target": [37.2, 1.4, -36.0], "fov": 70}
 	]
 }

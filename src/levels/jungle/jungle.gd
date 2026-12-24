@@ -111,31 +111,53 @@ func bench_point() -> Vector3:
 	return b2g([2.0, -2.0, 0.0])
 
 
+## Outdoor day maps built the same way (Deep Water) override these.
+func look_path() -> String:
+	return JUNGLE_LOOK
+
+
+func materials_path() -> String:
+	return "res://assets/env/jungle/materials.json"
+
+
+func terrain_lightmap_path() -> String:
+	return TERRAIN_LIGHTMAP
+
+
+## The ground's four layers in the texture array; the last is what the painted weights leave.
+func terrain_layers() -> Array[String]:
+	return ["laterite", "grass", "litter", "mud"]
+
+
+func terrain_shader() -> Shader:
+	return preload("res://src/levels/jungle/terrain.gdshader")
+
+
 # ------------------------------------------------------------------ meshes
 
 func _build_map_meshes() -> void:
-	look = load(JUNGLE_LOOK) as JungleLookConfig
+	look = load(look_path()) as JungleLookConfig
 	var tex: String = world_texture_prefix()
 	var albedo_arr: Resource = load(tex + "albedo.webp")
-	var mats: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/env/jungle/materials.json"))
+	var mats: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(materials_path()))
 	var layers: Dictionary = mats["layers"]
 	var sun_dir: Vector3 = Vector3(0.6, 0.74, 0.22)
-	var lay: Dictionary = read_layout(JUNGLE_LAYOUT)
+	var lay: Dictionary = read_layout(layout_path())
 	if lay.has("sun"):
 		var s: Dictionary = lay["sun"]
 		var sd: Array = s["dir"]
 		sun_dir = b2g(sd).normalized()
 	_sun_dir = sun_dir
 	terrain_material = ShaderMaterial.new()
-	terrain_material.shader = preload("res://src/levels/jungle/terrain.gdshader")
+	terrain_material.shader = terrain_shader()
 	# Draw right after nearest world bucket (buildings/trunks) so they Early-Z reject ground.
 	terrain_material.render_priority = WORLD_PRIORITY + 1
 	terrain_material.set_shader_parameter(&"albedo_arr", albedo_arr)
-	if ResourceLoader.exists(TERRAIN_LIGHTMAP):
-		terrain_material.set_shader_parameter(&"lightmap", load(TERRAIN_LIGHTMAP))
+	if ResourceLoader.exists(terrain_lightmap_path()):
+		terrain_material.set_shader_parameter(&"lightmap", load(terrain_lightmap_path()))
 	var li: Vector4 = Vector4.ZERO
 	var ti: Vector4 = Vector4.ZERO
-	var names: Array[String] = ["laterite", "grass", "litter", "mud"]
+	var names: Array[String] = terrain_layers()
 	for i: int in 4:
 		var L: Dictionary = layers[names[i]]
 		var idx: float = L["index"]

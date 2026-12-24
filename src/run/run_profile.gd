@@ -115,6 +115,8 @@ static func normalize_map_id(raw: String) -> String:
 		return "hotel"
 	if s.contains("jungle") or s.contains("red teak"):
 		return "jungle"
+	if s.contains("island") or s.contains("deep water"):
+		return "island"
 	return s
 
 

@@ -580,6 +580,7 @@ const MAPS: Dictionary[String, String] = {
 	"res://src/levels/chinatown/chinatown.tscn": "Chinatown docks",
 	"res://src/levels/hotel/hotel.tscn": "Golden Dragon hotel",
 	"res://src/levels/jungle/jungle.tscn": "Red Teak camp",
+	"res://src/levels/island/island.tscn": "Deep Water",
 	"res://src/levels/test_room.tscn": "Test range",
 }
 

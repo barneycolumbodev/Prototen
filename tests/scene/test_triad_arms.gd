@@ -146,7 +146,7 @@ func test_the_enforcer_carries_the_44_and_closes_in() -> void:
 
 
 func test_the_maps_spawn_bruisers_and_grenadiers() -> void:
-	for lv: String in ["chinatown", "hotel", "jungle"]:
+	for lv: String in ["chinatown", "hotel", "jungle", "island"]:
 		var c: RollingSpawnConfig = load("res://data/levels/%s_spawns.tres" % lv) as RollingSpawnConfig
 		var seen: Dictionary = {}
 		for i: int in 200:

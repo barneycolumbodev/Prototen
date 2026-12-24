@@ -216,7 +216,7 @@ func test_each_map_names_its_ground() -> void:
 	assert_eq(earth.resistance_j_per_cm, concrete.resistance_j_per_cm, "though it stops a round the same")
 	assert_eq(Sfx.impact_bank(earth, Vector3(5, 0, 0)), &"impact_dirt")
 	assert_eq(Sfx.impact_bank(earth, Vector3(5, -0.55, 18)), &"impact_water", "the paddy is under water")
-	for map: String in ["chinatown", "hotel", "jungle", "test_room"]:
+	for map: String in ["chinatown", "hotel", "jungle", "island", "test_room"]:
 		var data: SoundMap = SoundMap.of(map)
 		assert_not_null(data.space, map)
 		for zone: SoundZone in data.zones:

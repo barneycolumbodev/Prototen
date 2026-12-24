@@ -13,6 +13,18 @@ const LINES: Dictionary[StringName, Array] = {
 	&"intro_jungle": [
 		"Daylight op, Red Teak logging camp. They're scattered through the treeline and paddies—use the trunks, hit fast, and don't get boxed in at the longhouse.",
 	],
+	&"intro_island": [
+		"House reads empty. No staff, no guests, no target. Just music, and ice still melting in the glasses. He knew you were coming.",
+	],
+	&"island_bait": [
+		"This was never his party. He has friends in places we don't, and one of them sold him your landing time. Speedboat at the pier, more of them under the rocks.",
+	],
+	&"island_deep": [
+		"They brought you out to deep water to drown you, operative. Show them who's still swimming.",
+	],
+	&"island_house": [
+		"They've lost you. Glass hides you as long as it's whole. Let them crowd the door, then put your boot through it.",
+	],
 	&"debut_grenadier": [
 		"Heads up—picked up a 40-millimeter launcher on the net. Watch for red impact markers and flush him out before he walks rounds over your cover.",
 	],
