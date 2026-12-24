@@ -271,8 +271,9 @@ func _ready() -> void:
 			var cine: CinemaDemo = CinemaDemo.new()
 			cine.room = self
 			add_child(cine)
-		elif arg == "--demo=snatch":
+		elif arg in ["--demo=snatch", "--demo=snatch_guns"]:
 			var snd: SnatchDemo = SnatchDemo.new()
+			snd.guns_only = arg == "--demo=snatch_guns"
 			snd.room = self
 			add_child(snd)
 		elif arg.begins_with("--demo="):

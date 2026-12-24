@@ -13,8 +13,10 @@ extends Node
 ##   sn_08_cleaver_fp.png    - Snatched Chinese Cleaver wielded in first person
 ##   sn_09_throw_cock.png    - Holding LT to cock melee weapon back (RT THROW reticle)
 ##   sn_10_throw_impact.png  - Hurling the Fire Axe / Cleaver into an enemy with LT + RT
+## `-- --demo=snatch_guns` shows only the Uzi and the Type 56: sn_<gun>_hip, _aim and _fire.png.
 
 var room: TestRoom
+var guns_only: bool = false
 var _frame: int = 0
 var _dir: String = ""
 var _player: Player
@@ -84,6 +86,9 @@ func _spawn_airborne(id: StringName, offset: Vector3 = Vector3(0.0, 1.35, -1.6))
 
 func _process(_delta: float) -> void:
 	_frame += 1
+	if guns_only:
+		_show_guns()
+		return
 	var sn: PlayerSnatch = _player.snatch
 	var mw: PlayerMeleeWeapon = _player.melee_weapon
 	var w: PlayerWeapon = _player.weapon()
@@ -163,6 +168,30 @@ func _process(_delta: float) -> void:
 			_report.append("snatch demo: snatches=%d chains=%d embeds=%d wrenches=%d throws=%d gun=%s" % [
 				sn.snatches, sn.chains, mw.embeds, mw.wrenches, mw.throws, w.data.display_name])
 			_finish()
+
+
+func _show_guns() -> void:
+	var w: PlayerWeapon = _player.weapon()
+	var step: int = _frame % 80
+	var id: StringName = &"smg" if _frame < 80 else &"type56"
+	match step:
+		10:
+			_clear_men()
+			_player.snatch.script_snatch(_spawn_airborne(id))
+		34:
+			_shoot("%s_hip" % id)
+		36:
+			w.script_input(false, true)
+		58:
+			_shoot("%s_aim" % id)
+		62:
+			w.script_input(true, true)
+		64:
+			_shoot("%s_fire" % id)
+		66:
+			w.script_input(false, false)
+			if id == &"type56":
+				_finish()
 
 
 func _finish() -> void:

@@ -68,6 +68,7 @@ Neighbours on the weapon wheel shouldn't share a character.
 Work in `raw_assets/weapons/<gun>/build.py`, never on the exported file. `--preview` without `--out` renders without baking.
 
 - **Fixed points:** the grip and where both hands go, the bore axis and origin, the sight line, the muzzle, the magazine's path, every part's name and pivot (`PART_IDS`). The arms, animations and `data/weapons/<gun>.tres` depend on them. Rebuild around them.
+- Rebuilding from a side photo: `raw_assets/_lib/gunkit.py` works in the photo's pixels and makes the player's and the enemy's version from one script (the Uzi is the example). Two skins less than 3 mm apart bake as worn edges: cut away what lies under a lid or a plate.
 - Real sizes: 21 mm rail with 5.35 mm slots every 10 mm; sheet steel 1 to 1.5 mm; screws M3 to M6; edges broken 0.3 to 0.8 mm. Different processes give different edges: stamped is rounded, milled is crisp, moulded has a draft and a parting line.
 - Break up slabs with what would really be there: a lid with its screws, a folded seam, a weld bead, a vent that lets something out. Not with panels, chevrons or slashes.
 - Vary spacing where a person would have. Nothing decorative.
@@ -142,9 +143,9 @@ Look at it aiming, too, and in a dark map: `--capture-ads`, or `res://src/levels
 ## 6. Everything that hangs on the model
 
 - [ ] `tools/gun_parts.py <gun>` is clean, or each line is explained and `data/weapons/<gun>.tres` (`ads_eye`, `muzzle_point`) and `OCULARS` in `equipment_finish.gd` follow it.
-- [ ] Keep the textures' names and `.import` files (compressed, mipmaps, 2048 limit; `test_weapon_assets` checks).
+- [ ] Keep the textures' names and `.import` files (compressed, mipmaps, 2048 limit; `test_weapon_assets` checks). A nearly black gun needs `compress/high_quality=true` on its base colour, or it shows blocks.
 - [ ] New outline: wheel icon, `tools/blender.sh raw_assets/ui/weapon_icons/build.py --out assets/ui/weapon_icons --only <gun>`.
-- [ ] `m32`, `magnum44`, `m14p` and `glock22` are also what enemies carry: rebuild those with `raw_assets/weapons/triad_arms/build.py --only m32|magnum44|m14|glock` (its header has the full command). The snatched guns come from the same script with `--fp`; the axe and cleaver from `raw_assets/weapons/snatched/build_melee_fp.py`.
+- [ ] `m32`, `magnum44`, `m14p` and `glock22` are also what enemies carry: rebuild those with `raw_assets/weapons/triad_arms/build.py --only m32|magnum44|m14|glock` (its header has the full command). The snatched Ithaca and Type 56 come from the same script with `--fp`, the Uzi (both versions) from `raw_assets/weapons/uzi/build.py`; the axe and cleaver from `raw_assets/weapons/snatched/build_melee_fp.py`.
 - [ ] Tests, only what's touched: `tools/check.sh -gselect=test_weapon_assets.gd`, the gun's own test, `test_weapon_wheel.gd`, and `test_operative_pose.gd` if the grip changed.
 - [ ] Before/after picture in `docs/previews/`, a line in the gun's section of `docs/design.md`, an entry in `docs/playtest-log.md`, `CREDITS.md` for new scans, and the gun's row in `audit.md`.
 - [ ] Send the owner the before/after. They're on a phone: one picture, a sentence on what changed, no jargon.

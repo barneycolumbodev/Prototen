@@ -1232,3 +1232,13 @@ Design §7.4. Main menu → Map ▶ Deep Water, then Begin or Survival. Same day
 - **Watch the frame rate** on the palm drive looking at the House, and from the roof terrace: the longest views. Pause → Benchmark includes the island. The rebuilt island draws about twice the triangles of the first one: if it drops below 60, say where.
 - **Feel:** are they too slow to find you, or too quick? Does the kick land? Do doors open early enough when you run?
 - Notes from the owner:
+
+## 2026-12-24 — The Uzi, the Type 56 and the Slagger, graphized (waiting for the owner)
+
+Design §5.6c. [Uzi, before and after](previews/uzi_graphized.jpg).
+
+- **Get the Uzi:** Sandbox, a Red Pole. Knock it out of his hands and take it with RB.
+- **Look down the sights** (LT). There's a real peep sight now, with a hole a bit bigger than the real gun's. Can you see your man through it in a fight? Too much metal in the way?
+- **Watch the knob on top** when you fire: it starts at the back and slams forward, like the real one.
+- **On him:** does it read as an Uzi at ten metres, in the dark?
+- Notes from the owner:

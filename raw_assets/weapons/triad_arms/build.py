@@ -1,6 +1,6 @@
 """Triad weapons (third person), traced from photos of the real things
-(docs/design.md §5.6c): the Type 56 rifle, the Remington 870 pump gun, the Uzi,
-the hatchet and the Chinese cleaver; the Grenadier's M32A1 and the Enforcer's
+(docs/design.md §5.6c): the Type 56 rifle, the Ithaca 37 pump gun, the hatchet
+and the Chinese cleaver (the Uzi moved to raw_assets/weapons/uzi/, 2026-12-24); the Grenadier's M32A1 and the Enforcer's
 .44 Magnum are reduced from the player's models.
 
 Outlines come from outlines/<weapon>.json, written by trace.py from the
@@ -402,76 +402,6 @@ TYPE56 = {
 }
 
 
-# ---------------------------------------------------------------- Uzi
-def uzi_cuts(F):
-    def side_box(px0, py0, px1, py1, y, depth, r=0.0006):
-        return sdf.RoundBox((F.X((px0 + px1) / 2), y, F.Z((py0 + py1) / 2)),
-                            (F.L(px1 - px0) / 2, depth, F.L(py1 - py0) / 2), r=r)
-    hw = 0.0235
-    cuts = [side_box(400, 153, 530, 221, -hw, 0.004, r=0.0012)]   # ejection port (right)
-    for y in (-hw, hw):  # the stamped grooves along both sides
-        cuts += [side_box(172, 190, 340, 204, y, 0.0009), side_box(172, 214, 340, 228, y, 0.0009),
-                 side_box(546, 192, 632, 204, y, 0.0009), side_box(546, 213, 632, 225, y, 0.0009),
-                 side_box(410, 257, 566, 275, y, 0.0009)]
-    return cuts
-
-
-def uzi_extra(F, data):
-    obs = []
-    bore = F.Z(224)
-    # Barrel nut trunnion bridge (closes any gap behind the barrel nut) + short SMG barrel + bore.
-    obs.append(lathe("uzi_trunnion", [(F.X(935), F.L(22.0)), (F.X(995), F.L(22.0))], bore, M["phosphate"], verts=20))
-    obs.append(lathe("uzi_barrel", [(F.X(990), F.L(18.0)), (F.X(1092), F.L(18.0)), (F.X(1094), F.L(16.5))], bore,
-                     M["phosphate"], verts=20))
-    obs.append(lathe("uzi_bore", [(F.X(1086), F.L(10.0)), (F.X(1094.5), F.L(10.0))], bore, M["bore"], verts=14))
-    # Bolt face visible inside the right ejection port (moves with the cocking knob in --fp).
-    bolt = hs.box("uzi_bolt", (F.L(122), 0.012, F.L(62)), (F.X(466), -0.0175, F.Z(187)))
-    obs.append(hs.finish(bolt, M["bright"], bevel=0.0005))
-    # The knurled cocking knob on top (a vertical cylinder) + its sliding base shoe.
-    shoe = hs.box("uzi_knob_shoe", (F.L(62), 0.016, F.L(14)), (F.X(720), 0.0, F.Z(143)))
-    obs.append(hs.finish(shoe, M["phosphate"], bevel=0.0008))
-    knob = lathe("uzi_knob", [(0.0, F.L(10.0)), (F.L(4), F.L(11.5))] +
-                 [(F.L(6 + 3 * i), F.L(11.5 if i % 2 else 10.8)) for i in range(10)] + [(F.L(38), F.L(9.0))],
-                 0.0, M["phosphate"], verts=18)
-    knob.data.transform(Matrix.Rotation(PI / 2, 4, "Y"))
-    knob.data.transform(Matrix.Rotation(PI, 4, "X"))
-    knob.data.transform(Matrix.Translation((F.X(720), 0.0, F.Z(137))))
-    obs.append(knob)
-    # Protected front sight post between the sight ears.
-    post = hs.box("uzi_front_post", (0.003, 0.0025, 0.014), (F.X(902), 0.0, F.Z(114)))
-    obs.append(hs.finish(post, M["blued"], bevel=0.0004))
-    # Screws on the side (the photo's): grip, handguard, lower frame.
-    for px, py in [(402, 401), (404, 467), (700, 272), (893, 272), (366, 272), (535, 268), (608, 268)]:
-        r = lathe(f"uzi_screw_{px}", [(0.0, F.L(8.0)), (0.0010, F.L(6.5)), (0.0014, 0.0)], 0.0, M["phosphate"], verts=10)
-        r.data.transform(Matrix.Rotation(-PI / 2, 4, "Z"))
-        side = 0.0175 if px < 500 and py > 300 else (0.026 if 640 < px < 950 else 0.0235)
-        r.data.transform(Matrix.Translation((F.X(px), -side, F.Z(py))))
-        obs.append(r)
-    return obs
-
-
-def uzi_handguard_cuts(F):
-    cuts = []
-    for i in range(37):  # the vertical grooves moulded along both sides
-        x = 659 + i * 7.5
-        for y in (-0.026, 0.026):
-            cuts.append(sdf.RoundBox((F.X(x), y, F.Z(246)), (F.L(1.6), 0.0013, F.L(43)), r=0.0005))
-    return cuts
-
-
-UZI = {
-    "receiver": ("phosphate", 0.047, 0.0025, {"cuts": "uzi_cuts"}),
-    "rear_sight": ("phosphate", 0.030, 0.003),
-    "front_sight": ("phosphate", 0.036, 0.003),
-    "handguard": ("polymer", 0.052, 0.008, {"cuts": "uzi_handguard_cuts"}),
-    "nut": ("phosphate", 0, 0, {"verts": 22}),
-    "stock": ("phosphate", 0.058, 0.004),
-    "grip": ("polymer", 0.035, 0.009),
-    "magazine": ("phosphate", 0.024, 0.0025),
-    "guard": ("phosphate", 0.008, 0.001),
-}
-
-
 # ---------------------------------------------------------------- Ithaca 37 (the pump gun)
 # "Ithaca 37.jpg" (Rooster, Wikimedia Commons, public domain), 1920 x 1154
 # thumbnail: an Ithaca 37 riot gun in olive with the pistol-grip adapter and the
@@ -690,14 +620,6 @@ WEAPONS = {
             "stock": ("type56_stock", "type56_buttplate"),
         },
     },
-    "smg": {
-        "parts": UZI, "extra": uzi_extra, "outlines": "uzi", "tris": 3200, "fp_tris": 9000, "muzzle_px": (1094, 224),
-        "fp_shift": (-0.054, 0.0, -0.045),
-        "fp_groups": {
-            "slide": ("uzi_knob", "uzi_knob_shoe", "uzi_bolt"),
-            "magazine": ("uzi_magazine",),
-        },
-    },
     # The player's models, reduced: same UVs and maps (at 1024), moved so the grip's top is the origin.
     "m32": {"reduce": "assets/weapons/m32/m32.gltf", "offset": (0.06, 0.0, 0.05), "drop": ("lens", "reticle"),
             "tris": 4500, "muzzle": (0.486 + 0.06, 0.05)},
@@ -783,7 +705,7 @@ def make_low(parts, target):
             big_weights.append(0.0)
         else:
             small_keep.append(0)
-            # Sublinear weighting keeps high-frequency SDF groove meshes (e.g. Uzi handguard)
+            # Sublinear weighting keeps high-frequency SDF groove meshes (e.g. a ribbed handguard)
             # from starving curved/holed silhouettes like the folded stock.
             w = math.sqrt(max(n, 1)) * (1.35 if "stock" in p.name else 1.0)
             big_weights.append(w)
@@ -894,7 +816,7 @@ def bake_and_export(name, parts, out_dir, fp=False):
     for n in list(m.node_tree.nodes):
         if n.type == "TEX_IMAGE" and n.image and n.image.name == "black":
             m.node_tree.nodes.remove(n)
-    out_name = {"pump": "ithaca37_fp", "smg": "uzi_fp", "type56": "type56_fp"}.get(name, f"{name}_fp") if fp else name
+    out_name = {"pump": "ithaca37_fp", "type56": "type56_fp"}.get(name, f"{name}_fp") if fp else name
     path = os.path.join(out_dir, f"{out_name}.gltf")
     if fp and groups:
         split_obs = _split_by_part_id(low, [g[0] for g in groups])

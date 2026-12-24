@@ -275,8 +275,9 @@ def apply_baked_material(low, tex, name, emission_strength=1.0):
     nmap = N.new("ShaderNodeNormalMap")
     L.new(img(tex["normal"]).outputs["Color"], nmap.inputs["Color"])
     L.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
-    L.new(img(tex["emission"]).outputs["Color"], bsdf.inputs["Emission Color"])
-    bsdf.inputs["Emission Strength"].default_value = emission_strength
+    if "emission" in tex:
+        L.new(img(tex["emission"]).outputs["Color"], bsdf.inputs["Emission Color"])
+        bsdf.inputs["Emission Strength"].default_value = emission_strength
     mat.use_backface_culling = True
     low.data.materials.clear()
     low.data.materials.append(mat)

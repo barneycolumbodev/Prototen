@@ -152,4 +152,5 @@ class Surface:
         n = shrink(n)
         n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-4)
         write("normal", n * .5 + .5)
-        write("emission", shrink(self._sheet(np.clip(glow, 0, 1))), True)
+        if glow is not None:        # None: nothing on this gun lights up
+            write("emission", shrink(self._sheet(np.clip(glow, 0, 1))), True)
