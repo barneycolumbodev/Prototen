@@ -1,0 +1,152 @@
+{
+	"island_cam_aerial.png": {
+		"draws": 90.0,
+		"ktris": 163.3,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_bedroom.png": {
+		"draws": 69.0,
+		"ktris": 154.0,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_boathouse.png": {
+		"draws": 27.0,
+		"ktris": 44.1,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_cabana.png": {
+		"draws": 48.0,
+		"ktris": 97.8,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_cliff.png": {
+		"draws": 56.0,
+		"ktris": 107.1,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_court.png": {
+		"draws": 79.0,
+		"ktris": 149.8,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_cove.png": {
+		"draws": 114.0,
+		"ktris": 159.7,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_dock.png": {
+		"draws": 137.0,
+		"ktris": 202.7,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_great.png": {
+		"draws": 105.0,
+		"ktris": 204.1,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_hatch.png": {
+		"draws": 30.0,
+		"ktris": 39.6,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_heli.png": {
+		"draws": 56.0,
+		"ktris": 73.7,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_house.png": {
+		"draws": 120.0,
+		"ktris": 190.7,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_karaoke.png": {
+		"draws": 66.0,
+		"ktris": 159.3,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_passage.png": {
+		"draws": 56.0,
+		"ktris": 156.6,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_pavilion.png": {
+		"draws": 41.0,
+		"ktris": 59.1,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_pool.png": {
+		"draws": 119.0,
+		"ktris": 187.7,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_roof.png": {
+		"draws": 123.0,
+		"ktris": 239.7,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_start.png": {
+		"draws": 115.0,
+		"ktris": 191.1,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_study.png": {
+		"draws": 63.0,
+		"ktris": 141.7,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_temple_in.png": {
+		"draws": 34.0,
+		"ktris": 56.9,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_watch.png": {
+		"draws": 89.0,
+		"ktris": 211.8,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_cam_yard.png": {
+		"draws": 50.0,
+		"ktris": 73.5,
+		"texture_mb": 269.4,
+		"video_mb": 366.0
+	},
+	"island_drive_men.png": {
+		"draws": 110.0,
+		"ktris": 217.4,
+		"texture_mb": 291.4,
+		"video_mb": 407.9
+	},
+	"island_hall_door.png": {
+		"draws": 66.0,
+		"ktris": 159.9,
+		"texture_mb": 291.4,
+		"video_mb": 406.6
+	},
+	"island_terrace_men.png": {
+		"draws": 106.0,
+		"ktris": 225.4,
+		"texture_mb": 291.4,
+		"video_mb": 407.9
+	}
+}

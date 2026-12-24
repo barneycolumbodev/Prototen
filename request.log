@@ -1,0 +1,48 @@
+== scripts
+== validate scripts
+validate_scripts: 506 scripts, 0 failed
+CHECK PASSED
+== tests
+== GUT 
+    [Failed] 
+    [Failed]:  
+Tests               906
+Passing Tests       905
+Failing Tests         1
+Asserts           17097/17098
+Time              176.399s
+---- 1 failing tests ----
+CHECK FAILED (logs in /home/runner/work/_temp/out)
+== views
+      1 capture: 25 views of island in /home/runner/work/_temp/out/views
+                                    contrast             edges              dark            bright             black             draws             ktris        texture_mb
+island_cam_aerial               33.62              4.68             66.00            209.37              0.00             90.00            163.30            269.40       
+island_cam_bedroom              38.46              4.60              4.51            151.47              0.07             69.00            154.00            269.40       
+island_cam_boathouse            41.60              4.94              5.35            196.95              0.06             27.00             44.10            269.40       
+island_cam_cabana               54.73             10.57             22.94            210.57              0.01             48.00             97.80            269.40       
+island_cam_cliff                41.80              7.92             41.88            219.02              0.00             56.00            107.10            269.40       
+island_cam_court                53.20             10.76             11.79            211.11              0.02             79.00            149.80            269.40       
+island_cam_cove                 50.85             11.38             27.39            211.79              0.00            114.00            159.70            269.40       
+island_cam_dock                 48.94             11.07             25.17            213.22              0.00            137.00            202.70            269.40       
+island_cam_great                52.85              8.74              7.75            198.51              0.12            105.00            204.10            269.40       
+island_cam_hatch                49.52              9.87             29.22            208.08              0.00             30.00             39.60            269.40       
+island_cam_heli                 50.72              7.61             29.03            210.58              0.01             56.00             73.70            269.40       
+island_cam_house                61.64             10.86              1.43            208.12              1.03            120.00            190.70            269.40       
+island_cam_karaoke              22.24              2.84              2.22            127.18              0.48             66.00            159.30            269.40       
+island_cam_passage              10.67              1.99             12.95             77.13              0.00             56.00            156.60            269.40       
+island_cam_pavilion             47.13              7.77             26.63            211.51              0.00             41.00             59.10            269.40       
+island_cam_pool                 52.25              9.01             19.89            213.00              0.00            119.00            187.70            269.40       
+island_cam_roof                 37.33              8.04             40.75            213.14              0.00            123.00            239.70            269.40       
+island_cam_start                50.21             10.77             19.02            208.36              0.01            115.00            191.10            269.40       
+island_cam_study                33.01              5.20              0.85            182.89              0.14             63.00            141.70            269.40       
+island_cam_temple_in            27.23              4.22              2.00            134.85              0.92             34.00             56.90            269.40       
+island_cam_watch                21.82              4.34              1.43            149.88              0.75             89.00            211.80            269.40       
+island_cam_yard                 57.25              8.78             17.90            210.93              0.00             50.00             73.50            269.40       
+island_drive_men                56.31             10.22             11.79            209.58              0.01            110.00            217.40            291.40       
+island_hall_door                42.13              6.87             12.10            192.80              0.00             66.00            159.90            291.40       
+island_terrace_men              54.69             11.20             16.64            215.41              0.03            106.00            225.40            291.40       
+= island                        43.61              7.77             18.27            191.82              0.15             78.76            146.67            272.04       
+= all                           43.61              7.77             18.27            191.82              0.15             78.76            146.67            272.04       
+== a door
+      1 capture: 1 screenshots in /home/runner/work/_temp/out/breach (renderer mobile)
+      1 capture: saved /home/runner/work/_temp/out/breach/island_active.png
