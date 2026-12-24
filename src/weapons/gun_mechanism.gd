@@ -80,6 +80,8 @@ var stall_left: float = 0.0
 var overdrive_rounds: int = 0
 var support_free: bool = true
 var last_shot_rounds: int = 1
+## A special bow head spends several shafts on one projectile.
+var arrow_cost: int = 1
 var last_shot_overdrive: bool = false
 var followup_shot_id: int = -1
 var followup_ready: bool = false
@@ -191,13 +193,17 @@ func feed_from_reserve(rounds: int) -> int:
 	# Precharged cells cannot mix with ordinary rounds from passive feeds.
 	if state == State.RELOADING or rounds <= 0 or has_charged_cell():
 		return 0
-	var count: int = mini(rounds, capacity() - loaded())
-	if not data.infinite_reserve:
-		count = mini(count, reserve)
-	if count <= 0:
-		return 0
+	var count: int = feed(rounds if data.infinite_reserve else mini(rounds, reserve))
 	if not data.infinite_reserve:
 		reserve -= count
+	return count
+
+
+## A powered feed or a returning arrow. The next round counts toward capacity.
+func feed(rounds: int) -> int:
+	var count: int = mini(rounds, capacity() - loaded())
+	if count <= 0:
+		return 0
 	magazine += count
 	if not chambered:
 		chambered = true
@@ -468,7 +474,7 @@ func update(delta: float, pull: bool, held: bool, reload: bool, blocked: bool, c
 			_buffered = -1.0
 		elif wants_shot:
 			_buffered = -1.0
-			if chambered:
+			if chambered and loaded() >= arrow_cost:
 				_fire(events)
 			else:
 				events.append(EV_DRY_FIRE)
@@ -509,8 +515,9 @@ func can_pair() -> bool:
 func _fire(events: Array[StringName]) -> void:
 	last_shot_overdrive = overdrive_rounds > 0
 	last_shot_rounds = 2 if can_pair() else 1
+	var cost: int = arrow_cost if data.bow else last_shot_rounds
 	if last_shot_overdrive:
-		overdrive_rounds -= last_shot_rounds
+		overdrive_rounds = maxi(0, overdrive_rounds - cost)
 	last_power = data.charge_power(_since_shot)
 	_since_shot = 0.0
 	_charged_sent = not data.is_rail()
@@ -523,8 +530,8 @@ func _fire(events: Array[StringName]) -> void:
 			_vent_left = data.vent_time
 			events.append(EV_OVERHEAT)
 	fired_ammo = chamber_ammo
-	# A pair shares the load. Spend the extra round before cycling the chamber.
-	magazine -= last_shot_rounds - 1
+	# Spend the extra round of a pair or a special head before cycling.
+	magazine -= cost - 1
 	if magazine > 0:
 		magazine -= 1
 		chambered = true

@@ -15,6 +15,13 @@ extends Node3D
 ## music down, sounds too far to hear aren't played, a crowd of guns runs into
 ## one bed, and when the world's voices run out the least important gives way.
 
+class VoiceToken:
+	var mouth: AudioStreamPlayer3D
+	var band: int
+	var until: float
+	var urgent: bool
+
+
 const DIR: String = "res://assets/audio/sfx/"
 const MIX: SoundMix = preload("res://data/audio/mix.tres")
 const VOICES_3D: int = 12
@@ -66,6 +73,7 @@ var _playing3d: Array[StringName] = []
 ## Men speaking, and those waiting for a frame of their own to start in.
 var _talking: Array[AudioStreamPlayer3D] = []
 var _waiting: Array[AudioStreamPlayer3D] = []
+var _tokens: Array[VoiceToken] = []
 var _voice_frame: int = -1
 var _heard3d: PackedFloat32Array = []
 var _death_voices: Array[float] = []
@@ -158,7 +166,12 @@ func hush() -> void:
 	for pool: Array in [_voices2d, _voices_shot, _voices_tail, _voices_step]:
 		for p: AudioStreamPlayer in pool:
 			p.stop()
+	for mouth: AudioStreamPlayer3D in _talking:
+		if is_instance_valid(mouth):
+			mouth.stop()
+	_talking.clear()
 	_waiting.clear()
+	_tokens.clear()
 	_crowd.clear()
 	_world_duck.clear()
 	_ambience_duck.clear()
@@ -375,6 +388,49 @@ func make_room(at: Vector3, seconds: float) -> void:
 	_duck(_music_duck, MIX.threat_ducks_music_db, hold)
 
 
+## Reserve before choosing a take or posting a subtitle. All squads share
+## these slots, including men who cry out directly when they catch fire.
+## An attack warning or a boss cue can interrupt the ordinary crowd.
+func claim_voice(mouth: AudioStreamPlayer3D, situation: StringName, cry: bool = false) -> bool:
+	if not is_instance_valid(mouth) or not mouth.is_inside_tree():
+		return false
+	var at: Vector3 = mouth.global_position
+	var distance: float = at.distance_to(_ear(at))
+	var band: int = 0 if distance < MIX.voice_ranges.x else (1 if distance < MIX.voice_ranges.y else 2)
+	var urgent: bool = String(situation) in MIX.threat_lines or String(situation).begins_with("boss_")
+	var now: float = TimeControl.now_ms() * 0.001
+	var used: int = 0
+	var replace: VoiceToken
+	for i: int in range(_tokens.size() - 1, -1, -1):
+		var t: VoiceToken = _tokens[i]
+		if not is_instance_valid(t.mouth) or not t.mouth.is_inside_tree() or (
+				now >= t.until and not t.mouth.playing and t.mouth not in _waiting):
+			_tokens.remove_at(i)
+		elif t.mouth == mouth:
+			# A wound or death can cut his own sentence short.
+			if not cry and not urgent:
+				return false
+			t.until = now + MIX.voice_intervals[t.band]
+			t.urgent = urgent
+			return true
+		elif t.band == band:
+			used += 1
+			if not t.urgent:
+				replace = t
+	if used >= MIX.voice_tokens[band]:
+		if not urgent or replace == null:
+			return false
+		cut_voice(replace.mouth)
+		_tokens.erase(replace)
+	var token: VoiceToken = VoiceToken.new()
+	token.urgent = urgent
+	token.mouth = mouth
+	token.band = band
+	token.until = now + MIX.voice_intervals[band]
+	_tokens.append(token)
+	return true
+
+
 ## A man opens his mouth: `mouth` has its recording and level set. Not at all if
 ## he's too far to hear or enough others are at it. Setting up the decoder of a
 ## compressed clip is the dearest part of a sound, and a hit makes several men
@@ -417,22 +473,25 @@ func _may_speak(mouth: AudioStreamPlayer3D) -> bool:
 	var loud: float = _mouth_db(mouth)
 	if loud < MIX.mouth_floor_db:
 		return false
+	# Queued voices count immediately, even in a single-frame explosion.
 	var others: int = 0
 	var quietest: AudioStreamPlayer3D = null
-	for i: int in range(_talking.size() - 1, -1, -1):
-		if not is_instance_valid(_talking[i]) or not _talking[i].playing:
-			_talking.remove_at(i)
-			continue
-		others += 1
-		var db: float = _mouth_db(_talking[i])
-		if db < loud:
-			loud = db
-			quietest = _talking[i]
+	for pool: Array[AudioStreamPlayer3D] in [_talking, _waiting]:
+		for i: int in range(pool.size() - 1, -1, -1):
+			var other: AudioStreamPlayer3D = pool[i]
+			if not is_instance_valid(other) or not other.is_inside_tree() or (is_same(pool, _talking) and not other.playing):
+				pool.remove_at(i)
+				continue
+			others += 1
+			var db: float = _mouth_db(other)
+			if db < loud:
+				loud = db
+				quietest = other
 	if others < MIX.mouths:
 		return true
 	if quietest == null:
 		return false
-	quietest.stop()
+	cut_voice(quietest)
 	return true
 
 

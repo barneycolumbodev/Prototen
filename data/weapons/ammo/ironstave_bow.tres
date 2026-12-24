@@ -24,6 +24,7 @@ overwound_draw = 1.4
 overwound_speed = 1.12
 full_speed = 138.0
 zero_range = 45.0
+pin_ranges = Vector2(75, 105)
 snap_recoil = 0.45
 unfold_time = 0.5
 staff_time = 0.2

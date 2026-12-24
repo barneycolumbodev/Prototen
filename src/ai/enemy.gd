@@ -4001,10 +4001,10 @@ func _callout(situation: StringName, force: bool = false, index: int = -1) -> St
 ## Says one of the lines for `situation` (`index` < 0: one he recorded, not
 ## the one just heard) in his voice, from his head, with the subtitle in
 ## English whatever he speaks. Returns the subtitle, or "" if he can't speak
-## (dead, or no such line).
+## (dead, no such line, or all the nearby voices are busy).
 func speak(situation: StringName, index: int = -1) -> String:
 	var lines: Array = VoiceLines.LINES.get(situation, [])
-	if lines.is_empty() or not alive:
+	if lines.is_empty() or not alive or not Sfx.claim_voice(mouth, situation):
 		return ""
 	var who: StringName = voice
 	var i: int = index if index < lines.size() else -1
@@ -4033,7 +4033,7 @@ func speak(situation: StringName, index: int = -1) -> String:
 ## that bank (VoiceLines.VOCALS), else one of Sfx's. Some have a word or two
 ## in them, and those are subtitled.
 func vocal(bank: StringName, volume_db: float = 0.0, pitch_rand: float = 0.12) -> void:
-	if mouth == null:
+	if not Sfx.claim_voice(mouth, bank, true):
 		return
 	var cry: StringName = &"burn_scream" if bank == &"death_scream" and is_burning() else bank
 	var i: int = VoiceBank.pick_line(voice, cry, _rng)
