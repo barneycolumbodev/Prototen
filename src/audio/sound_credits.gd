@@ -10,7 +10,7 @@ const ENTRIES: Array[Dictionary] = [
 		"source": "https://freesound.org/people/dcsimon/sounds/139979/",
 		"license": "CC BY 3.0",
 		"license_url": "https://creativecommons.org/licenses/by/3.0/",
-		"changes": "Re-pitched and equalised the report and its echoes. Layered into both Fenrir loads.",
+		"changes": "Re-pitched and equalised the report and its echoes. Layered into both Fenrir loads and the Hati.",
 	},
 	{
 		"sample": &"mg42_shot",
@@ -19,7 +19,7 @@ const ENTRIES: Array[Dictionary] = [
 		"source": "https://freesound.org/people/Lubini/sounds/338242/",
 		"license": "CC BY 4.0",
 		"license_url": "https://creativecommons.org/licenses/by/4.0/",
-		"changes": "Cut four reports and echoes from a layered MG 42 recording. Also mixed into Fenrir.",
+		"changes": "Cut four reports and echoes from a layered MG 42 recording. Also mixed into Fenrir and the Hati.",
 	},
 	{
 		"sample": &"mp40_shot",

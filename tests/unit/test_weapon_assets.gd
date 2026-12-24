@@ -76,7 +76,8 @@ func test_textures_are_vram_compressed() -> void:
 			"res://assets/weapons/mp5/textures/mp5", "res://assets/weapons/glock22/textures/glock22",
 			"res://assets/weapons/aug/textures/aug", "res://assets/characters/fp_arms_aug/textures/fp_arms_aug",
 			"res://assets/weapons/mp40/textures/mp40", "res://assets/characters/fp_arms_mp40/textures/fp_arms_mp40",
-			"res://assets/weapons/kestrel/textures/kestrel", "res://assets/weapons/fenrir/textures/fenrir", "res://assets/weapons/bolter/textures/bolter", "res://assets/characters/fp_arms_bolter/textures/fp_arms_bolter",
+			"res://assets/weapons/kestrel/textures/kestrel", "res://assets/weapons/fenrir/textures/fenrir", "res://assets/weapons/hati/textures/hati", "res://assets/characters/fp_arms_hati/textures/fp_arms_hati",
+			"res://assets/weapons/bolter/textures/bolter", "res://assets/characters/fp_arms_bolter/textures/fp_arms_bolter",
 			"res://assets/weapons/flamethrower/textures/flamethrower", "res://assets/characters/fp_arms_flamethrower/textures/fp_arms_flamethrower",
 			"res://assets/weapons/ironstave/textures/ironstave", "res://assets/characters/fp_arms_ironstave/textures/fp_arms_ironstave",
 			"res://assets/weapons/governor/textures/governor",
@@ -365,7 +366,7 @@ func test_m14p_arms_budget() -> void:
 
 func test_every_gun_has_a_wheel_icon() -> void:
 	for path: String in ["pistol_57", "mg42", "saiga12k", "rail_carbine", "m14p", "mp5", "glock22", "m32", "governor",
-			"slagger", "aug", "spas12", "magnum44", "mp40", "bolter", "fenrir", "kestrel", "flamethrower", "ironstave"]:
+			"slagger", "aug", "spas12", "magnum44", "mp40", "bolter", "fenrir", "hati", "kestrel", "flamethrower", "ironstave"]:
 		var d: WeaponData = load("res://data/weapons/%s.tres" % path) as WeaponData
 		assert_not_null(d.icon, "%s has a weapon wheel icon" % path)
 

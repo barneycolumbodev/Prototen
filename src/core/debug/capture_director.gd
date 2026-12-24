@@ -110,7 +110,7 @@ func _run() -> void:
 		var player: Player = get_tree().get_first_node_in_group(&"player") as Player
 		if player and not _weapon.is_empty():
 			var w: PlayerWeapon = player.weapon()
-			w.select_now(w.index_of(_weapon))
+			w.select_named(_weapon)
 			await _frames(_warmup)
 		if _ads:
 			Input.action_press(&"aim")
@@ -169,7 +169,7 @@ func _capture_operative(player: Player, scene_name: String) -> int:
 	player.input_enabled = false
 	if not _weapon.is_empty():
 		var weapon: PlayerWeapon = player.weapon()
-		weapon.select_now(weapon.index_of(_weapon))
+		weapon.select_named(_weapon)
 	player.camera().make_current()
 	player.set_view(player.yaw, -Player.PITCH_LIMIT)
 	await _frames(_warmup)

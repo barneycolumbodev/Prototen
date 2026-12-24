@@ -17,8 +17,9 @@ import bpy
 import numpy as np
 
 
-def unwrap(low, boost=None, angle_deg=60.0, margin=0.003):
-    """Smart-UV-project `low`, scale islands of materials in `boost` (name -> factor), pack."""
+def unwrap(low, boost=None, angle_deg=60.0, margin=0.003, closeup=None):
+    """Smart-UV-project `low`, scale islands of materials in `boost` (name -> factor), pack.
+    `closeup(centre, normal, name)` gives a face its own factor on top: more for what sits against the eye."""
     import math
     bpy.ops.object.select_all(action="DESELECT")
     low.select_set(True)
@@ -27,13 +28,15 @@ def unwrap(low, boost=None, angle_deg=60.0, margin=0.003):
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=math.radians(angle_deg), island_margin=margin)
     bpy.ops.object.mode_set(mode="OBJECT")
-    if boost:
+    if boost or closeup:
         names = [m.name if m else "" for m in low.data.materials]
         uv = low.data.uv_layers.active.data
         for poly in low.data.polygons:
             name = names[poly.material_index] if poly.material_index < len(names) else ""
-            factor = boost.get(name)
-            if factor:
+            factor = (boost or {}).get(name, 1.0)
+            if closeup:
+                factor *= closeup(poly.center, poly.normal, name)
+            if factor != 1.0:
                 for li in poly.loop_indices:
                     uv[li].uv = uv[li].uv * factor
     bpy.ops.object.mode_set(mode="EDIT")
@@ -146,6 +149,80 @@ def bake_textures(high, low, materials, size, tex_dir, prefix, cage=0.0012, ray=
         img.save()
         img.filepath = img.filepath_raw
     return final
+
+
+def bake_maps(high, low, materials, size, out_dir, spread=0.0, cage=0.0009, ray=0.0032, log=print):
+    """Bakes what a finish needs to know about HIGH, as arrays for fieldwear.py: where each texel is on the gun,
+    which way it faces, what it's made of, how sharp an edge or deep a corner it sits in, and the tangent normal.
+    `spread` is how far apart (along Y) the parts stand for the bake; positions come out with it taken off."""
+    import json
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    if scene.world is None:
+        scene.world = bpy.data.worlds.new("bake_world")
+    os.makedirs(out_dir, exist_ok=True)
+    bpy.ops.object.select_all(action="DESELECT")
+    high.select_set(True)
+    low.select_set(True)
+    bpy.context.view_layer.objects.active = low
+
+    def shade(kind):
+        """Swaps every material for an emitter that shows `kind`."""
+        for i, mat in enumerate(materials):
+            N, L = mat.node_tree.nodes, mat.node_tree.links
+            for n in [n for n in N if n.name.startswith("map_")]:
+                N.remove(n)
+
+            def node(t, name):
+                n = N.new(t)
+                n.name = "map_" + name
+                return n
+            emit = node("ShaderNodeEmission", "emit")
+            if kind == "id":
+                emit.inputs["Color"].default_value = ((i + 1) / 64., 0, 0, 1)
+            elif kind in ("pos", "nor"):
+                geo, add = node("ShaderNodeNewGeometry", "geo"), node("ShaderNodeVectorMath", "add")
+                add.inputs[1].default_value = (4, 4, 4)       # an emitter can't be negative
+                L.new(geo.outputs["Position" if kind == "pos" else "Normal"], add.inputs[0])
+                L.new(add.outputs[0], emit.inputs["Color"])
+            else:
+                comb = node("ShaderNodeCombineColor", "comb")
+                for socket, inside, dist in (("Red", False, .007), ("Green", True, .0011), ("Blue", True, .0032)):
+                    ao = node("ShaderNodeAmbientOcclusion", socket)
+                    ao.inside, ao.samples = inside, 8
+                    ao.inputs["Distance"].default_value = dist
+                    L.new(ao.outputs["AO"], comb.inputs[socket])
+                L.new(comb.outputs[0], emit.inputs["Color"])
+            L.new(emit.outputs[0], N["Material Output"].inputs["Surface"])
+
+    for kind, px, samples in (("pos", size, 1), ("nor", size, 1), ("id", size, 1), ("cav", size // 2, 6), ("tan", size, 3)):
+        img = bpy.data.images.new("map_" + kind, px, px, alpha=False, float_buffer=True)
+        img.colorspace_settings.name = "Non-Color"
+        if kind != "tan":
+            shade(kind)
+        else:
+            _restore(materials)
+        _set_target(materials, img)
+        scene.cycles.samples = samples
+        bpy.ops.object.bake(type="NORMAL" if kind == "tan" else "EMIT", use_selected_to_active=True, cage_extrusion=cage,
+                            max_ray_distance=ray, margin=14, use_clear=True)
+        a = _pixels(img).reshape(px, px, 4)[:, :, :3]
+        if kind == "pos":
+            seen = a[:, :, 0] > 0
+            a = a - 4
+            if spread:
+                a[:, :, 1] -= np.round(a[:, :, 1] / spread) * spread
+            np.save(os.path.join(out_dir, "seen.npy"), seen)
+        elif kind == "nor":
+            a = a - 4
+        elif kind == "id":
+            a = np.round(a[:, :, 0] * 64).astype(np.uint8)
+        np.save(os.path.join(out_dir, kind + ".npy"), a if kind == "id" else a.astype(np.float32 if kind == "pos" else np.float16))
+        bpy.data.images.remove(img)
+        log("baked map", kind, flush=True)
+    with open(os.path.join(out_dir, "kinds.json"), "w") as f:
+        json.dump([m.name for m in materials], f)
 
 
 def _gltf_output_group():

@@ -39,8 +39,8 @@ const WEAPON_PARAMS: Array = [
 	["Accuracy", "bloom_per_shot_deg", 0.0, 2.0, 0.05, "Bloom per shot (°)"],
 	["Fire", "fire_interval", 0.05, 1.2, 0.005, "Fastest follow-up (s)"],
 	["Fire", "fire_buffer", 0.0, 0.3, 0.01, "Trigger buffer (s)"],
-	["Carry", "carry_speed_scale", 0.3, 1.0, 0.01, "Move speed with gun"],
-	["Carry", "carry_sprint_scale", 0.3, 1.0, 0.01, "Sprint speed with gun"],
+	["Carry", "carry_speed_scale", 0.3, 1.4, 0.01, "Move speed with gun"],
+	["Carry", "carry_sprint_scale", 0.3, 1.4, 0.01, "Sprint speed with gun"],
 	["Carry", "hip_walk_deg_s", 0.0, 10.0, 0.25, "Hip walk (°/s of fire)"],
 	["Carry", "hip_walk_max_deg", 0.0, 10.0, 0.25, "Hip walk max (°)"],
 	["Ballistics", "muzzle_velocity", 300.0, 3500.0, 10.0, "Muzzle velocity (m/s)"],
@@ -339,7 +339,7 @@ func save() -> void:
 	cfg.load(SAVE_PATH)  # keep the other guns' sections
 	if cfg.has_section("weapon"):
 		cfg.erase_section("weapon")  # pre-MG42 single-gun section, migrated below
-	for slot: PlayerWeapon.Slot in _weapon.slots:
+	for slot: PlayerWeapon.Slot in _weapon.all_builds():
 		save_weapon(cfg, slot.data)
 	if _assist:
 		cfg.set_value("aim_assist", "enabled", _assist.enabled)
@@ -523,7 +523,7 @@ static func section_for(data: WeaponData) -> String:
 
 ## Applies saved tuning to every gun in the loadout and the aim assist (call at spawn).
 static func load_saved_all(weapon: PlayerWeapon, assist: AimAssistConfig) -> void:
-	for slot: PlayerWeapon.Slot in weapon.slots:
+	for slot: PlayerWeapon.Slot in weapon.all_builds():
 		load_saved(slot.data, null)
 	load_saved(null, assist)
 	var player: Player = weapon.get_parent() as Player

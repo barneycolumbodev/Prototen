@@ -1,4 +1,4 @@
-[gd_scene load_steps=23 format=3]
+[gd_scene load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://src/player/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://src/player/viewmodel_rig.gd" id="2_rig"]
@@ -20,6 +20,7 @@
 [ext_resource type="Resource" path="res://data/player/viewmodel_kestrel.tres" id="60_vmkestrel"]
 [ext_resource type="Resource" path="res://data/player/viewmodel_flamethrower.tres" id="61_vmflame"]
 [ext_resource type="Resource" path="res://data/player/viewmodel_ironstave.tres" id="62_vmbow"]
+[ext_resource type="Resource" path="res://data/player/viewmodel_hati.tres" id="63_vmhati"]
 
 [sub_resource type="CapsuleShape3D" id="capsule"]
 radius = 0.4
@@ -134,6 +135,12 @@ visible = false
 script = ExtResource("2_rig")
 config = ExtResource("59_vmfenrir")
 model_paths = PackedStringArray("res://assets/weapons/fenrir/fenrir.gltf", "res://assets/characters/fp_arms_saiga/fp_arms_saiga.gltf")
+
+[node name="ViewmodelHati" type="Node3D" parent="Head/Camera3D"]
+visible = false
+script = ExtResource("2_rig")
+config = ExtResource("63_vmhati")
+model_paths = PackedStringArray("res://assets/weapons/hati/hati.gltf", "res://assets/characters/fp_arms_hati/fp_arms_hati.gltf")
 
 [node name="ViewmodelKestrel" type="Node3D" parent="Head/Camera3D"]
 visible = false

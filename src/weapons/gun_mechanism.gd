@@ -239,6 +239,16 @@ func _attempt_reload(events: Array[StringName]) -> void:
 	events.append(EV_ACTIVE_RELOAD)
 
 
+## The magazine, the round in the chamber and the reserve go over to another
+## build of the same gun (WeaponData.variant).
+func take_over(from: GunMechanism) -> void:
+	magazine = mini(from.magazine, data.magazine_size)
+	chambered = from.chambered
+	reserve = from.reserve
+	overdrive_rounds = mini(from.overdrive_rounds, loaded())
+	from.clear_overdrive()
+
+
 func clear_overdrive() -> void:
 	overdrive_rounds = 0
 	followup_ready = false

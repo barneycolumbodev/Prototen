@@ -828,11 +828,21 @@ func _update_shell(delta: float) -> void:
 		elif m.under_reload > 0.0:
 			label = "10 GA  %.1fs" % (ceilf(m.under_reload * 10.0) / 10.0)
 			tint = Color(0.75, 0.8, 0.84)
+		if weapon.data.variant and not m.under_selected:
+			label += "   ·   HOLD  HATI"
 		_shell.visible = true
 		if label != _last_shell_text:
 			_last_shell_text = label
 			_shell.text = label
 			_shell.modulate = tint
+		return
+	if weapon.active_slot().alt:
+		var back_txt: String = "HOLD ↑  FENRIR"
+		_shell.visible = true
+		if back_txt != _last_shell_text:
+			_last_shell_text = back_txt
+			_shell.text = back_txt
+			_shell.modulate = Color(0.80, 0.82, 0.84)
 		return
 	if weapon.data.bow:
 		# The head on the string, and what the Call would bring back.

@@ -84,6 +84,9 @@ class Slot:
 	var cyl_target: float = 0.0
 	## Plasma guns: the charge drawn at the emitter.
 	var plasma_fx: PlasmaCharge
+	## The gun's other build (WeaponData.variant), put away. Only the one in the
+	## loadout holds a reference, so the pair can be freed.
+	var alt: Slot
 
 	func _init(p_data: WeaponData, p_rig: ViewmodelRig, p_source: WeaponData = null) -> void:
 		data = p_data
@@ -149,6 +152,8 @@ const CHAMBER_SPENT: int = 2
 		^"../Head/Camera3D/ViewmodelMP40", ^"../Head/Camera3D/ViewmodelBolter",
 		^"../Head/Camera3D/ViewmodelFenrir", ^"../Head/Camera3D/ViewmodelKestrel",
 		^"../Head/Camera3D/ViewmodelFlamethrower", ^"../Head/Camera3D/ViewmodelIronstave"]
+## The Fenrir's other build, the Hati (WeaponData.variant).
+@export var variant_rig_path: NodePath = ^"../Head/Camera3D/ViewmodelHati"
 @export var input_enabled: bool = true
 @export var wheel_config: WeaponWheelConfig = preload("res://data/input/weapon_wheel.tres")
 
@@ -295,6 +300,11 @@ var hold_fire: StringName = &"none"
 var _y_down_ms: int = -1
 ## Countdown from the last shell-type press to the swap (-1 = none pending).
 var _select_left: float = -1.0
+## D-pad up, for the gun's other build: real time (ms) it went down (-1 = up),
+## and whether this press has had its swap.
+var _up_down_ms: int = -1
+var _up_spent: bool = false
+var _script_up: bool = false
 ## Resident viewmodel rigs (most-recently-used at the back). Keeping only a few
 ## guns instantiated at once keeps weapon VRAM bounded on 4 GB phones.
 const MAX_RESIDENT_RIGS: int = 3
@@ -315,9 +325,9 @@ func _ready() -> void:
 	bow = BowControl.new(self)
 	_player.respawned.connect(_reset_akimbo)
 	for i: int in loadout.size():
-		var rig: ViewmodelRig = get_node(rig_paths[i]) as ViewmodelRig
-		slots.append(Slot.new(loadout[i], rig))
-		rig.visible = i == current
+		var s: Slot = _new_slot(i, false)
+		slots.append(s)
+		s.rig.visible = i == current
 	if not slots.is_empty():
 		_touch_rig(slots[current].rig)
 	cam_recoil = Spring.new(data.camera_spring_hz, data.camera_spring_damping)
@@ -332,6 +342,27 @@ func _ready() -> void:
 	_player.landed.connect(func(speed: float) -> void: motion.landed(speed))
 	EventBus.target_hit.connect(_on_target_hit)
 	_emit_ammo.call_deferred()
+
+
+## A slot for gun `at` of the loadout, its other build with it.
+func _new_slot(at: int, finite: bool) -> Slot:
+	var g: WeaponData = loadout[at]
+	var s: Slot = Slot.new(_slot_data_for(g, finite), get_node(rig_paths[at]) as ViewmodelRig, g)
+	var other: ViewmodelRig = get_node_or_null(variant_rig_path) as ViewmodelRig if g.variant else null
+	if other:
+		other.visible = false
+		s.alt = Slot.new(_slot_data_for(g.variant, finite), other, g)
+	return s
+
+
+## Every slot and the builds put away under them.
+func all_builds() -> Array[Slot]:
+	var out: Array[Slot] = []
+	for s: Slot in slots:
+		out.append(s)
+		if s.alt:
+			out.append(s.alt)
+	return out
 
 
 func _reset_akimbo() -> void:
@@ -714,9 +745,63 @@ func is_stowed_away() -> bool:
 
 func index_of(display_name: String) -> int:
 	for i: int in slots.size():
-		if slots[i].data.display_name == display_name:
+		if slots[i].data.display_name == display_name or (slots[i].alt and slots[i].alt.data.display_name == display_name):
 			return i
 	return -1
+
+
+## Puts the gun's other build in its slot: the same magazine, the same reserve.
+func _change_build(i: int) -> void:
+	var was: Slot = slots[i]
+	var now: Slot = was.alt
+	was.alt = null
+	now.alt = was
+	now.mechanism.take_over(was.mechanism)
+	now.feed_progress = was.feed_progress
+	if now.motion.slide_locked() and now.mechanism.loaded() > 0:
+		now.motion.release_slide()  # put away dry, loaded while it was the other build
+	was.rig.visible = false
+	slots[i] = now
+
+
+## Swaps the gun in hand for its other build, put away and drawn like any gun.
+func swap_build() -> void:
+	if slots.is_empty() or slots[current].alt == null or _snatched != null or _melee_stowed \
+			or is_switching() or stowed or wheel_open or hold_fire != &"none":
+		return
+	_put_away(current, slots[current].alt.rig, 1.0)
+
+
+## Has `display_name` in the hand at once, whichever build it is (tests, demos).
+func select_named(display_name: String) -> void:
+	var i: int = index_of(display_name)
+	if i < 0:
+		return
+	if slots[i].data.display_name != display_name:
+		_change_build(i)
+	select_now(i)
+
+
+## Holding D-pad up. Real time, like the wheel: slow motion doesn't stretch it.
+func _update_build_hold(held: bool) -> void:
+	if not held:
+		_up_down_ms = -1
+		_up_spent = false
+		return
+	var other: Slot = slots[current].alt if not slots.is_empty() and _snatched == null else null
+	if _up_down_ms < 0:
+		_up_down_ms = TimeControl.now_ms()
+		_up_spent = other == null or wheel_open or is_switching()
+		if not _up_spent:
+			other.rig.preload_async()
+	elif not _up_spent and TimeControl.now_ms() - _up_down_ms >= int(slots[current].source_data.variant_hold * 1000.0):
+		_up_spent = true
+		swap_build()
+
+
+## Holds D-pad up without a controller (tests, demos).
+func script_up(on: bool) -> void:
+	_script_up = on
 
 
 ## Drives the gun without a controller (tests, capture demos).
@@ -740,6 +825,7 @@ func end_script_input() -> void:
 	_scripted = false
 	_script_hold = false
 	_script_wheel = false
+	_script_up = false
 
 
 ## Drives Y and the right stick for the weapon wheel without a controller (tests).
@@ -960,12 +1046,14 @@ func set_guns(guns: Array[WeaponData], finite_ammo: bool = false) -> void:
 	_melee_stowed = false
 	_stop_charge_whine()
 	slots.clear()
-	for i: int in loadout.size():
-		(get_node(rig_paths[i]) as ViewmodelRig).visible = false
+	for path: NodePath in rig_paths + ([variant_rig_path] as Array[NodePath]):
+		var shown: ViewmodelRig = get_node_or_null(path) as ViewmodelRig
+		if shown:
+			shown.visible = false
 	for g: WeaponData in guns:
 		var i: int = loadout.find(g)
 		if i >= 0:
-			slots.append(Slot.new(_slot_data_for(g, finite_ammo), get_node(rig_paths[i]) as ViewmodelRig, g))
+			slots.append(_new_slot(i, finite_ammo))
 	if slots.is_empty():
 		return
 	current = 0
@@ -985,9 +1073,8 @@ func give_gun(g: WeaponData, finite_ammo: bool = false) -> int:
 	if at < 0:
 		return -1
 	var use_finite: bool = finite_ammo or survival_finite_ammo
-	var rig_node: ViewmodelRig = get_node(rig_paths[at]) as ViewmodelRig
-	rig_node.visible = false
-	slots.append(Slot.new(_slot_data_for(g, use_finite), rig_node, g))
+	slots.append(_new_slot(at, use_finite))
+	slots.back().rig.visible = false
 	var idx: int = slots.size() - 1
 	if not stowed:
 		request_switch(idx)
@@ -1104,12 +1191,18 @@ func request_switch(index: int = -1, boost: float = 1.0) -> void:
 	var target: int = (current + 1) % slots.size() if index < 0 else index
 	if target == current:
 		return
+	_put_away(target, slots[target].rig, boost)
+
+
+## The gun in hand goes down; slot `target` comes up after it. The slot already
+## in hand means its other build (swap_build).
+func _put_away(target: int, incoming: ViewmodelRig, boost: float) -> void:
 	for ev: StringName in mechanism.holster():
 		_handle(ev)
 	_stop_charge_whine()
 	_finish_lever()
 	switching_to = target
-	slots[target].rig.preload_async()
+	incoming.preload_async()
 	_switch_boost = maxf(boost, 0.1)
 	_holster_left = data.holster_time / handling() / _switch_boost
 	Sfx.play_ui(&"holster", -4.0)
@@ -1270,13 +1363,15 @@ func strained(power: float) -> float:
 func carry_scale(scale: float) -> float:
 	if _player == null or _player.body == null or is_equal_approx(scale, 1.0):
 		return scale
+	if scale > 1.0:
+		return scale  # a light gun's gift, not a load the body can shrink
 	var k: float = clampf(_player.body.frame.carry_kg / maxf(_player.body.stat(&"carry_kg"), 1.0), 0.0, 2.0)
 	return clampf(1.0 - (1.0 - scale) * k * strained(data.strain_carry), 0.1, 1.0)
 
 
 ## Re-reads tuning that springs cache (call after editing `data` live).
 func apply_tuning() -> void:
-	for s: Slot in slots:
+	for s: Slot in all_builds():
 		s.motion.apply_tuning()
 		s.ads_xform = ads_transform(s.data)
 		s.optic_xform = eye_transform(s.data.optic_eye_position, s.data.optic_look_target)
@@ -1384,8 +1479,8 @@ func _physics_process(delta: float) -> void:
 	_feed_stowed(delta)
 	if _melee_stowed:
 		# A snatched melee weapon owns RT & LT; holstered firearms keep idling cleanly.
-		for i: int in slots.size():
-			slots[i].mechanism.idle(delta)
+		for s: Slot in all_builds():
+			s.mechanism.idle(delta)
 		trigger_held = false
 		aim_held = false
 		ads = 0.0
@@ -1425,6 +1520,9 @@ func _physics_process(delta: float) -> void:
 			ammo_step -= 1
 	else:
 		aim_held = false
+	if not _scripted and Input.is_action_just_pressed(&"item_next"):
+		_up_down_ms = -1  # let go and pressed again inside one tick: a new press
+	_update_build_hold(_script_up if _scripted else active and Input.is_action_pressed(&"item_next"))
 
 	# Snatched firearms have a single magazine (0 reserve, no reload); toss away when dry!
 	if _snatched != null:
@@ -1498,6 +1596,8 @@ func _physics_process(delta: float) -> void:
 		reload = false
 		if _holster_left <= 0.0:
 			var next: int = switching_to
+			if next == current:
+				_change_build(next)
 			_activate(next)
 			motion.start_draw()
 			_bolt_home_if_dry()
@@ -1547,9 +1647,10 @@ func _physics_process(delta: float) -> void:
 			roll_call.clear()
 
 	# Holstered guns keep recharging and cooling.
-	for i: int in slots.size():
-		if _snatched != null or i != current:
-			slots[i].mechanism.idle(delta)
+	var out: Slot = active_slot()
+	for s: Slot in all_builds():
+		if s != out:
+			s.mechanism.idle(delta)
 	var before: int = mechanism.loaded()
 	if data.underbarrel:
 		mechanism.under_control = recoil_scale() / sqrt(maxf(usable_strength(), 0.1))
@@ -1817,6 +1918,10 @@ func _process(delta: float) -> void:
 		s.rig.set_glow(lamp, data.glow_energy.x if mechanism.under_reload > 0.0 else data.glow_energy.y)
 	else:
 		s.rig.set_reticle_color(ReticleStyle.color(enemy_amount))
+	if s.rig.has_part(&"holo"):
+		var full: float = float(mechanism.magazine) / float(maxi(data.magazine_size, 1))
+		s.rig.set_holo(mechanism.magazine, data.magazine_size, mechanism.chambered, a, enemy_amount, clampf(1.0 - _since_shot / 0.14, 0.0, 1.0))
+		s.rig.set_pips(ceili(full * 4.0), data.glow_hot_color if full <= 0.25 else data.glow_color)
 	if data.slide_slam:
 		if s.motion.slide_hit_rear:
 			_play(&"back", -3.0)

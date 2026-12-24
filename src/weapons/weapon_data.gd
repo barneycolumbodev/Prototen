@@ -71,6 +71,13 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 ## Range/testing: reserve never runs out.
 @export var infinite_reserve: bool = true
 
+@export_group("Second build")
+## Another build of the same gun (the Fenrir's Hati, docs/design.md §4.20). It
+## shares this gun's slot, magazine and reserve; holding D-pad up swaps them.
+@export var variant: WeaponData
+## How long D-pad up is held for the swap (s, real time). A tap still does what it did.
+@export_range(0.1, 1.0) var variant_hold: float = 0.3
+
 @export_group("Underbarrel")
 ## Independent, self-loading single shot. Its fire interval sets the base
 ## righting time and its empty reload sets the separate refill timer.
@@ -240,11 +247,11 @@ var arrow: ArrowData
 @export_group("Carry")
 ## Movement while this gun is out, as a fraction of normal. Universal for now;
 ## later it comes from the body's strength and load parts (docs/design.md §3.2).
-@export_range(0.3, 1.0) var carry_speed_scale: float = 1.0
-@export_range(0.3, 1.0) var carry_sprint_scale: float = 1.0
-@export_range(0.3, 1.0) var carry_jump_scale: float = 1.0
+@export_range(0.3, 1.4) var carry_speed_scale: float = 1.0
+@export_range(0.3, 1.4) var carry_sprint_scale: float = 1.0
+@export_range(0.3, 1.4) var carry_jump_scale: float = 1.0
 ## Look speed while this gun is out (a heavy gun turns slower).
-@export_range(0.3, 1.0) var carry_turn_scale: float = 1.0
+@export_range(0.3, 1.4) var carry_turn_scale: float = 1.0
 
 @export_group("Reload")
 ## Magazine change with a round still chambered.

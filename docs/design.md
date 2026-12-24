@@ -572,6 +572,7 @@ The table tracks the actual recording behind each shot. **Proxy** means the sour
 | Ithaca 37, enemy and snatched | **Proxy** — close Benelli Nova and Mossberg takes. In first person the Remington 870 pump plays with the animation. The enemy version has that stroke baked in. |
 | AMR-50 Kestrel | Fictional rifle using the report and reflections of a suppressed McMillan TAC-50 in .50 BMG (Freesound 737570). |
 | SCAR-UH Fenrir | Fictional rifle. The standard report combines MG42, M14/P and .44 recordings. The 10-gauge load combines SPAS-12, AUG and .44 recordings. |
+| SCAR-UH Hati | The Fenrir's round through a suppressor: M14/P and .44 bodies with the top filtered off, the gas of the suppressed MP5, a trace of the MG42's crack and the Fenrir's own bolt. |
 | Bolter | Fictional weapon with a .44 black-powder launch and a synthesized motor. |
 | Type 1-1 flamethrower | **Proxy** — other flamethrowers (Freesound 675762, 490166, 395039, 395038), a large fire (387924), a gas torch (244229) and two fire whooshes (260554, 260584). The hose change uses an RPG-7 being loaded and an M60 belt. |
 | WB-4 Ironstave | Fictional bow built from real ones: crossbows and bows being loosed (Freesound 384906, 443832, 540406), real arrows striking and flying past (534956, 321129, 438618, 391444), with an expandable baton, compressed air, a vault and a bolt cutter for the folding. The full list is in `CREDITS.md`. |
@@ -706,6 +707,32 @@ Owner, 2026-12-23: "a expandable, very powerful [bow] ... basically like a staff
 - **Sound.** Real bows, arrows and machinery (§4.14). [Listen](previews/ironstave_sound_preview.ogg).
 - **Tuning.** The bow: `data/weapons/ammo/ironstave_bow.tres` (`BowData`) and `data/weapons/ironstave.tres`. The heads: `data/weapons/ammo/arrow_*.tres` (`ArrowData`). The hold: `data/player/viewmodel_ironstave.tres`. Pause → Tuning → **Bow**.
 - **Evidence.** `tests/scene/test_ironstave.gd` (a tap and a full draw; a man carried to the wall, still hanging three seconds later, his friend's nerve gone, the Call bringing the arrow back and dropping him; an arrow in a living man that bleeds him and hurts more coming out; a man nailed alive who tears free; the Breaker waiting for X; the Winch). Pictures: [pinned](previews/ironstave_pin.jpg), [on the docks](previews/ironstave_docks.jpg). Run a level with `-- --demo=ironstave:<unfold|draw|heads|pin|side|stuck|nail|winch> --shots=<dir>`, or `docks` on Chinatown.
+- **Not checked in the cloud:** the feel on a controller, the sounds by ear, frame time on the phone.
+
+### 4.20 SCAR-UH Hati
+
+Owner, 2026-12-24: "a cranked tactical variant of the scar uh with an ultra short spec ops barrel, a foregrip, supressor, an a truly gnarly advanced red dot sight, take inspiration from actual tier one units ... The finish is space white and tungsten ... the exact same damage with a little bit of a faster fire rate ... you run really fast when you carry it ... Super fast ail down sites time, even faster then normal scar uh, but the recoil is even worse and noticeably punchy ... you select it by holding the up button on the dpad with [Fenrir] equipped." The first model, the same day: "it looks like a toy gun ... make it look more lethal and worn and like really, the texture needs to look more real." The name is Claude's: Hati is the other wolf, the one that runs down the moon.
+
+- **Getting it.** With the Fenrir in hand, **hold D-pad up** (0.3 s). A tap still picks the 10 gauge. Hold it again on the Hati to go back. The two are one gun with two builds: one place on the wheel, one Survival slot, the same magazine and reserve. In code that is `WeaponData.variant` on `fenrir.tres` and `PlayerWeapon.swap_build()`; any gun can have one.
+- **Against the Fenrir.** Same .50 Beowulf round, same damage, reach and penetration, 16 + 1.
+
+| | Fenrir | Hati |
+|---|---|---|
+| Fire rate | 343 rpm | 382 rpm |
+| Time to the sights | 0.175 s | 0.105 s |
+| Walking / sprinting with it | 97 % / 94 % of empty hands | 110 % / 120 % |
+| Out of a sprint / drawn | 0.12 s / 0.39 s | 0.065 s / 0.27 s |
+| Climb a shot | 2.75° | 3.75°, and 1.7x the sideways kick |
+| Heard by enemies | at full range | at a quarter (suppressed) |
+| 10 gauge | yes | no |
+
+- **Recoil.** It jumps, rolls and shoves the camera more, on looser springs, so it hits you and comes back quickly. Aiming tames it less than on the Fenrir. Bursts of two or three.
+- **The sight** (HLS-9) is a holographic one. The reticle sits at infinity, so it stays on the target while the window moves round it, and its ring is the magazine: sixteen segments, one goes out per shot. The dot is the round in the chamber. It closes a little on a man and opens as you fire. Four lamps on the back plate show the magazine from the hip, amber for the last quarter (`holo_reticle.gdshader`, `mag_pips.gdshader`).
+- **Model.** `raw_assets/weapons/hati/build.py`, from the proportions of FN's own SCAR-SC: real rail pitch, real wall and lug sizes, small edge breaks, a fluted can over a barrel that ends inside the handguard, a stubby foregrip, a PDW stock on two rods, a laser box with its cable run to a pad under the thumb, a white light. About 11,400 triangles.
+- **Finish.** `raw_assets/weapons/hati/finish.py` over `raw_assets/_lib/fieldwear.py`. Laid on the way it happens: hard-coated metal, a rattle-can white over the upper and the sight that only fogs the dark lower, then what a few hundred hours take off it: chips and scratches from scans of real worn metal, bare corners where hands, magazines and doorframes go, soot at the port and muzzle, oil in the corners. The can's white has cooked brown. Somebody has scratched a tally into the receiver. [Left](previews/hati_beauty.jpg) · [Right](previews/hati_beauty_right.jpg) · [Close](previews/hati_flank.jpg) · [In the game](previews/hati_ingame.jpg)
+- **Sound.** The Fenrir's round through a can: the crack held down, a hard low thump, gas and steel (`raw_assets/audio/build_hati_sfx.py`, from the real recordings of §4.14). [Listen](previews/hati_sound_preview.ogg): single, pair, burst, reload, then the Fenrir.
+- **Tuning.** `data/weapons/hati.tres`, `data/player/viewmodel_hati.tres`; Pause → Tuning with it in hand.
+- **Evidence.** `tests/scene/test_hati.gd` (hold and tap; the magazine carried across; the same ballistics; the sprint; the eye on the window). Pictures: test range with `-- --demo=hati:<folder>`.
 - **Not checked in the cloud:** the feel on a controller, the sounds by ear, frame time on the phone.
 
 ---

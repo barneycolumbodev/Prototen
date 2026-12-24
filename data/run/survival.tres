@@ -237,7 +237,7 @@ tags = Array[StringName]([&"precision", &"close", &"heavy"])
 weight = 0.8
 min_wave = 4
 boss_only = false
-blurb = "SCAR-UH Fenrir fires slow, heavy bursts. D-pad up selects the single 10-gauge shot. It reloads on its own."
+blurb = "SCAR-UH Fenrir fires slow, heavy bursts. D-pad up selects the single 10-gauge shot. Hold it for the Hati: short, suppressed, faster, and it kicks harder."
 
 [sub_resource type="Resource" id="item_16"]
 script = ExtResource("e2")
