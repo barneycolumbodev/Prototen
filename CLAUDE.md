@@ -66,7 +66,7 @@ The owner doesn't make assets. Claude makes them in the cloud session.
 - Weapons and augment hardware: hard-surface modeling with modifiers (bevel, boolean, mirror, array, weighted normals), built to real dimensions.
 - Environment kits and props: modular pieces on a grid.
 - Materials: procedural shaders baked to texture maps with Cycles on the CPU, then compressed for mobile.
-- Guns must never look like toys (owner, 2026-12-24: "I feel like you default to like a slightly cartoony base, and I don't like that when it comes to the guns in this game"). Real proportions from photos, small edge breaks, no decorative panels, and uneven wear from scans of real metal (`raw_assets/_lib/fieldwear.py`; reference `raw_assets/weapons/hati/`).
+- Guns must never look like toys (owner, 2026-12-24: "I feel like you default to like a slightly cartoony base, and I don't like that when it comes to the guns in this game"). Real proportions from photos, small edge breaks, no decorative panels, and surfaces from scans of real materials (`raw_assets/_lib/fieldwear.py`). **"Graphize"** is the owner's word for making a weapon look photographed: real, not necessarily worn (skill `graphize`, 2026-12-24).
 - LODs, collision meshes, correct scale and pivots, glTF export.
 - After each change, render a preview (turntable or four views) and look at it before committing. Send the important ones to the owner.
 
@@ -242,7 +242,7 @@ The official Blender Lab MCP server (v1.0.3, needs Blender 5.1 or newer) works t
 ### 10.5 Skills
 
 - Copy the relevant GodotPrompter skills (MIT, by jame581) into `.claude/skills/`: architecture, state machines, navigation, animation, input, performance, code review. Keep the license file. ([overview](https://www.sourcepulse.org/projects/31409234))
-- Write project skills in M0: `godot-verify`, `blender-assets`, `weapon-feel`, `gore-and-ragdolls`, `perf-budget`, `asset-sources`.
+- Write project skills in M0: `godot-verify`, `blender-assets`, `weapon-feel`, `gore-and-ragdolls`, `perf-budget`, `asset-sources`. Since then: `graphize` (2026-12-24).
 
 ### 10.6 SessionStart hook
 

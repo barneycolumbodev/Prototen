@@ -20,6 +20,8 @@ The owner doesn't make assets; Claude does (CLAUDE.md §7). Build gameplay with 
 
 ## Guns must not look like toys
 
+To fix one that does, use the `graphize` skill. This is what it came from.
+
 Owner, 2026-12-24, on the first Hati: "it looks like a toy gun ... I feel like you default to like a slightly cartoony base, and I don't like that when it comes to the guns in this game." What made it one, and what fixed it (`raw_assets/weapons/hati/`):
 
 - **Shapes.** Take proportions from photos of the real gun and real part sizes (1913 rail: 5.35 mm slots on a 10 mm pitch). Edge breaks of 0.3 to 0.8 mm, not fat bevels. No decorative panels, repeated slashes or two-tone plates; every line is a seam, a pocket or a fastener that does something.

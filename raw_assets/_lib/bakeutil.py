@@ -154,7 +154,8 @@ def bake_textures(high, low, materials, size, tex_dir, prefix, cage=0.0012, ray=
 def bake_maps(high, low, materials, size, out_dir, spread=0.0, cage=0.0009, ray=0.0032, log=print):
     """Bakes what a finish needs to know about HIGH, as arrays for fieldwear.py: where each texel is on the gun,
     which way it faces, what it's made of, how sharp an edge or deep a corner it sits in, and the tangent normal.
-    `spread` is how far apart (along Y) the parts stand for the bake; positions come out with it taken off."""
+    `spread` is how far apart (along Y) the parts stand for the bake, or a list of where each part stands
+    (EXPLODE.values()); positions come out with it taken off."""
     import json
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
@@ -211,7 +212,10 @@ def bake_maps(high, low, materials, size, out_dir, spread=0.0, cage=0.0009, ray=
         if kind == "pos":
             seen = a[:, :, 0] > 0
             a = a - 4
-            if spread:
+            if np.ndim(spread):
+                stands = np.sort(np.asarray(list(spread) + [0.0], np.float32))
+                a[:, :, 1] -= stands[np.searchsorted((stands[1:] + stands[:-1]) / 2, a[:, :, 1])]
+            elif spread:
                 a[:, :, 1] -= np.round(a[:, :, 1] / spread) * spread
             np.save(os.path.join(out_dir, "seen.npy"), seen)
         elif kind == "nor":
@@ -223,6 +227,21 @@ def bake_maps(high, low, materials, size, out_dir, spread=0.0, cage=0.0009, ray=
         log("baked map", kind, flush=True)
     with open(os.path.join(out_dir, "kinds.json"), "w") as f:
         json.dump([m.name for m in materials], f)
+
+
+def bake_finished(high, low, materials, size, tex_dir, prefix, finish_py, maps, spread=0.0, cage=0.0012, ray=0.004,
+                  log=print):
+    """In place of bake_textures() for a gun with its own finish.py: bakes the maps into `maps`, runs the finish over
+    them with the system Python (NumPy, SciPy, Pillow) and returns the same {key: image}. The maps stay, so the
+    finish can be changed and run again on its own in about a minute (.claude/skills/graphize)."""
+    import subprocess
+    bake_maps(high, low, materials, size, maps, spread, cage, ray, log)
+    subprocess.run(["python3", finish_py, "--maps", maps, "--out", tex_dir], check=True)
+    tex = {k: bpy.data.images.load(os.path.join(tex_dir, f"{prefix}_{k}.png"))
+           for k in ("basecolor", "orm", "normal", "emission")}
+    for k in ("orm", "normal"):
+        tex[k].colorspace_settings.name = "Non-Color"
+    return tex
 
 
 def _gltf_output_group():

@@ -78,20 +78,21 @@ class Surface:
         return lut[self.id]
 
     def scan(self, name, width, turn=0.0, shift=(0.0, 0.0)):
-        """A scanned surface `width` metres across, laid on from the three sides."""
+        """A scanned surface `width` metres across, laid on from the three sides. A greyscale file gives one value a
+        texel, a colour one (wood, leather) three, linear. `turn` 0 runs the picture's width along the bore."""
         if name not in self._scan:
             self._scan[name] = np.asarray(Image.open(os.path.join(SCANS, name + ".jpg")), np.float32) / 255
         img = self._scan[name]
-        h, w = img.shape
+        h, w = img.shape[:2]
         c, s = np.cos(turn), np.sin(turn)
-        out = np.zeros(len(self.pos), np.float32)
+        out = np.zeros((len(self.pos),) + img.shape[2:], np.float32)
         x, y, z = self.pos.T
         for axis, (a, b) in enumerate(((y, z), (x, z), (x, y))):
             u = (a * c - b * s) / width + shift[0] + axis * .37
             v = (a * s + b * c) / width + shift[1] + axis * .61
             i, j = (v * h).astype(np.int64) % h, (u * w).astype(np.int64) % w
-            out += img[i, j] * self.weight[:, axis]
-        return out
+            out += img[i, j] * (self.weight[:, axis] if img.ndim == 2 else self.weight[:, axis, None])
+        return out if img.ndim == 2 else out ** 2.2
 
     def noise(self, size, seed, octaves=3):
         """Smooth noise in the gun's own space, features about `size` metres, mean 0, spread 1."""
