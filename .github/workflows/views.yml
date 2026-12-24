@@ -1,0 +1,97 @@
+# Look at the game from CI. For sessions without Godot (2026-12-24: the cloud
+# session that built Deep Water had neither Godot nor Blender): pushes that
+# change tools/views/request.sh run it here, with Godot, the imported project
+# and software Vulkan, and what it leaves in $OUT goes to the branch
+# `ci-views` (one commit, replaced every time), which any session can fetch.
+# Nothing depends on that branch: delete it whenever you like.
+name: Views
+
+on:
+  push:
+    paths: ["tools/views/request.sh"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: views-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  views:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot and export templates
+        id: cache-godot
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-android-v1
+
+      - name: Download Godot
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/godot"
+          curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot-builds/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d "$HOME/godot"
+          mv "$HOME/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" "$HOME/godot/godot"
+          chmod +x "$HOME/godot/godot"
+
+      - name: Tools
+        run: |
+          echo "$HOME/godot" >> "$GITHUB_PATH"
+          sudo apt-get update -q >/dev/null
+          sudo apt-get install -y -q xvfb mesa-vulkan-drivers libvulkan1 libxcursor1 libxinerama1 libxi6 libxrandr2 >/dev/null
+          pip install -q --break-system-packages pillow numpy
+
+      - name: Restore the imported project
+        uses: actions/cache/restore@v4
+        with:
+          path: .godot
+          key: views-none
+          restore-keys: import-v1-
+
+      - name: Import
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          STEPS=import IMPORT_TIMEOUT=900 LOG_DIR="$RUNNER_TEMP/out" tools/check.sh | tee "$RUNNER_TEMP/out/import.txt" || true
+
+      - name: Run the request
+        run: |
+          export OUT="$RUNNER_TEMP/out"
+          timeout 2100 bash tools/views/request.sh > "$OUT/request.log" 2>&1 || true
+          tail -60 "$OUT/request.log"
+
+      - name: Publish to ci-views
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/out"
+          python3 - <<'PY'
+          import glob, os
+          from PIL import Image
+          for p in glob.glob("**/*.png", recursive=True):
+              Image.open(p).convert("RGB").save(p[:-4] + ".jpg", quality=88)
+              os.remove(p)
+          for p in glob.glob("**/*.log", recursive=True):
+              t = open(p, errors="replace").read()
+              if len(t) > 400000:
+                  open(p, "w").write(t[:200000] + "\n...\n" + t[-200000:])
+          PY
+          rm -rf user .git
+          echo "${{ github.sha }} from ${{ github.ref_name }}, run ${{ github.run_id }}" > SOURCE.txt
+          git init -q -b ci-views
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Views of ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-views

@@ -75,12 +75,13 @@ func test_lieutenant_wave_after_the_last_boss() -> void:
 func test_map_variants_share_the_pool_and_preserve_caps_and_themed_debuts() -> void:
 	var hotel: SurvivalConfig = (load("res://data/run/survival_hotel.tres") as SurvivalConfig).resolved()
 	var jungle: SurvivalConfig = (load("res://data/run/survival_jungle.tres") as SurvivalConfig).resolved()
+	var island: SurvivalConfig = (load("res://data/run/survival_island.tres") as SurvivalConfig).resolved()
 	assert_true(cfg.weights.is_empty())
 	assert_gt(hotel.weights["shield_man"], 1.0)
 	assert_gt(jungle.weights["marksman"], 1.0)
 	assert_eq(hotel.pool[0], cfg.pool[0])
 	assert_eq(jungle.boss_for(20), "vanguard")
-	for map: SurvivalConfig in [cfg, hotel, jungle]:
+	for map: SurvivalConfig in [cfg, hotel, jungle, island]:
 		for wave: int in [4, 8, 12, 16]:
 			var roles: Array[String] = SurvivalWaves.compose(wave, map, _rng(4))
 			var family: Array = SurvivalWaves.THEMES[SurvivalWaves.theme(wave)]

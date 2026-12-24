@@ -45,7 +45,8 @@ func _ready() -> void:
 			continue
 		var size: Vector3 = Vector3(ChinatownMap.fnum(m, "w"), ChinatownMap.fnum(m, "h"), ChinatownMap.fnum(m, "t", 0.02))
 		# Blender yaw about +Z is the same turn about Godot's +Y.
-		var b: Basis = Basis(Vector3.UP, deg_to_rad(ChinatownMap.fnum(m, "yaw")))
+		# `pitch` lays it over (a skylight).
+		var b: Basis = Basis(Vector3.UP, deg_to_rad(ChinatownMap.fnum(m, "yaw"))) * Basis(Vector3.RIGHT, deg_to_rad(ChinatownMap.fnum(m, "pitch")))
 		var xf: Transform3D = Transform3D(b, ChinatownMap.fpos(m))
 		_xforms.append(xf)
 		_sizes.append(size)
@@ -98,7 +99,7 @@ func panes_near(point: Vector3, radius: float) -> PackedInt32Array:
 		var c: Vector3 = _xforms[i].origin
 		var half: Vector3 = _sizes[i] * 0.5
 		var local: Vector3 = _xforms[i].affine_inverse() * point
-		if absf(local.x) > half.x + radius or absf(local.z) > radius + 0.3:
+		if absf(local.x) > half.x + radius or absf(local.z) > radius + 0.3 or absf(_xforms[i].basis.y.y) < 0.5:
 			continue
 		if point.y < c.y - half.y - 0.3 or point.y > c.y + half.y + 1.2:
 			continue
@@ -123,7 +124,7 @@ func shatter(i: int, dir: Vector3, at: Vector3) -> void:
 	var push: Vector3 = dir.normalized() * 2.2
 	var n: int = clampi(roundi(size.x * size.y * 7.0), 4, 12)
 	for k: int in n:
-		var p: Vector3 = c + across * randf_range(-0.45, 0.45) * size.x + Vector3.UP * randf_range(-0.45, 0.45) * size.y
+		var p: Vector3 = c + across * randf_range(-0.45, 0.45) * size.x + _xforms[i].basis.y * randf_range(-0.45, 0.45) * size.y
 		Fx.debris(p, push * randf_range(0.3, 1.0), Color(0.75, 0.85, 0.86), 0.05, 1, 0.5, &"glass")
 	Fx._emit(&"sparks", at, dir, Color(0.85, 0.95, 1.0, 1.0), 14, 1.4)
 	Sfx.play_at(&"glass_shatter", at, 0.0, 0.08)

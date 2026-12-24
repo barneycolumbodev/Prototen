@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="BreachConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/levels/island/breach_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+ease_reach = 1.15
+ease_time = 0.42
+ease_time_crouched = 0.75
+shut_after = 1.6
+kick_speed = 5.4
+kick_reach = 1.9
+kick_time = 0.13
+hinges = 1.45
+throw_depth = 2.3
+throw_speed = 7.6
+throw_up = 3.1
+throw_damage = 26.0
+side_reach = 1.9
+slow_scale = 0.3
+slow_time = 0.34

@@ -344,6 +344,8 @@ def main():
          {"bruiser": 2.0, "shield_man": 2.1, "enforcer": 1.5, "marksman": 0.6}),
         ("jungle", "LONGHOUSE", (-8, 0.85, -5.4), (-6, 0, 3), 0.0,
          {"hatchet_man": 1.8, "attack_dog": 2.0, "flamer": 1.6, "marksman": 1.9}),
+        ("island", "THE HOUSE", (0, 4.05, -5.0), (-3.5, 3.05, 6.9), 0.0,
+         {"hatchet_man": 1.7, "enforcer": 1.7, "bruiser": 1.4, "attack_dog": 0.8, "marksman": 1.2}),
     ]:
         with open(os.path.join(os.path.dirname(OUT), "survival_" + name + ".tres"), "w") as fh:
             fh.write('[gd_resource type="Resource" script_class="SurvivalConfig" format=3]\n\n'
