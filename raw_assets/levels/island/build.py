@@ -8,10 +8,10 @@ they're gathered outside the door looking for you ... shooting through windows,
 walls ... enemies can spawn in from either a speedboat docked on the island, a trap
 door on the other side ... don't have anyone spawn inside the house."
 
-No Blender: numpy builds it, tracer.c lights it.
-    python3 raw_assets/levels/island/build.py     geometry, layout.json, _build/soup.pkl
-    python3 raw_assets/levels/island/bake.py      lightmaps, leaf light, island.gltf
-    python3 raw_assets/levels/island/render.py    preview shots into _build/
+Blender models the parts (bkit.py: arch, furniture, garden_, machines) and Cycles lights them:
+    tools/blender.sh raw_assets/levels/island/build.py    geometry, layout.json, _build/soup.pkl
+    tools/blender.sh raw_assets/levels/island/bake.py     lightmaps, leaf light, island.gltf
+    tools/blender.sh raw_assets/levels/island/cyc.py cam_house ...    preview shots into _build/
 """
 import json
 import math
@@ -39,6 +39,7 @@ class Ctx:
         self.k = ikit.Kit(MATS, (-70, -70, 70, 70))
         self.rng = np.random.default_rng(1224)
         self.trees, self.plants, self.boug = [], [], []
+        self.ops = []  # every opening in a wall, for the mouldings
 
     def light(self, pos, color, energy, rng=7.0, dyn=True):
         self.k.marker("light", pos, color=[round(c, 3) for c in color], energy=energy, radius=0.06, type="POINT", dyn=dyn, range=rng)
@@ -152,13 +153,21 @@ def main():
     bounds(k)
     markers(k)
     s = ikit.Soup(k, Z)
+    s.sift()
+    print("settled: %d buried triangles gone, %d faces stepped back" % s.settle(), "%.1f s" % (time.time() - t0))
     by = {kn: int((s.kind == i).sum()) for i, kn in enumerate(s.kinds)}
     print("triangles", by, "total", s.n)
     d = s.unwrap(4096)
     print("lightmap: %d charts, %.1f texels a metre, %.1f s" % (s.charts, d, time.time() - t0))
+    lp = os.path.join(OUT, "layout.json")
+    if os.path.exists(lp):  # the doors keep their light until the next bake
+        old = {tuple(m["p"]): m["lit"] for m in json.load(open(lp))["markers"] if m["kind"] == "door" and "lit" in m}
+        for m in k.markers:
+            if m["kind"] == "door" and tuple(m["p"]) in old:
+                m["lit"] = old[tuple(m["p"])]
     lay = {"colliders": k.colliders, "markers": k.markers, "heightmap": hm, "sun": {"dir": [round(float(v), 4) for v in TO_SUN], "az": SUN_AZ, "el": SUN_EL},
            "water": [{"z": 0.0}], "play": [-62, -56, 62, 66]}
-    json.dump(lay, open(os.path.join(OUT, "layout.json"), "w"), separators=(",", ":"))
+    json.dump(lay, open(lp, "w"), separators=(",", ":"))
     pickle.dump(s, open(os.path.join(BUILD, "soup.pkl"), "wb"), protocol=4)
     print("colliders", len(k.colliders), "doors", sum(m["kind"] == "door" for m in k.markers), "panes", sum(m["kind"] == "pane" for m in k.markers),
           "spawns", sum(m["kind"] == "spawn" for m in k.markers), "%.1f s" % (time.time() - t0))

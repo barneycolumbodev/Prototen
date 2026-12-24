@@ -5,11 +5,15 @@ shader_type spatial;
 // marble, lacquer, glazed roof tiles and brass mirror a sky gradient at a
 // glancing angle and catch the sun where the lightmap says the sun reaches.
 // CUSTOM0.y is how much open sky a corner sees (baked), so a floor indoors
-// mirrors its own dim room and not the sky. No normal or ORM arrays: the
-// cavities are in the albedo.
+// mirrors its own dim room and not the sky. No ORM array: the cavities are in
+// the albedo. The normal array (half size) bends the baked light: the part of
+// it that is sun by the angle to the sun, the rest by how far the surface
+// turns to the sky. There are no tangents in the mesh; the frame comes from
+// the way the texture runs across the screen.
 render_mode blend_mix, depth_draw_opaque, cull_back, unshaded, shadows_disabled;
 
 uniform sampler2DArray albedo_arr : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2DArray normal_arr : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D lightmap : hint_default_black, filter_linear_mipmap, repeat_disable;
 uniform float layer_gloss[40];
 uniform float brass_layer = -1.0;
@@ -23,6 +27,8 @@ uniform vec3 sun_color : source_color = vec3(1.0, 0.93, 0.8);
 uniform vec3 sky_horizon : source_color = vec3(0.79, 0.88, 0.93);
 uniform vec3 sky_zenith : source_color = vec3(0.24, 0.47, 0.76);
 uniform float reflect_gain = 1.0;
+// how much of the relief shows (0 = none)
+uniform float relief = 1.0;
 // 0 = normal, 1 = albedo only, 2 = lightmap only, 3 = UV (debug captures)
 uniform int debug_view = 0;
 
@@ -50,19 +56,38 @@ void fragment() {
 	vec3 lm = texture(lightmap, UV2).rgb;
 	lm = lm * lm * lm_max * lm_gain;
 	vec3 bare = lm;
+	vec3 flat_n = normalize(v_normal);
+	vec3 n = flat_n;
+	float sunlit = clamp((dot(bare, vec3(0.3333)) - 0.55) * 2.2, 0.0, 1.0);
+	vec2 bump = texture(normal_arr, vec3(UV, v_layer)).xy * 2.0 - 1.0;
+	{
+		vec3 px = dFdx(v_to_eye);
+		vec3 py = dFdy(v_to_eye);
+		vec2 tx = dFdx(UV);
+		vec2 ty = dFdy(UV);
+		// across and up the texture, in the world; images run down, normals point up
+		vec3 cx = cross(py, flat_n);
+		vec3 cy = cross(flat_n, px);
+		vec3 t = cx * tx.x + cy * ty.x;
+		vec3 b = cx * tx.y + cy * ty.y;
+		// v_to_eye runs against the position, and the screen's y may run either way
+		float k = relief * (dot(px, cx) < 0.0 ? 1.0 : -1.0) * inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-20));
+		n = normalize(flat_n + (t * bump.x - b * bump.y) * k);
+		float ndl = max(dot(flat_n, sun_dir), 0.12);
+		float turn = clamp(dot(n, sun_dir) / ndl, 0.25, 1.9);
+		lm *= mix(1.0 + (n.y - flat_n.y) * 0.9 + (dot(n, flat_n) - 1.0) * 0.8, turn, sunlit * 0.8);
+	}
 	lm += shadow_lift / (1.0 + 4.0 * lm);
 	// unshaded: ALBEDO is the final linear HDR colour (fog + tonemap still run)
 	vec3 col = alb * lm + alb * a.a * v_emit * emission_gain;
 	if (v_gloss > 0.012) {
 		vec3 v = normalize(v_to_eye);
-		vec3 n = normalize(v_normal);
 		vec3 r = reflect(-v, n);
 		float f = 1.0 - clamp(dot(v, n), 0.0, 1.0);
 		float f2 = f * f;
 		float fresnel = 0.04 + 0.96 * f2 * f2 * f;
 		vec3 sky = mix(sky_horizon, sky_zenith, sqrt(clamp(r.y, 0.0, 1.0)));
 		vec3 env = mix(bare * 0.35, sky, v_open);
-		float sunlit = clamp((dot(bare, vec3(0.3333)) - 0.5) * 1.43, 0.0, 1.0);
 		float ndh = max(dot(n, normalize(v + sun_dir)), 0.0);
 		float tight = pow(ndh, 72.0) * sunlit;
 		if (abs(v_layer - brass_layer) < 0.5) {

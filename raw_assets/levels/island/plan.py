@@ -85,6 +85,18 @@ PATHS = {
 }
 
 
+PAVED = ("drive", "door", "garden", "lawn", "north", "back", "yard", "heli", "pool_e", "gate_n")
+
+
+def on_paving(x, y, skip=None, slack=0.1):
+    """Is this point on a paved way or the sundial's round, other than `skip`? Kerbs stop where ways meet."""
+    for name in PAVED:
+        pts, w, _ = PATHS[name]
+        if name != skip and path_info(x, y, pts)[0] < w * 0.43 + slack:
+            return True
+    return skip != "sundial" and math.hypot(x - SUNDIAL[0], y - SUNDIAL[1]) < 6.6 + slack
+
+
 def path_info(x, y, pts):
     """Distance to a polyline and the graded height along it."""
     x, y = np.asarray(x, float), np.asarray(y, float)
@@ -140,6 +152,14 @@ def H(x, y):
 
 def gz(x, y):
     return float(H(x, y))
+
+
+# What stands in a room is drawn with that room, so the walls can hide it: name, x0, y0, x1, y1, floor, ceiling.
+ROOMS = [(n, *b, HOUSE_Z, HOUSE_Z + 3.7) for n, b in (
+    ("karaoke", (-15, 0.2, -8.6, 7)), ("great", (-8.6, 0.2, 8.6, 7)), ("kitchen", (8.6, 0.2, 15, 7)), ("bath", (-15, 7, -8.6, 10.2)), ("hall", (-15, 10.2, -8.6, 16)),
+    ("lounge", (-15, 16, -8.6, 22.4)), ("study", (8.6, 7, 15, 12.4)), ("side", (8.6, 12.4, 15, 15.6)), ("watch", (8.6, 15.6, 15, 22.4)), ("bed1", (-15, 22.4, -8.4, 27.1)),
+    ("bed2", (-8.4, 22.4, -1.5, 27.1)), ("back", (-1.5, 22.4, 1.5, 28.8)), ("bed3", (1.5, 22.4, 8.4, 27.1)), ("bed4", (8.4, 22.4, 13.05, 27.1)))]
+ROOMS += [("pavilion", -48.6, -30.6, -37.4, -19.4, PAV_Z, PAV_Z + 7.6), ("quarters", 24.0, 19.2, 29.2, 26.6, YARD_Z, YARD_Z + 3.0), ("lockers", 29.2, 19.2, 34.0, 26.6, YARD_Z, YARD_Z + 3.0)]
 
 
 def covered(x, y):

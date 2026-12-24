@@ -4,10 +4,10 @@ Same contract as ../jungle/build.py: one texture array per map, layer index and
 tile size in materials.json, read by envkit and the level shaders. Two things
 are different here:
 
-  - Occlusion is multiplied into the albedo and there is no ORM or normal
-    array: this map's shader (src/levels/island/world_island.gdshader) reads
-    one texture per pixel and gets its shine from a per-layer gloss table
-    (`gloss` below). That saves about 50 MB of video memory next to Chinatown.
+  - Occlusion is multiplied into the albedo and there is no ORM array: this
+    map's shader (src/levels/island/world_island.gdshader) gets its shine from
+    a per-layer gloss table (`gloss` below). The normal array is half size
+    (512 a layer): it only bends the baked light.
   - Nothing is downloaded. Layers shared with the other maps are cut out of
     their arrays (Poly Haven CC0 scans among them, see CREDITS.md); the rest
     is painted here.
@@ -20,7 +20,7 @@ fronds, bougainvillea, sea grape, banana, agave, lattice); and the island atlas
 CJK (SIL OFL), installed on the build machine.
 
 Run: python3 raw_assets/env/island/build.py
-Writes assets/env/island/island_albedo.webp + materials.json and a contact
+Writes assets/env/island/island_{albedo,normal}.webp + materials.json and a contact
 sheet at raw_assets/env/island/_cache/contact.png.
 """
 import json
@@ -89,7 +89,7 @@ def col(*c):
 def layer(alb, h, s, ao_k=1.0, emit=None):
     """Occlusion from the height goes straight into the colour (0.85 strength, as in the old shaders)."""
     ao = 1.0 - (1.0 - s.cavity(h)) * ao_k * 0.85
-    return dict(albedo=np.clip(alb * ao[..., None], 0, 1), emit=np.zeros((S, S), np.float32) if emit is None else emit)
+    return dict(albedo=np.clip(alb * ao[..., None], 0, 1), emit=np.zeros((S, S), np.float32) if emit is None else emit, normal=s.normal_from_height(h, 1.0))
 
 
 # ===================================================================== walls and floors
@@ -272,7 +272,7 @@ def lawn(src):
     s = Synth(S, 3.0, 19)
     blade = s.noise(beta=0.5, fmin=90, aniso=(1.0, 0.35))
     patch = s.noise(beta=2.3, fmin=2)
-    a = mix(col(0.215, 0.36, 0.085) * np.ones((S, S, 3), np.float32), col(0.36, 0.49, 0.13), smooth(-1.6, 1.8, patch))
+    a = mix(col(0.225, 0.325, 0.12) * np.ones((S, S, 3), np.float32), col(0.385, 0.455, 0.195), smooth(-1.6, 1.8, patch))
     a *= (1 + blade * 0.16)[..., None]
     lum = src.mean(-1, keepdims=True)
     a = a * (0.72 + 0.28 * lum / max(float(lum.mean()), 1e-3))
@@ -864,17 +864,33 @@ def cut(src, name, cache={}):  # noqa: B006
         d = os.path.join(ROOT, "assets", "env", src)
         cache[src] = (json.load(open(os.path.join(d, "materials.json"))),
                       np.asarray(Image.open(os.path.join(d, src + "_albedo.webp")).convert("RGBA")),
-                      np.asarray(Image.open(os.path.join(d, src + "_orm.webp")).convert("RGB")))
-    meta, alb, orm = cache[src]
+                      np.asarray(Image.open(os.path.join(d, src + "_orm.webp")).convert("RGB")),
+                      np.asarray(Image.open(os.path.join(d, src + "_normal.webp")).convert("RGB")))
+    meta, alb, orm, nrm = cache[src]
     L = meta["layers"][name]
     y, x = (L["index"] // meta["cols"]) * S, (L["index"] % meta["cols"]) * S
-    return L, alb[y:y + S, x:x + S].astype(np.float32) / 255, orm[y:y + S, x:x + S, 0].astype(np.float32) / 255
+    return L, alb[y:y + S, x:x + S].astype(np.float32) / 255, orm[y:y + S, x:x + S, 0].astype(np.float32) / 255, nrm[y:y + S, x:x + S].astype(np.float32) / 255
 
 
 PAINTED = [("stucco", stucco, 3.0, 0.0), ("stripe", stripe, 1.2, 0.05), ("labyrinth", labyrinth, 4.0, 0.15),
            ("rooftile", rooftile, 1.6, 0.6), ("travertine", travertine, 2.4, 0.2), ("pooltile", pooltile, 2.0, 0.5),
            ("stonewall", stonewall, 2.0, 0.0), ("sand", sand, 4.0, 0.0), ("gravel", gravel, 3.0, 0.0),
            ("granite", granite, 4.0, 0.0), ("hedge", hedge, 1.0, 0.0), ("canvas", linen, 1.0, 0.0), ("darkwood", darkwood, 1.0, 0.25)]
+
+
+# How deep the relief reads: the painted heights are honest metres, and honest plaster is flat at 1.8 m.
+RELIEF = {"stucco": 2.2, "stripe": 2.0, "labyrinth": 1.3, "rooftile": 0.35, "travertine": 1.5, "pooltile": 1.0, "stonewall": 1.0, "sand": 1.6, "gravel": 1.2, "granite": 1.6,
+          "canvas": 1.2, "darkwood": 2.5, "hedge": 0.0, "lawn": 1.0, "concrete": 1.2, "planks": 1.2, "teak": 1.2, "litter": 1.0}
+NS = 512
+
+
+def relief(name, n):
+    """A layer's normals at half size, steeper or flatter by RELIEF."""
+    v = n * 2 - 1
+    v[..., :2] *= RELIEF.get(name, 1.0)
+    v = cv2.resize(v, (NS, NS), interpolation=cv2.INTER_AREA)
+    v /= np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-6)
+    return (v * 127.5 + 128).clip(0, 255).astype(np.uint8)
 
 
 def main():
@@ -890,10 +906,11 @@ def main():
         if "rects" in r:
             info["rects"] = r["rects"]
         info.update(extra or {})
-        layers.append((name, info, a8))
+        flat = np.zeros((S, S, 3), np.float32) + col(0.5, 0.5, 1.0)
+        layers.append((name, info, a8, relief(name, r.get("normal", flat).copy())))
 
     for name, (src, was, tile, gain, sat, gloss) in REUSED.items():
-        L, a, ao = cut(src, was)
+        L, a, ao, nm = cut(src, was)
         rgb = a[..., :3]
         g = rgb.mean(-1, keepdims=True)
         rgb = np.clip((g + (rgb - g) * sat) * gain, 0, 1)
@@ -904,6 +921,8 @@ def main():
         if not alpha:
             rgb = rgb * (1 - (1 - ao[..., None]) * 0.85)
         r = {"albedo": rgb, "emit": a[..., 3]}
+        if not alpha:
+            r["normal"] = nm
         if "rects" in L:
             r["rects"] = L["rects"]
         add(name, r, tile or L["tile_m"], gloss, {"alpha": True} if alpha else None)
@@ -914,16 +933,25 @@ def main():
     add("lawn", lawn(cut("jungle", "grass")[1][..., :3]), 3.0, 0.0)
     print("paint leaves, atlas", flush=True)
     add("foliage_a", foliage_a(), 1.0, 0.0, {"alpha": True})
-    add("atlas", atlas(), 1.0, 0.12)
+    if os.path.exists(SANS):
+        add("atlas", atlas(), 1.0, 0.12)
+    else:  # no such font on this machine (fonts-noto-cjk-extra): the signs stay as they were painted
+        print("atlas: kept from the last sheet (no %s)" % os.path.basename(SANS), flush=True)
+        was = json.load(open(os.path.join(OUT, "materials.json")))
+        i, c = was["layers"]["atlas"]["index"], was["cols"]
+        a = np.asarray(Image.open(os.path.join(OUT, "island_albedo.webp")).convert("RGBA"))[(i // c) * S:(i // c + 1) * S, (i % c) * S:(i % c + 1) * S].astype(np.float32) / 255
+        add("atlas", {"albedo": a[..., :3], "emit": a[..., 3], "rects": was["layers"]["atlas"]["rects"]}, 1.0, 0.12)
 
     cols = 6
     rows = (len(layers) + cols - 1) // cols
     alb = np.zeros((rows * S, cols * S, 4), np.uint8)
+    nrm = np.zeros((rows * NS, cols * NS, 3), np.uint8)
     meta = {"size": S, "cols": cols, "rows": rows, "layers": {}}
     T = 300
     sheet = Image.new("RGB", (cols * T, rows * (T + 16)), (30, 30, 30))
     d = ImageDraw.Draw(sheet)
-    for i, (name, info, a8) in enumerate(layers):
+    for i, (name, info, a8, n8) in enumerate(layers):
+        nrm[(i // cols) * NS:(i // cols + 1) * NS, (i % cols) * NS:(i % cols + 1) * NS] = n8
         alb[(i // cols) * S:(i // cols + 1) * S, (i % cols) * S:(i % cols + 1) * S] = a8
         meta["layers"][name] = dict(info, index=i)
         rgb = a8[..., :3].astype(np.float32)
@@ -933,8 +961,10 @@ def main():
         x, y = (i % cols) * T, (i // cols) * (T + 16)
         sheet.paste(Image.fromarray(rgb.astype(np.uint8)).resize((T, T), Image.LANCZOS), (x, y + 16))
         d.text((x + 4, y + 2), "%d %s" % (i, name), fill=(255, 255, 255))
-    Image.fromarray(alb, "RGBA").save(os.path.join(OUT, "island_albedo.webp"), quality=92, method=4, exact=True)
-    json.dump(meta, open(os.path.join(OUT, "materials.json"), "w"), indent=1)
+    out = CACHE if "--dry" in sys.argv else OUT
+    Image.fromarray(alb, "RGBA").save(os.path.join(out, "island_albedo.webp"), quality=92, method=4, exact=True)
+    Image.fromarray(nrm, "RGB").save(os.path.join(out, "island_normal.webp"), quality=94, method=5)
+    json.dump(meta, open(os.path.join(out, "materials.json"), "w"), indent=1)
     sheet.save(os.path.join(CACHE, "contact.png"))
     print("layers:", len(layers), "grid", cols, "x", rows)
 

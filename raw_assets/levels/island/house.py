@@ -8,6 +8,9 @@ import math
 
 import numpy as np
 
+import arch as ar
+import furniture as fu
+import machines as ma
 import props as pr
 from ikit import rot_z
 from plan import HOUSE_Z as Z
@@ -36,12 +39,8 @@ def door(c, x, y, z, w, h, yaw, style, bld, into, double=False, t=P, hinge=1, fr
 
 
 def casing(k, p, w, h, yaw, t, mat="darkwood", tint=TEAK, sill=None):
-    with At(k, p, yaw, lm=0.5) as a:
-        for s in (-1, 1):
-            a.b((s * (w / 2 + 0.03), 0, h / 2 + (sill or 0) / 2), (0.1, t, h - (sill or 0)), mat, tint, e=0)
-        a.b((0, 0, h + 0.03), (w + 0.16, t, 0.1), mat, tint, e=0, bottom=True)
-        if sill:
-            a.b((0, 0, sill - 0.02), (w + 0.2, t + 0.06, 0.07), "stucco", CREAM, e=0.01, bottom=True)
+    with At(k, p, yaw, detail=False, lm=0.5) as a:
+        a.put(ar.casing(k, round(w, 3), round(h, 3), round(t, 3), mat, tuple(tint), sill, mat != "darkwood"))
 
 
 def window(c, x, y, z, w, sill, head, yaw, style="glass", t=T, bars=(2, 2), wood=TEAK, tint=WHITE):
@@ -52,25 +51,19 @@ def window(c, x, y, z, w, sill, head, yaw, style="glass", t=T, bars=(2, 2), wood
     m = (x, y, z + sill + h / 2)
     if style == "glass":
         k.marker("pane", m, w=round(w - 0.02, 3), h=round(h - 0.02, 3), t=0.02, yaw=round(yaw, 1))
-        with At(k, m, yaw, lm=0.4) as a:
-            for i in range(1, bars[0]):
-                a.b((-w / 2 + w * i / bars[0], 0, 0), (0.045, 0.06, h), "darkwood", wood, e=0)
-            for j in range(1, bars[1]):
-                a.b((0, 0, -h / 2 + h * j / bars[1]), (w, 0.06, 0.045), "darkwood", wood, e=0, bottom=True)
+        with At(k, m, yaw, detail=False, lm=0.4) as a:
+            a.put(ar.sash(k, round(w, 3), round(h, 3), *bars, "darkwood", tuple(wood)))
     elif style == "louvre":
         n = max(1, round(w / 0.62))
-        with At(k, m, yaw, lm=0.8) as a:
+        dark = tuple(tint) == WHITE
+        lf = ar.shutter(k, round((w - 0.04) / n, 3), round(h - 0.02, 3), "darkwood" if dark else "canvas", tuple(wood) if dark else tuple(tint))
+        with At(k, m, yaw, detail=False, lm=0.7) as a:
             for i in range(n):
-                x0, x1 = -w / 2 + w * i / n, -w / 2 + w * (i + 1) / n
-                a.q((x0, -0.025, -h / 2), (x1, -0.025, -h / 2), (x1, -0.025, h / 2), (x0, -0.025, h / 2), "atlas", tint, "louvre")
-                a.q((x1, 0.025, -h / 2), (x0, 0.025, -h / 2), (x0, 0.025, h / 2), (x1, 0.025, h / 2), "atlas", tint, "louvre")
+                a.put(lf, (-w / 2 + 0.02 + (w - 0.04) * (i + 0.5) / n, 0, 0))
         k.col(m, (w, 0.04, h), "wood", yaw)
     elif style == "lattice":
-        n = max(1, round(w / (h * 0.88)))
-        R = rot_z(yaw)
-        for i in range(n):
-            q = np.asarray(m) + R @ np.array([-w / 2 + w * (i + 0.5) / n, 0, -h / 2])
-            k.card(q, R[:, 0], (0, 0, 1), w / n, h, "foliage_a", "lattice", tint=(0.55, 0.5, 0.46), kind="foliage")
+        with At(k, m, yaw, detail=False, lm=0.5) as a:
+            a.put(ar.lattice(k, round(w - 0.04, 3), round(h - 0.02, 3)))
         k.col(m, (w, 0.06, h), "wood", yaw, clip=True)
     elif style == "open":
         k.col(m, (w, 0.1, h), "wood", yaw, clip=True)
@@ -89,6 +82,10 @@ def run(c, p0, p1, items, out, inn, surface, t, bld, z=Z, top=TOP, into=None, en
             ops.append(dict(s=s, w=it[2], z0=0.0, z1=it[3]))
         else:
             ops.append(dict(s=s, w=it[2], z0=it[3], z1=it[4]))
+    for it in items:  # for the mouldings, which stop at them: x, y, width, sill
+        q = p0.copy()
+        q[ax] = it[1]
+        c.ops.append((q[0], q[1], it[2], it[3] if it[0] == "win" else 0.0))
     c.k.wall(p0, p1, z, top, t, out, inn, surface, ops, reveal=(S, CREAM), ends=ends, **kw)
     for it in items:
         q = p0.copy()
@@ -111,19 +108,20 @@ def floor(k, x0, y0, x1, y1, mat, tint=WHITE, z=Z, lm=1.0):
 def ceiling(k, x0, y0, x1, y1, mat="stucco", tint=CREAM, z=CEIL, beams=0, along="x"):
     keep, k.lm = k.lm, 0.6
     k.quad((x0, y1, z), (x1, y1, z), (x1, y0, z), (x0, y0, z), mat, tint)
-    for i in range(beams):
-        f = (i + 0.5) / beams
-        if along == "x":
-            k.slab(x0, y0 + (y1 - y0) * f - 0.07, x1, y0 + (y1 - y0) * f + 0.07, z - 0.18, z, "darkwood", TEAK, faces=["-z", "-y", "+y"])
-        else:
-            k.slab(x0 + (x1 - x0) * f - 0.07, y0, x0 + (x1 - x0) * f + 0.07, y1, z - 0.18, z, "darkwood", TEAK, faces=["-z", "-x", "+x"])
     k.lm = keep
+    with ar.Run(k, "main", 0.6) as r:
+        for i in range(beams):
+            f = (i + 0.5) / beams
+            if along == "x":
+                ar.beam(r, (x0, y0 + (y1 - y0) * f, z), (x1, y0 + (y1 - y0) * f, z), 0.15, 0.19, corbel=0.22)
+            else:
+                ar.beam(r, (x0 + (x1 - x0) * f, y0, z), (x0 + (x1 - x0) * f, y1, z), 0.15, 0.19, corbel=0.22)
 
 
 def column(k, x, y, z0, z1, r=0.2, tint=WHITE, surface="concrete"):
     keep = (k.kind, k.lm)
     k.kind, k.lm = "main", 0.8
-    k.lathe((x, y, z0), [(r * 1.5, 0), (r * 1.5, 0.1), (r * 1.15, 0.16), (r, 0.24), (r * 0.94, z1 - z0 - 0.3), (r * 1.2, z1 - z0 - 0.16), (r * 1.5, z1 - z0 - 0.1), (r * 1.5, z1 - z0)], S, tint, sides=12)
+    ar.column(k, round(z1 - z0, 3), r, tuple(tint)).place((x, y, z0), k=k)
     k.kind, k.lm = keep
     k.col((x, y, (z0 + z1) / 2), (2 * r, 2 * r, z1 - z0), surface, shape="cyl")
 
@@ -133,17 +131,7 @@ def steps(k, a, b, w, mat, tint, surface="concrete", n=None):
     a, b = np.asarray(a, float), np.asarray(b, float)
     d = b - a
     n = n or max(2, round(abs(d[2]) / 0.17))
-    yaw = math.degrees(math.atan2(d[1], d[0])) - 90
-    L = math.hypot(d[0], d[1])
-    keep = (k.kind, k.lm)
-    k.kind, k.lm = "main", 0.7
-    for i in range(n):
-        f = (i + 0.5) / n
-        c = a + d * [f, f, 0]
-        zt = a[2] + d[2] * (i + 1) / n
-        z0 = min(a[2], zt - 0.5) if abs(d[2]) < 1.4 else zt - 0.6
-        k.box((c[0], c[1], (zt + z0) / 2), (w, L / n + 0.01, zt - z0), mat, tint, yaw=yaw, faces=["+z", "-y", "-x", "+x"] + (["-z"] if abs(d[2]) >= 1.4 else []))
-    k.kind, k.lm = keep
+    ar.stair(k, a, b, w, mat, tint, n)
     e = d / np.linalg.norm(d)
     k.ramp_col(a - e * [0.15, 0.15, 0.15], b, w, surface, 0.35)
 
@@ -217,6 +205,35 @@ def shell(c):
     R((1.5, 27.1), (1.5, y1 - T), [("door", 27.95, 1.45, 2.3, "panel", dict(into=(4, 27.9, Z)))], ins["lobby"], ins["pass"], dry, P, **e)
 
 
+def trims(c):
+    """Skirtings, dado rails and cornices room by room; the water table and the frieze outside."""
+    k, ins = c.k, c.ins
+    doors = [(x, y, w + 0.19) for x, y, w, sill in c.ops if sill < 0.2]
+    low = doors + [(x, y, w + 0.19) for x, y, w, sill in c.ops if 0.2 <= sill < 1.0]
+    zg = TOP - 0.02
+    a, b = 8.525, 8.675
+    dado = [(0, 0.035), (0.012, 0.03), (0.030, 0.012), (0.030, -0.006), (0.012, -0.02), (0.008, -0.045), (0, -0.05)]
+    rooms = [("karaoke", (-14.7, 0.3, -b, 6.925), CEIL, "darkwood", None), ("great", (-a, 0.3, a, 6.925), zg, "darkwood", 0.96), ("bar", (b, 0.3, 14.7, 6.925), None, "stucco", None),
+             ("cloak", (-14.7, 7.075, -b, 10.125), CEIL, "darkwood", 0.96), ("hall", (-14.7, 10.275, -b, 15.925), CEIL, "darkwood", 0.96), ("games", (-14.7, 16.075, -b, 22.325), None, "darkwood", 0.96),
+             ("study", (b, 7.075, 14.7, 12.325), None, "darkwood", 0.96), ("lobby", (b, 12.475, 14.7, 15.525), CEIL, "darkwood", None),
+             ("w1", (-14.7, 22.475, -8.475, 27.025), CEIL, "darkwood", None), ("w2", (-8.325, 22.475, -1.575, 27.025), CEIL, "darkwood", None),
+             ("e1", (1.575, 22.475, 8.325, 27.025), CEIL, "darkwood", None), ("e2", (8.475, 22.475, 12.975, 27.025), CEIL, "darkwood", None),
+             ("lobby", (-1.425, 22.475, 1.425, 28.7), CEIL, "darkwood", None), ("court", (-a, 7.075, a, 22.325), CEIL + 0.1, "travertine", None)]
+    for name, rect, crown, skirt, rail in rooms:
+        with ar.Run(k, "main", 0.6) as r:
+            t = TEAK if skirt == "darkwood" else CREAM
+            ar.around(r, rect, Z, ar.SKIRT, skirt, t, doors)
+            if crown:
+                w = ins[name][1] if name in ins else CREAM
+                ar.around(r, rect, crown, ar.CROWN, S, tuple(min(1.0, q * 1.06) for q in w))
+            if rail:
+                ar.around(r, rect, Z + rail, dado, "darkwood", TEAK, low)
+    o = (-15.0, 0.0, 15.0, 29.0)
+    with ar.Run(k, "main", 0.6) as r:  # outside: a stone water table, a stepped frieze under the rafters
+        ar.around(r, o, Z, [(0, 0.44), (0.034, 0.40), (0.034, 0)], "concrete", ar.STONE, doors, inside=False)
+        ar.around(r, o, TOP, [(0.15, -0.02), (0.15, -0.09), (0.09, -0.12), (0.09, -0.20), (0.045, -0.23), (0.045, -0.34), (0.016, -0.37), (0, -0.37)], S, WHITE, inside=False)
+
+
 def slabs(c):
     k = c.k
     # floors; first one sheet under everything, for the sills
@@ -273,9 +290,12 @@ def slabs(c):
     zc = TOP - 0.02
     for a in ((-8.6, 0.3, 8.6, sk[1]), (-8.6, sk[3], 8.6, 7.0), (-8.6, sk[1], sk[0], sk[3]), (sk[2], sk[1], 8.6, sk[3])):
         k.quad((a[0], a[3], zc), (a[2], a[3], zc), (a[2], a[1], zc), (a[0], a[1], zc), S, CREAM)
-    for x in np.linspace(-7.4, 7.4, 7):
-        if abs(x) > 2.4:
-            k.slab(x - 0.09, 0.3, x + 0.09, 7.0, zc - 0.24, zc, "darkwood", TEAK, faces=["-z", "-x", "+x"])
+    with ar.Run(k, "main", 0.6) as r:
+        for x in np.linspace(-7.4, 7.4, 7):
+            if abs(x) > 2.4:
+                ar.beam(r, (x, 0.3, zc), (x, 6.93, zc), 0.18, 0.25, corbel=0.34)
+        # round the skylight's well
+        r.add(ar.sweep([(sk[0], sk[1], zc), (sk[0], sk[3], zc), (sk[2], sk[3], zc), (sk[2], sk[1], zc)], (0, 0, 1), [(0.14, 0), (0.14, -0.03), (0.09, -0.045), (0.02, -0.045), (0, -0.02), (0, 0.1)], closed=True), "darkwood", TEAK)
     k.quad((-15, 0, zc), (15, 0, zc), (15, -3.3, zc), (-15, -3.3, zc), "teak", (0.52, 0.47, 0.41))
     k.quad((-5.6, 9.5, zc), (5.6, 9.5, zc), (5.6, 7.0, zc), (-5.6, 7.0, zc), "teak", (0.52, 0.47, 0.41))
     for a in ((-15, 7, -5.6, 29), (5.6, 7, 15, 29), (-5.6, 20.0, 5.6, 29)):
@@ -304,28 +324,33 @@ def roofs(c):
             pts = [np.array([x, y, z]) + (np.array([x2, y2, z2]) - [x, y, z]) * t - [0, 0, 0.32 * t * (1 - t) - 0.02] for t in np.linspace(0, 1, 5)]
             for p, q in zip(pts[:-1], pts[1:]):
                 k.ridge(p, q, RIDGE, r=0.11)
-        # an owl-tail finial at each ridge end
-        for y in (ys + 0.2, yr):
-            k.tube([(sx * r, y, rz + 0.1), (sx * r, y, rz + 0.45), (sx * r + sx * 0.14, y, rz + 0.72), (sx * r + sx * 0.38, y, rz + 0.86)], 0.085, "brass", GOLD, sides=6)
+        for y, q in ((ys + 0.24, -90), (yr, 90)):  # an owl's tail at each ridge end, curling in
+            ar.owl_tail(k).place((sx * r, y, rz + 0.12), rot_z(q + 180), 0.95, k=k)
         # gable over the terrace
         g = [(sx * (o - 0.9), ys, TOP + 0.3), (sx * (i + 0.5), ys, TOP + 0.3), (sx * (i + 0.5), ys, ez + 0.2), (sx * r, ys, rz - 0.12), (sx * (o - 0.9), ys, ez + 0.2)]
         g = g if sx < 0 else g[::-1]
         g = [(q[0], q[1] + 0.12, q[2]) for q in g]
         k.mesh(np.array(g), [list(range(5))], np.eye(3), np.zeros(3), S, WHITE, uv_origin=np.zeros(3))
+        with ar.Run(k, "main", 0.6) as u:  # barge boards down either rake
+            e0, e1, top = [np.array([x, ys + 0.12, z]) for x, z in ((sx * r - (o - 0.6 - r), ez + 0.12), (sx * r + (o - 0.6 - r), ez + 0.12), (sx * r, rz - 0.06))]
+            u.add(ar.sweep([e1, top, e0], (0, -1, 0), [(-0.0, 0), (0.0, 0.07), (0.05, 0.09), (0.22, 0.09), (0.26, 0.05), (0.26, 0)]), S, RIDGE)
         k.col((sx * r, ys + 0.2, TOP + 0.95), (9.6, 0.2, 1.3), "concrete")
         with At(k, (sx * r, ys + 0.1, TOP + 1.25), 0) as a:
             a.pic((0, 0, 0.1), 1.0, 1.0, "seal", frame=0.05)
     k.lm = 1.0
-    # rafters along the court and the west front
-    k.kind, k.lm = "detail", 0.3
+    # rafters along the court and either flank
+    rf, rc = ar.rafter(k, 0.98, 0.10, 0.14), ar.rafter(k, 0.75, 0.10, 0.13)
+    k.kind, k.lm = "detail", 0.4
     for y in np.arange(7.6, 19.2, 0.95):
         for s in (-1, 1):
-            k.box((s * 5.75, y, ez - 0.14), (0.7, 0.1, 0.12), "darkwood", TEAK, faces=["-z", "-y", "+y", "-x", "+x"])
+            rc.place((s * 6.1, y, ez - 0.08), rot_z(180 if s > 0 else 0), k=k)
     for x in np.arange(-4.9, 5.0, 0.95):
-        k.box((x, 19.7, ez - 0.14), (0.1, 0.7, 0.12), "darkwood", TEAK, faces=["-z", "-y", "+x", "-x"])
+        rc.place((x, 20.05, ez - 0.08), rot_z(-90), k=k)
     for y in np.arange(7.7, 29.9, 1.05):
         for s in (-1, 1):
-            k.box((s * 15.5, y, ez - 0.12), (0.9, 0.1, 0.13), "darkwood", TEAK, faces=["-z", "-y", "+y", "-x", "+x"])
+            rf.place((s * 14.98, y, ez - 0.05), rot_z(180 if s < 0 else 0), k=k)
+    for x in np.arange(-14.6, 14.8, 1.05):
+        rf.place((x, 28.98, ez - 0.05), rot_z(90), k=k)
     k.kind, k.lm = "main", 1.0
 
 
@@ -340,13 +365,35 @@ def court(c):
     # beam round the court
     for a in ((-6.2, 9.2, 6.2, 9.5), (-6.2, 19.9, 6.2, 20.2), (-6.2, 9.5, -5.85, 19.9), (5.85, 9.5, 6.2, 19.9)):
         k.slab(*a, TOP - 0.34, TOP, S, WHITE, faces=["-z", "-x", "+x", "-y", "+y"])
+    k.kind, k.lm = "detail", 0.4  # carved brackets where the beam meets each column
+    qt = ar.queti(k, 0.46, 0.30)
+    zb = TOP - 0.34
+    for x in (-6.0, -2.4, 2.4, 6.0):
+        for y in (9.35, 20.05):
+            for q in (0, 180):
+                if abs(x + (1 if q == 0 else -1) * 0.5) < 6.2:
+                    qt.place((x + (0.16 if q == 0 else -0.16), y, zb), rot_z(q), k=k)
+    for x in (-6.0, 6.0):
+        for y in (9.35, 12.9, 16.5, 20.05):
+            for q in (90, -90):
+                if 9.3 < y + (0.5 if q > 0 else -0.5) < 20.1:
+                    qt.place((x, y + (0.16 if q > 0 else -0.16), zb), rot_z(q), k=k)
+    k.kind, k.lm = "main", 1.0
     # the lotus pool, a frangipani on its island
     for a in ((-3.5, 10.9, 3.5, 11.25), (-3.5, 18.15, 3.5, 18.5), (-3.5, 11.25, -3.15, 18.15), (3.15, 11.25, 3.5, 18.15)):
-        k.slab(*a, Z - 0.6, Z + 0.46, "marble", (0.5, 0.49, 0.46), surface="concrete", chamfer=0.0)
+        k.col(((a[0] + a[2]) / 2, (a[1] + a[3]) / 2, Z - 0.07), (a[2] - a[0], a[3] - a[1], 1.06), "concrete")
+    with ar.Run(k, "main", 1.0, lump=False) as r:  # the pool's wall: a plinth, a panelled face, a rounded marble cap
+        r.add(ar.sweep([(-3.325, 11.075, Z), (3.325, 11.075, Z), (3.325, 18.325, Z), (-3.325, 18.325, Z)], (0, 0, 1),
+                       [(-0.205, -0.02), (-0.205, 0.09), (-0.175, 0.115), (-0.175, 0.37), (-0.215, 0.385), (-0.215, 0.44), (-0.195, 0.46), (0.195, 0.46), (0.215, 0.44), (0.215, 0.385), (0.175, 0.375), (0.175, 0.0)], closed=True, smooth=50), "marble", (0.5, 0.49, 0.46))
+        for i in range(4):
+            for q in (-1, 1):
+                ar.frame_panel(r, (-2.49 + 1.66 * i, 14.7 + q * 3.8, Z + 0.243), (1, 0, 0), (0, q, 0), 1.42, 0.17, "marble", (0.5, 0.49, 0.46), 0.012, 0.03)
+                ar.frame_panel(r, (q * 3.5, 11.98 + 1.81 * i, Z + 0.243), (0, 1, 0), (q, 0, 0), 1.56, 0.17, "marble", (0.5, 0.49, 0.46), 0.012, 0.03)
     k.kind = "pool"
     k.quad((-3.15, 11.25, Z + 0.3), (3.15, 11.25, Z + 0.3), (3.15, 18.15, Z + 0.3), (-3.15, 18.15, Z + 0.3), "pooltile", (0.16, 0.30, 0.26))
     k.kind = "main"
-    k.lathe((0, 14.7, Z - 0.2), [(1.25, 0), (1.25, 0.95), (1.1, 1.02), (1.05, 0.86)], "granite", (0.52, 0.51, 0.49), sides=14)
+    with ar.Run(k, "main", 1.0, lump=False) as r:
+        r.add(ar.lathe([(1.2, 0), (1.2, 0.80), (1.27, 0.84), (1.30, 0.90), (1.27, 0.97), (1.20, 1.0), (1.10, 1.0), (1.05, 0.95), (1.05, 0.84)], 22, 45, caps=False), "granite", (0.52, 0.51, 0.49), at=(0, 14.7, Z - 0.2))
     k.lathe((0, 14.7, Z + 0.62), [(1.07, 0), (0.0, 0.1)], "lawn", WHITE, sides=14, cap_bottom=False)
     k.col((0, 14.7, Z + 0.3), (2.4, 2.4, 1.1), "concrete", shape="cyl")
     c.trees.append(("frangipani", (0, 14.7, Z + 0.66), 1.25))
@@ -356,9 +403,9 @@ def court(c):
         x, y = math.cos(a) * r * 0.86, 14.7 + math.sin(a) * r * 0.95
         if abs(x) < 2.9 and abs(y - 14.7) < 3.2:
             s = rng.uniform(0.14, 0.26)
-            k.lathe((x, y, Z + 0.305), [(s, 0), (s * 0.5, 0.008), (0, 0.004)], "hedge", (0.6, 0.72, 0.5), sides=9, cap_bottom=False)
+            pr.ga.lily_pad(k).place((x, y, Z + 0.305), rot_z(math.degrees(a * 3)), s, k=k)
             if rng.random() < 0.22:
-                k.lathe((x, y, Z + 0.31), [(0.02, 0), (0.07, 0.05), (0.09, 0.12), (0.03, 0.13)], "plastic", (0.62, 0.32, 0.46), sides=7)
+                pr.ga.lotus(k).place((x, y, Z + 0.31), rot_z(math.degrees(a)), k=k)
     k.kind, k.lm = "main", 1.0
     for x, y in ((-5.0, 10.2), (5.0, 10.2), (-5.0, 19.2), (5.0, 19.2)):
         pr.planter(k, (x, y, Z), 0.44, 0.7, AQUA if x * y < 60 else WHITE)
@@ -404,9 +451,13 @@ def rooms(c):
     x0, y0, x1, y1 = c.sky
     for a in ((x0 - 0.2, y0 - 0.2, x1 + 0.2, y0), (x0 - 0.2, y1, x1 + 0.2, y1 + 0.2), (x0 - 0.2, y0, x0, y1), (x1, y0, x1 + 0.2, y1)):
         k.slab(*a, TOP - 0.02, TOP + 0.66, S, WHITE, surface="concrete")
+    with ar.Run(k, "main", 0.6) as r:
+        r.add(ar.sweep([(x0, y0, TOP + 0.66), (x1, y0, TOP + 0.66), (x1, y1, TOP + 0.66), (x0, y1, TOP + 0.66)], (0, 0, 1), [(-0.24, -0.05), (-0.24, 0.02), (-0.21, 0.045), (-0.02, 0.045), (0.02, 0.02), (0.02, -0.06)], closed=True), "concrete", ar.STONE)
     k.marker("pane", ((x0 + x1) / 2, (y0 + y1) / 2, TOP + 0.52), w=x1 - x0, h=y1 - y0, t=0.03, yaw=0.0, pitch=90.0)
     for x in np.linspace(x0, x1, 5)[1:-1]:
-        k.slab(x - 0.03, y0, x + 0.03, y1, TOP + 0.42, TOP + 0.5, "darkwood", TEAK, faces=["-z", "+z", "-x", "+x"])
+        with ar.Run(k, "main", 0.5) as r:
+            ar.beam(r, (x, y0, TOP + 0.5), (x, y1, TOP + 0.5), 0.06, 0.09)
+            r.add(ar.box((0.06, y1 - y0, 0.012), 0), "darkwood", TEAK, at=(x, (y0 + y1) / 2, TOP + 0.5), grain="y", drop=ar.UNDER)
     # ---- karaoke: velvet, a screen still running
     pr.sofa(k, (-11.8, 0.95, Z), 180, 4.2, (0.30, 0.05, 0.10))
     pr.sofa(k, (-14.0, 3.9, Z), 90, 2.6, (0.30, 0.05, 0.10))
@@ -429,7 +480,7 @@ def rooms(c):
     pr.counter(k, (10.0, 6.55, Z), 0, 1.7, 0.62, 0.94, "marble_dark", "stucco", CREAM)
     pr.shelf(k, (14.42, 6.1, Z), -90, 1.3, 2.3, 4, "bottles", 0.3)
     with A(13.6, 6.72, 0) as a:
-        a.b((0.2, 0, 1.0), (0.9, 0.5, 2.0), "galv", (0.5, 0.5, 0.52), e=0.02)
+        a.put(fu.fridge(k), (0.2, 0, 0))
         a.col((0.2, 0, 1.0), (0.9, 0.5, 2.0), "sheet_metal")
     for x in (10.4, 11.4, 12.4):
         pr.pendant(k, (x, 3.7, Z + 2.2), CEIL, 0.16, (0.5, 0.42, 0.3), light if x == 11.4 else None, 46)
@@ -449,16 +500,12 @@ def rooms(c):
     pr.shelf(k, (-14.45, 8.9, Z), 90, 1.0, 2.0, 5, "books", 0.3)
     pr.counter(k, (-9.6, 7.45, Z), 0, 1.6, 0.6, 0.9, "marble", "stucco", CREAM)
     with A(-9.6, 7.45, 0, Z + 0.9) as a:
-        a.b((0, 0, 0.09), (1.0, 0.46, 0.18), "plastic", (0.3, 0.32, 0.34), e=0.01)
-        a.flat((0, 0, 0.185), 0.94, 0.4, "phones")
+        a.put(fu.phone_tray(k))
     light((-11.8, 8.6, Z + 2.8), (1.0, 0.85, 0.65), 28, rng=6)
     # ---- games room
     for x, y, r in ((-12.6, 18.3, 12), (-10.6, 20.6, -20)):
         with A(x, y, r) as a:
-            a.b((0, 0, 0.74), (1.0, 1.0, 0.08), "rosewood", WHITE, bottom=True)
-            a.flat((0, 0, 0.785), 0.9, 0.9, "mahjong")
-            a.b((0, 0, 0.36), (0.24, 0.24, 0.7), "rosewood", WHITE, e=0)
-            a.b((0, 0, 0.03), (0.7, 0.7, 0.06), "rosewood", WHITE, e=0)
+            a.put(fu.mahjong(k))
             a.col((0, 0, 0.4), (1.0, 1.0, 0.8), "wood")
         for i in range(4):
             q = math.radians(r + 90 * i)
@@ -475,8 +522,7 @@ def rooms(c):
     with A(10.0, 12.32, 0, Z + 1.7) as a:
         a.pic((0, 0, 0), 1.9, 1.0, "board", frame=0.05)
     with A(13.8, 12.0, 0) as a:
-        a.b((0, 0, 0.55), (0.8, 0.6, 1.1), "paint_metal", (0.13, 0.15, 0.15), e=0.03)
-        a.k.cyl(a.w((0, -0.3, 0.65)), a.w((0, -0.34, 0.65)), 0.1, "brass", GOLD, sides=12)
+        a.put(fu.safe(k))
         a.col((0, 0, 0.55), (0.8, 0.6, 1.1), "steel_target")
     pr.lamp(k, (9.05, 11.9, Z), 1.6, light)
     light((11.8, 9.7, Z + 2.6), (1.0, 0.78, 0.5), 34, rng=7)
@@ -491,16 +537,15 @@ def rooms(c):
     pr.desk(k, (9.75, 18.6, Z), 90, 3.0, clutter=False)
     with A(9.75, 18.6, 90, Z + 0.785) as a:
         for x in (-0.9, 0.0, 0.9):
-            a.b((x, 0.12, 0.01), (0.5, 0.18, 0.025), "plastic", BLACK, e=0)
+            a.put(fu.keyboard(k), (x, -0.12, 0.0))
     pr.chair(k, (10.8, 18.2, Z), 80, BLACK, BLACK)
     pr.chair(k, (10.9, 19.7, Z), 120, BLACK, BLACK, fallen=True)
     for y in (17.0, 18.0, 20.4, 21.4):
         with A(14.25, y, -90) as a:
-            a.b((0, 0, 1.05), (0.8, 0.8, 2.1), "plastic", BLACK, e=0.01)
-            a.q((-0.37, -0.41, 0.06), (0.37, -0.41, 0.06), (0.37, -0.41, 2.04), (-0.37, -0.41, 2.04), "atlas", WHITE, "rack", 2.2)
+            a.put(fu.rack(k))
             a.col((0, 0, 1.05), (0.8, 0.8, 2.1), "sheet_metal")
     with A(12.4, 16.1, 0) as a:
-        a.b((-0.9, 0.05, 0.4), (0.7, 0.5, 0.8), "atlas", rect="crate", e=0)
+        a.put(ma.crate(k, (0.7, 0.5, 0.8)), (-0.9, 0.05, 0))
         a.flat((-0.9, 0.05, 0.805), 0.62, 0.44, "passports")
         a.col((-0.9, 0.05, 0.4), (0.7, 0.5, 0.8), "crate")
     k.slab(9.6, 16.4, 13.2, 16.5, CEIL - 0.06, CEIL - 0.02, "emissive", (0.42, 0.5, 0.56), faces="all")
@@ -514,8 +559,7 @@ def rooms(c):
         pr.lamp(k, (lx, 26.6, Z), 1.5, light)
     for x in (-7.6, 7.6):
         with A(x, 26.75, 0) as a:
-            a.b((0, 0, 1.1), (1.3, 0.55, 2.2), "darkwood", TEAK, e=0.02)
-            a.b((0, -0.28, 1.1), (0.012, 0.02, 2.0), "brass", GOLD, e=0)
+            a.put(fu.cabinet(k, 1.3, 0.55, 2.2))
             a.col((0, 0, 1.1), (1.3, 0.55, 2.2), "wood")
     pr.table(k, (-9.3, 22.95, Z), 0, 1.1, 0.5, 0.78)
     pr.table(k, (2.6, 22.95, Z), 0, 1.2, 0.5, 0.78)
@@ -524,18 +568,14 @@ def rooms(c):
     for x in (-11.6, -5.0, 5.0, 10.8):
         pr.stool(k, (x + 0.7, 28.25, Z), 0.62, STEEL, BLACK)
         with A(x - 0.35, 27.75, 0) as a:
-            for q in range(3):
-                r = q * 2.094 + 0.5
-                a.c((math.cos(r) * 0.28, math.sin(r) * 0.28, 0), (0, 0, 1.38), 0.014, "plastic", BLACK, sides=5, caps=False)
-            a.b((0, 0, 1.46), (0.12, 0.26, 0.13), "plastic", BLACK, e=0.02, bottom=True)
-            a.c((0, -0.13, 1.46), (0, -0.24, 1.46), 0.04, "plastic", BLACK, sides=8)
+            a.put(fu.tripod(k))
     for x0, x1 in ((-14.6, -1.7), (1.7, 14.6)):
         k.tube([(x0, 28.55, Z + 2.9), (x1, 28.55, Z + 2.9)], 0.045, "galv", STEEL, sides=6)
         k.tube([(x0, 28.45, Z + 2.78), (x1, 28.45, Z + 2.8)], 0.025, "plastic", BLACK, sides=5)
     for x in (-13.6, -8.2, -3.0, 3.0, 8.2, 13.9):
         light((x, 28.3, Z + 2.7), (1.0, 0.5, 0.3), 9, rng=4.5)
         with A(x, 28.62, 0, Z + 2.55) as a:
-            a.b((0, 0, 0), (0.16, 0.08, 0.1), "emissive", (0.55, 0.16, 0.07), e=0, emit=2.0, bottom=True)
+            a.put(fu.bulkhead(k), (0, 0.075, 0))
     pr.pendant(k, (0, 25.2, Z + 2.4), CEIL, 0.24, (0.52, 0.42, 0.28), light, 34)
 
 
@@ -548,7 +588,7 @@ def outside(c):
     k.slab(-15.0, -3.3, 15.0, -2.75, TOP - 0.32, TOP - 0.02, S, WHITE, faces=["-z", "-y", "+y", "-x", "+x"])
     steps(k, (0, -5.3, 3.0), (0, -3.4, Z), 11.0, "travertine", (0.54, 0.51, 0.47), n=4)
     for s in (-1, 1):
-        k.slab(s * 9.5 - 3.9, -3.36, s * 9.5 + 3.9, -3.1, Z, Z + 0.72, S, WHITE, surface="concrete")
+        ar.parapet(k, s * 9.5 - 3.9, -3.36, s * 9.5 + 3.9, -3.1, Z, Z + 0.72)
         c.boug.append(((s * 10.6, -3.3, Z + 0.75), (2.6, 0.4), 12))
         pr.sofa(k, (s * (11.4 if s < 0 else 8.6), -0.65 - (0.9 if s > 0 else 0), Z), 0 if s < 0 else 90, 2.2, LINEN)
         pr.table(k, (s * (11.4 if s < 0 else 10.0), -1.75, Z), 0, 1.1, 0.6, 0.42, "teak", TEAK)
@@ -560,8 +600,7 @@ def outside(c):
     ph = 1.02
     RT = TOP + 0.3
     def para(x0, y0, x1, y1):  # noqa: E306
-        k.slab(x0, y0, x1, y1, RT - 0.42, RT + ph, S, WHITE, surface="concrete")
-        k.slab(x0 - 0.04, y0 - 0.04, x1 + 0.04, y1 + 0.04, RT + ph, RT + ph + 0.07, "travertine", WHITE)
+        ar.parapet(k, x0, y0, x1, y1, RT, RT + ph, below=0.42)
     para(-15.0, -3.3, -9.0, -3.08)
     para(-7.2, -3.3, -1.6, -3.08)
     para(1.6, -3.3, 7.2, -3.08)
@@ -569,8 +608,7 @@ def outside(c):
     for x in (-8.1, 0.0, 8.1):  # gaps with a rail: shots go through, people don't
         w = 0.9 if x else 1.6
         with At(k, (x, -3.19, RT), 0) as a:
-            for z in (0.5, 1.02):
-                a.t([(-w, 0, z), (w, 0, z)], 0.025, "galv", STEEL)
+            a.put(fu.rail(k, 2 * w, 1.02))
         k.col((x, -3.19, RT + 0.5), (2 * w, 0.1, 1.0), "steel_post", clip=True)
     for s in (-1, 1):
         para(min(s * 15, s * 14.78), -3.08, max(s * 15, s * 14.78), 5.3)
@@ -583,9 +621,13 @@ def outside(c):
             y0, y1 = -1.45 + 6.8 * i / n, -1.45 + 6.8 * (i + 1) / n
             zt = Z - 0.1 + (RT - Z + 0.1) * (i + 1) / n + 0.75
             k.slab(min(s * 16.95, s * 17.15), y0, max(s * 16.95, s * 17.15), y1, Z - 1.0, zt, S, WHITE, surface="concrete")
-            k.slab(min(s * 16.91, s * 17.19), y0 - 0.02, max(s * 16.91, s * 17.19), y1 + 0.02, zt, zt + 0.06, "travertine", WHITE)
+            with ar.Run(k, "main", 0.6) as r:
+                ar.coping(r, min(s * 16.95, s * 17.15), y0, max(s * 16.95, s * 17.15), y1, zt, 0.06, 0.04)
         k.slab(min(s * 16.95, s * 17.15), 5.35, max(s * 16.95, s * 17.15), 7.2, Z - 1.0, RT + 0.95, S, WHITE, surface="concrete")
         k.slab(min(s * 15.0, s * 17.15), 7.0, max(s * 15.0, s * 17.15), 7.2, Z - 1.0, RT + 0.95, S, WHITE, surface="concrete")
+        with ar.Run(k, "main", 0.6) as r:
+            ar.coping(r, min(s * 16.95, s * 17.15), 5.35, max(s * 16.95, s * 17.15), 7.2, RT + 0.95, 0.07, 0.045)
+            ar.coping(r, min(s * 15.0, s * 16.90), 7.0, max(s * 15.0, s * 16.90), 7.2, RT + 0.95, 0.07, 0.045)
         c.boug.append(((s * 17.2, 3.0, Z + 2.6), (0.4, 2.6), 13))
     para(-5.6, 9.28, 5.6, 9.5)
     for s in (-1, 1):
@@ -607,13 +649,15 @@ def outside(c):
         pts = [(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, RT + 2.7 - 2.4 * t * (1 - t)) for t in np.linspace(0, 1, 13)]
         k.tube(pts, 0.012, "plastic", BLACK, sides=3)
         for p in pts[1:-1]:
-            k.lathe((p[0], p[1], p[2] - 0.1), [(0.02, 0), (0.045, 0.04), (0.02, 0.09)], "emissive", (0.55, 0.45, 0.3), sides=5, emit=2.2)
+            fu.bulb(k).place((p[0], p[1], p[2]), k=k)
     for x, y in ((-14.9, -3.2), (-4.8, 6.9), (4.8, -3.2), (14.9, 6.9)):
-        k.cyl((x, y, RT), (x, y, RT + 2.75), 0.035, "darkwood", TEAK, sides=6)
+        k.cyl((x, y, RT), (x, y, RT + 2.75), 0.035, "darkwood", TEAK, sides=8)
     k.kind, k.lm = "main", 1.0
     # ---- front door: steps, lions' plinths with lanterns, the name on a board
     for s in (-1, 1):
         k.slab(-16.2, 13 + s * 2.0 - 0.35, -15.0, 13 + s * 2.0 + 0.35, Z - 0.8, Z + 0.62, S, WHITE, surface="concrete")
+        with ar.Run(k, "main", 0.7) as r:
+            ar.coping(r, -16.2, 13 + s * 2.0 - 0.35, -15.0, 13 + s * 2.0 + 0.35, Z + 0.55, 0.075, 0.05)
         pr.planter(k, (-15.7, 13 + s * 2.0, Z + 0.62), 0.34, 0.5, AQUA)
         c.plants.append(((-15.7, 13 + s * 2.0, Z + 1.1), "fan", 0.9))
         c.boug.append(((-15.2, 13 + s * 4.6, Z + 2.9), (0.4, 1.3), 13))
@@ -623,7 +667,11 @@ def outside(c):
     k.lm = 0.7
     k.slope((-17.3, 15.0, Z + 3.05), (-17.3, 11.0, Z + 3.05), (-15.1, 11.0, Z + 3.72), (-15.1, 15.0, Z + 3.72), GLAZE, sag=0.05, lift=(0.24, 0.24), steps=2)
     for y in (11.2, 14.8):
-        k.tube([(-15.1, y, Z + 2.4), (-15.7, y, Z + 2.75), (-16.7, y, Z + 3.02)], 0.06, "darkwood", TEAK, sides=6)
+        with ar.Run(k, "main", 0.6) as r:  # a carved arm out of the wall, a beam along the front
+            O = [(0, 0), (-0.12, 0), (-0.16, 0.18), (-0.55, 0.50), (-1.45, 0.66), (-1.95, 0.70), (-1.95, 0.60), (-1.50, 0.55), (-0.70, 0.34), (-0.36, 0.10), (-0.30, -0.18), (0, -0.30)]
+            r.add(ar.raw([(-15.02 + x, y + q * 0.06, Z + 2.36 + h) for q in (-1, 1) for x, h in O], ar._slab(len(O)), fix=True).bevel(0.012, 1), "darkwood", TEAK, grain="x")
+    with ar.Run(k, "main", 0.6) as r:
+        ar.beam(r, (-16.75, 11.05, Z + 3.12), (-16.75, 14.95, Z + 3.12), 0.11, 0.13)
     k.lm = 1.0
     # the back door's and the side doors' steps, wall lamps
     k.slab(-1.4, 29.0, 1.4, 30.6, Z - 0.6, Z, "travertine", WHITE, surface="concrete", faces=["+z", "-x", "+x", "+y"])
@@ -642,6 +690,7 @@ def zones(c):
 def build(c):
     c.k.zone = ""
     shell(c)
+    trims(c)
     slabs(c)
     roofs(c)
     court(c)

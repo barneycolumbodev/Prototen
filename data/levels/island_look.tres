@@ -5,6 +5,7 @@
 [resource]
 script = ExtResource("1")
 reflect_gain = 1.0
+relief = 1.0
 sea_chop = 0.34
 sea_reflect = 0.85
 world_gain = 1.0

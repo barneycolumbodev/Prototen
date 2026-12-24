@@ -1,4 +1,5 @@
-"""Python side of tracer.c: compiles it when needed, hands it Deep Water's triangles, sun, sky and lamps."""
+"""Python side of tracer.c: compiles it when needed, hands it Deep Water's triangles. bake.py asks it about geometry only
+(texels, what is buried, how much open sky a corner sees); the light itself is Cycles'."""
 import ctypes as C
 import json
 import math

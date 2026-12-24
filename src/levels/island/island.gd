@@ -8,8 +8,8 @@ extends JungleMap
 ## empty, and it was built around him (docs/design.md §7.4).
 ##
 ## Outdoors in full sun like Red Teak, which this extends (terrain, foliage and
-## vista work the same way), and built by raw_assets/levels/island/ without
-## Blender: numpy geometry, a path tracer in C, its own glTF writer.
+## vista work the same way), and built by raw_assets/levels/island/: parts
+## modelled in Blender, daylight baked in Cycles.
 ##
 ## What's new is the inside. Every building has doors that move (BreachDoor):
 ## walk into one and it eases open and shuts behind you, sprint, slide or R3
@@ -20,6 +20,10 @@ extends JungleMap
 
 const DIR: String = "res://assets/levels/island/"
 const TEX: String = "res://assets/env/island/island_"
+## Mouldings, handles, bottles: a pixel or two at this distance.
+const FINE_RANGE: float = 18.0
+## Furniture and pots: in the open the longest looks are across the pool terrace.
+const FURNITURE_RANGE: float = 34.0
 
 var doors: BreachDoors
 var glass: GlassPanes
@@ -125,9 +129,19 @@ func _build_map_meshes() -> void:
 		m.set_shader_parameter(&"sky_zenith", look.water_sky_zenith)
 	var layers: Dictionary = read_layout(materials_path())["layers"]
 	var brass: Dictionary = layers["brass"]
+	set_world_param(&"normal_arr", load(TEX + "normal.webp"))
+	set_world_param(&"relief", cfg.relief)
 	set_world_param(&"layer_gloss", layer_gloss(layers))
 	set_world_param(&"brass_layer", fnum(brass, "index"))
 	set_world_param(&"reflect_gain", cfg.reflect_gain)
+	for n: Node in map_root.find_children("*", "MeshInstance3D", true, false):
+		var mi: MeshInstance3D = n as MeshInstance3D
+		if mi.name.ends_with("fine"):
+			mi.visibility_range_end = FINE_RANGE
+			mi.visibility_range_end_margin = 2.0
+		elif mi.name.ends_with("detail"):
+			mi.visibility_range_end = FURNITURE_RANGE
+			mi.visibility_range_end_margin = 2.0
 	for n: Node in map_root.find_children("*sea", "MeshInstance3D", true, false):
 		# One mesh out to the horizon: it's always in view.
 		(n as MeshInstance3D).extra_cull_margin = 40.0

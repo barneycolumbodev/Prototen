@@ -74,7 +74,7 @@ def palm(k, x, y, h, rng, lean=None, n=15, z=None, scale=1.0):
         for j in range(8):
             f = [i * 9 + j, i * 9 + j + 1, (i + 1) * 9 + j + 1, (i + 1) * 9 + j]
             F.append(f)
-            U.append(np.array([((q % 9) / 8 * 0.4, (q // 9) * h / seg / 2.5) for q in f]))
+            U.append(np.array([(0.5 + (q % 9) / 8 * 0.42, (q // 9) * h / seg / 2.5) for q in f]))  # the clean half of the bark, its rings level
     k.raw(np.array(V), F, U, "palm_bark", tint=(0.50, 0.45, 0.385), smooth=True)
     k.kind, k.lm = "detail", 0.4
     top = pts[-1]

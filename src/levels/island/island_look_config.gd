@@ -6,6 +6,8 @@ extends JungleLookConfig
 @export_group("Polish")
 ## How strongly marble, lacquer and glazed tile mirror the sky.
 @export var reflect_gain: float = 1.0
+## How much the texture relief (plaster, joints, wood grain, stone) bends the baked light.
+@export_range(0.0, 1.5) var relief: float = 1.0
 
 @export_group("Sea")
 ## Tilt of the waves close by, and how much sky they mirror.
