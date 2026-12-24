@@ -56,7 +56,7 @@ func test_it_builds_and_every_place_can_be_reached() -> void:
 	for target: Array in [
 		[0.0, 5.0, 4.0], [0.0, 10.5, 4.0], [-11.8, 24.6, 4.0], [11.8, 9.6, 4.0],  # great room, court, bedroom, study
 		[-43.0, -25.0, 6.0], [-40.6, 35.6, 1.15], [2.0, 43.5, 1.75], [31.0, 22.0, 3.05],  # pavilion, boathouse, cabana, quarters
-		[36.0, 37.6, -0.2], [-26.4, 56.0, 1.0], [44.6, 21.5, 3.1],  # tunnel, pier, helipad side
+		[36.0, 37.6, -0.2], [-30.0, 56.0, 0.95], [44.6, 21.5, 3.1],  # tunnel, pier, helipad side
 	]:
 		var to: Vector3 = ChinatownMap.b2g(target)
 		var path: PackedVector3Array = NavigationServer3D.map_get_path(m, from, to, true)
@@ -95,7 +95,7 @@ func test_a_door_hides_you_and_eases_open_and_shut() -> void:
 
 func test_kicking_it_throws_the_men_behind_it() -> void:
 	var d: BreachDoor = _front_door()
-	_place([-12.9, 13.0, 4.05], [-20.0, 13.0, 4.05])
+	_place([-13.1, 13.0, 4.05], [-20.0, 13.0, 4.05])  # 1.75 m off: in reach of the boot
 	var out: Vector3 = d.through * -d.side_of(map.player.global_position)
 	var behind: Enemy = _man(d.position + out * 1.3)
 	var beside: Enemy = _man(d.position + out * 0.8 + d.along * (d.width * 0.5 + 0.7))

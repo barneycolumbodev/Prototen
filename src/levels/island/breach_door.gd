@@ -107,9 +107,11 @@ func _hang(hinge: float, span: float, front: Vector3, back: Vector3) -> void:
 	SmoothMotion.on(leaf)
 	var glazed: bool = style == "french"
 	var low: float = 0.72 if glazed else height
-	leaf.add_child(_box_shape(Vector3(span, low, THICK), Vector3(0.0, (low - height) * 0.5, 0.0)))
+	# The two leaves of a pair lap 1 cm where they meet: no sight line down the middle.
+	var lap: float = 0.01 if span < width else 0.0
+	leaf.add_child(_box_shape(Vector3(span + lap, low, THICK), Vector3(-hinge * lap * 0.5, (low - height) * 0.5, 0.0)))
 	if glazed:
-		leaf.glass_shape = _box_shape(Vector3(span, height - low, THICK), Vector3(0.0, low * 0.5, 0.0))
+		leaf.glass_shape = _box_shape(Vector3(span + lap, height - low, THICK), Vector3(-hinge * lap * 0.5, low * 0.5, 0.0))
 		leaf.add_child(leaf.glass_shape)
 	leaf.mesh = MeshInstance3D.new()
 	leaf.mesh.mesh = DoorMesh.leaf(style, span, height, hinge)
