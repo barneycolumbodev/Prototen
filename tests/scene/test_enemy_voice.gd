@@ -136,3 +136,26 @@ func test_only_a_witness_can_warn_about_a_shield() -> void:
 	sq.witness_callout(&"clinch_shield", victim.body.chest_position(), victim)
 	assert_eq(_heard.size(), 1)
 	assert_has(VoiceLines.LINES[&"clinch_shield"], _heard[0])
+
+
+func test_burning_crowd_shares_distance_tokens_before_audio_and_subtitles() -> void:
+	var ear: Vector3 = room.player.camera().global_position
+	for i: int in 4:
+		_target(i).global_position = ear + Vector3(i, -1.5, -5)
+	await wait_physics_frames(2)
+	for i: int in 4:
+		_target(i).speak(&"burning")
+	assert_eq(_heard.size(), 2, "two overlapping shouts, including a queued one")
+	assert_null(_target(2).mouth.stream, "no clip started for a denied line")
+	_target(2).global_position = ear + Vector3(0, -1.5, -20)
+	_target(3).global_position = ear + Vector3(1, -1.5, -20)
+	await wait_physics_frames(2)
+	_target(2).speak(&"burning")
+	_target(3).speak(&"burning")
+	assert_eq(_heard.size(), 3, "the next band has its own slot")
+	_target(3).speak(&"grenadier_lob")
+	assert_eq(_heard.size(), 4, "a warning can break through the panic")
+	Sfx.cut_voice(_target(0).mouth)
+	assert_eq(_target(0).speak(&"contact"), "", "interrupting a line cannot immediately recycle its token")
+	await wait_physics_frames(60)
+	assert_ne(_target(0).speak(&"contact"), "", "a quiet speaker releases his slot")

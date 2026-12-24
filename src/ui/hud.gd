@@ -386,12 +386,12 @@ class Reticle:
 	var sweep_radius: float = 0.0
 	## The Ironstave: how far the string is back (0..1), whether the drum has
 	## clunked, the head's colour, an arrow just caught (1 fading to 0), and
-	## how far below the centre the arrow comes down at this range (pixels).
+	## where the arrow comes down at this range relative to the top pin (pixels).
 	var draw_amount: float = 0.0
 	var draw_set: bool = false
 	var draw_color: Color = Color.WHITE
 	var draw_catch: float = 0.0
-	var draw_drop: float = 0.0
+	var draw_drop: Vector2 = Vector2.ZERO
 	const MARKER_SEC: float = 0.28
 
 	var _d_shape: int = -1
@@ -409,7 +409,8 @@ class Reticle:
 	var _d_ftext: String = ""
 	var _d_fsub: String = ""
 	var _d_falpha: float = -1.0
-	var _d_draw: Vector4 = Vector4.INF
+	var _d_draw: Vector3 = Vector3.INF
+	var _d_drop: Vector2 = Vector2.INF
 	var _d_dcolor: Color = Color(-1, -1, -1, -1)
 	var _pop: float = 0.0
 
@@ -417,7 +418,7 @@ class Reticle:
 		if marker_time > 0.0:
 			marker_time = maxf(0.0, marker_time - delta)
 		_pop = move_toward(_pop, 1.0, delta / 0.12) if draw_set else 0.0
-		var string_now := Vector4(draw_amount, _pop, draw_catch, draw_drop)
+		var string_now := Vector3(draw_amount, _pop, draw_catch)
 		# Redrawn only when something it shows changed (optimization overhaul U-07).
 		if int(shape) != _d_shape or color != _d_color or absf(gap_px - _d_gap) > 0.05 \
 				or absf(alpha - _d_alpha) > 0.002 or marker_time != _d_mtime \
@@ -426,8 +427,9 @@ class Reticle:
 				or size != _d_size or impact_px != _d_impact or impact_text != _d_itext \
 				or impact_safe != _d_isafe or fcs_text != _d_ftext or fcs_sub != _d_fsub \
 				or absf(fcs_alpha - _d_falpha) > 0.002 \
-				or not string_now.is_equal_approx(_d_draw) or draw_color != _d_dcolor:
+				or not string_now.is_equal_approx(_d_draw) or draw_color != _d_dcolor or draw_drop != _d_drop:
 			_d_draw = string_now
+			_d_drop = draw_drop
 			_d_dcolor = draw_color
 			_d_shape = int(shape)
 			_d_color = color
@@ -469,27 +471,18 @@ class Reticle:
 	## flashes them. Below the centre, past the range the sight is set for: the
 	## mark the arrow comes down on.
 	func _draw_bow(c: Vector2, col: Color, shadow: Color) -> void:
-		var pull: float = maxf(clampf(draw_amount * 5.0, 0.0, 1.0), clampf(draw_catch * 3.0, 0.0, 1.0))
-		var a: float = maxf(alpha, pull)
-		if a < 0.01:
+		if alpha < 0.01:
 			return
-		var ink: Color = Color(shadow, 0.74 * a)
 		var ready: float = 1.0 - pow(1.0 - _pop, 3.0)
-		var lit: Color = Color(col, 0.92 * a).lerp(Color(draw_color.lerp(Color.WHITE, 0.35), a), maxf(ready, draw_catch * 2.0))
+		var lit: Color = col.lerp(Color(draw_color.lerp(Color.WHITE, 0.35), alpha), maxf(ready, draw_catch * 2.0))
 		var r: float = lerpf(maxf(gap_px + 9.0, 26.0), 15.0, draw_amount) + 5.0 * sin(_pop * PI) + 9.0 * draw_catch
 		var half: float = lerpf(0.34, 0.95, draw_amount)
 		var width: float = lerpf(1.6, 2.8, ready)
 		for side: float in [0.0, PI]:
-			draw_arc(c, r, side - half, side + half, 20, ink, width + 2.2, true)
+			draw_arc(c, r, side - half, side + half, 20, shadow, width + 2.2, true)
 			draw_arc(c, r, side - half, side + half, 20, lit, width, true)
-		if alpha > 0.01:
-			draw_circle(c, 2.4, shadow, true, -1.0, true)
-			draw_circle(c, 1.5, col, true, -1.0, true)
-		if draw_drop > 5.0:
-			var at: Vector2 = c + Vector2(0.0, draw_drop)
-			var mark := PackedVector2Array([at + Vector2(-5, 5), at, at + Vector2(5, 5)])
-			draw_polyline(mark, ink, 3.8, true)
-			draw_polyline(mark, lit, 1.7, true)
+		draw_circle(c, 2.4, shadow, true, -1.0, true)
+		draw_circle(c, 1.5, col, true, -1.0, true)
 
 	func _draw() -> void:
 		var c: Vector2 = size * 0.5 + aim_offset
@@ -498,7 +491,13 @@ class Reticle:
 		var col: Color = Color(color.r, color.g, color.b, 0.92 * alpha)
 		var shadow: Color = Color(0, 0, 0, 0.74 * alpha)
 		if shape == Shape.BOW:
-			_draw_bow(c, Color(color, 0.92 * alpha), shadow)
+			_draw_bow(c, col, shadow)
+			if draw_drop.length_squared() > 25.0:
+				# A small pointer opposite the pins marks the measured range.
+				var at: Vector2 = c + draw_drop + Vector2.LEFT * 4.0
+				var mark := PackedVector2Array([at + Vector2(-5, -3), at, at + Vector2(-5, 3)])
+				draw_polyline(mark, Color(0, 0, 0, 0.85), 3.6, true)
+				draw_polyline(mark, color, 1.6, true)
 		elif alpha > 0.01:
 			var g: float = gap_px
 			match shape:
@@ -845,6 +844,9 @@ func _update_shell(delta: float) -> void:
 			bow_txt += "  ·  X SETS OFF %d" % b.flight().charges()
 		elif out > 0:
 			bow_txt += "  ·  X CALLS %d" % out
+		elif weapon.mechanism.loaded() < b.arrow().cost and not weapon.data.infinite_reserve \
+				and weapon.mechanism.reserve == 0 and not weapon.is_reloading() and b.flight().homing_count() == 0:
+			bow_txt += "  ·  SWITCH HEAD" if weapon.mechanism.loaded() > 0 else "  ·  EMPTY"
 		_shell.visible = true
 		if bow_txt != _last_shell_text:
 			_last_shell_text = bow_txt
@@ -939,13 +941,15 @@ func _update_bow(cam: Camera3D) -> void:
 	_reticle.draw_amount = b.amount if on and b.drawing else 0.0
 	_reticle.draw_set = on and b.is_set
 	_reticle.draw_catch = b.catch_flash if on else 0.0
-	_reticle.draw_drop = 0.0
+	_reticle.draw_drop = Vector2.ZERO
 	if not on:
 		return
 	_reticle.draw_color = b.arrow().color
 	var far: float = weapon.sight_range
-	if cam and far > 1.0:
-		_reticle.draw_drop = tan(b.drop_at(far) / far) / tan(deg_to_rad(cam.fov) * 0.5) * _reticle.size.y * 0.5
+	if cam and far > b.bow().zero_range:
+		var offset: Vector2 = b.pin_offset(far)
+		if offset.is_finite():
+			_reticle.draw_drop = Vector2(offset.x, -offset.y) * (0.5 * _reticle.size.y / tan(deg_to_rad(cam.fov) * 0.5))
 
 
 ## Launcher readout now (tests): the landing text and the fire control's lines.

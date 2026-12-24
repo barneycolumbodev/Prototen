@@ -35,13 +35,12 @@ var call_left: float = 0.0
 ## Arrows caught just now (the HUD counts them), and how long ago.
 var catch_flash: float = 0.0
 
+var needs_reload: bool = false
 var _tap: float = 0.0
 var _need_release: bool = false
 var _voice: AudioStreamPlayer
-var _hold_voice: AudioStreamPlayer
 var _buzz: float = 0.0
 var _fold_to: float = 1.0
-var _awake: bool = false
 var _to_nock: bool = false
 var _staff_left: float = 0.0
 var _flight: ArrowFlight
@@ -101,9 +100,13 @@ func trigger(delta: float, held: bool, pull: bool, blocked: bool) -> bool:
 	call_left = maxf(0.0, call_left - delta)
 	catch_flash = maxf(0.0, catch_flash - delta)
 	_tap = maxf(0.0, _tap - delta)
+	needs_reload = false
 	if not held:
 		_need_release = false
 	if blocked:
+		# A tap that stopped a sprint should still draw once the arms settle.
+		if pull and w._sprint_out > 0.0:
+			_tap = w._sprint_out + 0.1
 		if drawing:
 			let_down(true)
 		return false
@@ -111,15 +114,24 @@ func trigger(delta: float, held: bool, pull: bool, blocked: bool) -> bool:
 		_tap = 0.3
 	var m: GunMechanism = w.mechanism
 	var ready: bool = m.state == GunMechanism.State.READY and call_left <= 0.0 and fold < 0.35
-	if not drawing:
-		if pull and m.state == GunMechanism.State.READY and m.loaded() < arrow().cost:
-			_tap = 0.0
-			_need_release = true
-			if waiting() > 0:
-				call_home()  # nothing on the back: the hand goes up by itself
+	if not drawing and ready and not _need_release:
+		var wants_draw: bool = held or _tap > 0.0
+		if m.loaded() < arrow().cost:
+			# Keep the Call on RT. Don't start a quiver swap under an incoming
+			# shaft, or detonate a Breaker just because we ran dry.
+			if flight().homing_count() > 0:
 				return false
-			return m.loaded() == 0
-		if ready and m.loaded() >= arrow().cost and not _need_release and (held or _tap > 0.0):
+			_tap = 0.0
+			if wants_draw:
+				if call_home():
+					return false
+			elif waiting() > 0:
+				return false
+			needs_reload = m.can_reload()
+			if not needs_reload and pull:
+				w._play(&"dry_fire")
+			return false
+		if wants_draw:
 			_begin()
 	if not drawing:
 		return false
@@ -132,8 +144,9 @@ func trigger(delta: float, held: bool, pull: bool, blocked: bool) -> bool:
 			w._play(&"set", -1.0)
 			w._rumble(b.rumble_set, Rumble.Rank.GUN)
 			w.motion.jolt(Vector3(0.0, 0.0, 0.004), Vector3(0.0, 0.0, -0.7))
-			FuelHose.looped(Sfx.next_take(Sfx.weapon_bank(w.data, &"hold")))
-			_hold_voice = Sfx.play_ui(Sfx.weapon_bank(w.data, &"hold"), -12.0, 0.0)
+			_voice = Sfx.play_ui(Sfx.weapon_bank(w.data, &"hold"), -12.0, 0.0)
+			if _voice:
+				FuelHose.looped(_voice.stream)
 		held_full += delta
 	if held or drawn_t < b.tap_time:
 		return false
@@ -177,7 +190,7 @@ func _end_draw() -> void:
 	drawn_t = 0.0
 	held_full = 0.0
 	_stop(_voice)
-	_stop(_hold_voice)
+	_voice = null
 
 
 ## Holstered, seized or dead: nothing plays, nothing's drawn.
@@ -186,7 +199,12 @@ func drop() -> void:
 	amount = 0.0
 	call_left = 0.0
 	_to_nock = false
-	_awake = false
+	_tap = 0.0
+	_need_release = false
+	needs_reload = false
+	catch_flash = 0.0
+	since_loose = 9.0
+	view.reset()
 
 
 func _stop(v: AudioStreamPlayer) -> void:
@@ -201,9 +219,8 @@ func _stop(v: AudioStreamPlayer) -> void:
 ## The arrow leaves: from the string toward what the sights are on, lifted so
 ## it comes down on it (out to BowData.zero_range; past that you hold over).
 func loose(r: WeaponData, eye: Vector3, forward: Vector3, tip: Vector3, spread_deg: float, rng: RandomNumberGenerator) -> void:
-	var b: BowData = bow()
 	var a: ArrowData = r.arrow
-	var speed: float = b.full_speed * a.speed_scale * b.power(shot_amount) * (b.overwound_speed if w.mechanism.last_shot_overdrive else 1.0)
+	var speed: float = launch_speed(a, shot_amount, w.mechanism.last_shot_overdrive)
 	var from: Vector3 = w._launch_origin(eye, tip)
 	var aim: Vector3 = w._view_point(eye, forward, 400.0)
 	# Someone inside the arrow's own length: it starts at the eye.
@@ -213,31 +230,55 @@ func loose(r: WeaponData, eye: Vector3, forward: Vector3, tip: Vector3, spread_d
 	if not near.is_empty():
 		start = eye
 	var leaves: Vector3 = from if start == Vector3.INF else start
-	var far: float = minf(leaves.distance_to(aim), b.zero_range)
-	var at: Vector3 = leaves + (aim - leaves).normalized() * far + Vector3.UP * fall(a, speed, far)
-	var dir: Vector3 = Ballistics.random_in_cone((at - leaves).normalized(), spread_deg, rng)
+	var dir: Vector3 = Ballistics.random_in_cone(launch_direction(a, speed, aim - leaves), spread_deg, rng)
 	flight().loose(r, a, from, dir, speed, w._player, lerpf(1.0, 0.35, shot_amount), start)
-	if a.cost > 1:
-		w.mechanism.magazine = maxi(0, w.mechanism.magazine - (a.cost - 1))
 	view.loosed(shot_amount)
 	_to_nock = true
 
 
-## Metres an arrow at `speed` drops over `far` metres.
-static func fall(a: ArrowData, speed: float, far: float) -> float:
-	var mean: float = maxf(speed * (1.0 - a.drag_per_m * far * 0.5), 1.0)
-	var t: float = far / mean
-	return 0.5 * 9.8 * a.gravity_scale * t * t
-
-
-## How far below the crosshair (m) an arrow loosed now lands at `far` m.
-func drop_at(far: float) -> float:
+func launch_speed(a: ArrowData, draw: float, powered: bool) -> float:
 	var b: BowData = bow()
-	if far <= b.zero_range:
-		return 0.0
+	return b.full_speed * a.speed_scale * b.power(draw) * (b.overwound_speed if powered else 1.0)
+
+
+## Lift the shot through the zero. Include the first gravity step, since
+## ArrowFlight updates velocity before it moves the tip.
+func launch_direction(a: ArrowData, speed: float, target: Vector3) -> Vector3:
+	var far: float = minf(target.length(), bow().zero_range)
+	if far <= 0.0:
+		return target.normalized()
+	var t: float = far / maxf(speed * (1.0 - a.drag_per_m * far * 0.5), 1.0)
+	var g: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+	var lift: float = 0.5 * g * a.gravity_scale * t * (t + Engine.time_scale / Engine.physics_ticks_per_second)
+	return (target.normalized() * far + Vector3.UP * lift).normalized()
+
+
+## View-space offset from the top pin at a given range, before random spread.
+## Advance the same velocity as a real shot to a plane normal to the aim line.
+## No collision queries. Limit work during hit-stop and omit unreachable pins.
+func pin_offset(far: float) -> Vector2:
+	if far <= bow().zero_range:
+		return Vector2.ZERO
+	var cam: Camera3D = w._player.camera()
+	var forward: Vector3 = w.aim_forward()
 	var a: ArrowData = arrow()
-	var speed: float = b.full_speed * a.speed_scale * b.power(amount if drawing else 1.0)
-	return fall(a, speed, far) - fall(a, speed, b.zero_range) * far / b.zero_range
+	var draw: float = maxf(amount, bow().draw_at(bow().tap_time)) if drawing else 1.0
+	var speed: float = launch_speed(a, draw, overwound())
+	var p: Vector3 = w.rig().global_transform * w.data.muzzle_point - cam.global_position
+	var v: Vector3 = launch_direction(a, speed, forward * far - p) * speed
+	var g: float = ProjectSettings.get_setting("physics/3d/default_gravity", 9.8)
+	var dt: float = maxf(Engine.time_scale / Engine.physics_ticks_per_second, a.max_flight_time / 240.0)
+	for i: int in floori(a.max_flight_time / dt):
+		v = a.step_velocity(v, dt, g)
+		var step: Vector3 = v * dt
+		var left: float = far - forward.dot(p)
+		if forward.dot(step) >= left:
+			p += step * (left / forward.dot(step))
+			var local: Vector3 = cam.global_basis.inverse() * p
+			var aim: Vector3 = cam.global_basis.inverse() * forward
+			return Vector2(local.x, local.y) / -local.z - Vector2(aim.x, aim.y) / -aim.z
+		p += step
+	return Vector2.INF
 
 
 func recoil() -> float:
@@ -281,10 +322,9 @@ func _on_home(a: ArrowFlight.Arrow) -> void:
 	for s: PlayerWeapon.Slot in w.slots:
 		if s.data.bow != a.bow:
 			continue
-		var room: int = mini(a.head.cost, s.mechanism.capacity() - s.mechanism.magazine)
-		s.mechanism.magazine += room
+		var loaded: int = s.mechanism.feed(a.head.cost)
 		if not s.data.infinite_reserve:
-			s.mechanism.reserve += a.head.cost - room
+			s.mechanism.reserve += a.head.cost - loaded
 		w._emit_ammo()
 		break
 	catch_flash = 0.35
@@ -299,31 +339,24 @@ func _on_home(a: ArrowFlight.Arrow) -> void:
 
 ## Out of the holster: it hisses and folds out.
 func wake() -> void:
-	_awake = true
 	fold = 1.0
 	_fold_to = 1.0
 	_staff_left = bow().staff_time
-	drop_view()
-
-
-func drop_view() -> void:
 	view.reset()
 
 
-func frame(delta: float, s: PlayerWeapon.Slot, away: bool, running: bool) -> void:
+func frame(delta: float, s: PlayerWeapon.Slot, away: bool) -> void:
 	var b: BowData = bow()
 	_staff_left = maxf(0.0, _staff_left - delta)
-	var to: float = 1.0 if away or _staff_left > 0.0 else (b.sprint_fold if running else 0.0)
+	var to: float = 1.0 if away or _staff_left > 0.0 else 0.0
 	if to != _fold_to:
 		if to < _fold_to:
-			w._play(&"unfold", 0.0 if not _awake or since_loose > 2.0 and fold > 0.95 and not running else -7.0)
+			w._play(&"unfold", 0.0 if since_loose > 2.0 and fold > 0.95 else -7.0)
 			w._rumble(Vector3(0.12, 0.25, 0.08))
 		else:
-			w._play(&"fold", -9.0 if running else -4.0)
+			w._play(&"fold", -4.0)
 		_fold_to = to
 	var time: float = b.fold_time if to > fold else b.unfold_time
-	if to < fold and w._sprint_out > 0.0:
-		time = minf(time, w.data.sprint_to_fire)
 	var was: float = fold
 	fold = move_toward(fold, to, delta / maxf(time, 0.01))
 	if was > LIMBS_LOCK and fold <= LIMBS_LOCK:
@@ -336,7 +369,7 @@ func frame(delta: float, s: PlayerWeapon.Slot, away: bool, running: bool) -> voi
 	if _to_nock and s.mechanism.state == GunMechanism.State.READY and since_loose > 0.1:
 		# The next one clicks onto the string.
 		_to_nock = false
-		if s.mechanism.loaded() > 0 and not away:
+		if s.mechanism.loaded() >= arrow().cost and not away:
 			w._play(&"nock", -5.0)
 			Rumble.play(&"light_tap")
 	if drawing:

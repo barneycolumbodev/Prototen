@@ -278,6 +278,11 @@ func call_home(by: Node3D, home: Callable, room: int = 99) -> int:
 
 ## Every arrow gone (a new map, a new run).
 func clear() -> void:
+	home_to = Callable()
+	_whistle.stop()
+	for child: Node in get_children():
+		if child is WinchLine:
+			(child as WinchLine).cancel()
 	for a: Arrow in arrows:
 		_drop(a)
 	arrows.clear()
@@ -983,6 +988,7 @@ func _trail(a: Arrow) -> void:
 
 func _process(delta: float) -> void:
 	if arrows.is_empty():
+		_sing(null)
 		if _streak_mesh and _streak_mesh.get_surface_count() > 0:
 			_streak_mesh.clear_surfaces()
 		return

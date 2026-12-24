@@ -41,6 +41,8 @@ extends Resource
 @export_range(20.0, 400.0) var full_speed: float = 138.0
 ## The launch is lifted so the arrow lands on the crosshair out to here, m; past it, it drops.
 @export_range(0.0, 150.0) var zero_range: float = 45.0
+## Ranges (m) of the amber and blue pins below the zero pin.
+@export var pin_ranges: Vector2 = Vector2(75.0, 105.0)
 ## Recoil share of the lightest shot.
 @export_range(0.0, 1.0) var snap_recoil: float = 0.45
 
@@ -49,8 +51,6 @@ extends Resource
 ## Out of the holster it comes up as a staff for this long first.
 @export_range(0.0, 1.0) var staff_time: float = 0.2
 @export_range(0.05, 2.0) var fold_time: float = 0.26
-## Sprinting folds it this far (1 = the staff).
-@export_range(0.0, 1.0) var sprint_fold: float = 1.0
 
 @export_group("Shape")
 ## Weapon space (+X the arrow's way, +Y up), the top limb; the bottom is its mirror.
