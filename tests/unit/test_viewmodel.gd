@@ -29,7 +29,8 @@ func test_player_has_every_gun_and_arms_without_shadows() -> void:
 	var player: Player = (load("res://src/player/player.tscn") as PackedScene).instantiate() as Player
 	add_child_autofree(player)
 	var rigs: Array[Node] = player.find_children("*", "ViewmodelRig", true, false)
-	assert_eq(rigs.size(), player.weapon().loadout.size(), "one rig per gun in the loadout")
+	assert_eq(rigs.size(), player.weapon().all_builds().size(), "one rig per gun in the loadout, and one per second build")
+	assert_eq(player.weapon().slots.size(), player.weapon().loadout.size())
 	var loaded_at_spawn: int = 0
 	for r: Node in rigs:
 		var vr: ViewmodelRig = r as ViewmodelRig
@@ -62,9 +63,10 @@ func test_skipped_wheel_preview_releases_threaded_requests() -> void:
 	skipped.preload_async()
 	skipped.preload_async()  # same choice during wheel selection and holster
 	skipped.free()
-	var deadline: int = TimeControl.now_ms() + 3000
+	# Real time: the loader's thread doesn't run on the tests' fixed clock.
+	var deadline: int = Time.get_ticks_msec() + 10000
 	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS \
-			and TimeControl.now_ms() < deadline:
+			and Time.get_ticks_msec() < deadline:
 		await wait_process_frames(1)
 	await wait_process_frames(2)
 	assert_eq(ResourceLoader.load_threaded_get_status(path), ResourceLoader.THREAD_LOAD_INVALID_RESOURCE,

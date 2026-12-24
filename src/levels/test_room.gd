@@ -228,6 +228,12 @@ func _ready() -> void:
 			fenrir.room = self
 			fenrir.rebound = arg.ends_with(":rebound")
 			add_child(fenrir)
+		elif arg.begins_with("--demo=hati:"):
+			var hati: HatiDemo = HatiDemo.new()
+			hati.room = self
+			hati.folder = arg.trim_prefix("--demo=hati:")
+			hati.process_mode = Node.PROCESS_MODE_ALWAYS
+			add_child(hati)
 		elif arg.begins_with("--demo=bolter:"):
 			var bd: BolterDemo = BolterDemo.new()
 			bd.room = self

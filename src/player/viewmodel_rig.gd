@@ -17,6 +17,9 @@ extends Node3D
 ##   `lens`     optic glass: gets a transparent, slightly reflective material
 ##   `reticle`  a projected optic reticle: self-lit, coloured like every
 ##              reticle (seaglass, crimson over an enemy; ReticleStyle)
+##   `holo`     a holographic sight's plate: the reticle is drawn at infinity
+##              in it, one segment of its ring for each round in the magazine;
+##              `glow` is then four pips for the magazine (holo_reticle.gdshader)
 ##   `optic`    shown only while the loaded shells use it (Saiga-12K slugs)
 ##   `shell_hull`, `mag_tape`  tinted with the loaded shell type's colour
 ##   `charging_handle`  travels −X while the bolt is held open (MP5 cocking handle)
@@ -72,6 +75,9 @@ var _rail_lamps: ShaderMaterial
 var _lens: GeometryInstance3D
 var _reticle: GeometryInstance3D
 var _reticle_mat: StandardMaterial3D
+var _holo: GeometryInstance3D
+var _holo_mat: ShaderMaterial
+var _pips: ShaderMaterial
 var _optic: Node3D
 var _handle: Node3D
 var _handle_rest: Vector3
@@ -256,6 +262,8 @@ func ensure_loaded() -> void:
 			_lens = model.find_child("lens", true, false) as GeometryInstance3D
 		if _reticle == null:
 			_reticle = model.find_child("reticle", true, false) as GeometryInstance3D
+		if _holo == null:
+			_holo = model.find_child("holo", true, false) as GeometryInstance3D
 		if _optic == null:
 			_optic = model.find_child("optic", true, false) as Node3D
 		if _handle == null:
@@ -347,7 +355,15 @@ func ensure_loaded() -> void:
 		lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		lit.albedo_color = Color(0.45, 1.0, 0.5)
 		_laser.material_override = lit
-	if _glow and _vent:
+	if _holo:
+		_holo_mat = ShaderMaterial.new()
+		_holo_mat.shader = preload("res://src/weapons/holo_reticle.gdshader")
+		_holo.material_override = _holo_mat
+	if _glow and _holo:
+		_pips = ShaderMaterial.new()
+		_pips.shader = preload("res://src/weapons/mag_pips.gdshader")
+		_glow.material_override = _pips
+	elif _glow and _vent:
 		_rail_lamps = ShaderMaterial.new()
 		_rail_lamps.shader = preload("res://src/weapons/rail_lamps.gdshader")
 		_glow.material_override = _rail_lamps
@@ -439,6 +455,9 @@ func unload_models() -> void:
 	_lens = null
 	_reticle = null
 	_reticle_mat = null
+	_holo = null
+	_holo_mat = null
+	_pips = null
 	_optic = null
 	_handle = null
 	_laser = null
@@ -517,6 +536,8 @@ func has_part(part_name: StringName) -> bool:
 			return _lens != null
 		&"reticle":
 			return _reticle != null
+		&"holo":
+			return _holo != null
 		&"optic":
 			return _optic != null
 		&"charging_handle":
@@ -747,6 +768,26 @@ func set_glow(color: Color, energy: float, charge: float = 1.0) -> void:
 	elif _glow_mat:
 		_glow_mat.emission = color
 		_glow_mat.emission_energy_multiplier = energy
+
+
+## The holographic sight: `rounds` of `capacity` light the ring, a round in the
+## chamber the dot. `amount` 0..1 raised to the eye, `enemy` 0..1 on a man,
+## `kick` 1 as a shot goes off.
+func set_holo(rounds: int, capacity: int, chambered: bool, amount: float, enemy: float, kick: float) -> void:
+	if _holo_mat:
+		_holo_mat.set_shader_parameter(&"rounds", rounds)
+		_holo_mat.set_shader_parameter(&"capacity", capacity)
+		_holo_mat.set_shader_parameter(&"chambered", 1.0 if chambered else 0.0)
+		_holo_mat.set_shader_parameter(&"amount", amount)
+		_holo_mat.set_shader_parameter(&"enemy", enemy)
+		_holo_mat.set_shader_parameter(&"kick", kick)
+
+
+## The sight's four magazine pips.
+func set_pips(lit: int, color: Color) -> void:
+	if _pips:
+		_pips.set_shader_parameter(&"lit", lit)
+		_pips.set_shader_parameter(&"tint", color)
 
 
 ## Optic reticle colour (seaglass / crimson).

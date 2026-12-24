@@ -42,11 +42,12 @@ GUNS = {
     "bolter": "assets/weapons/bolter/bolter.gltf",
     "kestrel": "assets/weapons/kestrel/kestrel.gltf",
     "fenrir": "assets/weapons/fenrir/fenrir.gltf",
+    "hati": "assets/weapons/hati/hati.gltf",
     "flamethrower": "assets/weapons/flamethrower/flamethrower.gltf",
     "ironstave": "assets/weapons/ironstave/ironstave.gltf",
 }
 # Parts left out of the icon (shown only in some states in game).
-HIDE = {"lens", "reticle", "load_round", "plasma_core", "mag_rounds", "speedloader"}
+HIDE = {"lens", "reticle", "load_round", "plasma_core", "mag_rounds", "speedloader", "holo"}
 
 # The hose hangs down out of the frame: the gun alone reads better.
 HIDE_FOR = {"flamethrower": {"magazine"}}

@@ -41,7 +41,7 @@ func test_map_has_no_range_steel() -> void:
 ## Audio pass 2026-11-27: every firearm, the player's and the enemies', fires its
 ## own shot bank (real recordings, design §4.14), with a tail for the player's.
 func test_every_firearm_has_its_own_shot() -> void:
-	var player_guns: Array[String] = ["aug", "bolter", "fenrir", "glock22", "governor", "kestrel", "m14p", "m32",
+	var player_guns: Array[String] = ["aug", "bolter", "fenrir", "glock22", "governor", "hati", "kestrel", "m14p", "m32",
 		"magnum44", "mg42", "mp5", "mp40", "pistol_57", "saiga12k", "spas12",
 		"snatched/ithaca37", "snatched/type56", "snatched/uzi", "ammo/fenrir_10"]
 	var seen: Dictionary = {}

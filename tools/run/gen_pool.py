@@ -40,7 +40,7 @@ POOL = [
     (W, "mp40", ["precision", "close"], 1.0, 2, False, "MP40: a slower 9 mm that hits harder. Tight on the irons, loose from the hip; run dry, the bolt rides home and the reload cocks it.", {}, {}),
     (W, "slagger", ["tech", "close"], 0.8, 4, False, "SL-9 plasma pistol. Hold to charge, let go to fire: grazes set men alight, a full charge burns through them.", {}, {}),
     (W, "bolter", ["heavy", "tech"], 0.6, 6, False, "A .75 bolter: every round a rocket that bursts inside what it hits. Built for stronger arms than yours; it fights a weak body.", {}, {}),
-    (W, "fenrir", ["precision", "close", "heavy"], 0.8, 4, False, "SCAR-UH Fenrir fires slow, heavy bursts. D-pad up selects the single 10-gauge shot. It reloads on its own.", {}, {}),
+    (W, "fenrir", ["precision", "close", "heavy"], 0.8, 4, False, "SCAR-UH Fenrir fires slow, heavy bursts. D-pad up selects the single 10-gauge shot. Hold it for the Hati: short, suppressed, faster, and it kicks harder.", {}, {}),
     (W, "kestrel", ["precision", "heavy"], 0.8, 4, False, "AMR-50 Kestrel. A semi-auto .50 BMG with a 6× rangefinding scope. Hits hard. Aim for the HK-09 scanner.", {}, {}),
     (W, "flamethrower", ["close", "heavy"], 0.7, 5, False, "Type 1-1 flamethrower. RT pours burning fuel that sticks to men and floors. D-pad up shuts the igniter: soak them first, light it with LT.", {}, {}),
     (W, "ironstave", ["precision", "stealth", "heavy"], 0.8, 4, False, "WB-4 Ironstave warbow. Hold RT to draw. A full draw nails men to walls. X calls every arrow back through whoever's in the way; D-pad up changes the head.", {}, {}),

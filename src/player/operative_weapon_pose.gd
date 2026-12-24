@@ -275,7 +275,7 @@ func _placement(weapon: PlayerWeapon, aim: Basis, ads: float, pistol: bool) -> T
 func _mount(source: Node3D, root: Node3D) -> void:
 	for node: Node in source.find_children("*", "MeshInstance3D", true, false):
 		var mesh := node as MeshInstance3D
-		if not mesh or not mesh.mesh or mesh.name == &"reticle":
+		if not mesh or not mesh.mesh or mesh.name in [&"reticle", &"holo"]:
 			continue
 		var part := MeshInstance3D.new()
 		part.name = mesh.name
@@ -320,6 +320,8 @@ func _fit(model: String, config: ViewmodelConfig, pistol: bool) -> void:
 			_firing = _grip(Vector3(-0.175, 0.0, 0.0), -1.0, 0.0)
 			_support = _grip(Vector3(-0.022, -0.08, 0.0), 1.0, 0.1)
 			return
+		"hati":
+			back.x = -0.056  # its support hand has a grip of its own
 		"saiga12k", "fenrir", "kestrel", "type56_fp":
 			back.x = -0.056
 			cradle = true

@@ -1134,7 +1134,7 @@ func _physics_body(delta: float) -> void:
 	if is_on_floor():
 		# Momentum above a full sprint carries; anything slower (aiming,
 		# crouching, the shield) brakes normally.
-		var carry: float = cfg.sprint_speed * sprint_scale * aug_move_scale * speed_factor()
+		var carry: float = cfg.sprint_speed * sprint_scale * maxf(move_scale, 1.0) * aug_move_scale * speed_factor()
 		horizontal = cfg.ground_step(horizontal, wish, speed, agility, delta, carry)
 	else:
 		horizontal = cfg.air_step(horizontal, wish, maxf(speed, cfg.walk_speed * move_scale * aug_move_scale * speed_factor()), agility, delta)

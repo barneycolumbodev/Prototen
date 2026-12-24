@@ -1209,6 +1209,18 @@ Design §4.19. [Pinned](previews/ironstave_pin.jpg) · [Unfolding](previews/iron
 - **Too strong?** The Call can keep the quiver full. If it never runs dry, say so.
 - Notes from the owner:
 
+## 2026-12-24 — SCAR-UH Hati (waiting for the owner)
+
+Design §4.20. [The gun](previews/hati_beauty.jpg) · [Close](previews/hati_flank.jpg) · [In the game](previews/hati_ingame.jpg) · [Sound](previews/hati_sound_preview.ogg).
+
+- **Get it:** take the Fenrir (hold Y, Rifles), then hold D-pad up. Hold it again to go back. A tap on the Fenrir is still the 10 gauge.
+- **The look:** the first one was a toy. Is this one a real, used gun? If yes, the same finish can go on the others.
+- **Try:** sprint a lap with it, then with the Fenrir. Snap to the sights and fire twos and threes. Dump the magazine from the hip.
+- **Feel:** is the kick punchy or only annoying? Is it too fast on its feet, or not enough? Does it make the Fenrir pointless?
+- **The sight:** can you read the ring as your ammunition in a fight? Too busy?
+- **Listen:** does the suppressed shot still sound like it hurts?
+- Notes from the owner:
+
 ## 2026-12-24 — Deep Water, map 4 (waiting for the owner)
 
 Design §7.4. Main menu → Map ▶ Deep Water, then Begin or Survival. Same day: every model rebuilt in Blender, light rebaked with Cycles; the places, spawns and rules are the same.
