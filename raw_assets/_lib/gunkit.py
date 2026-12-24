@@ -76,6 +76,43 @@ def solid(pts, w, y=0.):
     return hs.side_profile("slab", [(X(u), Z(v)) for u, v in pts], w * MM, y * MM)
 
 
+def pocket(pts, y, depth, draft):
+    """A cutter for a shallow milled pocket in the face at `y` mm: the floor is `draft` mm smaller all round than the
+    mouth, over a rounded foot, as a ball-ended cutter leaves it."""
+    s, p = 1 if y > 0 else -1, np.array(pts, float)
+    c, half = (p.max(0) + p.min(0)) / 2, (p.max(0) - p.min(0)) / 2
+    steps = [(-.2, 0), (-.03, 0), (.45, .10), (.75, .32), (.93, .65), (1., 1.)] if high() else [(-.2, 0), (-.03, 0), (.75, .25), (1., 1.)] if not tp() else \
+        [(-.2, 0), (-.03, 0), (1., 1.)]
+    bm = bmesh.new()
+    rings = []
+    for d, i in steps:
+        q = c + (p - c) * (1 - i * draft * FRAME[2] * MM / half)
+        rings.append([bm.verts.new((X(a), (y - s * d * depth) * MM, Z(b))) for a, b in q])
+    for a, b in zip(rings[:-1], rings[1:]):
+        for i in range(len(a)):
+            j = (i + 1) % len(a)
+            bm.faces.new((a[i], a[j], b[j], b[i]))
+    bm.faces.new(rings[0][::-1])
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return hs.mesh_object("pocket", bm)
+
+
+def smooth(pts, step):
+    """The same bends, with a point every `step` px (HIGH and LOW; far off the few given points do)."""
+    if tp():
+        return pts
+    p = np.array(pts, float)
+    s = np.concatenate(([0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))))
+    t = np.linspace(0, s[-1], max(int(s[-1] / (step / 3 if high() else step)), 2))
+    m = np.gradient(p, s, axis=0)
+    k = np.clip(np.searchsorted(s, t, "right") - 1, 0, len(s) - 2)
+    h = (s[k + 1] - s[k])[:, None]
+    a = ((t - s[k]) / h[:, 0])[:, None]
+    q = (2 * a ** 3 - 3 * a ** 2 + 1) * p[k] + (a ** 3 - 2 * a ** 2 + a) * h * m[k] + (3 * a ** 2 - 2 * a ** 3) * p[k + 1] + (a ** 3 - a ** 2) * h * m[k + 1]
+    return [tuple(c) for c in q]
+
+
 def slab(pts, w, kind, b=.4, y=0.):
     return fin(solid(pts, w, y), kind, b)
 

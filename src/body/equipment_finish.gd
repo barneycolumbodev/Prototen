@@ -19,6 +19,7 @@ const PAINTED: Dictionary[String, float] = {
 	"ironstave": 0.2,
 	"hati": 0.12,
 	"smg_fp": 0.12,
+	"type56_fp": 0.12,
 }
 # Only opaque, stationary finishes. The rig still owns all lamps, loaded
 # rounds, LEDs, reticles, glass, and the separate blood passes on blades.
