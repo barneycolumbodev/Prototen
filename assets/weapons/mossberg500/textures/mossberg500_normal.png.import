@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dvoaxebcuugjs"
-path.bptc="res://.godot/imported/pump_basecolor.png-d34eb5eb444d65524d3b7c6562dd307e.bptc.ctex"
-path.astc="res://.godot/imported/pump_basecolor.png-d34eb5eb444d65524d3b7c6562dd307e.astc.ctex"
+uid="uid://dxo8wr6ngt6wg"
+path.s3tc="res://.godot/imported/mossberg500_normal.png-c6f77989bec51ce4c3b860dd0f655ddd.s3tc.ctex"
+path.etc2="res://.godot/imported/mossberg500_normal.png-c6f77989bec51ce4c3b860dd0f655ddd.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,18 +12,18 @@ metadata={
 
 [deps]
 
-source_file="res://assets/weapons/enemy/textures/pump_basecolor.png"
-dest_files=["res://.godot/imported/pump_basecolor.png-d34eb5eb444d65524d3b7c6562dd307e.bptc.ctex", "res://.godot/imported/pump_basecolor.png-d34eb5eb444d65524d3b7c6562dd307e.astc.ctex"]
+source_file="res://assets/weapons/mossberg500/textures/mossberg500_normal.png"
+dest_files=["res://.godot/imported/mossberg500_normal.png-c6f77989bec51ce4c3b860dd0f655ddd.s3tc.ctex", "res://.godot/imported/mossberg500_normal.png-c6f77989bec51ce4c3b860dd0f655ddd.etc2.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=true
+compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=0
+compress/normal_map=1
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

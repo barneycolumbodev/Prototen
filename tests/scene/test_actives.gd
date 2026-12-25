@@ -444,7 +444,7 @@ func test_the_shroud_hides_and_a_shot_breaks_it() -> void:
 	var shroud: ThermopticShroud = await _equip([&"hp4_hyperoxic_lungs", &"tc4_thermoptic_shroud"]) as ThermopticShroud
 	# Use a loud firearm so full unsuppressed shot_cost and reveal_time apply (W1.2).
 	var w: PlayerWeapon = player.weapon()
-	var loud_i: int = w.index_of("Saiga-12K")
+	var loud_i: int = w.index_of("Mossberg 500")
 	if loud_i >= 0:
 		w.select_now(loud_i)
 	await _deploy(shroud)

@@ -1266,6 +1266,7 @@ Design §5.6c. [Before and after](previews/mossberg500_graphized.jpg). The first
 - **The look:** black, pistol grip, no stock. Different enough from the SPAS-12 now?
 - **Rack it:** new sounds from real Mossbergs, a short beat at the rear, a harder slam home, a rumble at each end. Satisfying? Too slow, too loud?
 - **Aim it** (LT): put the brass bead on the man, inside the ring. There's no drawn reticle any more. Easy to find in the dark?
+- Notes from the owner: 2026-12-25: "it looked good and had a great sight picture ... that's the model that I want the player to be able to wield". Done, below.
 
 ## 2026-12-25 — The Saiga-12K, graphized and kitted out (waiting for the owner)
 
@@ -1288,4 +1289,14 @@ Design §4.3, "The bulk". [Before and after](previews/saiga12k_bulk.jpg).
 - **Then hold a rhythm** as fast as it goes. Is the shake heavy, or does it get tiring?
 - **With slugs** (D-pad up) from the hip: does the scope get in the way when it kicks?
 - **In a fight:** does the bigger gun hide men on the right?
+- Notes from the owner: 2026-12-25: "I want the characters to wield a version of the Saiga ... I don't like that gun very much". Done, below.
+
+## 2026-12-25 — The Mossberg is yours, the Saiga is theirs (waiting for the owner)
+
+Design §4.21, §8.8e. [In the hands, and the Bruiser with his](previews/mossberg500_ingame.jpg).
+
+- **The Mossberg 500:** hold Y, Shotguns, next to the SPAS-12; or start a Survival run with it. Same gun, same sights, same pump as the one you stole.
+- **Its shells:** D-pad up for slugs and Dragon's Breath. The old shells drop out and the new ones go in one by one. Is the swap too slow in a fight?
+- **Next to the SPAS-12:** a reason to pick each?
+- **The Bruiser** has the Saiga: two or three quick shells, then a pause. Fair? Knock it loose and take it with RB: ten shells of buck.
 - Notes from the owner:

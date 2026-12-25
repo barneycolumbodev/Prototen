@@ -7,7 +7,7 @@ extends Node
 ## / slide launch, or close-range kill), their weapon pops spinning into the air.
 ## Pressing RB near a spinning weapon prioritizes Snatch over Clinch: the GS-2's
 ## prosthetic hand whips it out of midair into immediate use.
-## - Firearms (Type 56, Mossberg 500, Uzi, .44 Magnum, M32A1): always start with a
+## - Firearms (Type 56, Saiga-12K, Uzi, .44 Magnum, M32A1): always start with a
 ##   single full magazine (0 reserve, no reload), never added to the weapon wheel,
 ##   and auto-discarded when dry or manually tossed on Y / weapon-wheel / chain-snatch.
 ## - Melee weapons (Fire Axe, Chinese Cleaver): full first-person RT weapons with
@@ -19,7 +19,7 @@ signal discarded(weapon_id: StringName)
 
 const WORLD_SCENES: Dictionary[StringName, String] = {
 	&"type56": "res://assets/weapons/enemy/type56.gltf",
-	&"pump": "res://assets/weapons/enemy/pump.gltf",
+	&"saiga12k": "res://assets/weapons/enemy/saiga12k.gltf",
 	&"smg": "res://assets/weapons/enemy/smg.gltf",
 	&"magnum44": "res://assets/weapons/enemy/magnum44.gltf",
 	&"m32": "res://assets/weapons/enemy/m32.gltf",
@@ -34,7 +34,7 @@ const MELEE_DATA_PATHS: Dictionary[StringName, String] = {
 
 const FIREARM_DATA_PATHS: Dictionary[StringName, String] = {
 	&"type56": "res://data/weapons/snatched/type56.tres",
-	&"pump": "res://data/weapons/snatched/mossberg500.tres",
+	&"saiga12k": "res://data/weapons/saiga12k.tres",
 	&"smg": "res://data/weapons/snatched/uzi.tres",
 	&"magnum44": "res://data/weapons/magnum44.tres",
 	&"m32": "res://data/weapons/m32.tres",
@@ -42,7 +42,7 @@ const FIREARM_DATA_PATHS: Dictionary[StringName, String] = {
 
 const FIREARM_GUN_PATHS: Dictionary[StringName, String] = {
 	&"type56": "res://assets/weapons/snatched/type56_fp.gltf",
-	&"pump": "res://assets/weapons/snatched/mossberg500_fp.gltf",
+	&"saiga12k": "res://assets/weapons/saiga12k/saiga12k.gltf",
 	&"smg": "res://assets/weapons/snatched/uzi_fp.gltf",
 	&"magnum44": "res://assets/weapons/magnum44/magnum44.gltf",
 	&"m32": "res://assets/weapons/m32/m32.gltf",
@@ -50,7 +50,7 @@ const FIREARM_GUN_PATHS: Dictionary[StringName, String] = {
 
 const FIREARM_ARMS_PATHS: Dictionary[StringName, String] = {
 	&"type56": "res://assets/characters/fp_arms_saiga/fp_arms_saiga.gltf",
-	&"pump": "res://assets/characters/fp_arms_spas12/fp_arms_spas12.gltf",
+	&"saiga12k": "res://assets/characters/fp_arms_saiga/fp_arms_saiga.gltf",
 	&"smg": "res://assets/characters/fp_arms_mp5/fp_arms_mp5.gltf",
 	&"magnum44": "res://assets/characters/fp_arms/fp_arms.gltf",
 	&"m32": "res://assets/characters/fp_arms_mg42/fp_arms_mg42.gltf",
@@ -58,13 +58,14 @@ const FIREARM_ARMS_PATHS: Dictionary[StringName, String] = {
 
 const FIREARM_VM_PATHS: Dictionary[StringName, String] = {
 	&"type56": "res://data/player/viewmodel_type56.tres",
-	&"pump": "res://data/player/viewmodel_mossberg500.tres",
+	&"saiga12k": "res://data/player/viewmodel_saiga.tres",
 	&"smg": "res://data/player/viewmodel_uzi.tres",
 	&"magnum44": "res://data/player/viewmodel_magnum44.tres",
 	&"m32": "res://data/player/viewmodel_m32.tres",
 }
 
 const FIREARM_SHORT_DRAW: Dictionary[StringName, bool] = {
+	&"saiga12k": true,
 	&"magnum44": true,
 	&"m32": true,
 }

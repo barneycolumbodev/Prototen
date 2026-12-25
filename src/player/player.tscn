@@ -5,7 +5,7 @@
 [ext_resource type="Resource" path="res://data/player/viewmodel_pistol57.tres" id="3_vmcfg"]
 [ext_resource type="Script" path="res://src/weapons/player_weapon.gd" id="6_weapon"]
 [ext_resource type="Resource" path="res://data/player/viewmodel_mg42.tres" id="7_vmmg"]
-[ext_resource type="Resource" path="res://data/player/viewmodel_saiga.tres" id="10_vmsaiga"]
+[ext_resource type="Resource" path="res://data/player/viewmodel_mossberg500.tres" id="10_vmmossberg"]
 [ext_resource type="Resource" path="res://data/player/viewmodel_rail.tres" id="13_vmrail"]
 [ext_resource type="Resource" path="res://data/player/viewmodel_m14p.tres" id="16_vmm14"]
 [ext_resource type="Resource" path="res://data/player/viewmodel_mp5.tres" id="19_vmmp5"]
@@ -52,11 +52,11 @@ script = ExtResource("2_rig")
 config = ExtResource("7_vmmg")
 model_paths = PackedStringArray("res://assets/weapons/mg42/mg42.gltf", "res://assets/characters/fp_arms_mg42/fp_arms_mg42.gltf")
 
-[node name="ViewmodelSaiga" type="Node3D" parent="Head/Camera3D"]
+[node name="ViewmodelMossberg" type="Node3D" parent="Head/Camera3D"]
 visible = false
 script = ExtResource("2_rig")
-config = ExtResource("10_vmsaiga")
-model_paths = PackedStringArray("res://assets/weapons/saiga12k/saiga12k.gltf", "res://assets/characters/fp_arms_saiga/fp_arms_saiga.gltf")
+config = ExtResource("10_vmmossberg")
+model_paths = PackedStringArray("res://assets/weapons/mossberg500/mossberg500.gltf", "res://assets/characters/fp_arms_spas12/fp_arms_spas12.gltf")
 
 [node name="ViewmodelRail" type="Node3D" parent="Head/Camera3D"]
 visible = false

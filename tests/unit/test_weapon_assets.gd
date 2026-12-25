@@ -70,6 +70,7 @@ func test_textures_are_vram_compressed() -> void:
 	for prefix: String in ["res://assets/weapons/pistol_57/textures/pistol_57", "res://assets/characters/fp_arms/textures/fp_arms",
 			"res://assets/weapons/mg42/textures/mg42", "res://assets/characters/fp_arms_mg42/textures/fp_arms_mg42",
 			"res://assets/weapons/saiga12k/textures/saiga12k", "res://assets/characters/fp_arms_saiga/textures/fp_arms_saiga",
+			"res://assets/weapons/mossberg500/textures/mossberg500",
 			"res://assets/weapons/rail_carbine/textures/rail_carbine",
 			"res://assets/characters/fp_arms_rail/textures/fp_arms_rail",
 			"res://assets/weapons/m14p/textures/m14p", "res://assets/characters/fp_arms_m14p/textures/fp_arms_m14p",
@@ -84,8 +85,8 @@ func test_textures_are_vram_compressed() -> void:
 			"res://assets/characters/fp_arms_governor/textures/fp_arms_governor",
 			"res://assets/characters/operative/textures/operative", "res://assets/characters/operative/textures/operative_head"]:
 		for name: String in ["basecolor", "orm", "normal", "emission"]:
-			if prefix.ends_with("operative_head") and name == "emission":
-				continue   # the bare head has no lights
+			if name == "emission" and (prefix.ends_with("operative_head") or prefix.ends_with("mossberg500")):
+				continue   # the bare head and the pump gun have no lights
 			var cfg: ConfigFile = ConfigFile.new()
 			var path: String = "%s_%s.png.import" % [prefix, name]
 			assert_eq(cfg.load(path), OK, path)
@@ -381,7 +382,7 @@ func test_m14p_arms_budget() -> void:
 
 
 func test_every_gun_has_a_wheel_icon() -> void:
-	for path: String in ["pistol_57", "mg42", "saiga12k", "rail_carbine", "m14p", "mp5", "glock22", "m32", "governor",
+	for path: String in ["pistol_57", "mg42", "mossberg500", "rail_carbine", "m14p", "mp5", "glock22", "m32", "governor",
 			"slagger", "aug", "spas12", "magnum44", "mp40", "bolter", "fenrir", "hati", "kestrel", "flamethrower", "ironstave"]:
 		var d: WeaponData = load("res://data/weapons/%s.tres" % path) as WeaponData
 		assert_not_null(d.icon, "%s has a weapon wheel icon" % path)

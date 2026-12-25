@@ -13,7 +13,7 @@ extends Node
 ##   --capture-tuning           open the gun tuning menu before shooting
 ##   --capture-strike=<frames>  R3 strike, then the active shot that many frames later
 ##   --capture-weapon=<name>    put this gun in the player's hands first (display name, "_" for spaces;
-##                              an enemy's you'd snatch by its id: smg, type56, pump, magnum44, m32)
+##                              an enemy's you'd snatch by its id: smg, type56, saiga12k, magnum44, m32)
 ##   --capture-ads              hold aim down sights for the active shot
 ##   --capture-views[=<json>]   the map's fixed views instead (FixedViews; tools/views.sh)
 ##   --set=<setting>=<value>    a Settings value for this run only, e.g. --set=picture=1

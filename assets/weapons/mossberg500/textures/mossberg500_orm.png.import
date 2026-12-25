@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c16xymtfwdlyn"
-path.s3tc="res://.godot/imported/pump_orm.png-71e9c1c468f2fb0ca63eed959f76dd1d.s3tc.ctex"
-path.etc2="res://.godot/imported/pump_orm.png-71e9c1c468f2fb0ca63eed959f76dd1d.etc2.ctex"
+uid="uid://c5b8p8lrfh578"
+path.s3tc="res://.godot/imported/mossberg500_orm.png-f6f09874a2a1c4ad0c21ed818f44c116.s3tc.ctex"
+path.etc2="res://.godot/imported/mossberg500_orm.png-f6f09874a2a1c4ad0c21ed818f44c116.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/weapons/enemy/textures/pump_orm.png"
-dest_files=["res://.godot/imported/pump_orm.png-71e9c1c468f2fb0ca63eed959f76dd1d.s3tc.ctex", "res://.godot/imported/pump_orm.png-71e9c1c468f2fb0ca63eed959f76dd1d.etc2.ctex"]
+source_file="res://assets/weapons/mossberg500/textures/mossberg500_orm.png"
+dest_files=["res://.godot/imported/mossberg500_orm.png-f6f09874a2a1c4ad0c21ed818f44c116.s3tc.ctex", "res://.godot/imported/mossberg500_orm.png-f6f09874a2a1c4ad0c21ed818f44c116.etc2.ctex"]
 
 [params]
 

@@ -207,7 +207,7 @@ var arrow: ArrowData
 @export_range(0.0, 1.0) var lever_hand_follow: float = 0.8
 
 @export_group("Pump action")
-## A pump action (the SPAS-12, pump only): `pump_delay` after the shot the
+## A pump action (the SPAS-12, the Mossberg 500): `pump_delay` after the shot the
 ## gun comes up, muzzle high (`pump_raise_deg`: x roll, y yaw, z muzzle rise,
 ## about `grip_pivot`; `pump_raise_offset` camera space), the fore-end
 ## (node "pump", the support arm "support_arm" with it, the bolt "bolt" too)
@@ -332,7 +332,7 @@ var arrow: ArrowData
 ## The optic is part of the gun (the AUG's 1.5x scope): aiming always goes
 ## through it with the values above, no shell type needed.
 @export var integral_optic: bool = false
-## What the HUD scope view draws: &"chevron" (the Saiga slug optic's ranging
+## What the HUD scope view draws: &"chevron" (a slug optic's ranging
 ## reticle), &"ring" (AUG) or &"mil" (Kestrel rangefinder).
 @export var scope_reticle: StringName = &"chevron"
 ## Ring reticle: angular diameter (degrees of true field) and how much of the
@@ -573,6 +573,9 @@ var arrow: ArrowData
 ## Sfx bank prefix for this gun's sounds ("mg42_" plays mg42_shot, mg42_mag_in...).
 ## Banks the prefix doesn't have fall back to the plain names.
 @export var sound_prefix: String = ""
+## Another gun's prefix, for what this one has no recording of (loading, the
+## pump, a dry click): the Mossberg 500 works like the SPAS-12.
+@export var handling_sounds: String = ""
 @export_range(-30.0, 6.0) var shot_volume_db: float = 0.0
 ## Shortest gap between room tails (automatic fire would stack dozens).
 @export_range(0.0, 1.0) var tail_interval: float = 0.0

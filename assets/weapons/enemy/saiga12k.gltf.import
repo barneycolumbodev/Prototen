@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://c21u3eux0xucj"
-path="res://.godot/imported/mossberg500_fp.gltf-a629c849524ad7ac723765e8e924f2f4.scn"
+uid="uid://ojssqeg0lesw"
+path="res://.godot/imported/saiga12k.gltf-5736d22500d357ec751d90fdc285c7ca.scn"
 
 [deps]
 
-source_file="res://assets/weapons/snatched/mossberg500_fp.gltf"
-dest_files=["res://.godot/imported/mossberg500_fp.gltf-a629c849524ad7ac723765e8e924f2f4.scn"]
+source_file="res://assets/weapons/enemy/saiga12k.gltf"
+dest_files=["res://.godot/imported/saiga12k.gltf-5736d22500d357ec751d90fdc285c7ca.scn"]
 
 [params]
 

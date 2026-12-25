@@ -27,7 +27,7 @@ args = ap.parse_args(argv)
 GUNS = {
     "pistol_57": "assets/weapons/pistol_57/pistol_57.gltf",
     "mg42": "assets/weapons/mg42/mg42.gltf",
-    "saiga12k": "assets/weapons/saiga12k/saiga12k.gltf",
+    "mossberg500": "assets/weapons/mossberg500/mossberg500.gltf",
     "rail_carbine": "assets/weapons/rail_carbine/rail_carbine.gltf",
     "m14p": "assets/weapons/m14p/m14p.gltf",
     "mp5": "assets/weapons/mp5/mp5.gltf",

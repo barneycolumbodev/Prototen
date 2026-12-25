@@ -64,7 +64,7 @@ const ENTRIES: Array[Dictionary] = [
 		"source": "https://freesound.org/people/Pacifici/sounds/351226/",
 		"license": "CC0 1.0",
 		"license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-		"changes": "Cut into strokes back and forward for the snatched Mossberg 500, with awrmacd's Freesound 387190.",
+		"changes": "Cut into strokes back and forward for the Mossberg 500, with awrmacd's Freesound 387190.",
 	},
 	{
 		"sample": &"uzi_shot",

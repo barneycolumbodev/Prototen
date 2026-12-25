@@ -15,12 +15,12 @@
 	"nodes":[
 		{
 			"mesh":0,
-			"name":"pump"
+			"name":"saiga12k"
 		}
 	],
 	"materials":[
 		{
-			"name":"pump",
+			"name":"saiga12k",
 			"normalTexture":{
 				"index":0
 			},
@@ -39,7 +39,7 @@
 	],
 	"meshes":[
 		{
-			"name":"pump",
+			"name":"saiga12k",
 			"primitives":[
 				{
 					"attributes":{
@@ -71,91 +71,91 @@
 	"images":[
 		{
 			"mimeType":"image/png",
-			"name":"pump_normal",
-			"uri":"textures/pump_normal.png"
+			"name":"saiga12k_tp_normal",
+			"uri":"textures/saiga12k_tp_normal.png"
 		},
 		{
 			"mimeType":"image/png",
-			"name":"pump_orm",
-			"uri":"textures/pump_orm.png"
+			"name":"saiga12k_tp_orm",
+			"uri":"textures/saiga12k_tp_orm.png"
 		},
 		{
 			"mimeType":"image/png",
-			"name":"pump_basecolor",
-			"uri":"textures/pump_basecolor.png"
+			"name":"saiga12k_tp_basecolor",
+			"uri":"textures/saiga12k_tp_basecolor.png"
 		}
 	],
 	"accessors":[
 		{
 			"bufferView":0,
 			"componentType":5126,
-			"count":2782,
+			"count":7880,
 			"max":[
-				0.6320000290870667,
-				0.10119999945163727,
-				0.023975718766450882
+				0.676800012588501,
+				0.09826542437076569,
+				0.03392823785543442
 			],
 			"min":[
-				-0.0560000017285347,
-				-0.066600002348423,
-				-0.023975741118192673
+				-0.29044419527053833,
+				-0.18758851289749146,
+				-0.04937415570020676
 			],
 			"type":"VEC3"
 		},
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":2782,
+			"count":7880,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":2782,
+			"count":7880,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":3,
 			"componentType":5126,
-			"count":2782,
+			"count":7880,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":4,
 			"componentType":5123,
-			"count":6324,
+			"count":14649,
 			"type":"SCALAR"
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":33384,
+			"byteLength":94560,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":33384,
-			"byteOffset":33384,
+			"byteLength":94560,
+			"byteOffset":94560,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":22256,
-			"byteOffset":66768,
+			"byteLength":63040,
+			"byteOffset":189120,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":44512,
-			"byteOffset":89024,
+			"byteLength":126080,
+			"byteOffset":252160,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":12648,
-			"byteOffset":133536,
+			"byteLength":29298,
+			"byteOffset":378240,
 			"target":34963
 		}
 	],
@@ -167,8 +167,8 @@
 	],
 	"buffers":[
 		{
-			"byteLength":146184,
-			"uri":"pump.bin"
+			"byteLength":407540,
+			"uri":"saiga12k.bin"
 		}
 	]
 }

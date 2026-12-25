@@ -87,7 +87,7 @@ func test_fuel_poured_unlit_waits_for_a_flame_and_the_fire_spreads() -> void:
 	assert_eq(fire.lit_pools(), 0, "nothing burns yet")
 	assert_eq(e.health, hp)
 	var breath: AmmoData = load("res://data/weapons/ammo/dragons_breath.tres") as AmmoData
-	var shell: WeaponData = breath.apply_to(load("res://data/weapons/saiga12k.tres") as WeaponData)
+	var shell: WeaponData = breath.apply_to(load("res://data/weapons/mossberg500.tres") as WeaponData)
 	Ballistics.fire(shell, Vector3(-3.0, 1.0, -1.0), Vector3.DOWN, player)
 	await wait_physics_frames(3)
 	assert_between(fire.lit_pools(), 1, 3, "Dragon's Breath into the near end lights it there")

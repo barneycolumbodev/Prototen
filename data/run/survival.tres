@@ -10,7 +10,7 @@
 [ext_resource type="Resource" path="res://data/player/body_default.tres" id="e8"]
 [ext_resource type="Resource" path="res://data/weapons/pistol_57.tres" id="e9"]
 [ext_resource type="Resource" path="res://data/weapons/mp5.tres" id="e10"]
-[ext_resource type="Resource" path="res://data/weapons/saiga12k.tres" id="e11"]
+[ext_resource type="Resource" path="res://data/weapons/mossberg500.tres" id="e11"]
 [ext_resource type="Resource" path="res://data/weapons/glock22.tres" id="e12"]
 [ext_resource type="Resource" path="res://data/weapons/m14p.tres" id="e13"]
 [ext_resource type="Resource" path="res://data/weapons/mg42.tres" id="e14"]
@@ -120,7 +120,7 @@ tags = Array[StringName]([&"close", &"heavy"])
 weight = 1.0
 min_wave = 1
 boss_only = false
-blurb = "Semi-auto 12-gauge. Buck, slugs or Dragon's Breath on D-pad up."
+blurb = "Mossberg 500, a 12-gauge pump: six and one. Buck, slugs or Dragon's Breath on D-pad up."
 
 [sub_resource type="Resource" id="item_3"]
 script = ExtResource("e2")
@@ -192,7 +192,7 @@ tags = Array[StringName]([&"close", &"heavy"])
 weight = 1.0
 min_wave = 2
 boss_only = false
-blurb = "SPAS-12, pump only: slower than the Saiga, but every shell hits harder, flies further and groups tighter."
+blurb = "SPAS-12, pump only: buckshot and nothing else, but more of it. Slower than the Mossberg, harder, further and tighter."
 
 [sub_resource type="Resource" id="item_11"]
 script = ExtResource("e2")
@@ -1045,7 +1045,7 @@ starter_actives = Array[ExtResource("e6")]([ExtResource("e40"), ExtResource("e30
 primary_tag = &"mobility"
 secondary_tag = &"close"
 core_chain = Array[StringName]([&"vj4_vector_thrusters", &"kd4_gyro_knees", &"fr2_modular_rails", &"pd6_piledriver", &"km1_kinetic_dynamo", &"ql2_mag_holsters", &"af1_aero_shroud", &"sp6_sprint_pistons", &"ft1_fast_twitch", &"sr7_stim_reservoir"])
-recommended_weapons = Array[StringName]([&"mp5", &"glock22", &"saiga12k", &"aug"])
+recommended_weapons = Array[StringName]([&"mp5", &"glock22", &"mossberg500", &"aug"])
 badge_color = Color(0.32, 0.78, 1.0, 1.0)
 
 [sub_resource type="Resource" id="doctrine_2"]
@@ -1057,7 +1057,7 @@ starter_actives = Array[ExtResource("e6")]([ExtResource("e30"), ExtResource("e31
 primary_tag = &"close"
 secondary_tag = &"mobility"
 core_chain = Array[StringName]([&"hv3_harvester_hive", &"pd6_piledriver", &"ks2_striker_rams", &"rp2_ram_plating", &"er2_reflex_bypass", &"hm5_hydraulic_myomer", &"sr7_stim_reservoir", &"hn1_hemostatic_nanites", &"mw7_monofilament_whip"])
-recommended_weapons = Array[StringName]([&"saiga12k", &"spas12", &"magnum44", &"mp40"])
+recommended_weapons = Array[StringName]([&"mossberg500", &"spas12", &"magnum44", &"mp40"])
 badge_color = Color(0.95, 0.34, 0.3, 1.0)
 
 [sub_resource type="Resource" id="doctrine_3"]

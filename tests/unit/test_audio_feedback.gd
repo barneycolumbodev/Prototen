@@ -43,7 +43,7 @@ func test_map_has_no_range_steel() -> void:
 func test_every_firearm_has_its_own_shot() -> void:
 	var player_guns: Array[String] = ["aug", "bolter", "fenrir", "glock22", "governor", "hati", "kestrel", "m14p", "m32",
 		"magnum44", "mg42", "mp5", "mp40", "pistol_57", "saiga12k", "spas12",
-		"snatched/mossberg500", "snatched/type56", "snatched/uzi", "ammo/fenrir_10"]
+		"mossberg500", "snatched/type56", "snatched/uzi", "ammo/fenrir_10"]
 	var seen: Dictionary = {}
 	for gun: String in player_guns:
 		var data: WeaponData = load("res://data/weapons/%s.tres" % gun) as WeaponData
@@ -56,12 +56,12 @@ func test_every_firearm_has_its_own_shot() -> void:
 		assert_false(seen.has(shot), "%s shares no bank" % gun)
 		seen[shot] = true
 	var incendiary: AmmoData = preload("res://data/weapons/ammo/dragons_breath.tres")
-	var shell: WeaponData = incendiary.apply_to(preload("res://data/weapons/saiga12k.tres"))
+	var shell: WeaponData = incendiary.apply_to(preload("res://data/weapons/mossberg500.tres"))
 	for cue: StringName in [&"shot", &"tail"]:
 		var bank: StringName = Sfx.weapon_bank(shell, cue)
 		assert_eq(String(bank), "saiga_db_" + String(cue))
 		assert_gt(Sfx.bank(bank).size(), 0)
-	for gun: String in ["type56", "smg", "pump"]:
+	for gun: String in ["type56", "smg", "saiga12k"]:
 		var data: WeaponData = load("res://data/enemies/weapons/%s.tres" % gun) as WeaponData
 		assert_gt(Sfx.bank(StringName("enemy_" + data.sound_prefix + "shot")).size(), 0, "enemy %s shot loads" % gun)
 

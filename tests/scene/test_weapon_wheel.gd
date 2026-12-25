@@ -78,7 +78,7 @@ func test_guns_are_grouped_by_category() -> void:
 	assert_eq(PlayerWeapon.wheel_categories(), 6)
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.PISTOLS)), PackedStringArray(["Five-seveN SR", "Glock 22 (switch)", "Model 629"]))
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.SMGS)), PackedStringArray(["MP5/SD-L", "MP40"]))
-	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.SHOTGUNS)), PackedStringArray(["Saiga-12K", "SPAS-12"]))
+	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.SHOTGUNS)), PackedStringArray(["Mossberg 500", "SPAS-12"]))
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.RIFLES)), PackedStringArray(["M14/P", "The Governor", "AUG A1", "SCAR-UH Fenrir"]))
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.HEAVY)), PackedStringArray(["MG42/A", "M32A1 MGL", "AMR-50 Kestrel"]))
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.SPECIAL)), PackedStringArray(["RC-6 Lance", "SL-9 Slagger", "Bolter", "Type 1-1 Flamethrower", "WB-4 Ironstave"]))
@@ -171,14 +171,14 @@ func test_every_gun_is_on_the_wheel() -> void:
 	var names: PackedStringArray = PackedStringArray()
 	for s: PlayerWeapon.Slot in weapon.slots:
 		names.append(s.data.display_name)
-	for want: String in ["Five-seveN SR", "MG42/A", "Saiga-12K", "RC-6 Lance", "M14/P", "MP5/SD-L", "M32A1 MGL"]:
+	for want: String in ["Five-seveN SR", "MG42/A", "Mossberg 500", "RC-6 Lance", "M14/P", "MP5/SD-L", "M32A1 MGL"]:
 		assert_true(names.has(want), "%s in the loadout %s" % [want, names])
 
 
 func test_tap_y_swaps_to_the_previous_gun_and_back() -> void:
 	var rail: int = weapon.index_of("RC-6 Lance")
 	weapon.select_now(rail)
-	weapon.select_now(weapon.index_of("Saiga-12K"))
+	weapon.select_now(weapon.index_of("Mossberg 500"))
 	weapon.script_wheel(true)
 	await _frames()
 	weapon.script_wheel(false)
@@ -194,10 +194,10 @@ func test_hold_y_opens_the_wheel_slows_time_and_the_stick_picks() -> void:
 	assert_true(weapon.wheel_open, "holding Y opens the wheel")
 	assert_almost_eq(Engine.time_scale, weapon.wheel_config.time_scale, 0.01, "game slowed")
 	assert_true(player.look_blocked, "the right stick picks instead of looking")
-	var target: int = weapon.index_of("Saiga-12K")
+	var target: int = weapon.index_of("Mossberg 500")
 	await _point_at(WeaponData.WheelCategory.SHOTGUNS)
 	assert_eq(weapon.wheel_category, WeaponData.WheelCategory.SHOTGUNS, "stick points at the shotguns")
-	assert_eq(weapon.wheel_pick, target, "the Saiga is the shotgun shown")
+	assert_eq(weapon.wheel_pick, target, "the Mossberg is the shotgun shown")
 	# Firing is held while the wheel is up.
 	var loaded: int = weapon.mechanism.loaded()
 	Input.action_press(&"fire")
@@ -211,7 +211,7 @@ func test_hold_y_opens_the_wheel_slows_time_and_the_stick_picks() -> void:
 	assert_false(player.look_blocked)
 	assert_almost_eq(player.pitch, start_pitch, 0.0001)
 	await wait_seconds(weapon.loadout[0].holster_time + weapon.loadout[target].draw_time + 0.2)
-	assert_eq(weapon.data.display_name, "Saiga-12K", "letting go draws the pick")
+	assert_eq(weapon.data.display_name, "Mossberg 500", "letting go draws the pick")
 
 
 func test_releasing_on_the_gun_in_hand_keeps_it() -> void:
@@ -243,7 +243,7 @@ func test_reticle_is_seaglass_and_turns_crimson_over_an_enemy() -> void:
 
 func test_shotgun_reticle_is_a_circle_and_a_dot_with_slugs() -> void:
 	assert_eq(_reticle_shape(), 0, "pistol: cross")
-	weapon.select_now(weapon.index_of("Saiga-12K"))
+	weapon.select_now(weapon.index_of("Mossberg 500"))
 	await wait_physics_frames(2)
 	await get_tree().process_frame
 	assert_eq(_reticle_shape(), 1, "buck: circle")

@@ -1,7 +1,6 @@
-"""The Mossberg 500's surface, worked out on its baked maps (raw_assets/_lib/fieldwear.py), for the player's and the enemy's.
+"""The Mossberg 500's surface, worked out on its baked maps (raw_assets/_lib/fieldwear.py).
 
-  python3 raw_assets/weapons/mossberg500/finish.py --maps <dir>/fp --out assets/weapons/snatched/textures --name pump_fp [--fast]
-  python3 raw_assets/weapons/mossberg500/finish.py --maps <dir>/tp --out assets/weapons/enemy/textures --name pump --size 1024
+  python3 raw_assets/weapons/mossberg500/finish.py --maps <dir> --out assets/weapons/mossberg500/textures [--fast]
 
 Whose is it?   A shopkeeper's, eight years on two nails under the counter. A nephew bolted the ghost ring and the forend
                on. The man who came for the protection money left with it.
@@ -20,7 +19,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../
 from fieldwear import Surface, mix, ramp
 
 opt = lambda name, default: sys.argv[sys.argv.index(name) + 1] if name in sys.argv else default
-NAME, SIZE, FAST = opt("--name", "pump_fp"), int(opt("--size", 2048)), "--fast" in sys.argv
+NAME, SIZE, FAST = opt("--name", "mossberg500"), int(opt("--size", 2048)), "--fast" in sys.argv
 TUBE, DROP = 28.5, 6.           # the magazine's axis below the bore; how much lower than the frame's origin the gun hangs
 P = .001                        # build.py measures in millimetres: u along the bore, v down from it
 at = lambda u, v, y=0.: (u * P, y * P, -(v + DROP) * P)
@@ -82,11 +81,11 @@ palm = np.clip(gun.zone(at(-62, 85), box(60, 62, 40)) + gun.zone(at(330, 34), bo
 alu, silver = np.array((.46, .452, .440), np.float32), np.array((.36, .352, .338), np.float32)
 base = k({"Receiver": (.0180, .0190, .0214), "Stamp": (.0180, .0190, .0214), "Barrel": (.0330, .0352, .0405), "Tube": (.0350, .0370, .0420),
           "Guard": (.0132, .0135, .0145), "Bar": (.42, .413, .40), "Bolt": (.33, .325, .315), "Steel": (.085, .085, .086), "Safety": (.0145, .0148, .0158),
-          "Sight": (.0190, .0196, .0212), "Grip": (.0132, .0135, .0145), "Fore": (.0140, .0143, .0152), "Brass": (.74, .50, .190),
+          "Sight": (.0190, .0196, .0212), "Grip": (.0132, .0135, .0145), "Fore": (.0140, .0143, .0152), "Brass": (.74, .50, .190), "Rim": (.60, .42, .18), "Hull": (.36, .030, .022),
           "Red": (.42, .010, .006), "Dark": (.003, .003, .003)})
 rough = k({"Receiver": .385, "Stamp": .385, "Barrel": .345, "Tube": .37, "Guard": .50, "Bar": .27, "Bolt": .24, "Steel": .36, "Safety": .50, "Sight": .50,
-           "Grip": .60, "Fore": .58, "Brass": .24, "Red": .42, "Dark": .9})
-metal = k({"Receiver": .55, "Stamp": .55, "Barrel": .95, "Tube": .92, "Bar": 1., "Bolt": 1., "Steel": 1., "Sight": .75, "Brass": 1.})
+           "Grip": .60, "Fore": .58, "Brass": .24, "Rim": .30, "Hull": .42, "Red": .42, "Dark": .9})
+metal = k({"Receiver": .55, "Stamp": .55, "Barrel": .95, "Tube": .92, "Bar": 1., "Bolt": 1., "Steel": 1., "Sight": .75, "Brass": 1., "Rim": 1.})
 height = np.zeros(len(u), np.float32)
 
 # ---------------------------------------------------------------- the receiver: a casting, blasted, anodised black
@@ -187,7 +186,7 @@ base, rough, metal = mix(base, (.165, .162, .155), .80 * stamp * (.85 + .1 * mid
 soot = .85 * ramp(u, 578, 598) * (np.hypot(w, v) < 14) + .40 * gun.zone(at(96, 0, -16), box(46, 20, 9)) + .8 * is_("Receiver") * (w > -13) * (w < 11) * gun.zone(at(96, 2), box(40, 13, 16))
 soot = np.clip(soot * (.55 + .15 * mid + 1.2 * (grunge - .25)), 0, .85) * np.clip(steel + anod, 0, 1)
 base, rough, metal = mix(base, (.010, .0095, .0090), soot), mix(rough, .74, soot), metal * (1 - .6 * soot)
-grime = ramp(gun.cavity + .10 * mid + .22 * (grunge - .29), .40, .86) * np.where(is_("Dark", "Red", "Brass"), .3, 1.)
+grime = ramp(gun.cavity + .10 * mid + .22 * (grunge - .29), .40, .86) * np.where(is_("Dark", "Red", "Brass", "Rim", "Hull"), .3, 1.)
 base, rough, metal = mix(base, (.0092, .0087, .0078), .72 * grime), mix(rough, .66, .7 * grime), metal * (1 - .5 * grime)
 rust = (blued | black | small) * ramp(gun.cavity * .75 + .40 * nicks + .16 * mid + .15 * broad + .5 * (grunge - .29) - .35 * rub, .74, 1.12)
 base, rough, metal = mix(base, (.060, .032, .018), .50 * rust), mix(rough, .80, .8 * rust), metal * (1 - .8 * rust)

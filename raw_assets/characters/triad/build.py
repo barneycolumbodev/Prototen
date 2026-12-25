@@ -2185,7 +2185,7 @@ if args.out:
 # ====================================================================== previews
 def import_guns():
     guns = {}
-    for name in ("type56", "pump", "smg", "hatchet", "cleaver", "m14", "glock"):
+    for name in ("type56", "saiga12k", "smg", "hatchet", "cleaver", "m14", "glock"):
         path = os.path.join(args.guns, f"{name}.gltf")
         if not os.path.exists(path):
             continue
@@ -2260,7 +2260,7 @@ def sheet(paths, cols, out):
 
 
 POSE_SHOTS = [("aim", 0, "type56"), ("idle", 0, "type56"), ("walk_f", 6, "type56"), ("run", 5, "type56"),
-              ("crouch_aim", 0, "pump"), ("cover", 0, "type56"), ("blind_fire", 0, "smg"), ("reload", 30, "type56"),
+              ("crouch_aim", 0, "saiga12k"), ("cover", 0, "type56"), ("blind_fire", 0, "smg"), ("reload", 30, "type56"),
               ("stumble", 12, "type56"), ("gut", 0, "smg"), ("crawl", 18, None), ("surrender", 0, None),
               ("flee", 5, None), ("cower", 0, None), ("choked", 0, None), ("choked", 12, None), ("melee_ready", 0, "hatchet"), ("melee_run", 5, "hatchet"),
               ("chop", 9, "hatchet"), ("chop", 14, "hatchet"), ("chop", 17, "cleaver"), ("vault", 10, "cleaver"),

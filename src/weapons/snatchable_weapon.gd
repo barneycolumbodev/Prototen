@@ -21,7 +21,7 @@ void fragment() {
 ## Weapon registry: scene basename -> weapon_id, and weapon_id -> HUD label.
 const WEAPON_IDS: Dictionary[String, StringName] = {
 	"type56": &"type56",
-	"pump": &"pump",
+	"saiga12k": &"saiga12k",
 	"smg": &"smg",
 	"magnum44": &"magnum44",
 	"m32": &"m32",
@@ -30,7 +30,7 @@ const WEAPON_IDS: Dictionary[String, StringName] = {
 }
 const WEAPON_LABELS: Dictionary[StringName, String] = {
 	&"type56": "TYPE 56",
-	&"pump": "MOSSBERG 500",
+	&"saiga12k": "SAIGA-12K",
 	&"smg": "UZI",
 	&"magnum44": ".44 MAGNUM",
 	&"m32": "M32A1",

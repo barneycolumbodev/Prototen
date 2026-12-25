@@ -2,7 +2,7 @@ extends GutTest
 ## The triad's weapons traced from photos (docs/design.md §5.6c), the Grenadier
 ## (§8.8d) and the Enforcer (§8.8e).
 
-const GUNS: Array[String] = ["type56", "pump", "smg", "hatchet", "cleaver", "m32", "magnum44"]
+const GUNS: Array[String] = ["type56", "saiga12k", "smg", "hatchet", "cleaver", "m32", "magnum44"]
 
 var room: TestRoom
 var player: Player

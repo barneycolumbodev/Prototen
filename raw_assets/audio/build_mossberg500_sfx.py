@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The Mossberg 500's pump, from two real Mossbergs being racked (CC0; see CREDITS.md).
 
-Owner, 2026-12-25: "like a satisfying pump". Until then the stolen shotgun borrowed the SPAS-12's rack.
+Owner, 2026-12-25: "like a satisfying pump". Until then it borrowed the SPAS-12's rack.
 
 Sources (raw_assets/audio/fetched/mossberg/):
 - "shotgun_rack.wav" (Freesound 351226, Pacifici): a 590A1 racked once, close, loud and heavy. The body of every stroke.
@@ -9,7 +9,7 @@ Sources (raw_assets/audio/fetched/mossberg/):
   on top each time, so no two pumps sound the same.
 Each stroke is laid over the other on its hard stop, then given weight with its own low end at half speed (a phone can't
 play a real action's thud). The stop of the back stroke and the lock of the forward one sit LEAD seconds into the files:
-data/weapons/snatched/mossberg500.tres starts them that much early.
+data/weapons/mossberg500.tres starts them that much early.
 
 Usage: python3 raw_assets/audio/build_mossberg500_sfx.py [out_dir]  (default assets/audio/sfx)
 """

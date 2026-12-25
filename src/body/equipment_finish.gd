@@ -19,7 +19,7 @@ const PAINTED: Dictionary[String, float] = {
 	"hati": 0.12,
 	"smg_fp": 0.12,
 	"type56_fp": 0.12,
-	"pump_fp": 0.12,
+	"mossberg500": 0.12,
 	"slagger": 0.12,
 	"saiga12k": 0.12,
 }

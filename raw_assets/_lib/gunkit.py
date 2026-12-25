@@ -460,10 +460,11 @@ def split(low, names):
 
 
 def produce(groups, detail, stem, path, finish_py, maps, bake_size, tex_size, shift=(0, 0, 0), one_mesh="",
-            boost=None, closeup=None, cage=.0009, ray=.0032, margin=.0014, lamps=0., pivots=None):
+            boost=None, closeup=None, cage=.0009, ray=.0032, margin=.0014, lamps=0., pivots=None, parents=None):
     """Builds, bakes, finishes and exports one version. `stem` names the maps and the material; `one_mesh` joins the
     parts under that name (an enemy's gun is one draw); `lamps` is how bright its emission map shines, if it has one; `pivots` gives a part its
-    own origin, {name: (x, y, z)} in metres, for the game to turn it about."""
+    own origin, {name: (x, y, z)} in metres, for the game to turn it about; `parents` hangs a part on another, {child:
+    parent}, so they move as one."""
     hi, lo = assemble(groups, hs.HIGH), assemble(groups, detail)
     cull(lo)
     bake.unwrap(lo, boost=boost, angle_deg=38, margin=margin, closeup=closeup)
@@ -489,6 +490,10 @@ def produce(groups, detail, stem, path, finish_py, maps, bake_size, tex_size, sh
             ob.data.transform(Matrix.Translation([-c for c in at]))
             ob.location = at
         ob.modifiers.new("export_faces", "TRIANGULATE")
+    by_name = {ob.name: ob for ob in out}
+    for child, parent in (parents or {}).items():
+        by_name[child].parent = by_name[parent]
+        by_name[child].location -= by_name[parent].location
     bake.export_gltf_many(out, path)
     return out
 

@@ -1,4 +1,6 @@
-"""The tactical Mossberg 500 (docs/design.md 5.6c): the Bruiser's shotgun, and what you hold after a Snatch.
+"""The tactical Mossberg 500 (docs/design.md 4.21): your pump gun, next to the SPAS-12.
+
+Made as the Bruiser's, and the one you took off him; yours for good the same day (owner, 2026-12-25), with a shell to load.
 
 Owner, 2026-12-25, of the Remington 870 that was here for an evening: "way too similar for the spa[s] ... go for more
 something like a tactical Mossberg 500 with like a bead in the front as the sight and like a nice iron sight and like a
@@ -17,14 +19,13 @@ when it's off. Behind it a hollow plastic pistol grip on one long bolt, its pane
 barrel is plain steel tube, a lug under it takes a knurled nut on the magazine. Two action bars, not one. The forend is
 glass-filled nylon with a stop at each end for the hand. The bead is turned brass; ours stands on a steel ramp, up on
 the line of the ghost ring.
-Ours: an 18.5 inch barrel, five in the tube and one in the chamber (the six the game gives you).
+Ours: an 18.5 inch barrel; the tube is a real one's length, though the game puts six in it.
 The hands were made for a grip 6 mm lower than this one (fp_arms_spas12), so the whole gun hangs DROP lower.
 
 From the project root, through tools/blender.sh:
-  build.py [--only fp|tp]           bake and export both: assets/weapons/snatched/mossberg500_fp.gltf (the player's) and
-                                    assets/weapons/enemy/pump.gltf (an enemy's)
+  build.py                          bake and export assets/weapons/mossberg500/mossberg500.gltf
   build.py --maps <dir>             where the baked maps go (kept, so finish.py can run again on its own)
-  build.py --preview <dir> [--detail high|low|tp] [--views side,left,eye,rear]     flat materials, no bake (seconds)
+  build.py --preview <dir> [--detail high|low] [--views side,left,eye,rear]     flat materials, no bake (seconds)
 """
 import math
 import os
@@ -49,7 +50,6 @@ def option(name, default):
 
 DROP = 6                            # finish.py knows it too
 g.frame(0, -DROP, 1)                # one "pixel" is one millimetre
-TP_SHIFT = (.036, 0, .0708)         # the enemy rig holds it by the top of the grip
 SIDES = (-1, 1)
 HALF = 17.                          # the receiver's half width
 TUBE = 28.5                         # the magazine tube's axis under the bore
@@ -60,7 +60,7 @@ g.kinds({
     "Receiver": ((.04, .041, .043), .42, .6), "Barrel": ((.04, .041, .044), .34, 1), "Tube": ((.045, .046, .048), .4, .9),
     "Guard": ((.022, .022, .023), .5, 0), "Bar": ((.42, .42, .42), .28, 1), "Bolt": ((.3, .3, .3), .25, 1), "Steel": ((.12, .12, .12), .35, 1),
     "Safety": ((.03, .03, .03), .5, 0), "Sight": ((.03, .03, .032), .5, .6), "Grip": ((.02, .02, .021), .6, 0), "Fore": ((.02, .02, .021), .6, 0),
-    "Brass": ((.6, .42, .16), .25, 1), "Red": ((.5, .02, .012), .5, 0), "Stamp": ((.09, .09, .09), .7, .5), "Dark": ((.004, .004, .004), .9, 0),
+    "Brass": ((.6, .42, .16), .25, 1), "Rim": ((.6, .42, .16), .3, 1), "Hull": ((.4, .03, .025), .45, 0), "Red": ((.5, .02, .012), .5, 0), "Stamp": ((.09, .09, .09), .7, .5), "Dark": ((.004, .004, .004), .9, 0),
 })
 
 
@@ -369,8 +369,24 @@ def grip():
     g.slab([(-46, 38), (-15.4, 41.4), (-14.8, 47), (-14.8, 62.4), (-20, 64.4), (-26, 67), (-48, 60)], 22.6, "Grip", 1.4)
 
 
+# ---------------------------------------------------------------- a shell on its way into the tube
+SHELL = 74.                         # its rim, when it's home; the game slides it here from the hand
+
+
+def shell():
+    u = SHELL
+    g.lathe([(u, .01), (u + .1, 10.6), (u + 1.2, 11.1), (u + 2, 11.1), (u + 2.2, 10.2), (u + 16, 10.2), (u + 16.3, 9.9), (u + 16.4, .01)], TUBE, "Rim", .12, 32)
+    g.lathe([(u - .06, 2.7), (u - .03, 2.8), (u - .01, .01)], TUBE, "Steel", 0, 14)
+
+
+def hull():
+    """The plastic, in the colour of the load: the game tints it."""
+    u = SHELL
+    g.lathe([(u + 15.8, .01), (u + 15.9, 10.05), (u + 62, 10.05), (u + 64.2, 9.2), (u + 64.7, 7.4), (u + 63.4, 5.8), (u + 63.2, .01)], TUBE, "Hull", .12, 32)
+
+
 BODY = [receiver, safety, trigger_group, barrel, magazine, front_sight, rear_sight, grip]
-GROUPS = [("body", BODY), ("pump", [forend]), ("bolt", [bolt])]
+GROUPS = [("body", BODY), ("pump", [forend]), ("bolt", [bolt]), ("load_round", [shell]), ("shell_hull", [hull])]
 
 
 def closeup(c, n, name):
@@ -385,21 +401,18 @@ def closeup(c, n, name):
         f *= .5
     if name == "Dark":
         f *= .3
+    if name in ("Rim", "Hull"):
+        f *= .5
     if name == "Grip" and c.z < Z(60):
         f *= .7                     # under the hand
     return f
 
 
 if "--preview" in sys.argv:
-    d = {"high": hs.HIGH, "low": hs.LOW, "tp": g.TP}[option("--detail", "low")]
+    d = {"high": hs.HIGH, "low": hs.LOW}[option("--detail", "low")]
     ob = g.assemble(GROUPS, d)
     g.settle(ob)
     g.snapshots([ob], option("--preview", "/tmp"), option("--views", "side,left,eye,rear").split(","), d["name"])
 else:
-    maps, only = os.path.abspath(option("--maps", "/tmp/mossberg500_maps")), option("--only", "fp,tp").split(",")
-    fin_py = os.path.join(HERE, "finish.py")
-    if "fp" in only:
-        g.produce(GROUPS, hs.LOW, "pump_fp", "assets/weapons/snatched/mossberg500_fp.gltf", fin_py, maps + "/fp", 2048, 2048, closeup=closeup)
-    if "tp" in only:
-        g.produce(GROUPS, g.TP, "pump", "assets/weapons/enemy/pump.gltf", fin_py, maps + "/tp", 1024, 1024, TP_SHIFT, one_mesh="pump",
-                  cage=.0025, ray=.006, margin=.003)
+    g.produce(GROUPS, hs.LOW, "mossberg500", "assets/weapons/mossberg500/mossberg500.gltf", os.path.join(HERE, "finish.py"),
+              os.path.abspath(option("--maps", "/tmp/mossberg500_maps")), 2048, 2048, closeup=closeup, parents={"shell_hull": "load_round"})

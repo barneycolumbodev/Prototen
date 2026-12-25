@@ -2,9 +2,9 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bqnnqj7vm13lx"
-path.s3tc="res://.godot/imported/pump_fp_normal.png-75020ea615de5727da2da257aa11e68e.s3tc.ctex"
-path.etc2="res://.godot/imported/pump_fp_normal.png-75020ea615de5727da2da257aa11e68e.etc2.ctex"
+uid="uid://kc4mpb0pe6ur"
+path.s3tc="res://.godot/imported/saiga12k_tp_basecolor.png-19837f646643894bfe248a08149b7731.s3tc.ctex"
+path.etc2="res://.godot/imported/saiga12k_tp_basecolor.png-19837f646643894bfe248a08149b7731.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -12,8 +12,8 @@ metadata={
 
 [deps]
 
-source_file="res://assets/weapons/snatched/textures/pump_fp_normal.png"
-dest_files=["res://.godot/imported/pump_fp_normal.png-75020ea615de5727da2da257aa11e68e.s3tc.ctex", "res://.godot/imported/pump_fp_normal.png-75020ea615de5727da2da257aa11e68e.etc2.ctex"]
+source_file="res://assets/weapons/enemy/textures/saiga12k_tp_basecolor.png"
+dest_files=["res://.godot/imported/saiga12k_tp_basecolor.png-19837f646643894bfe248a08149b7731.s3tc.ctex", "res://.godot/imported/saiga12k_tp_basecolor.png-19837f646643894bfe248a08149b7731.etc2.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=0
 compress/channel_pack=0
 mipmaps/generate=true
 mipmaps/limit=-1

@@ -1,9 +1,10 @@
 """Triad weapons (third person), traced from photos of the real things
 (docs/design.md §5.6c): the hatchet and the Chinese cleaver; the Grenadier's
-M32A1 and the Enforcer's .44 Magnum are reduced from the player's models. The Uzi,
-the Type 56 and the pump gun (a Mossberg 500 now) were rebuilt in
-raw_assets/weapons/{uzi,type56,mossberg500}/ (2026-12-24 and 25; outlines/ and trace.py
-are from the first versions of the Uzi and the Type 56).
+M32A1, the Enforcer's .44 Magnum and the Bruiser's Saiga-12K are reduced from
+the player's models. The pump gun that used to be here became a Mossberg 500 and
+is the player's now (raw_assets/weapons/mossberg500/). The Uzi and the Type 56 were
+rebuilt in raw_assets/weapons/{uzi,type56}/ (2026-12-24; outlines/ and trace.py are
+from their first versions).
 
 Each part is the photo's own silhouette inside a region round that part,
 extruded to the real part's width (which a side photo can't show) with rounded
@@ -22,7 +23,7 @@ hand's wrist sits at x 0.25. Blades: the handle on the pistol-grip line. The
 muzzle points printed at the end go to data/enemies/*.tres.
 
 Run:
-  tools/blender.sh raw_assets/weapons/triad_arms/build.py --only hatchet --out assets/weapons/enemy \
+  tools/blender.sh raw_assets/weapons/triad_arms/build.py --only saiga12k --out assets/weapons/enemy \
       --preview docs/previews/triad_arms
   Look only (no bake): --only hatchet --preview /tmp/hatchet --fast
   Photo match: --only hatchet --overlay /tmp/hatchet_overlay.png   (then trace.py overlay ... draws it on the photo)
@@ -408,6 +409,9 @@ WEAPONS = {
               "muzzle": (0.099 + 0.072, 0.036)},
     "hatchet": {"build": hatchet, "frame": HATCHET_FRAME, "tris": 2200, "melee": True},
     "cleaver": {"build": cleaver, "frame": CLEAVER_FRAME, "tris": 2000, "melee": True},
+    # The Bruiser's (docs/design.md 8.8e): the Saiga-12K that was the player's until 2026-12-25. The type 56's grip.
+    "saiga12k": {"reduce": "assets/weapons/saiga12k/saiga12k.gltf", "offset": (0.054, 0.0, 0.047),
+                 "drop": ("optic", "mag_tape", "shell_hull"), "weld": True, "tris": 4900, "muzzle": (0.623 + 0.054, 0.047)},
 }
 
 
@@ -615,9 +619,25 @@ def reduce_player_model(name, out_dir):
         bpy.data.objects.remove(o)
     low = join(obs, name)
     n = tri(low)
+    if w.get("weld"):
+        # A glTF comes in split along every UV seam and hard edge, and the reducer tears it open there.
+        import bmesh
+        bm = bmesh.new()
+        bm.from_mesh(low.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=2e-5)
+        bm.to_mesh(low.data)
+        bm.free()
+        if low.data.has_custom_normals:
+            with bpy.context.temp_override(object=low, active_object=low, selected_objects=[low]):
+                bpy.ops.mesh.customdata_custom_splitnormals_clear()
     d = low.modifiers.new("decimate", "DECIMATE")
     d.ratio = min(1.0, w["tris"] / max(n, 1))
+    d.use_symmetry = bool(w.get("weld"))
+    d.symmetry_axis = "Y"
     apply_mods(low)
+    if w.get("weld"):
+        low.data.shade_smooth()
+        low.data.set_sharp_from_angle(angle=math.radians(38))
     low.data.transform(Matrix.Translation(w["offset"]))
     low.modifiers.new("tri", "TRIANGULATE")
     apply_mods(low)
