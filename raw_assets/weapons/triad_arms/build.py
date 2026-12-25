@@ -1,9 +1,9 @@
 """Triad weapons (third person), traced from photos of the real things
-(docs/design.md §5.6c): the Ithaca 37 pump gun, the hatchet and the Chinese
-cleaver; the Grenadier's M32A1 and the Enforcer's .44 Magnum are reduced from
-the player's models. The Uzi and the Type 56 were rebuilt in raw_assets/weapons/uzi/
-and raw_assets/weapons/type56/ (2026-12-24; outlines/ and trace.py are from their
-first versions).
+(docs/design.md §5.6c): the hatchet and the Chinese cleaver; the Grenadier's
+M32A1 and the Enforcer's .44 Magnum are reduced from the player's models. The Uzi,
+the Type 56 and the pump gun (a Remington 870 now) were rebuilt in
+raw_assets/weapons/{uzi,type56,rem870}/ (2026-12-24 and 25; outlines/ and trace.py
+are from the first versions of the Uzi and the Type 56).
 
 Each part is the photo's own silhouette inside a region round that part,
 extruded to the real part's width (which a side photo can't show) with rounded
@@ -22,10 +22,10 @@ hand's wrist sits at x 0.25. Blades: the handle on the pistol-grip line. The
 muzzle points printed at the end go to data/enemies/*.tres.
 
 Run:
-  tools/blender.sh raw_assets/weapons/triad_arms/build.py --only pump --out assets/weapons/enemy \
+  tools/blender.sh raw_assets/weapons/triad_arms/build.py --only hatchet --out assets/weapons/enemy \
       --preview docs/previews/triad_arms
-  Look only (no bake): --only pump --preview /tmp/pump --fast
-  Photo match: --only pump --overlay /tmp/pump_overlay.png   (then trace.py overlay ... draws it on the photo)
+  Look only (no bake): --only hatchet --preview /tmp/hatchet --fast
+  Photo match: --only hatchet --overlay /tmp/hatchet_overlay.png   (then trace.py overlay ... draws it on the photo)
 """
 import argparse
 import math
@@ -271,91 +271,6 @@ class Frame:
         return px / self.s
 
 
-# ---------------------------------------------------------------- Ithaca 37 (the pump gun)
-# "Ithaca 37.jpg" (Rooster, Wikimedia Commons, public domain), 1920 x 1154
-# thumbnail: an Ithaca 37 riot gun in olive with the pistol-grip adapter and the
-# ribbed "ringtail" forend, lying side-on on a carpet. Traced by hand from 2x
-# crops (the carpet is too close to the gun's colour to segment). Scale 2.35
-# px/mm: it gives the 18.5" riot barrel (20 mm at the muzzle, the chamber end
-# 29 mm), a 1" magazine tube and a 7.3" receiver. Origin: the grip's centre line
-# at its top (243, 520); the grip is raked 23-24 degrees like the triad rig's.
-ITHACA_FRAME = {"px_per_mm": 2.35, "origin_px": (243, 520), "size": (1920, 1154)}
-
-
-def ithaca():
-    F = Frame(ITHACA_FRAME)
-    obs = []
-
-    def poly(name, pts, width, bevel, material, holes=(), **kw):
-        rings = [[F.P(*p) for p in pts]] + [[F.P(*p) for p in h] for h in holes]
-        obs.append(extrude(f"ithaca_{name}", [rings], width, bevel, M[material], **kw))
-
-    def turned(name, prof_px, axis_py, material, verts=20):
-        obs.append(lathe(f"ithaca_{name}", [(F.X(x), F.L(r)) for x, r in prof_px], F.Z(axis_py), M[material],
-                         verts=verts))
-
-    bore = 353.5
-    # Receiver: the sloped top at the back, bottom-ejection trigger plate step, subtle top sighting groove.
-    rcv_cuts = [
-        sdf.RoundBox((F.X(510), 0.0, F.Z(323)), (F.L(170), 0.004, 0.0022), r=0.0005),
-        sdf.RoundBox((F.X(545), 0.0, F.Z(455)), (F.L(92), 0.010, 0.006), r=0.0012),
-    ]
-    poly("receiver", [(282, 341), (330, 329), (712, 321), (712, 466), (668, 466), (662, 452), (297, 452)],
-         0.032, 0.0024, "parkerized", cuts=rcv_cuts)
-    # Internal bolt block (moves with pump in --fp).
-    bolt = hs.box("ithaca_bolt", (F.L(120), 0.016, F.L(30)), (F.X(560), 0.0, F.Z(380)))
-    obs.append(hs.finish(bolt, M["bright"], bevel=0.0008))
-    # Pistol grip and its adapter, one moulding (black polymer).
-    poly("grip", [(282, 341), (245, 348), (200, 370), (135, 400), (117, 415), (109, 432), (112, 450), (127, 465),
-                  (165, 477), (180, 492), (182, 515), (162, 560), (140, 605), (118, 650), (97, 690), (90, 705),
-                  (94, 713), (220, 711), (232, 703), (238, 690), (245, 650), (258, 610), (275, 570), (300, 535),
-                  (325, 527), (315, 510), (295, 485), (290, 470), (297, 452)], 0.032, 0.008, "polymer", smooth=2,
-         widths=[(F.X(110), 0.028), (F.X(200), 0.032), (F.X(282), 0.030)])
-    # Trigger guard (a strip), trigger.
-    obs.append(extrude("ithaca_guard", [[[F.P(*p) for p in [(303, 452), (316, 492), (338, 528), (380, 534),
-                                                              (428, 532), (445, 508), (455, 470), (458, 452)]]]],
-                       0.009, 0.001, M["parkerized"], stroke=F.L(9.0), smooth=2))
-    poly("trigger", [(352, 452), (366, 452), (358, 470), (348, 490), (342, 515), (338, 522), (336, 514), (340, 492),
-                     (344, 472)], 0.006, 0.0012, "parkerized")
-    # Sling loop on the adapter.
-    loop = [F.P(243 + 12 * math.cos(a), 331 + 12 * math.sin(a)) for a in np.linspace(0, 2 * PI, 17)]
-    obs.append(extrude("ithaca_swivel", [[loop]], 0.004, 0.0012, M["parkerized"], stroke=F.L(4.0)))
-    # Barrel: the thick chamber end to the forend, then 20 mm to the muzzle; gleaming brass front bead.
-    turned("barrel", [(706, 34), (960, 34), (962, 31), (968, 23.5), (1822, 23.5)], bore, "parkerized", 24)
-    turned("bore", [(1815, 19), (1823, 19)], bore, "bore", 14)
-    turned("bead", [(1797, 0.5), (1800, 3.6), (1803, 0.5)], 327, "brass", 10)
-    # Magazine tube, the ringtail forend (14 clean grooves), the magazine cap and the
-    # barrel band with its sling swivel.
-    turned("mag_tube", [(706, 30), (1360, 30)], 435, "parkerized", 20)
-    prof = [(970, 30), (974, 46), (982, 52.5)]
-    for i in range(12):
-        x0 = 992 + i * 29.0
-        prof += [(x0, 52.5), (x0 + 5.0, 46.8), (x0 + 11.0, 52.5)]
-    prof += [(1346, 52.5), (1354, 46), (1358, 30)]
-    turned("forend", prof, 427.5, "polymer", 16)
-    turned("mag_cap", [(1356, 33), (1360, 38), (1376, 38), (1378, 35), (1381, 38), (1396, 38), (1398, 35),
-                       (1401, 40), (1440, 40), (1445, 36), (1448, 28)], 425, "parkerized", 20)
-    poly("band", [(1365, 372), (1395, 372), (1395, 392), (1365, 392)], 0.016, 0.002, "parkerized")
-    poly("band_front", [(1440, 370), (1495, 370), (1488, 384), (1462, 392), (1447, 402), (1440, 402)], 0.012, 0.002,
-         "parkerized")
-    sw = [F.P(1457 + 10 * math.cos(a), 462 + 14 * math.sin(a)) for a in np.linspace(0, 2 * PI, 17)]
-    obs.append(extrude("ithaca_swivel_front", [[sw]], 0.004, 0.0012, M["parkerized"], stroke=F.L(4.0)))
-    # Slide action bars along the magazine tube, behind the forend.
-    obs.append(hs.finish(hs.box("ithaca_bar_r", (F.L(260), 0.0024, F.L(9)), (F.X(840), -0.014, F.Z(402))),
-                         M["bright"], bevel=0.0004))
-    obs.append(hs.finish(hs.box("ithaca_bar_l", (F.L(260), 0.0024, F.L(9)), (F.X(840), 0.014, F.Z(402))),
-                         M["bright"], bevel=0.0004))
-    # Takedown screw and pins on the receiver's side (the photo's three dots).
-    for px, py, rr in [(330, 365, 7.0), (330, 420, 5.0), (520, 440, 4.0)]:
-        for side in (-1, 1):
-            r = lathe(f"ithaca_pin_{px}{side}", [(0.0, F.L(rr)), (0.0012, F.L(rr) * 0.8), (0.0016, 0.0)], 0.0,
-                      M["blued"], verts=10)
-            r.data.transform(Matrix.Rotation(side * PI / 2, 4, "Z"))
-            r.data.transform(Matrix.Translation((F.X(px), side * 0.0158, F.Z(py))))
-            obs.append(r)
-    return obs
-
-
 # ---------------------------------------------------------------- the blades
 # Held like the old block blades: the handle on the
 # pistol-grip line through the fist, 23 degrees forward of vertical, the head
@@ -493,14 +408,6 @@ WEAPONS = {
               "muzzle": (0.099 + 0.072, 0.036)},
     "hatchet": {"build": hatchet, "frame": HATCHET_FRAME, "tris": 2200, "melee": True},
     "cleaver": {"build": cleaver, "frame": CLEAVER_FRAME, "tris": 2000, "melee": True},
-    "pump": {
-        "build": ithaca, "frame": ITHACA_FRAME, "tris": 3200, "fp_tris": 9500, "muzzle_px": (1822, 353.5),
-        "fp_shift": (-0.036, 0.0, -0.0708),
-        "fp_groups": {
-            "pump": ("ithaca_forend", "ithaca_bar_r", "ithaca_bar_l"),
-            "bolt": ("ithaca_bolt",),
-        },
-    },
 }
 
 
@@ -673,7 +580,7 @@ def bake_and_export(name, parts, out_dir, fp=False):
     for n in list(m.node_tree.nodes):
         if n.type == "TEX_IMAGE" and n.image and n.image.name == "black":
             m.node_tree.nodes.remove(n)
-    out_name = {"pump": "ithaca37_fp"}.get(name, f"{name}_fp") if fp else name
+    out_name = f"{name}_fp" if fp else name
     path = os.path.join(out_dir, f"{out_name}.gltf")
     if fp and groups:
         split_obs = _split_by_part_id(low, [g[0] for g in groups])

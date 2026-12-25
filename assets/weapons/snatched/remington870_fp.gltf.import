@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c21u3eux0xucj"
-path="res://.godot/imported/ithaca37_fp.gltf-7f92388973ab29da60759b40fdabf9c7.scn"
+path="res://.godot/imported/remington870_fp.gltf-b13b8453549cbe527b4d416298037de6.scn"
 
 [deps]
 
-source_file="res://assets/weapons/snatched/ithaca37_fp.gltf"
-dest_files=["res://.godot/imported/ithaca37_fp.gltf-7f92388973ab29da60759b40fdabf9c7.scn"]
+source_file="res://assets/weapons/snatched/remington870_fp.gltf"
+dest_files=["res://.godot/imported/remington870_fp.gltf-b13b8453549cbe527b4d416298037de6.scn"]
 
 [params]
 

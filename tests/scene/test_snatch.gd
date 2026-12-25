@@ -124,15 +124,15 @@ func test_snatched_firearm_single_mag_no_wheel_and_auto_discard() -> void:
 	await wait_physics_frames(2)
 	assert_true(player.snatch.script_snatch(sw))
 	assert_true(w.is_snatched_active())
-	assert_eq(w.data.display_name, "Ithaca 37")
-	assert_eq(w.mechanism.loaded(), 6, "Snatched Ithaca 37 must start with a full 6-round magazine")
+	assert_eq(w.data.display_name, "Remington 870")
+	assert_eq(w.mechanism.loaded(), 6, "Snatched Remington 870 must start with a full 6-round magazine")
 	assert_eq(w.mechanism.reserve, 0, "Snatched firearm must have 0 reserve ammo")
 	assert_false(w.mechanism.can_reload(), "Snatched firearm must not be reloadable")
 	assert_eq(w.slots.size(), owned_slots, "Snatched firearm must never be added to Weapon Wheel slots")
 	# Verify not present in any weapon wheel category.
 	for cat: int in PlayerWeapon.wheel_categories():
 		for idx: int in w.wheel_guns(cat):
-			assert_ne(w.slots[idx].data.display_name, "Ithaca 37")
+			assert_ne(w.slots[idx].data.display_name, "Remington 870")
 	# Drain magazine to 0 and tick past empty_discard_delay -> auto-tosses back to owned gun!
 	w.mechanism.magazine = 0
 	w.mechanism.chambered = false

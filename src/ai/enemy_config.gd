@@ -1,8 +1,8 @@
 class_name EnemyConfig
 extends Resource
 ## One enemy role (data/enemies/*.tres): body, armour, weapon, behaviour.
-## Triad roles (docs/design.md §5.6, §8.8): Gunman (Type 56), Bruiser (Ithaca
-## pump gun), Enforcer (.44 Magnum + plate carrier, cover to cover), Red Pole
+## Triad roles (docs/design.md §5.6, §8.8): Gunman (Type 56), Bruiser (Remington
+## 870), Enforcer (.44 Magnum + plate carrier, cover to cover), Red Pole
 ## (lieutenant, Uzi), Grenadier (M32), Hatchet Man, Flamer, Blue Lantern.
 
 @export var display_name: String = "Gunman"

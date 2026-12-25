@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://deqoy3lwo3vmw"
-path="res://.godot/imported/ithaca37_shot_3.wav-43aeee50d1cba2453eb6390719505b00.sample"
+path="res://.godot/imported/remington870_shot_3.wav-610d4c0d9cb15de0b78d0d8478c60565.sample"
 
 [deps]
 
-source_file="res://assets/audio/sfx/ithaca37_shot_3.wav"
-dest_files=["res://.godot/imported/ithaca37_shot_3.wav-43aeee50d1cba2453eb6390719505b00.sample"]
+source_file="res://assets/audio/sfx/remington870_shot_3.wav"
+dest_files=["res://.godot/imported/remington870_shot_3.wav-610d4c0d9cb15de0b78d0d8478c60565.sample"]
 
 [params]
 

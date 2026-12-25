@@ -413,7 +413,7 @@ def cull(ob, log=print):
         order = sorted(index, key=index.get)
         tree = BVHTree.FromPolygons([v.co for v in order], [[index[v] for v in f.verts] for f in faces])
         for f in faces:
-            c, out = f.calc_center_median(), f.normal * 2e-5
+            c, out = f.calc_center_median(), f.normal * (2e-5 if len(f.verts) == 3 else 2.5e-4)      # a twisted quad's middle lies off its face
             spots = [c] + [c.lerp(v.co, t) for v in f.verts for t in (.55, .93)]
             rays = [d for d in dirs if d.dot(f.normal) > .08]
             if not any(tree.ray_cast(p + out, d)[0] is None for p in spots for d in rays):

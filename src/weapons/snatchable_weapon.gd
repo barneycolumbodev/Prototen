@@ -30,7 +30,7 @@ const WEAPON_IDS: Dictionary[String, StringName] = {
 }
 const WEAPON_LABELS: Dictionary[StringName, String] = {
 	&"type56": "TYPE 56",
-	&"pump": "ITHACA 37",
+	&"pump": "REMINGTON 870",
 	&"smg": "UZI",
 	&"magnum44": ".44 MAGNUM",
 	&"m32": "M32A1",

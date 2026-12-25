@@ -5,7 +5,7 @@ extends Node
 ## Captures:
 ##   sn_01_pop_prompt.png    - Collar Check pops enemy Type 56 spinning airborne + RB SNATCH prompt
 ##   sn_02_type56_fp.png     - Snatched Type 56 wielded in first person (single mag badge)
-##   sn_03_ithaca37_fp.png   - Snatched Ithaca 37 pump shotgun wielded in first person
+##   sn_03_remington870_fp.png   - Snatched Remington 870 pump shotgun wielded in first person
 ##   sn_04_uzi_fp.png        - Snatched Uzi SMG wielded in first person
 ##   sn_05_fire_axe_fp.png   - Snatched Fire Axe wielded in first person
 ##   sn_06_axe_embed.png     - Fire Axe overhead power strike sunk into enemy + LT WRENCH prompt
@@ -13,7 +13,8 @@ extends Node
 ##   sn_08_cleaver_fp.png    - Snatched Chinese Cleaver wielded in first person
 ##   sn_09_throw_cock.png    - Holding LT to cock melee weapon back (RT THROW reticle)
 ##   sn_10_throw_impact.png  - Hurling the Fire Axe / Cleaver into an enemy with LT + RT
-## `-- --demo=snatch_guns` shows only the Uzi and the Type 56: sn_<gun>_hip, _aim and _fire.png.
+## `-- --demo=snatch_guns` shows only the Uzi, the Type 56 and the Remington 870: sn_<gun>_hip,
+## _aim and _fire.png, and _rack.png (the pump's at the back of its stroke).
 
 var room: TestRoom
 var guns_only: bool = false
@@ -110,11 +111,11 @@ func _process(_delta: float) -> void:
 		40:
 			_shoot("02_type56_fp")
 		46:
-			# 3. Chain directly into an Ithaca 37 pump shotgun!
+			# 3. Chain directly into a Remington 870 pump shotgun!
 			var sw_p: SnatchableWeapon = _spawn_airborne(&"pump")
 			sn.script_snatch(sw_p)
 		66:
-			_shoot("03_ithaca37_fp")
+			_shoot("03_remington870_fp")
 		72:
 			# 4. Chain directly into an Uzi SMG!
 			var sw_u: SnatchableWeapon = _spawn_airborne(&"smg")
@@ -172,8 +173,8 @@ func _process(_delta: float) -> void:
 
 func _show_guns() -> void:
 	var w: PlayerWeapon = _player.weapon()
-	var step: int = _frame % 80
-	var id: StringName = &"smg" if _frame < 80 else &"type56"
+	var step: int = _frame % 100
+	var id: StringName = [&"smg", &"type56", &"pump"][mini(_frame / 100, 2)]
 	match step:
 		10:
 			_clear_men()
@@ -190,7 +191,11 @@ func _show_guns() -> void:
 			_shoot("%s_fire" % id)
 		66:
 			w.script_input(false, false)
-			if id == &"type56":
+		84:
+			if id == &"pump":
+				_shoot("%s_rack" % id)
+		88:
+			if id == &"pump":
 				_finish()
 
 

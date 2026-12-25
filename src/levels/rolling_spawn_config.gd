@@ -28,7 +28,7 @@ extends Resource
 @export var attack_dog_weight: float = 0.0
 ## Triad Flamers (docs/design.md §8.8c), 2026-11-23.
 @export var flamer_weight: float = 0.0
-## Bruisers (the Ithaca pump gun) and Grenadiers (M32), 2026-12-01 (docs/design.md §8.8d, §8.8e).
+## Bruisers (the Remington 870) and Grenadiers (M32), 2026-12-01 (docs/design.md §8.8d, §8.8e).
 @export var bruiser_weight: float = 0.0
 @export var grenadier_weight: float = 0.0
 ## Two-person MG42 heavy-weapons team (Gunner + Ammo Bearer), docs/design.md §8.8f.

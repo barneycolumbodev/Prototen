@@ -1248,3 +1248,14 @@ Design §5.6c. [Uzi](previews/uzi_graphized.jpg) and [Type 56](previews/type56_g
 - **Aim it.** The dial sits right under the sights. Too much gun in the way?
 - **The colour:** ochre paint now, not bright yellow. Still the Slagger to you?
 - Notes from the owner:
+
+## 2026-12-25 — The Ithaca is now a police Remington 870 (waiting for the owner)
+
+Design §5.6c. [Before and after](previews/rem870_graphized.jpg).
+
+- **Get it:** Sandbox, a Bruiser (the man with the shotgun). Knock it out of his hands and take it with RB. Six shells, then it's gone.
+- **The look:** a patrol car's gun with its number ground off. Mean enough? Too clean, too battered?
+- **Rack it:** the empty shell now flies out of the right side, like the real one. Before, it dropped out of the bottom.
+- **Aim it** (LT): the folded stock's plate sits right under the ring. Too much gun in the way?
+- **On him:** can you tell it's a shotgun at ten metres, in the dark?
+- Notes from the owner:
