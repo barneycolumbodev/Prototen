@@ -120,7 +120,7 @@ func _assemble() -> void:
 		_zone("Forearm" + side, Vector3(0, -0.26, 0.05), Vector3(0.2, 0.55, 0.24))
 		_zone("Thigh" + side, Vector3(0, -0.30, 0), Vector3(0.21, 0.62, 0.22))
 		_zone("Shin" + side, Vector3(0, -0.20, 0), Vector3(0.18, 0.46, 0.24))
-	for cue: StringName in [&"hk09_coil", &"hk09_cannon", &"hk09_rail_shot", &"hk09_saw", &"hk09_order", &"hk09_ripcord"]:
+	for cue: StringName in [&"hk09_coil", &"hk09_cannon", &"hk09_rail_shot", &"hk09_breech", &"hk09_saw", &"hk09_order", &"hk09_ripcord"]:
 		Sfx.bank(cue)
 
 
@@ -168,6 +168,7 @@ func hack(mark: int, duration: float, transfer: RequisitionTransfer = null) -> b
 	_reset_orders()
 	_enter(State.FLIGHT if state == State.FLIGHT else State.SUPPORT)
 	if mark > 1:
+		_retime(config.pilot_cycle, flight.CFG.pilot_reload if flight else 1.0)
 		pilot = HK09Pilot.new()
 		pilot.robot = self
 		pilot.transfer = transfer
@@ -175,6 +176,19 @@ func hack(mark: int, duration: float, transfer: RequisitionTransfer = null) -> b
 	else:
 		Sfx.play_at(&"hk09_order", head_position(), 2.0)
 	return true
+
+
+## The guns cycle faster under a pilot. Whatever was left of a reload when he
+## took over, or let go, is the same share of the new one.
+func _retime(cannon: float, pods: float) -> void:
+	_cooldown *= cannon
+	if flight:
+		flight.salvo_left *= pods
+
+
+## The machine as its pilot sees it.
+func pilot_view() -> PilotView:
+	return PilotView.new()
 
 
 func _reset_orders() -> void:
@@ -194,6 +208,7 @@ func end_hack() -> void:
 	if pilot:
 		pilot.release()
 		pilot = null
+		_retime(1.0 / config.pilot_cycle, 1.0 / flight.CFG.pilot_reload if flight else 1.0)
 	remove_from_group(&"hacked_hunters")
 	if operational() and not is_queued_for_deletion() and is_inside_tree():
 		add_to_group(&"enemies")
@@ -579,9 +594,9 @@ func _physics_process(delta: float) -> void:
 
 	var cooling := _cooldown
 	_cooldown = maxf(0.0, _cooldown - delta)
-	if piloted and cooling > config.reload_cue and _cooldown <= config.reload_cue:
+	if piloted and config.reload_cue > 0.0 and cooling > config.reload_cue and _cooldown <= config.reload_cue:
 		# The breech closes as the rails come back.
-		Sfx.play_ui(&"hk09_load", -9.0, 0.0)
+		Sfx.play_ui(&"hk09_breech", -7.0, 0.03)
 	ground.tick(self, delta)
 	if flight:
 		flight.tick(self, delta)
@@ -713,12 +728,13 @@ func _physics_process(delta: float) -> void:
 		kit.update(motor_delta, pilot.aim if up else Vector3.INF, rail_ready(), blade)
 	else:
 		kit.update(motor_delta, _lock, _charge / config.cannon.charge_time, blade)
+	# The view first: a shot leaves the gun where it's drawn this tick.
+	if pilot:
+		pilot.frame(delta)
 	if shoot:
 		_fire()
 		if state == State.FLIGHT and not piloted:
 			flight.fired()
-	if pilot:
-		pilot.frame(delta)
 
 
 func tracking(at: Vector3) -> bool:
@@ -740,9 +756,15 @@ func displace() -> void:
 	_enter(State.STAGGER)
 
 
+## Seconds from one shot to the next charge, or to a pilot's next shot.
+func cycle() -> float:
+	var own := config.cannon.fire_interval - config.cannon.charge_time
+	return own * config.pilot_cycle if pilot else own
+
+
 ## The rails between shots: 0 just after one, 1 ready.
 func rail_ready() -> float:
-	return 1.0 - _cooldown / maxf(0.01, config.cannon.fire_interval - config.cannon.charge_time)
+	return 1.0 - _cooldown / maxf(0.01, cycle())
 
 
 ## What the pilot's six-cell gauge shows.
@@ -752,7 +774,7 @@ func gauge() -> float:
 
 ## A machine under its own control charges for 1.4 s and warns you with the
 ## coil. A pilot's shot goes on the trigger (owner, 2026-12-22): "you don't
-## have to charge up the attack". The time between shots is the same cooldown.
+## have to charge up the attack". He also waits far less between them: `cycle`.
 func _charge_cannon(delta: float, can_track: bool, at: Vector3) -> bool:
 	if _cooldown > 0:
 		return false
@@ -777,16 +799,21 @@ func _charge_cannon(delta: float, can_track: bool, at: Vector3) -> bool:
 func _fire() -> void:
 	var weapon := config.cannon
 	var muzzle := kit.left.mount_pose() * weapon.muzzle_point
-	var dir := (_lock - muzzle).normalized()
+	var from := muzzle
+	if piloted:
+		# What's under the sight is what gets hit, as with a gun in the hands.
+		from = pilot.eye()
+		muzzle = pilot.muzzle(muzzle)
+	var dir := (_lock - from).normalized()
 	_charge = 0
 	_lock = Vector3.INF
 	_committed = false
-	_cooldown = weapon.fire_interval - weapon.charge_time
+	_cooldown = cycle()
 	# Don't let a long barrel poke through cover and spawn a round on the far side.
-	if not clear_path(chest_position(), muzzle):
+	if not piloted and not clear_path(chest_position(), muzzle):
 		return
-	Ballistics.fire(weapon, muzzle, dir, self, muzzle, 0, 1.0, Color(0, 0, 0, 0), 1.0, damage_scale())
-	Fx.muzzle_flash(Transform3D(Basis(Quaternion(Vector3.RIGHT, dir)), muzzle), weapon)
+	Ballistics.fire(weapon, from, dir, self, muzzle, 0, 1.0, Color(0, 0, 0, 0), 1.0, damage_scale())
+	Fx.muzzle_flash(Transform3D(Basis(Quaternion(Vector3.RIGHT, dir)), muzzle), weapon, piloted)
 	if piloted:
 		pilot.fired()
 		# The chassis pickup uses the pilot's dedicated gun voices. A volley
@@ -797,4 +824,3 @@ func _fire() -> void:
 		Sfx.play_at(&"hk09_cannon", muzzle, 4.0, 0.03)
 	EventBus.shot_fired.emit(self, muzzle, dir)
 	kit.recoil()
-	impulse(1.0)

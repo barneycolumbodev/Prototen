@@ -1248,3 +1248,13 @@ Design §5.6c. [Uzi](previews/uzi_graphized.jpg) and [Type 56](previews/type56_g
 - **Aim it.** The dial sits right under the sights. Too much gun in the way?
 - **The colour:** ochre paint now, not bright yellow. Still the Slagger to you?
 - Notes from the owner:
+
+## 2026-12-25 — Piloting the hunter-killers (waiting for the owner)
+
+Design §8.8j. [From the seat, before and after](previews/hk_pilot_view.jpg).
+
+- **Fly the HK-09F:** Range → the Hunter-Killer drill, RK-8 at Mk II or III. Go flat out, dive, strafe, turn hard. Does anything of the machine ever get in the way?
+- **Too bare?** You only see the gun now, low on the left. Do you still feel like you're in a machine?
+- **The rail gun:** hold RT, then tap it. Is three a second what you meant by almost semi-automatic? Is it too strong?
+- **The HK-12:** cannon and hammer sit clear of the view too, and men now glow in it like in the others.
+- Notes from the owner:

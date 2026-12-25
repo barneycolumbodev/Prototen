@@ -1606,12 +1606,12 @@ Anyone firing back can still hit the machine. It keeps every dent, its weapon re
 | Pad | Desktop | Function |
 | --- | --- | --- |
 | Left / right stick | WASD / mouse | Drive and look. The scanner can turn ahead of the chassis. |
-| RT | Left mouse | Fire the rail cannon. No charge: the slug and the report go on the trigger (owner, 2026-12-22). The rails take 2.2 s to come back, and a breech clunk says they're ready. Hold RT to keep firing. |
+| RT | Left mouse | Fire the rail cannon. No charge: the slug and the report go on the trigger (owner, 2026-12-22). The next is ready 0.33 s later, near enough semi-automatic (owner, 2026-12-25: 85% off the machine's own 2.2 s). Hold RT to keep firing. |
 | RB or R3 | F or V | Sweep the saw through a 126° arc on foot. Start the cut before you reach the target. |
 | LT on foot | Right mouse | Load one leg and stamp. The shock launches nearby fighters into walls. A jump or solid cover beats it. |
 | L3 on foot | Shift | Brace and sprint. After 1.25 m of run-up, ram each target once. Tap again or pull back to brake. |
 | A / B on HK-09F | Space / Ctrl | Launch, climb and descend. Release to hover. Hold descent to land quietly and use the ground kit. |
-| LT in flight | Right mouse | Place a cross of five explosive rockets. The pods ripple onto the designated point while you bank away. Reload takes 4.5 s. |
+| LT in flight | Right mouse | Place a cross of five explosive rockets. The pods ripple onto the designated point while you bank away. Reload takes 3.4 s (owner, 2026-12-25: 25% off the machine's own 4.5 s). |
 | L3 in flight | Shift | Commit to a powered dive. A drop of at least 1.6 m drives a shock out to 5.25 m. Follow with saw or stomp. |
 | LB | Q | Disconnect. An intact unit staggers, then resumes hostile operation. |
 
@@ -1621,7 +1621,7 @@ Anyone firing back can still hit the machine. It keeps every dent, its weapon re
 
 **Survival.** Look for the key from wave 4, particularly on the Handler track. Wave 6 introduces the ground chassis, wave 7 the turbine frame. They share one slot, ground on even waves and flight on odd ones. A map needs a concealed spawn with enough overhead clearance.
 
-Both operators use the same [spring drive](../src/ai/hk09/ground.gd), [lift frame](../src/ai/hk09/flight.gd), armature, cover checks and damage rules. Only the pilot skips the charge: a machine under its own control still charges for 1.4 s with the coil whine as your warning, and both wait the same 2.2 s after a shot. While you pilot, the gun arm stays up on your aim, the view no longer zooms or slows as you pull the trigger, and a pull while the hull is still turning fires when it comes round. Tune the two drives in `data/enemies/hk09_ground.tres` and `data/enemies/hk09f.tres`, the scanner in `data/enemies/hk09.tres`, and radio marks in `tools/run/gen_pool.py`. The instrument lettering is built by `raw_assets/ui/hk09/build.py`.
+Both operators use the same [spring drive](../src/ai/hk09/ground.gd), [lift frame](../src/ai/hk09/flight.gd), armature, cover checks and damage rules. Only the pilot skips the charge: a machine under its own control still charges for 1.4 s with the coil whine as your warning, then waits 2.2 s. The faster guns are a pilot's only (Mk II and III; `pilot_cycle` in `hk09.tres`, `pilot_reload` in `hk09f.tres`): a hostile machine, or one a Mk I turns loose, keeps its own timing, and whatever is left of a reload when you take over or let go is the same share of the new one. The HK-12's autocannon already fires a belt at a time and is unchanged. While you pilot, the gun arm stays up on your aim and the view no longer zooms or slows as you pull the trigger. Tune the two drives in `data/enemies/hk09_ground.tres` and `data/enemies/hk09f.tres`, the scanner in `data/enemies/hk09.tres`, and radio marks in `tools/run/gen_pool.py`. The instrument lettering is built by `raw_assets/ui/hk09/build.py`.
 
 ### 8.8k HK-12 heavy destroyer
 
@@ -1645,6 +1645,10 @@ It is `HeavyDestroyer` (`src/ai/hk12/`) on top of `HunterKiller`: its own rig, a
 ### 8.9 What was built first (2026-11-15)
 
 The foundation, so the loop can be played on the phone before any of it is final:
+**What you see of yourself** (owner, 2026-12-25: "parts of his view model or rotors ... clip all the time and make it really hard to fight ... you can get confused and blocked in by that and then easily die"). The scanner stays level while the hull under it leans up to 28° into a run and turns after your look, so at full speed the turbine frame closed right over the camera: flying flat out or diving was a black screen, and on foot the gun arm swung through the sight. Now the pilot's camera draws none of the real machine. It gets its own copy of the guns, mounted to the view and drawn in front of the world like a gun in your hands (§5.7e): the rails low on the left, turned in to the point under the sight, kicking and lagging a little; the saw while it's out; on the HK-12, the autocannon top left and the hammer. Everyone else, and every bullet, still meets the whole machine. (`src/ai/hk09/pilot_view.gd`, `src/ai/hk12/pilot_view.gd`; pictures: `--demo=pilot:<folder>`.)
+
+**Shots go where the sight is.** A round starts at the scanner, so what's under the sight is what gets hit, close up too, and it's drawn from the muzzle you see. The gun no longer waits for the hull to come round before it fires. At three shots a second the view is jolted less than half as much per shot; the pad still thumps. The CYCLE count is gone from the sight: it would only flicker.
+
 
 - **Data** (`tools/run/gen_pool.py` → `data/run/survival.tres`, the source of truth; `src/run/`): `RunItem` (a gun or a part, its tags, weight, first wave, boss-only flag, Mk I and Mk II overrides for actives), `Doctrine` (baseline body, starting actives, favoured tags), `WaveEnemy` (the roster), `SurvivalConfig`. Every gun and part is in the pool. The parts' own `.tres` files are untouched, so Sandbox plays exactly as before.
 - **Marks**: Mk I and Mk II for all eleven actives as in the table in §8.3. `RunItem.active_at(mark)` copies the part and sets the overrides; Mk III is the part itself.

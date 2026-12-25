@@ -143,7 +143,7 @@ func _salvo(robot: HunterKiller, aim: Vector3) -> void:
 	_salvo_forward = (aim - robot.global_position).slide(Vector3.UP).normalized()
 	if _salvo_forward.is_zero_approx():
 		_salvo_forward = robot.global_basis.z
-	salvo_left = CFG.reload_seconds
+	salvo_left = CFG.reload_seconds * (CFG.pilot_reload if robot.piloted else 1.0)
 	_next_rocket = CFG.launcher.charge_time
 	_rocket = 0
 	Sfx.play_at(&"hk09_load", robot.chest_position(), 2.0)

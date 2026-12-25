@@ -234,6 +234,12 @@ func _ready() -> void:
 			hati.folder = arg.trim_prefix("--demo=hati:")
 			hati.process_mode = Node.PROCESS_MODE_ALWAYS
 			add_child(hati)
+		elif arg.begins_with("--demo=pilot:"):
+			var pilot_demo: PilotDemo = PilotDemo.new()
+			pilot_demo.room = self
+			pilot_demo.folder = arg.trim_prefix("--demo=pilot:")
+			pilot_demo.process_mode = Node.PROCESS_MODE_ALWAYS
+			add_child(pilot_demo)
 		elif arg.begins_with("--demo=bolter:"):
 			var bd: BolterDemo = BolterDemo.new()
 			bd.room = self

@@ -77,4 +77,5 @@ impact_player_scale = 0.19
 launcher = SubResource("Launcher")
 pattern = PackedVector2Array(0, 0, -1.95, 0, 1.95, 0, 0, -1.95, 0, 1.95)
 reload_seconds = 4.5
+pilot_reload = 0.75
 warning_seconds = 0.64

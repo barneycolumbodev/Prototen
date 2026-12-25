@@ -25,6 +25,10 @@ var _hit := 0.0
 var _kill := false
 var _warning_s := 0.0
 var _expiring := false
+## A gun that's back before you could read about it: the jaws show the beat,
+## and nothing flashes over the target.
+var _quick: bool:
+	get: return robot.cycle() < 0.6
 var _atlases: Dictionary[int, Lettering] = {}
 
 
@@ -106,7 +110,8 @@ func _refresh_signatures() -> void:
 				surface.set_shader_parameter(&"hk09_ir", true)
 			# Hold the last heat signature through the wake. A rail kill
 			# leaves the enemies group before its first frame in flight.
-			_warm[surface] = _age + robot.config.cannon.beam_trail_time
+			# At least past the next scan: the HK-12's rounds leave no wake.
+			_warm[surface] = _age + maxf(robot.config.cannon.beam_trail_time, 0.4)
 	for surface: ShaderMaterial in _warm.keys():
 		if _age >= _warm[surface]:
 			surface.set_shader_parameter(&"hk09_ir", false)
@@ -258,7 +263,7 @@ func _controls(left: float, right: float, y: float, air: bool) -> void:
 	var step := width / count
 	var x := (left + right - width) * 0.5 + 18.0
 	_box(x - 18.0, y - 27, width, 1, Color(GRAY, 0.46))
-	_key(x, y, "RT", robot.config.gun_label, pilot.rail and robot._cooldown <= 0.0, robot._cooldown)
+	_key(x, y, "RT", robot.config.gun_label, pilot.rail and (_quick or robot._cooldown <= 0.0), 0.0 if _quick else robot._cooldown)
 	if air:
 		_key(x + step, y, "LT", "SALVO", pilot.secondary, robot.flight.salvo_left)
 		_key(x + step * 2, y, "L3", "DIVE", robot.flight.diving)
@@ -309,9 +314,11 @@ func _sight(c: Vector2) -> void:
 	var ready := robot.rail_ready()
 	var ident := _classify(pilot.contact)
 	var color := AMBER if not ident.is_empty() else WHITE
-	if ready < 1.0:
+	if ready < 1.0 and not _quick:
 		color = Color(color, 0.55)
 	var spread := 38.0 - 20.0 * ready * ready + 14.0 * pilot.shock
+	if _quick:
+		spread = lerpf(18.0, spread, 0.6)
 	var gate := Vector2(spread, spread * 0.72)
 	for side: int in [-1, 1]:
 		var bar_x := c.x + side * 72.0
@@ -344,7 +351,7 @@ func _sight(c: Vector2) -> void:
 func _rail(c: Vector2, ready: float) -> void:
 	var color := AMBER
 	var mode := ""
-	if ready < 1.0:
+	if ready < 1.0 and not _quick:
 		color = GRAY
 		mode = "CYCLE"
 	elif robot.pilot.rail and not robot.on_target:
