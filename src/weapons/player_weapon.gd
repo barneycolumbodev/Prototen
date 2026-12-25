@@ -237,6 +237,8 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _sprint_out: float = 0.0
 var _holster_left: float = 0.0
 var _since_shot: float = 99.0
+## The colour of a hull still in the gun (WeaponData.eject_at_rear), clear when there's none.
+var _hull_waiting: Color = Color(0, 0, 0, 0)
 var _shots: int = 0
 var _tail_cooldown: float = 0.0
 var _belt_shake: Spring
@@ -1948,11 +1950,15 @@ func _process(delta: float) -> void:
 	if data.slide_slam:
 		if s.motion.slide_hit_rear:
 			_play(&"back", -3.0)
-			s.motion.jolt(Vector3(0, 0.001, 0.009), Vector3(-0.4, 0, 0.6))
+			s.motion.jolt(Vector3(0, 0.001, data.slam_rear.x), Vector3(-data.slam_rear.z, 0, data.slam_rear.y))
+			_player.add_shake(data.slam_shake)
+			if data.eject_at_rear:
+				_eject_waiting()
 		if s.motion.slide_hit_front:
 			_play(&"slam", -2.0)
-			s.motion.jolt(Vector3(0, -0.001, -0.007), Vector3(0.3, 0, -0.55))
-			_rumble(Vector3(0.12, 0.23, 0.03))
+			s.motion.jolt(Vector3(0, -0.001, -data.slam_home.x), Vector3(data.slam_home.z, 0, -data.slam_home.y))
+			_player.add_shake(data.slam_shake)
+			_rumble(data.rumble_slam)
 	if data.is_rail():
 		_update_rail_visuals(delta, s)
 	if has_shell_types():
@@ -2341,11 +2347,13 @@ func _fire(secondary: bool = false) -> void:
 		hammer_down = true
 		_start_lever(data.pump_delay)
 	if r.ejects_shells:
-		var eject_vel: Vector3 = gun.basis * r.ejection_velocity + _player.velocity
 		var hull: Color = shell.color if shell and data.shotshell else Color(0, 0, 0, 0)
 		if (secondary or data.bolt) and r.shotshell:
 			hull = r.hull_color
-		Fx.eject_shell(gun * r.ejection_point, eject_vel, gun.basis, hull)
+		if data.eject_at_rear and data.slide_slam and not secondary:
+			_hull_waiting = hull  # out when the bolt has run back (_eject_waiting)
+		else:
+			Fx.eject_shell(gun * r.ejection_point, gun.basis * r.ejection_velocity + _player.velocity, gun.basis, hull)
 	if not r.is_rail() and r.fuel == null:
 		_play_report(r, power, secondary, paired)
 	if r.plasma:
@@ -2353,6 +2361,18 @@ func _fire(secondary: bool = false) -> void:
 	var pulse: Vector3 = r.akimbo_rumble if paired else r.rumble_fire
 	_rumble(pulse * Vector3(strength, strength, 1.0), Rumble.Rank.GUN)
 	fired.emit()
+
+
+## WeaponData.eject_at_rear: the bolt is all the way back, the port is open and
+## the case goes out through it, trailing smoke.
+func _eject_waiting() -> void:
+	if _hull_waiting.a <= 0.0:
+		return
+	var gun: Transform3D = rig().model_transform()
+	var out: Vector3 = gun.basis * data.ejection_velocity
+	Fx.eject_shell(gun * data.ejection_point, out + _player.velocity, gun.basis, _hull_waiting)
+	smoke.vent(gun * data.ejection_point, out * 0.35, _player.velocity)
+	_hull_waiting = Color(0, 0, 0, 0)
 
 
 func _play_report(r: WeaponData, power: float, secondary: bool, paired: bool) -> void:

@@ -337,6 +337,8 @@ func eject_shell(at: Vector3, velocity: Vector3, gun_basis: Basis, hull: Color =
 	s.was = s.pose
 	s.velocity = velocity + Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf_range(-0.2, 0.4), _rng.randf_range(-0.3, 0.3))
 	s.spin = Vector3(_rng.randf_range(-30, 30), _rng.randf_range(-10, 10), _rng.randf_range(15, 40))
+	if hull.a > 0.0:
+		s.spin *= 0.55  # a fat hull tumbles end over end slowly enough to follow
 	s.age = 0.0
 	s.bounces = 0
 	s.resting = false

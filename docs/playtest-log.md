@@ -1266,4 +1266,26 @@ Design §5.6c. [Before and after](previews/mossberg500_graphized.jpg). The first
 - **The look:** black, pistol grip, no stock. Different enough from the SPAS-12 now?
 - **Rack it:** new sounds from real Mossbergs, a short beat at the rear, a harder slam home, a rumble at each end. Satisfying? Too slow, too loud?
 - **Aim it** (LT): put the brass bead on the man, inside the ring. There's no drawn reticle any more. Easy to find in the dark?
+
+## 2026-12-25 — The Saiga-12K, graphized and kitted out (waiting for the owner)
+
+Design §4.3. [Before and after](previews/saiga12k_graphized.jpg).
+
+- **Get it:** the weapon wheel, Shotguns, or Survival's first gun. It handles, hits and sounds as before: only the look changed.
+- **The kit:** slotted handguard, rails, a light, a folding tube stock, a ribbed magazine, a toothed brake. Too much, about right, or do you want more on it?
+- **Is it still the Saiga to you,** or has it become another black rifle?
+- **Aim it** with buckshot: there's an amber dot on the front post now. Easier to find in a fight?
+- **Slugs** (D-pad up): the scope sits on top of the rail now. Does it look right going on and off?
+- **The light doesn't shine.** Do you want it to? It would cost one of the four lights the phone can afford.
+- Notes from the owner:
+
+## 2026-12-25 — The Saiga-12K, with its bulk back (waiting for the owner)
+
+Design §4.3, "The bulk". [Before and after](previews/saiga12k_bulk.jpg).
+
+- **Fire it from the hip, one shell at a time.** Is that what was missing? If not quite: is it still too small, too quiet or too light?
+- **Watch the right side:** the handle slams back and the shell comes out over the top. Can you follow it on the phone?
+- **Then hold a rhythm** as fast as it goes. Is the shake heavy, or does it get tiring?
+- **With slugs** (D-pad up) from the hip: does the scope get in the way when it kicks?
+- **In a fight:** does the bigger gun hide men on the right?
 - Notes from the owner:
