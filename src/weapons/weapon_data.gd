@@ -86,6 +86,15 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 @export_range(0.03, 0.3) var cant_time: float = 0.09
 ## Use a two-stop reciprocating animation with separate impact sounds.
 @export var slide_slam: bool = false
+## How the bolt's two stops jolt the gun: hitting the rear (metres back,
+## degrees of muzzle rise, degrees of roll to the left), then slamming home
+## (metres forward, degrees of dip, degrees of roll to the right).
+@export var slam_rear: Vector3 = Vector3(0.009, 0.6, 0.4)
+@export var slam_home: Vector3 = Vector3(0.007, 0.55, 0.3)
+## Camera shake at each of the two stops, and the clunk in the hands when it
+## slams home (weak motor, strong motor, seconds).
+@export_range(0.0, 0.5) var slam_shake: float = 0.0
+@export var rumble_slam: Vector3 = Vector3(0.12, 0.23, 0.03)
 ## Torn tissue radius for a tight volley at Maximum or an RC-6 perforation.
 ## tear_range applies only to the volley.
 @export_range(0.0, 0.15) var tear_radius: float = 0.0
@@ -517,6 +526,10 @@ var arrow: ArrowData
 @export var ejection_velocity: Vector3 = Vector3(-0.6, 1.6, 2.6)
 ## Brass/case ejection. Railguns have no case.
 @export var ejects_shells: bool = true
+## With `slide_slam`: the case leaves when the bolt hits the rear of its stroke,
+## out of the open port with a wisp of smoke, instead of with the shot, where
+## the flash hides it.
+@export var eject_at_rear: bool = false
 ## Suppressed: small flash and dim light.
 @export_range(0.0, 3.0) var flash_scale: float = 0.35
 @export_range(0.0, 20.0) var flash_light_energy: float = 1.2

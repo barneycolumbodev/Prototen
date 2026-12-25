@@ -1260,3 +1260,14 @@ Design §4.3. [Before and after](previews/saiga12k_graphized.jpg).
 - **Slugs** (D-pad up): the scope sits on top of the rail now. Does it look right going on and off?
 - **The light doesn't shine.** Do you want it to? It would cost one of the four lights the phone can afford.
 - Notes from the owner:
+
+## 2026-12-25 — The Saiga-12K, with its bulk back (waiting for the owner)
+
+Design §4.3, "The bulk". [Before and after](previews/saiga12k_bulk.jpg).
+
+- **Fire it from the hip, one shell at a time.** Is that what was missing? If not quite: is it still too small, too quiet or too light?
+- **Watch the right side:** the handle slams back and the shell comes out over the top. Can you follow it on the phone?
+- **Then hold a rhythm** as fast as it goes. Is the shake heavy, or does it get tiring?
+- **With slugs** (D-pad up) from the hip: does the scope get in the way when it kicks?
+- **In a fight:** does the bigger gun hide men on the right?
+- Notes from the owner:

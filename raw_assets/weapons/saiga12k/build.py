@@ -12,7 +12,8 @@ the tube stock, the alloy handguard and the ribbed magazine. What they say:
     unscrews. Rails are 1913: 21.2 mm wide, 5.35 mm slots every 10 mm, numbered.
   - The stock folds on a steel hinge block and slides on a 29 mm tube with a row of position holes under it.
   - The magazine is moulded, ribbed down both edges, with a floor plate that slides on.
-  - A breaching brake has a toothed crown to stand off a door and ports to vent beside it.
+  - A breaching brake has a toothed crown to stand off a door and ports to vent beside it. The ones made for the
+    Saiga are 32 to 38 mm across: with the bore, the magazine and the bolt they are what makes it a big gun.
 
 Fixed, because the arms, the animations and data/weapons/saiga12k.tres count on them (mm from the origin, 17 mm ahead
 of the grip, on the bore): the grip; the lower handguard where the left hand wraps it (x 236-324); the sight line,
@@ -285,7 +286,7 @@ def bottom_slot(x0, x1):
 
 
 def barrel():
-    turned([(172, 10.8), (404, 10.8), (404.4, 12.2), (411, 12.2), (411.6, 10.8), (553, 10.8)], "Barrel", b=.2, verts=40)
+    turned([(172, 11.9), (404, 11.9), (404.4, 13.2), (411, 13.2), (411.6, 11.9), (553, 11.9)], "Barrel", b=.2, verts=40)
     turned([(340, 11.8), (378, 11.8)], "Barrel", 24.8)
     turned([(180, 11.8), (340, 11.8)], "Dark", 24.8, b=0, verts=24)
 
@@ -315,18 +316,19 @@ def hs_box(x, y, z, dx, dy, dz, kind, b=0.):
 
 
 def brake():
-    turned([(550, 12.2), (550.6, 12.8), (559.4, 12.8), (560, 12.2)], "Brake", b=0, verts=36)
-    ob = turned([(560, 12.4), (560.8, 13.6), (614, 13.6), (615, 13.1), (622.8, 13.1)], "Brake", b=.35, verts=48)
-    cut(ob, hs.cyl_x("bore", 9.3 * MM, 566 * MM, 630 * MM, 40))
-    for x in (573.5, 585.5, 597.5):          # three ports a side, raked back
-        cut(ob, tilted(gap(x, -7.6, x + 6.2, 7.6, r=2.4), x + 3, 0, -16))
-    for x in (582.6, 594.6):                 # two on top to hold it down
-        cut(ob, hs.cyl_z("vent", 2.1 * MM, 20 * MM, (x * MM, 0, 14 * MM), 20))
+    """36 mm across, half as thick again as the barrel: a 12-gauge brake is a lump of steel."""
+    turned([(546, 14.2), (546.8, 15.), (557.2, 15.), (558, 14.2)], "Brake", b=0, verts=40)
+    ob = turned([(558, 14.4), (563, 17.6), (564, 18.), (614, 18.), (615, 17.4), (622.8, 17.4)], "Brake", b=.35, verts=56)
+    cut(ob, hs.cyl_x("bore", 9.6 * MM, 566 * MM, 630 * MM, 40), hs.cyl_x("cup", 13.4 * MM, 611 * MM, 630 * MM, 48))
+    for x in (572.5, 585.5, 598.5):          # three ports a side, raked back
+        cut(ob, tilted(gap(x, -10.4, x + 7.4, 10.4, r=3.), x + 3.7, 0, -16))
+    for x in (583., 596.):                   # two on top to hold it down
+        cut(ob, hs.cyl_z("vent", 2.6 * MM, 24 * MM, (x * MM, 0, 17 * MM), 20))
     for i in range(4):                       # the crown stands it off a door and bites
-        t = hs.box("tooth", (10 * MM, 40 * MM, 5.4 * MM), (0, 0, 0))
-        t.data.transform(Matrix.Translation((623. * MM, 0, 0)) @ Matrix.Rotation(math.pi / 4 * i + math.pi / 8, 4, "X"))
+        t = hs.box("tooth", (10 * MM, 50 * MM, 7. * MM), (0, 0, 0))
+        t.data.transform(Matrix.Translation((622.6 * MM, 0, 0)) @ Matrix.Rotation(math.pi / 4 * i + math.pi / 8, 4, "X"))
         cut(ob, t)
-    turned([(563, 9.25), (566.4, 9.25)], "Dark", b=0)
+    turned([(563, 9.55), (566.4, 9.55)], "Dark", b=0)
 
 
 def weapon_light():
@@ -523,9 +525,11 @@ def tinted(parent):
 def carrier():
     across(rounded(12.2, 6.2, 26.5, 2., 8.), 49, 159, "Bolt", .4)
     turned([(118, 8.6), (143, 8.6)], "Bolt", 12.5, -4.8, .4, 28)
-    plate(141.5, 8.4, 157.4, 16.2, 9., "Steel", .7, -15.5, 1.5)
-    g.turned([(-36, 4.3), (-35, 5.4), (-21, 5.4), (-19.6, 4.4)], "Hinge", (150.1 * MM, 0, 12.1 * MM), "y", .3, 24, relief=lambda x, t, r:
-             (g.knurl(1.5, .35)(x, t, r) if -33.8 < x < -22.2 else 0.))
+    # The handle is turned up beside the cover, as on a Galil: either hand can reach it, and from behind the gun it is
+    # the one working part in plain sight. Its top stays under the sight line and clear of the scope's rings.
+    plate(142, 7.6, 158, 16.8, 20., "Bolt", 1., -20., 1.8)
+    g.turned([(6.4, 5.6), (7.2, 6.4), (19, 6.4), (19.8, 5.7), (21.4, 5.7), (22.2, 6.6), (42.4, 6.6), (43.8, 5.8), (44.6, 4.2)], "Bolt",
+             (150 * MM, -27.6 * MM, 0), "z", .2, 24, relief=lambda x, t, r: (g.knurl(1.6, .4)(x, t, r) if 23.4 < x < 41.4 else 0.))
 
 
 # ---------------------------------------------------------------- hinge and stock

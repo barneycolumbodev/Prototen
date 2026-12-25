@@ -23,3 +23,4 @@ Update a gun's row when you graphize it. The verdicts are Claude's, from `tools/
 - `VIEWS=right tools/gun_lineup.sh ...` shows the port side, and `HIDE=optic` leaves off a part the game hides.
 - A long chain of boolean cuts (19 rail slots) fails now and then and leaves a slab sticking out. Build a rail tooth by tooth, and check each part's reach after its cuts (`checked()` in the Saiga's `build.py`).
 - Noise finer than a texel turns into squares once the texture is compressed. On a small part keep it above about 4 mm.
+- A real surface isn't the whole job. A big gun also has to *move* like one: hold it closer, let a bright part run with the bolt, throw the case where the player sees it, jolt the view at both ends of the stroke (`slide_slam`, `slam_*`, `eject_at_rear`). See design §4.3, "The bulk".

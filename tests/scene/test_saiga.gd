@@ -73,6 +73,15 @@ func test_one_buck_shell_is_nine_pellets_and_one_shot() -> void:
 	assert_eq(weapon.mechanism.loaded(), 10)
 
 
+func test_the_hull_leaves_when_the_bolt_reaches_the_rear() -> void:
+	Fx.enabled = true
+	Fx.clear()
+	await _press(&"fire")
+	assert_eq(Fx.live_shells(), 0, "the bolt is still on its way back")
+	await wait_physics_frames(8)
+	assert_eq(Fx.live_shells(), 1, "one shell, one hull")
+
+
 func test_dpad_swaps_to_slugs_mounts_the_optic_and_tints_the_magazine() -> void:
 	await _press(&"item_next")
 	assert_eq(weapon.selected_ammo().display_name, "Slug")
