@@ -14,6 +14,12 @@ Update a gun's row when you graphize it. The verdicts are Claude's, from `tools/
 | 9 | M32 `m32` | **Finish** | The cylinder's brushing looks like wood grain; brown plastic | Anodised, matte, issued. 0.3 |
 | 10 | Bolter `bolter` | **Finish** (it may be cut) | Even grey mottling everywhere; scratches across the black window | Heavy cast steel. 0.4 |
 | 11 | Five-seveN `pistol_57` | **Finish**, small | The suppressor looks like concrete | Clean, professional. 0.2 |
-| – | AUG, MP5, Glock 22, Saiga, SPAS-12, Governor, M14/P, Fenrir, Kestrel | **Leave**, or a light finish | Right shapes; only the shared layer. The Governor's receiver is nearly black: bluing should catch the light | |
+| – | AUG, MP5, Glock 22, SPAS-12, Governor, M14/P, Fenrir, Kestrel | **Leave**, or a light finish | Right shapes; only the shared layer. The Governor's receiver is nearly black: bluing should catch the light | |
 | – | Flamethrower, Ironstave, knife, cleaver | **Leave** | | |
 | – | RC-6 Lance, Hati, Slagger, Uzi and Type 56 (the snatched and the enemy's) | **Done** | Redone 2026-12-21 (the owner) and 2026-12-24 | |
+| – | Saiga-12K `saiga12k` | **Done** | Rebuilt 2026-12-25 with modern kit (the owner asked by name) | A duty gun, cleaned but not babied. 0.34 |
+
+**Learned on the Saiga (2026-12-25).**
+- `VIEWS=right tools/gun_lineup.sh ...` shows the port side, and `HIDE=optic` leaves off a part the game hides.
+- A long chain of boolean cuts (19 rail slots) fails now and then and leaves a slab sticking out. Build a rail tooth by tooth, and check each part's reach after its cuts (`checked()` in the Saiga's `build.py`).
+- Noise finer than a texel turns into squares once the texture is compressed. On a small part keep it above about 4 mm.

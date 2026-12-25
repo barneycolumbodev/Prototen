@@ -9,8 +9,7 @@ const SHADER: Shader = preload("res://src/body/equipment_finish.gdshader")
 # from raw_assets/weapons/{aug,saiga12k,kestrel}/build.py. All sit at z=0.
 const OCULARS: Dictionary[String, Vector3] = {
 	"aug": Vector3(-0.14195, 0.0695, 0.0118),
-	# The rubber ridges are capped in the LOW mesh. Coat the visible cap.
-	"saiga12k": Vector3(-0.1485, 0.074, 0.0148),
+	"saiga12k": Vector3(-0.1281, 0.074, 0.0148),
 	"kestrel": Vector3(-0.186, 0.103, 0.025),
 }
 # Guns whose atlas is painted all over: the brushed scoring would read as wood grain.
@@ -21,6 +20,7 @@ const PAINTED: Dictionary[String, float] = {
 	"smg_fp": 0.12,
 	"type56_fp": 0.12,
 	"slagger": 0.12,
+	"saiga12k": 0.12,
 }
 # Only opaque, stationary finishes. The rig still owns all lamps, loaded
 # rounds, LEDs, reticles, glass, and the separate blood passes on blades.

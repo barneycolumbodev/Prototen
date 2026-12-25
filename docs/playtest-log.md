@@ -1248,3 +1248,15 @@ Design §5.6c. [Uzi](previews/uzi_graphized.jpg) and [Type 56](previews/type56_g
 - **Aim it.** The dial sits right under the sights. Too much gun in the way?
 - **The colour:** ochre paint now, not bright yellow. Still the Slagger to you?
 - Notes from the owner:
+
+## 2026-12-25 — The Saiga-12K, graphized and kitted out (waiting for the owner)
+
+Design §4.3. [Before and after](previews/saiga12k_graphized.jpg).
+
+- **Get it:** the weapon wheel, Shotguns, or Survival's first gun. It handles, hits and sounds as before: only the look changed.
+- **The kit:** slotted handguard, rails, a light, a folding tube stock, a ribbed magazine, a toothed brake. Too much, about right, or do you want more on it?
+- **Is it still the Saiga to you,** or has it become another black rifle?
+- **Aim it** with buckshot: there's an amber dot on the front post now. Easier to find in a fight?
+- **Slugs** (D-pad up): the scope sits on top of the rail now. Does it look right going on and off?
+- **The light doesn't shine.** Do you want it to? It would cost one of the four lights the phone can afford.
+- Notes from the owner:

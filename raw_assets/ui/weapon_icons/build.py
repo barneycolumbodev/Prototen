@@ -50,7 +50,8 @@ GUNS = {
 HIDE = {"lens", "reticle", "load_round", "plasma_core", "mag_rounds", "speedloader", "holo"}
 
 # The hose hangs down out of the frame: the gun alone reads better.
-HIDE_FOR = {"flamethrower": {"magazine"}}
+# The Saiga only has its scope on with slugs.
+HIDE_FOR = {"flamethrower": {"magazine"}, "saiga12k": {"optic"}}
 
 
 BOW_TILT = math.radians(-90.0)

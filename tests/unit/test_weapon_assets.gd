@@ -252,6 +252,22 @@ func test_spas12_arms_have_a_support_arm_and_fit_the_budget() -> void:
 	assert_lt(tris, 22000, "first-person arms (SPAS-12 hold)")
 
 
+func test_saiga_parts_size_and_budget() -> void:
+	var gun: Node = (load("res://assets/weapons/saiga12k/saiga12k.gltf") as PackedScene).instantiate()
+	# What the game moves, hides (the scope is up for slugs only) and tints (the load's colour).
+	for part: String in ["body", "slide", "magazine", "stock", "optic", "shell_hull", "mag_tape"]:
+		assert_true(gun.find_child(part, true, false) != null, "has a %s node" % part)
+	var muzzle: float = -1e9
+	for mi: MeshInstance3D in _meshes(gun):
+		for v: Vector3 in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			muzzle = maxf(muzzle, v.x)
+	var tris: int = _tris(gun)
+	gun.free()
+	var data: WeaponData = load("res://data/weapons/saiga12k.tres") as WeaponData
+	assert_almost_eq(muzzle, data.muzzle_point.x, 0.002, "the flash sits on the muzzle (%.3f m)" % muzzle)
+	assert_between(tris, 8000, MAX_FP_WEAPON_TRIS, "first-person Saiga-12K (%d tris)" % tris)
+
+
 func test_mp40_parts_size_and_budget() -> void:
 	var gun: Node = (load("res://assets/weapons/mp40/mp40.gltf") as PackedScene).instantiate()
 	# The bolt and its cocking handle run forward every shot (an open bolt); the magazine drops out.
