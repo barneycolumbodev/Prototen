@@ -1,13 +1,7 @@
 #!/usr/bin/env python3
 """Deep Water's sounds (map 4): its doors, its trap door and its air.
 
-One-shots, cut from the CC0 recordings in fetched/foley (Kenney's Impact
-Sounds and the footstep packs, see CREDITS.md) with a little synthesis under
-them:
-- door_kick: a boot on wood, the lock going, splinters, the leaf hitting its stop.
-- door_open: a latch and a hinge, quiet.
-- door_shut: the leaf coming home and the latch dropping.
-- hatch_open / hatch_shut: gas struts, two steel leaves.
+Door and hatch one-shots use original Sound reels in sound/.
 Seamless loops, synthesized with build_ambience.py's helpers:
 - amb_island_day: the bed: open sea a way off, wind over a headland, a few cicadas and bulbuls.
 - amb_surf: small waves breaking on sand and drawing back (positional).
@@ -29,91 +23,44 @@ sys.path.insert(0, HERE)
 import _foley as f  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("jam", os.path.join(HERE, "build_jungle_ambience.py"))
+# The old door synthesis consumed the first 224138 draws of this stream.
+# Keep the existing island ambience identical when rebuilding it separately.
 rng = np.random.default_rng(2411)
-
-
-# ------------------------------------------------------------------ doors
-
-def noise(ms, lo, hi, tau):
-    n = f.samples(ms)
-    x = rng.standard_normal((n, 1))
-    x = f.g.lowpass(f.g.highpass(x, lo), hi)
-    return f.g.normalize(x * np.exp(-np.arange(n) / f.SR / tau)[:, None], 0)
-
-
-def thud(ms, hz, tau):
-    n = f.samples(ms)
-    t = np.arange(n) / f.SR
-    ph = 2 * np.pi * np.cumsum(hz * (1 + 0.9 * np.exp(-t / 0.018))) / f.SR
-    return (np.sin(ph) * np.exp(-t / tau) * np.minimum(1, t / 0.0015))[:, None]
-
-
-def creak(ms, f0, f1, grain):
-    """A dry hinge: stick-slip clicks through a wooden resonance."""
-    n = f.samples(ms)
-    x = np.zeros(n)
-    t = 0.0
-    while t < ms / 1000 - 0.01:
-        k = t / (ms / 1000)
-        x[int(t * f.SR)] = rng.uniform(0.6, 1.0) * np.sin(np.pi * min(1, k * 1.1)) ** 0.6
-        t += 1.0 / (f0 + (f1 - f0) * k) * rng.uniform(0.88, 1.12)
-    x = f.g.peaking(f.g.lowpass(f.g.highpass(x[:, None], 260), 3600), grain, 14, 5.0)
-    return f.g.normalize(f.g.peaking(x, grain * 2.3, 9, 6.0), 0)
+rng.bit_generator.advance(224138)
 
 
 def doors():
-    for i in range(4):
-        sp = 1.0 + 0.05 * (i - 1.5)
-        splits = [(18 + 26 * j + rng.uniform(-6, 10), -5 - 1.4 * j, f.impact("wood_light", (i + j) % 3, 190, speed=0.72 + 0.17 * j, lo=300)) for j in range(6)]
-        x = f.mix(
-            980,
-            (0, -1, f.impact("punch_heavy", i % 3, 260, speed=0.82 * sp)),
-            (0, -8, thud(420, 62 * sp, 0.075)),
-            (2, -2, f.impact("plank_medium", (i + 3) % 4, 300, speed=1.05 * sp, lo=320)),
-            (3, -4, f.impact("plank_medium", i % 4, 420, speed=0.66 * sp, lo=70)),
-            (8, -9, f.impact("metal_light", i % 3, 260, speed=1.25 * sp, lo=500)),
-            (4, -5, noise(170, 600, 4200, 0.028)),
-            (12, -10, noise(260, 2200, 9000, 0.06)),
-            *splits,
-            (138, -4, f.impact("plank_medium", (i + 1) % 4, 460, speed=0.52 * sp, lo=60)),
-            (140, -13, thud(300, 78 * sp, 0.045)),
-            (139, -7, f.impact("plank_medium", i % 4, 320, speed=0.95 * sp, lo=300)),
-            (232, -15, f.impact("plank_medium", (i + 2) % 4, 260, speed=0.6 * sp)),
-            (322, -21, f.impact("wood_light", i % 3, 200, speed=0.6 * sp)))
-        # A phone has no bottom end: the weight has to be heard in the crack.
-        x = x / np.abs(x).max()
-        x = 0.55 * np.tanh(3.2 * x) + 0.8 * f.g.normalize(np.tanh(5.0 * f.g.highpass(x, 380)), 0)
-        f.save(OUT, f"door_kick_{i + 1}", f.g.peaking(x, 1250, 5.0, 0.8), -0.8, -12.5)
-    for i in range(3):
-        sp = 1.0 + 0.07 * (i - 1)
-        f.save(OUT, f"door_open_{i + 1}", f.mix(
-            760,
-            (0, -8, f.impact("metal_light", i, 120, speed=1.7 * sp, lo=700)),
-            (46, -14, f.impact("tin_medium", i, 110, speed=1.5 * sp, lo=600)),
-            (90, -11, creak(520, 95 * sp, 46 * sp, 690 * sp)),
-            (80, -26, noise(560, 180, 1400, 0.3))), -5, -26, 300)
-        f.save(OUT, f"door_shut_{i + 1}", f.mix(
-            420,
-            (0, -5, f.impact("plank_medium", i, 260, speed=0.9 * sp, hi=3800)),
-            (2, -9, thud(180, 92 * sp, 0.035)),
-            (30, -12, f.impact("metal_light", i, 130, speed=1.45 * sp, lo=600))), -4, -23, 200)
-    for i in range(2):
-        sp = 1.0 + 0.06 * i
-        f.save(OUT, f"hatch_open_{i + 1}", f.mix(
-            1500,
-            (0, -5, f.impact("metal_heavy", i, 420, speed=0.62 * sp)),
-            (20, -9, noise(780, 1500, 9000, 0.24)),
-            (60, -16, creak(620, 60, 34, 420)),
-            (640, -1, f.impact("metal_heavy", i + 2, 620, speed=0.5 * sp, lo=50)),
-            (655, -5, f.impact("plate_heavy", i, 520, speed=0.6 * sp)),
-            (644, -4, thud(420, 47, 0.09))), -1, -17, 900)
-        f.save(OUT, f"hatch_shut_{i + 1}", f.mix(
-            2300,
-            (0, -15, creak(1300, 30, 52, 380)),
-            (1470, -1, f.impact("metal_heavy", i + 1, 640, speed=0.46 * sp, lo=48)),
-            (1476, -5, thud(480, 42, 0.11)),
-            (1492, -8, f.impact("plate_heavy", i + 1, 420, speed=0.55 * sp)),
-            (1700, -16, f.impact("metal_light", i, 200, speed=1.1))), -2, -19, 2000)
+    for i, (start, speed) in enumerate(((8117, 0.98), (10821, 1.05), (8117, 1.09), (10821, 0.91))):
+        # The leaf hits its stop 130 ms after the boot lands (BreachConfig).
+        # Move the frame impact independently of the first crack.
+        boot = f.reel("doors", start, 90, speed=speed)
+        stop = f.reel("doors", (8215, 10926)[i % 2], 825, speed=speed, lo=60)
+        split = f.reel("breaks", 3200 + 1600 * i, 410, speed=0.85 * speed)
+        x = f.mix(980, (0, 0, boot), (1, -2, split), (118, -1, stop),
+                  (4, -2, f.reel("boots", (3061, 3772, 4561, 5295)[i], 240, speed=0.76)))
+        f.save(OUT, f"door_kick_{i+1}", x, -0.8, -12.5)
+
+    handles = (("doors", 490, 2402, 636, 1.0), ("doors", 4590, 6257, 1830, 0.96),
+               ("hardware", 1160, 4274, 707, 1.11))
+    for i, (source, latch, seat, hinge, speed) in enumerate(handles):
+        handle = f.reel(source, latch, 237, speed=speed)
+        swing = f.reel("hinges", hinge, 632, speed=speed, lo=105)
+        f.save(OUT, f"door_open_{i+1}", f.mix(760, (0, 0, handle), (76, -7, swing)), -5, -26, 300)
+        shut = f.reel("doors", seat, 265, speed=speed)
+        catch = f.reel("hardware", (1160, 1785, 573)[i], 183, speed=0.82 * speed)
+        f.save(OUT, f"door_shut_{i+1}", f.mix(420, (0, 0, shut), (42, -9, catch)), -4, -23, 200)
+
+    # TrapHatch moves for 700 ms on opening and 1500 ms on closing.
+    for i, speed in enumerate((0.91, 1.05)):
+        latch = f.reel("hardware", (509, 2401)[i], 389, speed=0.74 * speed)
+        piston = f.reel("hardware", (3523, 4150)[i], 511, speed=0.64 * speed)
+        travel = f.reel("hinges", (3650, 3740)[i], 1490, speed=1.14 * speed, lo=90)
+        clang = f.reel("hardware", (6775, 9560)[i], 752, speed=0.54 * speed, hi=6400)
+        weight = f.reel("hardware", 5112, 656, speed=0.61 * speed, lo=52)
+        f.save(OUT, f"hatch_open_{i+1}", f.mix(1500, (0, -4, latch), (62, -11, piston),
+               (687, 0, weight), (697, -5, clang)), -1, -17, 900)
+        f.save(OUT, f"hatch_shut_{i+1}", f.mix(2300, (0, -11, travel), (1481, 0, weight),
+               (1490, -4, clang), (1657, -10, latch)), -2, -19, 2000)
 
 
 # ------------------------------------------------------------------ the air

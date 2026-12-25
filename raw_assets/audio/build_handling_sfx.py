@@ -18,7 +18,7 @@ import sys
 import numpy as np
 
 import _real_gun as g
-from _foley import SRC, cut, impact, mix, samples, save, scatter
+from _foley import SRC, cut, mix, reel, samples, save
 
 REELS = {
     "shield": ("mp40", "fs_567612_*.mp3"),       # S&W M&P 40 Shield, close
@@ -169,15 +169,16 @@ def action(out, prefix):
 
 def shared(out):
     Path(out).mkdir(parents=True, exist_ok=True)
-    for i, (lift, release) in enumerate(((21.414, 27.327), (24.266, 27.438), (25.577, 26.663))):
-        buckle = cut(lift, 158, speed=0.77, hi=5500)
-        latch = cut(release, 151, speed=0.89, hi=6300)
-        grip = impact("generic_light", i, 133, speed=0.84)
-        cloth = scatter(i, 246, speed=0.73, lo=350, hi=2250, attack=24)
-        save(out, f"draw_{i+1}", mix(314, (0, -4, buckle), (1, -6, cloth), (153, 0, latch),
-                                     (155, -4, grip)), -8, -26)
-        save(out, f"holster_{i+1}", mix(322, (0, -5, latch), (4, -6, cloth), (168, 0, grip),
-                                        (178, -4, buckle)), -9, -27)
+    # Keep the draw catch at 153 ms and the holster's retention click at 178 ms.
+    takes = ((756, 4181, 48, 1.03), (2245, 5960, 5, 0.95), (2258, 4176, 55, 1.14))
+    for i, (lift, seat, offset, speed) in enumerate(takes):
+        cloth = reel("scrape", (3844, 5256, 1819)[i], 246, speed=1.23, lo=270)
+        draw = reel("carry", lift, 265, speed=speed)
+        lock = reel("carry", seat, 280, speed=speed)
+        save(out, f"draw_{i+1}", mix(314, (0, -7, cloth), (5, -2, draw),
+                                     (153, -3, reel("movement", (748, 1747, 2248)[i], 130, speed=0.76))), -8, -26)
+        save(out, f"holster_{i+1}", mix(322, (0, -5, cloth), (offset, 0, lock),
+                                        (160, -4, reel("boots", (2248, 1498, 748)[i], 150, speed=0.85))), -9, -27)
 
     # Enemy cues keep the existing latch, seat and rack timing.
     reload = mix(2200, (296, -4, cut(1.876, 240)), (343, -6, cut(2.764, 270)),
