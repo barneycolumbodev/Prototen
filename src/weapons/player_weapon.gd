@@ -2531,6 +2531,7 @@ func _update_plasma(delta: float, s: Slot) -> void:
 	if _plasma_lock > 0.0:
 		energy = 0.6 + 0.6 * sin(_plasma_lock * 40.0)
 	s.rig.set_glow(col, energy)
+	s.rig.set_meter(c, delta)
 	if not plasma_charging:
 		return
 	# The gun trembles in the hands as the field strains to hold it: a fresh

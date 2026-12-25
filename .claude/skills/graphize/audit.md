@@ -6,9 +6,6 @@ Update a gun's row when you graphize it. The verdicts are Claude's, from `tools/
 
 | Order | Weapon | Verdict | What gives it away | Character to aim for |
 |---|---|---|---|---|
-| 1 | Slagger `slagger` | **Rebuild** | A bright yellow slab with rounded corners fills the player's view; slots in an even row; a dial stuck on with nothing behind it; the hose is a plain arc. In daylight it's a water pistol. | Home-made from a plasma cutter by someone who could weld. Ochre paint worn at the lid screws, heat-blued copper, real cable and lugs. Keep the coils, the cup, the taped grip, the magazine cell and the glow parts. 0.5 |
-| 2 | Uzi, snatched `uzi_fp` | **Rebuild** | Soft lumps for a rear end, ribs like floorboards, no pressed-steel detail | Stamped, phosphated, neglected. 0.5 |
-| 3 | Type 56, snatched `type56_fp` | **Rebuild** the receiver, **finish** the wood | A blank slab: no rivets, selector or ribbed cover. Orange wood with even black stripes | Oil-dark wood, worn bluing. 0.6 |
 | 4 | .44 Magnum `magnum44` | **Finish** | The wood is corrugated orange stripes; the stainless looks like zinc sheet | The showpiece: brushed stainless, dark figured wood, spotless. 0.15 |
 | 5 | MP40 `mp40` | **Finish** | The bakelite is mottled red velvet | Deep wartime bluing, near-black brown bakelite. 0.35 |
 | 6 | MG42 `mg42` | **Finish** | A brick-red grip; the sheet steel has no pressing or weld marks | Dark, oily, stamped. 0.45 |
@@ -19,4 +16,4 @@ Update a gun's row when you graphize it. The verdicts are Claude's, from `tools/
 | 11 | Five-seveN `pistol_57` | **Finish**, small | The suppressor looks like concrete | Clean, professional. 0.2 |
 | – | AUG, MP5, Glock 22, Saiga, SPAS-12, Governor, M14/P, Fenrir, Kestrel | **Leave**, or a light finish | Right shapes; only the shared layer. The Governor's receiver is nearly black: bluing should catch the light | |
 | – | Flamethrower, Ironstave, knife, cleaver | **Leave** | | |
-| – | RC-6 Lance, Hati | **Done** | Redone 2026-12-21 (the owner) and 2026-12-24 | |
+| – | RC-6 Lance, Hati, Slagger, Uzi and Type 56 (the snatched and the enemy's) | **Done** | Redone 2026-12-21 (the owner) and 2026-12-24 | |

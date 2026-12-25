@@ -1,15 +1,14 @@
 """Triad weapons (third person), traced from photos of the real things
-(docs/design.md §5.6c): the Type 56 rifle, the Remington 870 pump gun, the Uzi,
-the hatchet and the Chinese cleaver; the Grenadier's M32A1 and the Enforcer's
-.44 Magnum are reduced from the player's models.
+(docs/design.md §5.6c): the Ithaca 37 pump gun, the hatchet and the Chinese
+cleaver; the Grenadier's M32A1 and the Enforcer's .44 Magnum are reduced from
+the player's models. The Uzi and the Type 56 were rebuilt in raw_assets/weapons/uzi/
+and raw_assets/weapons/type56/ (2026-12-24; outlines/ and trace.py are from their
+first versions).
 
-Outlines come from outlines/<weapon>.json, written by trace.py from the
-reference photos: each part is the photo's own silhouette inside a region
-round that part, extruded to the real part's width (which a side photo can't
-show) with rounded edges, or turned (barrels, tubes) from its measured radius.
-A few parts the photo hides (the bayonet's spike under the handguard, the
-cleaning rod) or that stand off the side (the selector lever, the charging
-handle) are drawn here in photo pixels with `P()`.
+Each part is the photo's own silhouette inside a region round that part,
+extruded to the real part's width (which a side photo can't show) with rounded
+edges, or turned (barrels, tubes) from its measured radius; what the photo hides
+or what stands off the side is drawn in photo pixels with `P()`.
 
 Each weapon is one mesh with one baked material (base colour, ORM, normal at
 1024 px): one draw per man. HIGH (the traced parts with procedural wood, steel
@@ -23,13 +22,12 @@ hand's wrist sits at x 0.25. Blades: the handle on the pistol-grip line. The
 muzzle points printed at the end go to data/enemies/*.tres.
 
 Run:
-  tools/blender.sh raw_assets/weapons/triad_arms/build.py --only type56 --out assets/weapons/enemy \
+  tools/blender.sh raw_assets/weapons/triad_arms/build.py --only pump --out assets/weapons/enemy \
       --preview docs/previews/triad_arms
-  Look only (no bake): --only type56 --preview /tmp/t56 --fast
-  Photo match: --only type56 --overlay /tmp/t56_overlay.png   (then trace.py overlay ... draws it on the photo)
+  Look only (no bake): --only pump --preview /tmp/pump --fast
+  Photo match: --only pump --overlay /tmp/pump_overlay.png   (then trace.py overlay ... draws it on the photo)
 """
 import argparse
-import json
 import math
 import os
 import sys
@@ -131,7 +129,6 @@ M = {
     "bore": mat("t_bore", (0.008, 0.008, 0.009), 0.5, 1.0),
     "brass": mat("t_brass", (0.82, 0.58, 0.24), 0.26, 1.0),
     "red_hull": mat("t_red_hull", (0.42, 0.03, 0.025), 0.45, 0.0),
-    "t56_wood": wood("t_t56_wood", (0.135, 0.048, 0.018), (0.055, 0.018, 0.007), rough=0.48),
     "birch": wood("t_birch", (0.42, 0.20, 0.08), (0.22, 0.09, 0.035), rough=0.5),
     "ash": wood("t_ash", (0.55, 0.40, 0.24), (0.36, 0.22, 0.11), rough=0.6, scale=40.0),
     "parkerized": mat("t_parkerized", (0.036, 0.039, 0.034), 0.56, 0.55, wear=(0.20, 0.20, 0.19), wear_rough=0.35,
@@ -152,11 +149,6 @@ M = {
 
 
 # ---------------------------------------------------------------- outline parts
-def load_outlines(name):
-    with open(os.path.join(HERE, "outlines", f"{name}.json")) as f:
-        return json.load(f)
-
-
 def sdf2d(polys, X, Z):
     """Signed distance (negative inside, even-odd over every ring) from grid points to the outline."""
     inside = np.zeros(X.shape, bool)
@@ -277,199 +269,6 @@ class Frame:
 
     def L(self, px):
         return px / self.s
-
-
-def build_traced(name, parts, extra=None):
-    """parts: {part: (material, width m, bevel m, dict(y=, widths=))} for each traced part."""
-    data = load_outlines(name)
-    obs = []
-    for pname, p in data["parts"].items():
-        if pname not in parts:
-            print(f"{name}: traced part {pname} not built")
-            continue
-        material, width, bevel, kw = (list(parts[pname]) + [{}])[:4]
-        kw = dict(kw)
-        if isinstance(kw.get("cuts"), str):
-            kw["cuts"] = globals()[kw["cuts"]](Frame(data["frames"]["main"]))
-        if p["kind"] == "extrude":
-            obs.append(extrude(f"{name}_{pname}", p["polys"], width, bevel, M[material], **kw))
-        else:
-            obs.append(lathe(f"{name}_{pname}", p["profile"], p["axis_z"], M[material], **kw))
-    if extra:
-        obs += extra(Frame(data["frames"]["main"]), data) or []
-    return obs
-
-
-# ---------------------------------------------------------------- Type 56
-def type56_extra(F, data):
-    obs = []
-    bore = F.Z(170)
-
-    def poly(name, pts, width, bevel, material, **kw):
-        obs.append(extrude(f"type56_{name}", [[[F.P(*p) for p in pts]]], width, bevel, M[material], **kw))
-
-    def side_box(px0, py0, px1, py1, y, depth, r=0.0008):
-        return sdf.RoundBox((F.X((px0 + px1) / 2), y, F.Z((py0 + py1) / 2)),
-                            (F.L(px1 - px0) / 2, depth, F.L(py1 - py0) / 2), r=r)
-
-    # Trigger guard (a 4 px strip, 8 mm wide), trigger, magazine catch: from the 6x crop.
-    obs.append(extrude("type56_guard", [[[F.P(*p) for p in [(671, 236), (671, 272), (674, 290), (684, 296), (765, 293),
-                                                            (776, 288), (781, 277), (782, 232)]]]],
-                       0.0085, 0.0009, M["blued"], stroke=F.L(4.0)))
-    poly("trigger", [(718, 229), (705, 235), (703, 250), (708, 263), (728, 278), (723, 279), (710, 273), (700, 262),
-                     (697, 250), (690, 240), (680, 237), (678, 229)], 0.006, 0.0012, "blued")
-    poly("catch", [(782, 231), (823, 231), (824, 270), (812, 280), (806, 302), (800, 303), (802, 282), (784, 280)],
-         0.014, 0.0015, "blued")
-    # Front sight: the turned sleeve on the barrel, the tower with its window, the
-    # bayonet lug under it, the bayonet's pivot block behind (5x crop).
-    obs.append(lathe("type56_sight_sleeve", [(F.X(1699), F.L(19.5)), (F.X(1701), F.L(21.0)), (F.X(1762), F.L(21.0)),
-                                             (F.X(1763), F.L(20.3)), (F.X(1825), F.L(20.3))], F.Z(168), M["blued"],
-                     verts=20))
-    tower = [F.P(*p) for p in [(1752, 150), (1777, 66), (1781, 59), (1790, 57), (1812, 57), (1822, 61), (1825, 70),
-                               (1824, 152)]]
-    window = [F.P(*p) for p in [(1771, 118), (1816, 118), (1816, 143), (1771, 143)]]
-    hood = [F.P(1783 + 5 * math.cos(a), 72 + 10 * math.sin(a)) for a in np.linspace(0, 2 * PI, 14, endpoint=False)]
-    obs.append(extrude("type56_sight_tower", [[tower, window, hood]], 0.019, 0.0016, M["blued"]))
-    drum = lathe("type56_sight_drum", [(-0.0105, F.L(10.0)), (0.0105, F.L(10.0))], 0.0, M["blued"], verts=16)
-    drum.data.transform(Matrix.Rotation(PI / 2, 4, "Z"))
-    drum.data.transform(Matrix.Translation((F.X(1806), 0.0, F.Z(101))))
-    obs.append(drum)
-    poly("lug", [(1798, 186), (1822, 186), (1822, 205), (1832, 206), (1832, 220), (1800, 221)], 0.014, 0.0015, "blued")
-    poly("pivot", [(1698, 186), (1728, 186), (1734, 200), (1728, 226), (1712, 230), (1700, 215)], 0.016, 0.002, "blued")
-    obs.append(lathe("type56_muzzle_nut", [(F.X(1824), F.L(14.0)), (F.X(1826), F.L(15.5)), (F.X(1836), F.L(15.5)),
-                                           (F.X(1838), F.L(14.0)), (F.X(1842), F.L(14.0)), (F.X(1844), F.L(15.8)),
-                                           (F.X(1854), F.L(15.8)), (F.X(1856), F.L(14.5))], bore, M["blued"], verts=18))
-    # Spike bayonet folded under the barrel (polished), hinge at x 1700, point at x 1135.
-    obs.append(lathe("type56_spike", [(F.X(1135), F.L(1.0)), (F.X(1150), F.L(2.6)), (F.X(1600), F.L(4.6)),
-                                      (F.X(1690), F.L(5.6)), (F.X(1702), F.L(5.6))], F.Z(216), M["bright"], verts=10))
-    # Cleaning rod in its groove under the barrel.
-    obs.append(lathe("type56_rod", [(F.X(1395), F.L(3.0)), (F.X(1752), F.L(3.0))], F.Z(193), M["blued"], verts=8))
-    # Bore: a dark plug in the muzzle so it reads as a hole.
-    obs.append(lathe("type56_bore", [(F.X(1846), F.L(7.5)), (F.X(1856.5), F.L(7.5))], bore, M["bore"], verts=12))
-    # Selector lever on the right side (pivot at x 645), the big stamped plate.
-    sel = [F.P(*p) for p in [(650, 158), (668, 150), (800, 131), (852, 127), (862, 140), (856, 147), (800, 150),
-                             (712, 166), (668, 187), (652, 184)]]
-    obs.append(extrude("type56_selector", [[sel]], 0.0026, 0.0007, M["blued"], y=-0.0152))
-    boss = lathe("type56_selector_boss", [(-0.0035, F.L(10)), (0.0035, F.L(10))], 0.0, M["blued"], verts=14)
-    boss.data.transform(Matrix.Rotation(PI / 2, 4, "Z"))
-    boss.data.transform(Matrix.Translation((F.X(644), -0.0155, F.Z(171))))
-    obs.append(boss)
-    # Bolt carrier behind the open ejection port, and its charging handle out on the right.
-    carrier = hs.box("type56_carrier", (F.L(160), 0.003, F.L(34)), (F.X(955), -0.0108, F.Z(121)))
-    obs.append(hs.finish(carrier, M["bright"], bevel=0.0005))
-    knob = lathe("type56_charging", [(0.0, F.L(5.0)), (0.012, F.L(6.0)), (0.017, F.L(5.0))], 0.0, M["blued"], verts=12)
-    knob.data.transform(Matrix.Rotation(-PI / 2, 4, "Z"))
-    knob.data.transform(Matrix.Translation((F.X(1012), -0.010, F.Z(126))))
-    obs.append(knob)
-    # The magazine's stamped ribs, both sides (cutaway pixels, along its curve).
-    C = Frame(data["frames"]["second"])
-    for i, rib in enumerate([[(848, 332), (890, 420), (950, 500), (1030, 568)],
-                             [(876, 322), (916, 410), (976, 482), (1056, 548)]]):
-        for side in (-1, 1):
-            obs.append(extrude(f"type56_magrib{i}{side}", [[[C.P(*p) for p in rib]]], 0.0016, 0.0006, M["phosphate"],
-                               y=side * 0.0133, stroke=C.L(5.0)))
-    # Rivets on the receiver's right side (the photo's four, and the trunnion's).
-    for px, py in [(694, 213), (735, 211), (778, 201), (810, 208), (1030, 180), (1040, 205)]:
-        r = lathe(f"type56_rivet_{px}", [(0.0, 0.0028), (0.0012, 0.0024), (0.0018, 0.0)], 0.0, M["blued"], verts=8)
-        r.data.transform(Matrix.Rotation(-PI / 2, 4, "Z"))
-        r.data.transform(Matrix.Translation((F.X(px), -0.0139, F.Z(py))))
-        obs.append(r)
-    return obs
-
-
-def type56_receiver_cuts(F):
-    def side_box(px0, py0, px1, py1, y, depth, r=0.0008):
-        return sdf.RoundBox((F.X((px0 + px1) / 2), y, F.Z((py0 + py1) / 2)),
-                            (F.L(px1 - px0) / 2, depth, F.L(py1 - py0) / 2), r=r)
-    # The milled receiver's long recess above the magazine well (both sides) and
-    # the ejection port on the right with the bolt carrier behind it.
-    return [side_box(885, 176, 1062, 222, -0.014, 0.0016), side_box(885, 176, 1062, 222, 0.014, 0.0016),
-            side_box(872, 102, 1036, 141, -0.014, 0.0045, r=0.0012)]
-
-
-TYPE56 = {
-    "buttplate": ("blued", 0.042, 0.004, {"widths": [(-0.27, 0.042), (-0.25, 0.040)]}),
-    "stock": ("t56_wood", 0.042, 0.010, {"widths": [(-0.27, 0.042), (-0.05, 0.026)]}),
-    "receiver": ("blued", 0.028, 0.0015, {"cuts": "type56_receiver_cuts"}),
-    "grip": ("t56_wood", 0.030, 0.009),
-    "handguard_low": ("t56_wood", 0.046, 0.013, {"widths": [(0.23, 0.044), (0.38, 0.040)]}),
-    "handguard_up": ("t56_wood", 0.036, 0.012),
-    "gas_tube": ("blued", 0, 0, {"verts": 16}),
-    "gas_block": ("blued", 0.022, 0.0025),
-    "barrel": ("blued", 0, 0, {"verts": 16}),
-    "bayonet_hinge": ("blued", 0.018, 0.002, {"y": -0.004}),
-    "magazine": ("phosphate", 0.028, 0.0035, {"widths": [(0.10, 0.028), (0.18, 0.026)]}),
-}
-
-
-# ---------------------------------------------------------------- Uzi
-def uzi_cuts(F):
-    def side_box(px0, py0, px1, py1, y, depth, r=0.0006):
-        return sdf.RoundBox((F.X((px0 + px1) / 2), y, F.Z((py0 + py1) / 2)),
-                            (F.L(px1 - px0) / 2, depth, F.L(py1 - py0) / 2), r=r)
-    hw = 0.0235
-    cuts = [side_box(400, 153, 530, 221, -hw, 0.004, r=0.0012)]   # ejection port (right)
-    for y in (-hw, hw):  # the stamped grooves along both sides
-        cuts += [side_box(172, 190, 340, 204, y, 0.0009), side_box(172, 214, 340, 228, y, 0.0009),
-                 side_box(546, 192, 632, 204, y, 0.0009), side_box(546, 213, 632, 225, y, 0.0009),
-                 side_box(410, 257, 566, 275, y, 0.0009)]
-    return cuts
-
-
-def uzi_extra(F, data):
-    obs = []
-    bore = F.Z(224)
-    # Barrel nut trunnion bridge (closes any gap behind the barrel nut) + short SMG barrel + bore.
-    obs.append(lathe("uzi_trunnion", [(F.X(935), F.L(22.0)), (F.X(995), F.L(22.0))], bore, M["phosphate"], verts=20))
-    obs.append(lathe("uzi_barrel", [(F.X(990), F.L(18.0)), (F.X(1092), F.L(18.0)), (F.X(1094), F.L(16.5))], bore,
-                     M["phosphate"], verts=20))
-    obs.append(lathe("uzi_bore", [(F.X(1086), F.L(10.0)), (F.X(1094.5), F.L(10.0))], bore, M["bore"], verts=14))
-    # Bolt face visible inside the right ejection port (moves with the cocking knob in --fp).
-    bolt = hs.box("uzi_bolt", (F.L(122), 0.012, F.L(62)), (F.X(466), -0.0175, F.Z(187)))
-    obs.append(hs.finish(bolt, M["bright"], bevel=0.0005))
-    # The knurled cocking knob on top (a vertical cylinder) + its sliding base shoe.
-    shoe = hs.box("uzi_knob_shoe", (F.L(62), 0.016, F.L(14)), (F.X(720), 0.0, F.Z(143)))
-    obs.append(hs.finish(shoe, M["phosphate"], bevel=0.0008))
-    knob = lathe("uzi_knob", [(0.0, F.L(10.0)), (F.L(4), F.L(11.5))] +
-                 [(F.L(6 + 3 * i), F.L(11.5 if i % 2 else 10.8)) for i in range(10)] + [(F.L(38), F.L(9.0))],
-                 0.0, M["phosphate"], verts=18)
-    knob.data.transform(Matrix.Rotation(PI / 2, 4, "Y"))
-    knob.data.transform(Matrix.Rotation(PI, 4, "X"))
-    knob.data.transform(Matrix.Translation((F.X(720), 0.0, F.Z(137))))
-    obs.append(knob)
-    # Protected front sight post between the sight ears.
-    post = hs.box("uzi_front_post", (0.003, 0.0025, 0.014), (F.X(902), 0.0, F.Z(114)))
-    obs.append(hs.finish(post, M["blued"], bevel=0.0004))
-    # Screws on the side (the photo's): grip, handguard, lower frame.
-    for px, py in [(402, 401), (404, 467), (700, 272), (893, 272), (366, 272), (535, 268), (608, 268)]:
-        r = lathe(f"uzi_screw_{px}", [(0.0, F.L(8.0)), (0.0010, F.L(6.5)), (0.0014, 0.0)], 0.0, M["phosphate"], verts=10)
-        r.data.transform(Matrix.Rotation(-PI / 2, 4, "Z"))
-        side = 0.0175 if px < 500 and py > 300 else (0.026 if 640 < px < 950 else 0.0235)
-        r.data.transform(Matrix.Translation((F.X(px), -side, F.Z(py))))
-        obs.append(r)
-    return obs
-
-
-def uzi_handguard_cuts(F):
-    cuts = []
-    for i in range(37):  # the vertical grooves moulded along both sides
-        x = 659 + i * 7.5
-        for y in (-0.026, 0.026):
-            cuts.append(sdf.RoundBox((F.X(x), y, F.Z(246)), (F.L(1.6), 0.0013, F.L(43)), r=0.0005))
-    return cuts
-
-
-UZI = {
-    "receiver": ("phosphate", 0.047, 0.0025, {"cuts": "uzi_cuts"}),
-    "rear_sight": ("phosphate", 0.030, 0.003),
-    "front_sight": ("phosphate", 0.036, 0.003),
-    "handguard": ("polymer", 0.052, 0.008, {"cuts": "uzi_handguard_cuts"}),
-    "nut": ("phosphate", 0, 0, {"verts": 22}),
-    "stock": ("phosphate", 0.058, 0.004),
-    "grip": ("polymer", 0.035, 0.009),
-    "magazine": ("phosphate", 0.024, 0.0025),
-    "guard": ("phosphate", 0.008, 0.001),
-}
 
 
 # ---------------------------------------------------------------- Ithaca 37 (the pump gun)
@@ -681,23 +480,6 @@ def cleaver():
 
 
 WEAPONS = {
-    "type56": {
-        "parts": TYPE56, "extra": type56_extra, "tris": 3600, "fp_tris": 9500, "muzzle_px": (1856, 170),
-        "fp_shift": (-0.054, 0.0, -0.0472),
-        "fp_groups": {
-            "slide": ("type56_carrier", "type56_charging"),
-            "magazine": ("type56_magazine", "type56_magrib0-1", "type56_magrib01", "type56_magrib1-1", "type56_magrib11"),
-            "stock": ("type56_stock", "type56_buttplate"),
-        },
-    },
-    "smg": {
-        "parts": UZI, "extra": uzi_extra, "outlines": "uzi", "tris": 3200, "fp_tris": 9000, "muzzle_px": (1094, 224),
-        "fp_shift": (-0.054, 0.0, -0.045),
-        "fp_groups": {
-            "slide": ("uzi_knob", "uzi_knob_shoe", "uzi_bolt"),
-            "magazine": ("uzi_magazine",),
-        },
-    },
     # The player's models, reduced: same UVs and maps (at 1024), moved so the grip's top is the origin.
     "m32": {"reduce": "assets/weapons/m32/m32.gltf", "offset": (0.06, 0.0, 0.05), "drop": ("lens", "reticle"),
             "tris": 4500, "muzzle": (0.486 + 0.06, 0.05)},
@@ -724,10 +506,7 @@ WEAPONS = {
 
 # ---------------------------------------------------------------- build, bake, export
 def build_weapon(name):
-    w = WEAPONS[name]
-    if "build" in w:
-        return w["build"]()
-    return build_traced(w.get("outlines", name), w["parts"], w.get("extra"))
+    return WEAPONS[name]["build"]()
 
 
 def tri(ob):
@@ -783,7 +562,7 @@ def make_low(parts, target):
             big_weights.append(0.0)
         else:
             small_keep.append(0)
-            # Sublinear weighting keeps high-frequency SDF groove meshes (e.g. Uzi handguard)
+            # Sublinear weighting keeps high-frequency SDF groove meshes (e.g. a ribbed handguard)
             # from starving curved/holed silhouettes like the folded stock.
             w = math.sqrt(max(n, 1)) * (1.35 if "stock" in p.name else 1.0)
             big_weights.append(w)
@@ -894,7 +673,7 @@ def bake_and_export(name, parts, out_dir, fp=False):
     for n in list(m.node_tree.nodes):
         if n.type == "TEX_IMAGE" and n.image and n.image.name == "black":
             m.node_tree.nodes.remove(n)
-    out_name = {"pump": "ithaca37_fp", "smg": "uzi_fp", "type56": "type56_fp"}.get(name, f"{name}_fp") if fp else name
+    out_name = {"pump": "ithaca37_fp"}.get(name, f"{name}_fp") if fp else name
     path = os.path.join(out_dir, f"{out_name}.gltf")
     if fp and groups:
         split_obs = _split_by_part_id(low, [g[0] for g in groups])
@@ -1031,7 +810,7 @@ def render_previews(name, obs, stem):
 
 def render_overlay(name, obs, path):
     """Right-side orthographic view at the photo's scale and frame (the photo shows the right side)."""
-    fr = WEAPONS[name].get("frame") or load_outlines(WEAPONS[name].get("outlines", name))["frames"]["main"]
+    fr = WEAPONS[name]["frame"]
     s = fr["px_per_mm"] * 1000.0
     ox, oy = fr["origin_px"]
     W, H = fr["size"]
@@ -1079,7 +858,7 @@ for name in names:
         obs = bake_and_export(name, obs, os.path.abspath(args.out), fp=args.fp)
         mx = WEAPONS[name].get("muzzle")
         if mx is None and "muzzle_px" in WEAPONS[name]:
-            F = Frame(WEAPONS[name].get("frame") or load_outlines(WEAPONS[name].get("outlines", name))["frames"]["main"])
+            F = Frame(WEAPONS[name]["frame"])
             mx = F.P(*WEAPONS[name]["muzzle_px"])
         if mx is not None:
             sx, _sy, sz = WEAPONS[name].get("fp_shift", (0.0, 0.0, 0.0)) if args.fp else (0.0, 0.0, 0.0)

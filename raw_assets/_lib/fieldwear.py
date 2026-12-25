@@ -45,7 +45,12 @@ class Surface:
         self.size = seen.shape[0]
         self.where = np.nonzero(seen)
         self.seen = seen
-        pick = lambda a: a[::step, ::step][self.where]
+        # Along a sharp edge a few rays meet the inside of the next wall: those texels take their neighbour's answer.
+        tan = load("tan")[::step, ::step]
+        lost = seen & (tan[..., 2] < .52)
+        near = distance_transform_edt(lost | ~seen, return_distances=False, return_indices=True)
+        self.where_from = tuple(np.where(lost, near[i], np.indices(seen.shape)[i])[self.where] for i in (0, 1))
+        pick = lambda a: a[::step, ::step][self.where_from]
         self.pos = pick(load("pos")).astype(np.float32)
         n = pick(load("nor")).astype(np.float32)
         self.nor = n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-4)
@@ -56,7 +61,7 @@ class Surface:
             cav = cav.repeat(2, 0).repeat(2, 1)
         k = cav.shape[0] // self.size
         cav = cav[::k, ::k]
-        cav = np.stack([gaussian_filter(cav[:, :, i], .7) for i in range(3)], -1)[self.where]
+        cav = np.stack([gaussian_filter(cav[:, :, i], .7) for i in range(3)], -1)[self.where_from]
         self.cavity = 1 - np.clip(cav[:, 0], 0, 1)
         self.edge = np.clip((1 - cav[:, 1]) * 2, 0, 1)            # within a millimetre of a corner
         self.rim = np.clip((1 - cav[:, 2]) * 2, 0, 1)             # within three
@@ -152,4 +157,5 @@ class Surface:
         n = shrink(n)
         n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-4)
         write("normal", n * .5 + .5)
-        write("emission", shrink(self._sheet(np.clip(glow, 0, 1))), True)
+        if glow is not None:        # None: nothing on this gun lights up
+            write("emission", shrink(self._sheet(np.clip(glow, 0, 1))), True)

@@ -70,6 +70,7 @@ var _stock: Node3D
 var _vent: Node3D
 var _vent_rest: Vector3
 var _glow: GeometryInstance3D
+var _needle: Node3D
 var _glow_mat: StandardMaterial3D
 var _rail_lamps: ShaderMaterial
 var _lens: GeometryInstance3D
@@ -258,6 +259,8 @@ func ensure_loaded() -> void:
 			_vent = model.find_child("vent", true, false) as Node3D
 		if _glow == null:
 			_glow = model.find_child("glow", true, false) as GeometryInstance3D
+		if _needle == null:
+			_needle = model.find_child("needle", true, false) as Node3D
 		if _lens == null:
 			_lens = model.find_child("lens", true, false) as GeometryInstance3D
 		if _reticle == null:
@@ -450,6 +453,7 @@ func unload_models() -> void:
 	_stock = null
 	_vent = null
 	_glow = null
+	_needle = null
 	_glow_mat = null
 	_rail_lamps = null
 	_lens = null
@@ -768,6 +772,12 @@ func set_glow(color: Color, energy: float, charge: float = 1.0) -> void:
 	elif _glow_mat:
 		_glow_mat.emission = color
 		_glow_mat.emission_energy_multiplier = energy
+
+
+## A charge meter's needle: 0..1 is 92 degrees of scale, and it lags like a real movement.
+func set_meter(charge: float, delta: float) -> void:
+	if _needle:
+		_needle.rotation.x = lerpf(_needle.rotation.x, deg_to_rad(92.0) * clampf(charge, 0.0, 1.0), 1.0 - exp(-14.0 * delta))
 
 
 ## The holographic sight: `rounds` of `capacity` light the ring, a round in the

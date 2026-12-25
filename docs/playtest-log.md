@@ -1232,3 +1232,19 @@ Design §7.4. Main menu → Map ▶ Deep Water, then Begin or Survival. Same day
 - **Watch the frame rate** on the palm drive looking at the House, and from the roof terrace: the longest views. Pause → Benchmark includes the island. The rebuilt island draws about twice the triangles of the first one: if it drops below 60, say where.
 - **Feel:** are they too slow to find you, or too quick? Does the kick land? Do doors open early enough when you run?
 - Notes from the owner:
+
+## 2026-12-24 — The Uzi, the Type 56 and the Slagger, graphized (waiting for the owner)
+
+Design §5.6c. [Uzi](previews/uzi_graphized.jpg) and [Type 56](previews/type56_graphized.jpg), before and after. Design §4.9: [Slagger](previews/slagger_graphized.jpg).
+
+- **Get the Uzi:** Sandbox, a Red Pole. Knock it out of his hands and take it with RB.
+- **Look down the sights** (LT). There's a real peep sight now, with a hole a bit bigger than the real gun's. Can you see your man through it in a fight? Too much metal in the way?
+- **Watch the knob on top** when you fire: it starts at the back and slams forward, like the real one.
+- **On him:** does it read as an Uzi at ten metres, in the dark?
+- **Get the Type 56:** Sandbox, any Gunman; the same way.
+- **The sights:** they were too high to see before. Now the post stands in its ring, inside the notch. Easy enough to find in a fight?
+- **The wood and the steel:** still the photo you liked, on the phone's screen?
+- **The Slagger:** Sandbox, weapon wheel. It's rebuilt, not repainted: hold RT and watch the needle on the back climb to 100 with the plasma. Is the dial easy to read in a fight?
+- **Aim it.** The dial sits right under the sights. Too much gun in the way?
+- **The colour:** ochre paint now, not bright yellow. Still the Slagger to you?
+- Notes from the owner:
