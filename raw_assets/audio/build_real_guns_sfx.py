@@ -35,7 +35,8 @@ same gun can share reports, with handling and reflections mixed separately.
                         and 7.62x25 ballistics in smg.tres are unchanged.
   Enemy pump shotgun    Benelli Nova and Mossberg near takes, racked after
                         each shot with the SPAS-12's real Remington 870 strokes
-  Snatched 870          same as the enemy pump, but the rack is separate
+  Snatched Mossberg 500 same as the enemy pump, but the rack is separate
+                        (build_mossberg500_sfx.py)
   Snatched Uzi          Uzi burst (FilmmakersManual, Freesound 522544)
 
 Processing (raw_assets/audio/_real_gun.py): each shot is cut from its onset,
@@ -104,8 +105,8 @@ LEVELS = {
     "saiga_db_shot": (-16.4, 0.25), "saiga_db_tail": (-23.2, 1.0),
     "governor_shot": (-13.0, 0.25), "governor_tail": (-21.5, 1.0),
     "m32_shot": (-13.0, 0.25), "m32_tail": (-22.5, 1.0),
-    "enemy_t56_tail": (-26.1, 1.0), "uzi_tail": (-27.5, 1.0), "remington870_tail": (-25.8, 1.0),
-    "uzi_shot": (-21.5, 0.25), "remington870_shot": (-17.1, 0.25),
+    "enemy_t56_tail": (-26.1, 1.0), "uzi_tail": (-27.5, 1.0), "mossberg500_tail": (-25.8, 1.0),
+    "uzi_shot": (-21.5, 0.25), "mossberg500_shot": (-17.1, 0.25),
     "enemy_t56_shot": (-21.9, 0.25), "enemy_smg_shot": (-24.4, 0.25), "enemy_pump_shot": (-17.1, 0.25),
 }
 
@@ -363,15 +364,15 @@ def enemies():
 
 def snatched():
     # Enemy banks are mono and can bake in the pump stroke. In first person
-    # the Remington 870 calls the rack cues separately on the animation timeline.
+    # the Mossberg 500 calls its rack cues separately on the animation timeline.
     # No snatched gun should play the shared suppressed pistol's tail.
     put("enemy_t56_tail_1", tail(lib("AK-47__C_28P"), 2, 1.2, gap=2.0), -6)
     nova = lib("Nova__O_21P", True)
     mossberg = lib("Mossberg__N_30P", True)
     for v, (src, i) in enumerate(((nova, 0), (nova, 1), (mossberg, 0)), 1):
         x = shot([L(src, i, gap=2.0)], 0.48, 14.0, (0.06, 0.08, 5.0), W_SHOTGUN, (0.15, 0.1), 0.2)
-        put(f"remington870_shot_{v}", x, -3.0)
-    put("remington870_tail_1", tail(mossberg, 1, 1.3, gap=2.0), -6)
+        put(f"mossberg500_shot_{v}", x, -3.0)
+    put("mossberg500_tail_1", tail(mossberg, 1, 1.3, gap=2.0), -6)
     uzi(enemy=False)
 
 

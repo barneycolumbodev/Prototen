@@ -1,8 +1,8 @@
 """Triad weapons (third person), traced from photos of the real things
 (docs/design.md §5.6c): the hatchet and the Chinese cleaver; the Grenadier's
 M32A1 and the Enforcer's .44 Magnum are reduced from the player's models. The Uzi,
-the Type 56 and the pump gun (a Remington 870 now) were rebuilt in
-raw_assets/weapons/{uzi,type56,rem870}/ (2026-12-24 and 25; outlines/ and trace.py
+the Type 56 and the pump gun (a Mossberg 500 now) were rebuilt in
+raw_assets/weapons/{uzi,type56,mossberg500}/ (2026-12-24 and 25; outlines/ and trace.py
 are from the first versions of the Uzi and the Type 56).
 
 Each part is the photo's own silhouette inside a region round that part,

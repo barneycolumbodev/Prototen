@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://c21u3eux0xucj"
-path="res://.godot/imported/remington870_fp.gltf-b13b8453549cbe527b4d416298037de6.scn"
+path="res://.godot/imported/mossberg500_fp.gltf-a629c849524ad7ac723765e8e924f2f4.scn"
 
 [deps]
 
-source_file="res://assets/weapons/snatched/remington870_fp.gltf"
-dest_files=["res://.godot/imported/remington870_fp.gltf-b13b8453549cbe527b4d416298037de6.scn"]
+source_file="res://assets/weapons/snatched/mossberg500_fp.gltf"
+dest_files=["res://.godot/imported/mossberg500_fp.gltf-a629c849524ad7ac723765e8e924f2f4.scn"]
 
 [params]
 

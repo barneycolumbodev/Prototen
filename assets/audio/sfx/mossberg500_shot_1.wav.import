@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://crptvnakqrfdt"
-path="res://.godot/imported/remington870_shot_1.wav-876d65ac6bc9c5fc8027e3868699524e.sample"
+path="res://.godot/imported/mossberg500_shot_1.wav-a5315088065685bb0e0bb36c2c07941e.sample"
 
 [deps]
 
-source_file="res://assets/audio/sfx/remington870_shot_1.wav"
-dest_files=["res://.godot/imported/remington870_shot_1.wav-876d65ac6bc9c5fc8027e3868699524e.sample"]
+source_file="res://assets/audio/sfx/mossberg500_shot_1.wav"
+dest_files=["res://.godot/imported/mossberg500_shot_1.wav-a5315088065685bb0e0bb36c2c07941e.sample"]
 
 [params]
 

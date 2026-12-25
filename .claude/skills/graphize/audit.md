@@ -15,4 +15,4 @@ Update a gun's row when you graphize it. The verdicts are Claude's, from `tools/
 | 11 | Five-seveN `pistol_57` | **Finish**, small | The suppressor looks like concrete | Clean, professional. 0.2 |
 | – | AUG, MP5, Glock 22, Saiga, SPAS-12, Governor, M14/P, Fenrir, Kestrel | **Leave**, or a light finish | Right shapes; only the shared layer. The Governor's receiver is nearly black: bluing should catch the light | |
 | – | Flamethrower, Ironstave, knife, cleaver | **Leave** | | |
-| – | RC-6 Lance, Hati, Slagger, Uzi, Type 56 and the pump gun, now a police Remington 870 `remington870_fp` (the snatched and the enemy's) | **Done** | Redone 2026-12-21 (the owner), 2026-12-24 and 2026-12-25 | |
+| – | RC-6 Lance, Hati, Slagger, Uzi, Type 56 and the pump gun, now a Mossberg 500 `mossberg500_fp` (the snatched and the enemy's) | **Done** | Redone 2026-12-21 (the owner), 2026-12-24 and 2026-12-25 | |

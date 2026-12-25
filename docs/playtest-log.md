@@ -1249,13 +1249,12 @@ Design §5.6c. [Uzi](previews/uzi_graphized.jpg) and [Type 56](previews/type56_g
 - **The colour:** ochre paint now, not bright yellow. Still the Slagger to you?
 - Notes from the owner:
 
-## 2026-12-25 — The Ithaca is now a police Remington 870 (waiting for the owner)
+## 2026-12-25 — The stolen shotgun is now a Mossberg 500 (waiting for the owner)
 
-Design §5.6c. [Before and after](previews/rem870_graphized.jpg).
+Design §5.6c. [Before and after](previews/mossberg500_graphized.jpg). The first try, a police Remington 870 with a folded stock, looked too much like the SPAS-12 (owner, same day).
 
 - **Get it:** Sandbox, a Bruiser (the man with the shotgun). Knock it out of his hands and take it with RB. Six shells, then it's gone.
-- **The look:** a patrol car's gun with its number ground off. Mean enough? Too clean, too battered?
-- **Rack it:** the empty shell now flies out of the right side, like the real one. Before, it dropped out of the bottom.
-- **Aim it** (LT): the folded stock's plate sits right under the ring. Too much gun in the way?
-- **On him:** can you tell it's a shotgun at ten metres, in the dark?
+- **The look:** black, pistol grip, no stock. Different enough from the SPAS-12 now?
+- **Rack it:** new sounds from real Mossbergs, a short beat at the rear, a harder slam home, a rumble at each end. Satisfying? Too slow, too loud?
+- **Aim it** (LT): put the brass bead on the man, inside the ring. There's no drawn reticle any more. Easy to find in the dark?
 - Notes from the owner:

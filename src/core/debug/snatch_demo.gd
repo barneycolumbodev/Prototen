@@ -5,7 +5,7 @@ extends Node
 ## Captures:
 ##   sn_01_pop_prompt.png    - Collar Check pops enemy Type 56 spinning airborne + RB SNATCH prompt
 ##   sn_02_type56_fp.png     - Snatched Type 56 wielded in first person (single mag badge)
-##   sn_03_remington870_fp.png   - Snatched Remington 870 pump shotgun wielded in first person
+##   sn_03_mossberg500_fp.png   - Snatched Mossberg 500 pump shotgun wielded in first person
 ##   sn_04_uzi_fp.png        - Snatched Uzi SMG wielded in first person
 ##   sn_05_fire_axe_fp.png   - Snatched Fire Axe wielded in first person
 ##   sn_06_axe_embed.png     - Fire Axe overhead power strike sunk into enemy + LT WRENCH prompt
@@ -13,11 +13,15 @@ extends Node
 ##   sn_08_cleaver_fp.png    - Snatched Chinese Cleaver wielded in first person
 ##   sn_09_throw_cock.png    - Holding LT to cock melee weapon back (RT THROW reticle)
 ##   sn_10_throw_impact.png  - Hurling the Fire Axe / Cleaver into an enemy with LT + RT
-## `-- --demo=snatch_guns` shows only the Uzi, the Type 56 and the Remington 870: sn_<gun>_hip,
-## _aim and _fire.png, and _rack.png (the pump's at the back of its stroke).
+## `-- --demo=snatch_guns` shows only the Uzi, the Type 56 and the Mossberg 500: sn_<gun>_hip,
+## _aim and _fire.png, and pump_rack_1 to _4.png (the pump's stroke). `--guns=pump` shows only that one.
 
 var room: TestRoom
 var guns_only: bool = false
+var _guns: Array[StringName] = [&"smg", &"type56", &"pump"]
+## The pump's stroke, photographed on the way up, at the rear, going forward and home.
+const RACK_TIMES: Array[float] = [0.1, 0.34, 0.58, 0.68]
+var _racks: int = 0
 var _frame: int = 0
 var _dir: String = ""
 var _player: Player
@@ -30,6 +34,8 @@ func _ready() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--capture-dir="):
 			_dir = arg.trim_prefix("--capture-dir=")
+		if arg.begins_with("--guns="):
+			_guns.assign(Array(arg.trim_prefix("--guns=").split(",")).map(func(n: String) -> StringName: return StringName(n)))
 	_player = room.player
 	_player.invulnerable = true
 	room.shooting_range.clear_targets()
@@ -111,11 +117,11 @@ func _process(_delta: float) -> void:
 		40:
 			_shoot("02_type56_fp")
 		46:
-			# 3. Chain directly into a Remington 870 pump shotgun!
+			# 3. Chain directly into a Mossberg 500 pump shotgun!
 			var sw_p: SnatchableWeapon = _spawn_airborne(&"pump")
 			sn.script_snatch(sw_p)
 		66:
-			_shoot("03_remington870_fp")
+			_shoot("03_mossberg500_fp")
 		72:
 			# 4. Chain directly into an Uzi SMG!
 			var sw_u: SnatchableWeapon = _spawn_airborne(&"smg")
@@ -174,7 +180,10 @@ func _process(_delta: float) -> void:
 func _show_guns() -> void:
 	var w: PlayerWeapon = _player.weapon()
 	var step: int = _frame % 100
-	var id: StringName = [&"smg", &"type56", &"pump"][mini(_frame / 100, 2)]
+	var id: StringName = _guns[mini(_frame / 100, _guns.size() - 1)]
+	if id == &"pump" and step > 62 and _racks < RACK_TIMES.size() and w.pump_t >= RACK_TIMES[_racks]:
+		_racks += 1
+		_shoot("pump_rack_%d" % _racks)
 	match step:
 		10:
 			_clear_men()
@@ -191,11 +200,8 @@ func _show_guns() -> void:
 			_shoot("%s_fire" % id)
 		66:
 			w.script_input(false, false)
-		84:
-			if id == &"pump":
-				_shoot("%s_rack" % id)
-		88:
-			if id == &"pump":
+		99:
+			if _frame / 100 >= _guns.size() - 1:
 				_finish()
 
 

@@ -43,7 +43,7 @@ func test_map_has_no_range_steel() -> void:
 func test_every_firearm_has_its_own_shot() -> void:
 	var player_guns: Array[String] = ["aug", "bolter", "fenrir", "glock22", "governor", "hati", "kestrel", "m14p", "m32",
 		"magnum44", "mg42", "mp5", "mp40", "pistol_57", "saiga12k", "spas12",
-		"snatched/remington870", "snatched/type56", "snatched/uzi", "ammo/fenrir_10"]
+		"snatched/mossberg500", "snatched/type56", "snatched/uzi", "ammo/fenrir_10"]
 	var seen: Dictionary = {}
 	for gun: String in player_guns:
 		var data: WeaponData = load("res://data/weapons/%s.tres" % gun) as WeaponData

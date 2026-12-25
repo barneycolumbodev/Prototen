@@ -124,21 +124,42 @@ func test_snatched_firearm_single_mag_no_wheel_and_auto_discard() -> void:
 	await wait_physics_frames(2)
 	assert_true(player.snatch.script_snatch(sw))
 	assert_true(w.is_snatched_active())
-	assert_eq(w.data.display_name, "Remington 870")
-	assert_eq(w.mechanism.loaded(), 6, "Snatched Remington 870 must start with a full 6-round magazine")
+	assert_eq(w.data.display_name, "Mossberg 500")
+	assert_eq(w.mechanism.loaded(), 6, "Snatched Mossberg 500 must start with a full 6-round magazine")
 	assert_eq(w.mechanism.reserve, 0, "Snatched firearm must have 0 reserve ammo")
 	assert_false(w.mechanism.can_reload(), "Snatched firearm must not be reloadable")
 	assert_eq(w.slots.size(), owned_slots, "Snatched firearm must never be added to Weapon Wheel slots")
 	# Verify not present in any weapon wheel category.
 	for cat: int in PlayerWeapon.wheel_categories():
 		for idx: int in w.wheel_guns(cat):
-			assert_ne(w.slots[idx].data.display_name, "Remington 870")
+			assert_ne(w.slots[idx].data.display_name, "Mossberg 500")
 	# Drain magazine to 0 and tick past empty_discard_delay -> auto-tosses back to owned gun!
 	w.mechanism.magazine = 0
 	w.mechanism.chambered = false
 	await wait_physics_frames(35)
 	assert_false(w.is_snatched_active(), "Empty snatched firearm should auto-discard")
 	assert_eq(w.data.display_name, owned_name, "Player should return rapidly to their owned gun")
+
+
+func test_the_mossberg_pumps_on_its_own_beats_and_sounds() -> void:
+	var w: PlayerWeapon = player.weapon()
+	assert_true(player.snatch.script_snatch(_spawn_popped(&"pump")))
+	var d: WeaponData = w.data
+	for cue: StringName in [&"shot", &"tail", &"pump_back", &"pump_forward"]:
+		assert_eq(String(Sfx.weapon_bank(d, cue)), "mossberg500_" + String(cue), "its own recording")
+	assert_lt(d.pump_delay + d.pump_time, d.fire_interval, "the pump is done before the next shot")
+	await wait_seconds(0.6)
+	w.script_input(true, false)
+	await wait_physics_frames(2)
+	w.end_script_input()
+	var rear: float = 0.0
+	var waited: int = 0
+	while waited < 90 and (waited < 10 or w.pump_t >= 0.0):
+		rear = minf(rear, w.rig().pump_position().x)
+		waited += 1
+		await wait_physics_frames(1)
+	assert_lt(rear, -d.pump_travel * 0.95, "the forend comes all the way back")
+	assert_almost_eq(w.rig().pump_position().x, 0.0, 0.0001, "and goes home")
 
 
 func test_every_snatched_firearm_fires_on_first_pull() -> void:
