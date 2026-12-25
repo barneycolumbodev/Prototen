@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Shared synthesis helpers, optional synthetic pistol report and CC0 Foley.
+"""Shared synthesis helpers, optional synthetic pistol report and game Foley.
 
 Rebuild shared handling, equipment, movement, surface impact and UI sounds
-from the CC0 recordings in fetched/. Uses NumPy, SciPy and FFmpeg.
+from Sound reels in sound/ and CC0 recordings in fetched/. Uses NumPy, SciPy and FFmpeg.
 Use build_real_guns_sfx.py for reports and build_metal_sfx.py for casings.
 
 Usage: python3 raw_assets/audio/build_weapon_sfx.py [out_dir]  (default assets/audio/sfx)
@@ -122,7 +122,7 @@ def write_all():
         thunk = band(noise(0.1), 80, 600) * env(0.1, 0.001, 0.025)
         save("slide_release_1", at(0.2, (0, snap * 1.2), (0, thunk)), -3)
     # Rebuild shared gear, reloads, movement, contacts, controls and confirms.
-    # The HK-09 and Fenrir banks consume these WAVs. Rebuild those afterwards.
+    # Rebuild the dependent banks afterwards in order: Fenrir, HK-09, HK-12.
     import build_contact_sfx
     import build_footstep_sfx
     import build_handling_sfx

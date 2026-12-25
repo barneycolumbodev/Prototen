@@ -25,6 +25,16 @@ def cut(source, duration, *, start=0, speed=1.0, lo=65, hi=9700, attack=0.6):
     else:
         raw = g.load(SRC / "mp40", "fs_567612_*.mp3", 1)
         start += source * 1000 - 7
+    return _slice(raw, start, duration, speed, lo, hi, attack)
+
+
+def reel(name, start, duration, *, speed=1.0, lo=65, hi=12000, attack=0.6):
+    """An edit from an original Sound reel. Start and playback length in ms."""
+    raw = g.load(Path(__file__).parent / "sound", name + ".flac", 1)
+    return _slice(raw, start, duration, speed, lo, hi, attack)
+
+
+def _slice(raw, start, duration, speed, lo, hi, attack):
     i = samples(start)
     x = raw[i:i + samples(duration * speed)]
     x = g.fade(x, attack / 1000, min(0.034, len(x) / SR * 0.30))
@@ -35,11 +45,6 @@ def cut(source, duration, *, start=0, speed=1.0, lo=65, hi=9700, attack=0.6):
 
 def impact(surface, n, duration, **kwargs):
     return cut(f"impact_{surface}_{n:03}", duration, **kwargs)
-
-
-def scatter(n, duration, **kwargs):
-    """Alternating grit recordings from the left and right foot."""
-    return cut(("sand1", "sand4", "sand2", "sand5")[n], duration, **kwargs)
 
 
 def mix(duration, *layers):
