@@ -19,6 +19,7 @@ import sys
 import bpy
 import bmesh
 import numpy as np
+from mathutils import Matrix
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bakeutil as bake
@@ -205,7 +206,7 @@ def wire(points, r, kind, closed=False, sides=0):
     n = sides or (16 if high() else 6 if not tp() else 4)
     t = np.roll(p, -1, 0) - np.roll(p, 1, 0) if closed else np.gradient(p, axis=0)
     t /= np.linalg.norm(t, axis=1)[:, None]
-    up = np.array((0, 1., 0)) if abs(t[0][1]) < .8 else np.array((0, 0, 1.))
+    up = np.eye(3)[np.argmin(np.abs(t).max(0))]      # the axis the bar never runs along, or the section would flip
     bm = bmesh.new()
     rings = []
     for c, d in zip(p, t):
@@ -459,9 +460,10 @@ def split(low, names):
 
 
 def produce(groups, detail, stem, path, finish_py, maps, bake_size, tex_size, shift=(0, 0, 0), one_mesh="",
-            boost=None, closeup=None, cage=.0009, ray=.0032, margin=.0014):
+            boost=None, closeup=None, cage=.0009, ray=.0032, margin=.0014, lamps=0., pivots=None):
     """Builds, bakes, finishes and exports one version. `stem` names the maps and the material; `one_mesh` joins the
-    parts under that name (an enemy's gun is one draw)."""
+    parts under that name (an enemy's gun is one draw); `lamps` is how bright its emission map shines, if it has one; `pivots` gives a part its
+    own origin, {name: (x, y, z)} in metres, for the game to turn it about."""
     hi, lo = assemble(groups, hs.HIGH), assemble(groups, detail)
     cull(lo)
     bake.unwrap(lo, boost=boost, angle_deg=38, margin=margin, closeup=closeup)
@@ -470,10 +472,10 @@ def produce(groups, detail, stem, path, finish_py, maps, bake_size, tex_size, sh
     tex_dir = os.path.join(os.path.dirname(os.path.abspath(path)), "textures")
     subprocess.run(["python3", finish_py, "--maps", maps, "--out", tex_dir, "--name", stem, "--size", str(tex_size)],
                    check=True)
-    tex = {k: bpy.data.images.load(os.path.join(tex_dir, f"{stem}_{k}.png")) for k in ("basecolor", "orm", "normal")}
+    tex = {k: bpy.data.images.load(os.path.join(tex_dir, f"{stem}_{k}.png")) for k in ("basecolor", "orm", "normal") + (("emission",) if lamps else ())}
     for k in ("orm", "normal"):
         tex[k].colorspace_settings.name = "Non-Color"
-    bake.apply_baked_material(lo, tex, stem)
+    bake.apply_baked_material(lo, tex, stem, emission_strength=lamps)
     settle(lo, shift)
     if one_mesh:
         lo.name = lo.data.name = one_mesh
@@ -482,6 +484,10 @@ def produce(groups, detail, stem, path, finish_py, maps, bake_size, tex_size, sh
     else:
         out = split(lo, [n for n, _ in groups])
     for ob in out:
+        at = (pivots or {}).get(ob.name)
+        if at:
+            ob.data.transform(Matrix.Translation([-c for c in at]))
+            ob.location = at
         ob.modifiers.new("export_faces", "TRIANGULATE")
     bake.export_gltf_many(out, path)
     return out
