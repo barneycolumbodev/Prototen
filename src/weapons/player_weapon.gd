@@ -2666,16 +2666,16 @@ static func pump_raise(t: float) -> float:
 
 
 ## 0..1 how far the fore-end is racked back at stroke progress `t`: yanked
-## back hard, a beat at the rear, slammed home.
-static func pump_back(t: float) -> float:
-	if t < 0.24 or t >= 0.62:
+## back hard, a beat at the rear, slammed home (WeaponData.pump_beats).
+static func pump_back(t: float, beats: Vector4) -> float:
+	if t < beats.x or t >= beats.w:
 		return 0.0
-	if t < 0.42:
-		var k: float = (t - 0.24) / 0.18
+	if t < beats.y:
+		var k: float = (t - beats.x) / (beats.y - beats.x)
 		return 1.0 - (1.0 - k) * (1.0 - k)
-	if t < 0.47:
+	if t < beats.z:
 		return 1.0
-	var c: float = (t - 0.47) / 0.15
+	var c: float = (t - beats.z) / (beats.w - beats.z)
 	return 1.0 - c * c
 
 
@@ -2693,22 +2693,22 @@ func _update_pump(delta: float, s: Slot) -> void:
 			_pump_forward_heard = true
 			_play(&"pump_forward")
 		# Rear of the stroke: the hull flies out, the action unlocks with a rasp.
-		if _lever_beats == 0 and lever_t >= 0.41:
+		if _lever_beats == 0 and lever_t >= data.pump_beats.y - 0.01:
 			_lever_beats = 1
 			hammer_down = false
 			_rumble(data.rumble_pump_back)
-			motion.jolt(Vector3(0.0, -0.006, 0.012), Vector3(-1.5, 0.0, -3.0))
+			motion.jolt(Vector3(0.0, -0.006, 0.012) * data.pump_jolt, Vector3(-1.5, 0.0, -3.0) * data.pump_jolt)
 			var gun: Transform3D = s.rig.global_transform
 			var vel: Vector3 = gun.basis * data.ejection_velocity + _player.velocity
 			Fx.eject_shell(gun * data.ejection_point, vel, gun.basis, data.hull_color)
 		# Home: the fore-end slams forward and locks, the big chunk-chunk.
-		if _lever_beats == 1 and lever_t >= 0.6:
+		if _lever_beats == 1 and lever_t >= data.pump_beats.w - 0.02:
 			_lever_beats = 2
 			_rumble(data.rumble_pump_forward)
-			motion.jolt(Vector3(0.0, 0.012, -0.01), Vector3(4.0, 0.0, 6.0))
+			motion.jolt(Vector3(0.0, 0.012, -0.01) * data.pump_jolt, Vector3(4.0, 0.0, 6.0) * data.pump_jolt)
 		if lever_t >= 1.0:
 			lever_t = -1.0
-	var back: float = pump_back(lever_t)
+	var back: float = pump_back(lever_t, data.pump_beats)
 	s.rig.set_pump(back * data.pump_travel)
 	s.rig.set_bolt(back * data.bolt_travel)
 	var up: float = pump_raise(lever_t)

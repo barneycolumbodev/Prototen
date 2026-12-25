@@ -17,7 +17,7 @@ func test_snatchable_id_mapping_and_labels() -> void:
 	assert_true(SnatchableWeapon.is_melee_id(&"cleaver"))
 	assert_false(SnatchableWeapon.is_melee_id(&"type56"))
 	assert_eq(SnatchableWeapon.label_for(&"hatchet"), "FIRE AXE")
-	assert_eq(SnatchableWeapon.label_for(&"pump"), "ITHACA 37")
+	assert_eq(SnatchableWeapon.label_for(&"pump"), "MOSSBERG 500")
 
 
 func test_melee_power_attack_scales_with_strength_weight_and_charge() -> void:
@@ -46,7 +46,7 @@ func test_melee_power_attack_scales_with_strength_weight_and_charge() -> void:
 func test_snatched_firearm_resources_are_single_magazine() -> void:
 	for path: String in [
 		"res://data/weapons/snatched/type56.tres",
-		"res://data/weapons/snatched/ithaca37.tres",
+		"res://data/weapons/snatched/mossberg500.tres",
 		"res://data/weapons/snatched/uzi.tres",
 	]:
 		var wd: WeaponData = load(path) as WeaponData
@@ -73,7 +73,7 @@ func test_snatched_fp_models_exist_with_expected_parts() -> void:
 
 	var gun_parts: Dictionary[String, Array] = {
 		"res://assets/weapons/snatched/type56_fp.gltf": ["body", "slide", "magazine"],
-		"res://assets/weapons/snatched/ithaca37_fp.gltf": ["body", "pump"],
+		"res://assets/weapons/snatched/mossberg500_fp.gltf": ["body", "pump", "bolt"],
 		"res://assets/weapons/snatched/uzi_fp.gltf": ["body", "slide"],
 	}
 	for p: String in gun_parts:

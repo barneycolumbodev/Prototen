@@ -1257,4 +1257,13 @@ Design §8.8j. [From the seat, before and after](previews/hk_pilot_view.jpg).
 - **Too bare?** You only see the gun now, low on the left. Do you still feel like you're in a machine?
 - **The rail gun:** hold RT, then tap it. Is three a second what you meant by almost semi-automatic? Is it too strong?
 - **The HK-12:** cannon and hammer sit clear of the view too, and men now glow in it like in the others.
+
+## 2026-12-25 — The stolen shotgun is now a Mossberg 500 (waiting for the owner)
+
+Design §5.6c. [Before and after](previews/mossberg500_graphized.jpg). The first try, a police Remington 870 with a folded stock, looked too much like the SPAS-12 (owner, same day).
+
+- **Get it:** Sandbox, a Bruiser (the man with the shotgun). Knock it out of his hands and take it with RB. Six shells, then it's gone.
+- **The look:** black, pistol grip, no stock. Different enough from the SPAS-12 now?
+- **Rack it:** new sounds from real Mossbergs, a short beat at the rear, a harder slam home, a rumble at each end. Satisfying? Too slow, too loud?
+- **Aim it** (LT): put the brass bead on the man, inside the ring. There's no drawn reticle any more. Easy to find in the dark?
 - Notes from the owner:

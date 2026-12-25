@@ -10,10 +10,9 @@ Update a gun's row when you graphize it. The verdicts are Claude's, from `tools/
 | 5 | MP40 `mp40` | **Finish** | The bakelite is mottled red velvet | Deep wartime bluing, near-black brown bakelite. 0.35 |
 | 6 | MG42 `mg42` | **Finish** | A brick-red grip; the sheet steel has no pressing or weld marks | Dark, oily, stamped. 0.45 |
 | 7 | Fire axe, snatched `fire_axe_fp` | **Finish** | Red with yellow stripes and an emblem | Chipped enamel over forged steel, no graphics. 0.6 |
-| 8 | Ithaca 37, snatched `ithaca37_fp` | **Finish**, a few parts | A bare box of a receiver: no port, pins or engraving | Plain old bluing. 0.4 |
 | 9 | M32 `m32` | **Finish** | The cylinder's brushing looks like wood grain; brown plastic | Anodised, matte, issued. 0.3 |
 | 10 | Bolter `bolter` | **Finish** (it may be cut) | Even grey mottling everywhere; scratches across the black window | Heavy cast steel. 0.4 |
 | 11 | Five-seveN `pistol_57` | **Finish**, small | The suppressor looks like concrete | Clean, professional. 0.2 |
 | – | AUG, MP5, Glock 22, Saiga, SPAS-12, Governor, M14/P, Fenrir, Kestrel | **Leave**, or a light finish | Right shapes; only the shared layer. The Governor's receiver is nearly black: bluing should catch the light | |
 | – | Flamethrower, Ironstave, knife, cleaver | **Leave** | | |
-| – | RC-6 Lance, Hati, Slagger, Uzi and Type 56 (the snatched and the enemy's) | **Done** | Redone 2026-12-21 (the owner) and 2026-12-24 | |
+| – | RC-6 Lance, Hati, Slagger, Uzi, Type 56 and the pump gun, now a Mossberg 500 `mossberg500_fp` (the snatched and the enemy's) | **Done** | Redone 2026-12-21 (the owner), 2026-12-24 and 2026-12-25 | |

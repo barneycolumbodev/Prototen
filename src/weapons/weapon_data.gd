@@ -213,10 +213,15 @@ var arrow: ArrowData
 @export_range(0.0, 0.2) var pump_travel: float = 0.085
 @export var pump_raise_deg: Vector3 = Vector3(-8.0, 6.0, 26.0)
 @export var pump_raise_offset: Vector3 = Vector3(-0.015, 0.035, 0.02)
+## The stroke's rhythm (0..1 of pump_time): the fore-end starts back (x), hits
+## the rear (y), starts forward (z), locks home (w).
+@export var pump_beats: Vector4 = Vector4(0.24, 0.42, 0.47, 0.62)
+## How hard the gun jumps in the hands at the rear and at the lock.
+@export_range(0.0, 4.0) var pump_jolt: float = 1.0
 ## Where in the stroke (0..1 of pump_time) the "pump_back" and "pump_forward"
 ## sounds start. Recorded racks (2026-11-21) begin at the unlock and the start
 ## of the forward push, so they start early enough that their hard stop and
-## lock land when the fore-end reaches the rear (0.42) and home (0.62).
+## lock land when the fore-end reaches the rear and home (pump_beats y and w).
 @export_range(0.0, 1.0) var pump_back_sound_t: float = 0.41
 @export_range(0.0, 1.0) var pump_forward_sound_t: float = 0.6
 @export var rumble_pump_back: Vector3 = Vector3(0.3, 0.6, 0.07)

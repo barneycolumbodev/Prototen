@@ -11,7 +11,7 @@ extends Node
 ## one of each whole-body man, in his role (BODIES). `--wardrobe-flay=<0..1>`
 ## strips every man as the HV-3 swarm does (docs/design.md §3.4e).
 ## `--wardrobe-arms` stands one of each armed role with the traced weapons
-## (docs/design.md §5.6c): Type 56, Ithaca 37, Uzi, .44, M32, hatchet, cleaver.
+## (docs/design.md §5.6c): Type 56, Mossberg 500, Uzi, .44, M32, hatchet, cleaver.
 
 const ROLES: Array[String] = ["gunman", "gunman", "red_pole", "enforcer", "gunman", "gunman", "red_pole", "gunman"]
 const STANCES: Array[StringName] = [&"idle", &"loco", &"idle", &"loco", &"idle", &"idle", &"loco", &"idle"]

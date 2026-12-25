@@ -58,6 +58,15 @@ const ENTRIES: Array[Dictionary] = [
 		"changes": "Shaped three versions of one SPAS-12 report. The separate pump is a Remington 870.",
 	},
 	{
+		"sample": &"mossberg500_pump_forward",
+		"title": "Mossberg 590A1 and 12 gauge pumps  /  shotgun_rack.wav",
+		"credit": "Pacifici, awrmacd",
+		"source": "https://freesound.org/people/Pacifici/sounds/351226/",
+		"license": "CC0 1.0",
+		"license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+		"changes": "Cut into strokes back and forward for the snatched Mossberg 500, with awrmacd's Freesound 387190.",
+	},
+	{
 		"sample": &"uzi_shot",
 		"title": "Fully Automatic Pistol (UZI) - Pistol Firing Burst (1)",
 		"credit": "FilmmakersManual",

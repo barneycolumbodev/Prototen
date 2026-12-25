@@ -72,7 +72,7 @@ The Five-seveN slide now comes from a Five-seveN recording. The firing sound sti
 | Henry-pattern Governor | Marlin 336 plus Mosin-Nagant |
 | M32A1 | Other 40 mm launchers |
 | Type 56 | AK-47 |
-| Ithaca 37 | Benelli Nova and Mossberg |
+| Mossberg 500 (the Ithaca 37 until 2026-12-25) | Benelli Nova and Mossberg; the pump is two real Mossbergs |
 
 The 53 affected PCM files regenerate byte for byte at 44.1 kHz. All have signal and no sample clipping. The affected set is 3,929,170 bytes, down from 7,049,804 bytes. Pause → Sound credits offers nine playable entries with links and edit notes. Sources for the CC BY material include [Lubini](https://freesound.org/people/Lubini/sounds/338242/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and [dcsimon](https://freesound.org/people/dcsimon/sounds/139979/) under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The listening strip sequences the edited reports and their decays.
 

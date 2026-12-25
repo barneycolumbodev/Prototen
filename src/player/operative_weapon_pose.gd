@@ -310,7 +310,7 @@ func _fit(model: String, config: ViewmodelConfig, pistol: bool) -> void:
 		"bolter":
 			back = Vector3(-0.075, -0.15, 0.0)
 			cradle = true
-		"spas12", "ithaca37_fp":
+		"spas12", "mossberg500_fp":
 			back = Vector3(-0.05, -0.107, 0.0)
 			cradle = true
 		"uzi_fp":

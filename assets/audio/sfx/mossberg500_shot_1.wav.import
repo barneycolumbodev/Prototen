@@ -3,12 +3,12 @@
 importer="wav"
 type="AudioStreamWAV"
 uid="uid://crptvnakqrfdt"
-path="res://.godot/imported/ithaca37_shot_1.wav-78aca9470e5aa6e21b6c926196425595.sample"
+path="res://.godot/imported/mossberg500_shot_1.wav-a5315088065685bb0e0bb36c2c07941e.sample"
 
 [deps]
 
-source_file="res://assets/audio/sfx/ithaca37_shot_1.wav"
-dest_files=["res://.godot/imported/ithaca37_shot_1.wav-78aca9470e5aa6e21b6c926196425595.sample"]
+source_file="res://assets/audio/sfx/mossberg500_shot_1.wav"
+dest_files=["res://.godot/imported/mossberg500_shot_1.wav-a5315088065685bb0e0bb36c2c07941e.sample"]
 
 [params]
 
