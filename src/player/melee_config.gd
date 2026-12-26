@@ -39,6 +39,8 @@ extends Resource
 ## Where the gun goes (camera space m, and its own rotation in degrees).
 @export var gun_away_offset: Vector3 = Vector3(0.06, -0.3, 0.08)
 @export var gun_away_rot_deg: Vector3 = Vector3(-40.0, -10.0, -25.0)
+## And on down from there (m), so the longest of them (the bow) are out of the view too.
+@export var gun_away_drop: float = 0.45
 ## The trail along the edge: how long it lasts (s), the tip speed (m/s) where it starts showing, its colours.
 @export var trail_time: float = 0.07
 @export var trail_min_speed: float = 3.0

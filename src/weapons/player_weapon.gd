@@ -1881,7 +1881,7 @@ func _process(delta: float) -> void:
 		# Dropped out of the knife's way (PlayerMelee / KnifeViewmodel).
 		var mc: MeleeConfig = _player.melee.cfg
 		s.rig.transform.basis = Basis.from_euler(mc.gun_away_rot_deg * (PI / 180.0) * away) * s.rig.transform.basis
-		s.rig.transform.origin += mc.gun_away_offset * away
+		s.rig.transform.origin += mc.gun_away_offset * away + Vector3.DOWN * mc.gun_away_drop * away * away * away
 	if h_e > 0.001 and _player.clinch:
 		var cc2: ClinchConfig = _player.clinch.cfg
 		if is_reloading() and data.sidearm:
