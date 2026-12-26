@@ -38,7 +38,7 @@ func resolved() -> SurvivalConfig:
 
 @export_group("Start (§8.2)")
 @export var doctrines: Array[Doctrine] = []
-## The guns you can start with (owner: Five-seveN, MP5, Saiga-12K).
+## The guns you can start with (owner: Five-seveN, MP5; the Mossberg 500 took the Saiga-12K's place 2026-12-25).
 @export var starter_weapons: Array[WeaponData] = []
 
 @export_group("Supply drops (§8.4)")

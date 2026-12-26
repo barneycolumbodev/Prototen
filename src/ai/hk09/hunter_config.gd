@@ -63,6 +63,12 @@ extends Resource
 @export_group("Pilot")
 ## How far off the hull's nose the pilot can fire (a dot product). The arm covers it.
 @export var pilot_arc: float
+## What a pilot waits between shots, as a share of the machine's own time
+## (owner, 2026-12-25: minus 85% on the rail). Its own trigger is unchanged.
+@export_range(0.05, 1.0) var pilot_cycle: float = 1.0
+## How hard one of his shots knocks the view, and the pad.
+@export var pilot_shot_shock: float = 1.0
+@export var pilot_shot_rumble: float = 1.0
 ## A trigger pulled while the hull is still turning fires when it comes round.
 @export var trigger_buffer: float
 ## Seconds before the rails are ready that the breech starts to close. The

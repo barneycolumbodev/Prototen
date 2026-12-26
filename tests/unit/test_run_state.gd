@@ -17,7 +17,7 @@ func test_the_pool_covers_every_gun_and_part() -> void:
 	for p: PartData in lib.parts:
 		if not p.fixed:
 			assert_not_null(cfg.item_by_id(p.id), "%s can drop" % p.id)
-	assert_eq(cfg.starter_weapons.size(), 3, "Five-seveN, MP5, Saiga-12K")
+	assert_eq(cfg.starter_weapons.size(), 3, "Five-seveN, MP5, Mossberg 500")
 	for it: RunItem in cfg.pool:
 		assert_false(it.tags.is_empty(), "%s has tags" % it.id())
 		for t: StringName in it.tags:

@@ -1,65 +1,56 @@
 extends GutTest
-## Shell types (AmmoData) and the Saiga-12K's loads: each load's round data,
-## realistic energies, the slug's drop (the optic's holdover chevrons), and
-## the pellet pattern.
+## Shell types (AmmoData) and the Mossberg 500's loads: each load's round data,
+## realistic energies, the slug's drop, and the pellet pattern.
 
-var saiga: WeaponData
+var gun: WeaponData
 
 
 func before_each() -> void:
-	saiga = load("res://data/weapons/saiga12k.tres") as WeaponData
+	gun = load("res://data/weapons/mossberg500.tres") as WeaponData
 
 
-func test_saiga_takes_buck_slugs_and_dragons_breath() -> void:
-	assert_eq(saiga.ammo_types.size(), 3)
+func test_it_takes_buck_slugs_and_dragons_breath() -> void:
+	assert_eq(gun.ammo_types.size(), 3)
 	var names: PackedStringArray = PackedStringArray()
-	for a: AmmoData in saiga.ammo_types:
+	for a: AmmoData in gun.ammo_types:
 		names.append(a.display_name)
 	assert_eq(names, PackedStringArray(["00 Buck", "Slug", "Dragon's Breath"]))
-	assert_true(saiga.shotshell)
-	assert_eq(saiga.magazine_size, 10)
-	assert_false(saiga.automatic, "semi-auto")
-
-
-func test_only_slugs_mount_the_optic() -> void:
-	assert_false(saiga.ammo_types[0].use_optic)
-	assert_true(saiga.ammo_types[1].use_optic)
-	assert_false(saiga.ammo_types[2].use_optic)
+	assert_true(gun.shotshell)
 
 
 func test_round_data_takes_the_load_and_keeps_the_guns_handling() -> void:
-	var buck: AmmoData = saiga.ammo_types[0]
-	var slug: AmmoData = saiga.ammo_types[1]
-	var r: WeaponData = slug.apply_to(saiga)
+	var buck: AmmoData = gun.ammo_types[0]
+	var slug: AmmoData = gun.ammo_types[1]
+	var r: WeaponData = slug.apply_to(gun)
 	assert_eq(r.pellets, 1)
 	assert_eq(r.bullet_mass_g, slug.pellet_mass_g)
 	assert_eq(r.muzzle_velocity, slug.muzzle_velocity)
-	assert_eq(r.ads_time, saiga.ads_time, "handling stays the gun's")
-	assert_eq(r.magazine_size, saiga.magazine_size)
-	assert_almost_eq(r.kick_pitch_deg, saiga.kick_pitch_deg * slug.recoil_scale, 0.0001)
-	var b: WeaponData = buck.apply_to(saiga)
-	assert_eq(b.pellets, 9)
+	assert_eq(r.ads_time, gun.ads_time, "handling stays the gun's")
+	assert_eq(r.magazine_size, gun.magazine_size)
+	assert_almost_eq(r.kick_pitch_deg, gun.kick_pitch_deg * slug.recoil_scale, 0.0001)
+	var b: WeaponData = buck.apply_to(gun)
+	assert_eq(b.pellets, 10)
 	assert_gt(b.pattern_deg, 2.0)
-	assert_eq(b.sound_prefix, "saiga_", "buck uses the gun's shot sound")
-	var db: WeaponData = saiga.ammo_types[2].apply_to(saiga)
+	assert_eq(b.sound_prefix, "mossberg500_", "buck uses the gun's shot sound")
+	var db: WeaponData = gun.ammo_types[2].apply_to(gun)
 	assert_true(db.embers)
 	assert_gt(db.burn_dps * db.burn_time, 40.0, "the fire does real damage")
 	assert_eq(db.sound_prefix, "saiga_db_")
-	assert_false(saiga.embers, "the gun's own data is untouched")
+	assert_false(gun.embers, "the gun's own data is untouched")
 
 
 func test_shell_energies_are_twelve_gauge() -> void:
 	# Real 12-gauge: ~2.5-3.5 kJ for full-power buck and slugs; Dragon's Breath far less.
-	var buck: float = saiga.ammo_types[0].shell_energy()
-	var slug: float = saiga.ammo_types[1].shell_energy()
-	var db: float = saiga.ammo_types[2].shell_energy()
+	var buck: float = gun.ammo_types[0].shell_energy()
+	var slug: float = gun.ammo_types[1].shell_energy()
+	var db: float = gun.ammo_types[2].shell_energy()
 	assert_between(buck, 2000.0, 3500.0, "buck %.0f J" % buck)
 	assert_between(slug, 2400.0, 3800.0, "slug %.0f J" % slug)
 	assert_lt(db, 1000.0, "dragon's breath %.0f J" % db)
 
 
 func test_slug_drops_like_a_slug() -> void:
-	var slug: AmmoData = saiga.ammo_types[1]
+	var slug: AmmoData = gun.ammo_types[1]
 	var d100: float = slug.drop_at(100.0)
 	var d200: float = slug.drop_at(200.0)
 	var d300: float = slug.drop_at(300.0)
@@ -70,8 +61,8 @@ func test_slug_drops_like_a_slug() -> void:
 
 func test_drop_matches_the_ballistics_simulation() -> void:
 	# Fire a slug level in an empty world and compare where it is at 100 m with drop_at().
-	var slug: AmmoData = saiga.ammo_types[1]
-	var r: WeaponData = slug.apply_to(saiga)
+	var slug: AmmoData = gun.ammo_types[1]
+	var r: WeaponData = slug.apply_to(gun)
 	var y: float = 0.0
 	var x: float = 0.0
 	var vx: float = r.muzzle_velocity

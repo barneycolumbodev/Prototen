@@ -70,6 +70,7 @@ func test_textures_are_vram_compressed() -> void:
 	for prefix: String in ["res://assets/weapons/pistol_57/textures/pistol_57", "res://assets/characters/fp_arms/textures/fp_arms",
 			"res://assets/weapons/mg42/textures/mg42", "res://assets/characters/fp_arms_mg42/textures/fp_arms_mg42",
 			"res://assets/weapons/saiga12k/textures/saiga12k", "res://assets/characters/fp_arms_saiga/textures/fp_arms_saiga",
+			"res://assets/weapons/mossberg500/textures/mossberg500",
 			"res://assets/weapons/rail_carbine/textures/rail_carbine",
 			"res://assets/characters/fp_arms_rail/textures/fp_arms_rail",
 			"res://assets/weapons/m14p/textures/m14p", "res://assets/characters/fp_arms_m14p/textures/fp_arms_m14p",
@@ -84,8 +85,8 @@ func test_textures_are_vram_compressed() -> void:
 			"res://assets/characters/fp_arms_governor/textures/fp_arms_governor",
 			"res://assets/characters/operative/textures/operative", "res://assets/characters/operative/textures/operative_head"]:
 		for name: String in ["basecolor", "orm", "normal", "emission"]:
-			if prefix.ends_with("operative_head") and name == "emission":
-				continue   # the bare head has no lights
+			if name == "emission" and (prefix.ends_with("operative_head") or prefix.ends_with("mossberg500")):
+				continue   # the bare head and the pump gun have no lights
 			var cfg: ConfigFile = ConfigFile.new()
 			var path: String = "%s_%s.png.import" % [prefix, name]
 			assert_eq(cfg.load(path), OK, path)
@@ -252,6 +253,22 @@ func test_spas12_arms_have_a_support_arm_and_fit_the_budget() -> void:
 	assert_lt(tris, 22000, "first-person arms (SPAS-12 hold)")
 
 
+func test_saiga_parts_size_and_budget() -> void:
+	var gun: Node = (load("res://assets/weapons/saiga12k/saiga12k.gltf") as PackedScene).instantiate()
+	# What the game moves, hides (the scope is up for slugs only) and tints (the load's colour).
+	for part: String in ["body", "slide", "magazine", "stock", "optic", "shell_hull", "mag_tape"]:
+		assert_true(gun.find_child(part, true, false) != null, "has a %s node" % part)
+	var muzzle: float = -1e9
+	for mi: MeshInstance3D in _meshes(gun):
+		for v: Vector3 in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			muzzle = maxf(muzzle, v.x)
+	var tris: int = _tris(gun)
+	gun.free()
+	var data: WeaponData = load("res://data/weapons/saiga12k.tres") as WeaponData
+	assert_almost_eq(muzzle, data.muzzle_point.x, 0.002, "the flash sits on the muzzle (%.3f m)" % muzzle)
+	assert_between(tris, 8000, MAX_FP_WEAPON_TRIS, "first-person Saiga-12K (%d tris)" % tris)
+
+
 func test_mp40_parts_size_and_budget() -> void:
 	var gun: Node = (load("res://assets/weapons/mp40/mp40.gltf") as PackedScene).instantiate()
 	# The bolt and its cocking handle run forward every shot (an open bolt); the magazine drops out.
@@ -365,7 +382,7 @@ func test_m14p_arms_budget() -> void:
 
 
 func test_every_gun_has_a_wheel_icon() -> void:
-	for path: String in ["pistol_57", "mg42", "saiga12k", "rail_carbine", "m14p", "mp5", "glock22", "m32", "governor",
+	for path: String in ["pistol_57", "mg42", "mossberg500", "rail_carbine", "m14p", "mp5", "glock22", "m32", "governor",
 			"slagger", "aug", "spas12", "magnum44", "mp40", "bolter", "fenrir", "hati", "kestrel", "flamethrower", "ironstave"]:
 		var d: WeaponData = load("res://data/weapons/%s.tres" % path) as WeaponData
 		assert_not_null(d.icon, "%s has a weapon wheel icon" % path)

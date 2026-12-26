@@ -86,6 +86,15 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 @export_range(0.03, 0.3) var cant_time: float = 0.09
 ## Use a two-stop reciprocating animation with separate impact sounds.
 @export var slide_slam: bool = false
+## How the bolt's two stops jolt the gun: hitting the rear (metres back,
+## degrees of muzzle rise, degrees of roll to the left), then slamming home
+## (metres forward, degrees of dip, degrees of roll to the right).
+@export var slam_rear: Vector3 = Vector3(0.009, 0.6, 0.4)
+@export var slam_home: Vector3 = Vector3(0.007, 0.55, 0.3)
+## Camera shake at each of the two stops, and the clunk in the hands when it
+## slams home (weak motor, strong motor, seconds).
+@export_range(0.0, 0.5) var slam_shake: float = 0.0
+@export var rumble_slam: Vector3 = Vector3(0.12, 0.23, 0.03)
 ## Torn tissue radius for a tight volley at Maximum or an RC-6 perforation.
 ## tear_range applies only to the volley.
 @export_range(0.0, 0.15) var tear_radius: float = 0.0
@@ -198,7 +207,7 @@ var arrow: ArrowData
 @export_range(0.0, 1.0) var lever_hand_follow: float = 0.8
 
 @export_group("Pump action")
-## A pump action (the SPAS-12, pump only): `pump_delay` after the shot the
+## A pump action (the SPAS-12, the Mossberg 500): `pump_delay` after the shot the
 ## gun comes up, muzzle high (`pump_raise_deg`: x roll, y yaw, z muzzle rise,
 ## about `grip_pivot`; `pump_raise_offset` camera space), the fore-end
 ## (node "pump", the support arm "support_arm" with it, the bolt "bolt" too)
@@ -213,10 +222,15 @@ var arrow: ArrowData
 @export_range(0.0, 0.2) var pump_travel: float = 0.085
 @export var pump_raise_deg: Vector3 = Vector3(-8.0, 6.0, 26.0)
 @export var pump_raise_offset: Vector3 = Vector3(-0.015, 0.035, 0.02)
+## The stroke's rhythm (0..1 of pump_time): the fore-end starts back (x), hits
+## the rear (y), starts forward (z), locks home (w).
+@export var pump_beats: Vector4 = Vector4(0.24, 0.42, 0.47, 0.62)
+## How hard the gun jumps in the hands at the rear and at the lock.
+@export_range(0.0, 4.0) var pump_jolt: float = 1.0
 ## Where in the stroke (0..1 of pump_time) the "pump_back" and "pump_forward"
 ## sounds start. Recorded racks (2026-11-21) begin at the unlock and the start
 ## of the forward push, so they start early enough that their hard stop and
-## lock land when the fore-end reaches the rear (0.42) and home (0.62).
+## lock land when the fore-end reaches the rear and home (pump_beats y and w).
 @export_range(0.0, 1.0) var pump_back_sound_t: float = 0.41
 @export_range(0.0, 1.0) var pump_forward_sound_t: float = 0.6
 @export var rumble_pump_back: Vector3 = Vector3(0.3, 0.6, 0.07)
@@ -318,7 +332,7 @@ var arrow: ArrowData
 ## The optic is part of the gun (the AUG's 1.5x scope): aiming always goes
 ## through it with the values above, no shell type needed.
 @export var integral_optic: bool = false
-## What the HUD scope view draws: &"chevron" (the Saiga slug optic's ranging
+## What the HUD scope view draws: &"chevron" (a slug optic's ranging
 ## reticle), &"ring" (AUG) or &"mil" (Kestrel rangefinder).
 @export var scope_reticle: StringName = &"chevron"
 ## Ring reticle: angular diameter (degrees of true field) and how much of the
@@ -517,6 +531,10 @@ var arrow: ArrowData
 @export var ejection_velocity: Vector3 = Vector3(-0.6, 1.6, 2.6)
 ## Brass/case ejection. Railguns have no case.
 @export var ejects_shells: bool = true
+## With `slide_slam`: the case leaves when the bolt hits the rear of its stroke,
+## out of the open port with a wisp of smoke, instead of with the shot, where
+## the flash hides it.
+@export var eject_at_rear: bool = false
 ## Suppressed: small flash and dim light.
 @export_range(0.0, 3.0) var flash_scale: float = 0.35
 @export_range(0.0, 20.0) var flash_light_energy: float = 1.2
@@ -555,6 +573,9 @@ var arrow: ArrowData
 ## Sfx bank prefix for this gun's sounds ("mg42_" plays mg42_shot, mg42_mag_in...).
 ## Banks the prefix doesn't have fall back to the plain names.
 @export var sound_prefix: String = ""
+## Another gun's prefix, for what this one has no recording of (loading, the
+## pump, a dry click): the Mossberg 500 works like the SPAS-12.
+@export var handling_sounds: String = ""
 @export_range(-30.0, 6.0) var shot_volume_db: float = 0.0
 ## Shortest gap between room tails (automatic fire would stack dozens).
 @export_range(0.0, 1.0) var tail_interval: float = 0.0

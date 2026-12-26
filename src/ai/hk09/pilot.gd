@@ -19,7 +19,7 @@ var boost := false
 var _cam: Camera3D
 var _home: Transform3D
 var _fov: float
-var _shell: MeshInstance3D
+var view: PilotView
 var _optics: HK09Optics
 var _sight := PhysicsRayQueryParameters3D.new()
 var _mouse := Vector2.ZERO
@@ -42,9 +42,6 @@ func _ready() -> void:
 	_pitch = -atan2(maxf(0.0, robot.global_position.y - player.global_position.y) + 0.8, 10.0)
 	_sight.collision_mask = Ballistics.BULLET_MASK
 	_sight.exclude = robot.ballistic_exclude()
-	# Keep the actual hardpoints in view. Only the skinned shell surrounds
-	# the camera, and its hitboxes remain live (including the scanner).
-	_shell = robot.rig.shell()
 	if transfer:
 		transfer.begin(player)
 	player.enter_hunter(robot)
@@ -64,6 +61,9 @@ func _process(delta: float) -> void:
 
 func _connect_scanner() -> void:
 	robot.rig.footfall.connect(_step)
+	view = robot.pilot_view()
+	add_child(view)
+	view.setup(robot, _cam)
 	frame(0.0)
 	_optics = HK09Optics.new()
 	_optics.robot = robot
@@ -80,7 +80,9 @@ func release() -> void:
 		transfer = null
 	else:
 		robot.rig.footfall.disconnect(_step)
-	_shell.show()
+	if is_instance_valid(view):
+		view.release()
+		view.hide()
 	if is_instance_valid(_optics) and _optics.is_inside_tree():
 		_optics.free()
 	if is_instance_valid(_cam):
@@ -142,18 +144,32 @@ func _step(gait: HK09.Mode, _left: bool, _point: Vector3) -> void:
 	Rumble.pulse(Vector3(0.06, 0.22 * _heave, 0.07), Rumble.Rank.STEP)
 
 
+## The view jumps less than the pad does. At three rounds a second a full jolt
+## for each would keep the sight off what it's shooting at.
 func fired() -> void:
 	_trigger = 0.0
+	view.recoil()
+	var cfg := robot.config
+	impulse(cfg.pilot_shot_shock, cfg.pilot_shot_rumble)
 
 
-func impulse(amount: float) -> void:
+func impulse(amount: float, rumble := -1.0) -> void:
 	shock = maxf(shock, amount)
 	_kick = maxf(_kick, amount)
-	Rumble.pulse(Vector3(amount * 0.64, amount, 0.16), Rumble.Rank.GUN)
+	var strength := amount if rumble < 0.0 else rumble
+	Rumble.pulse(Vector3(strength * 0.64, strength, 0.16), Rumble.Rank.GUN)
+
+
+func eye() -> Vector3:
+	return _cam.global_position
+
+
+## A cutaway camera sees the round leave the real gun.
+func muzzle(real: Vector3) -> Vector3:
+	return view.muzzle(robot.config.cannon.muzzle_point) if view.live() else real
 
 
 func frame(delta: float) -> void:
-	_shell.visible = not _cam.current
 	var cfg := robot.config
 	_clock += delta
 	shock = move_toward(shock, 0.0, delta * 3.0)
@@ -172,3 +188,4 @@ func frame(delta: float) -> void:
 	_cam.global_transform = Transform3D(Basis.from_euler(angle), robot.global_position + Vector3.UP * y)
 	var zoom := Settings.vertical_fov + clampf(speed.length() - 3.0, 0.0, 9.0)
 	_cam.fov = lerpf(_cam.fov, zoom, 1.0 if delta == 0 else 1.0 - exp(-8.0 * delta))
+	view.frame(delta, Vector2(_yaw, _pitch), aim)

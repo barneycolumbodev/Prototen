@@ -3,7 +3,7 @@ extends CanvasLayer
 ## pellet pattern, hidden when aimed so the iron sights do the work), hit
 ## markers (white hit, gold headshot, red kill), ammo, the loaded shell type
 ## (and the one being swapped to), reload bar, the scope view through the
-## Saiga's PSO-pattern optic, a capacitor charge / rail heat gauge for
+## PSO-pattern slug optic, a capacitor charge / rail heat gauge for
 ## railguns, the weapon wheel (hold Y), controller prompt, benchmark status.
 ## Reticles are seaglass, crimson while the line of sight is on an enemy
 ## (ReticleStyle); the shotgun's is a circle the size of the pattern, a dot
@@ -203,7 +203,7 @@ class ScopeView:
 	var ammo: AmmoData
 	## Illuminated reticle colour (seaglass, crimson over an enemy; set by the HUD).
 	var lit_color: Color = ReticleStyle.SEAGLASS
-	## &"chevron" (the Saiga slug optic) or &"ring" (the AUG's 1.5x: a circle
+	## &"chevron" (a slug optic) or &"ring" (the AUG's 1.5x: a circle
 	## `ring_deg` across with the aim point in its centre); how much of the
 	## screen height the eyepiece fills (`eyepiece` x 2).
 	var style: StringName = &"chevron"

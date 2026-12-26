@@ -1,7 +1,7 @@
 class_name PlayerWeapon
 extends Node
 ## The player's guns (docs/m1-gunplay-plan.md). Holds a small loadout (the
-## suppressed pistol, the MG42, the Saiga-12K, the RC-6 rail carbine, the M14/P, the MP5, the switched Glock 22, the M32A1,
+## suppressed pistol, the MG42, the Mossberg 500 pump gun, the RC-6 rail carbine, the M14/P, the MP5, the switched Glock 22, the M32A1,
 ## the Governor lever action, the SL-9 Slagger plasma pistol, the Steyr AUG, the SPAS-12 pump gun, the
 ## .44 Magnum revolver, MP40, bolter, SCAR-UH Fenrir, AMR-50 Kestrel and Type 1-1 flamethrower), one viewmodel
 ## rig per gun. Reads the
@@ -19,8 +19,9 @@ extends Node
 ## sprint first. The active gun's "Carry" values slow the player down.
 ##
 ## D-pad Up toggles the Fenrir's underbarrel or picks the next load on
-## guns with shell types. A moment after the last press the gun swaps to a
-## magazine of it and racks the old shell out (GunMechanism). Each shot fires
+## guns with shell types (the Mossberg 500). A moment after the last press the
+## gun swaps: a tube tips its shells out and takes the new ones, a magazine is
+## changed and the old shell racked out (GunMechanism). Each shot fires
 ## the load in the chamber (`pellets` projectiles in a pattern). A load with
 ## `use_optic` mounts the optic: aiming goes through it, and near full aim the
 ## viewmodel hides behind the HUD's scope view (`scope_amount()`).
@@ -126,7 +127,7 @@ const CHAMBER_SPENT: int = 2
 @export var loadout: Array[WeaponData] = [
 	preload("res://data/weapons/pistol_57.tres"),
 	preload("res://data/weapons/mg42.tres"),
-	preload("res://data/weapons/saiga12k.tres"),
+	preload("res://data/weapons/mossberg500.tres"),
 	preload("res://data/weapons/rail_carbine.tres"),
 	preload("res://data/weapons/m14p.tres"),
 	preload("res://data/weapons/mp5.tres"),
@@ -145,7 +146,7 @@ const CHAMBER_SPENT: int = 2
 	preload("res://data/weapons/ironstave.tres"),
 ]
 @export var rig_paths: Array[NodePath] = [^"../Head/Camera3D/Viewmodel", ^"../Head/Camera3D/ViewmodelMG42",
-		^"../Head/Camera3D/ViewmodelSaiga", ^"../Head/Camera3D/ViewmodelRail", ^"../Head/Camera3D/ViewmodelM14",
+		^"../Head/Camera3D/ViewmodelMossberg", ^"../Head/Camera3D/ViewmodelRail", ^"../Head/Camera3D/ViewmodelM14",
 		^"../Head/Camera3D/ViewmodelMP5", ^"../Head/Camera3D/ViewmodelGlock", ^"../Head/Camera3D/ViewmodelM32",
 		^"../Head/Camera3D/ViewmodelGovernor", ^"../Head/Camera3D/ViewmodelSlagger",
 		^"../Head/Camera3D/ViewmodelAUG", ^"../Head/Camera3D/ViewmodelSPAS12", ^"../Head/Camera3D/ViewmodelMagnum",
@@ -237,6 +238,8 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _sprint_out: float = 0.0
 var _holster_left: float = 0.0
 var _since_shot: float = 99.0
+## The colour of a hull still in the gun (WeaponData.eject_at_rear), clear when there's none.
+var _hull_waiting: Color = Color(0, 0, 0, 0)
 var _shots: int = 0
 var _tail_cooldown: float = 0.0
 var _belt_shake: Spring
@@ -501,6 +504,8 @@ func select_ammo_now(index: int) -> void:
 
 ## The load the magazine in view holds: the new one once the old magazine is out of sight.
 func _shown_ammo() -> int:
+	if data.loads_singly():
+		return mechanism.mag_ammo
 	if is_reloading() and mechanism.reload_progress() > (data.mag_out_point + data.mag_in_point) * 0.5:
 		return mechanism.load_ammo
 	return mechanism.mag_ammo
@@ -1948,20 +1953,27 @@ func _process(delta: float) -> void:
 	if data.slide_slam:
 		if s.motion.slide_hit_rear:
 			_play(&"back", -3.0)
-			s.motion.jolt(Vector3(0, 0.001, 0.009), Vector3(-0.4, 0, 0.6))
+			s.motion.jolt(Vector3(0, 0.001, data.slam_rear.x), Vector3(-data.slam_rear.z, 0, data.slam_rear.y))
+			_player.add_shake(data.slam_shake)
+			if data.eject_at_rear:
+				_eject_waiting()
 		if s.motion.slide_hit_front:
 			_play(&"slam", -2.0)
-			s.motion.jolt(Vector3(0, -0.001, -0.007), Vector3(0.3, 0, -0.55))
-			_rumble(Vector3(0.12, 0.23, 0.03))
+			s.motion.jolt(Vector3(0, -0.001, -data.slam_home.x), Vector3(data.slam_home.z, 0, -data.slam_home.y))
+			_player.add_shake(data.slam_shake)
+			_rumble(data.rumble_slam)
 	if data.is_rail():
 		_update_rail_visuals(delta, s)
 	if has_shell_types():
 		var shown: AmmoData = s.ammo(_shown_ammo())
 		s.rig.set_optic(shown.use_optic)
-		s.rig.set_shell_color(shown.color)
+		s.rig.set_shell_color(shown.hull())
 		s.rig.set_scoped(scope_amount() > 0.5)
 	elif data.integral_optic:
 		s.rig.set_scoped(scope_amount() > 0.5)
+	elif data.shotshell:  # one load and no slugs (a stolen Saiga-12K): no scope on it
+		s.rig.set_optic(false)
+		s.rig.set_shell_color(data.hull_color)
 	if s.rig.has_part(&"mag_rounds"):
 		s.rig.set_mag_rounds(_rounds_in_view(), data.magazine_size, data.mag_arc_center, data.mag_follower_step_deg)
 	if not is_zero_approx(data.cover_open_deg):
@@ -2139,6 +2151,8 @@ func _handle(ev: StringName) -> void:
 			if data.speedloader:
 				motion.jolt(Vector3(0, 0.006, 0.004), Vector3(0, 0, 6))  # the ejector rod slapped
 				_rumble(Vector3(0.1, 0.3, 0.05))
+		GunMechanism.EV_TUBE_EMPTIED:
+			_tip_shells_out()
 		GunMechanism.EV_ROUND_IN:
 			_play(&"round_in")
 			motion.jolt(Vector3(0, 0.003, 0.002), Vector3(1.5, 0, 1.2))
@@ -2157,7 +2171,7 @@ func _handle(ev: StringName) -> void:
 			var gun: Transform3D = rig().model_transform()
 			var spent: AmmoData = active_slot().ammo(mechanism.ejected_ammo)
 			var vel: Vector3 = gun.basis * (data.ejection_velocity * 0.6) + _player.velocity
-			Fx.eject_shell(gun * data.ejection_point, vel, gun.basis, spent.color if spent and data.shotshell else Color(0, 0, 0, 0))
+			Fx.eject_shell(gun * data.ejection_point, vel, gun.basis, spent.hull() if spent and data.shotshell else Color(0, 0, 0, 0))
 		GunMechanism.EV_SLIDE_RELEASE when data.speedloader:
 			pass  # the cylinder's snap shut plays when it closes (_update_cylinder)
 		GunMechanism.EV_SLIDE_RELEASE when data.lever_action or data.pump_action:
@@ -2191,6 +2205,19 @@ func _handle(ev: StringName) -> void:
 		GunMechanism.EV_VENT_DONE:
 			_play(&"ready", -4.0)
 			motion.jolt(Vector3(0, 0.003, 0), Vector3(0, 0, 1.5))
+
+
+## The old load comes back out of the gun before the new one goes in.
+func _tip_shells_out() -> void:
+	_play(&"pump_back", -4.0)
+	motion.jolt(Vector3(0, 0.004, -0.004), Vector3(2.0, 0, 4.0))
+	_rumble(Vector3(0.1, 0.3, 0.06))
+	var gun: Transform3D = rig().global_transform
+	var old: AmmoData = active_slot().ammo(mechanism.ejected_ammo)
+	var port := Vector3(data.ejection_point.x, -0.05, 0.0)  # where they went in, under the receiver
+	for i: int in mini(mechanism.tipped_out, 4):
+		var spill := Vector3(randf_range(-0.5, 0.3), randf_range(-1.3, -0.6), randf_range(-0.2, 0.6))
+		Fx.eject_shell(gun * port, gun.basis * spill + _player.velocity, gun.basis, old.hull())
 
 
 func _pattern(r: WeaponData, powered: bool) -> float:
@@ -2341,11 +2368,13 @@ func _fire(secondary: bool = false) -> void:
 		hammer_down = true
 		_start_lever(data.pump_delay)
 	if r.ejects_shells:
-		var eject_vel: Vector3 = gun.basis * r.ejection_velocity + _player.velocity
-		var hull: Color = shell.color if shell and data.shotshell else Color(0, 0, 0, 0)
-		if (secondary or data.bolt) and r.shotshell:
+		var hull: Color = shell.hull() if shell and data.shotshell else Color(0, 0, 0, 0)
+		if (secondary or data.bolt or shell == null) and r.shotshell:
 			hull = r.hull_color
-		Fx.eject_shell(gun * r.ejection_point, eject_vel, gun.basis, hull)
+		if data.eject_at_rear and data.slide_slam and not secondary:
+			_hull_waiting = hull  # out when the bolt has run back (_eject_waiting)
+		else:
+			Fx.eject_shell(gun * r.ejection_point, gun.basis * r.ejection_velocity + _player.velocity, gun.basis, hull)
 	if not r.is_rail() and r.fuel == null:
 		_play_report(r, power, secondary, paired)
 	if r.plasma:
@@ -2353,6 +2382,18 @@ func _fire(secondary: bool = false) -> void:
 	var pulse: Vector3 = r.akimbo_rumble if paired else r.rumble_fire
 	_rumble(pulse * Vector3(strength, strength, 1.0), Rumble.Rank.GUN)
 	fired.emit()
+
+
+## WeaponData.eject_at_rear: the bolt is all the way back, the port is open and
+## the case goes out through it, trailing smoke.
+func _eject_waiting() -> void:
+	if _hull_waiting.a <= 0.0:
+		return
+	var gun: Transform3D = rig().model_transform()
+	var out: Vector3 = gun.basis * data.ejection_velocity
+	Fx.eject_shell(gun * data.ejection_point, out + _player.velocity, gun.basis, _hull_waiting)
+	smoke.vent(gun * data.ejection_point, out * 0.35, _player.velocity)
+	_hull_waiting = Color(0, 0, 0, 0)
 
 
 func _play_report(r: WeaponData, power: float, secondary: bool, paired: bool) -> void:
@@ -2666,16 +2707,16 @@ static func pump_raise(t: float) -> float:
 
 
 ## 0..1 how far the fore-end is racked back at stroke progress `t`: yanked
-## back hard, a beat at the rear, slammed home.
-static func pump_back(t: float) -> float:
-	if t < 0.24 or t >= 0.62:
+## back hard, a beat at the rear, slammed home (WeaponData.pump_beats).
+static func pump_back(t: float, beats: Vector4) -> float:
+	if t < beats.x or t >= beats.w:
 		return 0.0
-	if t < 0.42:
-		var k: float = (t - 0.24) / 0.18
+	if t < beats.y:
+		var k: float = (t - beats.x) / (beats.y - beats.x)
 		return 1.0 - (1.0 - k) * (1.0 - k)
-	if t < 0.47:
+	if t < beats.z:
 		return 1.0
-	var c: float = (t - 0.47) / 0.15
+	var c: float = (t - beats.z) / (beats.w - beats.z)
 	return 1.0 - c * c
 
 
@@ -2693,22 +2734,23 @@ func _update_pump(delta: float, s: Slot) -> void:
 			_pump_forward_heard = true
 			_play(&"pump_forward")
 		# Rear of the stroke: the hull flies out, the action unlocks with a rasp.
-		if _lever_beats == 0 and lever_t >= 0.41:
+		if _lever_beats == 0 and lever_t >= data.pump_beats.y - 0.01:
 			_lever_beats = 1
 			hammer_down = false
 			_rumble(data.rumble_pump_back)
-			motion.jolt(Vector3(0.0, -0.006, 0.012), Vector3(-1.5, 0.0, -3.0))
+			motion.jolt(Vector3(0.0, -0.006, 0.012) * data.pump_jolt, Vector3(-1.5, 0.0, -3.0) * data.pump_jolt)
 			var gun: Transform3D = s.rig.global_transform
 			var vel: Vector3 = gun.basis * data.ejection_velocity + _player.velocity
-			Fx.eject_shell(gun * data.ejection_point, vel, gun.basis, data.hull_color)
+			var spent: AmmoData = active_slot().ammo(mechanism.fired_ammo)
+			Fx.eject_shell(gun * data.ejection_point, vel, gun.basis, spent.hull() if spent else data.hull_color)
 		# Home: the fore-end slams forward and locks, the big chunk-chunk.
-		if _lever_beats == 1 and lever_t >= 0.6:
+		if _lever_beats == 1 and lever_t >= data.pump_beats.w - 0.02:
 			_lever_beats = 2
 			_rumble(data.rumble_pump_forward)
-			motion.jolt(Vector3(0.0, 0.012, -0.01), Vector3(4.0, 0.0, 6.0))
+			motion.jolt(Vector3(0.0, 0.012, -0.01) * data.pump_jolt, Vector3(4.0, 0.0, 6.0) * data.pump_jolt)
 		if lever_t >= 1.0:
 			lever_t = -1.0
-	var back: float = pump_back(lever_t)
+	var back: float = pump_back(lever_t, data.pump_beats)
 	s.rig.set_pump(back * data.pump_travel)
 	s.rig.set_bolt(back * data.bolt_travel)
 	var up: float = pump_raise(lever_t)

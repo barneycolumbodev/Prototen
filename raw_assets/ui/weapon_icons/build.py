@@ -27,7 +27,7 @@ args = ap.parse_args(argv)
 GUNS = {
     "pistol_57": "assets/weapons/pistol_57/pistol_57.gltf",
     "mg42": "assets/weapons/mg42/mg42.gltf",
-    "saiga12k": "assets/weapons/saiga12k/saiga12k.gltf",
+    "mossberg500": "assets/weapons/mossberg500/mossberg500.gltf",
     "rail_carbine": "assets/weapons/rail_carbine/rail_carbine.gltf",
     "m14p": "assets/weapons/m14p/m14p.gltf",
     "mp5": "assets/weapons/mp5/mp5.gltf",
@@ -50,7 +50,8 @@ GUNS = {
 HIDE = {"lens", "reticle", "load_round", "plasma_core", "mag_rounds", "speedloader", "holo"}
 
 # The hose hangs down out of the frame: the gun alone reads better.
-HIDE_FOR = {"flamethrower": {"magazine"}}
+# The Saiga only has its scope on with slugs.
+HIDE_FOR = {"flamethrower": {"magazine"}, "saiga12k": {"optic"}}
 
 
 BOW_TILT = math.radians(-90.0)

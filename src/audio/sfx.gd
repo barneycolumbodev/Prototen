@@ -225,16 +225,17 @@ func bank(name: StringName) -> Array:
 	return _banks[name]
 
 
-## The gun's bank for `name`: prefix + name if it exists, else the shared one.
+## The gun's bank for `name`: prefix + name if it exists, else that of the
+## gun whose handling it borrows, else the shared one.
 func weapon_bank(data: WeaponData, name: StringName) -> StringName:
 	if not data.sound_prefix.is_empty():
 		var own: StringName = StringName(data.sound_prefix + String(name))
 		if not bank(own).is_empty():
 			return own
-	if name == &"pump_back" and bank(name).is_empty():
-		return &"spas12_pump_back"
-	if name == &"pump_forward" and bank(name).is_empty():
-		return &"spas12_pump_forward"
+	if not data.handling_sounds.is_empty() and name != &"shot" and name != &"tail":
+		var lent: StringName = StringName(data.handling_sounds + String(name))
+		if not bank(lent).is_empty():
+			return lent
 	return name
 
 

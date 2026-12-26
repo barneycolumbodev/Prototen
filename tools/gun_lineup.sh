@@ -6,7 +6,8 @@
 # Usage: tools/gun_lineup.sh <out_dir> [name ...]
 #   name   a folder in assets/weapons (default: every gun the player can hold)
 #          or a path, e.g. assets/weapons/snatched/uzi_fp.gltf
-#   VIEWS="side eye close"   which pictures
+#   VIEWS="side eye close"   which pictures (also: right)
+#   HIDE=optic               leave parts out
 #   WEAR=0.12                try another strength of the shared scratch layer
 #   JOBS=3                   how many run at once (4 cores)
 set -uo pipefail
@@ -41,7 +42,7 @@ worker() {
     [ -z "$todo" ] && return 0
     XDG_DATA_HOME="$OUT/user_$j" timeout "${SHOT_TIMEOUT:-300}" xvfb-run -n $((90 + j * 10 + try)) -s "-screen 0 1280x720x24" \
       "$GODOT" --rendering-method mobile --rendering-driver vulkan --resolution 1280x720 --audio-driver Dummy \
-      res://src/levels/lookdev/gun_lineup.tscn -- --out="$OUT" --guns="$todo" --views="${VIEWS// /,}" ${WEAR:+--wear=$WEAR} >"$log" 2>&1 &
+      res://src/levels/lookdev/gun_lineup.tscn -- --out="$OUT" --guns="$todo" --views="${VIEWS// /,}" ${WEAR:+--wear=$WEAR} ${HIDE:+--hide=$HIDE} >"$log" 2>&1 &
     run=$!; last=-1; idle=0
     while kill -0 $run 2>/dev/null; do
       sleep 1

@@ -413,7 +413,7 @@ def cull(ob, log=print):
         order = sorted(index, key=index.get)
         tree = BVHTree.FromPolygons([v.co for v in order], [[index[v] for v in f.verts] for f in faces])
         for f in faces:
-            c, out = f.calc_center_median(), f.normal * 2e-5
+            c, out = f.calc_center_median(), f.normal * (2e-5 if len(f.verts) == 3 else 2.5e-4)      # a twisted quad's middle lies off its face
             spots = [c] + [c.lerp(v.co, t) for v in f.verts for t in (.55, .93)]
             rays = [d for d in dirs if d.dot(f.normal) > .08]
             if not any(tree.ray_cast(p + out, d)[0] is None for p in spots for d in rays):
@@ -460,10 +460,11 @@ def split(low, names):
 
 
 def produce(groups, detail, stem, path, finish_py, maps, bake_size, tex_size, shift=(0, 0, 0), one_mesh="",
-            boost=None, closeup=None, cage=.0009, ray=.0032, margin=.0014, lamps=0., pivots=None):
+            boost=None, closeup=None, cage=.0009, ray=.0032, margin=.0014, lamps=0., pivots=None, parents=None):
     """Builds, bakes, finishes and exports one version. `stem` names the maps and the material; `one_mesh` joins the
     parts under that name (an enemy's gun is one draw); `lamps` is how bright its emission map shines, if it has one; `pivots` gives a part its
-    own origin, {name: (x, y, z)} in metres, for the game to turn it about."""
+    own origin, {name: (x, y, z)} in metres, for the game to turn it about; `parents` hangs a part on another, {child:
+    parent}, so they move as one."""
     hi, lo = assemble(groups, hs.HIGH), assemble(groups, detail)
     cull(lo)
     bake.unwrap(lo, boost=boost, angle_deg=38, margin=margin, closeup=closeup)
@@ -489,6 +490,10 @@ def produce(groups, detail, stem, path, finish_py, maps, bake_size, tex_size, sh
             ob.data.transform(Matrix.Translation([-c for c in at]))
             ob.location = at
         ob.modifiers.new("export_faces", "TRIANGULATE")
+    by_name = {ob.name: ob for ob in out}
+    for child, parent in (parents or {}).items():
+        by_name[child].parent = by_name[parent]
+        by_name[child].location -= by_name[parent].location
     bake.export_gltf_many(out, path)
     return out
 

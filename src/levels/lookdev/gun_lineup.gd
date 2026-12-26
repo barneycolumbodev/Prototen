@@ -6,6 +6,7 @@ extends Node3D
 ##   side   the whole gun from its left (muzzle on the left of the picture): shapes and materials
 ##   eye    from behind and above on the left, roughly the player's side of it
 ##   close  the middle of the gun filling the frame: what the surface is made of
+##   right  the same from its right side (only when asked for)
 
 const EquipmentFinish := preload("res://src/body/equipment_finish.gd")
 
@@ -13,6 +14,7 @@ var _dir: String = ""
 var _guns: PackedStringArray = []
 var _views: PackedStringArray = ["side", "eye", "close"]
 var _wear: float = -1.0
+var _hide: PackedStringArray = []
 
 
 func _ready() -> void:
@@ -25,6 +27,8 @@ func _ready() -> void:
 			_views = arg.trim_prefix("--views=").split(",", false)
 		elif arg.begins_with("--wear="):
 			_wear = arg.trim_prefix("--wear=").to_float()
+		elif arg.begins_with("--hide="):
+			_hide = arg.trim_prefix("--hide=").split(",", false)
 	DebugOverlay.visible = false
 	Settings.adaptive.held = true
 	_light()
@@ -46,6 +50,10 @@ func _run() -> void:
 		EquipmentFinish.apply_weapon(gun)
 		if _wear >= 0.0:
 			_set_wear(gun)
+		for part: String in _hide:
+			var node: Node3D = gun.find_child(part, true, false) as Node3D
+			if node:
+				node.free()
 		var box: AABB = _bounds(gun)
 		var fit: float = maxf(box.size.x, box.size.y * 1.78) * 1.12 / (2.0 * tan(deg_to_rad(12.0)) * 1.78)
 		for view: String in _views:
@@ -55,9 +63,9 @@ func _run() -> void:
 				"eye":
 					from = Vector3(-0.72, 0.42, -0.56)
 					fit *= 0.86
-				"close":
+				"close", "right":
 					at = Vector3(clampf(0.02, box.position.x, box.end.x), clampf(0.0, box.position.y, box.end.y), 0.0)
-					from = Vector3(-0.25, 0.22, -0.94)
+					from = Vector3(-0.25, 0.22, -0.94) if view == "close" else Vector3(0.12, 0.22, 0.96)
 					fit = 0.52
 			cam.look_at_from_position(at + from.normalized() * fit, at)
 			for i: int in 3:

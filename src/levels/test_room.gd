@@ -234,6 +234,12 @@ func _ready() -> void:
 			hati.folder = arg.trim_prefix("--demo=hati:")
 			hati.process_mode = Node.PROCESS_MODE_ALWAYS
 			add_child(hati)
+		elif arg.begins_with("--demo=pilot:"):
+			var pilot_demo: PilotDemo = PilotDemo.new()
+			pilot_demo.room = self
+			pilot_demo.folder = arg.trim_prefix("--demo=pilot:")
+			pilot_demo.process_mode = Node.PROCESS_MODE_ALWAYS
+			add_child(pilot_demo)
 		elif arg.begins_with("--demo=bolter:"):
 			var bd: BolterDemo = BolterDemo.new()
 			bd.room = self
@@ -244,10 +250,12 @@ func _ready() -> void:
 			m40.room = self
 			m40.shot = arg.trim_prefix("--demo=mp40:")
 			add_child(m40)
-		elif arg.begins_with("--demo=spas12:"):
+		elif arg.begins_with("--demo=spas12:") or arg.begins_with("--demo=mossberg500:"):
 			var sp: Spas12Demo = Spas12Demo.new()
 			sp.room = self
-			sp.shot = arg.trim_prefix("--demo=spas12:")
+			sp.shot = arg.get_slice(":", 1)
+			if arg.begins_with("--demo=mossberg500:"):
+				sp.gun = "Mossberg 500"
 			add_child(sp)
 		elif arg.begins_with("--demo=wall:"):
 			var wall: WallDemo = WallDemo.new()

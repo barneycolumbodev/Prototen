@@ -62,7 +62,7 @@ static func defaults() -> Array[Binding]:
 		_button(&"active_select_1", JOY_BUTTON_DPAD_LEFT, [KEY_4]),
 		_button(&"active_select_2", JOY_BUTTON_DPAD_DOWN, [KEY_5]),
 		_button(&"active_select_3", JOY_BUTTON_DPAD_RIGHT, [KEY_6]),
-		# Shell type on guns that take several (Saiga): D-pad up cycles.
+		# Shell type on guns that take several (Mossberg 500): D-pad up cycles.
 		_button(&"item_next", JOY_BUTTON_DPAD_UP, [KEY_X]),
 		_button(&"item_prev", JOY_BUTTON_INVALID, [KEY_Z]),
 		_button(&"jump", JOY_BUTTON_A, [KEY_SPACE]),

@@ -4,7 +4,7 @@ extends GutTest
 ## of the crosshair and point forward, like most console shooters.
 
 const CONFIGS: Array[String] = ["res://data/player/viewmodel_pistol57.tres", "res://data/player/viewmodel_mg42.tres",
-		"res://data/player/viewmodel_saiga.tres", "res://data/player/viewmodel_rail.tres"]
+		"res://data/player/viewmodel_mossberg500.tres", "res://data/player/viewmodel_rail.tres"]
 
 
 func test_guns_sit_lower_right_of_the_crosshair_pointing_forward() -> void:
@@ -45,9 +45,9 @@ func test_player_has_every_gun_and_arms_without_shadows() -> void:
 	var mg: ViewmodelRig = player.get_node(^"Head/Camera3D/ViewmodelMG42") as ViewmodelRig
 	for part: StringName in [&"cover", &"magazine", &"belt", &"stock"]:
 		assert_true(mg.has_part(part), "MG42 has a moving %s" % part)
-	var saiga: ViewmodelRig = player.get_node(^"Head/Camera3D/ViewmodelSaiga") as ViewmodelRig
-	for part: StringName in [&"slide", &"magazine", &"stock", &"optic"]:
-		assert_true(saiga.has_part(part), "Saiga has a %s part" % part)
+	var mossberg: ViewmodelRig = player.get_node(^"Head/Camera3D/ViewmodelMossberg") as ViewmodelRig
+	for part: StringName in [&"pump", &"load_round", &"support_arm"]:
+		assert_true(mossberg.has_part(part), "Mossberg has a %s part" % part)
 	var rail: ViewmodelRig = player.get_node(^"Head/Camera3D/ViewmodelRail") as ViewmodelRig
 	for part: StringName in [&"magazine", &"vent", &"glow", &"lens"]:
 		assert_true(rail.has_part(part), "rail carbine has a %s" % part)

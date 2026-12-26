@@ -14,7 +14,7 @@ const START: int = 40
 const SHOTS: Array = [
 	[0, "pistol_57", 0, 3, 9, &"chest"],
 	[1, "mp5", 34, 7, 5, &"stomach"],
-	[2, "saiga12k", 80, 1, 1, &"chest"],
+	[2, "mossberg500", 80, 1, 1, &"chest"],
 	[3, "m14p", 104, 2, 12, &"chest"],
 ]
 const PLACES: Array[Vector2] = [Vector2(-1.5, 4.2), Vector2(-0.35, 5.6), Vector2(1.0, 4.6), Vector2(2.4, 6.4)]

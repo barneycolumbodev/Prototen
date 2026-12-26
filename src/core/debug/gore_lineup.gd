@@ -23,7 +23,7 @@ const SHOTS: Array = [
 	[&"upper_arm_L", "res://data/weapons/m14p.tres", 1, 5.0],
 	[&"thigh_R", "res://data/weapons/mg42.tres", 2, 5.0],
 	[&"hand_L", "res://data/weapons/pistol_57.tres", 3, 5.0],
-	[&"skull", "res://data/weapons/saiga12k.tres", 1, 3.0],
+	[&"skull", "res://data/weapons/mossberg500.tres", 1, 3.0],
 	[&"skull", "res://data/weapons/m14p.tres", 1, 5.0],
 	[&"", "res://data/weapons/gx4_slug.tres", 1, 5.0],
 ]

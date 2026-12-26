@@ -1,10 +1,6 @@
-[gd_resource type="Resource" script_class="WeaponData" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="WeaponData" load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/weapons/weapon_data.gd" id="1"]
-[ext_resource type="Script" path="res://src/weapons/ammo_data.gd" id="5_ammo"]
-[ext_resource type="Resource" path="res://data/weapons/ammo/buck_00.tres" id="2_buck"]
-[ext_resource type="Resource" path="res://data/weapons/ammo/slug.tres" id="3_slug"]
-[ext_resource type="Resource" path="res://data/weapons/ammo/dragons_breath.tres" id="4_db"]
 [ext_resource type="Texture2D" path="res://assets/ui/weapon_icons/saiga12k.png" id="wheel_icon"]
 
 [resource]
@@ -45,13 +41,6 @@ pattern_deg = 3.4
 embers = false
 burn_dps = 0.0
 burn_time = 0.0
-ammo_types = Array[ExtResource("5_ammo")]([ExtResource("2_buck"), ExtResource("3_slug"), ExtResource("4_db")])
-ammo_select_delay = 0.3
-optic_eye_position = Vector3(-0.25, 0.074, 0.0)
-optic_look_target = Vector3(1.0, 0.074, 0.0)
-optic_fov_scale = 0.88
-optic_ads_time = 0.3
-optic_sensitivity = 0.7
 damage_per_joule = 0.14
 min_damage = 10.0
 impulse_scale = 10.0
@@ -72,14 +61,26 @@ kick_permanent = 0.15
 camera_spring_hz = 7.5
 camera_spring_damping = 0.8
 ads_recoil_scale = 0.75
-vm_kick_back = 0.05
-vm_kick_rise_deg = 12.0
-vm_kick_roll_deg = 3.5
-vm_spring_hz = 9.0
-vm_spring_damping = 0.5
-ads_vm_scale = 0.5
+vm_kick_back = 0.052
+vm_kick_rise_deg = 6.5
+vm_kick_roll_deg = 2.0
+vm_spring_hz = 7.0
+vm_spring_damping = 0.52
+ads_vm_scale = 0.42
+vm_flip_deg = 1.5
+vm_flip_rise = 0.035
+vm_flip_fall = 0.2
+vm_flip_roll_deg = -17.0
+vm_flip_offset = Vector3(0.0, 0.006, 0.0)
+shot_shake = 0.2
+shot_fov_punch_deg = 1.7
 slide_travel = 0.075
-slide_cycle_time = 0.09
+slide_cycle_time = 0.14
+slide_slam = true
+slam_rear = Vector3(0.014, 1.0, 2.2)
+slam_home = Vector3(0.013, 1.5, 1.6)
+slam_shake = 0.09
+rumble_slam = Vector3(0.2, 0.5, 0.05)
 ads_time = 0.22
 ads_fov_scale = 0.82
 ads_sensitivity = 0.75
@@ -105,7 +106,8 @@ pose_spring_hz = 4.0
 pose_spring_damping = 0.85
 muzzle_point = Vector3(0.623, 0.0, 0.0)
 ejection_point = Vector3(0.112, 0.01, 0.02)
-ejection_velocity = Vector3(0.3, 1.2, 3.2)
+ejection_velocity = Vector3(0.6, 2.6, 1.6)
+eject_at_rear = true
 flash_scale = 1.7
 flash_light_energy = 4.0
 flash_color = Color(1, 0.72, 0.42, 1)
@@ -113,6 +115,7 @@ flash_light_time = 0.07
 shotshell = true
 tracer_every = 0
 smoke_per_shot = 3
+hull_color = Color(0.42, 0.07, 0.055, 1)
 sound_prefix = "saiga_"
 shot_volume_db = 0.0
 tail_interval = 0.0
