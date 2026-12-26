@@ -8,7 +8,7 @@ extends RefCounted
 ## io: ease both ends. in: slow then fast (a blow). out: fast then slow (a
 ## recoil). hit: hangs back, then whips through the last third. over: past the
 ## mark and back. lin: constant. cut: at once.
-const EASES: Array[StringName] = [&"io", &"in", &"out", &"hit", &"over", &"lin", &"cut"]
+const EASES: Array[StringName] = [&"io", &"in", &"out", &"hit", &"over", &"lin", &"cut", &"rise", &"fall"]
 
 
 class Knot:
@@ -151,6 +151,11 @@ static func curve(ease: StringName, x: float) -> float:
 	match ease:
 		&"lin":
 			return x
+		# The two halves of a ballistic arc, with constant acceleration.
+		&"rise":
+			return x * (2.0 - x)
+		&"fall":
+			return x * x
 		&"cut":
 			return 1.0 if x >= 1.0 else 0.0
 		&"in":

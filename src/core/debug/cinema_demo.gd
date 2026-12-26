@@ -4,7 +4,7 @@ extends Node
 ## the cloud. Run with Godot's `--fixed-fps 30`:
 ##   `-- --demo=cinema --moves=pistol_chin,shotgun_boot`
 ## Options: `--victim=surrender|cower|crawl|gut`, `--gun=<weapon>`,
-## `--blade=hatchet|cleaver`, `--frames=12`, `--cols=4`, `--from=0.0`,
+## `--blade=fire_axe|cleaver`, `--frames=12`, `--cols=4`, `--from=0.0`,
 ## `--to=9.0`, `--place=x,y,z,yaw`. Only the pictures it keeps are drawn, so a
 ## scene costs about as many seconds as it has pictures.
 
@@ -60,30 +60,41 @@ const GUNS: Dictionary[String, String] = {
 }
 
 
-func _arm(id: StringName) -> void:
+## The game preview and the playback test use the same loadout for a move.
+static func equip(p: Player, id: StringName, opts: Dictionary[String, String] = {}) -> bool:
+	var move: ExecMove = PlayerExecution.find(id)
+	if move and move.part_id != &"" and not p.augments.find(move.part_id):
+		var lo: BodyLoadout = p.loadout.copy()
+		lo.install(LoadoutStore.LIBRARY.find(move.part_id))
+		p.apply_loadout(lo)
 	var kind: String = String(id).get_slice("_", 0)
 	var usual: String = "fire_axe" if kind == "axe" else ("cleaver" if kind == "cleaver" else "")
-	var blade: String = _opt("blade", usual)
-	_player.melee_weapon.unequip()
+	var blade: String = opts.get("blade", usual)
+	p.melee_weapon.unequip()
 	if blade != "":
-		_player.melee_weapon.equip(load("res://data/weapons/snatched/%s.tres" % blade) as MeleeWeaponData)
-		return
-	var gun: String = _opt("gun", GUNS[kind] if GUNS.has(kind) else "pistol_57")
-	var w: PlayerWeapon = _player.weapon()
+		p.melee_weapon.equip(load("res://data/weapons/snatched/%s.tres" % blade) as MeleeWeaponData)
+		return true
+	var gun: String = opts.get("gun", GUNS.get(kind, "pistol_57"))
+	var w: PlayerWeapon = p.weapon()
 	for i: int in w.slots.size():
 		if w.slots[i].data.resource_path.get_file().get_basename() == gun:
 			w.select_now(i)
-			return
+			return true
 	push_warning("cinema: no gun %s" % gun)
+	return false
 
 
 ## Whose moves start behind him, or with him on the floor.
-func _behind(id: StringName) -> bool:
-	return _opts.has("behind") or id in [&"pistol_nape", &"long_back", &"cleaver_throat", &"neck_snap"]
+static func starts_behind(id: StringName) -> bool:
+	return id in [&"pistol_nape", &"long_back", &"cleaver_throat", &"neck_snap"]
+
+
+static func starts_prone(id: StringName) -> bool:
+	return String(id).begins_with("prone") or id in [&"axe_log", &"cleaver_spine"]
 
 
 func _state(id: StringName) -> Enemy.State:
-	var usual: String = "crawl" if String(id).begins_with("prone") or id in [&"axe_log", &"cleaver_spine"] else "surrender"
+	var usual: String = "crawl" if starts_prone(id) else "surrender"
 	match _opt("victim", usual):
 		"crawl":
 			return Enemy.State.CRAWL
@@ -111,17 +122,19 @@ func _execution(id: StringName) -> void:
 	_player.global_position = Vector3(p.x, p.y, p.z)
 	_player.set_view(yaw, 0.0)
 	_player.reset_camera_smoothing()
-	_arm(id)
+	if not equip(_player, id, _opts):
+		return
 	var ahead: Vector3 = Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var e: Enemy = _man(_player.global_position + ahead * 1.5, 31 + id.hash() % 40)
-	var away: float = 1.0 if _behind(id) or _state(id) == Enemy.State.CRAWL else -1.0
+	var away: float = 1.0 if _opts.has("behind") or starts_behind(id) or _state(id) == Enemy.State.CRAWL else -1.0
 	e.face(atan2(ahead.x * away, ahead.z * away))
 	await _wait(20)
 	e._enter(_state(id))
 	await _wait(24)
 	var ex: PlayerExecution = _player.execution
 	if not ex.begin(e, id):
-		print("capture: no such move ", id)
+		print("capture: cannot play ", id)
+		e.queue_free()
 		return
 	await _sheet(ex.stage, String(id))
 	await _wait(20)

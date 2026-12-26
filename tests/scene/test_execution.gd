@@ -31,13 +31,13 @@ func after_each() -> void:
 	Gore.clear()
 
 
-func _broken(ahead: float, state: Enemy.State = Enemy.State.SURRENDER) -> Enemy:
+func _broken(ahead: float, state: Enemy.State = Enemy.State.SURRENDER, behind: bool = false) -> Enemy:
 	var e: Enemy = Enemy.new()
 	e.config = load(GUNMAN) as EnemyConfig
 	e.passive = true
 	room.add_child(e)
 	e.global_position = player.global_position + Vector3(0.0, 0.0, -ahead)
-	e.face(0.0)
+	e.face(PI if behind else 0.0)
 	await wait_physics_frames(3)
 	e._enter(state)
 	await wait_physics_frames(3)
@@ -93,7 +93,7 @@ func test_the_move_follows_what_he_has() -> void:
 	_gun("spas12")
 	var c: ExecContext = ExecContext.read(player, e)
 	for m: ExecMove in PlayerExecution.moves():
-		if m.pillar == ExecMove.Pillar.GUN and m.fits.call(c):
+		if m.pillar == ExecMove.Pillar.GUN and m.matches(c):
 			assert_string_starts_with(m.id, "shotgun")
 	player.melee_weapon.equip(load("res://data/weapons/snatched/fire_axe.tres") as MeleeWeaponData)
 	c = ExecContext.read(player, e)
@@ -105,27 +105,111 @@ func test_the_move_follows_what_he_has() -> void:
 	assert_false(c.parts.has(&"rx9_reflex_overclock"), "slow motion is no way to kill a man")
 
 
-## Every move, with what it needs, played through frame by frame.
-func test_every_move_plays_to_the_end_and_kills() -> void:
-	const GUNS: Dictionary[String, String] = {"shotgun": "spas12", "rifle": "aug", "long": "aug", "heavy": "mg42", "mg": "mg42",
-		"smg": "mp5", "magnum": "magnum44", "slagger": "slagger", "bolter": "bolter", "amr": "kestrel", "m32": "m32", "flame": "flamethrower", "ironstave": "ironstave"}
+func test_combo_uses_an_installed_arm_while_another_slot_is_selected() -> void:
+	var e: Enemy = await _broken(1.5)
+	var mesh: ExecMove = PlayerExecution.find(&"shotgun_mesh_skeet")
+	var swap: ExecMove = PlayerExecution.find(&"shotgun_switchback")
+	var lo: BodyLoadout = player.loadout.copy()
+	for part: ActivePartData in lo.actives():
+		lo.remove(part.id)
+	for id: StringName in [&"ad2_arc_projector", swap.part_id, mesh.part_id]:
+		lo.install(LoadoutStore.LIBRARY.find(id))
+	player.apply_loadout(lo)
+	assert_true(player.augments.select(1))
+	_gun("spas12")
+	var c: ExecContext = ExecContext.read(player, e)
+	assert_eq(c.parts[mesh.part_id].slot, 3)
+	assert_true(mesh.matches(c))
+	assert_true(swap.matches(c))
+	c.prone = true
+	assert_false(mesh.matches(c))
+	assert_false(swap.matches(c))
+	_gun("pistol_57")
+	c = ExecContext.read(player, e)
+	assert_false(mesh.matches(c))
+	assert_false(swap.matches(c))
+	lo.remove(mesh.part_id)
+	player.apply_loadout(lo)
+	_gun("spas12")
+	c = ExecContext.read(player, e)
+	assert_true(swap.matches(c))
+	assert_false(mesh.matches(c))
+	assert_false(player.execution.begin(e, mesh.id), "a forced preview still needs a real arm")
+	assert_true(player.input_enabled)
+	await wait_physics_frames(2)
+
+
+func test_a_passing_prop_cannot_pull_the_camera_through_the_shot() -> void:
+	var s: CineStage = CineStage.make(player, Vector3(0.0, 1.4, 3.0), Vector3.BACK)
+	room.add_child(s)
+	s.cam.drift = 0.0
+	s.cam.shot(0.0, Vector3(2.0, 0.0, 0.0), Vector3.ZERO)
+	s.cam.shot(1.0, Vector3(2.0, 0.0, 0.0), Vector3.ZERO)
+	s.cam.pick_side(s)
+	s.cam.update(s, 0.0, 0.0)
+	var start: Vector3 = s.cam.global_position
+	var prop: StaticBody3D = StaticBody3D.new()
+	prop.collision_layer = Ballistics.LAYER_PROPS
+	var shape: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3.ONE * 0.24
+	shape.shape = box
+	prop.add_child(shape)
+	room.add_child(prop)
+	prop.global_position = start.lerp(s.xf.origin, 0.5)
+	prop.force_update_transform()
+	s.cam.update(s, 1.0 / 60.0, 1.0 / 60.0)
+	assert_lt(s.cam.global_position.distance_to(start), 0.01, "a distant crate passes through the frame")
+	prop.global_position = start + Vector3.FORWARD * 0.22
+	prop.force_update_transform()
+	s.cam.update(s, 2.0 / 60.0, 1.0 / 60.0)
+	var motion: float = s.cam.global_position.distance_to(start)
+	assert_gt(motion, 0.01, "the lens moves aside for a near pass")
+	assert_lt(motion, 0.08, "the correction is bounded")
+
+
+## Play every move in a matching situation. Measure the actual camera, so
+## an instant turn, position change or zoom also fails during slow motion.
+func test_every_move_plays_as_one_take_and_kills() -> void:
 	for m: ExecMove in PlayerExecution.moves():
-		var kind: String = String(m.id).get_slice("_", 0)
-		player.global_position = Vector3(0.0, 0.0, 8.0)
+		# Give the launches an open lane. Put the axe beside the east wall
+		# where the original camera hit the corner partway through the swing.
+		var by_wall: bool = m.id == &"axe_behead"
+		player.global_position = Vector3(15.06 if by_wall else 0.0, 0.0, 4.0)
 		player.set_view(0.0, 0.0)
-		if kind == "axe" or kind == "cleaver":
-			player.melee_weapon.equip(load("res://data/weapons/snatched/%s.tres" % ("fire_axe" if kind == "axe" else "cleaver")) as MeleeWeaponData)
-		else:
-			_gun(GUNS[kind] if GUNS.has(kind) else "pistol_57")
-		var e: Enemy = await _broken(1.4)
-		assert_true(player.execution.begin(e, m.id), m.id)
+		assert_true(CinemaDemo.equip(player, m.id), m.id)
+		var prone: bool = CinemaDemo.starts_prone(m.id)
+		var state: Enemy.State = Enemy.State.CRAWL if prone else Enemy.State.SURRENDER
+		var e: Enemy = await _broken(1.5, state, prone or CinemaDemo.starts_behind(m.id))
+		assert_true(m.matches(ExecContext.read(player, e)), "%s fits the staged loadout" % m.id)
+		var selected: int = player.augments.selected
+		if not player.execution.begin(e, m.id):
+			fail_test("%s did not start" % m.id)
+			return
 		var s: CineStage = player.execution.stage
-		for i: int in 200:
+		var side: float = s.cam.side
+		if by_wall:
+			assert_eq(side, -1.0, "the axe starts on the open side of the wall")
+		var step: float = 0.0
+		var turn: float = 0.0
+		var zoom: float = 0.0
+		for i: int in 250:
 			if s.done:
 				break
-			s._process(0.03)
+			var last: Transform3D = s.cam.global_transform
+			var lens: float = s.cam.fov
+			s._process(1.0 / 60.0)
+			step = maxf(step, last.origin.distance_to(s.cam.global_position))
+			turn = maxf(turn, last.basis.get_rotation_quaternion().angle_to(s.cam.global_basis.get_rotation_quaternion()))
+			zoom = maxf(zoom, absf(lens - s.cam.fov))
+		assert_eq(s.cam.side, side, "%s holds its side" % m.id)
+		assert_lt(step, 0.22, "%s camera travel in a frame" % m.id)
+		assert_lt(rad_to_deg(turn), 9.0, "%s camera turn in a frame" % m.id)
+		assert_lt(zoom, 6.0, "%s field of view change in a frame" % m.id)
 		assert_true(s.done, "%s ends" % m.id)
 		assert_false(e.alive, "%s kills" % m.id)
 		await wait_physics_frames(2)
+		assert_eq(player.augments.selected, selected, "%s leaves the D-pad alone" % m.id)
+		assert_true(player.input_enabled and player.camera().current, "%s returns control" % m.id)
 		e.queue_free()
 		Gore.clear()

@@ -17,6 +17,38 @@ static func long_gun(c: ExecContext) -> bool:
 	return c.gun != null and not c.gun.sidearm and c.gun.weapon_class != WeaponData.WeaponClass.HEAVY
 
 
+## A straight launch up to a free-fall apex, with horizontal drift authored
+## separately on root. A swap can interrupt the flight at the top.
+static func launch(who: Puppet, from: float, peak: float) -> void:
+	var height: float = 0.5 * 9.81 * (peak - from) * (peak - from)
+	who.track.move(from, peak, {&"altitude": height}, &"rise")
+	who.track.move(peak, peak + (peak - from), {&"altitude": 0.0}, &"fall")
+
+
+## Draw a real NT-5 cable on the left wrist. The active's gameplay tip,
+## grip, cooldown and first-person rig never leave the player's control.
+static func mesh_grab(c: ExecContext, target: CineRef, from: float, caught: float, release: float) -> void:
+	var arm: MeshArm = c.parts[&"nt5_mesh_arm"] as MeshArm
+	var s: CineStage = c.stage
+	var cable: MeshInstance3D = arm.tendril_copy()
+	var mesh: ImmediateMesh = cable.mesh as ImmediateMesh
+	var mat: ShaderMaterial = cable.material_override as ShaderMaterial
+	s.prop(cable)
+	s.during(from, release + 0.16, func(_k: float, _dt: float) -> void:
+		var start: Vector3 = c.a.point(&"hand.L")
+		var fold: float = smoothstep(release, release + 0.16, s.t)
+		var reach: float = smoothstep(from, caught, s.t) * (1.0 - fold)
+		var tip: Vector3 = start.lerp(target.world(s.xf), reach)
+		cable.visible = tip.distance_squared_to(start) > 0.0004
+		if cable.visible:
+			var grip: float = smoothstep(caught - 0.03, caught + 0.055, s.t) * (1.0 - fold)
+			mat.set_shader_parameter(&"pulse", reach)
+			arm.draw_tendril(mesh, start, tip, s.xf.basis.x, grip, grip > 0.35))
+	s.at(from, func() -> void: s.sound(&"nt5_shoot", c.a.point(&"hand.L")))
+	s.at(caught, func() -> void: s.sound(&"nt5_grab", target.world(s.xf), 1.0))
+	s.at(release, func() -> void: s.sound(&"nt5_throw", c.a.point(&"hand.L"), 1.0))
+
+
 ## Walks the operative in from where RB was pressed to `to` (stage metres ahead
 ## of the man: negative is this side), arriving at `until`.
 static func close_in(c: ExecContext, pose: Dictionary, to: float, until: float, side: float = 0.0, start: float = -1.15) -> void:
