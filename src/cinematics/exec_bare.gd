@@ -14,7 +14,7 @@ static func moves() -> Array[ExecMove]:
 
 
 static func _knees(c: ExecContext) -> bool:
-	return not c.prone
+	return not c.prone and c.approach != ExecContext.Approach.REAR
 
 
 static func _behind(c: ExecContext) -> bool:

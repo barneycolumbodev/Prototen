@@ -1176,11 +1176,11 @@ Each execution plays in **one continuous third-person shot**. RB hands the view 
 - Before the first frame, the camera checks the space between marks on the preferred side and tries the opposite side if needed. It moves closer in advance of a corner. A live ray watches doors and lifts. Loose objects can cross the picture. The camera moves aside only as they approach the lens. Automatic framing eases toward the actors as they fall.
 - `CineStage.contact` lands the clock on a specific pose, even when a frame would have skipped over it. Apply the hit and any pause there. Use `at` for other events.
 
-### 5.10 Executions (2026-12-26)
+### 5.10 Executions Overhaul 2.5
 
 Press **RB** with both hands free, standing on the ground and facing a nearby enemy who is surrendering, cowering, clutching a gut wound or crawling. Hold LT with RB to take a shield instead. The default reach is 2.6 m in an 80° cone with a clear line of sight. Bosses have their own finish.
 
-`PlayerExecution` chooses from 35 moves. The weapon in hand, direction of approach and the target's stance decide which moves fit. All **three installed active slots** count toward combos. The part can be unselected or recharging. The scene spends no charge and leaves the selected active alone. The two aerial moves check for headroom, clear travel and ground under both ends. The returning shield needs room on both sides.
+`PlayerExecution` chooses from 51 moves. The operative’s build, weapon, approach and the target’s posture decide which moves fit. All **three installed active slots** count toward combos. The part can be unselected or recharging. The scene spends no charge and leaves the selected active alone. The two aerial moves check for headroom, clear travel and ground under both ends. The returning shield needs room on both sides.
 
 | Installed part | Weapon in hand | Move |
 | --- | --- | --- |
@@ -1192,9 +1192,22 @@ Press **RB** with both hands free, standing on the ground and facing a nearby en
 
 These combos require a frontal approach to a target who is off the floor. The Slagger retains its own charged finish. The one-handed shotgun sequence cycles a pump by momentum between the knee and head shots. The Saiga rolls in the hand instead. The prone axe chop and stomp stay in the pool. The dedicated prone point-blank shot is retired.
 
-The chooser prefers moves outside the last five and avoids an immediate repeat if another option fits. It rolls once for the kind of move, then once within that group. Adding a new combo leaves the odds of the other groups intact. Tune this, reach and the rewards in `data/player/execution_default.tres`. Finishing restores 22% of maximum health and advances active cooldowns by four seconds. The operative has 0.8 s of protection on return.
+**The 16 additions in 2.5** use the same continuous camera and contact clock as 2.0. An approach within 60° of the target’s face counts as front, within 60° of his back as rear, and either side as flank. The older weapon moves retain their original angle tests. Surrender, cowering, a gut wound and crawling each have their own starting pose. Throws and travelling moves check for overhead space, a clear path and a floor at both ends.
 
-For a contact sheet in the range, run `godot --fixed-fps 30 res://src/levels/test_room.tscn -- --capture-dir=/tmp --demo=cinema --moves=axe_behead,shotgun_mesh_skeet,shotgun_switchback`. The preview equips each move's weapon and required part. Use `--place=x,y,z,yaw` to check a wall or `--gun=saiga12k` with `--moves=shotgun_lift` to check the roll.
+| Loadout | New moves and openings |
+| --- | --- |
+| .44 Magnum and pistol | High Noon draws from the hip and fires twice from the front. Wrist Lock takes a cowering target’s wrist with the pistol in the other hand. |
+| SMG and shotgun | Knee Slide crosses the flank with an SMG. Stock Lift catches the target from behind with the shotgun. Snap Kick uses the shotgun from the flank. |
+| Rifle | Battering Ram starts on a gut wound. Vault and Turn crosses a crawling target from behind. |
+| Fire axe and cleaver | Hook and Reverse catches the target from behind with the axe. Rising Edge uses the cleaver against a cowering or gut-wounded target. |
+| Light, standard and heavy builds | Light gets Flash Flurry from the front. Standard gets Thunderclap against surrender or cowering from the front or side. Heavy gets a one-handed Chokeslam and jumping stomp from the front. |
+| Any build | German Suplex takes a target from behind if he is off the floor and there is room to bridge. Heel Arc comes from the flank. Front Headlock needs a cowering or gut-wounded target. Ankle Hoist catches a crawling target from behind. |
+
+The operative’s mass includes installed hardware. Light requires at most 120 kg and usable strength of at most 1.05. Heavy requires at least 140 kg and usable strength of at least 1.15. All other builds are standard. Light favours quick draws and footwork. Heavy favours lifts and charges. All three can use every weapon technique with the right gear.
+
+When both groups have a legal move, the first roll reserves **35% for unarmed**. Weapon, augment and environmental moves share the other 65%. When only one group fits it gets the full roll. Within the chosen group the chooser prefers moves outside the last five, then avoids an immediate repeat where possible. It weights each available kind before weighting individual moves by build and posture. Tune the split, build thresholds, reach and rewards in `data/player/execution_default.tres`. Finishing restores 22% of maximum health and advances active cooldowns by four seconds. The operative has 0.8 s of protection on return.
+
+For a contact sheet in the range, run `GRAFT_FIXED_FPS=30 godot --fixed-fps 30 res://src/levels/test_room.tscn -- --capture-dir=/tmp --demo=cinema --moves=axe_behead,shotgun_mesh_skeet,shotgun_switchback`. The preview equips each move’s weapon, required part and build. Use `--moves=new` for the 16 additions or `--moves=all` for all 51. To record a reel, add `--write-movie /tmp/reel.avi` before the scene path and `--reel=1` after the separator. The log gives the start and end frame for each take. Use `--place=x,y,z,yaw` to check a wall or `--gun=saiga12k` with `--moves=shotgun_lift` to check the roll.
 
 ## 6. Art direction
 

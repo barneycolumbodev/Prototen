@@ -129,3 +129,52 @@ static func thud(c: ExecContext, at: float) -> void:
 ## The stump of his neck keeps going.
 static func neck_fountain(c: ExecContext, strength: float = 1.1, seconds: float = 1.7) -> void:
 	c.stage.open_wound(c.v, &"neck", Vector3(0.0, 0.08, 0.0), Vector3(0.0, 1.0, 0.15), strength, seconds)
+
+
+## Preserve the pose the enemy was in when RB was pressed. On a flank,
+## retain the actual direction of his shoulders until the first blow.
+static func broken(c: ExecContext, facing: float = 180.0) -> Dictionary:
+	var pose: Dictionary = {&"yaw": facing}
+	match c.state:
+		Enemy.State.COWER:
+			pose.merge({&"hips": Vector3(0, 0.42, -0.07), &"bend": Vector3(29, 0, 6),
+				&"head_r": Vector3(21, 8, 0), &"hand_l": Vector3(0.13, 1.02, 0.32),
+				&"hand_r": Vector3(-0.13, 1.01, 0.3), &"tremble": 2.1})
+		Enemy.State.GUT:
+			pose.merge({&"hips": Vector3(0, 0.56, 0), &"bend": Vector3(26, 5, -8),
+				&"hand_l": Vector3(-0.03, 0.77, 0.25), &"hand_r": Vector3(0.04, 0.72, 0.26),
+				&"elbow_l": null, &"elbow_r": null, &"head_r": Vector3(18, 0, -6)})
+		Enemy.State.CRAWL:
+			return on_face(pose)
+	return CinePose.kneel(pose)
+
+
+## Release a guard, with enough time for the elbows to come round.
+static func open_guard(c: ExecContext, start: float, end: float) -> void:
+	c.v.track.move(start, end, {&"hips": Vector3(0, 0.54, 0), &"bend": Vector3(3, 0, 0),
+		&"head_r": Vector3(-6, 0, 0), &"hand_l": Vector3(0.26, 1, 0.24),
+		&"hand_r": Vector3(-0.31, 0.85, 0.22), &"elbow_l": null, &"elbow_r": null, &"tremble": 0.0})
+
+
+static func grab(c: ExecContext, time: float, bone: StringName = &"chest") -> void:
+	c.stage.contact(time, func() -> void:
+		c.stage.sound(&"clinch_grab", c.v.point(bone), 1)
+		c.v.enemy.vocal(&"enemy_pain")
+		c.stage.cam.shake(0.24))
+
+
+static func crush(c: ExecContext, time: float, direction: Vector3, shatter: bool = true) -> void:
+	var s: CineStage = c.stage
+	s.contact(time, func() -> void:
+		var d: Vector3 = s.dir(direction)
+		var head: Vector3 = c.v.point(&"head")
+		s.sound(&"clinch_crunch", head, 2)
+		s.sound(&"exec_skull", head, 1)
+		if shatter:
+			s.behead(c.v, d * 4.5, true, DamageInfo.Type.BLUNT)
+			neck_fountain(c, 0.83, 0.95)
+		else:
+			s.kill(c.v, &"head", d * 4, DamageInfo.Type.BLUNT)
+			s.wound(c.v, &"head", head, d, 0.078, 1.3)
+		s.punch(0.087, 0.84, Vector3(1, 1, 0.2)))
+	s.slow(time, 0.4, 0.34)
