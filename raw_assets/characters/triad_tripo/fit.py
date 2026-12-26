@@ -80,6 +80,18 @@ def tailor(man, name, joints, pilot=False):
     lock = ramp(p[:, 2], 1.51, 1.56) * ramp(abs(x), .145, .105)
     weights *= 1 - lock[:, None]
     weight("head")[:] += lock
+    if name == "gun_older":
+        # His upturned lapels reach the jaw. Binding their tips to the
+        # glasses stretches the jacket into spikes when he turns his head.
+        # Blend down through the neck to the chest on the outside of the
+        # collar only. This runs before the intact and cut meshes diverge.
+        height = p[:, 2]
+        outside = ramp(abs(p[:, 0]), .046, .083)
+        collar = outside * ramp(height, 1.49, 1.53) * ramp(height, 1.585, 1.555)
+        transfer = weight("head") * collar
+        weight("head")[:] -= transfer
+        weight("neck")[:] += transfer * .38
+        weight("chest")[:] += transfer * .62
 
     for side, sign in (("L", 1), ("R", -1)):
         shoulder, elbow, wrist = (np.array(joints[f"{j}.{side}"]) for j in ("shoulder", "elbow", "wrist"))

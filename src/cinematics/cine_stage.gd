@@ -18,6 +18,7 @@ const CINEMA_LAYER: int = 1 << 19
 class Beat:
 	var t: float
 	var run: Callable
+	var contact: bool = false
 
 
 class Span:
@@ -95,14 +96,21 @@ func add_actor(p: Puppet) -> Puppet:
 
 # ------------------------------------------------------------------ writing a scene
 
-func at(time: float, call: Callable) -> void:
+func at(time: float, call: Callable, contact_frame: bool = false) -> void:
 	var b: Beat = Beat.new()
 	b.t = time
 	b.run = call
+	b.contact = contact_frame
 	var i: int = _beats.size()
 	while i > 0 and _beats[i - 1].t > time:
 		i -= 1
 	_beats.insert(i, b)
+
+
+## Present the exact contact pose before the hit-stop, even when the entire
+## cutting edge would cross the target between two frames on a 30 Hz phone.
+func contact(time: float, call: Callable) -> void:
+	at(time, call, true)
 
 
 ## `call(k, delta)` every frame from `from` to `to`; k runs 0 to 1.
@@ -136,7 +144,6 @@ func begin() -> void:
 	_mask = get_viewport().canvas_cull_mask
 	_build_bars()
 	_hide_hud(true)
-	_open_from_eye()
 	if cam.keep.is_empty() and not tight:
 		for a: Puppet in actors:
 			cam.keep.append(a.ref(&"head", Vector3(0.0, 0.26, 0.0)))
@@ -144,23 +151,7 @@ func begin() -> void:
 	cam.make_current()
 	_solve(0.0)
 	_run_beats()
-	cam.update(self, 0.0, 0.0, 0.0)
-
-
-## The first move of the camera: out of the back of his head.
-func _open_from_eye() -> void:
-	if cam.shots.is_empty() or cam.shots[0].t <= 0.0:
-		return
-	var eye: Camera3D = player.camera()
-	var back: Vector3 = eye.global_basis.z
-	var inv: Transform3D = xf.affine_inverse()
-	var s: CineCamera.Shot = CineCamera.Shot.new()
-	s.t = 0.0
-	s.from = CineRef.at(inv * (eye.global_position + back * 0.75 + Vector3.UP * 0.12))
-	s.at = CineRef.at(inv * (eye.global_position - back * 1.6))
-	s.fov = eye.fov
-	s.ease = &"cut"
-	cam.shots.push_front(s)
+	cam.update(self, 0.0, 0.0)
 
 
 func _hide_hud(on: bool) -> void:
@@ -180,7 +171,15 @@ func _process(delta: float) -> void:
 	if not running or done:
 		return
 	var real: float = TimeControl.real_delta(delta)
-	t += delta
+	var next_time: float = t + delta
+	for i: int in range(_next, _beats.size()):
+		if _beats[i].t > next_time:
+			break
+		if _beats[i].contact:
+			next_time = _beats[i].t
+			break
+	delta = next_time - t
+	t = next_time
 	if _slow_on:
 		_slow_left -= real
 		if _slow_left <= 0.0:
@@ -192,7 +191,7 @@ func _process(delta: float) -> void:
 		if t >= s.from and t <= s.to + delta:
 			s.run.call(clampf((t - s.from) / maxf(s.to - s.from, 0.001), 0.0, 1.0), delta)
 	_bleed(delta)
-	cam.update(self, t, delta, real)
+	cam.update(self, t, real)
 	_update_bars()
 	if t >= length:
 		end()

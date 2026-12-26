@@ -1,8 +1,7 @@
 class_name PlayerExecution
 extends Node
-## RB on a man who's given up (docs/design.md §5.10): the camera comes out of
-## the operative's head and he finishes him. Which way depends on what's in
-## his hands, what's installed in him, and what's around them.
+## RB on a man who's given up (docs/design.md §5.10). One continuous
+## third-person take, chosen by weapon, installed hardware and surroundings.
 
 signal started(move: ExecMove)
 signal finished(move: ExecMove)
@@ -89,11 +88,15 @@ func _clear_to(e: Enemy) -> bool:
 func choose(c: ExecContext) -> ExecMove:
 	var fit: Array[ExecMove] = []
 	for m: ExecMove in moves():
-		if m.fits.call(c):
+		if m.matches(c):
 			fit.append(m)
 	var fresh: Array[ExecMove] = fit.filter(func(m: ExecMove) -> bool: return m.id not in _recent)
 	if not fresh.is_empty():
 		fit = fresh
+	elif fit.size() > 1 and not _recent.is_empty():
+		# Even a small pool should alternate instead of immediately
+		# repeating its last move once every option is in the history.
+		fit = fit.filter(func(m: ExecMove) -> bool: return m.id != _recent.back())
 	# Each kind is as likely as its weight says, however many moves it has.
 	var kinds: Dictionary[int, float] = {}
 	for m: ExecMove in fit:
@@ -135,7 +138,7 @@ func begin(e: Enemy, only: StringName = &"") -> bool:
 		return false
 	context = ExecContext.read(player, e)
 	move = find(only) if only != &"" else choose(context)
-	if move == null:
+	if move == null or (only != &"" and move.part_id != &"" and not move.matches(context)):
 		return false
 	_recent.append(move.id)
 	while _recent.size() > cfg.remember:

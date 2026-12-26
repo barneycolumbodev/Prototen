@@ -26,3 +26,12 @@ extends Resource
 @export var bare_weight: float = 0.35
 ## The last few played don't come up again while something else fits.
 @export_range(0, 12) var remember: int = 5
+
+@export_group("Camera")
+## Limit corrections for a closing door or a passing prop, in metres per second.
+@export_range(0.5, 8.0) var camera_avoid: float = 3.4
+## Ease back onto the path after passing a loose object, in metres per second.
+@export_range(0.1, 4.0) var camera_recover: float = 1.4
+## How quickly automatic framing can follow the actors or widen the lens.
+@export_range(0.1, 3.0) var camera_follow: float = 0.85
+@export_range(0.1, 3.0) var camera_zoom: float = 0.8

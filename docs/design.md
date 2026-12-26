@@ -1165,6 +1165,35 @@ The world advances 60 times a second; the camera is drawn in between. Until now 
 
 **First uses paid before the fight (polish plan C3, part, 2026-12-22).** Measured headless in the cloud (`--perf`), the longest frames of a fight were things loaded the first time they were needed. A gun's shot read from storage held one frame for about 175 ms; now `SfxLoader` reads every sound bank on a thread as the game starts. A man's merged meshes were packed on the main thread when he arrived and when he lost his first limb; now `TriadMeshBaker` finishes them on its thread. A new body's vertices and a gun's flattening waited for his first spawn; now `RoleWarmup.run()` does them when the spawner starts (23 steps, 140 ms in the cloud for the whole Survival roster), and a loading screen can run `RoleWarmup.steps()` one a frame before that. Still in one frame: building a man's body on arrival.
 
+### 5.9 The camera and the actors (2026-12-26)
+
+Each execution plays in **one continuous third-person shot**. RB hands the view to the scene. The camera holds its side through the approach, contact and recovery, then returns control to the first-person view. In Switchback the two bodies trade places instantly. Keep the camera moving through that beat so the swap is visible.
+
+- `CineStage` puts the origin on the ground at the target. Local +Z points from the operative to the target and +X points to the operative's left. `Puppet` poses the actual bodies. Hands can follow a moving bone or a grip on a weapon. On release, the ragdoll takes over from that pose.
+- Give `CineCamera.shot` a position, aim point, field of view and optional roll. Start at time zero. Consecutive segments share a velocity at each mark, slowing to a stop on an axis that reverses. Keep the action visible through the entire move, including the follow-through.
+- Before the first frame, the camera checks the space between marks on the preferred side and tries the opposite side if needed. It moves closer in advance of a corner. A live ray watches doors and lifts. Loose objects can cross the picture. The camera moves aside only as they approach the lens. Automatic framing eases toward the actors as they fall.
+- `CineStage.contact` lands the clock on a specific pose, even when a frame would have skipped over it. Apply the hit and any pause there. Use `at` for other events.
+
+### 5.10 Executions (2026-12-26)
+
+Press **RB** with both hands free, standing on the ground and facing a nearby enemy who is surrendering, cowering, clutching a gut wound or crawling. Hold LT with RB to take a shield instead. The default reach is 2.6 m in an 80° cone with a clear line of sight. Bosses have their own finish.
+
+`PlayerExecution` chooses from 35 moves. The weapon in hand, direction of approach and the target's stance decide which moves fit. All **three installed active slots** count toward combos. The part can be unselected or recharging. The scene spends no charge and leaves the selected active alone. The two aerial moves check for headroom, clear travel and ground under both ends. The returning shield needs room on both sides.
+
+| Installed part | Weapon in hand | Move |
+| --- | --- | --- |
+| NT-5 Mesh Arm | Shotgun | Punch, lift and throw the target, draw the gun and shoot upward. |
+| XS-4 Switchback | Shotgun | Kick into a backflip, tap the wrist, swap in midair and shoot from the ground. |
+| GX-4 Gauss Arm | Sidearm | Turn the target with a left-handed shot and follow with the charged arm. |
+| BW-6 Bulwark | Sidearm | Throw the shield and line up its return with a pistol shot. |
+| PD-6 Piledriver | Sidearm | Fold the target forward with the pistol and drive him into the floor. |
+
+These combos require a frontal approach to a target who is off the floor. The Slagger retains its own charged finish. The one-handed shotgun sequence cycles a pump by momentum between the knee and head shots. The Saiga rolls in the hand instead. The prone axe chop and stomp stay in the pool. The dedicated prone point-blank shot is retired.
+
+The chooser prefers moves outside the last five and avoids an immediate repeat if another option fits. It rolls once for the kind of move, then once within that group. Adding a new combo leaves the odds of the other groups intact. Tune this, reach and the rewards in `data/player/execution_default.tres`. Finishing restores 22% of maximum health and advances active cooldowns by four seconds. The operative has 0.8 s of protection on return.
+
+For a contact sheet in the range, run `godot --fixed-fps 30 res://src/levels/test_room.tscn -- --capture-dir=/tmp --demo=cinema --moves=axe_behead,shotgun_mesh_skeet,shotgun_switchback`. The preview equips each move's weapon and required part. Use `--place=x,y,z,yaw` to check a wall or `--gun=saiga12k` with `--moves=shotgun_lift` to check the roll.
+
 ## 6. Art direction
 
 Decided: see "Visuals" in §2. No anime or cel shading.

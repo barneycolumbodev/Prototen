@@ -42,7 +42,14 @@ static func read(p: Player, e: Enemy) -> ExecContext:
 	if p.melee_weapon and p.melee_weapon.is_active():
 		c.blade = p.melee_weapon.data.weapon_id
 	elif p.weapon() and not (p.weapon().slots.is_empty() and not p.weapon().is_snatched_active()):
-		c.gun = p.weapon().data
+		var slot: PlayerWeapon.Slot = p.weapon().active_slot()
+		c.gun = slot.data
+		# Survival's finite reserve lives on a duplicate without a file
+		# name. Use the original build for matching and cinematic effects.
+		if c.gun.resource_path.is_empty() and slot.source_data:
+			c.gun = slot.source_data
+			if c.gun.variant and slot.data.display_name == c.gun.variant.display_name:
+				c.gun = c.gun.variant
 	for part: ActivePart in p.augments.parts.values():
 		if part.data.id != &"rx9_reflex_overclock":
 			c.parts[part.data.id] = part
@@ -56,6 +63,33 @@ func has_part(id: StringName) -> bool:
 
 func gun_is(k: WeaponData.WeaponClass) -> bool:
 	return gun != null and gun.weapon_class == k
+
+
+## Sweep the volume the actors will occupy, in stage metres. An aerial
+## exchange also needs a floor under both ends. Only moves which would use
+## this space ask for it, after matching the weapon and installed part.
+func room(from_z: float, to_z: float, height: float, width: float = 1.25) -> bool:
+	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+	var at: Vector3 = victim.global_position
+	var forward: Vector3 = at - player.global_position
+	forward.y = 0.0
+	forward = forward.normalized() if forward.length() > 0.05 else -player.global_basis.z
+	var shape: BoxShape3D = BoxShape3D.new()
+	shape.size = Vector3(width, height - 0.22, to_z - from_z)
+	var query: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.collision_mask = CineStage.FLOOR_MASK | Ballistics.LAYER_CLIP
+	var centre: Vector3 = at + forward * ((from_z + to_z) * 0.5) + Vector3.UP * (height + 0.22) * 0.5
+	query.transform = Transform3D(Basis.looking_at(forward), centre)
+	if not space.intersect_shape(query, 1).is_empty():
+		return false
+	for z: float in [from_z + 0.3, to_z - 0.3]:
+		var end: Vector3 = at + forward * z
+		var ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(
+			end + Vector3.UP * 0.26, end + Vector3.DOWN * 0.32, CineStage.FLOOR_MASK)
+		if space.intersect_ray(ray).is_empty():
+			return false
+	return true
 
 
 ## A drop and a wall, near enough to use. Looks away from the operative first.
