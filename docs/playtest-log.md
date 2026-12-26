@@ -1300,3 +1300,15 @@ Design §4.21, §8.8e. [In the hands, and the Bruiser with his](previews/mossber
 - **Next to the SPAS-12:** a reason to pick each?
 - **The Bruiser** has the Saiga: two or three quick shells, then a pause. Fair? Knock it loose and take it with RB: ten shells of buck.
 - Notes from the owner:
+
+## 2026-12-26 — The knife, at last (waiting for the owner)
+
+Design §3.6, §5.7c. [The stab and the clinch kill](previews/knife_stab.png).
+
+- **It was missing from the APK, not from the game.** The build threw the knife's animation away, so your phone never made one; here it always showed. The build now checks itself for that.
+- **R3 on a man:** do you see it? The fist comes up with the blade out of the bottom of it, stabs him in the chest, holds, and tears out red.
+- **R3 while you hold a man (RB first):** the same grip, into the side of his neck.
+- **Speed:** the hit lands exactly as fast as before; the knife stays up about a tenth of a second longer. Too slow, too fast, right?
+- **How long it stays in him:** longer, for more weight? Shorter, to get your gun back sooner?
+- **In a loud fight:** warning shouts and boss wind-ups should now come through over the gunfire. That was lost the same way.
+- Notes from the owner:

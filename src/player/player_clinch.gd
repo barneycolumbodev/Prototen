@@ -92,6 +92,8 @@ var _spear_speed: float = 0.0
 var _vent_hive: HarvesterHive
 var _wrench_boss: Enemy
 var _knife_left: float = -1.0
+## The blade is in his neck, and comes out when `_knife_left` runs out.
+var _knife_in: bool = false
 var _smear_at: Vector3 = Vector3.INF
 var _thrown_at_ms: int = 0
 var _thrown_move: StringName = &""
@@ -871,9 +873,12 @@ func _hold(dt: float, pressed: bool, released: bool, live: bool) -> void:
 		_spear_impact()
 		return
 	if _knife_left >= 0.0:
-		_knife_left -= dt
+		_knife_left -= dt * (TimeControl.out_of_hitstop() if _knife_in else 1.0)
 		if _knife_left < 0.0:
-			_knife_lands()
+			if _knife_in:
+				_knife_out()
+			else:
+				_knife_lands()
 		return
 	if live:
 		if Input.is_action_just_pressed(&"jump") and grip_mode != Grip.DOG:
@@ -999,6 +1004,7 @@ func _end() -> void:
 	_release_queued = false
 	_spear = false
 	_knife_left = -1.0
+	_knife_in = false
 	_pull_from = Vector3.INF
 	_hand_goal = HAND_REST
 	player.body.carried_kg = 0.0
@@ -1543,9 +1549,11 @@ func _surf_frame() -> void:
 
 ## R3 in the grip: the KB-1 into his neck.
 func _knife() -> void:
+	_end_window()  # decided: at full speed from here
 	_knife_left = cfg.knife_time
+	_knife_in = false
 	if player.melee and player.melee.knife:
-		player.melee.knife.play(player.body.stat(&"melee_speed"))
+		player.melee.knife.play(player.body.stat(&"melee_speed"), cfg.knife_strike, cfg.knife_time, _knife_mark)
 	Sfx.play_ui(&"mw7_swish", -8.0, 0.1)
 
 
@@ -1564,18 +1572,53 @@ func _knife_lands() -> void:
 		last_move = &"knife_can"
 		EventBus.clinch_move.emit(victim, &"knife_can")
 		return
+	# In to the guard, and held there: he goes stiff on it.
+	var neck: Vector3 = victim.body.bone_position(&"neck")
+	var side: Vector3 = _knife_side(neck)
+	victim.body.add_wound(&"neck", neck + side * 0.05, 0.03, false)
+	victim.body.flinch(-side, 1.2, false)
+	Gore.spray(neck + side * 0.05, (side + Vector3.UP * 0.3).normalized(), 0.6, 4)
+	Sfx.play_at(&"clinch_knife", neck, -2.0, 0.08)
+	Rumble.pulse(player.melee.cfg.rumble, Rumble.Rank.HIT)
+	player.kick_view(player.melee.cfg.camera_kick_deg * 0.7)
+	TimeControl.hitstop(cfg.knife_hitstop, player.melee.cfg.hitstop_scale)
+	_knife_in = true
+	var strike: KnifeStrike = cfg.knife_strike
+	_knife_left = (strike.pull - strike.contact) / maxf(player.body.stat(&"melee_speed"), 0.1) if strike else 0.0
+
+
+## Torn out, and he drops where he hung.
+func _knife_out() -> void:
+	_knife_in = false
+	if victim == null or not is_instance_valid(victim):
+		_end()
+		return
 	var e_node: Enemy = victim
 	if victim.alive:
 		var neck: Vector3 = victim.body.bone_position(&"neck")
-		Gore.spray(neck, (player.camera().global_position - neck).normalized() * 0.4 + Vector3.DOWN * 0.3, 0.8, 5)
-		Sfx.play_at(&"clinch_knife", neck, -2.0, 0.08)
+		var side: Vector3 = _knife_side(neck)
+		Gore.spray(neck + side * 0.06, (side + Vector3.UP * 0.35).normalized(), 1.0, 9)
+		Gore.mist(neck + side * 0.06, side, 0.9)
 		victim.knife_kill(player)
 		_count_kill(e_node, &"knife")
 	last_move = &"knife"
 	EventBus.clinch_move.emit(e_node, &"knife")
-	# He drops where he hung.
 	victim.body.hold_awake = false
 	_end()
+
+
+func _knife_mark() -> Vector3:
+	if victim == null or not is_instance_valid(victim) or victim.body == null:
+		return Vector3.INF
+	if victim.flamer and not victim.flamer.can_detonated:
+		return victim.flamer.can_world_position()
+	return victim.body.bone_position(&"neck") + Vector3.UP * 0.05
+
+
+## From his neck out to the side the blade is on: your right.
+func _knife_side(neck: Vector3) -> Vector3:
+	var cam: Camera3D = player.camera()
+	return ((cam.global_position - neck).normalized() * 0.6 + cam.global_basis.x).normalized()
 
 
 ## LB while holding (Augments asks first): true if the Clinch took it.

@@ -18,6 +18,8 @@ tools/check.sh -gselect=test_stick   # one test file while iterating
 - Logs land in `/tmp/graft-check/` (`import.log`, `validate.log`, `gut.log`).
 - New logic gets a GUT test in `tests/unit/` (`extends GutTest`, files named `test_*.gd`). Put pure maths (curves, damage, budgets) in static functions so it can be tested without a scene.
 
+- Works here, missing on the phone? The tests and screenshots run on the project, not the export. `tools/check_apk.sh <file.apk>` compares the two (CI runs it on every build); to play the exported game itself, unzip the APK's `assets/` and run `godot --path` on it. The R3 knife was missing from every APK for weeks this way (2026-12-26).
+
 ## 2. Screenshots — every visible change
 
 ```bash

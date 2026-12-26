@@ -1,13 +1,18 @@
 class_name KnifeViewmodel
 extends Node3D
-## The first-person knife for the R3 strike (PlayerMelee). The gun drops out of
-## view, the operative's right hand comes up from the lower right with the
-## KB-1 knife, cocks, slashes across the screen and leaves, and the gun comes
-## back. The slash is keyframed in camera space in MeleeConfig (position,
-## where the forearm comes from, which way the edge faces), interpolated with
-## time-weighted cubic curves for position and orientation, so it's tuned in the .tres.
+## The first-person knife: the R3 stab (PlayerMelee) and the one into the
+## neck of a man in the Clinch (PlayerClinch). The gun drops out of view, the
+## operative's right fist comes up from the lower right with the KB-1 in
+## reverse grip, drives it in, holds it there, tears it out and leaves, and
+## the gun comes back (owner, 2026-12-26). The moves are KnifeStrike resources,
+## keyed in camera space and interpolated with time-weighted cubic curves.
+## The arm turns toward whoever is stabbed, and the part of the blade that is
+## inside him isn't drawn (knife_blade.gdshader).
 ## A trail ribbon is swept along the edge from the same curve (sampled at
 ## past times, so it's smooth however fast the swing and the frame rate).
+
+## The blade comes out of him (only after a hit).
+signal pulled
 
 const TRAIL_SAMPLES: int = 22
 ## Compress the whole rig toward the eye, preserving its projected size.
@@ -79,31 +84,49 @@ void fragment() {
 }
 """
 
+const BLADE_SHADER: Shader = preload("res://src/player/knife_blade.gdshader")
+## The skin plane when nothing is stabbed: far past the tip.
+const NOTHING: Vector4 = Vector4(0.0, 0.0, -1.0, 100.0)
+
 var cfg: MeleeConfig
 var rig: ArmRig
-## Strike time (s at melee_speed 1); < 0 when no strike is playing.
+## The move being played.
+var strike: KnifeStrike
+## Its time (s at melee_speed 1); < 0 when none is playing.
 var t: float = -1.0
 var speed: float = 1.0
+## Where in the world to stab: a Callable returning a point, or Vector3.INF for straight ahead.
+var mark: Callable = Callable()
 var _tip_local: Vector3 = Vector3.ZERO
 var _base_local: Vector3 = Vector3.ZERO
-var _quats: Array[Quaternion] = []
+var _quats: Dictionary[KnifeStrike, Array] = {}
 var _trail: MeshInstance3D
 var _im: ImmediateMesh = ImmediateMesh.new()
 var _blood: float = 0.0
 var _contact_pending: bool = false
+## Clip seconds per second before contact, so it lands when the blow does.
+var _in_rate: float = 1.0
+var _stuck: bool = false
+var _pulled: bool = false
+## The turn toward him, and where the fist was when a stab cut off the one before it.
+var _aim: Vector2 = Vector2.ZERO
+var _from: Transform3D
+var _from_left: float = 0.0
+var _jolt: Spring = Spring.new(11.0, 0.35)
 ## How much blood the blade carries (0..1); grows with each cut, never resets.
 var blood_coat: float = 0.0
 ## How fresh the newest blood is (1 just after a cut, fades over a minute).
 var blood_fresh: float = 0.0
-var _blood_mat: ShaderMaterial
-var _blood_mats: Array[ShaderMaterial] = []
+var _blade_mats: Array[ShaderMaterial] = []
+
+const FROM_TIME: float = 0.07
 
 
 static func make(player: Player, p_cfg: MeleeConfig) -> KnifeViewmodel:
 	var k: KnifeViewmodel = KnifeViewmodel.new()
 	k.name = "KnifeViewmodel"
 	k.cfg = p_cfg
-	k._build_keys()
+	k.strike = p_cfg.stab
 	var cam: Camera3D = player.camera() if player else null
 	k.rig = ArmRig.make(player, p_cfg.knife_scene, null, "KnifeRig")
 	if cam == null:
@@ -113,7 +136,7 @@ static func make(player: Player, p_cfg: MeleeConfig) -> KnifeViewmodel:
 	if tip and base:
 		k._tip_local = _local_to(tip, k.rig).origin
 		k._base_local = _local_to(base, k.rig).origin
-	k._coat_blade()
+	k._dress_blade()
 	k._trail = MeshInstance3D.new()
 	k._trail.name = "KnifeTrail"
 	k._trail.mesh = k._im
@@ -142,43 +165,50 @@ static func _local_to(node: Node3D, ancestor: Node3D) -> Transform3D:
 	return x
 
 
-## Puts the blood pass on the blade's surfaces (blade_steel, blade_coat).
-func _coat_blade() -> void:
-	_blood_mat = ShaderMaterial.new()
-	var sh: Shader = Shader.new()
-	sh.code = BLOOD_SHADER
-	_blood_mat.shader = sh
-	_blood_mat.render_priority = 1
+## The blade's surfaces (blade_*) get the shader with the blood and the skin plane.
+func _dress_blade() -> void:
 	for node: Node in rig.model.find_children("*", "MeshInstance3D", true, false):
 		var mi: MeshInstance3D = node as MeshInstance3D
 		if mi.mesh == null:
 			continue
 		var to_mesh: Transform3D = _local_to(mi, rig).affine_inverse()
-		var bm: ShaderMaterial = null
 		for i: int in mi.mesh.get_surface_count():
-			var m: Material = mi.get_active_material(i)
-			if m == null or not (m.resource_name.begins_with("blade_")):
+			var m: BaseMaterial3D = mi.get_active_material(i) as BaseMaterial3D
+			if m == null or not m.resource_name.begins_with("blade_"):
 				continue
-			var own: Material = m.duplicate() as Material
-			# One blood pass per mesh: the blade's tip and base in that mesh's own coordinates.
-			if bm == null:
-				bm = _blood_mat.duplicate() as ShaderMaterial
-				bm.set_shader_parameter(&"tip", to_mesh * _tip_local)
-				bm.set_shader_parameter(&"base", to_mesh * _base_local)
-				_blood_mats.append(bm)
-			own.next_pass = bm
+			var own: ShaderMaterial = ShaderMaterial.new()
+			own.resource_name = m.resource_name
+			own.shader = BLADE_SHADER
+			own.set_shader_parameter(&"base_map", m.albedo_texture)
+			own.set_shader_parameter(&"normal_map", m.normal_texture)
+			own.set_shader_parameter(&"orm_map", m.roughness_texture)
+			own.set_shader_parameter(&"tip", to_mesh * _tip_local)
+			own.set_shader_parameter(&"base", to_mesh * _base_local)
+			own.set_shader_parameter(&"skin", NOTHING)
 			mi.set_surface_override_material(i, own)
+			_blade_mats.append(own)
+	FirstPersonDepth.cover(rig.model)
 	_apply_blood()
 
 
 func blood_materials() -> Array[ShaderMaterial]:
-	return _blood_mats
+	return _blade_mats
 
 
+## What was in him comes out red, and runs off down to what the blade keeps.
 func _apply_blood() -> void:
-	for bm: ShaderMaterial in blood_materials():
-		bm.set_shader_parameter(&"coat", blood_coat)
+	var shown: float = blood_coat
+	if playing() and _blood > 0.0 and t >= strike.contact:
+		var off: float = smoothstep(strike.pull + 0.12, length(), t)
+		shown = maxf(shown, strike.depth * 0.9 * (1.0 - off))
+	for bm: ShaderMaterial in _blade_mats:
+		bm.set_shader_parameter(&"coat", shown)
 		bm.set_shader_parameter(&"fresh", blood_fresh)
+
+
+func _set_skin(plane: Vector4) -> void:
+	for bm: ShaderMaterial in _blade_mats:
+		bm.set_shader_parameter(&"skin", plane)
 
 
 func _exit_tree() -> void:
@@ -188,53 +218,92 @@ func _exit_tree() -> void:
 		_trail.queue_free()
 
 
-func _build_keys() -> void:
-	_quats.clear()
-	for i: int in cfg.knife_times.size():
-		_quats.append(_key_basis(cfg.knife_forearm[i], cfg.knife_edge[i]).get_rotation_quaternion())
+func _keys(s: KnifeStrike) -> Array:
+	if not _quats.has(s):
+		var quats: Array = []
+		for i: int in s.times.size():
+			quats.append(_key_basis(s.forearm[i], s.blade[i]).get_rotation_quaternion())
+		_quats[s] = quats
+	return _quats[s]
 
 
-## Model axes (Godot): forearm runs to −X, the edge faces −Y, the thumb −Z.
-static func _key_basis(forearm: Vector3, edge: Vector3) -> Basis:
-	var f: Vector3 = forearm.normalized()
-	var e: Vector3 = (edge - f * edge.dot(f)).normalized()
-	var th: Vector3 = e.cross(f)
-	return Basis(-f, -e, -th).orthonormalized()
+## The fist's basis with the blade pointing exactly along `blade` and the
+## forearm (−X on the model) as near to `forearm` as the wrist allows.
+func _key_basis(forearm: Vector3, blade: Vector3) -> Basis:
+	return _frame(blade, forearm) * _frame(_tip_local - _base_local, Vector3.LEFT).inverse()
+
+
+static func _frame(along: Vector3, across: Vector3) -> Basis:
+	var a: Vector3 = along.normalized()
+	var c: Vector3 = (across - a * across.dot(a)).normalized()
+	return Basis(a, c, a.cross(c))
 
 
 func length() -> float:
-	return cfg.knife_times[cfg.knife_times.size() - 1]
+	return strike.length()
 
 
 func playing() -> bool:
 	return t >= 0.0
 
 
-## Starts the slash; `p_speed` = the body's melee_speed (the clip runs faster).
-func play(p_speed: float) -> void:
-	t = 0.0
+## Starts a stab: the blade goes in after `to_contact` seconds, the rest runs
+## at `p_speed` (the body's melee_speed).
+func play(p_speed: float, p_strike: KnifeStrike = null, to_contact: float = -1.0, p_mark: Callable = Callable()) -> void:
+	if playing():
+		_from = rig.transform
+		_from_left = FROM_TIME
+	strike = p_strike if p_strike else cfg.stab
 	speed = maxf(p_speed, 0.1)
+	_in_rate = strike.contact / to_contact if to_contact > 0.0 else speed
+	mark = p_mark
+	t = 0.0
+	_aim = Vector2.ZERO
 	_blood = 0.0
+	_stuck = false
+	_pulled = false
 	_contact_pending = false
+	_jolt.reset()
+	_set_skin(NOTHING)
+	_apply_blood()
+	_track()
 	_show_pose()
 	rig.visible = true
 
 
-## The blade went through someone: the trail and the swing after it run red.
+## The blade is in someone: it stays in him until the pull, and comes out red.
 func cut(lethal: bool) -> void:
-	if playing():
-		t = cfg.windup
-		_contact_pending = true
-		_show_pose()
 	_blood = 1.0 if lethal else 0.75
 	blood_coat = minf(blood_coat + (cfg.blood_per_kill if lethal else cfg.blood_per_cut), 1.0)
 	blood_fresh = 1.0
+	if playing():
+		_track()
+		t = strike.contact
+		_contact_pending = true
+		_stuck = true
+		_jolt.kick(strike.hit_jolt)
+		_place_skin()
+		_show_pose()
 	_apply_blood()
 
 
-## Camera-space pose of the hand (the handle centre) at strike time `at`.
+## Where he begins: a plane across the blade as it will be at contact, half facing the eye.
+func _place_skin() -> void:
+	var at: Transform3D = _aimed(pose(strike.contact))
+	var in_dir: Vector3 = (at.basis * (_tip_local - _base_local)).normalized()
+	var n: Vector3 = (in_dir + Vector3.FORWARD).normalized()
+	var entry: Vector3 = at * _tip_local.lerp(_base_local, strike.depth) * VIEW_SCALE
+	_set_skin(Vector4(n.x, n.y, n.z, n.dot(entry)))
+
+
+## Where the blade goes in, in camera space at true size (for the blood in the world).
+func entry_direction() -> Vector3:
+	return (_aimed(pose(strike.contact)) * _tip_local.lerp(_base_local, strike.depth)).normalized()
+
+
+## Camera-space pose of the fist (the handle's centre) at strike time `at`.
 func pose(at: float) -> Transform3D:
-	var times: PackedFloat32Array = cfg.knife_times
+	var times: PackedFloat32Array = strike.times
 	var n: int = times.size()
 	at = clampf(at, times[0], times[n - 1])
 	var i: int = 0
@@ -242,26 +311,40 @@ func pose(at: float) -> Transform3D:
 		i += 1
 	var span: float = maxf(times[i + 1] - times[i], 0.0001)
 	var u: float = clampf((at - times[i]) / span, 0.0, 1.0)
-	var p: PackedVector3Array = cfg.knife_pos
-	# Share velocity through each key. Segment lengths differ substantially
-	# on the backswing and release, especially at the 150 ms contact key.
-	var before := maxi(0, i - 1)
-	var after := mini(n - 1, i + 2)
-	var pre_t := times[before] - times[i] if before < i else -span
-	var post_t := times[after] - times[i] if after > i + 1 else 2.0 * span
-	var pos := p[i].cubic_interpolate_in_time(p[i + 1], p[before], p[after], u, span, pre_t, post_t)
-	var q := _quats[i].spherical_cubic_interpolate_in_time(_quats[i + 1],
-			_quats[before], _quats[after], u, span, pre_t, post_t)
-	return Transform3D(Basis(q), pos)
+	var p: PackedVector3Array = strike.pos
+	var q: Array = _keys(strike)
+	var from: Quaternion = q[i]
+	var to: Quaternion = q[i + 1]
+	# Share velocity through each key, except where it hits him: it arrives at full
+	# speed and stops dead.
+	var before: int = maxi(0, i - 1)
+	var after: int = mini(n - 1, i + 2)
+	var pre: Vector3 = p[before]
+	var post: Vector3 = p[after]
+	var pre_q: Quaternion = q[before]
+	var post_q: Quaternion = q[after]
+	var pre_t: float = times[before] - times[i] if before < i else -span
+	var post_t: float = times[after] - times[i] if after > i + 1 else 2.0 * span
+	if times[i + 1] == strike.contact:
+		post = p[i + 1] + (p[i + 1] - p[i]) * 1.6
+		post_q = to * (from.inverse() * to)
+		post_t = 2.0 * span
+	elif times[i] == strike.contact:
+		pre = p[i]
+		pre_q = from
+		pre_t = -span
+	var pos: Vector3 = p[i].cubic_interpolate_in_time(p[i + 1], pre, post, u, span, pre_t, post_t)
+	var rot: Quaternion = from.spherical_cubic_interpolate_in_time(to, pre_q, post_q, u, span, pre_t, post_t)
+	return Transform3D(Basis(rot), pos)
 
 
 ## How far the gun is out of the way (0 = in place, 1 = fully down).
 func gun_away() -> float:
 	if t < 0.0:
 		return 0.0
-	var down: float = clampf(t / maxf(cfg.gun_away_in, 0.001), 0.0, 1.0)
-	var up: float = clampf((t - cfg.gun_return_at) / maxf(length() - cfg.gun_return_at, 0.001), 0.0, 1.0)
-	return smoothstep(0.0, 1.0, down) * (1.0 - smoothstep(0.0, 1.0, up))
+	var down: float = clampf(t / maxf(strike.gun_away_in, 0.001), 0.0, 1.0)
+	var up: float = clampf((t - strike.gun_return_at) / maxf(length() - strike.gun_return_at, 0.001), 0.0, 1.0)
+	return maxf(smoothstep(0.0, 1.0, down), 1.0 if _from_left > 0.0 else 0.0) * (1.0 - smoothstep(0.0, 1.0, up))
 
 
 ## Advances the clip. Call every frame with the player's delta.
@@ -269,29 +352,85 @@ func tick(delta: float) -> void:
 	_im.clear_surfaces()
 	if blood_fresh > 0.0:
 		blood_fresh = maxf(blood_fresh - delta / maxf(cfg.blood_dry_time, 0.1), 0.0)
-		if rig.visible:
-			_apply_blood()
 	if t < 0.0:
 		return
+	# The world stops as it goes in; the hand works on in it.
+	if _stuck:
+		delta *= TimeControl.out_of_hitstop()
+	_jolt.step(delta)
+	_from_left = maxf(_from_left - delta, 0.0)
 	# Guarantee a frame at contact even on a miss or a slow render frame.
 	if _contact_pending:
 		_contact_pending = false
+	elif t < strike.contact:
+		t = minf(t + delta * _in_rate, strike.contact)
+		_track()
 	else:
-		var next: float = t + delta * speed
-		t = minf(next, cfg.windup) if t < cfg.windup else next
+		if not _stuck:
+			_set_skin(NOTHING)  # he wasn't there any more
+		var rate: float = speed
+		if t < strike.pull and not _stuck:
+			rate /= maxf(strike.miss_share, 0.05)
+		t += delta * rate
+		if _stuck and not _pulled and t >= strike.pull:
+			_pulled = true
+			_jolt.kick(strike.pull_jolt)
+			pulled.emit()
 	if t >= length():
 		t = -1.0
+		_from_left = 0.0
+		mark = Callable()
 		rig.visible = false
+		_set_skin(NOTHING)
+		_apply_blood()
 		return
+	_apply_blood()
 	_show_pose()
 	_draw_trail()
 
 
+## Turns the arm toward the mark until the blade is in; after that it stays.
+func _track() -> void:
+	var cam: Node3D = rig.get_parent() as Node3D
+	if not mark.is_valid() or cam == null or not cam.is_inside_tree():
+		return
+	var at: Vector3 = mark.call()
+	if not at.is_finite():
+		return
+	var to: Vector3 = cam.global_transform.affine_inverse() * at
+	if to.z > -0.05:
+		return
+	var own: Vector3 = pose(strike.contact) * _tip_local.lerp(_base_local, strike.depth)
+	var most: Vector2 = strike.aim_max_deg * (PI / 180.0)
+	_aim = Vector2(clampf(atan2(-to.x, -to.z) - atan2(-own.x, -own.z), -most.x, most.x),
+			clampf(atan2(to.y, Vector2(to.x, to.z).length()) - atan2(own.y, Vector2(own.x, own.z).length()), -most.y, most.y))
+	# It sinks in as it gets there, not a frame later when the blow is dealt.
+	_place_skin()
+
+
+func _aimed(x: Transform3D) -> Transform3D:
+	return Transform3D(Basis.from_euler(Vector3(_aim.y, _aim.x, 0.0)), Vector3.ZERO) * x
+
+
+## The pose at `at` with the turn toward the mark: in by the time it hits, gone as it leaves.
+func _shown(at: float) -> Transform3D:
+	var k: float = smoothstep(0.0, strike.contact, at) * (1.0 - smoothstep(strike.pull + 0.05, length(), at))
+	var x: Transform3D = pose(at)
+	return Transform3D(Basis.from_euler(Vector3(_aim.y * k, _aim.x * k, 0.0)), Vector3.ZERO) * x
+
+
 func _show_pose() -> void:
-	rig.transform = pose(t).scaled(Vector3.ONE * VIEW_SCALE)
+	var x: Transform3D = _shown(t)
+	x.origin += _jolt.value
+	x = x.scaled(Vector3.ONE * VIEW_SCALE)
+	if _from_left > 0.0:
+		x = _from.interpolate_with(x, smoothstep(0.0, 1.0, 1.0 - _from_left / FROM_TIME))
+	rig.transform = x
 
 
 func _draw_trail() -> void:
+	if _stuck and not _pulled:
+		return
 	var span: float = cfg.trail_time
 	var pts_tip: PackedVector3Array = []
 	var pts_base: PackedVector3Array = []
@@ -302,7 +441,7 @@ func _draw_trail() -> void:
 		var at: float = t - span * (1.0 - float(k) / TRAIL_SAMPLES)
 		if at < 0.0:
 			continue
-		var x: Transform3D = pose(at)
+		var x: Transform3D = _shown(at)
 		var tip: Vector3 = x * _tip_local
 		var spd: float = 0.0
 		if prev_tip != Vector3.INF:

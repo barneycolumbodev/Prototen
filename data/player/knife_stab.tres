@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="KnifeStrike" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/player/knife_strike.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+times = PackedFloat32Array(0, 0.075, 0.15, 0.21, 0.27, 0.36, 0.52, 0.76)
+pos = PackedVector3Array(0.32, -0.4, -0.3, 0.25, 0.025, -0.34, 0.165, -0.05, -0.5, 0.145, -0.065, -0.525, 0.15, -0.06, -0.52, 0.215, 0, -0.34, 0.23, -0.03, -0.345, 0.33, -0.46, -0.3)
+forearm = PackedVector3Array(0.45, -0.75, 0.48, 0.55, -0.72, 0.42, 0.66, -0.62, 0.42, 0.58, -0.72, 0.38, 0.56, -0.75, 0.35, 0.6, -0.7, 0.38, 0.56, -0.74, 0.38, 0.45, -0.78, 0.44)
+blade = PackedVector3Array(-0.6, 0.25, -0.76, -0.72, 0.42, -0.55, -0.7, -0.1, -0.71, -0.68, -0.14, -0.72, -0.69, -0.1, -0.72, -0.76, 0.22, -0.61, -0.8, 0.34, -0.5, -0.66, 0.3, -0.69)
+contact = 0.15
+pull = 0.27
+miss_share = 0.3
+depth = 0.62
+aim_max_deg = Vector2(12, 12)
+hit_jolt = Vector3(0, -0.006, 0.02)
+pull_jolt = Vector3(0.01, 0.012, 0.02)
+gun_away_in = 0.06
+gun_return_at = 0.52

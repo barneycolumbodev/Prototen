@@ -9,10 +9,10 @@ enum Rank { WORLD, LANDED, THREAT }
 @export_group("Who comes first")
 ## Banks by rank: a name covers every bank that starts with it, the longest
 ## match wins, and anything not named is WORLD. Threats have their own voices.
-@export var threats: PackedStringArray = []
-@export var landed: PackedStringArray = []
+@export var threats: PackedStringArray = PackedStringArray()
+@export var landed: PackedStringArray = PackedStringArray()
 ## What a man shouts just before it hurts (VoiceLines situations).
-@export var threat_lines: PackedStringArray = []
+@export var threat_lines: PackedStringArray = PackedStringArray()
 
 @export_group("Making room")
 ## dB every threat is turned up by.

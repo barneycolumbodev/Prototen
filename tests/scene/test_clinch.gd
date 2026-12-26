@@ -332,6 +332,26 @@ func test_the_knife_cooks_off_a_flamers_can() -> void:
 	assert_true(flamer.flamer.can_detonated, "the can cooked off")
 
 
+func test_the_knife_goes_in_and_he_dies_as_it_comes_out() -> void:
+	var c: PlayerClinch = player.clinch
+	var man: Enemy = _man("res://data/enemies/gunman.tres", 1.5)
+	await wait_physics_frames(3)
+	await _rb()
+	assert_eq(c.phase, PlayerClinch.Phase.HOLD)
+	Input.action_press(&"melee")
+	await wait_physics_frames(2)
+	Input.action_release(&"melee")
+	var k: KnifeViewmodel = player.melee.knife
+	assert_true(k.playing() and k.rig.is_visible_in_tree(), "the knife is in your hand")
+	assert_same(k.strike, c.cfg.knife_strike, "and it's the stab in the neck")
+	await wait_physics_frames(int(c.cfg.knife_time * 60.0) + 4)
+	assert_true(man.alive and c.is_holding(), "held on the blade")
+	await wait_physics_frames(24)
+	assert_false(man.alive)
+	assert_eq(c.last_move, &"knife")
+	assert_false(c.is_holding(), "let go of")
+
+
 func test_rb_executes_a_boss_on_one_knee() -> void:
 	var boss: Enemy = Enemy.new()
 	boss.config = load("res://data/enemies/incense_master.tres") as EnemyConfig
