@@ -184,6 +184,7 @@ jobs:
     timeout-minutes: 40
     outputs:
       bytes: ${{ steps.size.outputs.bytes }}
+      data: ${{ steps.data.outcome }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -319,6 +320,15 @@ jobs:
           retention-days: 14
           compression-level: 0
 
+      # The tests run on the project. This looks in the APK itself: for weeks its
+      # R3 knife was missing there while every test passed (2026-12-26).
+      - name: Check the APK has what the project has
+        id: data
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          tools/check_apk.sh build/graft-debug.apk | tee -a "$GITHUB_STEP_SUMMARY"
+
   publish:
     needs: [import, tests, apk]
     # Failing tests turn the run red but never stop the APK.
@@ -353,6 +363,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           APK_BYTES: ${{ needs.apk.outputs.bytes }}
+          APK_DATA: ${{ needs.apk.outputs.data }}
           BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           BUILD_BRANCH: ${{ github.head_ref || github.ref_name }}
         run: |
@@ -362,6 +373,7 @@ jobs:
           subject="$(git log -1 --format=%s "$BUILD_SHA")"
           {
             cat summary.md
+            [ "$APK_DATA" = success ] || echo "**Something is missing from this APK** that the project has: see the APK job's log."
             echo
             echo "Built ${when} from branch ${BUILD_BRANCH} @ ${short}: ${subject}"
             echo "CI run #${{ github.run_number }} (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
@@ -378,4 +390,10 @@ jobs:
         if: steps.tests.outcome != 'success'
         run: |
           echo "::error::Tests failed. The APK was still built and published; the release notes and this run's summary list the failures."
+          exit 1
+
+      - name: Report data missing from the APK
+        if: needs.apk.outputs.data != 'success'
+        run: |
+          echo "::error::The APK lacks something the project has (tools/check_apk.sh). It was still published; the APK job's log lists what."
           exit 1

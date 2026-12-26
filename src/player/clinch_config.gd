@@ -290,7 +290,10 @@ extends Resource
 @export_group("Knife")
 ## R3: the KB-1 into his neck, a quiet kill. A Flamer's can hisses this long
 ## (s) and cooks off.
-@export var knife_time: float = 0.12
+@export var knife_time: float = 0.16
+## The stab itself: in at `knife_time`, held in him, and he dies as it's torn out.
+@export var knife_strike: KnifeStrike
+@export var knife_hitstop: float = 0.06
 @export var flamer_hiss_time: float = 1.2
 
 @export_group("Actives")
