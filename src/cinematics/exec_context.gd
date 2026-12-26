@@ -4,6 +4,14 @@ extends RefCounted
 ## in the operative's hands and body, and what's around them. Moves read it to
 ## say whether they fit, then to write their keys.
 
+enum Profile { LIGHT, STANDARD, HEAVY }
+enum Approach { FRONT, FLANK, REAR }
+
+var profile: Profile = Profile.STANDARD
+var approach: Approach = Approach.FRONT
+var state: Enemy.State = Enemy.State.SURRENDER
+## Signed yaw of the target in the stage, useful for a flank approach.
+var facing: float = 180.0
 var player: Player
 var victim: Enemy
 ## The gun in his hands (null: none, or a blade).
@@ -35,10 +43,17 @@ static func read(p: Player, e: Enemy) -> ExecContext:
 	var c: ExecContext = ExecContext.new()
 	c.player = p
 	c.victim = e
-	c.prone = e.state == Enemy.State.CRAWL
+	c.profile = physical_profile(p.body, p.execution.cfg)
+	c.state = e.state
+	c.prone = c.state == Enemy.State.CRAWL
 	var to_me: Vector3 = p.global_position - e.global_position
 	to_me.y = 0.0
-	c.behind = to_me.length() > 0.05 and e.global_basis.z.dot(to_me.normalized()) < -0.25
+	var forward: Vector3 = -to_me.normalized() if to_me.length() > 0.05 else -p.global_basis.z
+	c.facing = rad_to_deg(forward.signed_angle_to(e.global_basis.z, Vector3.UP))
+	var dot: float = -e.global_basis.z.dot(forward)
+	c.approach = Approach.REAR if dot < -0.5 else (Approach.FRONT if dot > 0.5 else Approach.FLANK)
+	# Keep the original 2.0 cutoff for the older weapon moves.
+	c.behind = dot < -0.25
 	if p.melee_weapon and p.melee_weapon.is_active():
 		c.blade = p.melee_weapon.data.weapon_id
 	elif p.weapon() and not (p.weapon().slots.is_empty() and not p.weapon().is_snatched_active()):
@@ -55,6 +70,15 @@ static func read(p: Player, e: Enemy) -> ExecContext:
 			c.parts[part.data.id] = part
 	c._look_round()
 	return c
+
+
+static func physical_profile(body: BodyModel, cfg: ExecutionConfig) -> Profile:
+	var strength: float = body.usable_strength()
+	if body.mass_kg >= cfg.heavy_min_kg and strength >= cfg.heavy_min_strength:
+		return Profile.HEAVY
+	if body.mass_kg <= cfg.light_max_kg and strength <= cfg.light_max_strength:
+		return Profile.LIGHT
+	return Profile.STANDARD
 
 
 func has_part(id: StringName) -> bool:

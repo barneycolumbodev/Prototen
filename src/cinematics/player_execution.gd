@@ -27,6 +27,8 @@ static func moves() -> Array[ExecMove]:
 		_moves.append_array(ExecBlades.moves())
 		_moves.append_array(ExecBare.moves())
 		_moves.append_array(ExecParts.moves())
+		_moves.append_array(ExecGrapples.moves())
+		_moves.append_array(ExecArsenal.moves())
 		_moves.append_array(ExecPlaces.moves())
 	return _moves
 
@@ -85,11 +87,19 @@ func _clear_to(e: Enemy) -> bool:
 
 # ------------------------------------------------------------------ choosing
 
-func choose(c: ExecContext) -> ExecMove:
-	var fit: Array[ExecMove] = []
+func choose(c: ExecContext, category_roll: float = randf()) -> ExecMove:
+	var hands: Array[ExecMove] = []
+	var equipment: Array[ExecMove] = []
 	for m: ExecMove in moves():
 		if m.matches(c):
-			fit.append(m)
+			if m.pillar == ExecMove.Pillar.BARE:
+				hands.append(m)
+			elif _pillar_weight(m.pillar) > 0.0:
+				equipment.append(m)
+	# Roll before applying the history. Even an exhausted bare pool keeps
+	# its share against a weapon with three different installed combos.
+	var bare: bool = equipment.is_empty() or (not hands.is_empty() and category_roll < cfg.unarmed_chance)
+	var fit: Array[ExecMove] = hands if bare else equipment
 	var fresh: Array[ExecMove] = fit.filter(func(m: ExecMove) -> bool: return m.id not in _recent)
 	if not fresh.is_empty():
 		fit = fresh
@@ -100,7 +110,7 @@ func choose(c: ExecContext) -> ExecMove:
 	# Each kind is as likely as its weight says, however many moves it has.
 	var kinds: Dictionary[int, float] = {}
 	for m: ExecMove in fit:
-		kinds[m.pillar] = kinds.get(m.pillar, 0.0) + m.weight
+		kinds[m.pillar] = kinds.get(m.pillar, 0.0) + m.weight_for(c)
 	var total: float = 0.0
 	for k: int in kinds:
 		total += _pillar_weight(k)
@@ -111,7 +121,7 @@ func choose(c: ExecContext) -> ExecMove:
 			var inner: float = randf() * kinds[k]
 			for m: ExecMove in fit:
 				if m.pillar == k:
-					inner -= m.weight
+					inner -= m.weight_for(c)
 					if inner <= 0.0:
 						return m
 	return fit[0] if not fit.is_empty() else null
@@ -127,7 +137,7 @@ func _pillar_weight(k: int) -> float:
 			return cfg.part_weight
 		ExecMove.Pillar.PLACE:
 			return cfg.place_weight
-	return cfg.bare_weight
+	return 1.0
 
 
 # ------------------------------------------------------------------ playing
@@ -138,7 +148,7 @@ func begin(e: Enemy, only: StringName = &"") -> bool:
 		return false
 	context = ExecContext.read(player, e)
 	move = find(only) if only != &"" else choose(context)
-	if move == null or (only != &"" and move.part_id != &"" and not move.matches(context)):
+	if move == null or (only != &"" and not move.matches(context)):
 		return false
 	_recent.append(move.id)
 	while _recent.size() > cfg.remember:

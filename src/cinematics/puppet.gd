@@ -46,6 +46,7 @@ const DEFAULTS: Dictionary[StringName, Variant] = {
 	&"knee_l": 6.0,  ## Degrees the knee points left of ahead.
 	&"knee_r": -6.0,
 	&"tool": null,  ## CineTool: how the right hand holds the gun or blade.
+	&"holster": 0.0,  ## 1: attached to the right hip until the draw.
 	&"sling": 0.0,  ## 1: across the back. 0: in hand.
 	&"grip_slide": Vector3.ZERO,  ## Right hand off the trigger, in weapon axes.
 	&"support": 0.0,  ## 1: the left hand is on the gun too.
@@ -338,6 +339,11 @@ func solve(stage: CineStage, t: float, delta: float) -> void:
 	var got: Transform3D = _reach(_arms[_weapon_hand], primary, _elbow(t, _weapon_hand))
 	if held:
 		held.pose = got * _grip.affine_inverse()
+		if track.has(&"holster"):
+			var belt := _bore(Vector3(0, -1, 0.05), Vector3.BACK)
+			var palm := _g[_ids[&"hips"]].origin + Vector3(-0.26, -0.02, 0.045) * _u
+			var holstered := Transform3D(belt, palm - belt * (_grip * PALM))
+			held.pose = held.pose.interpolate_with(holstered, _f(&"holster", t))
 		if track.has(&"sling"):
 			var back: Transform3D = Transform3D(_r[_ids[&"chest"]], _g[_ids[&"chest"]].origin)
 			var slung: Transform3D = Transform3D(_bore(Vector3(0.56, -1, 0), Vector3.FORWARD), Vector3(-0.23, 0.22, -0.18))
