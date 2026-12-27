@@ -1340,3 +1340,12 @@ Design §4.10. [Before and after](previews/aug_scope_before_after.jpg), [three m
 - **Moving and firing:** the scope sways and kicks around the dot. Enough, too much?
 - **Frame rate** while aiming, on Red Teak and Deep Water (the overlay): this is the part I can't measure here.
 - Notes from the owner:
+
+## 2026-12-27 — No crosshair at the sights (waiting for the owner)
+
+Design §4.7, §4.19. [The bow, before and after](previews/ironstave_sight_before_after.jpg).
+
+- **The bow, LT:** the ring round the pins and the little pointer are gone. Three pins, and the top one's fibre lights up as you draw. Can you still tell when it's at full draw?
+- **Every other gun, LT:** only its own sight. Does any gun still show you a crosshair while aiming? Say which.
+- **The flamethrower, LT:** it has no sights, so its crosshair now stays, like the SPAS-12's. Better, or take it away again?
+- Notes from the owner:

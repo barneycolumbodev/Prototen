@@ -486,9 +486,10 @@ var arrow: ArrowData
 @export_group("Aim down sights")
 ## Seconds from hip to fully aimed.
 @export_range(0.03, 1.0) var ads_time: float = 0.15
-## Keep the hip reticle while aiming (the SPAS-12: the folded stock sits over
-## the sights, so aiming brings the gun up to the shoulder and the ring stays,
-## shrunk by `ads_spread_scale`).
+## Keep the hip reticle while aiming, for a gun with no sight to look down (the
+## SPAS-12: the folded stock sits over the sights, so aiming brings the gun up
+## to the shoulder and the ring stays, shrunk by `ads_spread_scale`; the
+## flamethrower has none at all). Every other gun hides it.
 @export var reticle_when_aimed: bool = false
 ## Field of view while aimed, as a fraction of the normal one.
 @export_range(0.3, 1.0) var ads_fov_scale: float = 0.8

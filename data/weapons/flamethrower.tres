@@ -73,6 +73,7 @@ vm_spring_damping = 0.6
 ads_vm_scale = 0.6
 slide_travel = 0.0
 ads_time = 0.3
+reticle_when_aimed = true
 ads_fov_scale = 0.88
 ads_sensitivity = 0.8
 ads_move_speed = 0.62

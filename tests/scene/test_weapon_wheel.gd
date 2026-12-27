@@ -254,6 +254,24 @@ func test_shotgun_reticle_is_a_circle_and_a_dot_with_slugs() -> void:
 	assert_eq(_reticle_shape(), 2, "slugs: dot")
 
 
+func test_aiming_leaves_only_the_guns_own_sight() -> void:
+	# Owner, 2026-12-27: the drawn crosshair goes away aimed, except on guns
+	# with no sight to look down (and a pistol in each hand, test_glock22.gd).
+	var keep: PackedStringArray = PackedStringArray(["SPAS-12", "Type 1-1 Flamethrower"])
+	weapon.script_input(false, true)
+	for i: int in weapon.slots.size():
+		weapon.select_now(i)
+		await wait_physics_frames(2)
+		weapon.ads = 1.0
+		await wait_physics_frames(1)
+		await _frames()
+		var gun: String = weapon.data.display_name
+		assert_eq(weapon.ads, 1.0, "%s: at the sights" % gun)
+		var st: Dictionary = hud.call(&"reticle_state")
+		var shown: float = st["alpha"]
+		assert_eq(shown, 1.0 if gun in keep else 0.0, "%s: crosshair while aimed" % gun)
+
+
 func test_rail_reflex_reticle_follows_the_enemy_colour() -> void:
 	weapon.select_now(weapon.index_of("RC-6 Lance"))
 	var rig: ViewmodelRig = weapon.rig()
