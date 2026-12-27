@@ -20,3 +20,6 @@ particle_kind = &"chalk"
 particle_count = 16
 impact_sound = &"drywall"
 is_flesh = false
+body_hardness = 0.6
+dent = &"plaster"
+dent_min_speed = 4.0

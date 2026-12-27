@@ -1,0 +1,60 @@
+[gd_resource type="Resource" script_class="TumbleConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/ai/tumble/tumble_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+max_living = 5
+spin_jitter = 1.1
+muscle_rate = 13.0
+tone_air = 0.34
+tone_floor = 0.16
+tone_stunned = 0.03
+stunned_for = 0.42
+wall_safe = 3.4
+wall_damage = 2.6
+floor_safe = 6.6
+floor_damage = 4.2
+head_share = 1.3
+trunk_share = 1.0
+limb_share = 0.3
+weight_share = 1.65
+slam_window = 0.16
+slam_min = 2.6
+door_speed = 4.5
+door_damage = 26.0
+stick_time = 0.15
+stick_depth = 0.06
+reel_upright = 0.5
+reel_distance = 1.15
+reel_time = 1.35
+reel_height = 1.5
+reel_shrug = 0.7
+down_min = 0.35
+down_max = 2.6
+rise_speed = 1.3
+rise_blend = 0.32
+settle_speed = 0.75
+broken_share = 0.45
+broken_damage = 14.0
+spared_over = 0.6
+spared_left = 0.1
+broken_time = 11.0
+slump_reach = 1.05
+slump_gap = 0.21
+men_topple = 3.0
+men_stagger = 1.5
+men_transfer = 0.92
+men_keep = 0.76
+men_up = 2.6
+men_tip = 0.62
+men_twist = 0.85
+men_damage = 1.5
+men_damage_back = 0.4
+men_morale = 0.25
+men_reach = 0.52
+men_over = 0.28
+men_brush = 0.3
+pack_range = 5.5
+pack_cone_deg = 24.0
+pack_steer_deg = 14.0

@@ -30,6 +30,22 @@ func get_material(id: StringName) -> SurfaceMaterial:
 	return _by_id.get(fallback, materials[0] if not materials.is_empty() else SurfaceMaterial.new())
 
 
+## Some walls wear another face than what they're made of (the hotel's thick
+## walls: masonry to a bullet, silk on plaster to a man's head). The map being
+## played sets this: (point, normal) -> StringName, &"" where nothing differs.
+static var facing: Callable = Callable()
+
+
+## What a body meets at `at`: the wall's face if the map knows it.
+func for_body(collider: Object, at: Vector3, normal: Vector3) -> SurfaceMaterial:
+	var s: SurfaceMaterial = for_collider(collider)
+	if s.id == &"concrete" and facing.is_valid():
+		var id: StringName = facing.call(at, normal)
+		if id != &"":
+			return get_material(id)
+	return s
+
+
 ## Material of whatever a ray hit. Checks the collider, then its parent
 ## (so a mesh's StaticBody can inherit the surface of the prop it belongs to).
 func for_collider(collider: Object) -> SurfaceMaterial:

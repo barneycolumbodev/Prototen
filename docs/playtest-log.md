@@ -1312,3 +1312,18 @@ Design §3.6, §5.7c. [The stab and the clinch kill](previews/knife_stab.png).
 - **How long it stays in him:** longer, for more weight? Shorter, to get your gun back sooner?
 - **In a loud fight:** warning shouts and boss wind-ups should now come through over the gunfire. That was lost the same way.
 - Notes from the owner:
+
+## 2026-12-27 — Throwing people (waiting for the owner)
+
+Design §5.7c, §5.7f. [Wall smash](previews/throw_smash.jpg), [into a group](previews/throw_pack.jpg), [a kick into four](previews/tumble_group.jpg), [the hole he leaves](previews/throw_dents.jpg).
+
+- **Where to try it:** the Golden Dragon or Deep Water for plaster, Chinatown for brick and tin.
+- **RB to grab, then look around before you press it again:** the ring names the throw. Is it the one you wanted? Up to a wall, at two men, up, down off a ledge, and while turning fast.
+- **Head into plaster:** does the hole read on the phone? Does he stay in it long enough, or too long?
+- **Out of a window** on Deep Water, or over the gallery rail in the hotel: does it feel like you did it?
+- **Brick:** he should drop and stay down, with RB to finish him. Too easy, now that a plain throw leaves him alive for it?
+- **Hold RB for the Overcharge:** that one kills. Worth the wait?
+- **Dropkick or throw a man into three:** do they fall like people?
+- **Smoothness:** does anything jump between the wind-up and him leaving your hand?
+- **Frame rate** with four or five men going over at once (the overlay): this is the part I can't measure here.
+- Notes from the owner:

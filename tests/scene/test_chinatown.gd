@@ -154,11 +154,20 @@ func test_three_more_when_fewer_than_four_fight() -> void:
 		map.wave_mode.dogs.erase(d)
 		d.queue_free()
 		gone += 1
+	var left: int = map.wave_mode.fighting()
+	# They shoot past each other, and now and then one is hit: he isn't missing.
+	var shot: Array[Node] = []
+	var on_killed: Callable = func(victim: Node, _info: DamageInfo) -> void: shot.append(victim)
+	EventBus.killed.connect(on_killed)
 	# The batch: a spawn point that's in view or taken is tried again 0.3 s later.
 	await wait_until(func() -> bool: return map.wave_mode.spawned_total >= 11, cfg.spawn_gap * cfg.batch + 5.0)
 	await wait_seconds(0.5)
+	EventBus.killed.disconnect(on_killed)
+	for e: Enemy in map.wave_mode.enemies:
+		if is_instance_valid(e) and e.alive and e.out_of_fight():
+			shot.append(e)
 	assert_eq(map.wave_mode.spawned_total, 11, "one batch of three")
-	assert_eq(map.wave_mode.fighting(), 6)
+	assert_eq(map.wave_mode.fighting() + shot.size(), left + 3, "three more in the fight")
 
 
 ## A man is put together before he's called for, one job a frame.

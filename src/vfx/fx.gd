@@ -217,6 +217,8 @@ func clear() -> void:
 	_light.visible = false
 	if _explosions != null:
 		_explosions.clear()
+	if _dents != null:
+		_dents.clear()
 	for beam: GaussBeam in _beams:
 		beam.visible = false
 		beam.age = beam.life
@@ -240,6 +242,23 @@ func explosion_fx() -> ExplosionFx:
 		_explosions.name = "Explosions"
 		add_child(_explosions)
 	return _explosions
+
+
+var _dents: WallDents
+
+
+## What men leave in walls (WallDents).
+func dents() -> WallDents:
+	if _dents == null:
+		_dents = WallDents.new()
+		add_child(_dents)
+	return _dents
+
+
+## Dust, crumbs or splinters off a surface something heavy hit.
+func puff(kind: StringName, at: Vector3, normal: Vector3, color: Color, count: int, strength: float) -> void:
+	if enabled:
+		_emit(kind, at, normal, color, count, strength)
 
 
 # ------------------------------------------------------------------ muzzle

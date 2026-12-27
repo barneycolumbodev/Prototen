@@ -140,7 +140,10 @@ func test_the_gate_grip_against_brace() -> void:
 	assert_eq(c.phase, PlayerClinch.Phase.HOLD, "wound him first, then you can")
 	assert_eq(c.victim, enforcer)
 	await _let_go()
-	await wait_physics_frames(80)
+	for k: int in 300:  # he drops, and picks himself up
+		await wait_physics_frames(1)
+		if not enforcer.tumble.active():
+			break
 	# In the air his Brace is zero, whatever his size.
 	enforcer.health = enforcer.config.health
 	enforcer.global_position = player.global_position + Vector3(0.0, 0.0, -2.0)
@@ -216,7 +219,7 @@ func test_the_grab_makes_a_shield_and_draws_the_sidearm() -> void:
 	assert_false(w.data.sidearm, "on your feet after it, the gun you had comes back")
 
 
-func test_the_throw_tumbles_and_breaks_him_on_the_wall() -> void:
+func test_the_throw_breaks_him_on_a_hard_wall_for_an_execution() -> void:
 	var c: PlayerClinch = player.clinch
 	# Facing the wall-run wall (its face at x = -8.75), 3.75 m off it.
 	player.global_position = Vector3(-5.0, 0.0, 6.0)
@@ -228,7 +231,6 @@ func test_the_throw_tumbles_and_breaks_him_on_the_wall() -> void:
 	await _rb()
 	assert_eq(c.phase, PlayerClinch.Phase.HOLD)
 	await wait_physics_frames(6)
-	var crunches: int = Enemy.crunches
 	await _rb()
 	assert_eq(c.phase, PlayerClinch.Phase.HOLD, "the wind-up first: he's still in your hand")
 	assert_gt(c.coil_amount(), 0.0, "coiling")
@@ -236,7 +238,7 @@ func test_the_throw_tumbles_and_breaks_him_on_the_wall() -> void:
 	assert_gt(player.body_motion_rot.y, 0.0, "the shoulders turn back with him")
 	for k: int in 20:
 		await wait_physics_frames(1)
-		if c.phase != PlayerClinch.Phase.HOLD:
+		if not c.is_holding():
 			break
 	assert_eq(c.last_move, &"throw", "aimed level: the Throw")
 	assert_true(held.is_hurled(), "he goes limp in the air")
@@ -251,11 +253,93 @@ func test_the_throw_tumbles_and_breaks_him_on_the_wall() -> void:
 		await wait_physics_frames(1)
 		var up: Vector3 = held.body.head_position() - held.body.bone_position(&"hips")
 		most_tilt = maxf(most_tilt, rad_to_deg(up.angle_to(Vector3.UP)))
-		if Enemy.crunches > crunches:
+		if held.tumble.walls_hit > 0:
 			break
-	assert_gt(most_tilt, 60.0, "he turns over in the air (%.0f°)" % most_tilt)
-	assert_eq(Enemy.crunches, crunches + 1, "he breaks on what he hits")
-	assert_false(held.alive, "and it kills him")
+	assert_eq(held.tumble.walls_hit, 1, "into the wall")
+	await wait_physics_frames(6)  # his arms get there first, the rest of him right after
+	assert_gt(held.tumble.worst, 45.0, "hard (%.0f)" % held.tumble.worst)
+	assert_true(held.alive, "a plain throw doesn't kill a fresh man")
+	for k: int in 300:
+		await wait_physics_frames(1)
+		var up: Vector3 = held.body.head_position() - held.body.bone_position(&"hips")
+		most_tilt = maxf(most_tilt, rad_to_deg(up.angle_to(Vector3.UP)))
+		if held.tumble.is_broken():
+			break
+	assert_gt(most_tilt, 50.0, "he goes down (%.0f°)" % most_tilt)
+	assert_true(held.tumble.is_broken(), "and doesn't get up again")
+	assert_false(held.has_gun)
+	assert_true(PlayerExecution.is_broken(held), "yours to execute")
+
+
+## A partition with its face 1.6 m in front of the operative (who stands at (2, 0, 3), looking down -X).
+func _partition(surface: StringName) -> StaticBody3D:
+	var b: StaticBody3D = StaticBody3D.new()
+	b.set_meta(&"surface", surface)
+	b.collision_layer = Ballistics.LAYER_WORLD
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var box: BoxShape3D = BoxShape3D.new()
+	box.size = Vector3(0.14, 2.8, 5.0)
+	cs.shape = box
+	b.add_child(cs)
+	room.add_child(b)
+	b.global_position = Vector3(0.33, 1.4, 3.0)
+	return b
+
+
+func _throw_from(at: Vector3, ahead: float) -> Enemy:
+	player.global_position = at
+	player.set_view(PI * 0.5, 0.0)
+	player.reset_camera_smoothing()
+	await wait_physics_frames(2)
+	var held: Enemy = _man_at(at + Vector3(-ahead, 0.0, 0.0))
+	await wait_physics_frames(3)
+	await _rb()
+	assert_eq(player.clinch.victim, held)
+	await wait_physics_frames(12)
+	await _rb()
+	for k: int in 40:
+		await wait_physics_frames(1)
+		if not player.clinch.is_holding():
+			break
+	return held
+
+
+func test_a_wall_in_reach_is_a_smash_and_plaster_keeps_the_mark() -> void:
+	for surface: StringName in [&"drywall", &"concrete"]:
+		var before: int = Fx.dents().count()
+		var wall: StaticBody3D = _partition(surface)
+		var held: Enemy = await _throw_from(Vector3(2.0, 0.0, 3.0), 1.2)
+		assert_eq(player.clinch.last_move, &"smash", "a wall in front of you")
+		await wait_physics_frames(40)
+		assert_eq(held.tumble.walls_hit, 1, "into the %s" % surface)
+		assert_true(held.alive, "that alone doesn't kill a fresh man")
+		if surface == &"drywall":
+			assert_eq(Fx.dents().count(), before + 1, "his head leaves a hole in plaster")
+		else:
+			assert_eq(Fx.dents().count(), before, "brick doesn't give")
+			for k: int in 260:
+				await wait_physics_frames(1)
+				if held.tumble.is_broken():
+					break
+			assert_true(PlayerExecution.is_broken(held), "but he's yours to finish")
+		held.queue_free()
+		wall.free()
+		await wait_physics_frames(3)
+
+
+func test_a_man_slung_at_a_group_takes_them_down() -> void:
+	var men: Array[Enemy] = []
+	for off: Vector3 in [Vector3(-3.6, 0.0, 0.45), Vector3(-3.6, 0.0, -0.45)]:
+		men.append(_man_at(Vector3(2.0, 0.0, 6.0) + off))
+	await _throw_from(Vector3(2.0, 0.0, 6.0), 1.2)
+	assert_eq(player.clinch.last_move, &"sling", "two men standing together: across them")
+	var down: Dictionary[Enemy, bool] = {}
+	for k: int in 90:
+		await wait_physics_frames(1)
+		for e: Enemy in men:
+			if e.launched or not e.alive:
+				down[e] = true
+	assert_eq(down.size(), 2, "both off their feet")
 
 
 func test_the_launch_springs_you_up_and_leaves_him_down() -> void:
@@ -280,7 +364,8 @@ func test_the_launch_springs_you_up_and_leaves_him_down() -> void:
 		air = maxf(air, player.dive_air_time())
 		if k == 20:
 			assert_true(held.launched, "face-down on the floor")
-			assert_lt(held.body.global_basis.y.dot(Vector3.UP), 0.5, "flat on his face")
+			var spine: Vector3 = held.body.head_position() - held.body.bone_position(&"hips")
+			assert_lt(spine.normalized().y, 0.5, "flat on his face")
 		if not player.in_dive_stance() or (air > 0.3 and player.dive_air_time() == 0.0):
 			break
 	assert_gt(top, 2.2, "a high arc (%.2f m)" % top)

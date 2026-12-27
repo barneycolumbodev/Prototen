@@ -107,6 +107,37 @@ func panes_near(point: Vector3, radius: float) -> PackedInt32Array:
 	return out
 
 
+## The pane a body with its middle at `from`, going `v` (m/s), is about to go
+## through: straight through the glass, over a balustrade's top edge, not past
+## the end of it into the wall. -1: none.
+func pane_ahead(from: Vector3, v: Vector3, reach: float = 0.95) -> int:
+	var speed: float = v.length()
+	if speed < 0.1:
+		return -1
+	var to: Vector3 = from + v / speed * maxf(speed * 0.1, reach)
+	for i: int in panes_near(from, 1.6):
+		var inv: Transform3D = _xforms[i].affine_inverse()
+		var a: Vector3 = inv * from
+		var b: Vector3 = inv * to
+		if a.z * b.z > 0.0 and absf(a.z) > 0.12:
+			continue
+		var k: float = clampf(a.z / (a.z - b.z), 0.0, 1.0) if absf(a.z - b.z) > 0.001 else 0.0
+		var on: Vector3 = a.lerp(b, k)
+		var half: Vector3 = _sizes[i] * 0.5
+		if absf(on.x) > half.x + 0.05 or on.y < -half.y - 0.35 or on.y > half.y + 0.9:
+			continue
+		# Off the end or over the top: a wall there stops him, a handrail or a
+		# post doesn't. The difference is at head height.
+		if on.y > half.y + 0.05 or absf(on.x) > half.x - 0.15:
+			var up: Vector3 = Vector3.UP * 0.45
+			var wall: Dictionary = get_world_3d().direct_space_state.intersect_ray(
+					PhysicsRayQueryParameters3D.create(from + up, _xforms[i] * on + v / speed * 0.25 + up, Ballistics.LAYER_WORLD))
+			if not wall.is_empty() and not wall["collider"] is Pane:
+				continue
+		return i
+	return -1
+
+
 func is_broken(i: int) -> bool:
 	return bodies[i].collision_layer == 0
 

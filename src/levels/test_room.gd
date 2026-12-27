@@ -275,6 +275,11 @@ func _ready() -> void:
 			cd.room = self
 			cd.mode = arg.trim_prefix("--demo=")
 			add_child(cd)
+		elif arg.begins_with("--demo=tumble:"):
+			var td: TumbleDemo = TumbleDemo.new()
+			td.room = self
+			td.shot = arg.trim_prefix("--demo=tumble:")
+			add_child(td)
 		elif arg == "--demo=cinema":
 			var cine: CinemaDemo = CinemaDemo.new()
 			cine.room = self

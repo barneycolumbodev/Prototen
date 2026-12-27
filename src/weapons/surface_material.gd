@@ -47,6 +47,15 @@ extends Resource
 ## Embers (Dragon's Breath) start small fires on it.
 @export var flammable: bool = false
 
+@export_group("Bodies")
+## How hard a man lands on it (docs/design.md §5.7f): 1 is brick, plaster gives.
+@export_range(0.0, 1.5) var body_hardness: float = 1.0
+## What a body leaves in it: &"" nothing, &"plaster" (the hollow his head
+## made, cracked round the edge), &"wood" (split boards), &"metal" (a dent).
+@export var dent: StringName = &""
+## Speed into it (m/s) that leaves the mark.
+@export var dent_min_speed: float = 4.2
+
 
 ## Resistance multiplier for a round arriving at `speed` m/s.
 func speed_factor(speed: float) -> float:

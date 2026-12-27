@@ -61,6 +61,21 @@ func _on_hit(hit: BallisticHit) -> void:
 			_damage(n.y * cols + n.x, dmg * crack_spread, hit)
 
 
+## A man goes into it at `at`: the cells round him give way along `v`.
+func stove_in(at: Vector3, radius: float, v: Vector3) -> void:
+	var hit: BallisticHit = BallisticHit.new()
+	hit.direction = v.normalized()
+	hit.surface = SurfaceLibrary.shared().get_material(surface)
+	var whole: Array[StaticBody3D] = []
+	whole.assign(_index.keys())
+	for body: StaticBody3D in whole:
+		if not _index.has(body):
+			continue
+		var away: float = body.global_position.distance_to(at)
+		if away < radius + cell * 0.5:
+			_damage(_index[body], cell_strength * (1.6 if away < radius else 0.6), hit)
+
+
 func _damage(i: int, amount: float, hit: BallisticHit) -> void:
 	if _hp[i] <= 0.0:
 		return
