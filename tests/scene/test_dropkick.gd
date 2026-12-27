@@ -79,11 +79,19 @@ func test_dropkick_launches_enemy_far_deals_damage_and_rebounds_player() -> void
 	Input.action_release(&"move_forward")
 
 	var peak: float = 0.0
+	var hp_at_peak: float = hp0
+	var alive_in_air: bool = false
 	var saw_rebound: bool = false
 	var rebounded_back: bool = false
 	for i: int in 90:
 		await wait_physics_frames(1)
-		peak = maxf(peak, e.global_position.y - before.y)
+		# Check the shooting window before the ragdoll takes separate landing
+		# damage. A hard head-first landing can kill him after the kick.
+		var height: float = e.global_position.y - before.y
+		if height > peak:
+			peak = height
+			hp_at_peak = e.health
+			alive_in_air = e.alive and e.in_air()
 		if player.dropkick_phase_now() == Player.DropkickPhase.REBOUND:
 			saw_rebound = true
 			if Vector3(player.velocity.x, 0.0, player.velocity.z).dot(fwd) < -1.0:
@@ -96,8 +104,9 @@ func test_dropkick_launches_enemy_far_deals_damage_and_rebounds_player() -> void
 	assert_gt(peak, 1.3, "enemy launched high in the air (%.2f m)" % peak)
 	var horiz: float = (e.global_position - before).dot(fwd)
 	assert_between(horiz, 5.0, 12.5, "enemy knocked back far, not crazy far (%.2f m)" % horiz)
-	assert_lt(e.health, hp0, "dropkick dealt blunt impact damage (%.0f -> %.0f)" % [hp0, e.health])
-	assert_true(e.alive, "full-health gunman survives the kick to be shot in midair")
+	assert_lt(hp_at_peak, hp0, "dropkick dealt blunt impact damage (%.0f -> %.0f)" % [hp0, hp_at_peak])
+	assert_true(alive_in_air, "full-health gunman survives the kick to be shot in midair")
+	assert_true(e.alive or e.tumble.worst > 0.0, "a death after launch requires a damaging impact")
 
 
 func test_dropkick_allows_crisp_midair_shooting_with_rx9() -> void:
