@@ -111,14 +111,21 @@ const STANCES: Array[StringName] = [&"loco", &"run", &"idle", &"cover", &"crouch
 		&"brute_ready", &"brute_walk", &"brute_run", &"cannon", &"kneel_down"]
 ## &"choked": held as a shield in the Clinch (on his toes, hands at his throat).
 const GUN_STANCES: Array[StringName] = [&"loco", &"run", &"idle", &"cover", &"crouch_aim", &"blind_fire",
-		&"gut", &"crawl", &"surrender", &"flee", &"cower", &"choked"]
+		&"gut", &"crawl", &"surrender", &"flee", &"cower", &"choked",
+		&"air", &"getup_back", &"getup_front", &"reel", &"slump", &"daze"]
 const MELEE_TREE_STANCES: Array[StringName] = [&"melee_ready", &"melee_run", &"melee_crouch",
-		&"gut", &"crawl", &"surrender", &"flee", &"cower", &"choked"]
+		&"gut", &"crawl", &"surrender", &"flee", &"cower", &"choked",
+		&"air", &"getup_back", &"getup_front", &"reel", &"slump", &"daze"]
+## Off his feet (Tumble, docs/design.md §5.7f): flailing, getting up off his
+## back and his front, staggering back off a wall, sat against it, on all fours.
+## The three with a clock of their own (`play_speed`):
+const TIMED_STANCES: Array[StringName] = [&"getup_back", &"getup_front", &"reel"]
 const BOSS_TREE_STANCES: Array[StringName] = [&"brute_ready", &"brute_walk", &"brute_run", &"cannon", &"kneel_down",
 		&"gut", &"crawl", &"surrender", &"flee", &"cower"]
 const LOOPS: Array[StringName] = [&"aim", &"idle", &"walk_f", &"walk_b", &"walk_l", &"walk_r", &"run", &"cover",
 		&"crouch_aim", &"blind_fire", &"gut", &"crawl", &"surrender", &"flee", &"cower", &"choked", &"melee_ready", &"melee_run", &"melee_crouch",
-		&"brute_ready", &"brute_walk", &"brute_run", &"cannon", &"kneel_down", &"jet_hover", &"jet_akimbo", &"jet_kick"]
+		&"brute_ready", &"brute_walk", &"brute_run", &"cannon", &"kneel_down", &"jet_hover", &"jet_akimbo", &"jet_kick",
+		&"air", &"slump", &"daze"]
 ## A jet trooper's air stances (EnemyConfig.jet, docs/design.md §8.8g), added to the gun stances.
 const JET_STANCES: Array[StringName] = [&"jet_hover", &"jet_akimbo", &"jet_kick"]
 const UPPER_BONES: Array[StringName] = [&"spine", &"chest", &"neck", &"head", &"clavicle.L", &"clavicle.R",
@@ -195,6 +202,15 @@ var flay: float = 0.0
 var _severed_mask: int = 0
 ## Held by the mesh arm (NT-5): the ragdoll never freezes while this is set.
 var hold_awake: bool = false
+## The ragdoll is a living man's (Tumble, docs/design.md §5.7f): it flexes
+## toward the clip underneath (`flex`), never freezes, and he can stand up
+## out of it.
+var tumbling: bool = false
+## What the ragdoll ran into, step by step.
+var impacts: RagdollImpacts = RagdollImpacts.new()
+var _blend: PoseBlend
+## The bones with muscles: [body, the body it hangs on, their bone indices].
+var _muscles: Array[Array] = []
 
 var _model: Node3D
 var _tree: AnimationTree
@@ -255,6 +271,7 @@ func setup(p_owner: Node, p_config: EnemyConfig, p_look: TriadLook = null, seed:
 
 
 func _ready() -> void:
+	set_physics_process(false)
 	while build_step():
 		pass
 
@@ -799,6 +816,7 @@ func ragdoll(impulse: Vector3, point: Vector3, zone: StringName) -> void:
 		SmoothMotion.on(att)
 	drawn.start_fall(_bones)
 	push_bone(zone, impulse, point)
+	_watch_impacts()
 
 
 ## Pushes the ragdoll (a corpse being shot). Wakes it if it was frozen.
@@ -898,7 +916,7 @@ func is_simulating() -> bool:
 
 ## Stops simulating but keeps the pose (cheap from here on).
 func freeze() -> void:
-	if not ragdolling or frozen or hold_awake:
+	if not ragdolling or frozen or hold_awake or tumbling:
 		return
 	# Local poses from what's shown (the simulated bones), parents first.
 	var inv: Transform3D = skeleton.global_transform.affine_inverse()
@@ -922,6 +940,7 @@ func freeze() -> void:
 	for i: int in skeleton.get_bone_count():
 		skeleton.set_bone_pose(i, poses[i])
 	frozen = true
+	set_physics_process(false)
 	drawn.end_fall()
 	remove_from_group(&"ragdolls_active")
 	RagdollBudget.stopped(self)
@@ -940,6 +959,7 @@ func unfreeze() -> void:
 	drawn.start_fall(_bones)
 	add_to_group(&"ragdolls_active")
 	RagdollBudget.started(self)
+	_watch_impacts()
 
 
 func _process(delta: float) -> void:
@@ -954,6 +974,10 @@ func _process(delta: float) -> void:
 		pass
 	elif not ragdolling:
 		pose.step_springs(delta)
+		if _blend:
+			_blend.step(delta)
+	elif tumbling:
+		pass  # his own Tumble says when it's over
 	elif not frozen:
 		if not _tree.active:
 			# Something has to touch the skeleton for the fall to show.
@@ -1032,6 +1056,177 @@ func _nearest_body(zone: StringName, point: Vector3) -> PhysicalBone3D:
 			best_d = d
 			best = pb
 	return best
+
+
+# ------------------------------------------------------------------ off his feet, alive (Tumble, docs/design.md §5.7f)
+
+func _watch_impacts() -> void:
+	impacts.watch(_bones)
+	set_physics_process(true)
+
+
+## After everything else has had its say this step: what the last one brought.
+func _physics_process(_delta: float) -> void:
+	if not ragdolling or frozen or gibbed:
+		set_physics_process(false)
+		return
+	var man: Enemy = owner_node as Enemy
+	if man:
+		var hits: Array[RagdollImpacts.Hit] = impacts.read(TumbleConfig.shared().slam_min)
+		if not hits.is_empty():
+			man.on_body_slam(hits)
+	impacts.remember()
+
+
+## Off his feet but alive. From here on the body is loose in the world: his
+## Enemy follows it, not the other way round. `gravity` in m/s².
+func begin_tumble(gravity: float) -> void:
+	if _blend:
+		_blend.stop()
+	tumbling = true
+	top_level = true
+	if not ragdolling:
+		ragdoll(Vector3.ZERO, chest_position(), &"chest")
+	elif frozen:
+		unfreeze()
+	for pb: PhysicalBone3D in _bones.values():
+		pb.gravity_scale = gravity / 9.8
+		pb.can_sleep = false
+	if _muscles.is_empty():
+		for bone: StringName in _bones:
+			var up: int = skeleton.get_bone_parent(skeleton.find_bone(bone))
+			while up >= 0 and not _bones.has(skeleton.get_bone_name(up)):
+				up = skeleton.get_bone_parent(up)
+			if up >= 0:
+				_muscles.append([_bones[bone], _bones[StringName(skeleton.get_bone_name(up))], skeleton.find_bone(bone), up])
+
+
+## He died in the middle of it: a corpse from here, wherever it's flying.
+func let_tumble_go() -> void:
+	if not tumbling:
+		return
+	tumbling = false
+	_ragdoll_time = 0.0
+	for pb: PhysicalBone3D in _bones.values():
+		pb.can_sleep = true
+	RagdollBudget.started(self)
+
+
+## His muscles: every joint turns toward the pose the clips underneath are
+## in, `tone` (0..1) of the way there each step at `rate` (1/s). It never
+## holds him up, it only keeps him from being a sack.
+func flex(tone: float, rate: float) -> void:
+	if not tumbling or tone <= 0.0:
+		return
+	for m: Array in _muscles:
+		var pb: PhysicalBone3D = m[0]
+		if pb.collision_layer == 0:
+			continue
+		var on: PhysicalBone3D = m[1]
+		var bone: int = m[2]
+		var up: int = m[3]
+		var want: Basis = skeleton.get_bone_global_pose(up).basis.orthonormalized().inverse() * skeleton.get_bone_global_pose(bone).basis.orthonormalized()
+		var turn: Quaternion = (on.global_basis.orthonormalized() * want * pb.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
+		if turn.w < 0.0:
+			turn = -turn
+		var angle: float = turn.get_angle()
+		var err: Vector3 = turn.get_axis() * angle if angle > 0.001 else Vector3.ZERO
+		pb.angular_velocity = pb.angular_velocity.lerp(on.angular_velocity + err * rate, tone)
+
+
+## Every bone where it is this step, in the world, parents first.
+func shown_bones() -> Array[Transform3D]:
+	var out: Array[Transform3D] = []
+	for i: int in skeleton.get_bone_count():
+		var parent: int = skeleton.get_bone_parent(i)
+		var pb: PhysicalBone3D = _bones.get(StringName(skeleton.get_bone_name(i))) if ragdolling else null
+		if pb and pb.collision_layer != 0:
+			out.append(pb.global_transform * pb.body_offset.affine_inverse())
+		elif parent >= 0:
+			out.append(out[parent] * skeleton.get_bone_pose(i))
+		else:
+			out.append(skeleton.global_transform * skeleton.get_bone_pose(i))
+	return out
+
+
+## The clips have him again: the ragdoll stops, the body hangs on his Enemy
+## as before. Put the Enemy where he should be, then `blend_from` what
+## `shown_bones` said before this.
+func end_tumble() -> void:
+	tumbling = false
+	if ragdolling:
+		_sim.physical_bones_stop_simulation()
+		_sim.active = false
+		ragdolling = false
+		frozen = false
+		drawn.end_fall()
+		remove_from_group(&"ragdolls_active")
+		RagdollBudget.stopped(self)
+		for att: BoneAttachment3D in _attach.values():
+			att.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+	set_physics_process(false)
+	_tree.active = true
+	pose.active = true
+	top_level = false
+	transform = Transform3D.IDENTITY
+
+
+func blend_from(world: Array[Transform3D], seconds: float) -> void:
+	if _blend == null:
+		_blend = PoseBlend.new()
+		_blend.name = "PoseBlend"
+		skeleton.add_child(_blend)
+		drawn.go_last()
+	_blend.start(skeleton, world, seconds)
+
+
+## The pose his muscles pull toward, or the clip he gets up with, while the
+## stances everybody else asks for are ignored.
+func tumble_stance(s: StringName, speed: float = 1.0) -> void:
+	stance = s
+	_tree.set(&"parameters/stance/transition_request", String(s))
+	if s in TIMED_STANCES:
+		_tree.set(StringName("parameters/%s_speed/scale" % s), speed)
+
+
+## Which way the front of his chest faces.
+func chest_facing() -> Vector3:
+	var pb: PhysicalBone3D = chest_body()
+	if pb == null or not ragdolling:
+		return global_basis.z
+	var i: int = skeleton.find_bone(&"chest" if _bones.has(&"chest") else &"spine")
+	return (pb.global_basis.orthonormalized() * skeleton.get_bone_global_rest(i).basis.orthonormalized().inverse() * Vector3.BACK).normalized()
+
+
+## The ragdoll's own middle and how it moves (mass by mass).
+func mass_centre() -> Vector3:
+	var at: Vector3 = Vector3.ZERO
+	var kg: float = 0.0
+	for pb: PhysicalBone3D in _bones.values():
+		at += pb.global_position * pb.mass
+		kg += pb.mass
+	return at / kg if kg > 0.0 else chest_position()
+
+
+func mass_velocity() -> Vector3:
+	var v: Vector3 = Vector3.ZERO
+	var kg: float = 0.0
+	for pb: PhysicalBone3D in _bones.values():
+		v += pb.linear_velocity * pb.mass
+		kg += pb.mass
+	return v / kg if kg > 0.0 else Vector3.ZERO
+
+
+## The whole body moving at `v`, turning at `spin` (rad/s, world) about its middle.
+func fly(v: Vector3, spin: Vector3) -> void:
+	var c: Vector3 = mass_centre()
+	for pb: PhysicalBone3D in _bones.values():
+		pb.linear_velocity = v + spin.cross(pb.global_position - c)
+		pb.angular_velocity = spin
+
+
+func ragdoll_body(bone: StringName) -> PhysicalBone3D:
+	return _bones.get(bone)
 
 
 # ------------------------------------------------------------------ dismemberment
@@ -1797,7 +1992,8 @@ func _setup_animation() -> void:
 		var clip_node: StringName = StringName("clip_" + String(s))
 		root.add_node(clip_node, _stance_clip(ap, s))
 		var src: StringName = clip_node
-		if s == &"run" or s == &"flee" or s == &"crawl" or s == &"melee_run" or s == &"brute_walk" or s == &"brute_run":
+		if s == &"run" or s == &"flee" or s == &"crawl" or s == &"melee_run" or s == &"brute_walk" or s == &"brute_run" \
+				or s in TIMED_STANCES:
 			var ts_name: StringName = &"crawl_speed" if s == &"crawl" else StringName(String(s) + "_speed")
 			if s == &"flee":
 				ts_name = &"run_speed_flee"
@@ -1904,6 +2100,10 @@ func _ensure_ragdoll() -> void:
 		var pb: PhysicalBone3D = ragdoll_bone(bone)
 		_sim.add_child(pb)
 		_bones[bone] = pb
+	for pb: PhysicalBone3D in _bones.values():
+		# Bodies hit each other and pile up; a man doesn't trip over himself.
+		pb.collision_mask |= Ballistics.LAYER_RAGDOLL
+		_sim.physical_bones_add_collision_exception(pb.get_rid())
 	for seg: StringName in severed:
 		var sp: Array = SEGMENTS[seg]
 		for rb: StringName in sp[7]:

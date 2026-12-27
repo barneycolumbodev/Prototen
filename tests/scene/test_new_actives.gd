@@ -369,8 +369,10 @@ func test_breakwater_blocks_only_its_front_and_drives_once_through_a_target() ->
 	assert_eq(wall.caught, 1)
 	var hp: float = enemy.health
 	wall.toggle()
-	await wait_until(func() -> bool: return not wall.is_running(), 2.0)
+	# The ram alone, before he meets the wall behind him (§5.7f).
+	await wait_until(func() -> bool: return enemy.health < hp - 50.0, 2.0)
 	assert_between(hp - enemy.health, 101.0, 110.0)
+	await wait_until(func() -> bool: return not wall.is_running(), 2.0)
 	assert_lt(enemy.global_position.z, -4.0, "the shove carries a survivor several metres")
 	assert_eq(Ballistics.catcher_count(), before)
 	wall.interrupt()

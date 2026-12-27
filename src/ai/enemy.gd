@@ -195,11 +195,6 @@ var held: bool = false
 var engulfed: bool = false
 var _engulf_thrash: float = 0.0
 var _engulf_cry: float = 0.0
-## Thrown by the mesh arm: flying. He hits whoever is in the way and dies when he lands.
-var _thrown_by: Node
-var _thrown_speed: float = 0.0
-var _thrown_time: float = 0.0
-var _thrown_hit: Array[Node] = []
 ## Held by the collar in the Clinch (docs/design.md §5.7c): out of the fight
 ## (no thinking, no shooting, out of the "enemies" group), kicking and
 ## clawing; the operative puts him where he hangs every physics tick.
@@ -239,23 +234,10 @@ var _launch_vy_min: float = 0.0
 var _launch_down: bool = false
 var _launch_down_t: float = 0.0
 var _tumble_pivot: float = TUMBLE_PIVOT
-## Hurled out of the Clinch (owner, 2026-11-29: "tumble in the air and then
-## land with a sickening crunch"): limp in the air (a living ragdoll), turning
-## over; the first hard thing he hits at `_hurl_crunch` m/s or more breaks
-## him. Slower, he dies where he comes to rest.
-var _hurl: bool = false
-var _hurl_crunch: float = 0.0
-var _hurl_burst: float = 0.0
-var _hurl_knock: float = 4.0
-var _hurl_lethal: float = 9.0
-## Until this (s of the flight) he's going over a handrail: no crunch.
-var _hurl_ghost_until: float = -1.0
-var _hurl_speeds: PackedFloat32Array = PackedFloat32Array([0.0, 0.0, 0.0])
-var _hurl_vels: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
-## His last velocity at crunch speed and when (s of the flight): a stop spread
-## over more ticks than the window above still breaks him if it came from that.
-var _hurl_fast_v: Vector3 = Vector3.ZERO
-var _hurl_fast_at: float = -1.0
+## Off his feet: thrown, kicked, bowled over, and what comes after
+## (docs/design.md §5.7f). A jet trooper, and one body too many, still fly the
+## cheap way below (`_update_launch`).
+var tumble: Tumble
 ## Crunches since start (tests, demos).
 static var crunches: int = 0
 ## Held as a shield in the Clinch: rounds that go through him are noted there
@@ -350,6 +332,7 @@ func _ready() -> void:
 	cs.position = Vector3(0, cap.height * 0.5, 0)
 	add_child(cs)
 	SmoothMotion.on(self)
+	tumble = Tumble.new(self)
 	if body == null:
 		body = EnemyBody.new()
 		body.setup(self, config, look, look_seed)
@@ -398,6 +381,11 @@ func _ready() -> void:
 	if not passive:
 		EventBus.shot_fired.connect(_on_shot_heard)
 		EventBus.blast_heard.connect(_on_blast_heard)
+
+
+func _exit_tree() -> void:
+	if tumble:
+		tumble.left_tree()
 
 
 # ------------------------------------------------------------------ queries
@@ -464,7 +452,7 @@ func _leave_lists() -> void:
 
 
 func out_of_fight() -> bool:
-	return arm_lost or state == State.CRAWL or state == State.SURRENDER
+	return arm_lost or state == State.CRAWL or state == State.SURRENDER or tumble.is_broken()
 
 
 func is_threat() -> bool:
@@ -632,6 +620,9 @@ func knock_back(push: Vector3, from: Node, damage: float, morale_loss: float, si
 		if health <= 0.0:
 			die(null, &"chest", &"impact", from)
 		return
+	if tumble.active():
+		_knock_tumbling(push, from, damage, morale_loss)
+		return
 	if jet and jet.flying():
 		# In the air the shove goes into his flight; the pack holds him up.
 		jet.vel += push
@@ -681,6 +672,99 @@ func knock_back(push: Vector3, from: Node, damage: float, morale_loss: float, si
 			die(null, &"chest", &"impact", from)
 
 
+## Shoved while he's off his feet already: it goes into the flight, or, hard
+## enough, takes him down again on his way up.
+func _knock_tumbling(push: Vector3, from: Node, damage: float, morale_loss: float) -> void:
+	morale -= morale_loss
+	_alerted_by(from)
+	if tumble.is_loose():
+		tumble.push(push * 0.8)
+	elif push.length() > 3.5:
+		send_flying(push * 0.8 + Vector3.UP * 0.8, push.cross(Vector3.UP) * 0.35, from, 0.0, 11.2, 0.9)
+	else:
+		body.flinch(push.normalized(), clampf(push.length() / 2.5, 0.6, 3.5), false)
+	if damage > 0.0:
+		struck(damage, from, &"chest")
+
+
+## Hurt by what hit him, or by what he hit. True if it killed him.
+func struck(damage: float, from: Node, zone: StringName) -> bool:
+	if not alive or damage <= 0.0:
+		return not alive
+	health -= damage
+	if health <= 0.0:
+		health = 0.0
+		die(null, zone, &"impact", from)
+		return true
+	if _pain_cooldown <= 0.0:
+		_pain_cooldown = 1.2
+		vocal(&"enemy_pain", 0.0, 0.1)
+	return false
+
+
+## Whether a body flying into him can take him off his feet.
+func can_topple() -> bool:
+	return alive and boss == null and not (held or clinched or engulfed or melee_embedded or nailed or in_scene)
+
+
+## Off his feet for real (Tumble, docs/design.md §5.7f): `v` m/s, turning at
+## `spin` rad/s, both in the world. Whoever sends him says what the walls and
+## the floor do to him, on `tumble`, right after.
+func send_flying(v: Vector3, spin: Vector3, from: Node, morale_loss: float, gravity: float, stun: float) -> void:
+	unnail()
+	if melee:
+		melee.reset()
+	if flamer:
+		flamer.reset()
+	if mg:
+		mg.on_disrupted()
+	_release_token()
+	_stop()
+	_launch_from = from
+	suppression = 1.0
+	morale -= morale_loss
+	_alerted_by(from)
+	tumble.fly(v, spin, from, gravity)
+	tumble.stun = stun
+	if _pain_cooldown <= 0.0:
+		_pain_cooldown = 1.2
+		vocal(&"enemy_pain", -2.0, 0.1)
+
+
+## What his body ran into on the last step, alive or dead (EnemyBody).
+func on_body_slam(hits: Array[RagdollImpacts.Hit]) -> void:
+	if tumble.is_loose():
+		tumble.on_slam(hits)
+	else:
+		BodySlam.corpse(body, hits)
+
+
+## His hands go to his face: whatever was in them is on the floor.
+func lose_grip() -> void:
+	if not has_gun or flamer or mg or body.gun == null:
+		return
+	if pop_weapon(tumble.by) == null:
+		has_gun = false
+		body.drop_gun(Vector3.UP * 1.2)
+
+
+## Too badly hurt to get up: his gun goes, and he's out of the fight.
+func drop_out() -> void:
+	_release_token()
+	if has_gun or body.gun:
+		has_gun = false
+		if flamer:
+			flamer.on_death()
+		if body.gun:
+			body.drop_gun(Vector3.UP * 0.6)
+	morale = 0.0
+	if state != State.CRAWL and state != State.SURRENDER:
+		state = State.GUT
+		_state_time = 0.0
+	_break_off()
+	_drip_dist = 0.0
+
+
 ## Knocked into the air by a slide (no damage) or a dropkick (blunt impact,
 ## wall-slam, domino): `v` (m/s, world) sends him up and along; he falls under
 ## `gravity`, tumbling back up to `tumble_deg` (feet swept out, head toward
@@ -690,7 +774,7 @@ func knock_back(push: Vector3, from: Node, damage: float, morale_loss: float, si
 ## flies through other men instead of landing on them, and bowls them over.
 func launch(v: Vector3, from: Node, morale_loss: float, gravity: float, tumble_deg: float, stun: float,
 		damage: float = 0.0, max_speed: float = 10.0, wall_slam_damage: float = 0.0, domino: DropkickConfig = null) -> void:
-	if not alive or held or clinched or melee_embedded or _thrown_speed > 0.0 or boss:
+	if not alive or held or clinched or melee_embedded or boss:
 		return
 	unnail()
 	var was_winding_up: bool = melee != null and melee.is_winding_up()
@@ -703,6 +787,27 @@ func launch(v: Vector3, from: Node, morale_loss: float, gravity: float, tumble_d
 	var p_launch: Player = from as Player
 	if p_launch and p_launch.snatch_config:
 		try_pop_weapon(p_launch, 1.0 if was_winding_up else p_launch.snatch_config.launch_pop_chance)
+	if tumble.takes():
+		if domino:
+			v = tumble.into_the_pack(v, gravity)
+		var along: Vector3 = Vector3(v.x, 0.0, v.z)
+		var way: Vector3 = along.normalized() if along.length() > 0.05 else -global_basis.z
+		Sfx.play_at(&"body_fall", body.chest_position(), -4.0, 0.1)
+		# Swept off his feet, his top comes back toward whoever did it, by about
+		# `tumble_deg` at the top of the flight. Boots in the chest (`domino`)
+		# throw it the other way: over on his back, his legs after him.
+		var hang: float = maxf(2.0 * maxf(v.y, 0.5) / maxf(gravity, 1.0), 0.4)
+		var over: float = deg_to_rad(tumble_deg) * (-1.1 if domino else 1.3) / hang
+		send_flying(along.limit_length(max_speed) + Vector3.UP * v.y, way.cross(Vector3.UP) * over, from, morale_loss, gravity, stun)
+		if domino:
+			tumble.strike(&"chest", way * along.length() * 0.3)
+			tumble.strike(&"spine", way * along.length() * 0.2)
+		tumble.wall_least = wall_slam_damage
+		tumble.men = domino
+		tumble.gentle = damage <= 0.0 and wall_slam_damage <= 0.0
+		if damage > 0.0:
+			struck(damage, from, &"chest")
+		return
 	_launch_burst_speed = 0.0
 	_launch_land_damage = 0.0
 	_launch_spin = 0.0
@@ -887,6 +992,7 @@ func _bowl_over(cfg: DropkickConfig) -> void:
 ## Out of a launch at once, still in the air (a jet trooper relighting his
 ## pack): no tumble, no stun, his own collision back.
 func end_launch() -> void:
+	tumble.stop()
 	launched = false
 	_launch_air = false
 	_launch_down = false
@@ -943,7 +1049,7 @@ func brace_against(from: Vector3, cfg: ClinchConfig) -> float:
 ## Keep paired actors, scripted flight and anchored hardware intact.
 func can_displace() -> bool:
 	return alive and not boss and not held and not clinched and not engulfed \
-			and not melee_embedded and not nailed and not launched and _thrown_speed <= 0.0 \
+			and not melee_embedded and not nailed and not launched and not tumble.active() \
 			and state != State.SURRENDER and not (mg and mg.is_stationary()) \
 			and not (jet and jet.phase in [JetBrain.Phase.LOOP, JetBrain.Phase.SPIN])
 
@@ -1019,7 +1125,7 @@ func scald(source: Player, push: Vector3, amount: float, ignite_now: bool) -> vo
 
 ## Off balance after a launch, a shove, an interruption or a wound.
 func staggered() -> bool:
-	return limping or state == State.CRAWL or state == State.GUT or (launched and not _launch_air) \
+	return limping or state == State.CRAWL or state == State.GUT or (launched and not _launch_air) or tumble.active() \
 			or _knock.length() > 1.0 or _aim_off_left > 0.0
 
 
@@ -1047,6 +1153,7 @@ func clinch_grab(by: Node) -> bool:
 	clinched = true
 	if jet:
 		jet.cut_out()
+	tumble.stop()
 	if launched:
 		launched = false
 		_launch_air = false
@@ -1101,7 +1208,7 @@ func enter_scene(keep_gun: bool = false) -> void:
 	in_scene = true
 	if jet:
 		jet.cut_out()
-	if launched:
+	if launched or tumble.active():
 		end_launch()
 	_knock = Vector3.ZERO
 	velocity = Vector3.ZERO
@@ -1165,6 +1272,15 @@ func clinch_throw(v: Vector3, by: Node, cfg: ClinchConfig, gravity: float, stun:
 		return
 	launch(v, by, cfg.throw_morale_loss, gravity, cfg.throw_tumble_deg if tumble_deg < 0.0 else tumble_deg, stun,
 			damage, maxf(cfg.throw_max_speed, v.length()), cfg.wall_slam_damage, domino)
+	if tumble.active():
+		if not is_zero_approx(spin_deg):
+			var way: Vector3 = Vector3(v.x, 0.0, v.z).normalized()
+			body.fly(v, way.cross(Vector3.UP) * deg_to_rad(spin_deg) * _rng.randf_range(0.85, 1.15))
+		tumble.burst_speed = burst_speed
+		tumble.land_damage = land_damage
+		tumble.land_crunch = land_crunch
+		tumble.land_per_mps = land_per_mps
+		return
 	_launch_burst_speed = burst_speed
 	_launch_land_damage = land_damage
 	_launch_spin = deg_to_rad(spin_deg) * _rng.randf_range(0.85, 1.15)
@@ -1182,6 +1298,12 @@ func clinch_knock_down(dir: Vector3, by: Node, push: float, damage: float, stun:
 	launch(dir * push + Vector3.UP * 0.8, by, 0.5, GRAVITY, 0.0, stun, damage, 10.0)
 	if not alive:
 		return
+	if tumble.active():
+		# On his face: the boot between his shoulders, his knees going under him.
+		body.fly(dir * push * 0.7 + Vector3.UP * 0.3, Vector3.UP.cross(dir) * 3.4)
+		tumble.stun = stun
+		vocal(&"enemy_pain", 1.0, 0.1)
+		return
 	_launch_down = true
 	_launch_down_t = 0.0
 	_tumble_pivot = 0.12
@@ -1189,50 +1311,32 @@ func clinch_knock_down(dir: Vector3, by: Node, push: float, damage: float, stun:
 
 
 ## Hurled out of the Clinch (the Throw, the Overcharge, the grenade's kick):
-## he goes limp in the air (a living ragdoll) on `v` (m/s), turning over at
-## `spin` (rad/s, world). The first hard thing he hits at the config's
-## crunch speed or more breaks him (`_crunch_on`); into a wall at
-## `burst_speed` or more (the Overcharge), he bursts. The men he flies into are
-## knocked off their feet, killed from `hurl_lethal_speed`.
+## he flies on `v` (m/s), turning over at `spin` (rad/s, world). What he hits
+## decides the rest (Tumble): brick breaks more of him than plaster, the men
+## he flies into go down with him, dead from `hurl_lethal_speed`; into a hard
+## wall at `burst_speed` or more (the Overcharge) he bursts.
 func clinch_hurl(v: Vector3, spin: Vector3, by: Node, cfg: ClinchConfig, burst_speed: float = 0.0) -> void:
 	if not clinched or not alive:
 		return
-	clinched = false
-	shield_for = null
+	clinch_release()
 	alley_by = null
-	body.hold_awake = false
-	body.ragdoll(Vector3.ZERO, body.chest_position(), &"chest")
-	body.fling_spin(v, spin)
-	velocity = v
-	_thrown_by = by
-	_thrown_speed = maxf(v.length(), 0.5)
-	_thrown_time = 0.0
-	_thrown_hit.clear()
-	_hurl = true
-	_hurl_crunch = cfg.crunch_speed
-	_hurl_burst = burst_speed
-	_hurl_knock = cfg.hurl_knock_speed
-	_hurl_lethal = cfg.hurl_lethal_speed
-	_hurl_speeds.fill(v.length())
-	_hurl_vels.fill(v)
-	_hurl_ghost_until = -1.0
-	_hurl_fast_at = -1.0
-	morale = 0.0
+	send_flying(v, spin, by, 0.0, cfg.throw_gravity, cfg.throw_stun)
+	tumble.hurled = true
+	tumble.burst_speed = burst_speed
+	tumble.men_lethal = cfg.hurl_lethal_speed
+	morale = minf(morale, 0.1)
 	if Sfx.claim_death_voice():
 		vocal(&"death_scream", 1.0, 0.08)
-	else:
-		vocal(&"enemy_pain", 2.0, 0.1)
-	set_physics_process(true)
 
 
-## True while he's flying limp out of the Clinch (before he's hit anything).
+## True while he's flying out of the Clinch (before he's hit anything).
 func is_hurled() -> bool:
-	return _hurl and _thrown_speed > 0.0
+	return tumble.hurled and tumble.phase == Tumble.Phase.FLY
 
 
 ## Broken by an impact at `speed` m/s going `dir` (world): a crunch, his blood
-## on what he hit, and he's dead (into a wall at `_hurl_burst` or more, he
-## bursts). Emits launch_landed (a shell in his vest goes off).
+## on what he hit, and he's dead. Emits launch_landed (a shell in his vest
+## goes off).
 func _crunch_on(dir: Vector3, speed: float) -> void:
 	if not alive:
 		return
@@ -1266,9 +1370,6 @@ func _crunch_on(dir: Vector3, speed: float) -> void:
 	launch_landed.emit(self)
 	if not alive:
 		return
-	if _hurl_burst > 0.0 and speed >= _hurl_burst and absf(n.y) < 0.5:
-		burst(n * 3.0 + Vector3.UP * 1.5)
-		return
 	health = 0.0
 	morale = 0.0
 	if body.hitboxes.has(&"neck"):
@@ -1297,10 +1398,7 @@ func knife_kill(by: Node) -> void:
 func throw_corpse(v: Vector3, by: Node) -> void:
 	body.hold_awake = false
 	body.fling(v)
-	_thrown_by = by
-	_thrown_speed = maxf(v.length(), 0.5)
-	_thrown_time = 0.0
-	_thrown_hit.clear()
+	tumble.carry(by)
 	set_physics_process(true)
 
 
@@ -1372,7 +1470,7 @@ func pop_weapon(by: Node, _force: bool = false) -> SnatchableWeapon:
 	if sw == null:
 		return null
 	Sfx.play_at(&"snatch_pop", at, 1.0, 0.1)
-	if alive and not clinched and not melee_embedded and not nailed and not launched and not passive:
+	if alive and not clinched and not melee_embedded and not nailed and not launched and not tumble.active() and not passive:
 		morale -= 0.28
 		if morale < 0.45 and p and global_position.distance_to(p.global_position) < 16.0:
 			_enter(State.SURRENDER)
@@ -1396,6 +1494,7 @@ func melee_embed_lock(by: Node, _hit_at: Vector3, _zone: StringName) -> void:
 	melee_embedded = true
 	if jet:
 		jet.cut_out()
+	tumble.stop()
 	if launched:
 		launched = false
 		_launch_air = false
@@ -1523,6 +1622,7 @@ func seize(by: Node) -> bool:
 		return false
 	unnail()
 	held = true
+	tumble.give_up_body()
 	if jet:
 		jet.cut_out()
 	if melee:
@@ -1559,12 +1659,15 @@ func release(throw_velocity: Vector3, by: Node) -> void:
 		return
 	held = false
 	body.hold_awake = false
-	body.fling(throw_velocity)
-	_thrown_by = by
-	_thrown_speed = maxf(throw_velocity.length(), 0.5)
-	_thrown_time = 0.0
 	set_physics_process(true)
-	_thrown_hit.clear()
+	if not alive:
+		body.fling(throw_velocity)
+		tumble.carry(by)
+		return
+	var way: Vector3 = Vector3(throw_velocity.x, 0.0, throw_velocity.z)
+	send_flying(throw_velocity, way.cross(Vector3.UP) * 0.5, by, 0.0, 9.8, 1.0)
+	tumble.doomed = true
+	tumble.men_lethal = 13.0
 
 
 ## The HV-3's harvesters are on him (docs/design.md §3.4e): he's out of the
@@ -1577,6 +1680,7 @@ func engulf(by: Node) -> bool:
 		return false
 	unnail()
 	engulfed = true
+	tumble.stop()
 	if melee:
 		melee.reset()
 	if mg:
@@ -1633,114 +1737,6 @@ func swarm_kill(hit: BallisticHit) -> void:
 	die(hit, &"chest", &"swarm")
 	if hit:
 		EventBus.target_hit.emit(&"kill", hit)
-
-
-func _update_thrown(delta: float) -> void:
-	_thrown_time += delta
-	var at: Vector3 = body.chest_position()
-	var v: Vector3 = body.chest_velocity()
-	if _hurl:
-		_update_hurl(at, v)
-		if _thrown_speed <= 0.0:
-			return
-	if _thrown_speed > 4.0 and not _hurl:
-		for n: Node in get_tree().get_nodes_in_group(&"enemies"):
-			var e: Enemy = n as Enemy
-			if e == null or e == self or not e.alive or n in _thrown_hit:
-				continue
-			if e.body.chest_position().distance_to(at) < 1.0:
-				_thrown_hit.append(n)
-				var push: Vector3 = v * 0.6 + Vector3.UP * 1.5
-				var lethal: bool = v.length() >= 13.0
-				e.knock_back(push, _thrown_by, 9999.0 if lethal else v.length() * 6.0, 0.5)
-				Sfx.play_at(&"impact_flesh", at, 2.0, 0.1)
-				Gore.spray(at, v.normalized(), 1.2, 6)
-				EventBus.slide_impact.emit(e, v.length())
-	var landed: bool = _thrown_time > 0.2 and v.length() < maxf(_thrown_speed * 0.45, 2.5)
-	if landed or _thrown_time > (3.0 if _hurl else 2.0):
-		var fast: bool = _hurl and _hurl_was_fast()
-		_thrown_speed = 0.0
-		_hurl = false
-		if alive and fast:
-			# Hurled: he slowed against the wall over a few ticks, not in one.
-			_crunch_on(_hurl_fast_v, _hurl_fast_v.length())
-		elif alive:
-			Gore.spray(at, Vector3.UP, 1.4, 10)
-			Sfx.play_at(&"impact_flesh", at, 3.0, 0.1)
-			die(null, &"chest", &"impact")
-
-
-## He was going at crunch speed within the last quarter second.
-func _hurl_was_fast() -> bool:
-	return _hurl_fast_at >= 0.0 and _thrown_time - _hurl_fast_at < 0.25
-
-
-## Hurled out of the Clinch: the first hard stop at crunch speed breaks him;
-## men he flies through are knocked off their feet; hotel glass in his way bursts.
-func _update_hurl(at: Vector3, v: Vector3) -> void:
-	var sp: float = v.length()
-	var before: float = _hurl_speeds[0]
-	var before_v: Vector3 = _hurl_vels[0]
-	_hurl_speeds[0] = _hurl_speeds[1]
-	_hurl_speeds[1] = _hurl_speeds[2]
-	_hurl_speeds[2] = sp
-	_hurl_vels[0] = _hurl_vels[1]
-	_hurl_vels[1] = _hurl_vels[2]
-	_hurl_vels[2] = v
-	if sp >= _hurl_crunch:
-		_hurl_fast_v = v
-		_hurl_fast_at = _thrown_time
-	if alive and _thrown_time > 0.06 and _thrown_time > _hurl_ghost_until and before - sp > maxf(2.2, before * 0.32):
-		# A hard stop over the last few ticks: he hit something.
-		if before >= _hurl_crunch:
-			_crunch_on(before_v, before)
-		elif _hurl_was_fast():
-			_crunch_on(_hurl_fast_v, _hurl_fast_v.length())
-		elif _thrown_time > 0.2:
-			_thrown_speed = 0.0
-			_hurl = false
-			Gore.spray(at, Vector3.UP, 1.0, 6)
-			Sfx.play_at(&"impact_flesh", at, 2.0, 0.1)
-			die(null, &"chest", &"impact")
-			return
-	for g: Node in get_tree().get_nodes_in_group(&"glass_panes"):
-		var gp: GlassPanes = g as GlassPanes
-		if gp == null:
-			continue
-		var near: PackedInt32Array = gp.panes_near(at + v * 0.05, 0.7)
-		for k: int in near:
-			gp.shatter(k, v.normalized() if sp > 0.1 else Vector3.FORWARD, at)
-		if not near.is_empty() and _hurl_ghost_until < 0.0:
-			# A balustrade: the glass bursts and he goes on over its handrail.
-			_hurl_ghost_until = _thrown_time + 0.3
-			body.ghost_world(0.3)
-			body.add_velocity(Vector3.UP * 1.4)
-	if sp < _hurl_knock:
-		return
-	for n: Node in get_tree().get_nodes_in_group(&"enemies"):
-		var e: Enemy = n as Enemy
-		var dog: AttackDog = n as AttackDog
-		if n == self or n in _thrown_hit:
-			continue
-		var n3: Node3D = n as Node3D
-		var reach: Vector3 = (e.body.chest_position() if e else dog.chest_position()) - at
-		if reach.length() > (1.0 if e else 0.8):
-			continue
-		_thrown_hit.append(n)
-		var flat: Vector3 = Vector3(v.x, 0.0, v.z)
-		var out: Vector3 = flat.normalized() if flat.length() > 0.1 else (n3.global_position - at).normalized()
-		var lethal: bool = sp >= _hurl_lethal
-		if e and e.alive:
-			if e.boss:
-				e.knock_back(out * sp * 0.4, _thrown_by, 60.0, 0.3)
-			else:
-				e.launch(out * sp * 0.6 + Vector3.UP * 3.0, _thrown_by, 0.4, 11.2, 70.0, 1.3, 9999.0 if lethal else sp * 4.0)
-		elif dog and dog.alive:
-			dog.strike(9999.0 if lethal else sp * 6.0, out * sp * 0.6 + Vector3.UP * 2.5, _thrown_by)
-		Sfx.play_at(&"impact_flesh", at, 2.0, 0.1)
-		Sfx.play_at(&"body_fall", at, 1.0, 0.1)
-		Gore.spray(at, out, 1.0, 5)
-		EventBus.slide_impact.emit(n, sp)
 
 
 ## A round hit a plate in the carrier (stopped or not: Ballistics decided).
@@ -2139,6 +2135,7 @@ func arrow_tears_off(zone: StringName, hit: BallisticHit) -> void:
 ## Nailed up: he drops what he's holding and stays where he is.
 func nail_down(by: Node) -> void:
 	nailed = true
+	tumble.stop()
 	if jet:
 		jet.cut_out()
 	_knock = Vector3.ZERO
@@ -2639,7 +2636,13 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot", attac
 		var heavy: float = clampf(hit.damage.impulse, 4.0, 40.0) * (hit.weapon.ragdoll_push if hit.weapon else 1.0)
 		impulse = (hit.direction * heavy * 1.4 + Vector3.UP * heavy * 0.15) * TimeControl.impact_multiplier()
 		point = hit.point
-	body.ragdoll(impulse + velocity * 40.0, point, zone)
+	if tumble.is_loose():
+		# In the air or on the floor already: he goes on as he was, dead.
+		tumble.on_death()
+		body.push_bone(zone, impulse, point)
+	else:
+		tumble.on_death()
+		body.ragdoll(impulse + velocity * 40.0, point, zone)
 	if cause == &"shot" and hit and hit.weapon and hit.weapon.kill_throw != Vector2.ZERO:
 		var launch := hit.weapon.kill_throw
 		var away := hit.direction.slide(Vector3.UP)
@@ -2756,8 +2759,8 @@ func _physics_process(delta: float) -> void:
 		if flamer and flamer.flame_jet and flamer.flame_jet.intensity > 0.0:
 			flamer.flame_jet.step(delta)
 		_update_bleeders(delta)
-		if _thrown_speed > 0.0:
-			_update_thrown(delta)
+		if tumble.carried():
+			tumble.step_corpse(delta)
 		elif _bleeders.is_empty() and body.frozen and not held and (flamer == null or flamer.flame_jet == null or flamer.flame_jet.intensity <= 0.0):
 			# A frozen corpse that has stopped bleeding runs no code until a
 			# cut or a throw wakes it (optimization overhaul F-15).
@@ -2778,13 +2781,11 @@ func _physics_process(delta: float) -> void:
 	if nailed:
 		_update_nailed(delta)
 		return
-	if held or _thrown_speed > 0.0:
+	if held:
 		if flamer:
 			flamer.tick(delta)
 		_update_bleeders(delta)
-		if _thrown_speed > 0.0:
-			_update_thrown(delta)
-		elif _pain_cooldown <= 0.0:
+		if _pain_cooldown <= 0.0:
 			_pain_cooldown = _rng.randf_range(1.2, 2.4)
 			vocal(&"enemy_pain", -2.0, 0.15)
 		_pain_cooldown -= delta
@@ -2840,6 +2841,10 @@ func _physics_process(delta: float) -> void:
 			return
 	_last_pos = global_position
 	suppression = maxf(0.0, suppression - delta * 0.22)
+	if tumble.active():
+		stun_left = maxf(0.0, stun_left - delta)
+		tumble.step(delta)
+		return
 	if stun_left > 0.0:
 		_shot_timer = maxf(0.0, _shot_timer - delta)
 		stun_left = maxf(0.0, stun_left - delta)

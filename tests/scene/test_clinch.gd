@@ -216,7 +216,7 @@ func test_the_grab_makes_a_shield_and_draws_the_sidearm() -> void:
 	assert_false(w.data.sidearm, "on your feet after it, the gun you had comes back")
 
 
-func test_the_throw_tumbles_and_breaks_him_on_the_wall() -> void:
+func test_the_throw_breaks_him_on_a_hard_wall_for_an_execution() -> void:
 	var c: PlayerClinch = player.clinch
 	# Facing the wall-run wall (its face at x = -8.75), 3.75 m off it.
 	player.global_position = Vector3(-5.0, 0.0, 6.0)
@@ -228,7 +228,6 @@ func test_the_throw_tumbles_and_breaks_him_on_the_wall() -> void:
 	await _rb()
 	assert_eq(c.phase, PlayerClinch.Phase.HOLD)
 	await wait_physics_frames(6)
-	var crunches: int = Enemy.crunches
 	await _rb()
 	assert_eq(c.phase, PlayerClinch.Phase.HOLD, "the wind-up first: he's still in your hand")
 	assert_gt(c.coil_amount(), 0.0, "coiling")
@@ -251,11 +250,21 @@ func test_the_throw_tumbles_and_breaks_him_on_the_wall() -> void:
 		await wait_physics_frames(1)
 		var up: Vector3 = held.body.head_position() - held.body.bone_position(&"hips")
 		most_tilt = maxf(most_tilt, rad_to_deg(up.angle_to(Vector3.UP)))
-		if Enemy.crunches > crunches:
+		if held.tumble.walls_hit > 0:
 			break
-	assert_gt(most_tilt, 60.0, "he turns over in the air (%.0f°)" % most_tilt)
-	assert_eq(Enemy.crunches, crunches + 1, "he breaks on what he hits")
-	assert_false(held.alive, "and it kills him")
+	assert_eq(held.tumble.walls_hit, 1, "into the wall")
+	assert_gt(held.tumble.worst, 45.0, "hard (%.0f)" % held.tumble.worst)
+	assert_true(held.alive, "a plain throw doesn't kill a fresh man")
+	for k: int in 300:
+		await wait_physics_frames(1)
+		var up: Vector3 = held.body.head_position() - held.body.bone_position(&"hips")
+		most_tilt = maxf(most_tilt, rad_to_deg(up.angle_to(Vector3.UP)))
+		if held.tumble.is_broken():
+			break
+	assert_gt(most_tilt, 50.0, "he goes down (%.0f°)" % most_tilt)
+	assert_true(held.tumble.is_broken(), "and doesn't get up again")
+	assert_false(held.has_gun)
+	assert_true(PlayerExecution.is_broken(held), "yours to execute")
 
 
 func test_the_launch_springs_you_up_and_leaves_him_down() -> void:
@@ -280,7 +289,8 @@ func test_the_launch_springs_you_up_and_leaves_him_down() -> void:
 		air = maxf(air, player.dive_air_time())
 		if k == 20:
 			assert_true(held.launched, "face-down on the floor")
-			assert_lt(held.body.global_basis.y.dot(Vector3.UP), 0.5, "flat on his face")
+			var spine: Vector3 = held.body.head_position() - held.body.bone_position(&"hips")
+			assert_lt(spine.normalized().y, 0.5, "flat on his face")
 		if not player.in_dive_stance() or (air > 0.3 and player.dive_air_time() == 0.0):
 			break
 	assert_gt(top, 2.2, "a high arc (%.2f m)" % top)
