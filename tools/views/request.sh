@@ -1,6 +1,7 @@
 #!/bin/bash
 # Run via Views on an isolated recording branch. Game files are unchanged.
 set -euo pipefail
+export GRAFT_FIXED_FPS=24
 w=$(mktemp -d)
 if command -v ffmpeg >/dev/null; then
     ff=ffmpeg
@@ -45,8 +46,8 @@ func _setup() -> void:
 	enemy.position = p.global_position + Vector3(sin(0.45), 0, -cos(0.45)) * 1.42
 	scene.add_child(enemy)
 	enemy.face(-0.45)
-	scene.overboard.connect(func(_e: Enemy) -> void: print("CLEAR ", frame))
-	scene.splash.connect(func(at: Vector3) -> void: print("SPLASH ", frame, " ", at))
+	scene.overboard.connect(func(_e: Enemy) -> void: print("CLEAR ", frame, " voice pitch ", _e.mouth.pitch_scale, " alive ", _e.alive, " ms ", TimeControl.now_ms()))
+	scene.splash.connect(func(at: Vector3) -> void: print("SPLASH ", frame, " ", at, " ms ", TimeControl.now_ms()))
 	if scene._report:
 		scene._report.hide()
 	active = true
@@ -61,8 +62,8 @@ func _process(_delta: float) -> void:
 	if frame in [16, 85]:
 		Input.action_release(&"clinch")
 	if frame == 41:
-		Input.action_press(&"move_forward")
-	if frame == 67:
+		Input.action_press(&"move_forward", 0.5)
+	if (frame > 41 and p.global_position.x >= 15.15) or frame == 67:
 		Input.action_release(&"move_forward")
 	var yaw := lerpf(-0.45, -PI * 0.5, smoothstep(28, 44, frame))
 	var pitch := lerpf(-0.06, -0.54, smoothstep(47, 61, frame))
@@ -77,12 +78,12 @@ SCRIPT
 check_shot() {
     timeout 120 godot --headless --fixed-fps 24 --quit-after 165 res://edge.tscn -- --nospawn --god > "$OUT/dry.log" 2>&1
     tail -38 "$OUT/dry.log"
-    grep -q 'spike_ledge' "$OUT/dry.log" && grep -q SPLASH "$OUT/dry.log"
+    grep -q 'spike_ledge' "$OUT/dry.log" && grep -q SPLASH "$OUT/dry.log" && grep -q "kills 1" "$OUT/dry.log"
 }
 if ! check_shot; then
     # Fallback to the placement in test_freighter's over-the-edge regression.
     cp "$OUT/dry.log" "$OUT/first.log"
-    sed -i -e 's/14.1, 0.04, 3.4/14.1, 0.04, -7.0/' -e 's/-0.45/-1.5707963/g' -e 's/sin(0.45)/1.0/' -e 's/-cos(0.45)/0.0/' -e 's/-0.54/-0.69/' edge.gd
+    sed -i -e 's/forward", 0.5/forward", 1.0/' -e 's/>= 15.15/>= 15.55/' -e 's/14.1, 0.04, 3.4/14.1, 0.04, -7.0/' -e 's/-0.45/-1.5707963/g' -e 's/sin(0.45)/1.0/' -e 's/-cos(0.45)/0.0/' -e 's/-0.54/-0.69/' edge.gd
     check_shot
 fi
 
@@ -111,4 +112,5 @@ for n in [9,25,49,73,89,94,98,102,106,110,115,120,125,130,139,147]:
 with open(out+"/audio.txt","w") as f:
     print(base64.b64encode(open(w+"/audio.wav","rb").read()).decode(),file=f)
 PY
+"$ff" -loglevel error -ss 3.25 -i "$OUT/Deadweight-over-the-edge.mp4" -vf 'setpts=2*PTS' -an -c:v libx264 -crf 17 -pix_fmt yuv420p -movflags +faststart "$OUT/Release-half-speed.mp4"
 ls -lh "$OUT"/*.mp4
