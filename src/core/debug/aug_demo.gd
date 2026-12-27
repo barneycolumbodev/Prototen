@@ -1,11 +1,11 @@
 class_name AugDemo
 extends Node
 ## Cloud screenshots of the Steyr AUG (`-- --demo=aug:<shot>`, tools/screenshot.sh
-## with `--capture-only=Camera3D`). Freezes the game for the shot:
+## with `--capture-only=active`). Freezes the game for the shot:
 ##   hip      the AUG at the hip, a full magazine
 ##   burst    an automatic burst (12 rounds gone from the clear magazine), mid-fire
 ##   raise    halfway to the scope
-##   scope    through the 1.5x scope (the HUD's circle reticle)
+##   scope    through the scope at 1.5x; scope4 at 4x; throw between them
 ##   reload   the old magazine on its way out
 ##   handle   an empty reload, the cocking handle pulled back
 ## The capture waits (group capture_busy) until it has frozen.
@@ -49,9 +49,9 @@ func _physics_process(_delta: float) -> void:
 			w.script_input(false, true)
 			if w.ads_visual() > 0.45:
 				_freeze()
-		"scope":
-			w.script_input(false, true)
-			if _frames > 90:
+		"scope", "scope4", "throw":
+			w.script_input(false, true, false, false, 1 if _frames == 80 and shot != "scope" else 0)
+			if _frames > 110 or (shot == "throw" and w.active_slot().scope_lever > 0.4):
 				_freeze()
 		"reload":
 			if _frames == 40:

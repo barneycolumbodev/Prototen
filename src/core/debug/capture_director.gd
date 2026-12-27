@@ -147,8 +147,9 @@ func _capture_views() -> void:
 		if not _only.is_empty() and view_name not in _only.split(","):
 			continue
 		var men: Array[Node] = await FixedViews.place(get_tree(), v, cam)
-		await _frames(FixedViews.SETTLE)
-		FixedViews.hide_hud(get_tree())
+		await _frames(int(FixedViews.num(v, "settle", FixedViews.SETTLE)))
+		if not v.has("hud"):
+			FixedViews.hide_hud(get_tree())
 		RenderingServer.render_loop_enabled = true
 		await _frames(FixedViews.DRAWN)
 		await RenderingServer.frame_post_draw

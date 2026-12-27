@@ -1,6 +1,16 @@
 """Steyr AUG A1 (Austrian Army StG 77 pattern): 5.56 mm bullpup assault rifle
-with the integral 1.5x scope, the folding vertical foregrip and the clear
-30-round magazine.
+with Steyr's high rail and a 1-8x28 rifle scope in place of the old carry
+handle, the folding vertical foregrip and the clear 30-round magazine.
+
+Owner, 2026-12-27: "make a new scope for the aug ... what people in, like,
+Force Recon Marines ... actually use". The scope is the pattern the Marine
+Corps issues to its infantry and reconnaissance units as the Squad Common
+Optic (a 1-8x28, first focal plane, an illuminated MRAD tree): one forged
+body with its mount, traced from a maker's side photo at 3.90 px/mm (274 mm
+long) and rear and front ones for the depths. `SX(px)` turns that photo's
+columns into metres. The rail is Steyr's own high rail: 16 slots, 20.8 mm
+(0.820") over the stock's comb, 65 mm (2.57") back past the receiver. The
+photos stay out of the repository, and no maker's name is on the model.
 
 Owner brief (2026-11-20): "a really awesome AUG model ... super realistic. If
 you need to look at reference pictures and superimpose them, do that."
@@ -18,13 +28,13 @@ the gun (narrow under the receiver, full at the cheek and magazine well, slim
 grip, slimmer trigger-guard strut and bar) and rounded on every edge. The
 trigger guard encloses the whole hand, as on the real gun. Black-painted
 aluminium receiver with the two lightening slots and the cocking-handle slot,
-the cast carry handle and the 1.5x scope on it (hex adjuster caps top and
-bottom, recessed objective and eyepiece glass). Ribbed barrel, gas block with
+the high rail, the 1-8x28 scope. Ribbed barrel, gas block with
 its regulator, the three-prong flash hider on its nut, the hinged vertical
 foregrip on the barrel. Crossbolt safety, takedown button, ejection port (open
 on the right with the bolt behind it, covered by the strip on the left),
 magazine catch behind the well, butt plate seam, both sling swivels, the
-big trigger.
+big trigger. Since 2026-12-27 the cast carry handle and the 1.5x scope the
+trace shows are gone (`--overlay` differs there); see build_rail, build_scope.
 
 The magazine is clear polymer, so it is three things: the baked floor plate
 and top (`magazine`), a see-through shell (`mag_shell`, no bake; the game
@@ -53,6 +63,8 @@ the grip. Units: metres.
 Run:
   tools/blender.sh raw_assets/weapons/aug/build.py --out assets/weapons/aug/aug.gltf --tex 4096 \
       --preview docs/previews/aug.png
+      --maps <scratch>/aug_maps     (the scope's finish; without it the scope is one flat black)
+  The finish alone, over kept maps: finish.py --maps <dir> --tex assets/weapons/aug/textures
   Fast look at the procedural HIGH model (no bake): --preview /tmp/aug.png [--only side,fp] [--fast]
   Photo match: --overlay /tmp/aug_overlay.png --photo <path to the reference photo>
 """
@@ -76,6 +88,7 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="", help=".gltf path; enables bake + export")
 ap.add_argument("--tex", type=int, default=4096)
+ap.add_argument("--baked", default="", help="preview this finished .gltf instead of building anything")
 ap.add_argument("--emission-size", type=int, default=512)
 ap.add_argument("--preview", default="", help="preview stem; renders <stem>_<shot>.png")
 ap.add_argument("--samples", type=int, default=96)
@@ -85,6 +98,9 @@ ap.add_argument("--fast", action="store_true", help="coarse sculpt and few sampl
 ap.add_argument("--overlay", default="", help="render the left view for the photo match to this png")
 ap.add_argument("--hide", default="", help="comma list of objects to hide in previews")
 ap.add_argument("--low-tris", type=int, default=4600, help="stock triangles in LOW")
+ap.add_argument("--scope-tris", type=int, default=1300, help="scope body triangles in LOW")
+ap.add_argument("--count", action="store_true", help="print LOW's triangles part by part and stop")
+ap.add_argument("--maps", default="", help="scratch folder for the maps finish.py works from (never committed)")
 args = ap.parse_args(argv)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -102,11 +118,11 @@ M_STOCK_WORN = mat("olive_polymer_worn", OLIVE, 0.5, 0.0, wear=(0.15, 0.155, 0.1
                    bump_scale=2600, bump_strength=0.10)
 # Black paint over cast aluminium. The edge-wear mask (pointiness) spreads across the big flat faces
 # of these sparse hard-surface meshes, so the wear here is only a slightly lighter, smoother black;
-# the scope tube (dense mesh) keeps its rubbed-through edges.
+# the scope and its rail get a real finish afterwards (finish.py).
 M_ALU = mat("black_paint_alu", (0.014, 0.014, 0.016), 0.5, 0.1, wear=(0.075, 0.075, 0.08), wear_rough=0.38,
             bump_scale=1700, bump_strength=0.05)
-M_SCOPE = mat("scope_black", (0.016, 0.016, 0.018), 0.36, 0.4, wear=(0.56, 0.56, 0.58), wear_rough=0.25,
-              bump_scale=1500, bump_strength=0.04)
+M_SCOPE = mat("scope_anodised", (0.022, 0.022, 0.023), 0.50, 0.55)      # finished by finish.py
+M_KNURL = mat("scope_rubbed", (0.022, 0.022, 0.023), 0.46, 0.55)         # rings, caps, fin: what fingers turn
 M_STEEL = mat("phosphate_steel", (0.020, 0.020, 0.022), 0.55, 0.6, wear=(0.09, 0.09, 0.095), wear_rough=0.36,
               brushed=0.03, bump_scale=1400, bump_strength=0.05)
 M_BRIGHT = mat("bright_steel", (0.50, 0.50, 0.52), 0.25, 1.0, brushed=0.04)
@@ -119,7 +135,7 @@ M_PAINT = mat("index_paint", (0.82, 0.80, 0.74), 0.6, 0.0)
 M_REDPAINT = mat("red_paint", (0.60, 0.03, 0.02), 0.55, 0.0)
 M_BRASS = mat("brass", (0.80, 0.58, 0.28), 0.26, 1.0)
 M_COPPER = mat("copper_jacket", (0.72, 0.38, 0.22), 0.3, 1.0)
-MATERIALS = [M_STOCK, M_STOCK_WORN, M_ALU, M_SCOPE, M_STEEL, M_BRIGHT, M_BORE, M_BLACKPOLY, M_LENS, M_MARK,
+MATERIALS = [M_STOCK, M_STOCK_WORN, M_ALU, M_SCOPE, M_KNURL, M_STEEL, M_BRIGHT, M_BORE, M_BLACKPOLY, M_LENS, M_MARK,
              M_PAINT, M_REDPAINT, M_BRASS, M_COPPER]
 
 
@@ -179,22 +195,26 @@ GUARD_OPENING = [
 ]
 # Strut and bar centre line (where the guard is slim).
 GUARD_LINE = [(1649, 1262), (1772, 1414), (1848, 1505), (1927, 1595), (1955, 1636), (1990, 1645), (2085, 1645)]
-# Cast carry handle under the scope: both legs, base on the receiver; then its window.
-BRIDGE_OUTLINE = [
-    (1548, 690), (1552, 704), (1525, 735), (1460, 790), (1400, 840), (1365, 862), (1335, 880), (1330, 945),
-    (1962, 945), (1964, 872), (1975, 836), (2000, 800), (2040, 766), (2090, 736), (2140, 713), (2190, 700),
-    (2200, 690),
-]
-BRIDGE_WINDOW = [(1630, 738), (1972, 740), (1888, 922), (1860, 934), (1460, 932), (1445, 908), (1446, 893)]
 TRIGGER = [(1872, 1170), (1900, 1170), (1893, 1195), (1888, 1225), (1895, 1255), (1910, 1281), (1902, 1291),
            (1880, 1278), (1863, 1247), (1858, 1212), (1864, 1184)]
 MAG_CATCH = [(2952, 1358), (3008, 1378), (3050, 1415), (3075, 1432), (3100, 1428), (3122, 1404), (3112, 1392),
              (3060, 1380)]
 
 # Derived dimensions (metres).
-SCOPE_Z = PZ(665)                       # scope axis, 69.7 mm over the bore
-SCOPE_R = 0.0141
-SCOPE_X0, SCOPE_X1 = PX(2550), PX(1555)  # eyepiece end / objective end
+RAIL_Z = PZ(902) + 0.0208                # top of the high rail: 0.820" over the comb
+RAIL_X0, RAIL_X1 = PX(1960) - 0.0653, 0.0830
+SCOPE_Z = RAIL_Z + 0.0355                # scope axis, 76.6 mm over the bore
+SCOPE_PX = 3.90                          # the scope photo's pixels per millimetre
+SCOPE_X1 = 0.1195                        # objective end; the eyepiece comes out at -0.1546
+
+
+def SX(px):
+    """Scope photo column (407 objective end, 1476 eyepiece end) -> x."""
+    return SCOPE_X1 - (px - 407) / SCOPE_PX / 1000.0
+
+
+SCOPE_X0 = SX(1476)
+OCULAR_X, OCULAR_R = SCOPE_X0 + 0.0052, 0.0168   # the eyepiece glass (equipment_finish.gd OCULARS)
 REC_X0, REC_X1 = PX(1960), PX(1250)      # receiver: into the stock / front face
 REC_ZB, REC_ZT = PZ(1090), PZ(935)       # receiver bottom / top between the handle legs
 REC_HW = 0.0190
@@ -224,6 +244,22 @@ def part(name):
 
 def hi():
     return hs.D["text"]
+
+
+def _small_pins(make):
+    """Pins and screw heads a few millimetres across need no more than 12 sides in the game."""
+    def cyl(name, radius, *a, **k):
+        full = hs.nverts
+        if radius < 0.0062 and not hi():
+            hs.nverts = lambda n: 12
+        try:
+            return make(name, radius, *a, **k)
+        finally:
+            hs.nverts = full
+    return cyl
+
+
+hs.cyl_y, hs.cyl_z = _small_pins(hs.cyl_y), _small_pins(hs.cyl_z)
 
 
 def finish(ob, m, **kw):
@@ -532,58 +568,242 @@ def build_receiver():
     # Barrel locking flange on the front face.
     finish(hs.section("rec_flange", rrect(0.0172, PZ(1150), REC_ZT - 0.002, 0.004, 0.004, n), REC_X1 - 0.0010,
                       REC_X1 + 0.0045), M_STEEL, bevel=0.0006)
-    # Carry handle (cast with the receiver) and its window.
-    br = profile("bridge", BRIDGE_OUTLINE, 0.0170)
-    win = profile("bridge_window", BRIDGE_WINDOW, 0.04)
-    hs.cut(br, win)
-    finish(br, M_ALU, bevel=0.0014, angle=40)
-    # Front sling swivel on the handle's front leg.
-    sx, sz = P(1335, 870)
-    finish(hs.cyl_y("front_swivel_boss", 0.0045, 0.0060, (sx + 0.003, 0.0105, sz), verts=20), M_STEEL, bevel=0.0006)
-    d_ring("front_swivel_ring", (sx - 0.0045, 0.0140, sz + 0.0060), 0.0090, 0.0014, (PI / 2, 0, math.radians(-25)),
+    # Front sling swivel, low on the right of the receiver.
+    sx, sz = 0.1105, 0.0040
+    finish(hs.cyl_y("front_swivel_boss", 0.0045, 0.0050, (sx, -REC_HW - 0.0018, sz), verts=20), M_STEEL, bevel=0.0006)
+    d_ring("front_swivel_ring", (sx, -REC_HW - 0.0040, sz - 0.0075), 0.0090, 0.0014, (PI / 2, 0, math.radians(8)),
            M_STEEL)
     # Markings on the left of the receiver.
     yl = REC_HW + 0.00005
-    text("mark_model", "AUG", 0.0052, (PX(1900), yl, PZ(1076)), (PI / 2, 0, PI))
+    text("mark_model", "AUG", 0.0036, (PX(1900), yl, PZ(1079)), (PI / 2, 0, PI))
     text("mark_serial", "GRF 77 0412", 0.0030, (PX(1760), yl, PZ(1080)), (PI / 2, 0, PI))
     text("mark_right", "GRAFT ARMS  5,56", 0.0030, (PX(1600), -yl, PZ(1080)), (PI / 2, 0, 0))
 
 
+def build_rail():
+    """Steyr's high rail: a plain milled block screwed to the receiver from below, its tail floating over the stock."""
+    t = RAIL_Z
+    prof = [(-0.0078, t), (0.0078, t), (0.0106, t - 0.0028), (0.0106, t - 0.0044), (0.0080, t - 0.0070),
+            (-0.0080, t - 0.0070), (-0.0106, t - 0.0044), (-0.0106, t - 0.0028)]
+    rail = hs.section("rail_top", prof, RAIL_X0, RAIL_X1)
+    n = 16
+    for i in range(n):
+        x = RAIL_X1 - 0.0062 - i * 0.0100
+        if MOUNT_X0 + 0.004 < x < MOUNT_X1 - 0.004:
+            continue                       # under the scope's mount
+        hs.cut(rail, hs.box(f"rail_slot{i}", (0.00535, 0.03, 0.0060), (x, 0, t)))
+    finish(rail, M_ALU, bevel=0.0003)
+    # The block on the receiver: shoulders sloping up to the rail, the front raked down to the receiver.
+    front = RAIL_X1 + 0.0170
+    block = hs.section("rail_block", [(-0.0160, REC_ZT - 0.001), (0.0160, REC_ZT - 0.001), (0.0160, REC_ZT + 0.0035),
+                                      (0.0082, t - 0.0092), (0.0082, t - 0.0055), (-0.0082, t - 0.0055),
+                                      (-0.0082, t - 0.0092), (-0.0160, REC_ZT + 0.0035)], REC_X0 - 0.0005, front)
+    hs.cut(block, hs.side_profile("rail_rake", [(RAIL_X1 - 0.0008, t), (front + 0.010, t), (front + 0.010, REC_ZT + 0.0012),
+                                                (front - 0.0010, REC_ZT + 0.0012), (RAIL_X1 - 0.0008, t - 0.0066)], 0.05))
+    finish(block, M_ALU, bevel=0.0008)
+    # The tail over the stock: a beam under the rail, undercut to a thin end.
+    tail = hs.side_profile("rail_tail", [(REC_X0 + 0.004, t - 0.0060), (RAIL_X0 + 0.0004, t - 0.0060),
+                                         (RAIL_X0 + 0.0010, t - 0.0088), (RAIL_X0 + 0.0120, t - 0.0112),
+                                         (REC_X0 + 0.004, t - 0.0124)], 0.0164)
+    finish(tail, M_ALU, bevel=0.0007)
+    if hi():
+        for i in (*range(5), 14, 15):
+            text(f"rail_no{i}", str(i + 1), 0.0024, (RAIL_X1 - 0.0118 - i * 0.0100, 0.0012, t + 0.00005), (0, 0, PI / 2 * 3),
+                 m=M_PAINT, extrude=0.00005)
+        for x in (0.066, 0.012):
+            finish(hs.cyl_z(f"rail_screw{x}", 0.0030, 0.0010, (x, 0, t - 0.0034), verts=20), M_STEEL, bevel=0.0003)
+
+
+# The scope's body: one forging. Radii in metres against the photo's columns.
+TUBE_R = ((407, 0.0190), (505, 0.0190), (520, 0.0188), (565, 0.0164), (600, 0.01615), (1180, 0.01615))
+TURRET_X = SX(806)
+BATTERY = (SCOPE_X1 - 0.0865, SCOPE_X1 - 0.0180, -0.0278, -0.0168, 0.0114)   # x0, x1, y, z, r
+MOUNT_X0, MOUNT_X1 = SX(1107), SX(770)
+
+
+def cyl_sdf(a, b, r, along, lo, hi_):
+    """A cylinder in the plane (a, b) with flat ends, edges broken 1 mm."""
+    return rinter(np.sqrt(a * a + b * b) - r, np.maximum(F32(lo) - along, along - F32(hi_)), 0.0010)
+
+
+def smin(a, b, k):
+    h = np.maximum(F32(k) - np.abs(a - b), 0.0) / F32(k)
+    return np.minimum(a, b) - h * h * F32(k * 0.25)
+
+
+def scope_f(x, y, z):
+    z = z - F32(SCOPE_Z)
+    xs = [SX(p) for p, _ in TUBE_R][::-1]
+    rs = [r for _, r in TUBE_R][::-1]
+    rad = sum(np.interp(np.asarray(x, np.float64) + k * 0.0012, xs, rs) for k in range(-3, 4)).astype(F32) / F32(7)
+    rr = np.sqrt(y * y + z * z)
+    f = rinter(rr - rad, np.maximum(F32(SX(1172)) - x, x - F32(SCOPE_X1)), 0.0010)
+    tx = x - F32(TURRET_X)
+    # Turret saddle: a wider, squarer middle, the elevation tower and the two side bosses blended into it.
+    f = smin(f, rinter(np.sqrt(tx * tx * F32(0.72) + y * y) - F32(0.0170), np.maximum(F32(-0.0150) - z, z - F32(0.0165)), 0.003),
+             0.0060)
+    f = smin(f, cyl_sdf(tx, y, 0.0162, z, 0.0, 0.0242), 0.0050)
+    f = smin(f, cyl_sdf(tx, z + F32(0.0015), 0.0128, y, 0.0, 0.0232), 0.0060)
+    f = smin(f, cyl_sdf(tx, z + F32(0.0025), 0.0142, -y, 0.0, 0.0252), 0.0060)
+    # The battery tube, low on the right, and the web that carries it.
+    bx0, bx1, by, bz, br = BATTERY
+    bat = rinter(np.sqrt((y - F32(by)) ** 2 + (z - F32(bz)) ** 2) - F32(br) + F32(0.0050) * ss(bx0 + 0.012, bx0, x),
+                 np.maximum(F32(bx0) - x, x - F32(bx1)), 0.0015)
+    web = rinter(np.abs((y - F32(by * 0.55)) * F32(0.57) - (z - F32(bz * 0.55)) * F32(0.82)) - F32(0.0055),
+                 np.maximum(np.maximum(F32(bx0 + 0.006) - x, x - F32(bx1 - 0.010)),
+                            np.sqrt((y - F32(by * 0.55)) ** 2 + (z - F32(bz * 0.55)) ** 2) - F32(0.0120)), 0.0015)
+    f = smin(f, smin(bat, web, 0.0050), 0.0040)
+    # Two posts down to the base plate; daylight between them.
+    base = rinter(np.abs(y) - F32(0.0098), np.maximum(np.maximum(F32(MOUNT_X0 + 0.0040) - x, x - F32(MOUNT_X1 - 0.0025)),
+                                                       np.abs(z + F32(0.0266)) - F32(0.0032)), 0.0008)
+    post = np.minimum(np.maximum(F32(SX(885)) - x, x - F32(SX(782))), np.maximum(F32(SX(1100)) - x, x - F32(SX(1046))))
+    post = rinter(np.abs(y) - F32(0.0088), np.maximum(post, np.maximum(F32(-0.0270) - z, z)), 0.0012)
+    f = smin(f, smin(base, post, 0.0030), 0.0025)
+    # Bored out at the front: threads inside, the glass well back.
+    f = np.maximum(f, -np.maximum(rr - F32(0.0168), F32(SCOPE_X1 - 0.0120) - x))
+    f = np.maximum(f, -np.maximum(rr - F32(0.0145), F32(SCOPE_X1 - 0.0150) - x))
+    if hi():
+        f = np.maximum(f, -np.maximum(np.abs(np.mod(x, F32(0.0012)) - F32(0.0006)) - F32(0.0003),
+                                      np.maximum(np.abs(rr - F32(0.0168)) - F32(0.0004), F32(SCOPE_X1 - 0.0115) - x)))
+        # The machined step round the elevation tower, the seam round the battery tube.
+        f = np.maximum(f, -np.maximum(np.abs(z - F32(0.0196)) - F32(0.00025), F32(0.0157) - np.sqrt(tx * tx + y * y)))
+        f = np.maximum(f, -np.maximum(np.abs(x - F32(bx1 - 0.0085)) - F32(0.0003),
+                                      F32(br - 0.0005) - np.sqrt((y - F32(by)) ** 2 + (z - F32(bz)) ** 2)))
+    return f
+
+
+SCOPE_LO = (SX(1190), -0.041, SCOPE_Z - 0.0335)
+SCOPE_HI = (SCOPE_X1 + 0.002, 0.026, SCOPE_Z + 0.027)
+
+
+def scope_body_mesh(name, h):
+    lo = tuple(v + h * f for v, f in zip(SCOPE_LO, (0.371, 0.413, 0.297)))
+    grid = sdf.Grid(lo, SCOPE_HI, h)
+    m = sdf.Model()
+    m.add(FnPrim(SCOPE_LO, SCOPE_HI, scope_f))
+    me = sdf.to_mesh(name, m.evaluate(grid), grid)
+    ob = hs.link(bpy.data.objects.new(name, me))
+    me.materials.append(M_SCOPE)
+    me.shade_smooth()
+    PART_OF[ob.name] = "body"
+    return ob
+
+
+def lobed(r, depth, lobes, per, sharp):
+    """A turned ring's cross-section with `lobes` grooves round it."""
+    pts = []
+    for i in range(lobes * per):
+        a = 2 * PI * i / (lobes * per)
+        g = (0.5 + 0.5 * math.cos(a * lobes)) ** sharp
+        pts.append(((r - depth * g) * math.cos(a), SCOPE_Z + (r - depth * g) * math.sin(a)))
+    return pts
+
+
+def scalloped_cap(name, axis, centre, r, h, lobes, m):
+    """A turret cap: a disc with shallow finger grooves round its rim (`axis` "z" or "y")."""
+    ob = hs.section(name, [(p, q - SCOPE_Z) for p, q in lobed(r, 0.0009, lobes, 6 if hi() else 2, 3.0)], 0.0, h)
+    ob.data.transform(Matrix.Rotation(-PI / 2, 4, "Y") if axis == "z" else Matrix.Rotation(PI / 2 * (1 if h > 0 else 1), 4, "Z"))
+    ob.data.transform(Matrix.Translation(centre))
+    return finish(ob, m, bevel=0.0007 if hi() else 0, angle=50)
+
+
+def on_tube(name, body, size, x, r, deg, m=M_PAINT):
+    """Lettering round the scope: `deg` above the left side, up = round the tube."""
+    a = math.radians(deg)
+    ob = text(name, body, size, (x, r * math.cos(a), SCOPE_Z + r * math.sin(a)), (0, 0, 0), m=m, extrude=0.00006)
+    if ob:
+        ob.rotation_euler = (Matrix.Rotation(a, 3, "X") @ Matrix.Rotation(PI, 3, "Z") @ Matrix.Rotation(PI / 2, 3, "X")).to_euler()
+    return ob
+
+
 def build_scope():
+    """The 1-8x28's turned and added parts; the forged body is scope_body_mesh."""
     z = SCOPE_Z
-    x0, x1 = SCOPE_X0, SCOPE_X1
-    ep = x0 + 0.0075                      # eyepiece ring front
-    ob = x1 - 0.0095                      # objective bell rear
-    prof = [(x0 + 0.0040, 0.0), (x0 + 0.0040, 0.0118), (x0, 0.0122), (x0, 0.0146), (x0 + 0.0006, 0.0152),
-            (ep, 0.0152), (ep + 0.0006, SCOPE_R), (ob - 0.0006, SCOPE_R), (ob, 0.0153), (x1 - 0.0007, 0.0153),
-            (x1, 0.0146), (x1, 0.0124), (x1 - 0.0050, 0.0120), (x1 - 0.0050, 0.0)]
-    tube = hs.lathe_x("scope_tube", prof, verts=48 if hi() else 24)
-    tube.location = (0, 0, z)
-    finish(tube, M_SCOPE, bevel=0.0004, angle=30)
-    finish(hs.cyl_x("eyepiece_glass", 0.0118, x0 + 0.0039, x0 + 0.0042, verts=40 if hi() else 20, z=z), M_LENS,
-           bevel=0, smooth=True)
-    finish(hs.cyl_x("objective_glass", 0.0120, x1 - 0.0053, x1 - 0.0049, verts=40 if hi() else 20, z=z), M_LENS,
-           bevel=0, smooth=True)
-    # Adjuster caps: hex on top (elevation), hex nut underneath.
-    cx = PX(1830)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.0080, depth=0.0110, location=(cx, 0, z + SCOPE_R - 0.0010))
-    top = bpy.context.active_object
-    top.name = "scope_cap_top"
-    finish(top, M_SCOPE, bevel=0.0009, angle=30)
-    finish(hs.cyl_z("scope_cap_dome", 0.0058, 0.0024, (cx, 0, z + SCOPE_R + 0.0055), verts=28), M_SCOPE,
-           bevel=0.0010)
-    bpy.ops.mesh.primitive_cylinder_add(vertices=6, radius=0.0072, depth=0.0110,
-                                        location=(cx - 0.001, 0, z - SCOPE_R - 0.0030), rotation=(0, 0, PI / 6))
-    bot = bpy.context.active_object
-    bot.name = "scope_cap_bottom"
-    finish(bot, M_SCOPE, bevel=0.0008, angle=30)
-    finish(hs.cyl_z("scope_cap_stud", 0.0030, 0.0030, (cx - 0.001, 0, z - SCOPE_R - 0.0098), verts=16), M_STEEL,
-           bevel=0.0004)
-    # The "H" adjustment mark on the left of the tube, white-filled.
-    text("scope_h", "<- H ->", 0.0042, (cx + 0.0105, SCOPE_R + 0.0001, z - 0.0040), (PI / 2, 0, PI), m=M_PAINT,
-         extrude=0.00008)
-    text("scope_mag", "1,5x", 0.0034, (PX(2330), -(SCOPE_R + 0.0001), z - 0.0030), (PI / 2, 0, 0), m=M_PAINT,
-         extrude=0.00008)
+    seg = 72 if hi() else 36
+
+    def turned(name, prof, m=M_SCOPE, bevel=0.0003, verts=None):
+        ob = hs.lathe_x(name, prof, verts=(verts or seg) if hi() else (verts or seg) * 2)
+        ob.location = (0, 0, z)
+        return finish(ob, m, bevel=bevel if hi() else 0, angle=30)
+
+    x0 = SCOPE_X0
+    # LOW leaves the shallow grooves to the normal map.
+    # Eyepiece: a soft lip, the glass set back behind a dark step, the focus ring, the grooves before the zoom ring.
+    lip = [(OCULAR_X, 0.0), (OCULAR_X, OCULAR_R), (x0 + 0.0030, 0.0171), (x0 + 0.0008, 0.0184), (x0, 0.0190),
+           (x0 + 0.0003, 0.0199), (x0 + 0.0016, 0.0206)]
+    if hi():
+        lip.insert(3, (x0 + 0.0028, 0.0180))
+        turned("scope_eye", lip + [(SX(1457), 0.0208), (SX(1457), 0.0202), (SX(1437), 0.0202), (SX(1437), 0.0209),
+                                   (SX(1427), 0.0209), (SX(1426), 0.0201), (SX(1423), 0.0201), (SX(1422), 0.0214),
+                                   (SX(1399), 0.0216), (SX(1398), 0.0206), (SX(1392), 0.0206), (SX(1392), 0.0)])
+    else:
+        turned("scope_eye", lip[:2] + lip[3:] + [(SX(1422), 0.0214), (SX(1392), 0.0216), (SX(1390), 0.0)])
+    if hi():
+        finish(hs.section("scope_focus", lobed(0.0212, 0.0008, 44, 6, 1.0), SX(1456), SX(1438)), M_KNURL, bevel=0.0002)
+    finish(hs.cyl_x("eyepiece_glass", OCULAR_R, OCULAR_X - 0.0004, OCULAR_X, verts=48, z=z), M_LENS, bevel=0, smooth=True)
+    # Zoom ring: broad flutes, the throw fin standing on it, the numbered cone in front.
+    ring = hs.section("scope_zoom", lobed(0.0220, 0.0012, 26, 10 if hi() else 4, 2.2), SX(1391), SX(1184))
+    finish(ring, M_KNURL, bevel=0.0006 if hi() else 0, angle=50)
+    fin = hs.side_profile("scope_fin", [(SX(1362), z + 0.0205), (SX(1352), z + 0.0230), (SX(1341), z + 0.0284),
+                                        (SX(1334), z + 0.0290), (SX(1250), z + 0.0290), (SX(1241), z + 0.0284),
+                                        (SX(1222), z + 0.0232), (SX(1206), z + 0.0205)], 0.0066)
+    finish(fin, M_KNURL, bevel=0.0012, angle=25)
+    turned("scope_cone", [(SX(1185), 0.0), (SX(1185), 0.0216)] + ([(SX(1181), 0.0215)] if hi() else [])
+           + [(SX(1158), 0.0180), (SX(1150), 0.01625), (SX(1150), 0.0)])
+    if hi():
+        for n, deg in (("1", 118), ("1.5", 98), ("2", 78), ("3", 57), ("4", 36), ("5", 18), ("6", 0), ("7", -18), ("8", -36)):
+            on_tube(f"zoom_{n}", n, 0.0034, SX(1170), 0.01995, deg)
+    index = hs.side_profile("scope_index", [(SX(1150), z + 0.0155), (SX(1150), z + 0.0176), (SX(1138), z + 0.0176),
+                                            (SX(1116), z + 0.0160), (SX(1116), z + 0.0155)], 0.0050)
+    finish(index, M_SCOPE, bevel=0.0004)
+    finish(hs.box("scope_index_dot", (0.0040, 0.0016, 0.0002), (SX(1143.5), 0, z + 0.0177)), M_PAINT, bevel=0)
+    # Objective: the glass deep in its threads.
+    finish(hs.cyl_x("objective_glass", 0.0145, SCOPE_X1 - 0.0152, SCOPE_X1 - 0.0148, verts=40, z=z), M_LENS, bevel=0,
+           smooth=True)
+    # Turret caps: elevation (two scalloped discs with a gap), windage on the right, the brightness dial on the left.
+    scalloped_cap("cap_elev_low", "z", (TURRET_X, 0, z + 0.0240), 0.0172, 0.0036, 20, M_KNURL)
+    scalloped_cap("cap_elev", "z", (TURRET_X, 0, z + 0.0283), 0.0172, 0.0050, 20, M_KNURL)
+    finish(hs.cyl_z("cap_elev_core", 0.0160, 0.0060, (TURRET_X, 0, z + 0.0275), verts=40), M_SCOPE, bevel=0)
+    scalloped_cap("cap_wind", "y", (TURRET_X, -0.0248, z - 0.0025), 0.0165, -0.0072, 20, M_KNURL)
+    dial = hs.section("cap_dial", [(p, q - SCOPE_Z) for p, q in lobed(0.0140, 0.0006, 40, 4 if hi() else 1, 1.0)], 0.0, 0.0072)
+    dial.data.transform(Matrix.Rotation(PI / 2, 4, "Z"))
+    dial.data.transform(Matrix.Translation((TURRET_X, 0.0228, z - 0.0015)))
+    finish(dial, M_KNURL, bevel=0.0005 if hi() else 0, angle=50)
+    if hi():
+        for i, n in enumerate("012345678"):
+            a = math.radians(150 - i * 24)
+            text(f"dial_{n}", n, 0.0023, (TURRET_X - 0.0106 * math.cos(a), 0.0301, z - 0.0015 + 0.0106 * math.sin(a)),
+                 (PI / 2, 0, PI), m=M_PAINT, extrude=0.00006)
+        text("scope_mark", "1-8x28  MRAD", 0.0036, (SX(640), TUBE_R[4][1] + 0.00005, z - 0.0050), (PI / 2, 0, PI), m=M_SCOPE,
+             extrude=0.00025)
+    # Battery cap: two knurled rings and a coin slot.
+    bx0, bx1, by, bz, br = BATTERY
+    cap = hs.lathe_x("battery_cap", [(bx1 - 0.0004, 0.0), (bx1 - 0.0004, 0.0118), (bx1 + 0.0040, 0.0118), (bx1 + 0.0043, 0.0110),
+                                     (bx1 + 0.0049, 0.0110), (bx1 + 0.0052, 0.0118), (bx1 + 0.0098, 0.0118), (bx1 + 0.0108, 0.0106),
+                                     (bx1 + 0.0108, 0.0)] if hi() else
+                     [(bx1 - 0.0004, 0.0), (bx1 - 0.0004, 0.0118), (bx1 + 0.0098, 0.0118), (bx1 + 0.0108, 0.0106),
+                      (bx1 + 0.0108, 0.0)], verts=48)
+    cap.location = (0, by, z + bz)
+    if hi():
+        hs.cut(cap, hs.box("battery_slot", (0.0030, 0.0160, 0.0016), (bx1 + 0.0108, by, z + bz), rot=(math.radians(35), 0, 0)))
+    finish(cap, M_KNURL, bevel=0.0003 if hi() else 0)
+    # Mount: the clamp over the rail, two throw levers on the right, their nuts on the left.
+    t = RAIL_Z
+    finish(hs.box("mount_plate", (MOUNT_X1 - MOUNT_X0, 0.0300, 0.0064), ((MOUNT_X0 + MOUNT_X1) / 2, 0, t + 0.0033)), M_SCOPE,
+           bevel=0.0007)
+    for sy in (1, -1):
+        jaw = hs.section(f"mount_jaw{sy}", [(sy * 0.0110, t + 0.0010), (sy * 0.0150, t + 0.0010), (sy * 0.0150, t - 0.0062),
+                                            (sy * 0.0140, t - 0.0070), (sy * 0.0096, t - 0.0070), (sy * 0.0112, t - 0.0046)],
+                         MOUNT_X0, MOUNT_X1)
+        finish(jaw, M_SCOPE, bevel=0.0005)
+    for i, px in enumerate((838, 1040)):
+        x = SX(px)
+        finish(hs.cyl_y(f"mount_nut{i}", 0.0034, 0.0016, (x, 0.0156, t - 0.0010), verts=24), M_STEEL, bevel=0.0004)
+        finish(hs.cyl_y(f"lever_pivot{i}", 0.0056, 0.0075, (x, -0.0184, t - 0.0004), verts=28), M_STEEL, bevel=0.0007)
+        lever = hs.side_profile(f"lever{i}", [(x + 0.0060, t - 0.0062), (x + 0.0060, t + 0.0050), (x - 0.0120, t + 0.0040),
+                                              (x - 0.0250, t + 0.0024), (x - 0.0262, t - 0.0010), (x - 0.0250, t - 0.0040)],
+                                0.0036, y=-0.0190)
+        finish(lever, M_KNURL, bevel=0.0010, angle=25)
 
 
 def build_charging_handle():
@@ -818,13 +1038,17 @@ def build(detail, name):
     if detail is hs.HIGH:
         stock = stock_mesh("stock_high", 0.0011 if args.fast else 0.00055)
         fg = foregrip_mesh("foregrip_high", 0.0008 if args.fast else 0.0004)
+        sc = scope_body_mesh("scope_high", 0.0008 if args.fast else 0.0004)
     else:
         stock = low_sculpt("stock_low", 0.0013, args.low_tris, stock_mesh)
         fg = low_sculpt("foregrip_low", 0.0011, 900, foregrip_mesh)
+        sc = low_sculpt("scope_low", 0.0009, args.scope_tris, scope_body_mesh)
     hs.PARTS.append(stock)
     hs.PARTS.append(fg)
+    hs.PARTS.append(sc)
     build_stock_parts()
     build_receiver()
+    build_rail()
     build_scope()
     build_charging_handle()
     build_front()
@@ -834,6 +1058,12 @@ def build(detail, name):
         ob.select_set(True)
     bpy.context.view_layer.objects.active = hs.PARTS[0]
     bpy.ops.object.convert(target="MESH")
+    if args.count and detail is hs.LOW:
+        parts = sorted(((bakeutil.tri_count(ob), ob.name) for ob in hs.PARTS), reverse=True)
+        for n, ob in parts[:45]:
+            print(f"  {n:6d} {ob}")
+        print(f"aug low: {sum(n for n, _ in parts)} tris, and 3276 in the clear magazine")
+        sys.exit()
     for ob in list(hs.PARTS):
         pid = PART_IDS[PART_OF.get(ob.name, "body")]
         attr = ob.data.attributes.new("part_id", "INT", "FACE")
@@ -1022,6 +1252,10 @@ def render_previews(stem):
         "beauty": ((0.70, 1.05, 0.40), (-0.02, 0, -0.05), 50, 8.0),
         "rear": ((-0.75, 0.75, 0.30), (-0.05, 0, -0.03), 45, 8.0),
         "receiver": ((0.14, 0.40, 0.14), (0.04, 0.0, 0.02), 50, 4.0),
+        "scope_left": ((-0.02, 0.62, 0.10), (-0.02, 0, 0.066), 60, 0.0),
+        "scope_right": ((0.02, -0.60, 0.12), (-0.01, 0, 0.062), 60, 0.0),
+        "scope_rear": ((-0.40, 0.17, 0.19), (-0.05, 0.0, 0.066), 60, 0.0),
+        "scope_front": ((0.42, -0.20, 0.14), (0.04, 0.0, 0.066), 55, 0.0),
         "mag": ((-0.10, 0.42, -0.14), (-0.17, 0.0, -0.13), 50, 4.0),
         "grip": ((0.05, -0.42, -0.12), (-0.04, 0.0, -0.08), 50, 4.0),
         "front": ((0.62, 0.30, 0.02), (0.25, 0.0, -0.02), 50, 4.0),
@@ -1068,18 +1302,29 @@ def render_overlay(path):
 # ---------------------------------------------------------------- run
 if args.fast:
     args.samples = min(args.samples, 24)
+if args.count:
+    build(hs.LOW, "aug_low")
 if args.out:
     high = build(hs.HIGH, "aug_high")
     low = build(hs.LOW, "aug_low")
-    bakeutil.unwrap(low, boost={M_SCOPE.name: 1.5, M_ALU.name: 1.35, M_STEEL.name: 1.15, M_STOCK.name: 1.0,
+    bakeutil.unwrap(low, boost={M_SCOPE.name: 1.45, M_KNURL.name: 1.5, M_ALU.name: 1.3, M_STEEL.name: 1.15, M_STOCK.name: 1.0,
                                 M_STOCK_WORN.name: 1.1, M_MARK.name: 1.6, M_PAINT.name: 1.6, M_LENS.name: 0.8,
                                 M_BORE.name: 0.5, M_BLACKPOLY.name: 1.1, M_BRIGHT.name: 1.1},
-                    angle_deg=35.0)
+                    angle_deg=35.0, closeup=lambda c, n, name: 1.5 if c.x < SX(1390) and c.z > RAIL_Z else 1.0)
     tex_dir = os.path.join(os.path.dirname(os.path.abspath(args.out)), "textures")
     explode(high, 1)
     explode(low, 1)
     tex = bakeutil.bake_textures(high, low, MATERIALS, args.tex, tex_dir, "aug", cage=0.0015, ray=0.005,
                                  ao_distance=0.02, grime=0.32, log=print)
+    if args.maps:
+        import shutil
+        import subprocess
+        bakeutil.bake_maps(high, low, MATERIALS, args.tex // 2, args.maps, list(EXPLODE.values()), 0.0015, 0.005)
+        for k in ("basecolor", "orm", "normal"):       # finish.py starts from these, so it can run again
+            shutil.copy(os.path.join(tex_dir, f"aug_{k}.png"), os.path.join(args.maps, f"plain_{k}.png"))
+        subprocess.run(["python3", os.path.join(HERE, "finish.py"), "--maps", args.maps, "--tex", tex_dir], check=True)
+        for im in tex.values():
+            im.reload()
     bpy.data.objects.remove(high)
     explode(low, -1)
     em = tex["emission"]
@@ -1090,13 +1335,14 @@ if args.out:
     extra = add_clear_magazine(objs)
     export(list(objs.values()) + extra, args.out)
     print(f"aug: exported {args.out}")
+if args.out or args.baked:
     if args.preview:
         for ob in list(bpy.data.objects):
             bpy.data.objects.remove(ob)
         g = bpy.data.node_groups.get("glTF Material Output")
         if g:
             bpy.data.node_groups.remove(g)
-        bpy.ops.import_scene.gltf(filepath=args.out)
+        bpy.ops.import_scene.gltf(filepath=args.out or args.baked)
         sh = bpy.data.objects.get("mag_shell")
         if sh:
             sh.data.materials.clear()

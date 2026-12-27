@@ -85,6 +85,9 @@ class Slot:
 	var cyl_target: float = 0.0
 	## Plasma guns: the charge drawn at the emitter.
 	var plasma_fx: PlasmaCharge
+	## Rifle scopes: the stop the zoom ring is thrown to, and where it is on the way there.
+	var scope_stop: int = 0
+	var scope_lever: float = 0.0
 	## The gun's other build (WeaponData.variant), put away. Only the one in the
 	## loadout holds a reference, so the pair can be freed.
 	var alt: Slot
@@ -475,6 +478,9 @@ func select_ammo(step: int) -> void:
 		if mechanism.toggle_underbarrel():
 			_play(&"cant", -5.0)
 		return
+	if step != 0 and data.rifle_scope:
+		throw_zoom()
+		return
 	if step != 0 and data.fuel:
 		igniter_shut = not igniter_shut
 		_play(&"igniter", -4.0)
@@ -542,6 +548,24 @@ func scope_amount() -> float:
 		# transition. Easing twice makes the glass snap open at 30 fps.
 		return clampf(inverse_lerp(0.46, 0.97, ads), 0.0, 1.0)
 	return smoothstep(0.72, 0.96, ads_visual())
+
+
+## Rifle scopes: throws the zoom lever to the next stop (D-pad up).
+func throw_zoom() -> void:
+	var s: Slot = active_slot()
+	s.scope_stop = (s.scope_stop + 1) % maxi(data.rifle_scope.powers.size(), 1)
+	_play(&"zoom", -3.0)
+	Rumble.play(&"light_tap")
+	motion.jolt(Vector3(0.0, 0.0008, 0.0), Vector3(1.6 if s.scope_stop > 0 else -1.6, 0.0, 0.0))
+
+
+## The power its lever is set to, and the true magnification right now (mid-throw too).
+func scope_stop_power() -> float:
+	return data.rifle_scope.power_at(active_slot().scope_stop) if data.rifle_scope else data.optic_magnification
+
+
+func optic_power() -> float:
+	return data.rifle_scope.power_at(active_slot().scope_lever) if data.rifle_scope else data.optic_magnification
 
 
 func rig() -> ViewmodelRig:
@@ -1804,7 +1828,10 @@ func _process(delta: float) -> void:
 		# Shoulder the gun first. Interpolate in log magnification so apparent
 		# image speed eases in and out, even if LT reverses partway through.
 		shoulder = smoothstep(0.0, 0.75, ads)
-		zoom = pow(data.optic_magnification, 0.12 * a + 0.88 * smoothstep(0.43, 1.0, ads))
+		if data.rifle_scope:
+			var lever: Slot = active_slot()
+			lever.scope_lever = move_toward(lever.scope_lever, lever.scope_stop, delta / data.rifle_scope.throw_time)
+		zoom = pow(optic_power(), 0.12 * a + 0.88 * smoothstep(0.43, 1.0, ads))
 		var half: float = deg_to_rad(Settings.vertical_fov) * 0.5
 		_player.fov_scale = atan(tan(half) / zoom) / half
 		look = lerpf(1.0, sens, a) / zoom
