@@ -188,7 +188,6 @@ func _update_sight(b: BowData, c: BowControl) -> void:
 	_sight.set_shader_parameter(&"middle", mid if mid.is_finite() else Vector2.ZERO)
 	_sight.set_shader_parameter(&"bottom", last if last.is_finite() else Vector2.ZERO)
 	_sight.set_shader_parameter(&"bead", ReticleStyle.color(c.w.enemy_amount))
-	_sight.set_shader_parameter(&"strain", c.arrow().color)
 	_sight.set_shader_parameter(&"draw", c.amount)
 	_sight.set_shader_parameter(&"set_amount", 1.0 if c.is_set else 0.0)
 

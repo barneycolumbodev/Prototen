@@ -9,7 +9,8 @@ extends CanvasLayer
 ## (ReticleStyle); the shotgun's is a circle the size of the pattern, a dot
 ## with slugs. A gun with a laser (the MP5) hides the hip reticle while the
 ## dot is on a surface: the dot is the reticle. Guns whose rounds follow the
-## gun (`aim_follows_gun`) draw the reticle where the aim line points.
+## gun (`aim_follows_gun`) draw the reticle where the aim line points. Aiming
+## down a sight hides the reticle (`crosshair_alpha`).
 ## Grenade launchers (the M32A1): a ring at the hip plus a diamond where the
 ## round would land and how far; aimed, the fire control's readout beside the
 ## sight (range, AIRBURST +1.5 m / IMPACT / SAFE inside the arming distance).
@@ -493,12 +494,12 @@ class Reticle:
 		var shadow: Color = Color(0, 0, 0, 0.74 * alpha)
 		if shape == Shape.BOW:
 			_draw_bow(c, col, shadow)
-			if draw_drop.length_squared() > 25.0:
-				# A small pointer opposite the pins marks the measured range.
+			if alpha > 0.01 and draw_drop.length_squared() > 25.0:
+				# From the hip, a small pointer marks the measured range. Aimed, the pins do.
 				var at: Vector2 = c + draw_drop + Vector2.LEFT * 4.0
 				var mark := PackedVector2Array([at + Vector2(-5, -3), at, at + Vector2(-5, 3)])
-				draw_polyline(mark, Color(0, 0, 0, 0.85), 3.6, true)
-				draw_polyline(mark, color, 1.6, true)
+				draw_polyline(mark, Color(0, 0, 0, 0.85 * alpha), 3.6, true)
+				draw_polyline(mark, Color(color, color.a * alpha), 1.6, true)
 		elif alpha > 0.01:
 			var g: float = gap_px
 			match shape:
@@ -685,8 +686,7 @@ func _process(delta: float) -> void:
 		if cam:
 			_reticle.gap_px = spread_to_pixels(weapon.reticle_spread, cam.fov, _reticle.size.y) + 3.0
 			_scope.fov_deg = cam.fov
-		_reticle.alpha = 0.0 if weapon.laser_on() else (1.0 if weapon.data.reticle_when_aimed or weapon.akimbo_active()
-				else clampf(1.0 - weapon.ads_visual() * 2.0, 0.0, 1.0))
+		_reticle.alpha = crosshair_alpha(weapon)
 		_reticle.aim_offset = aim_offset_px(weapon, cam, _reticle.size)
 		_reload_view.refresh(weapon, delta)
 		if weapon.roll_call.active or _reticle.sweep_radius > 0.0:
@@ -982,6 +982,17 @@ func launcher_state() -> Dictionary:
 ## Shell-type text shown (tests).
 func shell_text() -> String:
 	return _shell.text if _shell.visible else ""
+
+
+## How visible the drawn crosshair is. Aiming hides it on every gun with a sight
+## of its own (owner, 2026-12-27): the sight does the aiming. Guns with nothing
+## to look down keep it: `reticle_when_aimed`, and a pistol in each hand.
+static func crosshair_alpha(w: PlayerWeapon) -> float:
+	if w.laser_on():
+		return 0.0
+	if w.data.reticle_when_aimed or w.akimbo_active():
+		return 1.0
+	return clampf(1.0 - w.ads_visual() * 2.0, 0.0, 1.0)
 
 
 ## Hip reticle for the gun in hand: a circle for shotgun pellets, a dot for
