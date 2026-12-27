@@ -48,6 +48,7 @@ Commit after each step.
 - **Tone.** Warhammer 40,000's hardware and industrial scale without its supernatural side. Deus Ex's augmentation. Halo's military hardware. Soldier of Fortune's grounded, violent military action.
 - **Visuals.** Realistic enough that weapons and violence look convincing. Beyond that, the look relies on color, lighting, atmosphere and effects more than on detailed geometry and textures.
 - **Not decided yet:** story, world, factions, meta-progression between runs, release platform.
+- **Lore** (owner, 2026-12-27): [`Lore Bank/`](Lore%20Bank/README.md) holds encyclopedia-style entries on the world. Read the matching one before writing any in-world text. So far: what a graft-class augment is.
 
 ---
 
