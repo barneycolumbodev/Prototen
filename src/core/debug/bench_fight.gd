@@ -15,6 +15,7 @@ const MAPS: Array[String] = [
 	"res://src/levels/hotel/hotel.tscn",
 	"res://src/levels/jungle/jungle.tscn",
 	"res://src/levels/island/island.tscn",
+	"res://src/levels/freighter/freighter.tscn",
 ]
 const SECONDS: float = 90.0
 ## Before the clock starts: the opening men arrive and the guns fire once.

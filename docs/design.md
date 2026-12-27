@@ -1399,6 +1399,28 @@ Map 4: a private island off Hainan where the syndicates throw their parties. Own
 
 **On the menu:** Map ◀ Deep Water ▶, then Begin or Survival; Pause → Map; the benchmark. Captures: `-- --demo=breach`.
 
+### 7.5 Deadweight
+
+02:17 in the South China Sea. You board the M/V Hai Long beneath the lit windows of the bridge. The Triad broker Lam is aboard, and two cases of black market processors are being checked at the bow.
+
+![The approach from the stern](previews/freighter_insertion.jpg)
+
+Pick **Map → Deadweight**. In **Sandbox**, Lam arrives with the first pack. Take him out and destroy the two cyan HK-7 cases in either order. Shoot the boards or throw a guard into a rack. The empty stands stay up as cover and the reinforcements keep coming. Both objectives reset on the next life. **Survival** uses the usual director with more close fighters. The jammer goes on the hatch under the crane and the drop lands aft of it.
+
+**The run forward.** The deck measures 32 × 76 m. From the bridge apron, work up the middle between staggered crates, reels and drums. A hanging container marks the wide transfer bay. Four low barriers break up the circle round the hatch, leaving gaps to slide through or line up a throw. Beyond the crane the deck opens out again under the bow lights.
+
+- **Port** (left as you board) has ramps at both ends of a container run 2.6 m above deck. Drop onto the hatch from above or cut across under the walkway to get behind someone on the outside lane.
+- **Starboard** has two open-ended containers lit orange. Duck through one, turn in towards the crane or turn out to the sea. Follow the outer lanes round the ends of the ship. There are 26 spawn points across the two levels.
+- **Over the side.** Grab with RB, walk up to the yellow stripe and look down past the rail until the prompt reads **OVER THE EDGE**. Tap RB again. A level throw can clear the rail from farther back, too. The boundary holds the player and walking enemies. A living man screams on the way out. When his chest reaches the moving surface the voice cuts off, spray goes up and the game counts the kill if he survived the fall.
+
+The chip racks use the bone contacts from the throw system (§5.7f). A hit at or above the dent speed of thin metal destroys a rack. A body passing close by leaves it intact.
+
+**Weather.** The sky lights up inside the clouds before the thunder arrives. Four crossing swells drive both the sea mesh and the water contact test. Wind chop, light from the ship, whitecaps and a spreading wake break up the water. Rain and surf run under the engine and the sound of rigging at the rails. The sound changes in the enclosed passages.
+
+**Build.** In `raw_assets/levels/freighter/`, run `finish.py` for the material sheets and sky, then `build.py` for the ship, collision, markers and 3072² lightmap. Use the Deep Water Blender Python environment with bpy 5.2, NumPy, SciPy, Numba, Pillow, OpenCV and a C compiler. The stencils use the game's Barlow and Debian's `fonts-noto-cjk`. The checked-in assets load directly in Godot. Use `tools/check.sh -gselect=test_freighter` to check the routes, throws and game modes.
+
+[Deck plan](previews/freighter_deck.png) · [Gantry](previews/freighter_gantry.jpg) · [Bridge](previews/freighter_bridge.jpg) · [Upper route](previews/freighter_transfer.jpg) · [Starboard passage](previews/freighter_reefer.jpg) · [HK-7 cases](previews/freighter_manifest.jpg) · [Sea](previews/freighter_lee.jpg)
+
 ## 8. Survival: the main mode (owner, 2026-11-15)
 
 Owner: "we have an insanely expressive, fun-to-play, dynamic base... but there's no game rules to really bound them or any kind of progression. It's just a mindless power fantasy at this point." The main mode is **wave-based survival with a run that builds up**: you start with little, every wave gets harder, and between waves you get new hardware. It should be "a power fantasy that you have to earn working with the tools you have available instead of just instantly having the best tools." The power fantasy can break through late in a run.

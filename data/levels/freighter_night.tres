@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="NightAtmosphereConfig" format=3]
+
+[ext_resource type="Script" path="res://src/levels/chinatown/night_atmosphere_config.gd" id="1"]
+[ext_resource type="Script" path="res://src/levels/chinatown/picture_look.gd" id="2"]
+
+[sub_resource type="Resource" id="deep"]
+script = ExtResource("2")
+exposure = 1.19
+lightmap_gain = 0.79
+emission_gain = 1.03
+shadow_bounce = Vector3(0.028, 0.044, 0.066)
+ambient_energy = 0.72
+saturation = 1.06
+black_point = 0.012
+contrast = 1.12
+pivot = 0.32
+shadow_tint = Color(0.49, 0.72, 0.85, 1)
+light_tint = Color(0.87, 0.94, 1, 1)
+tint_amount = 0.09
+fog_color = Color(0.268, 0.322, 0.38, 1)
+fog_begin = 1.0
+fog_end = 85.0
+fog_amount = 0.94
+
+[resource]
+script = ExtResource("1")
+open_sea = true
+sky_texture = "res://assets/levels/freighter/squall.webp"
+beds = PackedStringArray("rain", "surf", "exhaust")
+bed_volumes = PackedFloat32Array(-7, -6, -14)
+deep = SubResource("deep")
+exposure = 1.22
+lightmap_gain = 0.89
+shadow_bounce = Vector3(0.065, 0.086, 0.13)
+blood_light = Color(0.36, 0.39, 0.45, 1)
+ambient_color = Color(0.26, 0.31, 0.39, 1)
+ambient_energy = 0.85
+viewmodel_fill_energy = 0.64
+sky_energy = 0.66
+glow_intensity = 0.88
+glow_bloom = 0.021
+glow_threshold = 1.02
+fog_color = Color(0.26, 0.32, 0.38, 1)
+fog_density = 0.012
+fog_sky_affect = 0.1
+fog_height_density = 0.0
+moon_color = Color(0.73, 0.84, 1, 1)
+moon_energy = 0.52
+rain_amount = 3400
+rain_wetness = 0.94
+puddles = 0.78
+rain_color = Color(0.78, 0.87, 0.98, 0.29)
+rain_speed = 14.0
+rain_wind = Vector2(4.4, 3.9)

@@ -37,8 +37,11 @@ func _ready() -> void:
 		_build_smoke()
 	elif config.outdoor:
 		_build_moon()
-		_build_water()
-		_build_skyline()
+		if config.open_sea:
+			StormSea.install(self)
+		else:
+			_build_water()
+			_build_skyline()
 	_build_probes()
 	if config.outdoor and not config.daylight:
 		_build_roof_map.call_deferred()
