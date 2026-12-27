@@ -187,8 +187,8 @@ const DROPKICK_PARAMS: Array = [
 ]
 
 ## The Clinch (data/player/clinch_default.tres; docs/design.md §5.7c).
-## Saved under its own section (clinch_v3 since the 2026-11-30 retune).
-const CLINCH_SECTION: String = "clinch_v3"
+## Saved under its own section (clinch_v4 since the 2026-12-27 throws).
+const CLINCH_SECTION: String = "clinch_v4"
 const CLINCH_PARAMS: Array = [
 	["Clinch", "reach", 1.0, 4.0, 0.1, "Reach (m)"],
 	["Clinch", "cone_deg", 10.0, 80.0, 1.0, "Reach cone (°)"],
@@ -203,9 +203,10 @@ const CLINCH_PARAMS: Array = [
 	["Clinch", "carry_share", 0.0, 1.0, 0.05, "His weight on your load (×)"],
 	["Clinch", "sidearm_draw_speed", 1.0, 4.0, 0.1, "Sidearm draw (× speed)"],
 	["Clinch", "throw_speed", 3.0, 16.0, 0.25, "Throw speed (m/s)"],
-	["Clinch", "throw_up", 0.0, 6.0, 0.1, "Throw lift (m/s)"],
-	["Clinch", "throw_spin_deg", 0.0, 900.0, 10.0, "Throw tumble (°/s)"],
-	["Clinch", "crunch_speed", 1.0, 10.0, 0.25, "Crunch: breaks him at (m/s)"],
+	["Clinch", "throw_up", 0.0, 6.0, 0.1, "Throw lift, at most (m/s)"],
+	["Clinch", "aim_cone_deg", 1.0, 25.0, 1.0, "Throw at the man within (°)"],
+	["Clinch", "smash_reach", 1.0, 3.0, 0.05, "Wall smash from (m)"],
+	["Clinch", "sling_turn_deg", 40.0, 400.0, 10.0, "Sling: turning faster than (°/s)"],
 	["Clinch", "overcharge_scale", 1.0, 2.0, 0.05, "Overcharge (×)"],
 	["Clinch", "alley_up", 3.0, 12.0, 0.2, "Toss height (m/s up)"],
 	["Clinch", "heave_windup", 0.05, 0.35, 0.01, "Throw wind-up (s)"],
@@ -365,7 +366,7 @@ func save() -> void:
 		# The Clinch was reworked on 2026-11-29 (the shield, the hurl, the Launch)
 		# and its throw and Launch retuned on 2026-11-30: tuning saved for the
 		# older ones (sections "clinch", "clinch_v2") no longer applies.
-		for old_section: String in ["clinch", "clinch_v2", CLINCH_SECTION]:
+		for old_section: String in ["clinch", "clinch_v2", "clinch_v3", CLINCH_SECTION]:
 			if cfg.has_section(old_section):
 				cfg.erase_section(old_section)
 		var def_cl: ClinchConfig = ResourceLoader.load(_clinch.resource_path, "", ResourceLoader.CACHE_MODE_IGNORE) as ClinchConfig

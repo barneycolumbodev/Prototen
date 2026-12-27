@@ -54,6 +54,9 @@ var hurled: bool = false
 var gentle: bool = false
 ## The floor finishes him however softly he comes down (the mesh arm's grip).
 var doomed: bool = false
+## Thrown by hand, without the Overcharge: a man still in good shape comes out
+## of the first thing he hits broken, not dead.
+var spared: bool = false
 ## The hardest slam so far (what it cost him), and the walls he's hit.
 var worst: float = 0.0
 var walls_hit: int = 0
@@ -61,6 +64,8 @@ var walls_hit: int = 0
 var _landed: bool = false
 var _slam_left: float = 0.0
 var _slam_cost: float = 0.0
+## How fast his whole weight was going into the wall at the start of this slam.
+var _slam_weight: float = 0.0
 var _limp_left: float = 0.0
 var _struck: Array[Node] = []
 var _brushed: Array[Node] = []
@@ -120,6 +125,7 @@ func fly(v: Vector3, spin: Vector3, from: Node, gravity: float) -> void:
 	hurled = false
 	doomed = false
 	gentle = false
+	spared = false
 	worst = 0.0
 	walls_hit = 0
 	_landed = false
@@ -195,6 +201,9 @@ func _step_fly(delta: float) -> void:
 		if _reel_in < 0.0 and _start_reel():
 			return
 	_through_glass(v)
+	_through_doors(v)
+	if not e.alive:
+		return
 	_strike_men(v)
 	if not e.alive or phase != Phase.FLY:
 		return
@@ -227,6 +236,7 @@ func _go_down() -> void:
 		return
 	phase = Phase.DOWN
 	time = 0.0
+	e.body.damp_turn(EnemyBody.BONE_DAMP)
 	e.body.tumble_stance(&"getup_back" if e.body.chest_facing().y > 0.0 else &"getup_front", 0.0)
 
 
@@ -370,8 +380,18 @@ func _start_reel() -> bool:
 	e._launch_air = false
 	hurled = false
 	e.lose_grip()
-	_onto_clip(under, -n, &"reel", 0.14, REEL_CLIP / cfg.reel_time)
-	_reel_from = n
+	var way: Vector3 = n
+	var you: Player = by as Player
+	if you:
+		# Rammed into it by hand: he staggers off to one side of whoever did it,
+		# not back into their arms, and leaves the hole in plain sight.
+		var from_you: Vector3 = Vector3(under.x - you.global_position.x, 0.0, under.z - you.global_position.z)
+		if from_you.length() < cfg.reel_distance + 1.0:
+			var side: Vector3 = Vector3.UP.cross(n)
+			side *= 1.0 if from_you.dot(side) + e._rng.randf_range(-0.12, 0.12) >= 0.0 else -1.0
+			way = (n * 0.35 + side).normalized()
+	_onto_clip(under, (-n * 0.8 - way * 0.6).normalized(), &"reel", 0.14, REEL_CLIP / cfg.reel_time)
+	_reel_from = way
 	phase = Phase.REEL
 	time = 0.0
 	e.vocal(&"enemy_pain", 1.0, 0.1)
@@ -386,9 +406,12 @@ func _step_reel(delta: float) -> void:
 	var chest: Vector3 = to + Vector3.UP * 0.9
 	var under: Vector3 = _floor_under(chest, 1.35)
 	if not under.is_finite():
-		_topple(_reel_from * 1.6)  # backwards off a ledge
+		_topple(_reel_from * 1.6)  # off a ledge
 		return
-	if _ray(e.global_position + Vector3.UP * 0.9, chest + _reel_from * 0.35, SOLID).is_empty():
+	# Whoever threw him may be standing right behind him.
+	var you: Player = by as Player
+	var room: bool = you == null or Vector2(you.global_position.x - to.x, you.global_position.z - to.z).length() > 0.72
+	if room and _ray(e.global_position + Vector3.UP * 0.9, chest + _reel_from * 0.35, SOLID).is_empty():
 		e.global_position = under
 	if u < 0.94:
 		return
@@ -499,6 +522,7 @@ func on_slam(hits: Array[RagdollImpacts.Hit]) -> void:
 		return
 	if _slam_left <= 0.0:
 		_slam_cost = 0.0
+		_slam_weight = 0.0
 	var cost: float = 0.0
 	var lead: RagdollImpacts.Hit = null
 	var lead_surface: SurfaceMaterial = null
@@ -509,7 +533,7 @@ func on_slam(hits: Array[RagdollImpacts.Hit]) -> void:
 		var solid: CollisionObject3D = h.collider as CollisionObject3D
 		if solid and solid.collision_layer & SOLID == 0:
 			continue
-		var surface: SurfaceMaterial = SurfaceLibrary.shared().for_collider(h.collider)
+		var surface: SurfaceMaterial = SurfaceLibrary.shared().for_body(h.collider, h.at, h.normal)
 		var share: float = cfg.head_share if h.bone == &"head" else (cfg.trunk_share if h.bone in TRUNK else cfg.limb_share)
 		var over: float = h.speed - (cfg.floor_safe if h.is_floor() else cfg.wall_safe)
 		var c: float = 0.0
@@ -517,6 +541,10 @@ func on_slam(hits: Array[RagdollImpacts.Hit]) -> void:
 			c = (cfg.floor_damage if h.is_floor() else cfg.wall_damage) * over * over * share * surface.body_hardness
 			if not h.is_floor() and share >= 1.0 and wall_least > 0.0:
 				c = maxf(c, wall_least)
+		if not h.is_floor():
+			_slam_weight = maxf(_slam_weight, -e.velocity.dot(h.normal))
+			if share >= 1.0 and _slam_weight > cfg.wall_safe:
+				c = maxf(c, cfg.wall_damage * (_slam_weight - cfg.wall_safe) * (_slam_weight - cfg.wall_safe) * cfg.weight_share * surface.body_hardness)
 		if lead == null or c > cost:
 			lead = h
 			lead_surface = surface
@@ -547,12 +575,19 @@ func on_slam(hits: Array[RagdollImpacts.Hit]) -> void:
 	if wall and first:
 		walls_hit += 1
 	var marked: BodySlam.Mark = BodySlam.land(e.body, lead, lead_surface, hits)
+	if marked == BodySlam.Mark.DENT_HEAD:
+		for h: RagdollImpacts.Hit in hits:
+			if h.bone == &"head" and not h.is_floor():
+				e.body.stick_head(h.normal, cfg.stick_time, cfg.stick_depth)
+				break
 	if wall and burst_speed > 0.0 and lead.speed >= burst_speed and lead_surface.body_hardness > 0.7:
 		_kill_fx(lead)
 		e.burst(lead.normal * 3.0 + Vector3.UP * 1.5)
 		return
 	if extra > 0.0:
 		worst = maxf(worst, cost)
+		if spared and e.health > e.config.health * cfg.spared_over:
+			extra = minf(extra, e.health - e.config.health * cfg.spared_left)
 		if e.struck(extra, by, &"head" if lead.bone == &"head" else &"chest"):
 			_kill_fx(lead)
 			return
@@ -626,7 +661,9 @@ func _strike_men(v: Vector3) -> void:
 			continue
 		if gap > square:
 			# Past his shoulder: an arm or a boot catches him, and he's shoved aside.
-			if o and node not in _brushed and v.length() > cfg.men_topple:
+			# (Only once he's level with him: until then he may still hit him square.)
+			var past: float = off.dot(Vector3(v.x, 0.0, v.z).normalized())
+			if o and past > -0.12 and node not in _brushed and v.length() > cfg.men_topple:
 				_brushed.append(node)
 				_brush(o, v, off)
 			continue
@@ -744,6 +781,7 @@ func carry(from: Node) -> void:
 	_brushed.clear()
 	_ghosted = false
 	_carried = true
+	e.body.damp_turn(0.15)
 
 
 func carried() -> bool:
@@ -755,8 +793,10 @@ func step_corpse(delta: float) -> void:
 	var v: Vector3 = e.body.mass_velocity() if e.body.is_simulating() and not e.body.gibbed else Vector3.ZERO
 	if v.length() < cfg.men_topple and flight > 0.2:
 		_carried = false
+		e.body.damp_turn(EnemyBody.BONE_DAMP)
 		return
 	_through_glass(v)
+	_through_doors(v)
 	_strike_men(v)
 
 
@@ -779,6 +819,21 @@ func _through_glass(v: Vector3) -> void:
 			_ghosted = true
 			e.body.ghost_world(0.3)
 			e.body.add_velocity(Vector3.UP * 1.4)
+
+
+## A shut door in his way flies open, and whoever is behind it gets it too
+## (docs/design.md §7.4).
+func _through_doors(v: Vector3) -> void:
+	if v.length() < cfg.door_speed or _ghosted:
+		return
+	for g: Node in e.get_tree().get_nodes_in_group(&"breach_doors"):
+		if g.call(&"burst_by_body", e.body.mass_centre(), v, by):
+			_ghosted = true
+			e.body.ghost_world(0.25)
+			if e.alive:
+				worst = maxf(worst, cfg.door_damage)
+				e.struck(cfg.door_damage, by, &"chest")
+			return
 
 
 ## His Enemy goes where the body goes: under the hips, on the floor or as

@@ -32,17 +32,21 @@ const PATH: String = "res://data/enemies/tumble_default.tres"
 @export var head_share: float = 1.3
 @export var trunk_share: float = 1.0
 @export var limb_share: float = 0.3
+## Hitting a wall with his head or trunk costs at least what his whole weight
+## had into it, whichever part got there first.
+@export var weight_share: float = 1.35
 ## Slams closer together than this are one slam (the worst of it counts).
 @export var slam_window: float = 0.16
 ## Below this no sound and no dust.
 @export var slam_min: float = 2.6
+## This fast (m/s) he goes through a shut door instead of stopping at it, for this much.
+@export var door_speed: float = 4.5
+@export var door_damage: float = 26.0
 
 @export_group("Into plaster")
 ## Seconds his head stays in the hole it made before he drops out of it.
 @export var stick_time: float = 0.15
 @export var stick_depth: float = 0.06
-## And the push off the wall when it lets go (m/s).
-@export var stick_push: float = 0.9
 
 @export_group("Reel")
 ## Head first into a wall and still nearly upright: he staggers back off it
@@ -69,6 +73,10 @@ const PATH: String = "res://data/enemies/tumble_default.tres"
 @export_range(0.0, 1.0) var broken_share: float = 0.45
 ## The least a slam must have cost him for that.
 @export var broken_damage: float = 14.0
+## A plain throw doesn't kill a man with more than this share of his health
+## by itself: it leaves him this much, for you to finish.
+@export_range(0.0, 1.0) var spared_over: float = 0.6
+@export_range(0.0, 1.0) var spared_left: float = 0.1
 ## Seconds he lasts if nobody does.
 @export var broken_time: float = 11.0
 ## A wall this close to his hips and he ends up sitting against it.
@@ -81,8 +89,8 @@ const PATH: String = "res://data/enemies/tumble_default.tres"
 @export var men_stagger: float = 1.5
 ## How much of the closing speed he's given, and how much the flying man
 ## keeps, for two men of the same weight.
-@export var men_transfer: float = 0.78
-@export var men_keep: float = 0.68
+@export var men_transfer: float = 0.92
+@export var men_keep: float = 0.76
 @export var men_up: float = 2.6
 ## Turn (rad/s per m/s) from being hit above or below his middle, and off to one side.
 @export var men_tip: float = 0.62

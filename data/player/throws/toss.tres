@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="ThrowMove" format=3]
+
+[ext_resource type="Script" path="res://src/player/throw_move.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+label = "TOSS"
+coil_at = Vector3(0.06, -0.2, 0.08)
+coil_tilt_deg = Vector3(-12, 4, 0)
+coil_rot_deg = Vector3(6.5, 4, 1.5)
+coil_shift = Vector3(0, -0.2, 0.05)
+coil_kick_deg = Vector3(1.6, 0.4, 0.6)
+swing_time = 0.13
+let_go_at = Vector3(0.08, 0.5, 0.74)
+let_go_tilt_deg = Vector3(-22, 0, 0)
+speed = 1.0
+least_up = 1.0
+spin_deg = Vector3(-300, 0, 0)
+head_first = false
+heave_rot_deg = Vector3(9, -3, -2)
+heave_shift = Vector3(-0.02, 0.1, -0.06)
+heave_hz = 4.2
+settle_hz = 1.6
+reach_time = 0.16
+hand_end = Vector3(-0.12, 0.24, -0.66)
+hand_hold = 0.0
+gun_offset = Vector3(0.08, -0.2, 0.08)
+gun_rot_deg = Vector3(-20, 8, 12)
+step = 0.25
+recoil = 0.0
+kick_deg = Vector3(5.5, 0, -1.5)
+hitstop = Vector2(0.05, 0.2)
+rumble = Vector3(0.8, 1, 0.22)

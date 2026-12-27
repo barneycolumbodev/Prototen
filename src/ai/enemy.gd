@@ -1323,6 +1323,7 @@ func clinch_hurl(v: Vector3, spin: Vector3, by: Node, cfg: ClinchConfig, burst_s
 	send_flying(v, spin, by, 0.0, cfg.throw_gravity, cfg.throw_stun)
 	tumble.hurled = true
 	tumble.burst_speed = burst_speed
+	tumble.spared = burst_speed <= 0.0
 	tumble.men_lethal = cfg.hurl_lethal_speed
 	morale = minf(morale, 0.1)
 	if Sfx.claim_death_voice():

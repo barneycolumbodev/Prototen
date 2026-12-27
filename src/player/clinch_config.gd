@@ -115,28 +115,21 @@ extends Resource
 @export var reload_dip_rot_deg: Vector3 = Vector3(-26.0, 8.0, 18.0)
 
 @export_group("Throw")
-## The Throw (RB, aimed level; owner, 2026-11-29: "it's a fucking person"):
-## along the view at throw_speed × usable strength ÷ strength_ref × √impact
-## (m/s), plus `inherit` of your own velocity and `throw_up` (m/s) up, at most
-## `throw_max_speed`; the aim is clamped to `max_pitch_deg`. He goes limp in
-## the air (a living ragdoll) tumbling head over heels at `throw_spin_deg`
-## (degrees/s, ± `throw_spin_jitter`), and the first thing he hits at
-## `crunch_speed` m/s or more (a wall, the floor) breaks him: a crunch, his
-## blood on it, dead. Slower, he dies where he comes to rest. Men in his way
-## are knocked off their feet (`hurl_knock_speed` or more), killed from
-## `hurl_lethal_speed`. You stay on your feet (the Heave below).
+## The Throw (RB; owner, 2026-11-29: "it's a fucking person"): at
+## throw_speed × usable strength ÷ strength_ref × √impact (m/s) × the move's,
+## plus `inherit` of your own speed, at most `throw_max_speed`, to land on the
+## point under the crosshair, lobbed up at most `throw_up` (m/s); the aim is
+## clamped to `max_pitch_deg`. In the air he's a living ragdoll, and what he
+## hits decides what's left of him (TumbleConfig, docs/design.md §5.7f). Men
+## in his way go down, and die from `hurl_lethal_speed`. You stay on your feet.
 @export var throw_speed: float = 7.5
-## He's thrown from where he hangs toward the point this far (m) along the aim.
+## With nothing under the crosshair nearer than this (m), he's thrown at the point that far along the aim.
 @export var throw_aim_distance: float = 7.0
 @export var strength_ref: float = 1.15
 @export_range(0.0, 1.5) var inherit: float = 0.5
-@export var throw_up: float = 3.2
+@export var throw_up: float = 3.8
 @export var max_pitch_deg: float = 18.0
 @export var throw_max_speed: float = 13.0
-@export var throw_spin_deg: float = 420.0
-@export_range(0.0, 1.0) var throw_spin_jitter: float = 0.3
-@export var crunch_speed: float = 4.0
-@export var hurl_knock_speed: float = 4.0
 @export var hurl_lethal_speed: float = 9.0
 ## Flights that keep him on his feet's physics (the KR-5 spear, off a ledge):
 ## gravity, tip back, stun on landing; a wall at speed does `wall_slam_damage`;
@@ -156,60 +149,72 @@ extends Resource
 @export var overcharge_scale: float = 1.35
 @export var overcharge_heat_j: float = 2500.0
 @export var burst_speed: float = 11.0
-## Feel: camera kick, rumble.
-@export var throw_kick_deg: Vector3 = Vector3(3.5, 0.0, -4.0)
-@export var rumble_heave: Vector3 = Vector3(0.8, 1.0, 0.2)
-@export var rumble_crunch: Vector3 = Vector3(0.6, 0.9, 0.16)
 
 @export_group("Alley-oop")
 ## The Toss (aim high): a slow, high toss (m/s up; about 3 m at this
 ## gravity; along the view), turning over backwards at `alley_spin_deg`
 ## (degrees/s). A dropkick on a man you threw yourself launches him ×
-## `dropkick_scale`. Coming down at `land_crunch_speed` m/s or more (from
-## about 2.5 m) breaks him; slower, `land_damage_per_mps` per m/s.
+## `dropkick_scale`. Coming down at `land_crunch_speed` m/s or more (off
+## something high) kills him; slower, `land_damage_per_mps` per m/s.
 @export var alley_up: float = 7.8
 @export var alley_forward: float = 3.2
 @export var alley_gravity: float = 10.0
 @export var alley_stun: float = 1.4
 @export var alley_dropkick_scale: float = 1.6
 @export var alley_spin_deg: float = 300.0
-@export var land_crunch_speed: float = 7.0
+@export var land_crunch_speed: float = 10.5
 @export var land_damage_per_mps: float = 9.0
 
-@export_group("Heave")
-## The throw's body (owner, 2026-11-30: "use your arm and your body to throw
-## them"; no dive after it). RB starts the wind-up: the shoulders turn
-## (`coil_rot_deg`: pitch, yaw left, roll, degrees) and the weight goes back
-## (`coil_shift`, camera space, m: right, up, back), and he's swung with them,
-## pulled in and lifted off his heels (`coil_pull`: m to the left, up, back
-## toward you; `coil_lean_deg` more lean). A tap throws once the wind-up is
-## done (`heave_windup`, s); held to the Overcharge it coils on by
-## `coil_overcharge` more. On the release the body unwinds past centre and
-## lunges after him (`heave_rot_deg`, `heave_shift`) in `heave_snap` s, the
-## left arm out at full stretch (`heave_hand`, camera space, m; the fingers
-## open to `hand_open` of their curl) and back over `heave_follow` s. On the
-## ground it's a step into the throw (`heave_step`, m/s); in the air the
-## throw pushes you back (`heave_air_push`, m/s). The sidearm swings out of
-## the way (`heave_gun_offset`, `heave_gun_rot_deg`).
+@export_group("Moves")
+## How you throw him (owner, 2026-11-30: "use your arm and your body to throw
+## them"; 2026-12-27: by the camera and where you're aiming): one ThrowMove
+## for each kind of throw. RB winds it up in `heave_windup` s (a tap throws
+## when that's done; held to the Overcharge he's pulled back by
+## `coil_overcharge` more), and the arm and body take `heave_follow` s to
+## come back. A step into the throw (`heave_step` m/s × the move's); in the
+## air it pushes you back (`heave_air_push`).
+@export var heave: ThrowMove
+@export var sling: ThrowMove
+@export var toss: ThrowMove
+@export var smash: ThrowMove
+@export var ledge: ThrowMove
 @export var heave_windup: float = 0.17
-@export var heave_snap: float = 0.075
-@export var heave_follow: float = 0.42
-@export var coil_rot_deg: Vector3 = Vector3(-1.5, 11.0, 4.0)
-@export var coil_shift: Vector3 = Vector3(0.03, -0.035, 0.08)
-@export var coil_pull: Vector3 = Vector3(0.22, 0.12, 0.1)
-@export var coil_lean_deg: float = 6.0
+@export var heave_follow: float = 0.5
 @export_range(0.0, 1.0) var coil_overcharge: float = 0.35
-@export var heave_rot_deg: Vector3 = Vector3(-5.0, -7.0, -5.5)
-@export var heave_shift: Vector3 = Vector3(-0.03, -0.08, -0.2)
-@export var heave_hand: Vector3 = Vector3(-0.1, -0.13, -0.74)
 @export_range(0.0, 1.0) var hand_open: float = 0.12
 @export var heave_step: float = 2.8
 @export var heave_air_push: float = 1.6
-@export var heave_gun_offset: Vector3 = Vector3(0.07, -0.13, 0.1)
-@export var heave_gun_rot_deg: Vector3 = Vector3(-6.0, 16.0, 26.0)
-@export var coil_kick_deg: Vector3 = Vector3(-1.0, 1.4, 1.8)
-## The release beat: a hit-stop this long (real s) at this time scale.
-@export var heave_hitstop: Vector2 = Vector2(0.04, 0.2)
+## The Wall Smash: a wall within this (m) of you, squarely enough in front
+## (1 = dead ahead).
+@export var smash_reach: float = 1.95
+@export_range(0.0, 1.0) var smash_square: float = 0.62
+## The Sling: turning at least this fast (degrees/s) in the wind-up, or the
+## stick pushed this far to one side.
+@export var sling_turn_deg: float = 120.0
+@export_range(0.1, 1.0) var sling_stick: float = 0.75
+## Men in front: this close (m), within this of the crosshair (degrees) they
+## count (two of them and he's slung across them); within `aim_cone_deg` the
+## throw goes at the nearest one's chest.
+@export var pack_range: float = 9.0
+@export_range(1.0, 45.0) var pack_cone_deg: float = 16.0
+## Standing this close (m) to that one they're one group.
+@export var pack_gap: float = 2.6
+@export_range(1.0, 30.0) var aim_cone_deg: float = 9.0
+
+
+## The move for `kind` (PlayerClinch.throw_kind).
+func move(kind: StringName) -> ThrowMove:
+	match kind:
+		&"sling":
+			return sling
+		&"alley_oop":
+			return toss
+		&"smash":
+			return smash
+		&"spike_ledge":
+			return ledge
+	return heave
+
 
 @export_group("Launch")
 ## A: the Launch off him (owner, 2026-11-29): a boot into the back of his knee

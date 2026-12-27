@@ -33,6 +33,8 @@ const SHADER_TRIPO_HOLED: Shader = preload("res://src/ai/triad_tripo_holed.gdsha
 ## at 0, the men come next, the map last, so whatever is nearer and covers
 ## more of the screen rejects the pixels behind it before they are shaded.
 const RENDER_PRIORITY: int = 1
+## How soon a loose body stops turning (1/s) once it isn't flying.
+const BONE_DAMP: float = 1.2
 ## Seconds after which a wound's blood stops spreading (triad.gdshader).
 const WOUND_GROW_TIME: float = 5.0
 ## Legacy wardrobe maps: loaded lazily only if a non-Tripo wardrobe look spawns.
@@ -1068,6 +1070,7 @@ func _watch_impacts() -> void:
 ## After everything else has had its say this step: what the last one brought.
 func _physics_process(_delta: float) -> void:
 	if not ragdolling or frozen or gibbed:
+		_free_head()
 		set_physics_process(false)
 		return
 	var man: Enemy = owner_node as Enemy
@@ -1075,7 +1078,67 @@ func _physics_process(_delta: float) -> void:
 		var hits: Array[RagdollImpacts.Hit] = impacts.read(TumbleConfig.shared().slam_min)
 		if not hits.is_empty():
 			man.on_body_slam(hits)
+	_slam_wait -= _delta
+	if _stuck_left > 0.0:
+		_hold_head(_delta)
 	impacts.remember()
+
+
+var _slam_wait: float = 0.0
+## His head in the wall: how long yet, and how far it still has to go in.
+var _stuck_left: float = 0.0
+var _stuck_deep: float = 0.0
+var _stuck_n: Vector3 = Vector3.ZERO
+var _stuck_masks: Dictionary[PhysicalBone3D, int] = {}
+
+
+## Once every quarter second a corpse's slams make a noise and a mark.
+func slam_ready() -> bool:
+	if _slam_wait > 0.0:
+		return false
+	_slam_wait = 0.25
+	return true
+
+
+## Head into the plaster: it goes in `depth` metres, stays there for `seconds`
+## while the rest of him swings in after it, and comes out.
+func stick_head(n: Vector3, seconds: float, depth: float) -> void:
+	if not ragdolling or _stuck_left > 0.0 or severed.has(&"head"):
+		return
+	_stuck_left = seconds
+	_stuck_deep = depth
+	_stuck_n = n
+	for bone: StringName in [&"head", &"neck"]:
+		var pb: PhysicalBone3D = ragdoll_body(bone)
+		if pb:
+			_stuck_masks[pb] = pb.collision_mask
+			pb.collision_mask &= ~(Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS)
+
+
+func is_head_stuck() -> bool:
+	return _stuck_left > 0.0
+
+
+func _hold_head(delta: float) -> void:
+	_stuck_left -= delta
+	var head: PhysicalBone3D = ragdoll_body(&"head")
+	if _stuck_left <= 0.0 or head == null:
+		_free_head()
+		if head:
+			head.linear_velocity += _stuck_n * 0.8
+		return
+	var into: float = minf(_stuck_deep / maxf(delta, 0.001), 3.2)
+	_stuck_deep = maxf(0.0, _stuck_deep - into * delta)
+	head.linear_velocity = -_stuck_n * into
+	head.angular_velocity *= 0.3
+
+
+func _free_head() -> void:
+	_stuck_left = 0.0
+	for pb: PhysicalBone3D in _stuck_masks:
+		if is_instance_valid(pb):
+			pb.collision_mask = _stuck_masks[pb]
+	_stuck_masks.clear()
 
 
 ## Off his feet but alive. From here on the body is loose in the world: his
@@ -1092,6 +1155,7 @@ func begin_tumble(gravity: float) -> void:
 	for pb: PhysicalBone3D in _bones.values():
 		pb.gravity_scale = gravity / 9.8
 		pb.can_sleep = false
+		pb.angular_damp = 0.1
 	if _muscles.is_empty():
 		for bone: StringName in _bones:
 			var up: int = skeleton.get_bone_parent(skeleton.find_bone(bone))
@@ -1106,6 +1170,7 @@ func let_tumble_go() -> void:
 	if not tumbling:
 		return
 	tumbling = false
+	damp_turn(BONE_DAMP)
 	_ragdoll_time = 0.0
 	for pb: PhysicalBone3D in _bones.values():
 		pb.can_sleep = true
@@ -1118,6 +1183,10 @@ func let_tumble_go() -> void:
 func flex(tone: float, rate: float) -> void:
 	if not tumbling or tone <= 0.0:
 		return
+	# What a muscle turns one way it turns the rest of him the other way:
+	# nobody swims in the air, and nobody stops turning by going stiff.
+	var gained: Vector3 = Vector3.ZERO
+	var kg: float = 0.0
 	for m: Array in _muscles:
 		var pb: PhysicalBone3D = m[0]
 		if pb.collision_layer == 0:
@@ -1131,7 +1200,21 @@ func flex(tone: float, rate: float) -> void:
 			turn = -turn
 		var angle: float = turn.get_angle()
 		var err: Vector3 = turn.get_axis() * angle if angle > 0.001 else Vector3.ZERO
-		pb.angular_velocity = pb.angular_velocity.lerp(on.angular_velocity + err * rate, tone)
+		var was: Vector3 = pb.angular_velocity
+		var now: Vector3 = was.lerp(on.angular_velocity + err * rate, tone)
+		pb.angular_velocity = now
+		gained += (now - was) * pb.mass
+	for pb: PhysicalBone3D in _bones.values():
+		kg += pb.mass
+	gained /= maxf(kg, 0.01)
+	for pb: PhysicalBone3D in _bones.values():
+		pb.angular_velocity -= gained
+
+
+## How quickly his turning dies down (in the air hardly, on the floor soon).
+func damp_turn(amount: float) -> void:
+	for pb: PhysicalBone3D in _bones.values():
+		pb.angular_damp = amount
 
 
 ## Every bone where it is this step, in the world, parents first.
@@ -1154,6 +1237,8 @@ func shown_bones() -> Array[Transform3D]:
 ## `shown_bones` said before this.
 func end_tumble() -> void:
 	tumbling = false
+	damp_turn(BONE_DAMP)
+	_free_head()
 	if ragdolling:
 		_sim.physical_bones_stop_simulation()
 		_sim.active = false
@@ -2125,7 +2210,7 @@ static func ragdoll_bone(bone: StringName) -> PhysicalBone3D:
 	pb.mass = spec[5]
 	pb.friction = 0.8
 	pb.linear_damp = 0.1
-	pb.angular_damp = 1.2
+	pb.angular_damp = BONE_DAMP
 	pb.collision_layer = Ballistics.LAYER_RAGDOLL
 	pb.collision_mask = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS
 	# Body at the bone's middle, same orientation as the bone (capsule along Y).

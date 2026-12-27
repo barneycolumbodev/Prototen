@@ -155,6 +155,20 @@ func _land_kick(d: BreachDoor, p: Player) -> void:
 		TimeControl.hitstop(0.05, 0.12)
 
 
+## A man thrown (or kicked) at `v` m/s into a shut door takes it with him.
+func burst_by_body(at: Vector3, v: Vector3, by: Node) -> bool:
+	for d: BreachDoor in doors:
+		if not d.is_shut() or d.position.distance_squared_to(at) > 9.0:
+			continue
+		var l: Vector3 = d.local(at)
+		var ahead: Vector3 = d.through * -signf(l.z if l.z != 0.0 else 1.0)
+		var into: float = v.dot(ahead)
+		if into > 3.5 and absf(l.x) < d.width * 0.5 + 0.15 and l.y > -0.3 and l.y < d.height and absf(l.z) < 0.55 + into * 0.035:
+			d.kick(at, clampf(into / 7.0, 0.7, 1.6), by)
+			return true
+	return false
+
+
 ## 1 is a stock operative. Weight and myomers go into the door.
 static func power(p: Player) -> float:
 	if p.body == null:

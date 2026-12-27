@@ -235,7 +235,7 @@ func test_the_throw_breaks_him_on_a_hard_wall_for_an_execution() -> void:
 	assert_gt(player.body_motion_rot.y, 0.0, "the shoulders turn back with him")
 	for k: int in 20:
 		await wait_physics_frames(1)
-		if c.phase != PlayerClinch.Phase.HOLD:
+		if not c.is_holding():
 			break
 	assert_eq(c.last_move, &"throw", "aimed level: the Throw")
 	assert_true(held.is_hurled(), "he goes limp in the air")

@@ -15,12 +15,14 @@ extends Node
 ## shoulder (only a sidearm fires; it reloads itself). Above your Grip, RB is
 ## the Collar Check (a stiff-arm: aim off-line, a stagger, a lower Brace).
 ##
-## While you hold him: RB throws (where you aim picks it: level, the Throw:
-## he tumbles limp and the first wall or floor he hits breaks him; high, the
-## Toss; low, the Spike or, in the air, the Meteor), RB held overcharges it.
-## A throw is a wind-up and a heave (owner, 2026-11-30): the shoulders coil
-## and swing him across, then the body unwinds, steps into it and the left
-## arm goes out after him; you stay on your feet (no dive);
+## While you hold him: RB throws, and where you look picks how (ThrowMove,
+## `throw_kind`; owner, 2026-12-27): level, the Throw, head first at the
+## point under the crosshair; a wall in arm's reach, the Wall Smash; turning
+## as you throw, or at a knot of men, the Sling, laid out flat across them;
+## high, the Toss; low, the Spike (over an edge: he goes over it; in the air,
+## the Meteor). RB held overcharges it. A throw is a wind-up, a swing (he
+## leaves the hand at the speed he flies at) and your body following through;
+## you stay on your feet (no dive);
 ## A is the Launch (a boot in the back of his knee, a boot on his back, and
 ## you go up and back into the dropkick's dive stance while he's left face
 ## down); X fires an M32 shell into his back and kicks him at his friends;
@@ -35,7 +37,7 @@ signal grabbed(target: Node3D)
 signal thrown(target: Node3D, move: StringName)
 signal collar_checked(target: Enemy)
 
-enum Phase { IDLE, CHECK, HOLD, SPIKE, METEOR, SURF, VENT, WRENCH, LAUNCH, GRENADE, STRUGGLE }
+enum Phase { IDLE, CHECK, HOLD, SPIKE, METEOR, SURF, VENT, WRENCH, LAUNCH, GRENADE, STRUGGLE, SWING }
 ## How the man is held: on his feet by the collar (LIVE), a ragdoll (the
 ## mesh arm's limp man, a corpse: LIMP), or a dog by the scruff.
 enum Grip { LIVE, LIMP, DOG }
@@ -45,6 +47,8 @@ const HANDS: PackedScene = preload("res://assets/characters/fp_execution/executi
 const SHOULDER_L: Vector3 = Vector3(-0.24, -0.5, 0.1)
 ## Where the open hand waits before it reaches, and the stiff-arm's thrust (camera space).
 const HAND_REST: Vector3 = Vector3(-0.3, -0.6, -0.22)
+## His hips over his feet: he's swung about them.
+const HIP: float = 0.95
 const HAND_THRUST: Vector3 = Vector3(-0.12, -0.24, -0.62)
 
 var player: Player
@@ -124,14 +128,54 @@ var _gren_shot: bool = false
 var _gren_kicked: bool = false
 var _jam: float = 0.0
 var _jam_goal: float = 0.0
-## The throw's wind-up and heave (ClinchConfig Heave): RB let go before the
-## wind-up is done (the throw waits for it); player seconds since the release
-## (-1: none); how far the coil was at the release; the hand's path out.
+## RB let go before the wind-up is done (the throw waits for it).
 var _release_queued: bool = false
-var _heave_r: float = -1.0
-var _heave_coil: float = 0.0
-var _heave_from: Vector3 = HAND_REST
+## The move this throw is (ClinchConfig.moves by kind), mirrored if -1 (a
+## sling to the left), and whether it's overcharged.
+var _move: ThrowMove
+var _move_kind: StringName = &"throw"
+var _mirror: float = 1.0
+var _over: bool = false
+## Player seconds since he left the hand (-1: no throw following through).
+var _after: float = -1.0
+## Everything the throw moves is on a spring (values as in ThrowMove): your
+## upper body, the man in your hand, the sidearm, your left hand.
+var _body_rot: Spring = Spring.new(3.0, 1.0)
+var _body_pos: Spring = Spring.new(3.0, 1.0)
+var _man_at: Spring = Spring.new(4.6, 1.0)
+var _man_tilt: Spring = Spring.new(4.6, 1.0)
+var _gun_at: Spring = Spring.new(4.0, 1.0)
+var _gun_rot: Spring = Spring.new(4.0, 1.0)
+var _hand: Spring = Spring.new(5.0, 1.0)
 var _hand_now: Vector3 = HAND_REST
+## How fast it was going when he left it (camera space, m/s), and how far it's opened.
+var _hand_was: Vector3 = Vector3.ZERO
+var _open: float = 0.0
+## The swing: where he starts and how fast he's already going (world), his tilt likewise.
+var _swing_from: Vector3 = Vector3.ZERO
+var _swing_v: Vector3 = Vector3.ZERO
+var _swing_tilt: Vector3 = Vector3.ZERO
+var _swing_tilt_v: Vector3 = Vector3.ZERO
+var _placed: Vector3 = Vector3.INF
+## This tick, in the player's own time.
+var _step: float = 1.0 / 60.0
+var _placed_v: Vector3 = Vector3.ZERO
+## The wall he's going into, and where his feet and tilt are when his head gets there.
+var _smash_feet: Vector3 = Vector3.INF
+var _smash_tilt: float = 50.0
+## What you're looking at (kept for one physics frame): the kind of throw it makes.
+var _kind: StringName = &"throw"
+var _kind_frame: int = -1
+var _wall_at: Vector3 = Vector3.INF
+var _wall_n: Vector3 = Vector3.ZERO
+var _men_ahead: int = 0
+var _mark: Enemy
+## Where to throw him (a man's chest, or between two that stand together).
+var _mark_at: Vector3 = Vector3.INF
+## How fast you're turning (degrees/s, + left), smoothed; the sling's side once it's called.
+var _turn: float = 0.0
+var _turn_was: Vector3 = Vector3.ZERO
+var _sling: float = 0.0
 var _fingers: Array[Node3D] = []
 var _finger_rest: Array[Quaternion] = []
 
@@ -167,7 +211,7 @@ func is_holding() -> bool:
 ## the slide-surf, where the slide is yours).
 func blocks_moves() -> bool:
 	return phase == Phase.STRUGGLE or phase == Phase.HOLD or phase == Phase.SPIKE or phase == Phase.VENT or phase == Phase.METEOR \
-			or phase == Phase.LAUNCH or phase == Phase.GRENADE
+			or phase == Phase.LAUNCH or phase == Phase.GRENADE or phase == Phase.SWING
 
 
 ## The man held on his feet (not a corpse, not a dog), or null.
@@ -198,7 +242,7 @@ func hand_amount() -> float:
 func fire_mode(data: WeaponData) -> StringName:
 	if phase == Phase.STRUGGLE:
 		return &"busy"
-	if data != null and (coil_amount() > 0.0 or (_heave_r >= 0.0 and _heave_r < cfg.heave_follow * 0.55)):
+	if data != null and (coil_amount() > 0.0 or phase == Phase.SWING or (_after >= 0.0 and _after < cfg.heave_follow * 0.4)):
 		return &"busy"  # both hands in the throw
 	if not is_holding() or data == null:
 		return &"none"
@@ -220,24 +264,15 @@ func coil_amount() -> float:
 	return k + over * cfg.coil_overcharge
 
 
-## 0..1 how far the sidearm is swung out of the throw's way (PlayerWeapon):
-## half of it tucked in on the coil, all of it on the heave, back after.
+## 0..1 how far the sidearm is swung out of the throw's way.
 func heave_amount() -> float:
-	if _heave_r < 0.0:
-		return minf(coil_amount(), 1.0) * 0.5
-	var snap: float = _ease_out(_heave_r / maxf(cfg.heave_snap, 0.01))
-	return lerpf(minf(_heave_coil, 1.0) * 0.5, 1.0, snap) * (1.0 - _heave_back())
+	var full: float = _move.gun_offset.length() if _move else 0.18
+	return clampf(_gun_at.value.length() / maxf(full, 0.01), 0.0, 1.0)
 
 
-## 0..1 the heave coming back to rest after the snap.
-func _heave_back() -> float:
-	var b: float = clampf((_heave_r - cfg.heave_snap) / maxf(cfg.heave_follow - cfg.heave_snap, 0.01), 0.0, 1.0)
-	return b * b * (3.0 - 2.0 * b)
-
-
-static func _ease_out(x: float) -> float:
-	var c: float = clampf(x, 0.0, 1.0)
-	return 1.0 - (1.0 - c) * (1.0 - c) * (1.0 - c)
+## The sidearm swung out of the throw's way (camera space m, radians; PlayerWeapon).
+func gun_swing() -> Array[Vector3]:
+	return [_gun_at.value, _gun_rot.value * (PI / 180.0)]
 
 
 ## 0..1 how far the M32 is jammed into his back (the grenade; PlayerWeapon's pose).
@@ -334,14 +369,113 @@ func overcharge_fraction() -> float:
 	return clampf(_rb_down / maxf(cfg.overcharge_hold, 0.01), 0.0, 1.0) if _rb_down >= 0.0 else 0.0
 
 
-## The throw RB would make now: &"throw", &"alley_oop" (the Toss), &"spike" (&"meteor" in the air).
+## The throw RB would make now, by what you're looking at: &"throw", &"smash"
+## (a wall in reach), &"sling" (turning, or men standing together),
+## &"alley_oop" (the Toss, high), &"spike" (low), &"spike_ledge" (low, and
+## there's no floor there), &"meteor" (low, in the air).
 func throw_kind() -> StringName:
+	var now: int = Engine.get_physics_frames()
+	if _kind_frame != now:
+		_kind_frame = now
+		_kind = _read_aim()
+	return _kind
+
+
+## The HUD's word for it, and whether there's something there worth hitting.
+func throw_label() -> String:
+	var kind: StringName = throw_kind()
+	match kind:
+		&"spike":
+			return "SPIKE"
+		&"meteor":
+			return "METEOR"
+		&"sling":
+			return "INTO THEM" if _men_ahead > 1 and _sling == 0.0 else cfg.move(kind).label
+	return cfg.move(kind).label
+
+
+func throw_counts() -> bool:
+	var kind: StringName = throw_kind()
+	return kind == &"smash" or kind == &"spike_ledge" or ((kind == &"throw" or kind == &"sling") and _mark != null)
+
+
+func _read_aim() -> StringName:
+	_wall_at = Vector3.INF
+	_mark = null
+	_men_ahead = 0
 	var p: float = rad_to_deg(player.pitch)
 	if p < cfg.spike_pitch_deg:
-		return &"spike" if player.is_on_floor() else &"meteor"
-	if p > cfg.alley_pitch_deg and grip_mode != Grip.DOG:
+		if not player.is_on_floor():
+			return &"meteor"
+		return &"spike_ledge" if grip_mode == Grip.LIVE and _edge_ahead() else &"spike"
+	if grip_mode == Grip.DOG:
+		return &"throw"
+	if p > cfg.alley_pitch_deg:
 		return &"alley_oop"
+	var fwd: Vector3 = _flat_forward()
+	if grip_mode == Grip.LIVE:
+		# At the height of his head: a wall, not a table or a railing.
+		var from: Vector3 = player.global_position + Vector3.UP * 1.35
+		var res: Dictionary = _ray(from, from + fwd * cfg.smash_reach)
+		if not res.is_empty():
+			var n: Vector3 = res["normal"]
+			if n.dot(fwd) < -cfg.smash_square and absf(n.y) < 0.35:
+				_wall_at = res["position"]
+				_wall_n = n
+				return &"smash"
+	_find_men(fwd)
+	if _sling != 0.0 or _men_ahead > 1:
+		return &"sling"
 	return &"throw"
+
+
+func _ray(from: Vector3, to: Vector3, mask: int = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS) -> Dictionary:
+	return player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, mask))
+
+
+## Nothing to stand on in front of you: a ledge, a gallery, the drop.
+func _edge_ahead() -> bool:
+	var probe: Vector3 = player.global_position + _flat_forward() * 1.0 + Vector3.UP * 0.5
+	return _ray(probe, probe + Vector3.DOWN * (cfg.ledge_drop + 0.5)).is_empty()
+
+
+## Who's standing where you're looking: the one nearest the crosshair, and how many with him.
+func _find_men(fwd: Vector3) -> void:
+	var eye: Vector3 = player.camera().global_position
+	var best: float = INF
+	var men: Array[Enemy] = []
+	for n: Node in Enemy.in_reach(get_tree()):
+		var e: Enemy = n as Enemy
+		if e == null or e == victim or not e.alive or e.launched or e.held or e.clinched:
+			continue
+		var to: Vector3 = e.global_position - player.global_position
+		if absf(to.y) > 2.0:
+			continue
+		to.y = 0.0
+		var d: float = to.length()
+		if d < 1.2 or d > cfg.pack_range:
+			continue
+		var off: float = rad_to_deg(fwd.signed_angle_to(to / d, Vector3.UP))
+		if absf(off) > cfg.pack_cone_deg:
+			continue
+		if not _ray(eye, e.body.chest_position(), Ballistics.LAYER_WORLD).is_empty():
+			continue
+		men.append(e)
+		var score: float = absf(off) + d * 0.8
+		if absf(off) <= cfg.aim_cone_deg and score < best:
+			best = score
+			_mark = e
+	if _mark == null:
+		return
+	# Only the ones he could reach along with that one.
+	_mark_at = _mark.global_position
+	for e: Enemy in men:
+		var gap: float = Vector2(e.global_position.x - _mark.global_position.x, e.global_position.z - _mark.global_position.z).length()
+		if gap > cfg.pack_gap:
+			continue
+		_men_ahead += 1
+		if e != _mark and gap < 1.5 and _mark_at == _mark.global_position:
+			_mark_at = (e.global_position + _mark.global_position) * 0.5
 
 
 ## Throw speed for this body (m/s): usable strength ÷ strength_ref × √impact.
@@ -369,11 +503,13 @@ func _physics_process(delta: float) -> void:
 	if player == null or player.body == null:
 		return
 	var dt: float = delta * TimeControl.player_boost()
+	_step = dt
 	_deliver_through()
 	var live: bool = player.input_enabled and not player.dead and not player.look_blocked and not get_tree().paused
 	var pressed: bool = live and Input.is_action_just_pressed(&"clinch")
 	var released: bool = live and Input.is_action_just_released(&"clinch")
 	phase_t += dt
+	_watch_turn(dt)
 	if phase != Phase.IDLE and phase != Phase.CHECK and phase != Phase.WRENCH and (player.dead or not player.input_enabled):
 		cancel()
 		return
@@ -406,6 +542,8 @@ func _physics_process(delta: float) -> void:
 			_launch_frame()
 		Phase.GRENADE:
 			_grenade_frame()
+		Phase.SWING:
+			_swing_frame(dt)
 	if _lunge_left > 0.0:
 		_lunge_left -= dt
 		var along: float = Vector3(player.velocity.x, 0.0, player.velocity.z).dot(_lunge_dir)
@@ -421,34 +559,66 @@ func _process(delta: float) -> void:
 		_window_left -= real
 		if _window_left < 0.0 or phase != Phase.HOLD:
 			_end_window()
-	if _heave_r >= 0.0:
-		_heave_r += delta * TimeControl.player_boost()
-		if _heave_r >= cfg.heave_follow:
-			_heave_r = -1.0
-	_body_motion()
-	var want: float = 1.0 if (is_holding() or phase == Phase.STRUGGLE or phase == Phase.CHECK or phase == Phase.WRENCH or _heave_r >= 0.0) else 0.0
+	var own: float = delta * TimeControl.player_boost()
+	if _after >= 0.0:
+		_after += own
+		if _after >= cfg.heave_follow:
+			_after = -1.0
+	_body_motion(own)
+	var want: float = 1.0 if (is_holding() or phase == Phase.STRUGGLE or phase == Phase.CHECK or phase == Phase.WRENCH or _after >= 0.0) else 0.0
 	_hand_k = move_toward(_hand_k, want, real / (0.08 if want > _hand_k else 0.16))
 	_jam = move_toward(_jam, _jam_goal if phase == Phase.GRENADE else 0.0, real / 0.09)
-	_update_hand()
+	_update_hand(own)
 
 
-## The upper body in the throw (ClinchConfig Heave) on the player's head: the
-## coil while RB winds it up, then the unwind and the lunge after him.
-func _body_motion() -> void:
+## Your upper body and the gun in the throw: pulled toward the coil while RB
+## winds it up, past the middle and after him as he goes, and back.
+func _body_motion(dt: float) -> void:
 	var rot: Vector3 = Vector3.ZERO
 	var pos: Vector3 = Vector3.ZERO
-	if _heave_r >= 0.0:
-		var snap: float = _ease_out(_heave_r / maxf(cfg.heave_snap, 0.01))
-		var env: float = snap * (1.0 - _heave_back())
-		var left: float = _heave_coil * (1.0 - snap)
-		rot = cfg.coil_rot_deg * left + cfg.heave_rot_deg * env
-		pos = cfg.coil_shift * left + cfg.heave_shift * env
-	else:
-		var c: float = coil_amount()
-		rot = cfg.coil_rot_deg * c
-		pos = cfg.coil_shift * c
-	player.body_motion_rot = rot * (PI / 180.0)
-	player.body_motion_pos = pos
+	var gun_at: Vector3 = Vector3.ZERO
+	var gun_rot: Vector3 = Vector3.ZERO
+	var hz: float = _move.settle_hz if _move else 2.0
+	var gun_hz: float = 2.6
+	var side: Vector3 = Vector3(1.0, _mirror, _mirror)
+	if _move and (phase == Phase.SWING or (_after >= 0.0 and _after < _move.reach_time)):
+		rot = _move.heave_rot_deg * side
+		pos = _move.heave_shift * Vector3(_mirror, 1.0, 1.0)
+		gun_at = _move.gun_offset
+		gun_rot = _move.gun_rot_deg
+		hz = _move.heave_hz
+		gun_hz = _move.heave_hz
+	elif _move and phase == Phase.HOLD and _rb_down >= 0.0:
+		var k: float = 1.0 + _coil_extra()
+		rot = _move.coil_rot_deg * side * k
+		pos = _move.coil_shift * Vector3(_mirror, 1.0, 1.0) * k
+		gun_at = _move.gun_offset * 0.4
+		gun_rot = _move.gun_rot_deg * 0.4
+		hz = _coil_hz()
+		gun_hz = hz
+	for s: Spring in [_body_rot, _body_pos]:
+		s.frequency = hz
+		s.damping = 0.9
+	_gun_at.frequency = gun_hz
+	_gun_rot.frequency = gun_hz
+	_body_rot.target = rot
+	_body_pos.target = pos
+	_gun_at.target = gun_at
+	_gun_rot.target = gun_rot
+	player.body_motion_rot = _body_rot.step(dt) * (PI / 180.0)
+	player.body_motion_pos = _body_pos.step(dt)
+	_gun_at.step(dt)
+	_gun_rot.step(dt)
+
+
+## Fast enough that the wind-up is all but done when a tap lets go.
+func _coil_hz() -> float:
+	return 0.78 / maxf(cfg.heave_windup, 0.05)
+
+
+## Held on toward the Overcharge he's pulled back further.
+func _coil_extra() -> float:
+	return maxf(coil_amount() - 1.0, 0.0)
 
 
 func _set_phase(p: Phase) -> void:
@@ -686,7 +856,7 @@ func _start_struggle(robot: HunterKiller) -> void:
 	player.move_lock = true
 	player.look_blocked = true
 	_lunge_left = 0.0
-	_heave_r = -1.0
+	_after = -1.0
 	hunter = robot
 	prompt = &""
 	prompt_target = null
@@ -788,7 +958,7 @@ func _start_hold(pull_from: Vector3, mass_kg: float, seconds: float) -> void:
 	_jam_goal = 0.0
 	_rb_down = -1.0
 	_release_queued = false
-	_heave_r = -1.0
+	_after = -1.0
 	_pull_from = pull_from
 	_knife_left = -1.0
 	_spear = false
@@ -861,7 +1031,7 @@ func _hold(dt: float, pressed: bool, released: bool, live: bool) -> void:
 	elif grip_mode == Grip.LIMP and victim.alive and not victim.held:
 		_end()
 		return
-	_place()
+	_place(dt)
 	if player.is_dashing():
 		if not _spear and victim and grip_mode == Grip.LIVE:
 			_spear = true
@@ -902,10 +1072,13 @@ func _hold(dt: float, pressed: bool, released: bool, live: bool) -> void:
 		_rb_down = 0.0
 		_release_queued = false
 		player.move_lock = true
+		_sling = 0.0
+		_pick_move()
 		Sfx.play_ui(&"mw7_swish", -12.0, 0.1)
-		_kick(cfg.coil_kick_deg)
+		_kick(_move.coil_kick_deg * Vector3(1.0, _mirror, _mirror))
 	elif _rb_down >= 0.0:
 		_rb_down += dt
+		_pick_move()
 		if released or not Input.is_action_pressed(&"clinch"):
 			_release_queued = true
 		if _rb_down >= cfg.overcharge_hold and grip_mode != Grip.DOG and not _release_queued:
@@ -935,26 +1108,30 @@ func _drop_coil() -> void:
 ## and off to the left with his back to you, the left hand round his neck
 ## pulling him back off balance; spun round into it over `pull_in_time`
 ## from where he was.
-func _place() -> void:
+func _place(dt: float) -> void:
 	var fwd: Vector3 = _flat_forward()
 	var left: Vector3 = Vector3(fwd.z, 0.0, -fwd.x)
 	var me: Vector3 = player.global_position
 	# The wind-up: swung round with your shoulders, pulled in and up off his heels.
-	var coil: float = coil_amount()
-	var swing: Vector3 = (left * cfg.coil_pull.x - fwd * cfg.coil_pull.z + Vector3.UP * cfg.coil_pull.y) * coil
+	var coiled: bool = _move != null and _rb_down >= 0.0
+	var pull: float = 1.0 + _coil_extra()
+	var side: Vector3 = Vector3(_mirror, 1.0, 1.0)
+	_man_at.frequency = _coil_hz()
+	_man_tilt.frequency = _coil_hz()
+	_man_at.target = _move.coil_at * side * pull if coiled else Vector3.ZERO
+	_man_tilt.target = Vector3(-cfg.shield_lean_deg, 0.0, 0.0) + (_move.coil_tilt_deg * Vector3(1.0, _mirror, _mirror) * pull if coiled else Vector3.ZERO)
+	var off: Vector3 = _man_at.step(dt)
+	var tilt: Vector3 = _man_tilt.step(dt)
+	var swing: Vector3 = left * off.x - fwd * off.z
 	if grip_mode == Grip.DOG:
-		dog.clinch_place(me + fwd * 0.72 + left * 0.28 + Vector3.UP * 0.75 + swing, atan2(-fwd.x, -fwd.z))
+		dog.clinch_place(me + fwd * 0.72 + left * 0.28 + Vector3.UP * (0.75 + off.y) + swing, atan2(-fwd.x, -fwd.z))
 		return
 	if grip_mode == Grip.LIMP:
-		var chest: Vector3 = me + fwd * (cfg.hold_forward + 0.08) + left * cfg.hold_left + Vector3.UP * 1.3 + swing
+		var chest: Vector3 = me + fwd * (cfg.hold_forward + 0.08) + left * cfg.hold_left + Vector3.UP * (1.3 + off.y) + swing
 		victim.body.drag_to(chest, 16.0, 10.0)
 		return
-	var out: Vector3 = fwd * cfg.hold_forward + left * cfg.hold_left
+	var out: Vector3 = fwd * cfg.hold_forward + left * cfg.hold_left + swing
 	var face_dir: Vector3 = fwd
-	if coil > 0.0:
-		var turn: float = deg_to_rad(cfg.coil_rot_deg.y) * coil
-		out = out.rotated(Vector3.UP, turn) + (left * cfg.coil_pull.x - fwd * cfg.coil_pull.z) * coil
-		face_dir = fwd.rotated(Vector3.UP, turn)
 	if _spear:
 		out = Vector3(_spear_dir.x, 0.0, _spear_dir.z).normalized() * 1.05
 		face_dir = out.normalized()
@@ -966,20 +1143,30 @@ func _place() -> void:
 	if not res.is_empty():
 		var hit: Vector3 = res["position"]
 		out = out.normalized() * maxf(Vector3(hit.x - me.x, 0.0, hit.z - me.z).length() - 0.32, 0.25)
-	var at: Vector3 = me + out + Vector3.UP * (cfg.hold_lift + cfg.coil_pull.y * coil)
+	var at: Vector3 = me + out + Vector3.UP * (cfg.hold_lift + off.y)
 	var yaw: float = atan2(face_dir.x, face_dir.z)
-	var lean: float = cfg.shield_lean_deg + cfg.coil_lean_deg * coil
+	var share: float = 1.0
 	if _pull_from != Vector3.INF:
 		var k: float = clampf(hold_t / maxf(cfg.pull_in_time, 0.01), 0.0, 1.0)
 		var ke: float = k * k * (3.0 - 2.0 * k)
 		at = _pull_from.lerp(at, ke)
 		yaw = lerp_angle(_pull_yaw, yaw, ke)
-		lean *= ke
+		share = ke
 		if k >= 1.0:
 			_pull_from = Vector3.INF
-	victim.clinch_place(at, yaw)
-	# Pulled back by the neck: his top toward you (his back), about his feet.
-	victim.body.transform = Transform3D(Basis(Vector3.RIGHT, -deg_to_rad(lean)), Vector3.ZERO)
+	_placed_v = (at - _placed) / maxf(dt, 0.001) if _placed != Vector3.INF else Vector3.ZERO
+	_placed = at
+	_pose_man(at, yaw, tilt * share)
+
+
+## Him at `at` (his feet), facing `yaw`, tipped (degrees, as in ThrowMove): pulled
+## back by the neck about his feet, thrown about his hips.
+func _pose_man(at: Vector3, yaw: float, tilt: Vector3) -> void:
+	victim.clinch_place(at, yaw + deg_to_rad(tilt.y))
+	var b: Basis = Basis(Vector3.BACK, -deg_to_rad(tilt.z)) * Basis(Vector3.RIGHT, deg_to_rad(tilt.x))
+	var k: float = clampf(maxf(absf(tilt.z), tilt.x) / 12.0, 0.0, 1.0)
+	var pivot: Vector3 = Vector3.UP * HIP * k
+	victim.body.transform = Transform3D(b, pivot - b * pivot)
 
 
 func _end_window() -> void:
@@ -1002,6 +1189,9 @@ func _end() -> void:
 	_set_phase(Phase.IDLE)
 	_rb_down = -1.0
 	_release_queued = false
+	_placed = Vector3.INF
+	_man_at.reset()
+	_man_tilt.reset(Vector3(-cfg.shield_lean_deg, 0.0, 0.0))
 	_spear = false
 	_knife_left = -1.0
 	_knife_in = false
@@ -1015,7 +1205,9 @@ func _end() -> void:
 
 ## Let go of everything now (death, respawn, a cutscene): he's dropped as he is.
 func cancel() -> void:
-	_heave_r = -1.0
+	_after = -1.0
+	for s: Spring in [_body_rot, _body_pos, _gun_at, _gun_rot]:
+		s.reset()
 	player.body_motion_rot = Vector3.ZERO
 	player.body_motion_pos = Vector3.ZERO
 	match phase:
@@ -1076,49 +1268,199 @@ func _domino_config() -> DropkickConfig:
 	return _domino
 
 
+## How fast you're turning, and which way: a throw in a turn is a sling.
+func _watch_turn(dt: float) -> void:
+	var fwd: Vector3 = _flat_forward()
+	if _turn_was != Vector3.ZERO and dt > 0.0:
+		var rate: float = rad_to_deg(_turn_was.signed_angle_to(fwd, Vector3.UP)) / dt
+		_turn = lerpf(_turn, rate, 1.0 - exp(-dt * 16.0))
+	_turn_was = fwd
+
+
+## The move for what you're looking at now. Until he's let go it can still
+## change (a turn makes it a sling), and the springs carry him from one to the other.
+func _pick_move() -> void:
+	if _sling == 0.0 and grip_mode != Grip.DOG:
+		if absf(_turn) > cfg.sling_turn_deg:
+			_sling = signf(_turn)
+		else:
+			var x: float = Input.get_axis(&"move_left", &"move_right") if player.input_enabled else 0.0
+			if absf(x) > cfg.sling_stick:
+				_sling = -signf(x)
+		if _sling != 0.0:
+			_kind_frame = -1
+	_move_kind = throw_kind()
+	_move = cfg.move(_move_kind)
+	_mirror = 1.0
+	if _move_kind == &"sling":
+		# He goes round with you: turning left he comes across from the right.
+		_mirror = -_sling if _sling != 0.0 else 1.0
+
+
 ## RB in the grip: the throw by where you aim (and the Overcharge if RB was held).
 func _throw(over: bool) -> void:
-	var kind: StringName = throw_kind()
-	if kind == &"spike" or kind == &"meteor":
-		_spike(kind == &"meteor")
+	_pick_move()
+	_over = over
+	if _move_kind == &"spike" or _move_kind == &"meteor":
+		_spike(_move_kind == &"meteor")
 		return
-	var alley: bool = kind == &"alley_oop"
-	# Swung across: from where he hangs (off to the left, coiled) toward the
-	# point under the crosshair, not parallel to it.
-	var fwd: Vector3 = _flat_forward()
-	var held: Node3D = victim if victim else dog
-	var to_aim: Vector3 = player.global_position + fwd * cfg.throw_aim_distance - held.global_position
-	to_aim.y = 0.0
-	if to_aim.length() > 0.5:
-		fwd = to_aim.normalized()
-	var k: float = (cfg.overcharge_scale if over else 1.0) * _bonus
 	if over:
 		player.body.heat_j = minf(player.body.heat_j + cfg.overcharge_heat_j, player.body.stat(&"heat_capacity_j"))
 		Sfx.play_ui(&"clinch_overcharge", -1.0, 0.04)
-	var own: Vector3 = Vector3(player.velocity.x, maxf(player.velocity.y, 0.0), player.velocity.z) * cfg.inherit
-	var v: Vector3
-	if alley:
-		v = fwd * cfg.alley_forward * sqrt(k) + Vector3.UP * cfg.alley_up * sqrt(sqrt(k)) + Vector3(own.x, 0.0, own.z) * 0.5
+	player.move_lock = true
+	if player.is_on_floor():
+		player.velocity += _flat_forward() * cfg.heave_step * _move.step
+	if grip_mode != Grip.LIVE or victim == null or not victim.alive:
+		_let_fly()
+		return
+	_plan_smash()
+	_swing_from = victim.global_position
+	_swing_v = _placed_v.limit_length(4.0)
+	_swing_tilt = _man_tilt.value
+	_swing_tilt_v = _man_tilt.velocity
+	victim.body.tumble_stance(&"air")
+	_set_phase(Phase.SWING)
+	Sfx.play_ui(&"clinch_heave", 0.0, 0.06)
+
+
+## His head on the wall: how far he has to tip for it to get there first, and
+## where that puts his feet. The crosshair picks how high.
+func _plan_smash() -> void:
+	_smash_feet = Vector3.INF
+	if _move_kind != &"smash":
+		return
+	var fwd: Vector3 = _flat_forward()
+	var me: Vector3 = player.global_position
+	var to_wall: float = Vector3(_wall_at.x - me.x, 0.0, _wall_at.z - me.z).length()
+	var reach: float = 0.72 * victim.config.body_scale
+	var gap: float = 0.2
+	var least: float = 0.3
+	_smash_tilt = minf(rad_to_deg(asin(clampf((to_wall - gap - least) / reach, 0.2, 0.9))), _move.let_go_tilt_deg.x)
+	var eye: Vector3 = player.camera().global_position
+	var high: float = clampf(eye.y - me.y + tan(player.pitch) * to_wall, 1.0, 1.75)
+	var t: float = deg_to_rad(_smash_tilt)
+	_smash_feet = me + fwd * maxf(to_wall - gap - reach * sin(t), least * 0.7)
+	_smash_feet.y = me.y + maxf(high - (HIP * victim.config.body_scale + reach * cos(t)), 0.0)
+
+
+## Out of the wind-up and up to speed: he's still in the hand, on the one curve
+## that starts where the coil left him and ends at the point, the tilt, the
+## speed and the turn he flies off with.
+func _swing_frame(dt: float) -> void:
+	if victim == null or not is_instance_valid(victim) or not victim.alive or not victim.clinched:
+		if victim and is_instance_valid(victim) and not victim.alive:
+			grip_mode = Grip.LIMP
+			_let_fly()
+		else:
+			_end()
+		return
+	hold_t += dt
+	var fwd: Vector3 = _flat_forward()
+	var left: Vector3 = Vector3(fwd.z, 0.0, -fwd.x)
+	var time: float = maxf(_move.swing_time, 0.03)
+	var u: float = clampf(phase_t / time, 0.0, 1.0)
+	var flight: Array[Vector3] = _flight()
+	var at: Vector3
+	var tilt: Vector3 = _move.let_go_tilt_deg * Vector3(1.0, _mirror, _mirror)
+	if _smash_feet != Vector3.INF:
+		at = _smash_feet
+		tilt.x = _smash_tilt
 	else:
-		var p: float = clampf(player.pitch, -deg_to_rad(cfg.max_pitch_deg), deg_to_rad(cfg.max_pitch_deg))
-		var dir: Vector3 = fwd * cos(p) + Vector3.UP * sin(p)
-		v = (dir * throw_speed() * k + Vector3.UP * cfg.throw_up + own).limit_length(cfg.throw_max_speed * (cfg.overcharge_scale if over else 1.0))
-	var move: StringName = &"alley_oop" if alley else (&"overcharge" if over else &"throw")
-	var spin: Vector3 = _spin_for(fwd, cfg.throw_spin_deg * (1.15 if over else 1.0))
+		at = player.global_position + left * _move.let_go_at.x * _mirror + fwd * _move.let_go_at.z + Vector3.UP * _move.let_go_at.y
+		var from: Vector3 = player.global_position + Vector3.UP * 1.1
+		var out: Vector3 = Vector3(at.x - from.x, 0.0, at.z - from.z)
+		var res: Dictionary = _ray(from, from + out + out.normalized() * 0.35)
+		if not res.is_empty():
+			var stop_at: Vector3 = res["position"]
+			var room: float = maxf(Vector3(stop_at.x - from.x, 0.0, stop_at.z - from.z).length() - 0.35, 0.3)
+			at = Vector3(from.x, at.y, from.z) + out.normalized() * room
+	var p: Vector3 = _curve(_swing_from, _swing_v, at, flight[0], u, time)
+	p.y = maxf(p.y, minf(_swing_from.y, player.global_position.y))
+	var spin: Vector3 = flight[1] * (180.0 / PI)
+	var turned: Vector3 = _curve(_swing_tilt, _swing_tilt_v, tilt, spin, u, time)
+	_pose_man(p, atan2(fwd.x, fwd.z), turned)
+	if u >= 1.0:
+		_let_fly()
+
+
+## A cubic from `a` moving at `va` to `b` moving at `vb`, `time` seconds long.
+static func _curve(a: Vector3, va: Vector3, b: Vector3, vb: Vector3, u: float, time: float) -> Vector3:
+	var u2: float = u * u
+	var u3: float = u2 * u
+	return a * (2.0 * u3 - 3.0 * u2 + 1.0) + va * ((u3 - 2.0 * u2 + u) * time) + b * (3.0 * u2 - 2.0 * u3) + vb * ((u3 - u2) * time)
+
+
+## [his velocity (m/s, world), his turn (rad/s: over, flat, rolling)] for this
+## throw as you're aiming now.
+func _flight() -> Array[Vector3]:
+	var k: float = (cfg.overcharge_scale if _over else 1.0) * _bonus
+	var fwd: Vector3 = _flat_forward()
+	var own: Vector3 = Vector3(player.velocity.x, maxf(player.velocity.y, 0.0), player.velocity.z) * cfg.inherit
+	var turn: Vector3 = _move.spin_deg * Vector3(1.0, _mirror, _mirror) * (PI / 180.0)
+	if _move_kind == &"alley_oop":
+		return [fwd * cfg.alley_forward * sqrt(k) + Vector3.UP * cfg.alley_up * sqrt(sqrt(k)) + Vector3(own.x, 0.0, own.z) * 0.5,
+				turn * cfg.alley_spin_deg / maxf(absf(_move.spin_deg.x), 1.0)]
+	if _move_kind == &"spike_ledge":
+		return [fwd * cfg.ledge_throw_speed + Vector3.UP * _move.least_up, turn]
+	var speed: float = throw_speed() * _move.speed * k
+	if _move_kind == &"smash":
+		return [fwd * speed, turn]
+	# At the point under the crosshair, or the man next to it: from his chest to that.
+	var from: Vector3 = victim.body.chest_position() if victim else player.global_position + Vector3.UP * 1.3
+	var eye: Vector3 = player.camera().global_position
+	var p: float = clampf(player.pitch, -deg_to_rad(cfg.max_pitch_deg), deg_to_rad(cfg.max_pitch_deg))
+	var look: Vector3 = fwd * cos(p) + Vector3.UP * sin(p)
+	var aim: Vector3 = eye + look * cfg.throw_aim_distance
+	var hits_wall: bool = false
+	if _mark and is_instance_valid(_mark) and _mark.alive:
+		aim = (_mark_at if _move_kind == &"sling" else _mark.global_position) + Vector3.UP * 1.15 * _mark.config.body_scale + _mark.velocity * minf(from.distance_to(_mark.global_position) / speed, 0.6)
+	else:
+		var res: Dictionary = _ray(eye, aim)
+		if not res.is_empty():
+			aim = res["position"]
+			var n: Vector3 = res["normal"]
+			hits_wall = absf(n.y) < 0.4
+	var to: Vector3 = Vector3(aim.x - from.x, 0.0, aim.z - from.z)
+	var far: float = to.length()
+	var dir: Vector3 = to / far if far > 0.6 else fwd
+	speed = minf(speed + maxf(own.dot(dir), 0.0), cfg.throw_max_speed * (cfg.overcharge_scale if _over else 1.0))
+	var t: float = maxf(far, 0.6) / speed
+	var up: float = clampf((aim.y - from.y) / t + 0.5 * cfg.throw_gravity * t, _move.least_up, cfg.throw_up)
+	if _move.head_first and hits_wall and t < 1.1:
+		# So many turns, and the head gets there first: the one nearest to a proper tumble.
+		var best: float = INF
+		for turns: int in 3:
+			var rate: float = (96.0 + 360.0 * float(turns) - _move.let_go_tilt_deg.x) / t
+			var miss: float = absf(rate - _move.spin_deg.x * 0.6)
+			if miss < best:
+				best = miss
+				turn.x = deg_to_rad(clampf(rate, 110.0, 640.0))
+	return [dir * speed + Vector3.UP * up, turn]
+
+
+## He's out of the hand.
+func _let_fly() -> void:
+	var fwd: Vector3 = _flat_forward()
+	var flight: Array[Vector3] = _flight()
+	var v: Vector3 = flight[0]
+	var along: Vector3 = Vector3(v.x, 0.0, v.z).normalized() if Vector2(v.x, v.z).length() > 0.3 else fwd
+	var spin: Vector3 = Vector3.UP.cross(along) * flight[1].x + Vector3.UP * flight[1].y - along * flight[1].z
+	var move: StringName = &"overcharge" if _over and _move_kind != &"spike_ledge" else _move_kind
 	if grip_mode == Grip.DOG:
-		v = (fwd * cfg.dog_throw_speed * sqrt(grip())) + Vector3.UP * 3.2 + Vector3(own.x, 0.0, own.z)
+		v = (fwd * cfg.dog_throw_speed * sqrt(grip())) + Vector3.UP * 3.2 + Vector3(player.velocity.x, 0.0, player.velocity.z) * cfg.inherit
 		dog.clinch_throw(v, player, cfg.dog_lethal_speed)
 		move = &"punt"
 	elif grip_mode == Grip.LIVE and victim.alive:
-		if alley:
-			victim.body.transform = Transform3D.IDENTITY
-			victim.clinch_throw(v, player, cfg, cfg.alley_gravity, cfg.alley_stun, null, 0.0, 0.0, 0.0, 40.0,
-					cfg.alley_spin_deg, cfg.land_crunch_speed, cfg.land_damage_per_mps)
-			victim.alley_by = player
-			victim.alley_scale = cfg.alley_dropkick_scale
-		else:
-			# Limp in the air, turning over: the first wall or floor breaks him.
-			victim.clinch_hurl(v, spin, player, cfg, cfg.burst_speed if over else 0.0)
+		match _move_kind:
+			&"alley_oop":
+				victim.clinch_throw(v, player, cfg, cfg.alley_gravity, cfg.alley_stun, null, 0.0, 0.0, 0.0, 40.0,
+						-rad_to_deg(flight[1].x), cfg.land_crunch_speed, cfg.land_damage_per_mps)
+				victim.alley_by = player
+				victim.alley_scale = cfg.alley_dropkick_scale
+			&"spike_ledge":
+				victim.clinch_throw(v, player, cfg, Enemy.GRAVITY, 2.0, null, 0.0, 9999.0, 0.0, 150.0)
+			_:
+				victim.clinch_hurl(v, spin, player, cfg, cfg.burst_speed if _over else 0.0)
 	elif victim.alive and victim.held:
 		victim.release(v, player)
 	else:
@@ -1131,37 +1473,21 @@ func _throw(over: bool) -> void:
 	_last_thrown_ms = Engine.get_physics_frames()
 	throws += 1
 	last_move = move
-	Sfx.play_ui(&"clinch_heave", 0.0, 0.06)
-	_rumble(cfg.rumble_heave)
-	_kick(cfg.throw_kick_deg)
+	if phase != Phase.SWING:
+		Sfx.play_ui(&"clinch_heave", 0.0, 0.06)
+	_rumble(_move.rumble)
+	_kick(_move.kick_deg * Vector3(1.0, _mirror, _mirror))
 	thrown.emit(target_node, move)
 	EventBus.clinch_move.emit(target_node, move)
-	_heave_coil = coil_amount()
-	_end()
-	_heave()
-
-
-## Head over heels along `fwd` at `deg` degrees/s, skewed a little each time.
-func _spin_for(fwd: Vector3, deg: float) -> Vector3:
-	var axis: Vector3 = Vector3.UP.cross(fwd).normalized()
-	axis = axis.rotated(fwd, _rng.randf_range(-1.0, 1.0) * cfg.throw_spin_jitter * PI * 0.5)
-	var w: Vector3 = axis * deg_to_rad(deg) * _rng.randf_range(0.85, 1.15)
-	return w + Vector3.UP * _rng.randf_range(-1.0, 1.0) * cfg.throw_spin_jitter * 2.0
-
-
-## The release (owner, 2026-11-30: no dive after a throw): the body unwinds
-## and lunges after him, the left arm goes out at full stretch with the hand
-## opening; on the ground it's a step into the throw, in the air the throw
-## pushes you back.
-func _heave() -> void:
-	_heave_r = 0.0
-	_heave_from = _hand_now
-	var fwd: Vector3 = _flat_forward()
-	if player.is_on_floor():
-		player.velocity += fwd * cfg.heave_step
-	else:
+	_after = 0.0
+	_hand.reset(_hand_now)
+	_hand.velocity = _hand_was
+	if not player.is_on_floor():
 		player.velocity -= fwd * cfg.heave_air_push
-	TimeControl.hitstop(cfg.heave_hitstop.x, cfg.heave_hitstop.y)
+	elif _move.recoil > 0.0:
+		player.velocity -= fwd * _move.recoil
+	_end()
+	TimeControl.hitstop(_move.hitstop.x, _move.hitstop.y)
 
 
 ## A man thrown (or a body): if he dies in the next few seconds, the kill is the Clinch's.
@@ -1213,27 +1539,11 @@ func _spike(in_air: bool) -> void:
 		throws += 1
 		_end()
 		return
-	var fwd: Vector3 = _flat_forward()
 	if in_air:
 		_set_phase(Phase.METEOR)
 		_meteor_y = player.global_position.y
 		last_move = &"meteor"
 		Sfx.play_ui(&"clinch_heave", -2.0, 0.06)
-		return
-	# Is there floor in front of him? Off a ledge, he goes first.
-	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
-	var probe: Vector3 = player.global_position + fwd * 1.0 + Vector3.UP * 0.5
-	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(probe, probe + Vector3.DOWN * (cfg.ledge_drop + 0.5), Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS)
-	if space.intersect_ray(q).is_empty():
-		victim.body.transform = Transform3D.IDENTITY
-		victim.clinch_throw(fwd * cfg.ledge_throw_speed + Vector3.UP * 1.0, player, cfg, Enemy.GRAVITY, 2.0, null, 0.0, 9999.0, 0.0, 150.0)
-		_watch_thrown(&"spike")
-		last_move = &"spike_ledge"
-		throws += 1
-		Sfx.play_ui(&"clinch_heave", 0.0, 0.06)
-		_kick(cfg.throw_kick_deg)
-		EventBus.clinch_move.emit(victim, &"spike_ledge")
-		_end()
 		return
 	_set_phase(Phase.SPIKE)
 	_spike_from = Transform3D(Basis(), victim.global_position)
@@ -1372,14 +1682,14 @@ func _launch_frame() -> void:
 			_kick(Vector3(-1.4, 0.0, 1.6))
 			_rumble(Vector3(0.5, 0.7, 0.1))
 	if live:
-		_place()
+		_place(_step)
 		# He buckles: down on the knee, folding forward off your arm.
 		var kb: float = clampf((phase_t - cfg.launch_knee_time) / 0.08, 0.0, 1.0) if _kneed else 0.0
 		kb = kb * kb * (3.0 - 2.0 * kb)
 		victim.global_position += Vector3.DOWN * cfg.launch_knee_drop * kb
 		victim.body.transform = Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-cfg.shield_lean_deg + 22.0 * kb)), Vector3.ZERO)
 	elif grip_mode == Grip.LIMP:
-		_place()
+		_place(_step)
 	if phase_t >= push_t:
 		_launch_push()
 
@@ -1455,7 +1765,7 @@ func _grenade_frame() -> void:
 	var fwd: Vector3 = _flat_forward()
 	var live: bool = victim.alive and victim.clinched
 	if live or grip_mode == Grip.LIMP:
-		_place()
+		_place(_step)
 	if not _gren_shot and phase_t >= cfg.grenade_draw_time:
 		_gren_shot = true
 		var wd: WeaponData = w.slots[_gren_slot].data
@@ -1479,7 +1789,7 @@ func _grenade_frame() -> void:
 		var v: Vector3 = fwd * cfg.grenade_kick_speed + Vector3.UP * cfg.grenade_kick_up
 		var target_node: Node3D = victim
 		if victim.alive and victim.clinched:
-			victim.clinch_hurl(v, _spin_for(fwd, cfg.throw_spin_deg * 0.7), player, cfg)
+			victim.clinch_hurl(v, Vector3.UP.cross(fwd) * deg_to_rad(cfg.heave.spin_deg.x * 0.7), player, cfg)
 		elif victim.alive and victim.held:
 			victim.release(v, player)
 		else:
@@ -1492,7 +1802,7 @@ func _grenade_frame() -> void:
 		player.velocity += -fwd * cfg.grenade_step_back + Vector3.UP * 0.5
 		Sfx.play_ui(&"clinch_spring", 0.0, 0.06)
 		Sfx.play_at(&"impact_flesh", target_node.global_position + Vector3.UP * 1.1, 1.0, 0.1)
-		_rumble(cfg.rumble_heave)
+		_rumble(cfg.heave.rumble)
 		_kick(Vector3(-2.0, 0.0, -1.5))
 		thrown.emit(target_node, &"grenade")
 		EventBus.clinch_move.emit(target_node, &"grenade")
@@ -1655,7 +1965,7 @@ func _vent_frame() -> void:
 	if victim == null or not is_instance_valid(victim):
 		_end()
 		return
-	_place()
+	_place(_step)
 	var k: float = clampf(phase_t / maxf(cfg.vent_time, 0.05), 0.0, 1.0)
 	if victim.alive:
 		victim.body.set_flay(k, victim.body.chest_position())
@@ -1696,7 +2006,7 @@ func _spear_impact() -> void:
 	last_move = &"rocket_spear"
 	Sfx.play_ui(&"clinch_heave", 2.0, 0.05)
 	_rumble(cfg.rumble_spike)
-	_kick(cfg.throw_kick_deg * 1.4)
+	_kick(cfg.heave.kick_deg * 1.4)
 	_end()
 
 
@@ -1774,7 +2084,7 @@ func _ensure_hands() -> void:
 
 ## The left prosthetic hand: out to the collar (or the scruff, the boss's arm,
 ## the stiff-arm's thrust), the forearm from the left shoulder.
-func _update_hand() -> void:
+func _update_hand(dt: float) -> void:
 	if _hand_k <= 0.001:
 		if _hands:
 			_hands.visible = false
@@ -1800,6 +2110,9 @@ func _update_hand() -> void:
 		var along := (brace - Vector3(0.33, -0.36, 0.05)).normalized()
 		var up := Vector3(-0.5, 1, 0.4).slide(along).normalized()
 		_brace_hand.transform = Transform3D(Basis(along, up, -along.cross(up)), brace - along * 0.095)
+	elif _after >= 0.0 and _move and _after < _move.hand_hold and is_instance_valid(_last_thrown) and _last_thrown is Enemy:
+		# Still on his neck, driving it into the wall.
+		collar = (_last_thrown as Enemy).body.bone_position(&"neck") + Vector3.UP * cfg.hand_up * 0.6 - _flat_forward() * 0.06
 	elif is_holding():
 		if dog and is_instance_valid(dog):
 			collar = SmoothMotion.drawn_point(dog, dog.head_position() + Vector3.DOWN * 0.08)
@@ -1818,13 +2131,21 @@ func _update_hand() -> void:
 	var hk: float = _hand_k * _hand_k * (3.0 - 2.0 * _hand_k)
 	var hand: Vector3 = HAND_REST.lerp(goal, hk)
 	var open: float = 0.0
-	if _heave_r >= 0.0:
-		# The heave: out after him at full stretch, the hand opening, then back.
-		var snap: float = _ease_out(_heave_r / maxf(cfg.heave_snap, 0.01))
-		var back: float = clampf((_heave_r - cfg.heave_snap * 1.8) / maxf(cfg.heave_follow - cfg.heave_snap * 1.8, 0.01), 0.0, 1.0)
-		back = back * back * (3.0 - 2.0 * back)
-		hand = _heave_from.lerp(cfg.heave_hand, snap).lerp(HAND_REST, back)
-		open = snap * (1.0 - back)
+	if _after >= 0.0 and _move:
+		# After him at full stretch, the hand opening, then back.
+		if collar != Vector3.INF:
+			_hand.reset(hand)
+		else:
+			var out: bool = _after < _move.hand_hold + _move.reach_time
+			_hand.target = _move.hand_end if out else HAND_REST
+			_hand.frequency = 6.0 if out else 1.9
+			hand = _hand.step(dt)
+			_open = move_toward(_open, 1.0 if out else 0.0, dt / (0.07 if out else 0.25))
+		open = _open
+	else:
+		_open = 0.0
+		if dt > 0.0001:
+			_hand_was = ((hand - _hand_now) / dt).limit_length(6.0)
 	_hand_now = hand
 	for i: int in _fingers.size():
 		_fingers[i].quaternion = Quaternion.IDENTITY.slerp(_finger_rest[i], lerpf(1.0, cfg.hand_open, open))
