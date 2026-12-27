@@ -34,7 +34,7 @@ const PATH: String = "res://data/enemies/tumble_default.tres"
 @export var limb_share: float = 0.3
 ## Hitting a wall with his head or trunk costs at least what his whole weight
 ## had into it, whichever part got there first.
-@export var weight_share: float = 1.35
+@export var weight_share: float = 1.65
 ## Slams closer together than this are one slam (the worst of it counts).
 @export var slam_window: float = 0.16
 ## Below this no sound and no dust.

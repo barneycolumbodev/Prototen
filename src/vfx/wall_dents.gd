@@ -84,6 +84,13 @@ func stamp(kind: StringName, head: Vector3, normal: Vector3, up: Vector3, body: 
 	if not HEAD_CELLS.has(kind) or absf(normal.y) > 0.6:
 		return false
 	var n: Vector3 = normal.normalized()
+	# At speed the contact is reported a few centimetres off the face: onto it.
+	var face: Dictionary = get_world_3d().direct_space_state.intersect_ray(
+			PhysicsRayQueryParameters3D.create(head + n * 0.25, head - n * 0.2, Ballistics.LAYER_WORLD))
+	if face.is_empty():
+		return false
+	var on: Vector3 = face["position"]
+	head += n * (on - head).dot(n)
 	var y: Vector3 = Vector3.UP - n * n.y
 	y = y.normalized()
 	if body and kind != &"wood":  # boards split along their own grain

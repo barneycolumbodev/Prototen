@@ -66,6 +66,9 @@ var _slam_left: float = 0.0
 var _slam_cost: float = 0.0
 ## How fast his whole weight was going into the wall at the start of this slam.
 var _slam_weight: float = 0.0
+## His speed a tenth of a second ago or so: what he was coming in at, before
+## his hands got there.
+var _came_in: Vector3 = Vector3.ZERO
 var _limp_left: float = 0.0
 var _struck: Array[Node] = []
 var _brushed: Array[Node] = []
@@ -148,6 +151,7 @@ func fly(v: Vector3, spin: Vector3, from: Node, gravity: float) -> void:
 	spin += Vector3(e._rng.randf_range(-j, j), e._rng.randf_range(-j, j), e._rng.randf_range(-j, j))
 	body.fly(v, spin)
 	e.velocity = v
+	_came_in = v
 
 
 ## More speed for one part of him (the boot in his chest, a shin that
@@ -192,9 +196,10 @@ func _step_fly(delta: float) -> void:
 	var body: EnemyBody = e.body
 	var v: Vector3 = body.mass_velocity()
 	e.velocity = v
+	_came_in = v if v.length_squared() >= _came_in.length_squared() else _came_in.lerp(v, 1.0 - exp(-delta * 9.0))
 	_slam_left -= delta
 	_limp_left -= delta
-	body.flex(cfg.tone_stunned if _limp_left > 0.0 else cfg.tone_air, cfg.muscle_rate)
+	body.flex(cfg.tone_stunned if _limp_left > 0.0 else cfg.tone_air, cfg.muscle_rate, delta)
 	_follow()
 	if _reel_in >= 0.0:
 		_reel_in -= delta
@@ -245,7 +250,7 @@ func _step_down(delta: float) -> void:
 	var v: Vector3 = body.mass_velocity()
 	e.velocity = v
 	_limp_left -= delta
-	body.flex(cfg.tone_stunned if _limp_left > 0.0 else cfg.tone_floor, cfg.muscle_rate)
+	body.flex(cfg.tone_stunned if _limp_left > 0.0 else cfg.tone_floor, cfg.muscle_rate, delta)
 	_follow()
 	if e._pain_cooldown <= 0.0:
 		e._pain_cooldown = e._rng.randf_range(1.6, 3.0)
@@ -542,7 +547,7 @@ func on_slam(hits: Array[RagdollImpacts.Hit]) -> void:
 			if not h.is_floor() and share >= 1.0 and wall_least > 0.0:
 				c = maxf(c, wall_least)
 		if not h.is_floor():
-			_slam_weight = maxf(_slam_weight, -e.velocity.dot(h.normal))
+			_slam_weight = maxf(_slam_weight, -_came_in.dot(h.normal))
 			if share >= 1.0 and _slam_weight > cfg.wall_safe:
 				c = maxf(c, cfg.wall_damage * (_slam_weight - cfg.wall_safe) * (_slam_weight - cfg.wall_safe) * cfg.weight_share * surface.body_hardness)
 		if lead == null or c > cost:

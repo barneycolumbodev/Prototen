@@ -200,6 +200,10 @@ extends Resource
 ## Standing this close (m) to that one they're one group.
 @export var pack_gap: float = 2.6
 @export_range(1.0, 30.0) var aim_cone_deg: float = 9.0
+## His head never comes closer to your eye than this (m).
+@export var eye_room: float = 0.34
+## Up close: or this far (m) to one side of the crosshair.
+@export var aim_wide: float = 0.7
 
 
 ## The move for `kind` (PlayerClinch.throw_kind).

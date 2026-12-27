@@ -155,3 +155,28 @@ func test_sandbox_opens_with_jet_and_hunter() -> void:
 		spawner.stop()
 		await wait_physics_frames(2)
 		assert_false(is_instance_valid(bot))
+
+
+func test_the_papered_walls_give_and_the_marble_doesnt() -> void:
+	var soft: int = 0
+	var hard: int = 0
+	var space: PhysicsDirectSpaceState3D = map.get_world_3d().direct_space_state
+	for x: int in range(-28, 29, 4):
+		for z: int in range(-28, 29, 4):
+			for dir: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+				var from: Vector3 = Vector3(x, 1.6, z)
+				var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + dir * 6.0, Ballistics.LAYER_WORLD))
+				if hit.is_empty():
+					continue
+				var n: Vector3 = hit["normal"]
+				var at: Vector3 = hit["position"]
+				var solid: Object = hit["collider"]
+				if absf(n.y) > 0.3 or n == Vector3.ZERO:
+					continue
+				if SurfaceLibrary.shared().for_body(solid, at, n).id == &"drywall":
+					soft += 1
+				else:
+					hard += 1
+	gut.p("soft %d hard %d" % [soft, hard])
+	assert_gt(soft, 8, "walls a head goes into")
+	assert_gt(hard, 8, "and walls it doesn't")

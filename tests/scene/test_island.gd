@@ -164,3 +164,15 @@ func test_the_trap_door_opens_for_whoever_is_under_it() -> void:
 	e.free()
 	await wait_seconds(TrapHatch.SHUT_TIME + 1.0)
 	assert_eq(h.state, TrapHatch.State.SHUT)
+
+
+func test_a_man_thrown_at_a_shut_door_goes_through_it() -> void:
+	var d: BreachDoor = _front_door()
+	var e: Enemy = _man(d.position - d.through * 2.2)
+	await wait_physics_frames(5)
+	assert_true(d.is_shut())
+	e.send_flying(d.through * 7.5 + Vector3.UP * 1.5, Vector3.ZERO, map.player, 0.3, 11.2, 1.4)
+	for k: int in 60:
+		await wait_physics_frames(1)
+	assert_eq(d.kicks, 1, "the door goes with him")
+	assert_gt((e.body.mass_centre() - d.position).dot(d.through), 0.3, "and he's on the other side of it")

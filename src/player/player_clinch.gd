@@ -153,6 +153,8 @@ var _hand_was: Vector3 = Vector3.ZERO
 var _open: float = 0.0
 ## The swing: where he starts and how fast he's already going (world), his tilt likewise.
 var _swing_from: Vector3 = Vector3.ZERO
+## How long this one takes (s), worked out on its first step.
+var _swing_time: float = 0.0
 var _swing_v: Vector3 = Vector3.ZERO
 var _swing_tilt: Vector3 = Vector3.ZERO
 var _swing_tilt_v: Vector3 = Vector3.ZERO
@@ -456,13 +458,15 @@ func _find_men(fwd: Vector3) -> void:
 		if d < 1.2 or d > cfg.pack_range:
 			continue
 		var off: float = rad_to_deg(fwd.signed_angle_to(to / d, Vector3.UP))
-		if absf(off) > cfg.pack_cone_deg:
+		# Close up a man is wide of the crosshair and still in the way.
+		var wide: float = d * sin(deg_to_rad(minf(absf(off), 90.0)))
+		if absf(off) > cfg.pack_cone_deg and wide > cfg.aim_wide * 1.4:
 			continue
 		if not _ray(eye, e.body.chest_position(), Ballistics.LAYER_WORLD).is_empty():
 			continue
 		men.append(e)
 		var score: float = absf(off) + d * 0.8
-		if absf(off) <= cfg.aim_cone_deg and score < best:
+		if (absf(off) <= cfg.aim_cone_deg or wide <= cfg.aim_wide) and score < best:
 			best = score
 			_mark = e
 	if _mark == null:
@@ -1167,6 +1171,24 @@ func _pose_man(at: Vector3, yaw: float, tilt: Vector3) -> void:
 	var k: float = clampf(maxf(absf(tilt.z), tilt.x) / 12.0, 0.0, 1.0)
 	var pivot: Vector3 = Vector3.UP * HIP * k
 	victim.body.transform = Transform3D(b, pivot - b * pivot)
+	var off: Vector3 = _clear_of_eye()
+	if off != Vector3.ZERO:
+		victim.clinch_place(at + off, yaw + deg_to_rad(tilt.y))
+
+
+## How much further off he has to be for his head and neck to stay out of your
+## eyes, however you lunge or duck (m, world, level).
+func _clear_of_eye() -> Vector3:
+	var fwd: Vector3 = _flat_forward()
+	var eye: Vector3 = player.camera().global_position
+	var head: Vector3 = victim.body.head_position()
+	var short: float = 0.0
+	for at: Vector3 in [head, head.lerp(victim.body.chest_position(), 0.45)]:
+		var to: Vector3 = at - eye
+		var on: float = to.dot(fwd)
+		var beside: float = (to - fwd * on).length()
+		short = maxf(short, sqrt(maxf(cfg.eye_room * cfg.eye_room - beside * beside, 0.0)) - on)
+	return fwd * short if short > 0.0 and short < 1.0 else Vector3.ZERO
 
 
 func _end_window() -> void:
@@ -1314,11 +1336,12 @@ func _throw(over: bool) -> void:
 		_let_fly()
 		return
 	_plan_smash()
-	_swing_from = victim.global_position
+	_swing_from = victim.global_position - player.global_position
 	_swing_v = _placed_v.limit_length(4.0)
 	_swing_tilt = _man_tilt.value
 	_swing_tilt_v = _man_tilt.velocity
 	victim.body.tumble_stance(&"air")
+	_swing_time = 0.0
 	_set_phase(Phase.SWING)
 	Sfx.play_ui(&"clinch_heave", 0.0, 0.06)
 
@@ -1357,8 +1380,6 @@ func _swing_frame(dt: float) -> void:
 	hold_t += dt
 	var fwd: Vector3 = _flat_forward()
 	var left: Vector3 = Vector3(fwd.z, 0.0, -fwd.x)
-	var time: float = maxf(_move.swing_time, 0.03)
-	var u: float = clampf(phase_t / time, 0.0, 1.0)
 	var flight: Array[Vector3] = _flight()
 	var at: Vector3
 	var tilt: Vector3 = _move.let_go_tilt_deg * Vector3(1.0, _mirror, _mirror)
@@ -1374,8 +1395,15 @@ func _swing_frame(dt: float) -> void:
 			var stop_at: Vector3 = res["position"]
 			var room: float = maxf(Vector3(stop_at.x - from.x, 0.0, stop_at.z - from.z).length() - 0.35, 0.3)
 			at = Vector3(from.x, at.y, from.z) + out.normalized() * room
-	var p: Vector3 = _curve(_swing_from, _swing_v, at, flight[0], u, time)
-	p.y = maxf(p.y, minf(_swing_from.y, player.global_position.y))
+	# Fast and close, there's less time than the move asks for: any longer and
+	# the curve would first have to back him up, into your face.
+	var me: Vector3 = player.global_position
+	if _swing_time <= 0.0:
+		_swing_time = clampf(2.4 * _swing_from.distance_to(at - me) / maxf(flight[0].length(), 1.0), 0.035, maxf(_move.swing_time, 0.035))
+	var time: float = _swing_time
+	var u: float = clampf(phase_t / time, 0.0, 1.0)
+	var p: Vector3 = me + _curve(_swing_from, _swing_v, at - me, flight[0], u, time)
+	p.y = maxf(p.y, minf(me.y + _swing_from.y, me.y))
 	var spin: Vector3 = flight[1] * (180.0 / PI)
 	var turned: Vector3 = _curve(_swing_tilt, _swing_tilt_v, tilt, spin, u, time)
 	_pose_man(p, atan2(fwd.x, fwd.z), turned)

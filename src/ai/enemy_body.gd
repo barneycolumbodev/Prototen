@@ -1180,9 +1180,11 @@ func let_tumble_go() -> void:
 ## His muscles: every joint turns toward the pose the clips underneath are
 ## in, `tone` (0..1) of the way there each step at `rate` (1/s). It never
 ## holds him up, it only keeps him from being a sack.
-func flex(tone: float, rate: float) -> void:
+func flex(tone: float, rate: float, delta: float) -> void:
 	if not tumbling or tone <= 0.0:
 		return
+	# The same strength in slow motion, where a step is a sliver of a second.
+	tone = 1.0 - pow(1.0 - tone, delta * 60.0)
 	# What a muscle turns one way it turns the rest of him the other way:
 	# nobody swims in the air, and nobody stops turning by going stiff.
 	var gained: Vector3 = Vector3.ZERO
