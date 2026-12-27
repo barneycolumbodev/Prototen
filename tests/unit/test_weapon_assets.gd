@@ -210,7 +210,7 @@ func test_aug_parts_budget_and_clear_magazine() -> void:
 	assert_between(floorf(top), 29.0, 29.0, "slots 0..29")
 	var tris: int = _tris(gun)
 	gun.free()
-	assert_between(tris, 9000, 18000, "first-person AUG with its rounds (%d tris)" % tris)
+	assert_between(tris, 9000, 20000, "first-person AUG with its rounds (%d tris)" % tris)
 
 
 func test_aug_arms_budget() -> void:

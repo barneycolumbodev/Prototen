@@ -472,7 +472,8 @@ static func key_prefix(param: Array) -> String:
 ## (which have no use for the bullet's ballistics).
 static func shows(param: Array, data: WeaponData) -> bool:
 	if param[0] == "Scope":
-		return data.optic_magnification > 0.0
+		# A rifle scope's powers are its ring's stops (RifleScopeConfig).
+		return data.optic_magnification > 0.0 and (data.rifle_scope == null or param[1] != "optic_magnification")
 	if param[0] == "Aiming":
 		return data.optic_magnification == 0.0
 	if param[0] == "Railgun":

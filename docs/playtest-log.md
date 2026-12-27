@@ -1327,3 +1327,16 @@ Design §5.7c, §5.7f. [Wall smash](previews/throw_smash.jpg), [into a group](pr
 - **Smoothness:** does anything jump between the wind-up and him leaving your hand?
 - **Frame rate** with four or five men going over at once (the overlay): this is the part I can't measure here.
 - Notes from the owner:
+
+## 2026-12-27 — A real scope on the AUG (waiting for the owner)
+
+Design §4.10. [Before and after](previews/aug_scope_before_after.jpg), [three maps](previews/aug_scope.jpg), [the scope itself](previews/aug_scope_model.png).
+
+- **Hold LT:** does it feel like looking through a scope? The middle is sharp, the edges are the real world at normal size, blurred.
+- **Someone walking in from the side:** do you catch him in the blur? Too blurred, not enough, too dark?
+- **D-pad up** throws it between 1.5x and 4x. Is 4x what you'd pick, or more? Does the click feel right?
+- **The reticle:** red ring and dot up close, the fine black scale at 4x. Is the dot easy to find on the phone's screen? The black lines get lost on dark clothes at night, as they do on the real one.
+- **It no longer changes colour on an enemy**, it only glows brighter. Miss it?
+- **Moving and firing:** the scope sways and kicks around the dot. Enough, too much?
+- **Frame rate** while aiming, on Red Teak and Deep Water (the overlay): this is the part I can't measure here.
+- Notes from the owner:

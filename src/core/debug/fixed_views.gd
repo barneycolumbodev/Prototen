@@ -6,7 +6,11 @@ extends RefCounted
 ##
 ## A view is a free camera ("eye", "target", "fov") or, with "player", the
 ## operative's own view from "eye" (his feet) along "yaw" and "pitch", gun up.
-## "line_up" puts the three men of --line-up in front of him for that shot.
+## "line_up" puts the three men of --line-up in front of him for that shot,
+## "weapon" (display name) and "ads" what he holds and that he aims it, "power"
+## the stop of a rifle scope, "fire" that he's shooting, "settle" how many
+## frames he has had when the drawing starts (default SETTLE). "hud" keeps the HUD
+## (scopes are drawn there): list those views before the ones without.
 ## Everything random is seeded and the clock runs in fixed steps, so two
 ## captures of one build match almost pixel for pixel.
 
@@ -79,6 +83,14 @@ static func place(tree: SceneTree, v: Dictionary, cam: Camera3D) -> Array[Node]:
 		for n: Node in tree.current_scene.get_children():
 			if n is Enemy:
 				men.append(n)
+	if v.has("weapon"):
+		var w: PlayerWeapon = player.weapon()
+		var gun: String = v["weapon"]
+		if w.data.display_name != gun:
+			w.select_now(w.index_of(gun))
+		w.active_slot().scope_stop = int(num(v, "power", 0.0))
+		w.script_input(false, v.has("ads"))
+		w.script_hold(v.has("fire"))
 	return men
 
 

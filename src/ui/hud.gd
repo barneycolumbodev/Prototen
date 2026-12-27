@@ -189,6 +189,7 @@ class RailGauge:
 
 var _scope: ScopeView
 var _precision := PrecisionScope.new()
+var _rifle_scope := RifleScope.new()
 
 
 ## What you see through the 1x PSO-pattern optic: the field of view inside the
@@ -625,6 +626,7 @@ func _ready() -> void:
 	add_child(_scope)
 	_precision.visible = false
 	add_child(_precision)
+	add_child(_rifle_scope)
 	_reticle = Reticle.new()
 	_reticle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_reticle.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -709,7 +711,7 @@ func _process(delta: float) -> void:
 				_gauge.heat = weapon.mechanism.heat
 				_gauge.venting = weapon.mechanism.venting
 		var through: float = weapon.scope_amount()
-		_scope.amount = 0.0 if weapon.data.scope_reticle == &"mil" else through
+		_scope.amount = 0.0 if weapon.data.scope_reticle == &"mil" or weapon.data.rifle_scope else through
 		_scope.ammo = weapon.magazine_ammo()
 		_scope.style = weapon.data.scope_reticle
 		_scope.ring_deg = weapon.data.scope_ring_deg
@@ -733,6 +735,7 @@ func _process(delta: float) -> void:
 			_shell.hide()
 			_gauge.hide()
 		_precision.refresh(weapon, through, _scope.fov_deg, _reticle.color)
+		_rifle_scope.refresh(weapon, through, operative.camera() if operative else cam)
 
 
 ## While an active part or snatched melee weapon has the hands, update ammo & reticle cleanly.
@@ -841,6 +844,14 @@ func _update_shell(delta: float) -> void:
 		if back_txt != _last_shell_text:
 			_last_shell_text = back_txt
 			_shell.text = back_txt
+			_shell.modulate = Color(0.80, 0.82, 0.84)
+		return
+	if weapon.data.rifle_scope:
+		var power_txt: String = "↑  %s×" % String.num(weapon.scope_stop_power(), 1).trim_suffix(".0")
+		_shell.visible = true
+		if power_txt != _last_shell_text:
+			_last_shell_text = power_txt
+			_shell.text = power_txt
 			_shell.modulate = Color(0.80, 0.82, 0.84)
 		return
 	if weapon.data.bow:

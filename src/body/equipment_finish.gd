@@ -8,7 +8,7 @@ const SHADER: Shader = preload("res://src/body/equipment_finish.gdshader")
 # Centres (x, y) and clear radius of the rear glass faces in the glTFs,
 # from raw_assets/weapons/{aug,saiga12k,kestrel}/build.py. All sit at z=0.
 const OCULARS: Dictionary[String, Vector3] = {
-	"aug": Vector3(-0.14195, 0.0695, 0.0118),
+	"aug": Vector3(-0.1494, 0.0766, 0.0168),
 	"saiga12k": Vector3(-0.1281, 0.074, 0.0148),
 	"kestrel": Vector3(-0.186, 0.103, 0.025),
 }

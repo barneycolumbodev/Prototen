@@ -339,6 +339,10 @@ var arrow: ArrowData
 ## screen's height the eyepiece fills.
 @export_range(0.2, 6.0) var scope_ring_deg: float = 1.6
 @export_range(0.2, 0.6) var scope_eyepiece: float = 0.44
+## A variable-power rifle scope, drawn by RifleScope in place of the HUD's
+## views above. Its powers take over from `optic_magnification` (keep that at
+## the first of them: it's what marks the gun as having a true-power scope).
+@export var rifle_scope: RifleScopeConfig
 
 @export_group("Clear magazine")
 ## A see-through magazine (the AUG's): the viewmodel's "mag_rounds" show the
