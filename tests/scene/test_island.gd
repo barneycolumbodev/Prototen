@@ -175,4 +175,19 @@ func test_a_man_thrown_at_a_shut_door_goes_through_it() -> void:
 	for k: int in 60:
 		await wait_physics_frames(1)
 	assert_eq(d.kicks, 1, "the door goes with him")
-	assert_gt((e.body.mass_centre() - d.position).dot(d.through), 0.3, "and he's on the other side of it")
+	assert_gt((e.body.bone_position(&"hips") - d.position).dot(d.through), 0.3, "and he's on the other side of it")
+
+
+func test_a_wall_next_to_a_window_still_stops_him() -> void:
+	# Upstairs in the house, a metre of plaster beside the glass: his head goes in it, not him through it.
+	var at: Vector3 = Vector3(-14.0, 5.6, -16.1)
+	var n: Vector3 = Vector3.FORWARD
+	var glass: int = map.glass.broken
+	var dents: int = Fx.dents().count()
+	var e: Enemy = _man(Vector3(at.x, 4.05, at.z) + n * 1.15)
+	await wait_physics_frames(3)
+	e.send_flying(-n * 8.0 + Vector3.UP * 0.6, Vector3.UP.cross(-n) * 1.5, map.player, 0.3, 11.2, 1.4)
+	await wait_physics_frames(40)
+	assert_gt((e.body.bone_position(&"hips") - at).dot(n), 0.0, "on this side of the wall")
+	assert_eq(map.glass.broken, glass, "the window beside him is whole")
+	assert_gt(Fx.dents().count(), dents, "and the plaster has a hole in it")

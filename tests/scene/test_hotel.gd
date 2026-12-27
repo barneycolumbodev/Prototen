@@ -180,3 +180,33 @@ func test_the_papered_walls_give_and_the_marble_doesnt() -> void:
 	gut.p("soft %d hard %d" % [soft, hard])
 	assert_gt(soft, 8, "walls a head goes into")
 	assert_gt(hard, 8, "and walls it doesn't")
+
+
+func test_a_man_thrown_at_the_balustrade_goes_through_the_glass_and_over() -> void:
+	var space: PhysicsDirectSpaceState3D = map.get_world_3d().direct_space_state
+	for pane: GlassPanes.Pane in map.glass.bodies:
+		if pane.global_position.y < 4.6 or pane.global_position.y > 5.6:
+			continue
+		for side: float in [1.0, -1.0]:
+			var out: Vector3 = pane.global_basis.z * side
+			var foot: Vector3 = pane.global_position - out * 1.3
+			var floor_here: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(foot, foot + Vector3.DOWN * 1.2, Ballistics.LAYER_WORLD))
+			var past: Vector3 = pane.global_position + out * 1.5 + Vector3.UP
+			if floor_here.is_empty() or not space.intersect_ray(PhysicsRayQueryParameters3D.create(past, past + Vector3.DOWN * 4.0, Ballistics.LAYER_WORLD)).is_empty():
+				continue
+			# Not one with a column in front of it: that stops him.
+			if not space.intersect_ray(PhysicsRayQueryParameters3D.create(foot + Vector3.UP, past, Ballistics.LAYER_WORLD)).is_empty():
+				continue
+			var e: Enemy = Enemy.new()
+			e.config = load("res://data/enemies/gunman.tres") as EnemyConfig
+			e.passive = true
+			map.add_child(e)
+			e.global_position = floor_here["position"]
+			await wait_physics_frames(3)
+			e.send_flying(out * 7.5 + Vector3.UP * 1.8, Vector3.ZERO, map.player, 0.3, 11.2, 1.4)
+			await wait_physics_frames(45)
+			assert_true(map.glass.is_broken(pane.index), "the glass goes")
+			assert_gt((e.body.bone_position(&"hips") - pane.global_position).dot(out), 0.5, "over the rail")
+			assert_lt(e.body.bone_position(&"hips").y, pane.global_position.y, "and down into the atrium")
+			return
+	fail_test("no balustrade over a drop")

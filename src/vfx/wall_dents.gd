@@ -12,6 +12,8 @@ const BROKEN: Texture2D = preload("res://assets/gore/dent_break.png")
 const HEAD_M: float = 0.62
 const BODY_M: float = 1.24
 const HEAD_UP: float = 0.24
+## What the brightest room makes of white plaster (linear).
+const LIT: float = 0.4
 const HEAD_CELLS: Dictionary[StringName, Array] = {&"plaster": [0, 1], &"wood": [4], &"metal": [6]}
 const BODY_CELLS: Dictionary[StringName, Array] = {&"plaster": [2, 3], &"wood": [5], &"metal": [7]}
 const KINDS: Array[StringName] = [&"plaster", &"wood", &"metal"]
@@ -120,7 +122,9 @@ func stamp(kind: StringName, head: Vector3, normal: Vector3, up: Vector3, body: 
 	var cell: int = cells[_rng.randi() % cells.size()]
 	multimesh.set_instance_transform(k, Transform3D(Basis(x * size, y * size, n), at + n * 0.003))
 	multimesh.set_instance_custom_data(k, Color(float(cell), hard, float(KINDS.find(kind)), 1.0))
-	multimesh.set_instance_color(k, lamp)
+	# Gore's light is set for blood, which is dark: pale plaster in the same
+	# light burns out white. Never brighter than a lit wall.
+	multimesh.set_instance_color(k, lamp * (LIT / (LIT + lamp.get_luminance())))
 	multimesh.visible_instance_count = maxi(multimesh.visible_instance_count, k + 1)
 	_at[k] = at
 	_hard[k] = hard

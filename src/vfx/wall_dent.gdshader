@@ -14,6 +14,8 @@ uniform vec2 cells = vec2(4.0, 2.0);
 // What B = 1 in the shape map stands for (m).
 uniform float depth_m = 0.075;
 uniform vec3 raw_plaster : source_color = vec3(0.80, 0.78, 0.73);
+// Where only the face of the board tore off, round the hole.
+uniform vec3 raw_paper : source_color = vec3(0.58, 0.51, 0.42);
 uniform vec3 raw_wood : source_color = vec3(0.62, 0.45, 0.28);
 // Most walls get their light from above and a little from one side.
 uniform vec3 light_from = vec3(-0.28, 0.6, 0.75);
@@ -75,7 +77,9 @@ void fragment() {
 	// Softer blows break less of the skin.
 	float opened = v_what.b > 1.5 ? 0.0 : smoothstep(0.75 - 0.55 * v_what.g, 0.9 - 0.45 * v_what.g, b.g);
 	float crack = b.b * smoothstep(0.1, 0.6, v_what.g);
-	vec3 raw = v_what.b > 0.5 ? raw_wood : raw_plaster;
+	vec3 raw = v_what.b > 0.5 ? raw_wood : mix(raw_paper, raw_plaster, smoothstep(0.05, 0.3, s.b));
+	// The deepest of it is through the board, into the dark behind.
+	shade *= mix(1.0, 0.42, smoothstep(0.62, 0.95, s.b) * v_what.g * step(v_what.b, 0.5));
 	float dark = clamp((1.0 - shade) * 1.12 - 0.02, 0.0, 0.93);
 	dark = 1.0 - (1.0 - dark) * (1.0 - 0.85 * crack);
 	float bright = max(shade - 1.02, 0.0);

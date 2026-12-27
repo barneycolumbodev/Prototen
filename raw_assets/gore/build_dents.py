@@ -176,14 +176,14 @@ def plaster(seed, body):
     # The skin comes off round the rim, in flakes along the cracks.
     flake = value_noise(rng, 16, 4)
     rim = np.exp(-((dent - 0.98) / 0.26) ** 2)
-    opened = step(0.50, 0.56, flake + rim * 0.30 - 0.06 + 0.10 * step(0.012, 0.0, gap) * near - 0.28 * step(1.25, 1.9, dent))
+    opened = step(0.52, 0.58, flake + rim * 0.27 - 0.08 + 0.10 * step(0.012, 0.0, gap) * near - 0.34 * step(1.1, 1.55, dent))
     # Inside, only where it was crushed: the head's hole, and patches of the rest.
     inside = step(0.95, 0.6, dh) * step(0.42, 0.5, flake + 0.12)
     if body:
-        opened *= step(0.45, 0.6, flake + 0.5 * step(1.3, 1.0, dh))
-        inside = np.maximum(inside, step(0.95, 0.7, dent) * step(0.60, 0.64, flake))
+        opened *= step(0.56, 0.66, flake + 0.5 * step(1.35, 1.0, dh))
+        inside = np.maximum(inside, step(0.95, 0.7, dent) * step(0.64, 0.68, flake))
     opened = np.maximum(opened, inside)
-    opened *= step(2.1, 1.4, dent)
+    opened *= step(1.7, 1.25, dent)
     d += opened * 0.0026
     d = np.clip(d, 0, None)
     shade = np.maximum(crack, 0.55 * opened * step(0.02, 0.0, gap) * step(1.2, 0.6, dent))

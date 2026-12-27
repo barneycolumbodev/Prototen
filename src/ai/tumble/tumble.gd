@@ -538,6 +538,15 @@ func on_slam(hits: Array[RagdollImpacts.Hit]) -> void:
 		var solid: CollisionObject3D = h.collider as CollisionObject3D
 		if solid and solid.collision_layer & SOLID == 0:
 			continue
+		# A shoulder or a boot in a window he isn't going through whole.
+		var glass: GlassPanes.Pane = h.collider as GlassPanes.Pane
+		if glass and h.speed > 3.0:
+			# His hands are there first: the rest of him still goes through it.
+			if glass.panes.pane_ahead(e.body.mass_centre(), _came_in, 1.4) == glass.index:
+				_through_pane(glass.panes, glass.index, _came_in)
+			else:
+				glass.panes.shatter(glass.index, h.velocity, h.at)
+			continue
 		var surface: SurfaceMaterial = SurfaceLibrary.shared().for_body(h.collider, h.at, h.normal)
 		var share: float = cfg.head_share if h.bone == &"head" else (cfg.trunk_share if h.bone in TRUNK else cfg.limb_share)
 		var over: float = h.speed - (cfg.floor_safe if h.is_floor() else cfg.wall_safe)
@@ -817,13 +826,24 @@ func _through_glass(v: Vector3) -> void:
 		var gp: GlassPanes = g as GlassPanes
 		if gp == null:
 			continue
-		var near: PackedInt32Array = gp.panes_near(at + v * 0.05, 0.7)
-		for k: int in near:
-			gp.shatter(k, v.normalized(), at)
-		if not near.is_empty() and not _ghosted:
-			_ghosted = true
-			e.body.ghost_world(0.3)
-			e.body.add_velocity(Vector3.UP * 1.4)
+		var pane: int = gp.pane_ahead(at, v)
+		if pane >= 0:
+			_through_pane(gp, pane, v)
+
+
+## Out through it in a burst of glass, past the frame or over the handrail,
+## and no further.
+func _through_pane(gp: GlassPanes, pane: int, v: Vector3) -> void:
+	var at: Vector3 = e.body.mass_centre()
+	var off: float = absf((gp.bodies[pane].global_position - at).dot(gp.bodies[pane].global_basis.z))
+	gp.shatter(pane, v.normalized(), at)
+	if _ghosted:
+		return
+	_ghosted = true
+	e.body.ghost_world(clampf((off + 0.9) / maxf(v.length(), 1.0), 0.1, 0.3))
+	# What his hands lost on the glass, the rest of him hasn't.
+	var lost: float = maxf(v.length() * 0.9 - e.body.mass_velocity().dot(v.normalized()), 0.0)
+	e.body.add_velocity(v.normalized() * lost + Vector3.UP * 1.4)
 
 
 ## A shut door in his way flies open, and whoever is behind it gets it too
