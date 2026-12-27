@@ -68,6 +68,12 @@ static func prefetch(look: TriadLook, parts: Dictionary[StringName, Mesh]) -> vo
 		var group: Array[StringName] = EnemyBody.intact_group(seg)
 		gibs[",".join(PackedStringArray(group))] = gib_specs(look, group, parts)
 	var id: int = WorkerThreadPool.add_task(_bake.bind(key, intact, split, gibs), false, "triad meshes")
+	# The headless renderer can lose mesh handles when a worker creates
+	# ArrayMeshes while the main thread loads another outfit. Exercise the
+	# same worker bake there, but finish it before loading the next body.
+	if DisplayServer.get_name() == "headless":
+		WorkerThreadPool.wait_for_task_completion(id)
+		return
 	_mutex.lock()
 	_jobs[key] = id
 	_mutex.unlock()
