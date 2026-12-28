@@ -47,8 +47,8 @@ Commit after each step.
 - **Gunplay.** The goal is the best gunplay in any mobile shooter. References: Call of Duty for gun handling, Doom for speed and aggression, Halo for readable weapons and enemies, F.E.A.R. and Trepang2 for slow motion and hit reactions, S.T.A.L.K.E.R. for weapon weight, Soldier of Fortune for locational damage and gore.
 - **Tone.** Warhammer 40,000's hardware and industrial scale without its supernatural side. Deus Ex's augmentation. Halo's military hardware. Soldier of Fortune's grounded, violent military action.
 - **Visuals.** Realistic enough that weapons and violence look convincing. Beyond that, the look relies on color, lighting, atmosphere and effects more than on detailed geometry and textures.
-- **Not decided yet:** story, world, factions, meta-progression between runs, release platform.
-- **Lore** (owner, 2026-12-27): [`Lore Bank/`](Lore%20Bank/README.md) holds encyclopedia-style entries on the world. Read the matching one before writing any in-world text. So far: what a graft-class augment is.
+- **Not decided yet:** story, world (beyond the Lore Bank), factions, meta-progression between runs, release platform.
+- **Lore** (owner, 2026-12-27): [`Lore Bank/`](Lore%20Bank/README.md) holds encyclopedia-style entries on the world. Read the matching one before writing any in-world text. So far: the graft-class augment, the hunter-killer (2026-12-28) and, in `history/`, the arc of the US–China war (2026-12-28). In canon a hunter-killer fires as fast as the player's; the slower enemy ones are game balance.
 
 ---
 
