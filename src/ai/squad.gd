@@ -424,8 +424,30 @@ func build_cover(origin: Vector3, half_extent: float, world: World3D, append: bo
 	var sphere_q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	sphere_q.shape = sphere_s
 	sphere_q.collision_mask = Ballistics.LAYER_WORLD
+	# A point can only qualify if a horizontal ray 0.8 m above the
+	# ground hits something. Test a whole 2 x 2 block for that possibility
+	# in one query. The ground probe spans -0.5 to +0.3, so the low rays
+	# are at +0.3 to +1.1 and extend 0.9 m. Pad each side by 0.1 m.
+	var box := BoxShape3D.new()
+	box.size = Vector3(COVER_SPACING + 2.0, 1.0, COVER_SPACING + 2.0)
+	var block := PhysicsShapeQueryParameters3D.new()
+	block.shape = box
+	block.collision_mask = Ballistics.LAYER_WORLD
+	var columns := PackedInt32Array()
 	for ix: int in steps + 1:
-		for iz: int in steps + 1:
+		# Share the columns between rows, retaining the original sample
+		# order (and therefore the same tie-breaks when claiming cover).
+		if ix % 2 == 0:
+			columns.clear()
+			for iz: int in range(0, steps + 1, 2):
+				var middle := origin + Vector3((ix + 0.5) * COVER_SPACING - half_extent,
+						0.7, (iz + 0.5) * COVER_SPACING - half_extent)
+				block.transform = Transform3D(Basis(), middle)
+				if not space.intersect_shape(block, 1).is_empty():
+					columns.append(iz)
+					if iz < steps:
+						columns.append(iz + 1)
+		for iz: int in columns:
 			var p: Vector3 = origin + Vector3(-half_extent + ix * COVER_SPACING, 0.0, -half_extent + iz * COVER_SPACING)
 			# Standing room: nothing at 0.5 m or 1.6 m right here.
 			ray_q.from = p + Vector3.UP * 0.3
@@ -437,9 +459,10 @@ func build_cover(origin: Vector3, half_extent: float, world: World3D, append: bo
 			sphere_q.transform = Transform3D(Basis(), ground + Vector3.UP * 0.9)
 			if not space.intersect_shape(sphere_q, 1).is_empty():
 				continue
+			var lower := ground + Vector3.UP * 0.8
 			for d: Vector3 in dirs:
-				ray_q.from = ground + Vector3.UP * 0.8
-				ray_q.to = ray_q.from + d * 0.9
+				ray_q.from = lower
+				ray_q.to = lower + d * 0.9
 				var low: Dictionary = space.intersect_ray(ray_q)
 				if low.is_empty():
 					continue

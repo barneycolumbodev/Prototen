@@ -126,6 +126,6 @@ func test_a_severed_arm_takes_its_sleeve() -> void:
 	var with_sleeve: ArrayMesh = e.body.gib_mesh(group)
 	var bare: int = 0
 	for seg: StringName in group:
-		bare += (e.body._meshes[EnemyBody.SEGMENTS[seg][0]].mesh as ArrayMesh).surface_get_array_len(0)
+		bare += (EnemyBody.source_meshes()[EnemyBody.SEGMENTS[seg][0]] as ArrayMesh).surface_get_array_len(0)
 	var sleeve: int = (EnemyBody.wardrobe_mesh(&"w_hoodie__forearm_R") as ArrayMesh).surface_get_array_len(0)
 	assert_eq(with_sleeve.surface_get_array_len(0), bare + sleeve, "the forearm flies off in its sleeve")

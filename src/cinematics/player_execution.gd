@@ -46,9 +46,13 @@ func is_running() -> bool:
 
 ## Broken: on his knees, curled up, holding his guts in, or crawling away.
 static func is_broken(e: Enemy) -> bool:
-	return e != null and e.alive and not e.boss and not e.in_scene and not e.clinched and not e.held and not e.engulfed \
-			and not e.melee_embedded and not e.nailed and not e.launched \
-			and e.state in [Enemy.State.SURRENDER, Enemy.State.COWER, Enemy.State.CRAWL, Enemy.State.GUT]
+	if e == null:
+		return false
+	match e.state:
+		Enemy.State.SURRENDER, Enemy.State.COWER, Enemy.State.CRAWL, Enemy.State.GUT:
+			return e.alive and not e.boss and not e.in_scene and not e.clinched and not e.held \
+					and not e.engulfed and not e.melee_embedded and not e.nailed and not e.launched
+	return false
 
 
 ## The broken man in reach and in front, or null.

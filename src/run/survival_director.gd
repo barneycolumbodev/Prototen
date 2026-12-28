@@ -170,6 +170,7 @@ func _process(delta: float) -> void:
 					queue.append(queue.pop_front())
 				elif _tall_retries >= 12:
 					queue[0] = "enforcer"
+					_stock_pending = true
 			if i >= 0:
 				var role: String = queue.pop_front()
 				if role == HunterKiller.ROLE and wave % 2 == 1:
@@ -180,7 +181,7 @@ func _process(delta: float) -> void:
 				_timer = 0.3
 		_stock_up()
 	var n: int = left()
-	if queue.is_empty() and fighting() == 0:
+	if n == 0:
 		# The last kill can land before the camera hands back. Give the
 		# execution its full time before the terminal pauses the world.
 		if get_tree().has_group(&"boss_cinematic"):

@@ -1,0 +1,16 @@
+{
+	"chinatown": [
+		{"name": "scope", "power": 1, "eye": [-5, 0.05, 21.5], "yaw": -12, "pitch": -1.4, "player": true, "line_up": true, "hud": true, "weapon": "AUG A1", "ads": true, "settle": 40},
+		{"name": "lance", "eye": [-5, 0.05, 21.5], "yaw": -12, "pitch": -1.4, "player": true, "line_up": true, "hud": true, "weapon": "RC-6 Lance", "ads": true, "settle": 40},
+		{"name": "kestrel", "eye": [-5, 0.05, 21.5], "yaw": -12, "pitch": -1.4, "player": true, "line_up": true, "hud": true, "weapon": "AMR-50 Kestrel", "ads": true, "settle": 40},
+		{"name": "pistol", "eye": [-5, 0.05, 21.5], "yaw": -12, "pitch": -1.4, "player": true, "line_up": true, "hud": true, "weapon": "Five-seveN SR", "settle": 40},
+		{"name": "spas", "eye": [-5, 0.05, 21.5], "yaw": -12, "pitch": -1.4, "player": true, "line_up": true, "hud": true, "weapon": "SPAS-12", "settle": 32},
+		{"name": "aug", "eye": [-5, 0.05, 21.5], "yaw": -12, "pitch": -1.4, "player": true, "line_up": true, "hud": true, "weapon": "AUG A1", "settle": 32},
+		{"name": "burst", "eye": [-5, 0.05, 21.5], "yaw": -12, "pitch": -1.4, "player": true, "line_up": true, "hud": true, "weapon": "AUG A1", "fire": true, "settle": 4},
+		{"name": "flame", "eye": [-5, 0.05, 21.5], "yaw": -12, "pitch": -1.4, "player": true, "line_up": true, "hud": true, "weapon": "Type 1-1 Flamethrower", "fire": true, "settle": 27}
+	],
+	"hotel": [
+		{"name": "burst", "eye": [-18, 0.05, 9], "yaw": 0, "pitch": -1.4, "player": true, "line_up": true, "hud": true, "weapon": "AUG A1", "fire": true, "settle": 4},
+		{"name": "flame", "eye": [-18, 0.05, 9], "yaw": 0, "pitch": -1.4, "player": true, "line_up": true, "hud": true, "weapon": "Type 1-1 Flamethrower", "fire": true, "settle": 27}
+	]
+}

@@ -109,6 +109,18 @@ func test_baked_gib_matches_the_merge() -> void:
 		expected += am.surface_get_array_len(0)
 	assert_eq(baked.surface_get_array_len(0), expected, "arm, forearm, hand and their sleeves")
 	assert_lt(baked.get_aabb().get_center().length(), 0.05, "stored centred on its middle")
+	var data: Array = baked.surface_get_arrays(0)
+	assert_true(data[Mesh.ARRAY_BONES] == null, "no skin on a rigid piece")
+	var rest: PackedFloat32Array = data[Mesh.ARRAY_CUSTOM0]
+	var normals: PackedFloat32Array = data[Mesh.ARRAY_CUSTOM1]
+	assert_eq(rest.size(), 4 * expected, "the shader still gets every rest position and code")
+	assert_eq(normals.size(), 3 * expected, "and every rest normal")
+	var verts: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var worst: float = 0.0
+	for i: int in verts.size():
+		var p := Vector3(rest[4 * i], rest[4 * i + 1], rest[4 * i + 2])
+		worst = maxf(worst, p.distance_to(verts[i] + centre[0]))
+	assert_lt(worst, 0.00001, "recentering leaves the rest coordinates intact")
 
 
 func test_spawner_prefetches_and_men_end_up_with_lods() -> void:

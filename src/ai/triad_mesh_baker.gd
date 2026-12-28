@@ -37,8 +37,10 @@ const FLAGS_CUSTOM: int = (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUS
 static var _mutex: Mutex = Mutex.new()
 ## Source mesh name -> [verts, normals, tangents, uvs, bones, weights, indices, aabb, weights per vertex].
 static var _src: Dictionary[StringName, Array] = {}
-## Look key -> WorkerThreadPool task.
+## Main thread only. A new map can reclaim an outstanding bake of the same
+## look before the old map's cleanup runs.
 static var _jobs: Dictionary[String, int] = {}
+static var _retired: Dictionary[String, int] = {}
 ## Look key -> finished results ("I", "S": ArrayMesh; "G|<group>": [ArrayMesh, centre]).
 static var _ready: Dictionary[String, Dictionary] = {}
 static var _ready_order: Array[String] = []
@@ -54,15 +56,17 @@ static func prefetch(look: TriadLook, parts: Dictionary[StringName, Mesh]) -> vo
 	if look.whole_body():
 		EnemyBody.request_body_textures(look.whole_body().mesh)
 	var key: String = look.key()
+	_retired.erase(key)
+	_reap(key)
 	_mutex.lock()
-	var known: bool = _jobs.has(key) or _ready.has(key)
+	var known: bool = _ready.has(key)
 	_mutex.unlock()
-	if known:
+	if known or _jobs.has(key):
 		return
-	if not read_sources(look, parts):
-		return  # something unexpected: the synchronous path still works
 	var intact: Array = intact_specs(look)
 	var split: Array = split_specs(look, parts)
+	if not _read_specs(intact + split, parts):
+		return  # something unexpected: the synchronous path still works
 	var gibs: Dictionary = {}
 	for seg: StringName in EnemyBody.SEGMENT_ORDER:
 		var group: Array[StringName] = EnemyBody.intact_group(seg)
@@ -74,18 +78,20 @@ static func prefetch(look: TriadLook, parts: Dictionary[StringName, Mesh]) -> vo
 	if DisplayServer.get_name() == "headless":
 		WorkerThreadPool.wait_for_task_completion(id)
 		return
-	_mutex.lock()
 	_jobs[key] = id
-	_mutex.unlock()
 
 
 ## The vertices of everything `look` is built from, read once and kept (the
 ## pieces are the same meshes the flying limbs use). Main thread.
 static func read_sources(look: TriadLook, parts: Dictionary[StringName, Mesh]) -> bool:
-	for spec: Array in intact_specs(look) + split_specs(look, parts):
+	return _read_specs(intact_specs(look) + split_specs(look, parts), parts)
+
+
+static func _read_specs(specs: Array, parts: Dictionary[StringName, Mesh]) -> bool:
+	for spec: Array in specs:
 		var nm: StringName = spec[0]
 		if not _src.has(nm):
-			var m: Mesh = parts.get(nm, EnemyBody.wardrobe_mesh(nm))
+			var m: Mesh = parts[nm] if parts.has(nm) else EnemyBody.wardrobe_mesh(nm)
 			if m == null or not _read_source(nm, m):
 				return false
 	return true
@@ -93,9 +99,7 @@ static func read_sources(look: TriadLook, parts: Dictionary[StringName, Mesh]) -
 
 ## Is `look`'s background build finished (or never started)? Main thread.
 static func is_settled(look: TriadLook) -> bool:
-	_mutex.lock()
 	var id: int = _jobs.get(look.key(), -1)
-	_mutex.unlock()
 	return id < 0 or WorkerThreadPool.is_task_completed(id)
 
 
@@ -104,11 +108,16 @@ static func is_settled(look: TriadLook) -> bool:
 ## piece `centre` gets where its middle was in the rest pose. Main thread.
 static func take(look: TriadLook, what: String, centre: Array[Vector3] = []) -> ArrayMesh:
 	var key: String = look.key()
+	_retired.erase(key)
 	_reap(key)
 	_mutex.lock()
 	var res: Dictionary = _ready.get(key, {})
 	var item: Variant = res.get(what)
-	res.erase(what)
+	# Whole bodies come from a small fixed bank. The 24-entry cache of
+	# loose pieces can turn over during one wave. Keep these results here
+	# until the map changes so a repeat cut never has to merge on impact.
+	if item != null and (item is ArrayMesh or look.whole_body() == null):
+		res.erase(what)
 	_mutex.unlock()
 	if item == null:
 		return null
@@ -125,7 +134,11 @@ static func release(look: TriadLook) -> void:
 	if look == null:
 		return
 	var key: String = look.key()
-	_reap(key)
+	_retire(key)
+	_drop(key)
+
+
+static func _drop(key: String) -> void:
 	_mutex.lock()
 	_ready.erase(key)
 	_ready_order.erase(key)
@@ -134,43 +147,44 @@ static func release(look: TriadLook) -> void:
 
 ## Drops unconsumed baked meshes between maps without disturbing running jobs. Main thread.
 static func clear_ready() -> void:
-	_mutex.lock()
-	var keys: Array[String] = _jobs.keys()
-	_mutex.unlock()
-	for k: String in keys:
-		_reap(k)
+	for key: String in _jobs.keys():
+		_retire(key)
 	_mutex.lock()
 	_ready.clear()
 	_ready_order.clear()
 	_mutex.unlock()
 
 
+## A worker may publish after the cache was cleared. Collect its task and
+## release those meshes too, unless another spawn has claimed the look.
+static func _retire(key: String) -> void:
+	if not _jobs.has(key) or _retired.has(key):
+		return
+	var id: int = _jobs[key]
+	_retired[key] = id
+	while _retired.get(key, -1) == id:
+		if WorkerThreadPool.is_task_completed(id):
+			_finish(key)
+			return
+		await (Engine.get_main_loop() as SceneTree).process_frame
+
+
 ## Waits for every build in flight (tests, and before quitting).
 static func finish_all() -> void:
-	_mutex.lock()
-	var keys: Array[String] = _jobs.keys()
-	_mutex.unlock()
-	for k: String in keys:
-		_mutex.lock()
-		var id: int = _jobs.get(k, -1)
-		_mutex.unlock()
-		if id >= 0:
-			WorkerThreadPool.wait_for_task_completion(id)
-			_mutex.lock()
-			_jobs.erase(k)
-			_mutex.unlock()
+	for key: String in _jobs.keys():
+		_finish(key)
 
 
 static func _reap(key: String) -> void:
-	_mutex.lock()
-	var id: int = _jobs.get(key, -1)
-	_mutex.unlock()
-	if id < 0 or not WorkerThreadPool.is_task_completed(id):
-		return
-	WorkerThreadPool.wait_for_task_completion(id)
-	_mutex.lock()
+	if _jobs.has(key) and WorkerThreadPool.is_task_completed(_jobs[key]):
+		_finish(key)
+
+
+static func _finish(key: String) -> void:
+	WorkerThreadPool.wait_for_task_completion(_jobs[key])
 	_jobs.erase(key)
-	_mutex.unlock()
+	if _retired.erase(key):
+		_drop(key)
 
 
 # ------------------------------------------------------------------ specs ([name, segment, slot])
@@ -262,10 +276,12 @@ static func _bake(key: String, intact: Array, split: Array, gibs: Dictionary) ->
 			first = false
 		_mutex.unlock()
 		var centre: Vector3 = whole.get_center()
-		var a_g: Array = concat(specs, -centre)
+		# Loose pieces ride a single RigidBody3D, with no skeleton. Keep
+		# both rest-space attributes but omit the unused skinning stream.
+		var a_g: Array = concat(specs, -centre, false)
 		if not a_g.is_empty():
 			var piece: ArrayMesh = ArrayMesh.new()
-			piece.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_g, [], {}, flags_for(a_g))
+			piece.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a_g, [], {}, FLAGS_CUSTOM)
 			res["G|" + gk] = [piece, centre]
 	_mutex.lock()
 	_ready[key] = res
@@ -284,15 +300,14 @@ static func flags_for(arrays: Array) -> int:
 ## Concatenates sources into one surface, with CUSTOM0 = rest position and
 ## segment + 16 × slot, CUSTOM1 = rest normal (as EnemyBody.prepared does).
 ## `shift` moves the vertices, not their rest positions. Empty on a mismatch.
-static func concat(specs: Array, shift: Vector3) -> Array:
+static func concat(specs: Array, shift: Vector3, skinned: bool = true) -> Array:
 	var verts: PackedVector3Array = PackedVector3Array()
 	var normals: PackedVector3Array = PackedVector3Array()
 	var tangents: PackedFloat32Array = PackedFloat32Array()
 	var uvs: PackedVector2Array = PackedVector2Array()
 	var bones: PackedInt32Array = PackedInt32Array()
 	var weights: PackedFloat32Array = PackedFloat32Array()
-	var custom0: PackedFloat32Array = PackedFloat32Array()
-	var custom1: PackedFloat32Array = PackedFloat32Array()
+	var rest: PackedVector4Array = PackedVector4Array()
 	var indices: PackedInt32Array = PackedInt32Array()
 	var per: int = 0
 	for spec: Array in specs:
@@ -314,31 +329,18 @@ static func concat(specs: Array, shift: Vector3) -> Array:
 		var sn: PackedVector3Array = s[1]
 		var st: PackedFloat32Array = s[2]
 		var su: PackedVector2Array = s[3]
-		var sb: PackedInt32Array = s[4]
-		var sw: PackedFloat32Array = s[5]
 		var si: PackedInt32Array = s[6]
 		var base: int = verts.size()
-		var n: int = sv.size()
 		verts.append_array(sv)
 		normals.append_array(sn)
 		tangents.append_array(st)
 		uvs.append_array(su)
-		bones.append_array(sb)
-		weights.append_array(sw)
-		var c0: int = custom0.size()
-		custom0.resize(c0 + n * 4)
-		var c1: int = custom1.size()
-		custom1.resize(c1 + n * 3)
-		for i: int in n:
-			var v: Vector3 = sv[i]
-			var nr: Vector3 = sn[i]
-			custom0[c0 + i * 4] = v.x
-			custom0[c0 + i * 4 + 1] = v.y
-			custom0[c0 + i * 4 + 2] = v.z
-			custom0[c0 + i * 4 + 3] = code
-			custom1[c1 + i * 3] = nr.x
-			custom1[c1 + i * 3 + 1] = nr.y
-			custom1[c1 + i * 3 + 2] = nr.z
+		if skinned:
+			var sb: PackedInt32Array = s[4]
+			var sw: PackedFloat32Array = s[5]
+			bones.append_array(sb)
+			weights.append_array(sw)
+		append_rest(rest, sv, code)
 		var i0: int = indices.size()
 		indices.append_array(si)
 		if base > 0:
@@ -347,20 +349,31 @@ static func concat(specs: Array, shift: Vector3) -> Array:
 	if verts.is_empty():
 		return []
 	if shift != Vector3.ZERO:
-		for i: int in verts.size():
-			verts[i] += shift
+		verts = Transform3D(Basis.IDENTITY, shift) * verts
 	var out: Array = []
 	out.resize(Mesh.ARRAY_MAX)
 	out[Mesh.ARRAY_VERTEX] = verts
 	out[Mesh.ARRAY_NORMAL] = normals
 	out[Mesh.ARRAY_TANGENT] = tangents
 	out[Mesh.ARRAY_TEX_UV] = uvs
-	out[Mesh.ARRAY_BONES] = bones
-	out[Mesh.ARRAY_WEIGHTS] = weights
-	out[Mesh.ARRAY_CUSTOM0] = custom0
-	out[Mesh.ARRAY_CUSTOM1] = custom1
+	if skinned:
+		out[Mesh.ARRAY_BONES] = bones
+		out[Mesh.ARRAY_WEIGHTS] = weights
+	out[Mesh.ARRAY_CUSTOM0] = rest.to_byte_array().to_float32_array()
+	out[Mesh.ARRAY_CUSTOM1] = normals.to_byte_array().to_float32_array()
 	out[Mesh.ARRAY_INDEX] = indices
 	return out
+
+
+## The standard Godot builds store packed vectors as consecutive 32-bit
+## components. Write a single vector per vertex, then copy both buffers
+## directly into the shader's RGBA / RGB float attributes.
+static func append_rest(rest: PackedVector4Array, vertices: PackedVector3Array, code: float) -> void:
+	var start: int = rest.size()
+	rest.resize(start + vertices.size())
+	for i: int in vertices.size():
+		var v: Vector3 = vertices[i]
+		rest[start + i] = Vector4(v.x, v.y, v.z, code)
 
 
 ## An ImporterMesh of `arrays` with index LODs. `separate`: generate them

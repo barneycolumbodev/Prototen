@@ -21,6 +21,7 @@ var _saved_held: bool = false
 var _first_frame: bool = false
 var _last_tick: int = 0
 var _tick_counts: Dictionary[int, int] = {}
+var _pipeline_start: Dictionary[String, int] = {}
 
 
 func is_running() -> bool:
@@ -51,6 +52,7 @@ func start(duration_sec: float) -> void:
 	Engine.max_fps = 0
 	_saved_held = Settings.adaptive.held
 	Settings.adaptive.held = true
+	_pipeline_start = _pipeline_counts()
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 
 
@@ -102,10 +104,26 @@ func cancel() -> void:
 		Settings.adaptive.configure(Settings.adaptive_resolution, Settings.render_scale)
 
 
+## These are cumulative engine counters. Sample only at the ends of the
+## measured interval so warm-up and earlier maps don't count against it.
+static func _pipeline_counts() -> Dictionary[String, int]:
+	return {
+		"canvas": int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_CANVAS)),
+		"mesh": int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH)),
+		"surface": int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)),
+		"draw": int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)),
+		"specialization": int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION)),
+	}
+
+
 func _finish() -> void:
 	var measured_scale: float = get_tree().root.scaling_3d_scale
+	var compiled := _pipeline_counts()
+	for source: String in compiled:
+		compiled[source] -= _pipeline_start[source]
 	cancel()
 	var result: Dictionary = summarize(_frame_ms)
+	result["pipeline_compilations"] = compiled
 	result["gpu_avg_ms"] = _mean(_gpu_ms)
 	result["render_cpu_avg_ms"] = _mean(_cpu_ms)
 	result["prims_avg"] = _mean(_prims)

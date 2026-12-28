@@ -48,6 +48,7 @@ var _recent: Array[int] = []
 var _looks: Dictionary[String, Array] = {}
 ## A body per role, for the first look in `_looks`, being built or ready.
 var _reserve: Dictionary[String, EnemyBody] = {}
+var _stock_pending: bool = false
 const LOOKS_AHEAD: int = 2
 ## Men left to place in the pack being spawned, and where it came in
 ## (INF: the next man starts a new pack, away from the others).
@@ -193,7 +194,8 @@ func _process(delta: float) -> void:
 		return
 	if not running:
 		return
-	if wants_batch(fighting(), _queue, config):
+	var fighters: int = fighting()
+	if wants_batch(fighters, _queue, config):
 		_queue = config.batch
 		_pack_left = 0  # a batch is a pack of its own
 		_timer = minf(_timer, 0.8)
@@ -210,12 +212,13 @@ func _process(delta: float) -> void:
 				if role == "mg42_gunner" and (_queue < 2 or alive() + 2 > config.max_alive):
 					role = "gunman"
 				_spawn_role(role, spawn_points[i])
+				fighters = fighting()
 				_queue -= 2 if role == "mg42_gunner" else 1
 				_timer = config.spawn_gap
 			else:
 				_timer = 0.3  # nowhere hidden right now: try again shortly
 	_stock_up()
-	_emit()
+	_emit(fighters)
 
 
 func _next_role() -> String:
@@ -226,8 +229,8 @@ func _next_role() -> String:
 	return config.pick_role(_rng.randf())
 
 
-func _emit() -> void:
-	var left: int = fighting() + _queue
+func _emit(fighters: int = -1) -> void:
+	var left: int = (fighting() if fighters < 0 else fighters) + _queue
 	if kills == _emitted_kills and left == _emitted_left:
 		return
 	_emitted_kills = kills
@@ -470,14 +473,17 @@ func _dress(e: Enemy, role: String) -> void:
 ## Men are put together before they're called for (EnemyBody.build_step), one
 ## job a frame, so a spawn doesn't hold up the frame it lands in.
 func _stock_up() -> void:
+	if not _stock_pending:
+		return
+	var waiting: bool = false
 	for role: String in _stock_roles():
-		var looks: Array = _looks.get(role, [])
-		if looks.is_empty():
+		if not _looks.has(role) or _looks[role].is_empty():
 			continue
 		var next: EnemyBody = _reserve.get(role)
 		if next == null:
-			var look: TriadLook = looks[0]
+			var look: TriadLook = _looks[role][0]
 			if not EnemyBody.can_build(look):
+				waiting = true
 				continue
 			next = EnemyBody.new()
 			next.setup(null, enemy_config(role), look)
@@ -488,6 +494,9 @@ func _stock_up() -> void:
 			if not next.build_step():
 				next.ready_pieces()
 			return
+	# Once all roles are ready, only a new queue or a consumed look can
+	# create another job. Keep polling outstanding texture and mesh loads.
+	_stock_pending = waiting
 
 
 ## Whose bodies are worth having ready.
@@ -499,6 +508,7 @@ func _clear_reserve() -> void:
 	for b: EnemyBody in _reserve.values():
 		b.free()
 	_reserve.clear()
+	_stock_pending = false
 
 
 func _notification(what: int) -> void:
@@ -517,6 +527,7 @@ func _take_look(role: String) -> TriadLook:
 func _fill_looks(role: String, count: int) -> void:
 	if role == AttackDog.ROLE or role in HunterKiller.ROLES:
 		return  # no human wardrobe
+	_stock_pending = true
 	if not _looks.has(role):
 		_looks[role] = []
 	var list: Array = _looks[role]

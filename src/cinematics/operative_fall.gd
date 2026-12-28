@@ -14,11 +14,11 @@ func _init(skeleton: Skeleton3D) -> void:
 	_sim = PhysicalBoneSimulator3D.new()
 	_sim.name = "Fall"
 	SmoothMotion.off(_sim)
-	skeleton.add_child(_sim)
 	for b: StringName in EnemyBody.RAGDOLL:
 		var pb: PhysicalBone3D = EnemyBody.ragdoll_bone(b)
 		_sim.add_child(pb)
 		bones[b] = pb
+	skeleton.add_child(_sim)
 	_sim.active = false
 
 

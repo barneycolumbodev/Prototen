@@ -109,12 +109,27 @@ var _pool_mm: MultiMesh
 var _pool_mat: ShaderMaterial
 var _pools: Array[Pool] = []
 var _pool_next: int = 0
-var _gibs: Array[RigidBody3D] = []
-var _gib_age: Dictionary[RigidBody3D, float] = {}
+var _gibs: Array[Gib] = []
+var _moving_gibs: bool = false
+var _surface_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS)
 ## Modelled gib pieces by name, and their shared wet material.
 var _gib_lib: Dictionary[StringName, Mesh] = {}
 var _gib_mat: StandardMaterial3D
 var _bone_mat: StandardMaterial3D
+
+
+## A pool slot owns its flight state. Keep only the surface tag in
+## metadata, where ballistics expects to find it.
+class Gib:
+	extends RigidBody3D
+	var born: int
+	var thrown_at: float
+	var big: bool
+	var radius: float
+	var age: float
+	var splatted: bool
+	var trail: float
+	var floor_y: float
 
 
 class Pool:
@@ -133,6 +148,7 @@ func _ready() -> void:
 	_splat_mat = _splat_mm.mesh.surface_get_material(0) as ShaderMaterial
 	_stain_xform.resize(MAX_SPLATS + MAX_SPOTS)
 	_stain_data.resize(MAX_SPLATS + MAX_SPOTS)
+	_hide_stains(MAX_SPLATS)
 	_pool_mm = _make_mm(MAX_POOLS, POOL_TEX, 1.0, "BloodPools")
 	_pool_mat = _pool_mm.mesh.surface_get_material(0) as ShaderMaterial
 	drops = BloodDrops.new()
@@ -750,7 +766,7 @@ func throw_gib(mesh: Mesh, xform: Transform3D, velocity: Vector3, spin: Vector3,
 		material: Material = null, mesh_scale: float = 1.0) -> RigidBody3D:
 	if not is_on() or mesh == null:
 		return null
-	var g: RigidBody3D
+	var g: Gib
 	if _gibs.size() < MAX_GIBS:
 		g = _new_gib()
 		_gibs.append(g)
@@ -759,9 +775,9 @@ func throw_gib(mesh: Mesh, xform: Transform3D, velocity: Vector3, spin: Vector3,
 		if g == null:
 			return null  # every slot holds a limb or a head: skip the chunk
 	_gib_serial += 1
-	g.set_meta(&"born", _gib_serial)
-	g.set_meta(&"thrown_at", drops.clock)
-	g.set_meta(&"big", radius >= BIG_GIB)
+	g.born = _gib_serial
+	g.thrown_at = drops.clock
+	g.big = radius >= BIG_GIB
 	var mi: MeshInstance3D = g.get_node(^"Mesh") as MeshInstance3D
 	mi.mesh = mesh
 	mi.material_override = material
@@ -774,7 +790,7 @@ func throw_gib(mesh: Mesh, xform: Transform3D, velocity: Vector3, spin: Vector3,
 	var aabb: AABB = mesh.get_aabb()
 	box.size = (aabb.size * mesh_scale).max(Vector3.ONE * 0.04)
 	cs.position = aabb.get_center() * mesh_scale
-	g.set_meta(&"radius", radius)
+	g.radius = radius
 	g.freeze = false
 	g.visible = true
 	g.collision_layer = Ballistics.LAYER_DEBRIS
@@ -784,10 +800,11 @@ func throw_gib(mesh: Mesh, xform: Transform3D, velocity: Vector3, spin: Vector3,
 	g.linear_velocity = velocity
 	g.angular_velocity = spin
 	g.mass = clampf(radius * 20.0, 0.3, 5.0)
-	g.set_meta(&"splatted", false)
-	g.set_meta(&"trail", 0.0)
-	g.set_meta(&"floor_y", _floor_y(xform.origin))
-	_gib_age[g] = 0.0
+	g.splatted = false
+	g.trail = 0.0
+	g.floor_y = _floor_y(xform.origin)
+	g.age = 0.0
+	_moving_gibs = true
 	return g
 
 
@@ -803,27 +820,20 @@ const GIB_KEEP_TIME: float = 20.0
 ## the oldest limb that has lain for GIB_KEEP_TIME (a chunk never pushes
 ## out a limb that just landed, but a long fight mustn't end with every
 ## slot held by old limbs and nothing left for a burst to throw).
-func _oldest_gib(small: bool) -> RigidBody3D:
-	var best: RigidBody3D = null
-	var best_any: RigidBody3D = null
-	var best_born: int = 0
-	var any_born: int = 0
-	for g: RigidBody3D in _gibs:
+func _oldest_gib(small: bool) -> Gib:
+	var best: Gib = null
+	var best_any: Gib = null
+	for g: Gib in _gibs:
 		if not g.visible:
 			return g
-		var born: int = g.get_meta(&"born", 0)
-		var big: bool = g.get_meta(&"big", false)
-		if best_any == null or born < any_born:
+		if best_any == null or g.born < best_any.born:
 			best_any = g
-			any_born = born
-		if not big and (best == null or born < best_born):
+		if not g.big and (best == null or g.born < best.born):
 			best = g
-			best_born = born
 	if best:
 		return best
 	if small:
-		var landed: float = best_any.get_meta(&"thrown_at", 0.0)
-		return best_any if drops.clock - landed > GIB_KEEP_TIME else null
+		return best_any if drops.clock - best_any.thrown_at > GIB_KEEP_TIME else null
 	return best_any
 
 
@@ -1010,6 +1020,17 @@ func charred_chunks(at: Vector3, dir: Vector3, count: int, speed: float, burn_s:
 			Fx.burn_at(g, at, Vector3.UP, burn_s, true)
 
 
+## Spots start at MAX_SPLATS, so the first spot also submits every earlier
+## slot. Zero those transforms once, then only the ones used since clear().
+## Spots and pools always fill from their first slot, without gaps.
+func _hide_stains(used: int) -> void:
+	_splat_mm.visible_instance_count = 0
+	var gone := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
+	_stain_xform.fill(gone)
+	for i: int in used:
+		_splat_mm.set_instance_transform(i, gone)
+
+
 func clear() -> void:
 	# Read again at the next blood: this may be another map.
 	_lamps_read = false
@@ -1018,16 +1039,12 @@ func clear() -> void:
 	_lamp_falloff.clear()
 	_lamp_dir.clear()
 	_lamp_cells.clear()
+	_hide_stains(_big[2])
 	_big[2] = 0
 	_big[3] = 0
 	_spots[2] = 0
 	_spots[3] = 0
 	_fading.clear()
-	var gone: Transform3D = Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
-	for i: int in MAX_SPLATS + MAX_SPOTS:
-		_splat_mm.set_instance_transform(i, gone)
-		_stain_xform[i] = gone
-	_splat_mm.visible_instance_count = 0
 	_pools.clear()
 	_pool_mm.visible_instance_count = 0
 	drops.clear()
@@ -1041,7 +1058,7 @@ func clear() -> void:
 			g.collision_layer = 0  # hidden gibs mustn't stop rounds (throw_gib turns it back on)
 			g.collision_mask = 0
 			g.global_position = Vector3(0, -500, 0)
-	_gib_age.clear()
+	_moving_gibs = false
 
 
 func _process(delta: float) -> void:
@@ -1067,7 +1084,8 @@ func _process(delta: float) -> void:
 		if p.age < p.grow_time:
 			p.age += delta
 			_place_pool(p)
-	_age_gibs(delta)
+	if _moving_gibs:
+		_age_gibs(delta)
 
 
 func _place_pool(p: Pool) -> void:
@@ -1079,41 +1097,38 @@ func _place_pool(p: Pool) -> void:
 ## Flying pieces trail drops for their first second and a half (more the
 ## bigger and faster they are) and stain where they first touch down.
 func _age_gibs(delta: float) -> void:
-	for g: RigidBody3D in _gibs:
+	_moving_gibs = false
+	for g: Gib in _gibs:
 		if not is_instance_valid(g) or not g.visible or g.freeze:
 			continue
-		var age: float = _gib_age.get(g, 0.0) + delta
-		_gib_age[g] = age
-		var gib_r: float = g.get_meta(&"radius", 0.05)
+		g.age += delta
 		var v: Vector3 = g.linear_velocity
-		var splatted: bool = g.get_meta(&"splatted", false)
-		if age < 1.5 and gib_r >= 0.03 and v.length() > 1.5:
-			var trail: float = g.get_meta(&"trail", 0.0)
-			trail += delta * (10.0 + 160.0 * gib_r) * config.blood_amount
-			while trail >= 1.0:
-				trail -= 1.0
+		if g.age < 1.5 and g.radius >= 0.03 and v.length() > 1.5:
+			g.trail += delta * (10.0 + 160.0 * g.radius) * config.blood_amount
+			while g.trail >= 1.0:
+				g.trail -= 1.0
 				var side: Vector3 = Vector3(_rng.randf_range(-1, 1), _rng.randf_range(-0.3, 1), _rng.randf_range(-1, 1)) * 0.8
 				var size: float = _rng.randf_range(0.006, 0.014)
-				var floor_y: float = g.get_meta(&"floor_y", -INF)
-				drops.emit(g.global_position, v * 0.55 + side, size, BloodDrops.drag_for(size, 0.9), _rng.randf() < 0.25, floor_y)
-			g.set_meta(&"trail", trail)
-		if not splatted and g.get_contact_count() > 0 and age > 0.05:
-			g.set_meta(&"splatted", true)
+				drops.emit(g.global_position, v * 0.55 + side, size, BloodDrops.drag_for(size, 0.9), _rng.randf() < 0.25, g.floor_y)
+		if not g.splatted and g.get_contact_count() > 0 and g.age > 0.05:
+			g.splatted = true
 			var res: Dictionary = _ray(g.global_position + Vector3.UP * 0.2, g.global_position + Vector3.DOWN * 0.6)
 			if not res.is_empty():
 				var at: Vector3 = res["position"]
 				var nrm: Vector3 = res["normal"]
-				splat(at, nrm, 0.16 + 0.3 * gib_r, v if v.length() > 2.0 else Vector3.ZERO)
-		if age > GIB_FREEZE_TIME and v.length() < 0.6:
+				splat(at, nrm, 0.16 + 0.3 * g.radius, v if v.length() > 2.0 else Vector3.ZERO)
+		if g.age > GIB_FREEZE_TIME and v.length() < 0.6:
 			g.freeze = true
+		else:
+			_moving_gibs = true
 
 
 func _ray(from: Vector3, to: Vector3) -> Dictionary:
 	if not is_inside_tree():
 		return {}
-	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to, Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS)
-	q.collide_with_areas = false
-	return get_world_3d().direct_space_state.intersect_ray(q)
+	_surface_ray.from = from
+	_surface_ray.to = to
+	return get_world_3d().direct_space_state.intersect_ray(_surface_ray)
 
 
 func _make_mm(count: int, tex: Texture2D, cells: float, node_name: String) -> MultiMesh:
@@ -1131,8 +1146,6 @@ func _make_mm(count: int, tex: Texture2D, cells: float, node_name: String) -> Mu
 	mm.mesh = quad
 	mm.instance_count = count
 	mm.visible_instance_count = 0
-	for i: int in count:
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO))
 	var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	mmi.name = node_name
 	mmi.multimesh = mm
@@ -1144,8 +1157,8 @@ func _make_mm(count: int, tex: Texture2D, cells: float, node_name: String) -> Mu
 	return mm
 
 
-func _new_gib() -> RigidBody3D:
-	var g: RigidBody3D = RigidBody3D.new()
+func _new_gib() -> Gib:
+	var g := Gib.new()
 	g.collision_layer = Ballistics.LAYER_DEBRIS
 	g.collision_mask = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS | Ballistics.LAYER_DEBRIS
 	g.contact_monitor = true

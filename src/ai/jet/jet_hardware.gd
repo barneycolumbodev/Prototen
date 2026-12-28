@@ -47,6 +47,9 @@ var audio: AudioStreamPlayer3D
 var thrust: float = 0.0
 var _thrust_shown: float = -1.0
 var _heat: float = 0.0
+var _heat_shown: float = 0.0
+var _rim_shown: float = 1.0
+var _char_shown: float = 0.0
 var _dust_t: float = 0.0
 var _hand_r: BoneAttachment3D
 var _hand_l: BoneAttachment3D
@@ -259,20 +262,28 @@ func _process(delta: float) -> void:
 		return
 	var body: EnemyBody = e.body
 	# Follows the man's own material (rim fades when he dies, char when he burns).
-	material.set_shader_parameter(&"rim_alive", body.material.get_shader_parameter(&"rim_alive"))
-	material.set_shader_parameter(&"char_amount", body.material.get_shader_parameter(&"char_amount"))
-	var mask: int = 0
-	for seg: StringName in PART_BITS:
-		if body.severed.get(seg, false):
-			mask |= PART_BITS[seg]
-	if body.gibbed:
-		mask = 0x1FF
-	if mask != _hidden:
-		_hidden = mask
-		material.set_shader_parameter(&"hidden_mask", mask)
+	if _rim_shown != body.rim_alive:
+		_rim_shown = body.rim_alive
+		material.set_shader_parameter(&"rim_alive", _rim_shown)
+	if _char_shown != body.char_amount:
+		_char_shown = body.char_amount
+		material.set_shader_parameter(&"char_amount", _char_shown)
+	# Severed segments only accumulate. A burst also hides the pack itself.
+	if _severed_seen != body.severed.size() or (body.gibbed and _hidden != 0x1FF):
+		_severed_seen = body.severed.size()
+		var mask: int = 0x1FF if body.gibbed else 0
+		for seg: StringName in PART_BITS:
+			if body.severed.has(seg):
+				mask |= PART_BITS[seg]
+		if mask != _hidden:
+			_hidden = mask
+			material.set_shader_parameter(&"hidden_mask", mask)
 	# Engines: flame length and the glow of the nozzles follow the thrust.
 	_heat = move_toward(_heat, clampf(thrust, 0.0, 1.4), delta * (1.6 if thrust > _heat else 0.35))
-	material.set_shader_parameter(&"heat", _heat * cfg.nozzle_heat)
+	var glow: float = _heat * cfg.nozzle_heat
+	if glow != _heat_shown:
+		_heat_shown = glow
+		material.set_shader_parameter(&"heat", glow)
 	if absf(thrust - _thrust_shown) > 0.01:
 		_thrust_shown = thrust
 		var on: bool = thrust > 0.02
