@@ -31,6 +31,32 @@ func test_batch_rule() -> void:
 	assert_false(RollingSpawner.wants_batch(2, 3, cfg), "a batch is already on its way")
 
 
+func test_cover_in_the_last_partial_block_and_on_uneven_ground() -> void:
+	var squad := Squad.new()
+	map.add_child(squad)
+	# Five rows and columns. Only the two outside corners can reach a
+	# barrier. One scan starts just above the floor, the other below it.
+	var base := Vector3(0.0, 50.0, 0.0)
+	var floor_body := StaticBody3D.new()
+	floor_body.collision_layer = Ballistics.LAYER_WORLD
+	floor_body.position = base
+	for i: int in 3:
+		var cs := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = Vector3(10, 0.2, 10) if i == 0 else Vector3(0.08, 0.84, 0.1)
+		cs.shape = box
+		cs.position = Vector3(0, -0.1, 0) if i == 0 else Vector3(3.3, 0.42, 2.4 if i == 2 else -2.4)
+		floor_body.add_child(cs)
+	map.add_child(floor_body)
+	await wait_physics_frames(2)
+	for height: float in [0.47, -0.27]:
+		squad.build_cover(base + Vector3.UP * height, 2.4, map.get_world_3d())
+		assert_eq(squad.cover_points.size(), 2)
+		if squad.cover_points.size() == 2:
+			assert_almost_eq(squad.cover_points[0], base + Vector3(2.71, 0, -2.4), Vector3.ONE * 0.01)
+			assert_almost_eq(squad.cover_points[1], base + Vector3(2.71, 0, 2.4), Vector3.ONE * 0.01)
+
+
 func test_map_builds() -> void:
 	assert_gt(map.spawn_points.size(), 12, "spawn points")
 	var skyline := map.atmos.get_node("Skyline") as MeshInstance3D

@@ -373,10 +373,16 @@ func under_lift() -> float:
 
 ## Holstered guns finish their background cycles silently.
 func idle(delta: float) -> void:
-	stall_left = maxf(stall_left - delta, 0.0)
-	var events: Array[StringName] = []
-	_update_rail(delta, events)
-	_advance_underbarrel(delta, events)
+	if stall_left > 0.0:
+		stall_left = maxf(stall_left - delta, 0.0)
+	# Ordinary holstered guns only need their clock. Keep ticking the
+	# capacitor and the launcher on the builds that actually have them.
+	if data.is_rail():
+		_update_rail(delta, [])
+	else:
+		_since_shot += delta
+	if data.underbarrel:
+		_advance_underbarrel(delta, [])
 
 
 ## The gun holds something other than the selected load.

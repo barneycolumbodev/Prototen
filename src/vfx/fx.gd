@@ -119,6 +119,11 @@ class ShellBatch:
 		if heads:
 			heads.set_instance_transform(s.slot, at.translated_local(Vector3(0, -0.035, 0)))
 
+	func draw(f: float) -> void:
+		for s: Shell in live:
+			if s.was != s.pose:
+				move(s, s.was.interpolate_with(s.pose, f))
+
 	func retire(s: Shell) -> void:
 		var last: Shell = live.pop_back()
 		if last != s:
@@ -175,12 +180,11 @@ func _ready() -> void:
 
 
 func clear() -> void:
-	var gone: Transform3D = Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO)
-	for i: int in MAX_STATIC_HOLES:
-		_static_mm.set_instance_transform(i, gone)
-		_static_pos[i] = Vector3(0, -1000, 0)
+	# The ring fills from zero, writing both transform and colour before
+	# making each slot visible. Only the CPU positions need clearing.
 	_static_mm.visible_instance_count = 0
 	_static_next = 0
+	_static_pos.fill(Vector3(0, -1000, 0))
 	for q: MeshInstance3D in _holes:
 		if is_instance_valid(q):
 			q.visible = false
@@ -370,6 +374,14 @@ func live_shells() -> int:
 
 
 func _physics_process(delta: float) -> void:
+	if live_shells() > 0:
+		_step_shells(delta)
+	if not _debris_age.is_empty():
+		_age_debris(delta)
+	_age_fires(delta)
+
+
+func _step_shells(delta: float) -> void:
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var g: float = _gravity
 	for s: Shell in _shells:
@@ -416,17 +428,15 @@ func _physics_process(delta: float) -> void:
 			var axis: Vector3 = n.cross(Vector3.FORWARD if absf(n.z) < 0.9 else Vector3.RIGHT).normalized()
 			axis = axis.rotated(n, _rng.randf() * TAU)
 			s.pose.basis = Basis(n.cross(axis), axis, n).orthonormalized() * Basis(Vector3.RIGHT, PI * 0.5)
-	_age_debris(delta)
-	_age_fires(delta)
 
 
 ## The cases in the air, between the last two steps.
 func _draw_shells() -> void:
+	if live_shells() == 0:
+		return
 	var f: float = SmoothMotion.fraction(get_tree())
-	for batch: ShellBatch in [_brass, _hulls]:
-		for s: Shell in batch.live:
-			if s.was != s.pose:
-				batch.move(s, s.was.interpolate_with(s.pose, f))
+	_brass.draw(f)
+	_hulls.draw(f)
 
 
 func _process(delta: float) -> void:
@@ -582,7 +592,7 @@ func bullet_hole(target: Node3D, point: Vector3, normal: Vector3, s: SurfaceMate
 
 ## Removes static holes within `radius` of `center` (a wall cell broke away).
 func clear_holes_near(center: Vector3, radius: float) -> void:
-	for i: int in MAX_STATIC_HOLES:
+	for i: int in _static_mm.visible_instance_count:
 		if _static_pos[i].distance_squared_to(center) < radius * radius:
 			_static_mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
 			_static_pos[i] = Vector3(0, -1000, 0)
@@ -663,8 +673,11 @@ func _age_debris(delta: float) -> void:
 		var age: float = _debris_age.get(b, 0.0) + delta
 		_debris_age[b] = age
 		if age > DEBRIS_LIFETIME:
+			_debris_age.erase(b)
 			b.visible = false
 			b.freeze = true
+			b.collision_layer = 0
+			b.collision_mask = 0
 			b.global_position = Vector3(0, -500, 0)
 
 
@@ -838,9 +851,7 @@ func _build_holes() -> void:
 	_static_mm.instance_count = MAX_STATIC_HOLES
 	_static_mm.visible_instance_count = 0
 	_static_pos.resize(MAX_STATIC_HOLES)
-	for i: int in MAX_STATIC_HOLES:
-		_static_mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
-		_static_pos[i] = Vector3(0, -1000, 0)
+	_static_pos.fill(Vector3(0, -1000, 0))
 	var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
 	mmi.multimesh = _static_mm
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

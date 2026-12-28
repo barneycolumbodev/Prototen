@@ -10,8 +10,9 @@ Per picture, on display brightness (luma, 0-255):
   bright    the level the brightest 1 % is over
   black     share of pixels that are pure black (no channel over 3), in %
 and what the frame cost, from the capture's own cost_<map>.json: draw calls,
-thousands of triangles, texture memory (MB, desktop formats).
-Everything is written to <dir>/measure.json too.
+thousands of triangles, texture and video memory (MB, desktop formats).
+Measurements go to <dir>/measure.json. With --before, compare the original
+RGB pixels before any resizing or JPEG compression in <dir>/differences.json.
 """
 import argparse
 import glob
@@ -22,7 +23,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 KEYS = ["contrast", "edges", "dark", "bright", "black"]
-COSTS = ["draws", "ktris", "texture_mb"]
+COSTS = ["draws", "ktris", "texture_mb", "video_mb"]
 
 
 def luma(a):
@@ -49,6 +50,35 @@ def costs(d):
     for p in glob.glob(os.path.join(d, "cost_*.json")):
         out.update(json.load(open(p)))
     return out
+
+
+def differences(before, after, names):
+    """Per-view evidence. Animated views can vary even between identical builds."""
+    report = {}
+    exact = 0
+    for name in names:
+        source = os.path.join(before, name)
+        if not os.path.isfile(source):
+            report[name] = {"skipped": "no baseline"}
+            continue
+        a = np.asarray(Image.open(source).convert("RGB"), np.int16)
+        b = np.asarray(Image.open(os.path.join(after, name)).convert("RGB"), np.int16)
+        if a.shape != b.shape:
+            report[name] = {"skipped": "different image sizes"}
+            continue
+        delta = np.abs(a - b)
+        changed = int(np.count_nonzero(np.any(delta, axis=2)))
+        exact += changed == 0
+        report[name] = {
+            "pixels": a.shape[0] * a.shape[1],
+            "changed_pixels": changed,
+            "mean_abs_rgb": float(delta.mean()),
+            "max_channel_delta": int(delta.max()),
+        }
+    with open(os.path.join(after, "differences.json"), "w") as f:
+        json.dump(report, f, indent=1, sort_keys=True)
+    skipped = sum("skipped" in row for row in report.values())
+    print(f"RGB comparison of {len(names)} views, {exact} pixel-exact, {skipped} skipped. See differences.json")
 
 
 def font(size):
@@ -123,6 +153,7 @@ def main():
     json.dump(now, open(os.path.join(args.dir, "measure.json"), "w"), indent=1, sort_keys=True)
     was = {}
     if args.before:
+        differences(args.before, args.dir, names)
         both = [n for n in names if os.path.exists(os.path.join(args.before, n))]
         spent = costs(args.before)
         was = {n: measure(os.path.join(args.before, n)) | spent.get(n, {}) for n in both}

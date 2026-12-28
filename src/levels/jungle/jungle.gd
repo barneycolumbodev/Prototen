@@ -142,9 +142,8 @@ func _build_map_meshes() -> void:
 	var mats: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(materials_path()))
 	var layers: Dictionary = mats["layers"]
 	var sun_dir: Vector3 = Vector3(0.6, 0.74, 0.22)
-	var lay: Dictionary = read_layout(layout_path())
-	if lay.has("sun"):
-		var s: Dictionary = lay["sun"]
+	if layout.has("sun"):
+		var s: Dictionary = layout["sun"]
 		var sd: Array = s["dir"]
 		sun_dir = b2g(sd).normalized()
 	_sun_dir = sun_dir

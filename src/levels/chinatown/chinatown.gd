@@ -194,6 +194,10 @@ func _ready() -> void:
 	layout = _read_layout()
 	_build_map_meshes()
 	_build_colliders()
+	# Register each complete compound once. Adding hundreds of shapes to a
+	# body already in the world makes Jolt rebuild it after every addition.
+	for body: StaticBody3D in static_bodies.values():
+		add_child(body)
 	_build_occluders()
 	_build_markers()
 	_assign_world_buckets(player_start)
@@ -569,7 +573,8 @@ func _build_map_meshes() -> void:
 	var scene: PackedScene = load(map_scene_path()) as PackedScene
 	map_root = scene.instantiate() as Node3D
 	map_root.name = "Map"
-	add_child(map_root)
+	# Install the final materials and layers before registering the meshes.
+	# The imported materials and default shadow pass never need to draw.
 	_world_cells.clear()
 	_world_centers.clear()
 	_world_cell_bucket.clear()
@@ -586,12 +591,14 @@ func _build_map_meshes() -> void:
 		else:
 			mi.material_override = world_material
 			_world_cells.append(mi)
-			_world_centers.append(mi.global_transform * mi.get_aabb().get_center())
 			_world_cell_bucket.append(0)
 		if nm.ends_with("detail"):
 			mi.visibility_range_end = DETAIL_RANGE
 			mi.visibility_range_end_margin = 4.0
 			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	add_child(map_root)
+	for mi: MeshInstance3D in _world_cells:
+		_world_centers.append(mi.global_transform * mi.get_aabb().get_center())
 
 
 ## A map's own material for one of its meshes (picked by name), or null for
@@ -691,7 +698,6 @@ func _body(surface: String, clip: bool) -> StaticBody3D:
 		b.collision_layer = Ballistics.LAYER_WORLD
 		b.collision_mask = 0
 		b.set_meta(&"surface", StringName(surface))
-	add_child(b)
 	static_bodies[key] = b
 	return b
 

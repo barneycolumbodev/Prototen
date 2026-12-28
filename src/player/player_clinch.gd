@@ -655,10 +655,13 @@ func target() -> Node3D:
 			if absf(gap.y) > 1.25:
 				continue
 			gap.y = 0.0
+			var distance := gap.length()
+			if distance > cfg.reach:
+				continue
 			var angle := rad_to_deg(fwd.angle_to(gap))
-			var near := gap.length() < cfg.close_range and angle < 80.0
-			var cost := angle + gap.length() * 10.0
-			if gap.length() <= cfg.reach and (near or angle <= cfg.cone_deg * 0.5) and cost < best_score:
+			var near := distance < cfg.close_range and angle < 80.0
+			var cost := angle + distance * 10.0
+			if (near or angle <= cfg.cone_deg * 0.5) and cost < best_score:
 				if robot.clear_path(eye, robot.chest_position()):
 					best = robot
 					best_score = cost
@@ -683,11 +686,11 @@ func target() -> Node3D:
 		var cone: float = (cfg.aerial_cone_deg if air else cfg.cone_deg) * 0.5
 		if ang > cone and not (d < cfg.close_range and ang < 80.0):
 			continue
-		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, e.body.chest_position(), Ballistics.LAYER_WORLD)
-		if not space.intersect_ray(q).is_empty():
-			continue
 		var score: float = ang + d * 10.0
 		if score < best_score:
+			var q := PhysicsRayQueryParameters3D.create(eye, e.body.chest_position(), Ballistics.LAYER_WORLD)
+			if not space.intersect_ray(q).is_empty():
+				continue
 			best_score = score
 			best = e
 	return best
@@ -695,6 +698,8 @@ func target() -> Node3D:
 
 ## A dog in its leap, in the aerial reach and in front, or null.
 func dog_target() -> AttackDog:
+	if not get_tree().has_group(&"dogs"):
+		return null
 	var me: Vector3 = player.global_position + Vector3.UP * 0.9
 	var fwd: Vector3 = _flat_forward()
 	var best: AttackDog = null
@@ -718,6 +723,8 @@ func dog_target() -> AttackDog:
 
 ## The boss's execution, if RB would start it now (he's down on one knee, close, looked at).
 func boss_execution() -> BossExecution:
+	if not get_tree().has_group(&"boss"):
+		return null
 	for n: Node in get_tree().get_nodes_in_group(&"boss"):
 		var e: Enemy = n as Enemy
 		if e and e.boss and e.boss.is_down() and e.boss.execution and not e.boss.execution.running \
@@ -728,7 +735,7 @@ func boss_execution() -> BossExecution:
 
 ## The boss, if his Gauss arm can be wrenched now (charging, close, strong enough).
 func wrench_target() -> Enemy:
-	if grip() < cfg.wrench_grip:
+	if not get_tree().has_group(&"boss") or grip() < cfg.wrench_grip:
 		return null
 	var fwd: Vector3 = _flat_forward()
 	for n: Node in get_tree().get_nodes_in_group(&"boss"):

@@ -283,7 +283,7 @@ static func report_text(of: Array[Dictionary], when: String) -> String:
 	var lines: PackedStringArray = [
 		"GRAFT benchmark, %s, build %s" % [when, ProjectSettings.get_setting("application/config/version")],
 		"%s, %s, %s %s" % [OS.get_model_name(), RenderingServer.get_video_adapter_name(), OS.get_name(), OS.get_version()],
-		"%s renderer, 3D at %d %% of %s, edges %s, picture %s, glow %s, gore %s" % [
+		"%s renderer, 3D scale setting %d %% of %s, edges %s, picture %s, glow %s, gore %s" % [
 			Settings.current_renderer(), roundi(Settings.render_scale * 100.0), DisplayServer.window_get_size(),
 			Settings.choice_name(&"anti_aliasing"), Settings.choice_name(&"picture"),
 			"on" if Settings.bloom else "off", Settings.gore_name()],
@@ -291,6 +291,14 @@ static func report_text(of: Array[Dictionary], when: String) -> String:
 	for r: Dictionary in of:
 		lines.append("")
 		lines.append(str(r["map"]).to_upper())
+		# Adaptive resolution can settle at a different scale on every
+		# map before FrameBench holds it steady for the timed fight.
+		if r.has("render_scale"):
+			lines.append("  measured 3D scale %.1f %%" % (100.0 * num(r["render_scale"])))
+		if r.has("pipeline_compilations"):
+			var counts: Dictionary = r["pipeline_compilations"]
+			lines.append("  pipelines compiled during play, %d at draw, %d specialized, %d mesh, %d surface, %d canvas" % [
+				counts["draw"], counts["specialization"], counts["mesh"], counts["surface"], counts["canvas"]])
 		lines.append("  average %.1f fps (%.1f ms), slowest 1 %% %.1f fps, worst frame %.0f ms" % [
 			r["avg_fps"], r["avg_ms"], r["low_1pct_fps"], r["max_ms"]])
 		lines.append("  GPU %.1f ms (95 %% under %.1f), draw work %.1f ms" % [r["gpu_avg_ms"], r["gpu_p95_ms"], r["render_cpu_avg_ms"]])

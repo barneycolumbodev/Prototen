@@ -31,6 +31,7 @@ func before_each() -> void:
 func _spawn(at: Vector3, cfg: EnemyConfig) -> Enemy:
 	var e: Enemy = Enemy.new()
 	e.config = cfg
+	e.look_seed = 7  # The animation phase also sets the muzzle position.
 	squad.add(e)
 	room.add_child(e)
 	e.global_position = at
@@ -110,6 +111,9 @@ func test_the_grenadier_lobs_40mm_at_the_operative_and_marks_where() -> void:
 	assert_not_null(cfg.weapon.grenade, "fires grenades, not rounds")
 	player.global_position = Vector3(0, 0, -6)
 	var e: Enemy = _spawn(Vector3(0, 0, 12), cfg)
+	# The first lob deliberately has double scatter. Use a repeatable
+	# warning shot when checking the blast against the stationary player.
+	e._rng.seed = 7
 	await wait_physics_frames(2)
 	assert_true(e.body.gun.scene_file_path.ends_with("m32.gltf"))
 	assert_true(String(e.body.look.whole_body().mesh).ends_with("_bandana"), "the black bandana")

@@ -10,8 +10,8 @@ Written 2026-12-22, after a review of PR #104 ("Polish GRAFT lighting, character
 |---|---|---|
 | A1, A2 | Built. Import, four test jobs, APK and publish run side by side; the release notes open with the failing tests. Tests run at a fixed 60 steps a second (`TimeControl.now_ms()`). | Three clean runs in a row |
 | A3 | Built: the import is cached between runs and tried twice | Ten runs without a stall |
-| A4 | Built: Pause → Benchmark, all three maps, one text file in Download and on the clipboard | The owner's numbers |
-| A5 | Built: `tools/views.sh <out> [before]`, 24 fixed views measured and set side by side | |
+| A4 | Pause → Benchmark runs five maps and records the measured 3D scale and pipeline compilation counts for each. The report goes to Download and the clipboard. | The owner's numbers |
+| A5 | `tools/views.sh <out> [before]` compares RGB pixels and frame costs in 40 fixed views across five maps. Additional first-person views are in [the performance checks](performance-optimization.md). | |
 | B1 | Built: 4x MSAA by default (Pause → Display → Edge smoothing) | Its cost on the phone; SMAA was never captured |
 | B3 | Built, short of its target: Picture → Deep (default) has 13 % more contrast in 8 views, Open is the old look (design §6.2) | Pure black is over 1 % in 4 of those views, worst in the hotel at 2.3 % |
 | B5 | Not possible as planned: the Mobile renderer in Godot 4.7.2 has no FSR | Another way to sharpen |

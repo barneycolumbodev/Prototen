@@ -119,8 +119,13 @@ func _ab_step() -> void:
 			_ab_data[key].by_phase[i].append(_phase_us[i] / 1000.0)
 	if _ab_at < 0 or _ab_frames >= AB_FRAMES:
 		_ab_frames = 0
+		# Restore the previous target with its own switch before starting
+		# the next baseline (e.g. hide:enemy followed by zones).
+		if _ab_at >= 0 and _ab_at % 2 == 1:
+			_ab_switch(ab[_ab_at / 2], false)
 		_ab_at = (_ab_at + 1) % (ab.size() * 2)
-		_ab_switch(ab[_ab_at / 2], _ab_at % 2 == 1)
+		if _ab_at % 2 == 1:
+			_ab_switch(ab[_ab_at / 2], true)
 
 
 func _ab_switch(what: String, off: bool) -> void:
@@ -130,15 +135,19 @@ func _ab_switch(what: String, off: bool) -> void:
 		if not is_instance_valid(_ab_targets[i]):
 			continue
 		var t: Node = _ab_targets[i]
-		if t is CollisionObject3D and what != "follow":
-			var space: RID = player.get_world_3d().space
-			PhysicsServer3D.body_set_space((t as CollisionObject3D).get_rid(), RID() if off else space)
-		elif t is AnimationTree:
-			(t as AnimationTree).active = not off
+		if what.begins_with("hide:"):
+			(t as Node3D).visible = not off
 		elif what == "follow":
 			(t as Node3D).top_level = off  # left where they are: nothing moves them
-		elif what.begins_with("hide:") and t is Node3D:
-			(t as Node3D).visible = not off
+		elif t is CharacterBody3D:
+			# Stop the controller. Taking its capsule out of the world while
+			# move_and_slide() keeps running measures Jolt errors instead.
+			t.set_physics_process(not off)
+		elif t is PhysicsBody3D:
+			var space: RID = player.get_world_3d().space
+			PhysicsServer3D.body_set_space((t as PhysicsBody3D).get_rid(), RID() if off else space)
+		elif t is AnimationTree:
+			(t as AnimationTree).active = not off
 		else:
 			t.process_mode = Node.PROCESS_MODE_DISABLED if off else Node.PROCESS_MODE_INHERIT
 
@@ -169,11 +178,19 @@ func _ab_find(what: String) -> Array[Node]:
 			_:
 				hit = n.get_class() == key or String(n.name) == key or file == key
 		# Only what's running now: switching back on must not wake what was asleep.
-		if hit and n is AnimationTree:
+		if not hit:
+			continue
+		if what.begins_with("hide:"):
+			hit = n is Node3D and (n as Node3D).visible
+		elif what == "follow":
+			hit = not (n as Node3D).top_level
+		elif n is CharacterBody3D:
+			hit = n.is_physics_processing()
+		elif n is PhysicsBody3D:
+			hit = PhysicsServer3D.body_get_space((n as PhysicsBody3D).get_rid()).is_valid()
+		elif n is AnimationTree:
 			hit = (n as AnimationTree).active
-		if hit and n is CollisionObject3D and what != "follow":
-			hit = PhysicsServer3D.body_get_space((n as CollisionObject3D).get_rid()).is_valid()
-		if hit and not what.begins_with("hide:") and not n is CollisionObject3D and not n is AnimationTree:
+		else:
 			hit = n.process_mode == Node.PROCESS_MODE_INHERIT
 		if hit:
 			out.append(n)

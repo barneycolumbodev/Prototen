@@ -1349,3 +1349,10 @@ Design §4.7, §4.19. [The bow, before and after](previews/ironstave_sight_befor
 - **Every other gun, LT:** only its own sight. Does any gun still show you a crosshair while aiming? Say which.
 - **The flamethrower, LT:** it has no sights, so its crosshair now stays, like the SPAS-12's. Better, or take it away again?
 - Notes from the owner:
+
+## 2026-12-28 — Performance compared with build 482
+
+The update uses the regular GRAFT app. Keep the same picture settings, resolution and frame cap for both runs. The [cloud comparison](performance-optimization.md) covers loading, fights and image checks. Phone results are still open.
+
+- **Pause → Benchmark** runs all five maps in about nine minutes and copies the results. A cool start and the same graphics settings make the runs easier to compare.
+- **Busy fights** are the most useful check. Watch for pauses when several enemies arrive, the first limb comes off or the flamethrower fills the view. Compare aim movement and the appearance of rain, clothing, wounds and fire.

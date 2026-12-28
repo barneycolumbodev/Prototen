@@ -153,9 +153,9 @@ class Projectile:
 	var ember_tail: Vector3
 	## Its slot in RoundWakes while the world is slowed (-1: none).
 	var wake: int = -1
-	var mask: int = BULLET_MASK
-	## The shooter's own body.
-	var exclude: Array[RID] = []
+	## Keep the filter (including the shooter's hit zones) for the whole
+	## flight. A catch or hit can fire another round inside this one's step.
+	var ray := PhysicsRayQueryParameters3D.new()
 	## Instance ids already told about a near miss by this round.
 	var near_missed: Array[int] = []
 	## Drawn as a hot streak (alpha 0 = not): rounds a catcher throws back.
@@ -293,10 +293,11 @@ func fire(weapon: WeaponData, origin: Vector3, direction: Vector3, shooter: Node
 	p.velocity = direction.normalized() * speed
 	p.mass_kg = weapon.bullet_mass_g * 0.001
 	p.muzzle_speed = speed
-	if shooter and not shooter.is_in_group(&"player"):
-		p.mask = ENEMY_BULLET_MASK
+	p.ray.collision_mask = ENEMY_BULLET_MASK if shooter and not shooter.is_in_group(&"player") else BULLET_MASK
+	p.ray.hit_back_faces = false
 	if shooter and shooter.has_method(&"ballistic_exclude"):
-		p.exclude = shooter.call(&"ballistic_exclude")
+		var exclude: Array[RID] = shooter.call(&"ballistic_exclude")
+		p.ray.exclude = exclude
 	p.record(origin)
 	p.glow = glow
 	if glow.a > 0.0:
@@ -546,20 +547,21 @@ func catcher_count() -> int:
 	return _catchers.size()
 
 
-## The first catcher this stretch of a round's path enters: [catcher, distance], or [].
-func _catch_on(p: Projectile, a: Vector3, dir: Vector3, length: float) -> Array:
+## Shorten this ray to the first field it enters. An obstacle closer than
+## the field still takes the hit.
+func _catch_on(p: Projectile, dir: Vector3, length: float) -> BulletCatcher:
 	var best: BulletCatcher = null
 	var best_t: float = INF
 	for c: BulletCatcher in _catchers:
 		if not c.enabled or c.owner == p.shooter or not is_instance_valid(c.owner):
 			continue
-		var t: float = c.entry(a, dir, length)
+		var t: float = c.entry(p.position, dir, length)
 		if t >= 0.0 and t < best_t:
 			best = c
 			best_t = t
-	if best == null:
-		return []
-	return [best, best_t]
+	if best:
+		p.ray.to = p.position + dir * best_t
+	return best
 
 
 func clear() -> void:
@@ -597,11 +599,17 @@ func _physics_process(delta: float) -> void:
 			_update_wake(p)
 			_extend_trail(p)
 		_update_embers()
-		var still: Array[Projectile] = []
-		for p: Projectile in _live:
+		# Compact after the last ember has been drawn. Keep flight order
+		# and include any new rounds fired by contact callbacks.
+		var keep: int = 0
+		for i: int in _live.size():
+			var p: Projectile = _live[i]
 			if p.alive:
-				still.append(p)
-		_live = still
+				if keep != i:
+					_live[keep] = p
+				keep += 1
+		if keep < _live.size():
+			_live.resize(keep)
 		_dirty = true
 	if _dirty and show_trajectories:
 		_rebuild_lines()
@@ -625,33 +633,25 @@ func _step(p: Projectile, delta: float) -> void:
 	while remaining > 0.0005 and p.alive and contacts < MAX_CONTACTS_PER_STEP:
 		var dir: Vector3 = p.velocity.normalized()
 		var to: Vector3 = p.position + dir * remaining
-		var caught: Array = [] if _catchers.is_empty() or p.refused else _catch_on(p, p.position, dir, remaining)
-		if not caught.is_empty():
-			# Only as far as the field: anything beyond it is behind the catch.
-			var at: float = caught[1]
-			to = p.position + dir * at
-		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(p.position, to, p.mask, p.exclude)
-		q.hit_back_faces = false
-		q.collide_with_areas = false
-		var res: Dictionary = space.intersect_ray(q)
-		if res.is_empty() and not caught.is_empty():
-			var c: BulletCatcher = caught[0]
+		p.ray.from = p.position
+		p.ray.to = to
+		var catcher: BulletCatcher = null if _catchers.is_empty() or p.refused else _catch_on(p, dir, remaining)
+		var res: Dictionary = space.intersect_ray(p.ray)
+		if res.is_empty() and catcher:
 			var shooter: Node = p.shooter if is_instance_valid(p.shooter) else null
-			if c.on_catch.call(p.weapon, to, p.velocity, shooter):
-				p.travelled += p.position.distance_to(to)
-				p.position = to
-				p.record(to)
+			var entry: Vector3 = p.ray.to
+			if catcher.on_catch.call(p.weapon, entry, p.velocity, shooter):
+				p.travelled += p.position.distance_to(entry)
+				p.position = entry
+				p.record(entry)
 				p.alive = false
 				rounds_caught += 1
 				was_caught = true
 				break
 			# Full: it flies on, and isn't offered to a catcher again.
 			p.refused = true
-			to = p.position + dir * remaining
-			q = PhysicsRayQueryParameters3D.create(p.position, to, p.mask, p.exclude)
-			q.hit_back_faces = false
-			q.collide_with_areas = false
-			res = space.intersect_ray(q)
+			p.ray.to = to
+			res = space.intersect_ray(p.ray)
 		if res.is_empty():
 			p.travelled += remaining
 			p.position = to
@@ -806,10 +806,9 @@ func _find_exit(space: PhysicsDirectSpaceState3D, collider: Object, point: Vecto
 	var far: Vector3 = point + dir * (max_t + 0.002)
 	var near: Vector3 = point + dir * 0.0005
 	var exclude: Array[RID] = []
+	var q := PhysicsRayQueryParameters3D.create(far, near, BULLET_MASK)
+	q.hit_back_faces = false
 	for i: int in 6:
-		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(far, near, BULLET_MASK, exclude)
-		q.hit_back_faces = false
-		q.collide_with_areas = false
 		var res: Dictionary = space.intersect_ray(q)
 		if res.is_empty():
 			return {}
@@ -817,6 +816,7 @@ func _find_exit(space: PhysicsDirectSpaceState3D, collider: Object, point: Vecto
 			return res
 		var rid: RID = res["rid"]
 		exclude.append(rid)
+		q.exclude = exclude
 	return {}
 
 

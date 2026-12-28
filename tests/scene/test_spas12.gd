@@ -160,11 +160,23 @@ func test_buckshot_at_ten_metres_kills_a_man() -> void:
 
 ## Damage one shell from the hip at `dist` m into `zone` does to a gunman who
 ## can't die of it (so every pellet counts).
-func _hip_shell_damage(d: WeaponData, dist: float, zone: StringName, rng: RandomNumberGenerator) -> float:
+func _hip_shell_damage(d: WeaponData, dist: float, zone: StringName, rng: RandomNumberGenerator, pose: int) -> float:
 	var sr: ShootingRange = room.shooting_range
 	sr.clear_targets()
+	# A dropped rifle or severed arm from the last shell can still be
+	# crossing this lane when the next target appears.
+	Ballistics.clear()
+	Gore.clear()
+	for child: Node in sr.get_children():
+		if child is SnatchableWeapon:
+			child.queue_free()
 	await wait_physics_frames(1)
+	# The look sets the idle animation phase in _ready(). Compare both
+	# guns against the same pose, including the arm across the stomach.
+	sr.child_entered_tree.connect(func(target: Node) -> void:
+		(target as Enemy).look_seed = pose, CONNECT_ONE_SHOT)
 	var e: Enemy = sr.spawn_target(0)
+	e._rng.seed = pose
 	await wait_physics_frames(3)
 	e.health = 1.0e6
 	var at: Vector3 = e.body.hitboxes[zone].global_position
@@ -187,13 +199,19 @@ func _hip_shell_damage(d: WeaponData, dist: float, zone: StringName, rng: Random
 func test_a_shell_does_more_damage_than_a_mossberg_shell() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
+	# The spread and the deflection after penetrating an arm use separate
+	# generators. Leave the game's generator untouched for other tests.
+	var previous := Ballistics._rng
+	Ballistics._rng = RandomNumberGenerator.new()
+	Ballistics._rng.seed = 7
 	var mossberg: WeaponData = _mossberg().ammo_types[0].apply_to(_mossberg())
 	for dist: float in [6.0, 14.0]:
 		var mine: float = 0.0
 		var theirs: float = 0.0
 		for t: int in 4:
-			mine += await _hip_shell_damage(weapon.data, dist, &"stomach", rng)
-			theirs += await _hip_shell_damage(mossberg, dist, &"stomach", rng)
+			mine += await _hip_shell_damage(weapon.data, dist, &"stomach", rng, t)
+			theirs += await _hip_shell_damage(mossberg, dist, &"stomach", rng, t)
 		gut.p("%.0f m: SPAS-12 %.0f, Mossberg %.0f per shell" % [dist, mine / 4.0, theirs / 4.0])
 		assert_gt(mine / 4.0, 100.0 * 2.5, "at %.0f m a shell is several men's worth (%.0f)" % [dist, mine / 4.0])
 		assert_gt(mine, theirs * 1.1, "at %.0f m: %.0f vs %.0f" % [dist, mine / 4.0, theirs / 4.0])
+	Ballistics._rng = previous
