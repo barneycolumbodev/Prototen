@@ -187,7 +187,7 @@ func _on_spawner(_spawner: RollingSpawner) -> void:
 ## map scene that loads starts the run with it ([doctrine, gun, active]).
 static var pending_survival: Array = []
 ## Maps Survival can be played on (the test range has no spawns).
-const SURVIVAL_MAPS: Array[String] = ["res://src/levels/chinatown/chinatown.tscn", "res://src/levels/hotel/hotel.tscn", "res://src/levels/jungle/jungle.tscn", "res://src/levels/island/island.tscn"]
+const SURVIVAL_MAPS: Array[String] = ["res://src/levels/chinatown/chinatown.tscn", "res://src/levels/hotel/hotel.tscn", "res://src/levels/jungle/jungle.tscn", "res://src/levels/island/island.tscn", "res://src/levels/freighter/freighter.tscn"]
 
 
 func _ready() -> void:

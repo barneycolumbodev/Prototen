@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="SoundMap" format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_map.gd" id="1"]
+[ext_resource type="Script" path="res://src/audio/sound_zone.gd" id="2"]
+[ext_resource type="Resource" path="res://data/audio/spaces/open_water.tres" id="sea"]
+[ext_resource type="Resource" path="res://data/audio/spaces/corridor.tres" id="steel"]
+
+[sub_resource type="Resource" id="aft"]
+script = ExtResource("2")
+box = AABB(-10, 0, 32, 20, 2.74, 4.4)
+space = ExtResource("steel")
+
+[sub_resource type="Resource" id="passage1"]
+script = ExtResource("2")
+box = AABB(6.45, 0, 8.9, 2.4, 2.45, 6)
+space = ExtResource("steel")
+
+[sub_resource type="Resource" id="passage2"]
+script = ExtResource("2")
+box = AABB(6.45, 0, -14.9, 2.4, 2.45, 6)
+space = ExtResource("steel")
+
+[resource]
+script = ExtResource("1")
+space = ExtResource("sea")
+zones = Array[ExtResource("2")]([SubResource("aft"), SubResource("passage1"), SubResource("passage2")])
+waters = Array[AABB]([AABB(-900, -12, -900, 1800, 4.85, 1800)])

@@ -733,6 +733,12 @@ func send_flying(v: Vector3, spin: Vector3, from: Node, morale_loss: float, grav
 
 ## What his body ran into on the last step, alive or dead (EnemyBody).
 func on_body_slam(hits: Array[RagdollImpacts.Hit]) -> void:
+	# A prop can react to an actual bone contact even when another surface
+	# took the hardest hit. Leave the damage and dent decisions to Tumble.
+	if not held and not clinched:
+		for hit: RagdollImpacts.Hit in hits:
+			if hit.collider.has_method(&"on_ragdoll_hit"):
+				hit.collider.call(&"on_ragdoll_hit", hit)
 	if tumble.is_loose():
 		tumble.on_slam(hits)
 	else:

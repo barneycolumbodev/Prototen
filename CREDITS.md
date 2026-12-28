@@ -19,6 +19,7 @@ Every third-party file in the repository, with its source and license (CLAUDE.md
 
 | What | Where | How it was made |
 |---|---|---|
+| Deadweight | `assets/levels/freighter/` | Original Blender geometry, paint sheets, sky and light bake from `raw_assets/levels/freighter/`. Stencils use Barlow Semi Condensed and [Noto Sans CJK Bold](https://github.com/notofonts/noto-cjk) (SIL OFL 1.1). The latter is used during generation only. Thunder generated with OpenAI Sound and mixed for the scene. |
 | Range 7 and Boot camp | `assets/levels/range/` | Original geometry and texture atlas built by `raw_assets/levels/range/build.py` and `atlas.py`. The sky reuses Red Teak’s daylight panorama. Signs use rasterized [DejaVu Sans Condensed Bold](https://dejavu-fonts.github.io/License.html). The font file is a build dependency. |
 | KB-1 knife, cleaver and fire axe finishes | `assets/weapons/knife/`, `assets/weapons/snatched/` | Original geometry and materials from `raw_assets/weapons/knife/build.py`, `raw_assets/weapons/snatched/build_melee_fp.py` and `raw_assets/_lib/blade_finish.py`. |
 | Android adaptive and themed icons | `assets/ui/launcher/` | Layers of the project mark from `icon.svg`, formatted for the Android safe circle. |
