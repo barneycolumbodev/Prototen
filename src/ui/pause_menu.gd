@@ -12,6 +12,7 @@ const HELP: Dictionary[String, String] = {
 	"tuning": "Adjust individual weapons, movement and assistance.",
 	"map": "Leave this session and start the next map in Sandbox.",
 	"waves": "Switch enemy spawns on or off.",
+	"roster": "Choose which enemies, bosses and robots can spawn in Sandbox.",
 	"drill": "Borrow an RK-8. Aim at the scanner and tap LB to take over. Stop Wave mode to end the drill.",
 	"bench": "Watch the same 90-second fight on all three maps, about 5 minutes. The results are saved and copied, ready to paste.",
 	"sweep": "Compare the cost of each visual effect. This moves your character.",
@@ -66,6 +67,7 @@ var _source_link: LinkButton
 var _license_link: LinkButton
 var _sample_player: AudioStreamPlayer
 var _sample_index: int = 0
+var _sandbox: SandboxMenu
 
 
 func _ready() -> void:
@@ -100,7 +102,7 @@ func _pause_interrupted_session(reason: String) -> void:
 
 
 func is_open() -> bool:
-	return _root.visible
+	return _root.visible or (_sandbox != null and _sandbox.visible)
 
 
 func open() -> void:
@@ -111,7 +113,7 @@ func open() -> void:
 	_buttons["skip_step"].visible = camp
 	_buttons["map"].visible = not survival
 	_buttons["waves"].visible = not survival and not camp
-	_buttons["drill"].visible = not camp and not survival and scene != null and _scene_path() == "res://src/levels/test_room.tscn"
+	_buttons["roster"].visible = not survival and not camp and _scene_path() in MAPS and not Settings.adaptive.held
 	# Running a second benchmark would overwrite the first one's saved settings.
 	_buttons["bench"].visible = not Settings.adaptive.held
 	_buttons["sweep"].visible = not survival and not Settings.adaptive.held and scene != null and scene.has_node(^"FeatureSweep")
@@ -142,6 +144,8 @@ func _open() -> void:
 
 func close() -> void:
 	_sample_player.stop()
+	if _sandbox:
+		_sandbox.hide()
 	_root.visible = false
 	get_tree().paused = false
 	if is_instance_valid(_return_focus) and _return_focus.is_visible_in_tree():
@@ -150,7 +154,7 @@ func close() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if TuningMenu.is_open():
+	if TuningMenu.is_open() or (_sandbox and _sandbox.visible):
 		return
 	if event.is_action_pressed(&"pause"):
 		if is_open():
@@ -278,6 +282,7 @@ func _build() -> void:
 	_add(Page.SESSION, "tuning", "Gun tuning", _on_tuning)
 	_add(Page.SESSION, "map", "Switch map", _on_map)
 	_add(Page.SESSION, "waves", "Enemies", _on_waves)
+	_add(Page.SESSION, "roster", "Enemy selection", _on_roster)
 	_add(Page.SESSION, "drill", "Hunter-Killer drill", _on_drill)
 	_add(Page.SESSION, "bench", "Benchmark", _ask_to_leave.bind("bench"))
 	_add(Page.SESSION, "sweep", "Map cost test", _on_sweep)
@@ -530,8 +535,16 @@ func _refresh() -> void:
 	_values["map"].text = MAPS[maps[(maps.find(_scene_path()) + 1) % maps.size()]]
 	_buttons["waves"].text = "Enemies" if wm is RollingSpawner else "Wave mode"
 	_values["waves"].text = "Stop" if running == true else "Start"
-	if wm and wm.has_method(&"start_drill"):
-		_buttons["drill"].visible = _buttons["drill"].visible and running != true
+	var roster := Settings.sandbox_roster
+	_values["roster"].text = "Map defaults"
+	if roster:
+		_values["roster"].text = "1 type" if roster.roles.size() == 1 else "%d types" % roster.roles.size()
+	if wm and wm.has_method(&"drilling") and wm.call(&"drilling"):
+		_buttons["roster"].hide()
+	if _buttons["roster"].visible:
+		_buttons["waves"].visible = running == true or not roster or not roster.roles.is_empty()
+	_buttons["drill"].visible = wm and wm.has_method(&"start_drill") and not _boot_camp() and running != true
+	if _buttons["drill"].visible:
 		_values["drill"].text = {
 			HunterKiller.AIR_ROLE: "HK-09F   /   Flight",
 			HunterKiller.ROLE: "HK-09   /   Ground",
@@ -634,6 +647,28 @@ func _on_drill() -> void:
 func _on_waves() -> void:
 	close()
 	EventBus.wave_mode_requested.emit()
+
+
+func _on_roster() -> void:
+	if not _sandbox:
+		_sandbox = SandboxMenu.new()
+		add_child(_sandbox)
+		_sandbox.confirmed.connect(_back_from_roster)
+		_sandbox.cancelled.connect(_back_from_roster)
+	_root.hide()
+	var wm := get_tree().current_scene.get_node_or_null(^"WaveMode")
+	var running: bool = wm != null and wm.get(&"running") == true
+	_sandbox.open(_scene_path(), MAPS[_scene_path()], true, running)
+
+
+func _back_from_roster(changed := false) -> void:
+	var wm := get_tree().current_scene.get_node_or_null(^"WaveMode")
+	if changed and wm and wm.get(&"running") == true:
+		wm.call(&"stop")
+		wm.call(&"start")
+	_refresh()
+	_root.show()
+	_buttons["roster"].grab_focus()
 
 
 func _on_tuning() -> void:

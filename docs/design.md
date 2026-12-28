@@ -1435,6 +1435,10 @@ Owner: "we have an insanely expressive, fun-to-play, dynamic base... but there's
 
 What exists today stays as a second mode, **Sandbox**: every gun, the full loadout screen, every active at its full strength, rolling spawns or waves (§7.1, §12 M1).
 
+**Sandbox enemy selection.** Pick a map, open **Sandbox**, then press A on individual enemies or a group heading to toggle them. **Clear all** lets you explore in peace or build a list from scratch. For example, clear the list and enable **Bosses** to fight just the four bosses, one at a time. **Start Sandbox** saves the selection across maps and launches the session. B discards edits. **Map defaults** restores each map's original mix, including the test range's wave progression.
+
+During play, **Pause → Enemy selection** edits the same list. Applying a change during a fight clears the enemies and restarts spawns. On the test range, use **Pause → Wave mode** to start waves. Custom fights allow one living boss and one Hunter-Killer at a time, and the MG42 crew always arrives together. On Deadweight, disabling the Red Pole also leaves Lam out. Survival, Boot camp, practice targets and the Hunter-Killer drill keep their own opponents.
+
 ### 8.1 Why waves (Claude's view, asked for by the owner)
 
 The owner asked whether the mechanics would suit an arena shooter or a campaign with a story better. Claude's answer: **waves are the right base.**
