@@ -19,14 +19,25 @@ var _kick := 0.0
 var _aim := Vector3.ZERO
 var _look := 0.0
 var _scanner: int
+var _scanner_down: Basis
+
+
+# The moving parent bones can leave tiny scale errors in the pose. Interpolate
+# only rotations, and skip the blend entirely once the hardpoint is in place.
+static func _rotate(current: Basis, target: Basis, weight: float) -> Basis:
+	if weight >= 1.0:
+		return target
+	return current.orthonormalized().slerp(target, weight)
 
 
 class Arm:
 	var upper: int
 	var lower: int
-	var upper_rest: Vector3
-	var lower_rest: Vector3
+	var upper_length: float
+	var upper_dir: Vector3
+	var upper_rest: Basis
 	var socket: Basis
+	var aim_offset: Basis
 	var skeleton: Skeleton3D
 
 	func _init(sk: Skeleton3D, side: String, kit: Node3D) -> void:
@@ -35,9 +46,13 @@ class Arm:
 		lower = sk.find_bone("Forearm" + side)
 		var wrist := sk.find_bone("Claw" + side)
 		var elbow := sk.get_bone_global_rest(lower)
-		upper_rest = elbow.origin - sk.get_bone_global_rest(upper).origin
-		lower_rest = sk.get_bone_global_rest(wrist).origin - elbow.origin
-		socket = elbow.basis.inverse() * Basis(Quaternion(Vector3.BACK, lower_rest.normalized()))
+		var shoulder := sk.get_bone_global_rest(upper)
+		upper_rest = shoulder.basis.orthonormalized()
+		upper_length = shoulder.origin.distance_to(elbow.origin)
+		upper_dir = shoulder.origin.direction_to(elbow.origin)
+		var lower_dir := elbow.origin.direction_to(sk.get_bone_global_rest(wrist).origin)
+		socket = elbow.basis.inverse() * Basis(Quaternion(Vector3.BACK, lower_dir))
+		aim_offset = socket.inverse().orthonormalized()
 		var mount := BoneAttachment3D.new()
 		sk.add_child(mount)
 		mount.bone_idx = lower
@@ -46,12 +61,12 @@ class Arm:
 
 	func pose(elbow_dir: Vector3, forward: Vector3, weight: float) -> void:
 		var bicep := skeleton.get_bone_global_pose(upper)
-		var turned := Basis(Quaternion(upper_rest.normalized(), elbow_dir.normalized()))
-		bicep.basis = bicep.basis.slerp(turned * skeleton.get_bone_global_rest(upper).basis, weight)
+		var turned := Basis(Quaternion(upper_dir, elbow_dir.normalized()))
+		bicep.basis = HK09Armament._rotate(bicep.basis, turned * upper_rest, weight)
 		skeleton.set_bone_global_pose(upper, bicep)
 		var elbow := skeleton.get_bone_global_pose(lower)
 		var aim := Basis.looking_at(forward, Vector3.UP, true)
-		elbow.basis = elbow.basis.slerp(aim * socket.inverse(), weight)
+		elbow.basis = HK09Armament._rotate(elbow.basis, aim * aim_offset, weight)
 		skeleton.set_bone_global_pose(lower, elbow)
 
 	## BoneAttachment updates at the end of the frame. Fire from this tick's pose.
@@ -67,6 +82,7 @@ var right: Arm
 func _init(sk: Skeleton3D) -> void:
 	skeleton = sk
 	_scanner = sk.find_bone("Scanner")
+	_scanner_down = Basis(Vector3.RIGHT, 0.41) * sk.get_bone_global_rest(_scanner).basis.orthonormalized()
 	motor.bus = &"SFX"
 	motor.unit_size = 10.0
 	motor.max_distance = 65.0
@@ -122,8 +138,7 @@ func update(delta: float, target: Vector3, charge: float, blade: Vector3) -> voi
 	_look = move_toward(_look, float(blade.is_finite()), delta * 4.5)
 	if _look > 0.0:
 		var pose := skeleton.get_bone_global_pose(_scanner)
-		var rest := skeleton.get_bone_global_rest(_scanner)
-		pose.basis = pose.basis.slerp(Basis(Vector3.RIGHT, 0.41) * rest.basis, _look)
+		pose.basis = _rotate(pose.basis, _scanner_down, _look)
 		skeleton.set_bone_global_pose(_scanner, pose)
 	coil.set_shader_parameter(&"charge", charge)
 	_raise = move_toward(_raise, float(target.is_finite()), delta * 4.0)
@@ -132,7 +147,7 @@ func update(delta: float, target: Vector3, charge: float, blade: Vector3) -> voi
 		_aim = skeleton.to_local(target)
 	if _raise > 0.0:
 		var upper := Vector3(0.18, -0.83, 0.48 - _kick * 0.38).normalized()
-		var elbow := skeleton.get_bone_global_pose(left.upper).origin + upper * left.upper_rest.length()
+		var elbow := skeleton.get_bone_global_pose(left.upper).origin + upper * left.upper_length
 		var dir := (_aim - elbow).normalized()
 		var offset := Basis.looking_at(dir, Vector3.UP, true).x * 0.205
 		left.pose(upper, (_aim - elbow - offset).normalized() + Vector3.UP * _kick * 0.19, _raise)
@@ -151,7 +166,7 @@ func _pose_saw(at: Vector3) -> void:
 	# Triangle from shoulder to spindle, corrected for the outboard cassette.
 	# Lead with the right elbow so the broad side of the disc faces the player.
 	var shoulder := skeleton.get_bone_global_pose(right.upper).origin
-	var length := right.upper_rest.length()
+	var length := right.upper_length
 	var reach := hinge.position.z + disc.position.z
 	var offset := Vector3.RIGHT * hinge.position.x
 	var upper := Vector3.ZERO

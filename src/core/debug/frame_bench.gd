@@ -118,6 +118,7 @@ static func _pipeline_counts() -> Dictionary[String, int]:
 
 func _finish() -> void:
 	var measured_scale: float = get_tree().root.scaling_3d_scale
+	var reduced_detail := Settings.adaptive.reduced_detail
 	var compiled := _pipeline_counts()
 	for source: String in compiled:
 		compiled[source] -= _pipeline_start[source]
@@ -142,6 +143,7 @@ func _finish() -> void:
 	result["driver"] = RenderingServer.get_current_rendering_driver_name()
 	result["gpu"] = RenderingServer.get_video_adapter_name()
 	result["render_scale"] = measured_scale
+	result["reduced_detail"] = reduced_detail
 	result["window"] = DisplayServer.window_get_size()
 	result["time"] = Time.get_datetime_string_from_system()
 	_write(result)

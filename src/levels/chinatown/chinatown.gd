@@ -25,11 +25,15 @@ const PLAYER_SCENE: PackedScene = preload("res://src/player/player.tscn")
 ## (its lighting is baked).
 const MAP_LAYER: int = 2
 const WORLD_PRIORITY: int = 2
-## Front-to-back Early-Z distance buckets for opaque map cells (priorities 2..5).
-const WORLD_BUCKETS: int = 4
-const BUCKET_DIST2: Array[float] = [324.0, 1156.0, 2704.0]  # 18 m, 34 m, 52 m
+## Sort opaque cells near to far. At 18 m, a whole room and the
+## rooms behind it used to draw at the same priority.
+const WORLD_BUCKETS: int = 8
+const BUCKET_WIDTH: float = 8.0
 ## Physics layer for invisible walls: they stop people, not bullets.
 const LAYER_CLIP: int = Ballistics.LAYER_CLIP
+## Bound the box compounds Jolt visits for every character sweep. The
+## shapes stay in map coordinates, including long walls crossing a cell.
+const COLLIDER_CELL: float = 10.0
 const DETAIL_RANGE: float = 42.0
 
 var layout: Dictionary = {}
@@ -549,8 +553,7 @@ func _build_map_meshes() -> void:
 		m.shader = w_shader
 		# Drawn after the first-person view (0) and the men (EnemyBody.RENDER_PRIORITY):
 		# the Mobile renderer draws lower priorities first (optimization overhaul R-01).
-		# Four distance buckets (2..5) draw near cells first so Mali Early-Z rejects
-		# occluded far geometry before shading it.
+		# Give Mali's early depth test a chance to reject hidden fragments.
 		m.render_priority = WORLD_PRIORITY + b
 		m.set_shader_parameter(&"albedo_arr", albedo_arr)
 		if use_normals:
@@ -592,6 +595,8 @@ func _build_map_meshes() -> void:
 			mi.material_override = world_material
 			_world_cells.append(mi)
 			_world_cell_bucket.append(0)
+			if nm.ends_with("_main") or nm.ends_with("_detail") or nm.ends_with("_fine"):
+				Settings.adaptive.track(mi, AdaptiveResolution.SCENERY)
 		if nm.ends_with("detail"):
 			mi.visibility_range_end = DETAIL_RANGE
 			mi.visibility_range_end_margin = 4.0
@@ -609,13 +614,10 @@ func mesh_material(_mi: MeshInstance3D) -> Material:
 
 func _assign_world_buckets(origin: Vector3) -> void:
 	_bucket_cam_pos = origin
-	var d0: float = BUCKET_DIST2[0]
-	var d1: float = BUCKET_DIST2[1]
-	var d2: float = BUCKET_DIST2[2]
 	var count: int = _world_cells.size()
 	for i: int in count:
-		var d2_cell: float = _world_centers[i].distance_squared_to(origin)
-		var b: int = 0 if d2_cell < d0 else (1 if d2_cell < d1 else (2 if d2_cell < d2 else 3))
+		var distance: float = _world_centers[i].distance_to(origin)
+		var b: int = mini(floori(distance / BUCKET_WIDTH), WORLD_BUCKETS - 1)
 		if b != _world_cell_bucket[i]:
 			_world_cell_bucket[i] = b
 			_world_cells[i].material_override = _world_buckets[b]
@@ -685,8 +687,10 @@ func _build_occluders() -> int:
 
 # ------------------------------------------------------------------ colliders
 
-func _body(surface: String, clip: bool) -> StaticBody3D:
+func _body(surface: String, clip: bool, centre: Vector3 = Vector3.INF) -> StaticBody3D:
 	var key: String = ("clip_" if clip else "") + surface
+	if not clip and centre.is_finite():
+		key += "_%d_%d" % [floori(centre.x / COLLIDER_CELL), floori(centre.z / COLLIDER_CELL)]
 	if static_bodies.has(key):
 		return static_bodies[key]
 	var b: StaticBody3D = StaticBody3D.new()
@@ -698,6 +702,8 @@ func _body(surface: String, clip: bool) -> StaticBody3D:
 		b.collision_layer = Ballistics.LAYER_WORLD
 		b.collision_mask = 0
 		b.set_meta(&"surface", StringName(surface))
+		# A shot can enter and exit different cells of the same compound.
+		b.set_meta(&"map_compound", StringName("%d_%s" % [get_instance_id(), surface]))
 	static_bodies[key] = b
 	return b
 
@@ -719,23 +725,41 @@ static func collider_size(c: Dictionary) -> Vector3:
 
 
 func _build_colliders() -> void:
-	for c: Dictionary in layout["colliders"]:
-		var clip: bool = fbool(c, "clip")
-		var body: StaticBody3D = _body(fstr(c, "surface"), clip)
-		var cs: CollisionShape3D = CollisionShape3D.new()
-		if fstr(c, "shape") == "cyl":
-			# Trunks, logs, posts (Red Teak): s = [diameter, diameter, length], along local Z (Blender).
-			var cyl: CylinderShape3D = CylinderShape3D.new()
-			var sz: Vector3 = collider_size(c)
-			cyl.radius = sz.x * 0.5
-			cyl.height = sz.y
-			cs.shape = cyl
-		else:
-			var box: BoxShape3D = BoxShape3D.new()
-			box.size = collider_size(c)
-			cs.shape = box
-		cs.transform = collider_transform(c)
+	var shapes: Array = layout["colliders"]
+	_add_colliders(shapes)
+
+
+## Splitting a compound shifts its local origin in Jolt. On a grazing
+## cylinder hit that can flip the contact normal. Keep those compounds
+## together, including their boxes, to preserve the original coordinates.
+func _add_colliders(shapes: Array) -> void:
+	var rounded: Dictionary[String, bool] = {}
+	for c: Dictionary in shapes:
+		if fstr(c, "shape") == "cyl" and not fbool(c, "clip"):
+			rounded[fstr(c, "surface")] = true
+	for c: Dictionary in shapes:
+		var surface := fstr(c, "surface")
+		var pose := collider_transform(c)
+		var body := _body(surface, fbool(c, "clip"), Vector3.INF if rounded.has(surface) else pose.origin)
+		var cs := _collider_shape(c)
+		cs.transform = pose
 		body.add_child(cs)
+
+
+static func _collider_shape(c: Dictionary) -> CollisionShape3D:
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	if fstr(c, "shape") == "cyl":
+		# Trunks, logs, posts (Red Teak): s = [diameter, diameter, length], along local Z (Blender).
+		var cyl: CylinderShape3D = CylinderShape3D.new()
+		var sz: Vector3 = collider_size(c)
+		cyl.radius = sz.x * 0.5
+		cyl.height = sz.y
+		cs.shape = cyl
+	else:
+		var box: BoxShape3D = BoxShape3D.new()
+		box.size = collider_size(c)
+		cs.shape = box
+	return cs
 
 
 # ------------------------------------------------------------------ markers
@@ -808,6 +832,11 @@ func _build_navigation() -> void:
 	nm.agent_max_slope = 40.0
 	nm.cell_size = 0.25
 	nm.cell_height = 0.1
+	# Recast squares this many cells. Discard isolated patches below 64 m²
+	# (e.g. the raised strip on Deep Water). Otherwise an order can land
+	# on a disconnected surface and search the whole map twice. Narrow
+	# walkways connected to the main floor still belong to that floor.
+	nm.region_min_size = 32.0
 	nm.filter_baking_aabb = nav_bounds()
 	add_child(nav_region)
 	NavigationServer3D.map_set_cell_height(get_world_3d().navigation_map, nm.cell_height)

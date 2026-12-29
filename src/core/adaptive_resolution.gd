@@ -1,6 +1,7 @@
 class_name AdaptiveResolution
 extends Node
-## Holds the frame rate by trading 3D resolution when the GPU falls behind
+## Holds the frame rate by reducing distant geometry first, then trading
+## 3D resolution when the GPU falls behind
 ## (playtest 2026-11-05: Chinatown ran at 28-29 fps on the Moto G). The HUD
 ## and text always render at full resolution; only the 3D view scales.
 ##
@@ -10,6 +11,8 @@ extends Node
 ## while: step back up toward the player's chosen render scale. Never below
 ## MIN_SCALE. Off in the pause menu (Render scale: fixed), and held still
 ## during benchmarks.
+
+signal detail_changed(reduced: bool)
 
 const WINDOW: float = 0.75
 const MIN_SCALE: float = 0.6
@@ -31,12 +34,21 @@ const GPU_BUSY: float = 0.75
 ## A GPU this far under budget may climb back up even while frames miss.
 const GPU_IDLE: float = 0.6
 
+## Only these meshes may step down. Keep the viewport LOD threshold alone
+## so even the small parts of the weapon and sights retain their detail.
+const SCENERY := &"adaptive_scenery"
+const ACTORS := &"adaptive_actors"
+const DOGS := &"adaptive_dogs"
+const LOD_BIAS: Dictionary[StringName, float] = {SCENERY: 0.18, ACTORS: 0.55, DOGS: 0.35}
+const RECOVERY_WINDOWS := 8
+
 var enabled: bool = true
 ## The player's render scale: the most this will use.
 var max_scale: float = 1.0
 ## Benchmarks set this so they measure a fixed resolution.
 var held: bool = false
 var scale: float = 1.0
+var reduced_detail: bool = false
 ## Sample the wall clock once on the Settings autoload, before the overlay
 ## and the map's benchmark. Both still need it at a fixed render scale.
 var frame_seconds: float = 0.0
@@ -65,6 +77,7 @@ func reset() -> void:
 	_calm_windows = 0
 	_settle = SETTLE_TIME
 	if not held:
+		set_reduced_detail(false)
 		scale = max_scale
 		_apply()
 
@@ -74,10 +87,28 @@ func configure(on: bool, user_scale: float) -> void:
 		_clear_window()
 		_calm_windows = 0
 	enabled = on
+	if not on:
+		set_reduced_detail(false)
 	max_scale = user_scale
 	scale = user_scale if not on else minf(scale, user_scale)
 	if not held and not is_equal_approx(get_tree().root.scaling_3d_scale, scale):
 		_apply()
+
+
+## Group membership follows the scene tree. Spawns during an overload
+## start at the current setting without polling from each actor.
+func track(mesh: GeometryInstance3D, group: StringName) -> void:
+	mesh.add_to_group(group)
+	mesh.lod_bias = LOD_BIAS[group] if reduced_detail else 1.0
+
+
+func set_reduced_detail(reduced: bool) -> void:
+	if reduced == reduced_detail:
+		return
+	reduced_detail = reduced
+	for group: StringName in LOD_BIAS:
+		get_tree().set_group(group, &"lod_bias", LOD_BIAS[group] if reduced else 1.0)
+	detail_changed.emit(reduced)
 
 
 func _clear_window() -> void:
@@ -116,13 +147,27 @@ func _process(_delta: float) -> void:
 	var gpu: float = _gpu_sum / maxi(1, _gpu_samples)
 	var frame: float = _t * 1000.0 / _n
 	_clear_window()
-	var budget: float = frame_budget_ms()
+	_adjust(gpu, frame, frame_budget_ms())
+
+
+func _adjust(gpu: float, frame: float, budget: float) -> void:
+	var load_ms := _load_ms(gpu, frame, budget)
+	if not reduced_detail and load_ms > budget * BUDGET_SHARE and get_tree().has_group(SCENERY):
+		set_reduced_detail(true)
+		_calm_windows = 0
+		# Give the cheaper geometry a window to save a resolution change.
+		# When badly behind, use both in the same window.
+		if load_ms < budget * 1.25:
+			return
 	var next: float = clampf(step(scale, gpu, frame, budget, _calm_windows), MIN_SCALE, max_scale)
 	_calm_windows = _calm_windows + 1 if is_calm(gpu, frame, budget) else 0
 	if not is_equal_approx(next, scale):
 		scale = next
 		_calm_windows = 0
 		_apply()
+	elif reduced_detail and is_equal_approx(scale, max_scale) and _calm_windows >= RECOVERY_WINDOWS:
+		set_reduced_detail(false)
+		_calm_windows = 0
 
 
 func frame_budget_ms() -> float:
@@ -151,13 +196,19 @@ static func _step_up(current: float) -> float:
 	return STEPS[STEPS.size() - 1]
 
 
-## The next scale for one window of measurements. Pure, for tests.
-static func step(current: float, gpu_ms: float, frame_ms: float, budget_ms: float, calm_windows: int) -> float:
+static func _load_ms(gpu_ms: float, frame_ms: float, budget_ms: float) -> float:
 	var target: float = budget_ms * BUDGET_SHARE
 	var load_ms: float = gpu_ms if gpu_ms > 0.0 else 0.0
 	# Missed frames show in the frame time even when the GPU timer is silent.
 	if frame_ms > budget_ms * 1.2 and (gpu_ms <= 0.0 or gpu_ms > target * GPU_BUSY):
 		load_ms = maxf(load_ms, frame_ms * BUDGET_SHARE)
+	return load_ms
+
+
+## The next scale for one window of measurements. Pure, for tests.
+static func step(current: float, gpu_ms: float, frame_ms: float, budget_ms: float, calm_windows: int) -> float:
+	var target: float = budget_ms * BUDGET_SHARE
+	var load_ms := _load_ms(gpu_ms, frame_ms, budget_ms)
 	if load_ms > target:
 		var k: float = sqrt(target / load_ms)
 		var want: float = maxf(MIN_SCALE, maxf(current * k, current - 0.15))

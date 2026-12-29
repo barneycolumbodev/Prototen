@@ -49,6 +49,28 @@ func test_muzzle_energy_is_realistic() -> void:
 	assert_almost_eq(weapon.muzzle_energy(), 422.5, 0.1)
 
 
+func test_penetration_across_a_map_cell_boundary() -> void:
+	var level := ChinatownMap.new()
+	var shapes: Array[Dictionary] = []
+	for distance: float in [9.99, 10.01]:
+		shapes.append({"surface": "drywall", "c": [0.0, distance, 1.0], "s": [2.0, 0.02, 2.0]})
+	# The log and plank stay together, even when they span several cells.
+	shapes.append({"surface": "wood", "shape": "cyl", "c": [4.0, 9.0, 1.0], "s": [0.4, 0.4, 2.0]})
+	shapes.append({"surface": "wood", "c": [4.0, 26.0, 1.0], "s": [2.0, 0.02, 2.0]})
+	level._add_colliders(shapes)
+	assert_eq(level.static_bodies.size(), 3)
+	for body: StaticBody3D in level.static_bodies.values():
+		if body.get_meta(&"surface") == &"wood":
+			assert_eq(body.get_child_count(), 2)
+		root.add_child(body)
+	level.free()
+	_panel(&"drywall", -10.25, 0.02)  # Separate object, same material.
+	await _fire()
+	assert_eq(hits.size(), 2)
+	assert_almost_eq(hits[0].thickness, 0.04, 0.001)
+	assert_almost_eq(hits[-1].thickness, 0.02, 0.001)
+
+
 func test_goes_through_drywall_and_stops_in_concrete() -> void:
 	_panel(&"drywall", -3.0, 0.0127)
 	_panel(&"concrete", -8.0, 0.2)

@@ -25,6 +25,19 @@ func test_map_builds_in_daylight() -> void:
 	assert_not_null(map.atmos.sun, "the sun lights the characters")
 	assert_null(map.atmos.rain, "no rain")
 	assert_gt(map.player.camera().far, 1000.0, "the vista is in reach of the camera")
+	var triangles := 0
+	for cell: MeshInstance3D in map.map_root.find_children("*_far", "MeshInstance3D", true, false):
+		var mesh := cell.mesh as ArrayMesh
+		assert_false(mesh.get_aabb().has_point(Vector3.ZERO), "a mountain sector stays outside the camp")
+		triangles += mesh.surface_get_array_index_len(0) / 3
+	assert_between(triangles, 32000, 33000, "drop back faces hidden from the whole ground mesh")
+	var leaves := map.map_root.find_child("*_foliage", true, false) as MeshInstance3D
+	var was_reduced := Settings.adaptive.reduced_detail
+	Settings.adaptive.set_reduced_detail(true)
+	assert_gt(leaves.sorting_offset, 0.0, "front leaves cover distant ones")
+	Settings.adaptive.set_reduced_detail(false)
+	assert_eq(leaves.sorting_offset, 0.0)
+	Settings.adaptive.set_reduced_detail(was_reduced)
 
 
 func test_player_starts_standing_on_the_verandah() -> void:

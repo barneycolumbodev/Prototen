@@ -23,6 +23,27 @@ func after_each() -> void:
 	TimeControl.set_window(1.0)
 
 
+func test_deck_and_swells_can_be_culled_in_sections() -> void:
+	var deck := ship.map_root.find_children("*_main", "MeshInstance3D", true, false)
+	assert_gt(deck.size(), 8, "subdivide the original full-length batches")
+	var triangles := 0
+	for cell: MeshInstance3D in deck:
+		var mesh := cell.mesh as ArrayMesh
+		triangles += mesh.surface_get_array_index_len(0) / 3
+	assert_eq(triangles, 91006, "retain every deck triangle")
+	var ocean := ship.atmos.water as StormSea
+	var tiles := ocean.find_children("*", "MeshInstance3D", false, false)
+	assert_gt(tiles.size(), 1)
+	var samples := 0
+	for tile: MeshInstance3D in tiles:
+		var plane := tile.mesh as PlaneMesh
+		samples += (plane.subdivide_width + 1) * (plane.subdivide_depth + 1)
+		assert_same(tile.material_override, ocean.mat)
+		assert_true(tile.custom_aabb.has_point(plane.center_offset + Vector3.UP * 1.92))
+		assert_true(tile.custom_aabb.has_point(plane.center_offset - Vector3.UP * 1.92))
+	assert_eq(samples, 160 * 200, "same wave grid")
+
+
 func test_both_levels_of_the_port_spine_and_starboard_passages_connect() -> void:
 	await NavWait.ready(ship)
 	assert_true(ship.player.is_on_floor())

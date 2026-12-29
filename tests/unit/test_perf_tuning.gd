@@ -12,6 +12,40 @@ func test_gpu_bound_frames_lower_the_resolution() -> void:
 	assert_lt(next, 1.0, "GPU at 18 ms of 16.7: fewer pixels")
 
 
+func test_geometry_first_keeps_the_viewmodel_and_recovers_after_headroom() -> void:
+	var control := AdaptiveResolution.new()
+	add_child_autofree(control)
+	var wall := MeshInstance3D.new()
+	var weapon := MeshInstance3D.new()
+	var arriving := MeshInstance3D.new()
+	add_child_autofree(wall)
+	add_child_autofree(weapon)
+	add_child_autofree(arriving)
+	control.track(wall, AdaptiveResolution.SCENERY)
+	var previous := get_viewport().mesh_lod_threshold
+	control._adjust(7.0, 26.0, BUDGET)
+	assert_false(control.reduced_detail, "a slow CPU alone leaves the geometry alone")
+	control._adjust(17.0, 18.0, BUDGET)
+	assert_lt(wall.lod_bias, 1.0)
+	assert_eq(control.scale, 1.0, "try cheaper geometry before blurring the whole image")
+	control.track(arriving, AdaptiveResolution.ACTORS)
+	assert_between(arriving.lod_bias, wall.lod_bias, 0.99, "a new enemy keeps more detail")
+	assert_eq(weapon.lod_bias, 1.0)
+	assert_eq(get_viewport().mesh_lod_threshold, previous)
+	for _i: int in AdaptiveResolution.RECOVERY_WINDOWS - 1:
+		control._adjust(7.0, 16.7, BUDGET)
+	assert_true(control.reduced_detail, "no switching back and forth between rooms")
+	control._adjust(7.0, 16.7, BUDGET)
+	assert_eq(wall.lod_bias, 1.0)
+	assert_eq(arriving.lod_bias, 1.0)
+	control._adjust(27.0, 32.0, BUDGET)
+	assert_true(control.reduced_detail)
+	assert_lt(control.scale, 1.0, "a severe miss uses both savings immediately")
+	control.configure(false, 1.0)
+	assert_eq(wall.lod_bias, 1.0)
+	assert_eq(weapon.lod_bias, 1.0)
+
+
 func test_cpu_bound_frames_keep_the_resolution() -> void:
 	# Frames at 22 ms but the GPU at 8 ms: pixels aren't the cost.
 	assert_eq(AdaptiveResolution.step(0.9, 8.0, 22.0, BUDGET, 0), 0.9, "held")

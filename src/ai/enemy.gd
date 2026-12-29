@@ -3731,6 +3731,12 @@ func _release_token() -> void:
 # ------------------------------------------------------------------ movement
 
 func _go(target: Vector3) -> void:
+	# Even assigning the same target clears the path. Keep a route in
+	# progress when the squad repeats its order. The agent handles map
+	# changes and leaving the path. A stuck man still gets a fresh route.
+	if target == _move_target and _stuck_for <= 0.0 and nav.get_current_navigation_path_index() > 0 \
+			and not nav.is_navigation_finished():
+		return
 	_move_target = target
 	nav.target_position = target
 

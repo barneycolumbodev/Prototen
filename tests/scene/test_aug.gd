@@ -91,6 +91,7 @@ func test_aiming_looks_through_the_scope() -> void:
 	var view: RifleScope = room.find_children("*", "RifleScope", true, false)[0] as RifleScope
 	assert_true(view.is_visible_in_tree(), "the scope's own picture is up")
 	var round_it: Camera3D = view.find_children("*", "Camera3D", true, false)[0] as Camera3D
+	assert_false(round_it.is_physics_interpolated(), "the wide view follows the drawn eye directly")
 	assert_gt(round_it.fov, base_fov * 0.99, "the world round it isn't magnified")
 	assert_almost_eq(round_it.global_position, player.camera().global_position, Vector3.ONE * 0.05)
 	# D-pad up throws the zoom ring, and it stays where it was left.

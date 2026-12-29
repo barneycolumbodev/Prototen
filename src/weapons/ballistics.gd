@@ -808,11 +808,15 @@ func _find_exit(space: PhysicsDirectSpaceState3D, collider: Object, point: Vecto
 	var exclude: Array[RID] = []
 	var q := PhysicsRayQueryParameters3D.create(far, near, BULLET_MASK)
 	q.hit_back_faces = false
+	# A map material used to be one static body. Keep its exit test
+	# continuous across the spatial cells used for character sweeps.
+	var compound: StringName = collider.get_meta(&"map_compound", &"")
 	for i: int in 6:
 		var res: Dictionary = space.intersect_ray(q)
 		if res.is_empty():
 			return {}
-		if res["collider"] == collider:
+		var other: Object = res["collider"]
+		if other == collider or (compound != &"" and other and other.get_meta(&"map_compound", &"") == compound):
 			return res
 		var rid: RID = res["rid"]
 		exclude.append(rid)

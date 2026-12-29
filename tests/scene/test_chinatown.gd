@@ -74,6 +74,45 @@ func test_map_builds() -> void:
 		var mi: MeshInstance3D = n as MeshInstance3D
 		assert_eq(mi.layers, ChinatownMap.MAP_LAYER)
 		assert_not_null(mi.material_override)
+	# The halos are separate geometry. Their lanterns must still be there
+	# when the rest of the street switches to its coarsest LOD.
+	var street := map.map_root.get_node("ct_x-03_z-01_main") as MeshInstance3D
+	var arrays := street.mesh.surface_get_arrays(0)
+	var light: PackedByteArray = arrays[Mesh.ARRAY_CUSTOM0]
+	var full: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var lods: Array = RenderingServer.mesh_get_surface(street.mesh.get_rid(), 0)["lods"]
+	assert_false(lods.is_empty())
+	var indices: PackedByteArray = lods[-1]["index_data"]
+	var stride := 2 if (street.mesh as ArrayMesh).surface_get_array_len(0) <= 65535 else 4
+	var paper := {}
+	var distant := {}
+	for i: int in range(0, full.size(), 3):
+		var a := points[full[i]]
+		var b := points[full[i + 1]]
+		var c := points[full[i + 2]]
+		if a == b or b == c or c == a:
+			fail_test("the street still submits collapsed triangles")
+			break
+		if absf(light.decode_half(4 * full[i]) - 2.6) < 0.01:
+			_paper_edges(paper, a, b, c)
+	for i: int in range(0, indices.size(), 3 * stride):
+		var vertex := indices.decode_u16(i) if stride == 2 else indices.decode_u32(i)
+		if absf(light.decode_half(4 * vertex) - 2.6) < 0.01:
+			var b := indices.decode_u16(i + 2) if stride == 2 else indices.decode_u32(i + 4)
+			var c := indices.decode_u16(i + 4) if stride == 2 else indices.decode_u32(i + 8)
+			_paper_edges(distant, points[vertex], points[b], points[c])
+	assert_false(paper.is_empty())
+	assert_true(distant == paper, "each distant lantern keeps its rims and has no new gaps")
+
+
+## Neighbouring triangles share an edge in opposite directions. Cancelling
+## these pairs leaves only the openings at the top and bottom of each lantern.
+func _paper_edges(edges: Dictionary, a: Vector3, b: Vector3, c: Vector3) -> void:
+	var ring := [a, b, c, a]
+	for j: int in 3:
+		if not edges.erase([ring[j + 1], ring[j]]):
+			edges[[ring[j], ring[j + 1]]] = true
 
 
 func test_player_stands_on_the_quay() -> void:
@@ -217,6 +256,9 @@ func test_men_are_built_before_they_come() -> void:
 	await wait_physics_frames(5)
 	assert_ne(man.body.bone_position(&"head"), Vector3.ZERO)
 	assert_almost_eq(man.body.head_position().y - man.global_position.y, 1.75 * man.config.body_scale, 0.35, "standing")
+	assert_true(ResourceLoader.has_cached(AttackDog.SCENE), "the warmed dog survived before its first spawn")
+	var dog := waves._spawn_dog(map.spawn_points[1])
+	assert_same(dog.model_scene, waves._dog_scene)
 	waves.stop()
 	assert_eq(waves._reserve.size(), 0, "none left over")
 

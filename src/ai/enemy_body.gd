@@ -87,26 +87,8 @@ const RAGDOLL: Dictionary[StringName, Array] = {
 	&"shin.R": [0.06, 0.42, "hinge", 2.0, -140.0, 4.0],
 }
 
-## Severable segments: name -> [mesh node, bone the gib follows, parent
-## segment (&"" = the body), cut: bone and child bone it lies between and
-## how far along, zones it takes, ragdoll bones it takes]. The cut positions
-## match raw_assets/characters/triad/build.py cut_specs().
-const SEGMENTS: Dictionary[StringName, Array] = {
-	&"head": [&"part_head", &"head", &"", &"neck", &"head", 0.57, [&"head", &"neck"], [&"head"]],
-	&"upper_arm_L": [&"part_upper_arm_L", &"upper_arm.L", &"", &"upper_arm.L", &"forearm.L", 0.6, [&"l_forearm", &"l_hand"], [&"forearm.L"]],
-	&"forearm_L": [&"part_forearm_L", &"forearm.L", &"upper_arm_L", &"forearm.L", &"hand.L", 0.35, [&"l_forearm", &"l_hand"], [&"forearm.L"]],
-	&"hand_L": [&"part_hand_L", &"hand.L", &"forearm_L", &"hand.L", &"fingers.L", -0.13, [&"l_hand"], []],
-	&"upper_arm_R": [&"part_upper_arm_R", &"upper_arm.R", &"", &"upper_arm.R", &"forearm.R", 0.6, [&"r_forearm", &"r_hand"], [&"forearm.R"]],
-	&"forearm_R": [&"part_forearm_R", &"forearm.R", &"upper_arm_R", &"forearm.R", &"hand.R", 0.35, [&"r_forearm", &"r_hand"], [&"forearm.R"]],
-	&"hand_R": [&"part_hand_R", &"hand.R", &"forearm_R", &"hand.R", &"fingers.R", -0.13, [&"r_hand"], []],
-	&"thigh_L": [&"part_thigh_L", &"thigh.L", &"", &"thigh.L", &"shin.L", 0.65, [&"l_shin", &"l_foot"], [&"shin.L"]],
-	&"shin_L": [&"part_shin_L", &"shin.L", &"thigh_L", &"shin.L", &"foot.L", 0.3, [&"l_shin", &"l_foot"], [&"shin.L"]],
-	&"thigh_R": [&"part_thigh_R", &"thigh.R", &"", &"thigh.R", &"shin.R", 0.65, [&"r_shin", &"r_foot"], [&"shin.R"]],
-	&"shin_R": [&"part_shin_R", &"shin.R", &"thigh_R", &"shin.R", &"foot.R", 0.3, [&"r_shin", &"r_foot"], [&"shin.R"]],
-}
-## Bit order of the segments in the merged mesh (CUSTOM0.w = index + 1).
-const SEGMENT_ORDER: Array[StringName] = [&"head", &"upper_arm_L", &"forearm_L", &"hand_L", &"upper_arm_R", &"forearm_R",
-		&"hand_R", &"thigh_L", &"shin_L", &"thigh_R", &"shin_R"]
+const SEGMENTS := TriadGeometry.SEGMENTS
+const SEGMENT_ORDER := TriadGeometry.SEGMENT_ORDER
 
 const STANCES: Array[StringName] = [&"loco", &"run", &"idle", &"cover", &"crouch_aim", &"blind_fire",
 		&"gut", &"crawl", &"surrender", &"flee", &"cower", &"choked", &"melee_ready", &"melee_run", &"melee_crouch",
@@ -282,6 +264,9 @@ func _ready() -> void:
 	set_physics_process(false)
 	while build_step():
 		pass
+	for key: StringName in [&"triad", &"part_body"]:
+		if _meshes.has(key):
+			Settings.adaptive.track(_meshes[key], AdaptiveResolution.ACTORS)
 
 
 ## A man is put together in six jobs of up to a millisecond each. A spawner
@@ -800,7 +785,6 @@ func set_puppet(on: bool) -> void:
 func drop_puppet() -> void:
 	puppet = false
 	ragdoll(Vector3.ZERO, chest_position(), &"chest")
-	_tree.active = false
 
 
 ## Goes limp. `impulse` (N·s, world) is applied at `point` on the bone nearest `zone`.
@@ -811,8 +795,9 @@ func ragdoll(impulse: Vector3, point: Vector3, zone: StringName) -> void:
 	ragdolling = true
 	frozen = false
 	_ragdoll_time = 0.0
-	# The tree keeps running underneath: it keeps the skeleton updating, and
-	# the simulator (influence 1) overrides it.
+	# Only a live tumble needs the clips as muscle targets. The simulator
+	# owns the fall, including a seized man and a dropped puppet.
+	_tree.active = tumbling
 	pose.active = false
 	_sim.active = true
 	_sim.influence = 1.0
@@ -947,6 +932,9 @@ func freeze() -> void:
 	_tree.active = false
 	for i: int in skeleton.get_bone_count():
 		skeleton.set_bone_pose(i, poses[i])
+	# Even inactive modifiers make Skeleton3D save every bone every frame.
+	# Leave the last pose update queued, then sleep until the next impact.
+	skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 	frozen = true
 	set_physics_process(false)
 	drawn.end_fall()
@@ -961,7 +949,7 @@ func unfreeze() -> void:
 	frozen = false
 	set_process(true)
 	_ragdoll_time = 0.0
-	_tree.active = true
+	skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
 	_sim.active = true
 	_sim.physical_bones_start_simulation()
 	drawn.start_fall(_bones)
@@ -1158,6 +1146,7 @@ func begin_tumble(gravity: float) -> void:
 		ragdoll(Vector3.ZERO, chest_position(), &"chest")
 	elif frozen:
 		unfreeze()
+	_tree.active = true  # also when thrown from a limp grip
 	for pb: PhysicalBone3D in _bones.values():
 		pb.gravity_scale = gravity / 9.8
 		pb.can_sleep = false
@@ -1176,6 +1165,7 @@ func let_tumble_go() -> void:
 	if not tumbling:
 		return
 	tumbling = false
+	_tree.active = false
 	damp_turn(BONE_DAMP)
 	_ragdoll_time = 0.0
 	for pb: PhysicalBone3D in _bones.values():
@@ -1503,6 +1493,7 @@ func burst(velocity: Vector3, track: BallisticHit = null) -> void:
 		RagdollBudget.stopped(self)
 	drawn.end_fall()
 	_tree.active = false
+	skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 	set_physics_process(false)
 	_model.visible = false
 	Gore.burst_torso(centre, velocity, track)
@@ -1588,15 +1579,7 @@ static func _load_rig() -> void:
 
 ## `segment` and everything below it, with nothing cut yet (the first cut's piece).
 static func intact_group(segment: StringName) -> Array[StringName]:
-	var out: Array[StringName] = [segment]
-	var i: int = 0
-	while i < out.size():
-		for seg: StringName in SEGMENT_ORDER:
-			var sp: Array = SEGMENTS[seg]
-			if sp[2] == out[i]:
-				out.append(seg)
-		i += 1
-	return out
+	return TriadGeometry.intact_group(segment)
 
 
 ## Every piece of the body and of what he wears, merged; CUSTOM0.w tells
@@ -1716,7 +1699,13 @@ static func prepared(name: StringName, mesh: Mesh, seg: int, slot: int) -> Array
 static func wardrobe_mesh(name: StringName) -> Mesh:
 	if String(name).begins_with("w_tp_"):
 		if not _wardrobe.has(name):
-			_load_body(String(name).trim_prefix("w_").get_slice("__", 0))
+			var base := String(name).get_slice("__", 0)
+			_load_body(base.trim_prefix("w_"))
+			if not _wardrobe.has(name) and _wardrobe.has(StringName(base)):
+				var whole := _wardrobe[StringName(base)] as ArrayMesh
+				var piece := TriadGeometry.source_piece(whole, name)
+				if piece:
+					_wardrobe[name] = piece
 		return _wardrobe.get(name)
 	_load_wardrobe()
 	return _wardrobe.get(name)
@@ -1732,7 +1721,7 @@ static var _body_tex: Dictionary[StringName, Array] = {}
 static var _body_requests: Dictionary[String, bool] = {}
 
 
-## Reads a whole body's meshes (w_tp_<id>, w_tp_<id>__<part>) into the wardrobe. Main thread.
+## Reads the complete bank (or individual parts on older imports). Main thread.
 static func _load_body(mesh_id: String) -> void:
 	if _bodies_loaded.has(mesh_id):
 		return

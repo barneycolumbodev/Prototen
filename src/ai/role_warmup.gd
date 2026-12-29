@@ -1,7 +1,7 @@
 class_name RoleWarmup
 extends RefCounted
 ## What a role costs the main thread once, paid before the fight (polish plan
-## C3): reading his bodies' vertices back from the GPU for TriadMeshBaker, and
+## C3): loading the prepared bodies (reading vertices only for older imports),
 ## flattening his gun (GunFlatten, LODs included), and his voice if the
 ## background reader (VoiceBank) hasn't got to it. Left to his first spawn it
 ## held up the middle of a wave. Textures aren't touched: they load on a
@@ -55,11 +55,12 @@ static func _flame() -> void:
 
 
 ## The dog's coat and textures, once its model has loaded.
-static func dog() -> void:
-	if _done.has("dog"):
-		return
-	_done["dog"] = true
-	AttackDog.warm()
+static func dog() -> PackedScene:
+	var scene := AttackDog.load_model()
+	if not _done.has("dog"):
+		_done["dog"] = true
+		AttackDog.warm(scene)
+	return scene
 
 
 static func run(configs: Array[EnemyConfig]) -> void:

@@ -50,7 +50,8 @@ var _loaded: bool = false
 ## Only the most recent wheel choice needs its uninstantiated scenes.
 ## Hold them on that rig so leaving the map also releases the preview.
 static var _preview: WeakRef
-var _prefetched: Dictionary[String, PackedScene] = {}
+var _prefetched: Dictionary[String, Resource] = {}
+var _arm_mask: String = ""
 var _model_nodes: Array[Node] = []
 var _display := Transform3D.IDENTITY
 var _rim: ShaderMaterial
@@ -171,8 +172,8 @@ func is_loaded() -> bool:
 	return _loaded
 
 
-## Starts loading the gun and arm glTFs on a worker thread (called while the
-## previous gun holsters so switching incurs no main-thread load hitch).
+## Start the gun, arm and paint mask together while the previous gun holsters.
+## The mask is bound by BodyColors, so the glTF loader won't request it.
 func preload_async() -> void:
 	var previous: ViewmodelRig = _preview.get_ref() if _preview else null
 	if previous != self:
@@ -182,16 +183,22 @@ func preload_async() -> void:
 	if _loaded or not is_inside_tree():
 		return
 	for p: String in model_paths:
-		if not p.is_empty() and not ResourceLoader.has_cached(p) \
-				and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_prefetch_scene(get_tree(), p)
+		if p.is_empty():
+			continue
+		_prefetch_asset(get_tree(), p)
+		if _pending_colors and p.get_file().begins_with("fp_arms"):
+			_arm_mask = p.get_base_dir().path_join("textures/%s_regions.png" % p.get_file().get_basename())
+			if ResourceLoader.exists(_arm_mask):
+				_prefetch_asset(get_tree(), _arm_mask)
 
 
 ## Every successful threaded request must be collected, even if the player
 ## skips past it or changes maps before it finishes. Poll from the tree so
 ## an outgoing rig cannot strand the job. A fast switch may already have
 ## collected it synchronously in ensure_loaded().
-static func _prefetch_scene(tree: SceneTree, path: String) -> void:
+static func _prefetch_asset(tree: SceneTree, path: String) -> void:
+	if ResourceLoader.has_cached(path) or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		return
 	if ResourceLoader.load_threaded_request(path) != OK:
 		return
 	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(path)
@@ -200,10 +207,10 @@ static func _prefetch_scene(tree: SceneTree, path: String) -> void:
 		status = ResourceLoader.load_threaded_get_status(path)
 	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		return
-	var scene: PackedScene = ResourceLoader.load_threaded_get(path) as PackedScene
+	var asset: Resource = ResourceLoader.load_threaded_get(path)
 	var rig: ViewmodelRig = _preview.get_ref()
-	if scene and rig and not rig._loaded and path in rig.model_paths:
-		rig._prefetched[path] = scene
+	if asset and rig and not rig._loaded and (path in rig.model_paths or path == rig._arm_mask):
+		rig._prefetched[path] = asset
 
 
 ## Instantiates the gun and arm models if they haven't been loaded yet.
@@ -219,15 +226,15 @@ func ensure_loaded() -> void:
 				continue
 			var ps: PackedScene
 			if _prefetched.has(p):
-				ps = _prefetched[p]
+				ps = _prefetched[p] as PackedScene
 			elif ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 				ps = ResourceLoader.load_threaded_get(p) as PackedScene
 			else:
 				ps = load(p) as PackedScene
 			if ps:
 				scenes.append(ps)
-	_prefetched.clear()
 	if scenes.is_empty():
+		_prefetched.clear()
 		return
 	_loaded = true
 	for idx: int in scenes.size():
@@ -399,7 +406,12 @@ func ensure_loaded() -> void:
 			_reflex.set_shader_parameter(&"triangle", config.reflex == ViewmodelConfig.Reflex.GREEN_TRIANGLE)
 			set_reticle_target(0.0)
 	if _pending_colors:
+		# Keep the texture cached until the material takes ownership. A
+		# fast draw may beat the process-frame collector above.
+		if not _arm_mask.is_empty() and ResourceLoader.load_threaded_get_status(_arm_mask) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_prefetched[_arm_mask] = ResourceLoader.load_threaded_get(_arm_mask)
 		_pending_colors.apply_to_model(self, false)
+	_prefetched.clear()
 	if _scoped:
 		for n: Node in _model_nodes:
 			var n3: Node3D = n as Node3D

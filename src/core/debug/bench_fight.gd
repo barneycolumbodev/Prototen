@@ -295,12 +295,18 @@ static func report_text(of: Array[Dictionary], when: String) -> String:
 		# map before FrameBench holds it steady for the timed fight.
 		if r.has("render_scale"):
 			lines.append("  measured 3D scale %.1f %%" % (100.0 * num(r["render_scale"])))
+		if r.has("reduced_detail"):
+			lines.append("  distant geometry %s" % ("reduced" if r["reduced_detail"] else "normal"))
 		if r.has("pipeline_compilations"):
 			var counts: Dictionary = r["pipeline_compilations"]
 			lines.append("  pipelines compiled during play, %d at draw, %d specialized, %d mesh, %d surface, %d canvas" % [
 				counts["draw"], counts["specialization"], counts["mesh"], counts["surface"], counts["canvas"]])
 		lines.append("  average %.1f fps (%.1f ms), slowest 1 %% %.1f fps, worst frame %.0f ms" % [
 			r["avg_fps"], r["avg_ms"], r["low_1pct_fps"], r["max_ms"]])
+		if r.has("frame_buckets_ms"):
+			var buckets: Dictionary = r["frame_buckets_ms"]
+			lines.append("  95 %% under %.1f ms, 99 %% under %.1f ms, %d of %d frames over 33.4 ms" % [
+				r["p95_ms"], r["p99_ms"], buckets[">33.4"], r["frames"]])
 		lines.append("  GPU %.1f ms (95 %% under %.1f), draw work %.1f ms" % [r["gpu_avg_ms"], r["gpu_p95_ms"], r["render_cpu_avg_ms"]])
 		lines.append("  %d draw calls (95 %% under %d), %d k triangles (95 %% under %d k)" % [
 			r["draws_avg"], r["draws_p95"], roundi(num(r["prims_avg"]) / 1000.0), roundi(num(r["prims_p95"]) / 1000.0)])
