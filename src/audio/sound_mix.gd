@@ -17,7 +17,7 @@ enum Rank { WORLD, LANDED, THREAT }
 @export_group("Echo")
 ## Banks the place answers, besides every gun's `_shot`: what's loud enough to
 ## come back off a wall. By the start of the name, like the ranks.
-@export var loud: PackedStringArray = []
+@export var loud: PackedStringArray = PackedStringArray()
 ## How fast rain and machines fade as a roof comes over you (dB a second).
 @export_range(1.0, 100.0) var roof_db_per_s: float = 20.0
 

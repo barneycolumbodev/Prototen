@@ -63,6 +63,7 @@ var walls_hit: int = 0
 
 var _landed: bool = false
 var _slam_left: float = 0.0
+var _slam_dented: bool = false
 var _slam_cost: float = 0.0
 ## How fast his whole weight was going into the wall at the start of this slam.
 var _slam_weight: float = 0.0
@@ -528,6 +529,7 @@ func on_slam(hits: Array[RagdollImpacts.Hit]) -> void:
 	if _slam_left <= 0.0:
 		_slam_cost = 0.0
 		_slam_weight = 0.0
+		_slam_dented = false
 	var cost: float = 0.0
 	var lead: RagdollImpacts.Hit = null
 	var lead_surface: SurfaceMaterial = null
@@ -588,7 +590,10 @@ func on_slam(hits: Array[RagdollImpacts.Hit]) -> void:
 	var wall: bool = absf(lead.normal.y) < 0.5
 	if wall and first:
 		walls_hit += 1
-	var marked: BodySlam.Mark = BodySlam.land(e.body, lead, lead_surface, hits)
+	# The head and trunk can reach the wall on successive physics ticks.
+	var marked: BodySlam.Mark = BodySlam.land(e.body, lead, lead_surface, hits, not _slam_dented)
+	if marked == BodySlam.Mark.DENT_HEAD or marked == BodySlam.Mark.DENT_BODY:
+		_slam_dented = true
 	if marked == BodySlam.Mark.DENT_HEAD:
 		for h: RagdollImpacts.Hit in hits:
 			if h.bone == &"head" and not h.is_floor():
