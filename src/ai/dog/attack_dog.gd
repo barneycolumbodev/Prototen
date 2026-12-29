@@ -156,14 +156,6 @@ static func warm(scene: PackedScene) -> void:
 	first.free()
 
 
-## One dog, not in the world, for ShaderPrep to look at.
-static func sample() -> Array[Node]:
-	var one: AttackDog = AttackDog.new()
-	one.config = load("res://data/enemies/%s.tres" % ROLE) as DogConfig
-	one._build_model()
-	return [one]
-
-
 func _build_model() -> void:
 	if not model_scene:
 		model_scene = load_model()

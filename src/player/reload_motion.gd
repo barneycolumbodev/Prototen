@@ -13,15 +13,12 @@ var _closing: bool = false
 var _closing_hand := Transform3D.IDENTITY
 var _from_hand := Transform3D.IDENTITY
 var _from_mag := Transform3D.IDENTITY
-## How far the feed cover was last seen open: it falls shut if the reload is cut short.
-var _cover: float = 0.0
 
 
 func reset() -> void:
 	hand = Transform3D.IDENTITY
 	magazine = Transform3D.IDENTITY
 	lift = 0.0
-	_cover = 0.0
 	_working = false
 	_return = 0.0
 
@@ -132,11 +129,10 @@ func _press(palm: Vector3, contact: Vector3, angles: Vector3, amount: float) -> 
 ## The hand, hinge and cover sound all use this same clock.
 func cover_open(m: GunMechanism) -> float:
 	if m.state != GunMechanism.State.RELOADING:
-		return _cover if _working else _cover * smoothstep(0.0, 0.12, _return)
+		return 0.0
 	var t := m.reload_progress()
 	var close_start := m.data.mag_in_point + 0.08
-	_cover = smoothstep(0.0, m.data.mag_out_point * 0.85, t) - smoothstep(close_start, close_start + 0.07, t)
-	return _cover
+	return smoothstep(0.0, m.data.mag_out_point * 0.85, t) - smoothstep(close_start, close_start + 0.07, t)
 
 
 ## The Model 629 ejects upright, turns, then takes the six-round loader.

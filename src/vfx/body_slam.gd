@@ -12,7 +12,7 @@ const QUIET: float = 3.4
 const FULL: float = 10.0
 
 
-static func land(body: EnemyBody, h: RagdollImpacts.Hit, surface: SurfaceMaterial, all: Array[RagdollImpacts.Hit], allow_dent: bool = true) -> Mark:
+static func land(body: EnemyBody, h: RagdollImpacts.Hit, surface: SurfaceMaterial, all: Array[RagdollImpacts.Hit]) -> Mark:
 	if h.speed < QUIET:
 		return Mark.NONE
 	var hard: float = clampf((h.speed - QUIET) / (FULL - QUIET), 0.0, 1.0)
@@ -35,7 +35,7 @@ static func land(body: EnemyBody, h: RagdollImpacts.Hit, surface: SurfaceMateria
 	if wall and not limb and h.speed > surface.dent_min_speed + 1.0:
 		wall.stove_in(h.at, 0.17 + 0.16 * hard, h.velocity)
 		return Mark.DENT_BODY
-	if allow_dent and surface.dent != &"" and _still(h.collider):
+	if surface.dent != &"" and _still(h.collider):
 		mark = _dent(body, surface, all)
 	var head: RagdollImpacts.Hit = _of(all, &"head")
 	if head and head.speed > 4.6:

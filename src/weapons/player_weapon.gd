@@ -83,8 +83,6 @@ class Slot:
 	var bore: int = 0
 	var cyl_angle: float = 0.0
 	var cyl_target: float = 0.0
-	## How far the crane is out on screen (0..1).
-	var crane: float = 0.0
 	## Plasma guns: the charge drawn at the emitter.
 	var plasma_fx: PlasmaCharge
 	## Rifle scopes: the stop the zoom ring is thrown to, and where it is on the way there.
@@ -187,7 +185,6 @@ var motion: ViewmodelMotion:
 ## 0..1 aim-down-sights amount (linear in time; `ads_visual()` is eased).
 var ads: float = 0.0
 var aim_held: bool = false
-var _aim_on: bool = false
 var roll_call := RollCall.new()
 var _sweep_turn: Quaternion = Quaternion.IDENTITY
 var _sweep_start: Quaternion = Quaternion.IDENTITY
@@ -589,63 +586,6 @@ func is_switching() -> bool:
 	return switching_to >= 0
 
 
-## The gun just let go of. It goes on falling out of view while the next one
-## comes up, so no arm is gone between two frames. The gun in hand is `rig()`.
-var _leaving: ViewmodelRig
-var _leave_from: Transform3D = Transform3D.IDENTITY
-var _leave_speed: float = 0.0
-var _leave_t: float = 0.0
-
-
-## `speed`: how fast it's going down already (m/s). `gun_gone`: it was tossed, only the hands drop.
-func _let_go(r: ViewmodelRig, speed: float = 0.0, gun_gone: bool = false) -> void:
-	if r == null or not is_instance_valid(r) or r == _leaving:
-		return
-	_end_leave(not _in_hand(_leaving))
-	for s: Slot in slots:
-		if s.rig == r and s.plasma_fx:
-			s.plasma_fx.set_state(0.0, 0.0, 0.0)  # Nothing keeps up a charge out of the hands.
-	if not r.visible or not r.is_loaded() or r.is_scoped():
-		r.visible = false
-		return
-	_leaving = r
-	_leave_from = r.transform
-	_leave_speed = maxf(speed, 0.0)
-	_leave_t = 0.0
-	r.hide_offhand()
-	r.show_gun(not gun_gone)
-
-
-## Taken up again, maybe before it had fallen out of view.
-func _in_hand(r: ViewmodelRig) -> bool:
-	return r != null and not _melee_stowed and not slots.is_empty() and r == active_slot().rig
-
-
-func _end_leave(hide_it: bool = true) -> void:
-	if _leaving and is_instance_valid(_leaving):
-		_leaving.show_gun(true)
-		if hide_it:
-			_leaving.visible = false
-	_leaving = null
-
-
-func _step_leave(delta: float) -> void:
-	if _in_hand(_leaving):
-		_end_leave(false)
-		return
-	_leave_t += delta
-	var feel: ArmsFeel = ViewmodelMotion.FEEL
-	var u: float = _leave_t / feel.leave_time
-	if u >= 1.0:
-		_end_leave()
-		return
-	# Falls from the speed it had, and is `leave_drop` down when it's done.
-	var coast: float = minf(_leave_speed * feel.leave_time, feel.leave_drop)
-	var turn: Basis = Basis.from_euler(feel.leave_turn_deg * (PI / 180.0) * u * u)
-	_leaving.transform = Transform3D(turn * _leave_from.basis,
-			_leave_from.origin + Vector3.DOWN * (coast * u + (feel.leave_drop - coast) * u * u))
-
-
 ## An active part has the hands (the GX-4 arm cannon): the gun goes down and
 ## stays down, no firing, reloading, switching or aiming until unstow().
 var stowed: bool = false
@@ -722,9 +662,9 @@ func equip_snatched(id: StringName, p_data: WeaponData, model_paths: PackedStrin
 	switching_to = -1
 	_select_left = -1.0
 	if not slots.is_empty():
-		_let_go(slots[current].rig)
+		slots[current].rig.visible = false
 	if _snatched != null and is_instance_valid(_snatched.rig):
-		_let_go(_snatched.rig, 0.0, true)
+		_snatched.rig.visible = false
 	var rig_node: ViewmodelRig = _snatched_rigs.get(id)
 	if rig_node == null or not is_instance_valid(rig_node):
 		rig_node = ViewmodelRig.new()
@@ -773,7 +713,7 @@ func clear_snatched_silent() -> void:
 	_stop_charge_whine()
 	_finish_lever()
 	if is_instance_valid(_snatched.rig):
-		_let_go(_snatched.rig, 0.0, true)
+		_snatched.rig.visible = false
 	_snatched = null
 	_snatched_id = &""
 	_snatched_empty_t = -1.0
@@ -820,7 +760,7 @@ func set_melee_stowed(on: bool, boost: float = 2.2, restore_draw: bool = true) -
 		switching_to = -1
 		ads = 0.0
 		if not slots.is_empty():
-			_let_go(active_slot().rig)
+			active_slot().rig.visible = false
 	else:
 		if restore_draw and not stowed and _snatched == null and not slots.is_empty():
 			ads = 0.0
@@ -1485,19 +1425,6 @@ static func _loaded_scale(scale: float, ratio: float, effort: float) -> float:
 	return clampf(1.0 - (1.0 - scale) * ratio * effort, 0.1, 1.0)
 
 
-## Aim on Toggle (polish plan F4): LT up, LT down again. A sprint, another
-## gun, the wheel or an active in the hands lowers it too.
-func _toggled_aim(switching: bool) -> bool:
-	if Input.is_action_just_pressed(&"aim"):
-		_aim_on = not _aim_on
-	if _aim_on and Input.is_action_just_pressed(&"sprint"):
-		_aim_on = false
-		_player.sprint_from_aim()
-	if switching or wheel_open or stowed or is_switching():
-		_aim_on = false
-	return _aim_on
-
-
 ## Re-reads tuning that springs cache (call after editing `data` live).
 func apply_tuning() -> void:
 	for s: Slot in all_builds():
@@ -1544,17 +1471,13 @@ func _touch_rig(r: ViewmodelRig) -> void:
 func _activate(index: int) -> void:
 	roll_call.clear()
 	_sweep_turn = Quaternion.IDENTITY
-	var old: Slot = slots[current] if index != current and current < slots.size() else null
 	if index != current:
 		previous = current
 	current = index
 	if slots[index].data.sidearm:
 		_last_sidearm = index
 	for i: int in slots.size():
-		if slots[i] != old:
-			slots[i].rig.visible = i == current
-	if old:
-		_let_go(old.rig, -old.motion.pose_pos.velocity.y)
+		slots[i].rig.visible = i == current
 	switching_to = -1
 	_select_left = -1.0
 	_touch_rig(slots[current].rig)
@@ -1655,14 +1578,13 @@ func _physics_process(delta: float) -> void:
 		if held and data.progressive_trigger and not full_auto_pull():
 			held = false  # a light pull on the AUG's trigger: one round per pull
 		reload = Input.is_action_just_pressed(&"reload")
-		aim_held = Input.is_action_pressed(&"aim") if Settings.aim_mode == 0 else _toggled_aim(switch)
+		aim_held = Input.is_action_pressed(&"aim")
 		if Input.is_action_just_pressed(&"item_next"):
 			ammo_step += 1
 		if Input.is_action_just_pressed(&"item_prev"):
 			ammo_step -= 1
 	else:
 		aim_held = false
-		_aim_on = false
 	if not _scripted and Input.is_action_just_pressed(&"item_next"):
 		_up_down_ms = -1  # let go and pressed again inside one tick: a new press
 	_update_build_hold(_script_up if _scripted else active and Input.is_action_pressed(&"item_next"))
@@ -1882,8 +1804,6 @@ func _process(delta: float) -> void:
 	var boost := TimeControl.player_boost()
 	delta *= boost
 	_update_wheel()
-	if _leaving:
-		_step_leave(delta)
 	# Camera recoil always steps so melee strikes & snatch catches kick the view smoothly.
 	cam_recoil.step(delta)
 	_player.set_camera_recoil(cam_recoil, delta)
@@ -3010,9 +2930,7 @@ func _update_cylinder(delta: float, s: Slot) -> void:
 	var step: float = 360.0 / float(data.cylinder_chambers)
 	s.cyl_angle = move_toward(s.cyl_angle, s.cyl_target, step / maxf(data.cylinder_index_time, 0.01) * delta)
 	var open: float = crane_open() if data.speedloader else mechanism.open_amount()
-	# Cut short, the crane falls shut instead of being shut.
-	s.crane = open if is_reloading() else maxf(open, s.crane - delta / ViewmodelMotion.FEEL.shut_time)
-	var swing: float = s.crane * data.crane_swing_deg
+	var swing: float = open * data.crane_swing_deg
 	s.rig.set_cylinder(-s.cyl_angle, swing, data.cylinder_axis, data.crane_hinge)
 	for k: int in data.cylinder_chambers:
 		s.rig.set_round_visible(k, s.chambers[k] != CHAMBER_EMPTY)

@@ -1185,17 +1185,6 @@ Design §8.8k. [In the game](previews/hk12_ingame.jpg) · [Piloting it](previews
 - **If it's slow:** Pause → Display → Edge smoothing off, and say whether that helps.
 - Notes from the owner:
 
-## 2026-12-23 — The polish plan, finished (waiting for the owner)
-
-What changed is in [`polish-plan.md`](polish-plan.md) under "Status". Nothing about how the game plays was meant to change.
-
-- **First:** install, open, and wait out the first start. It prepares the graphics once and no longer freezes in the cloud; does it on the phone, and how long does it take?
-- **Then:** Pause → Benchmark on each map, and paste the results into the chat. They decide what the defaults should be.
-- **Pause → Display → Steady frames:** does it feel smoother than before?
-- **Listen,** on the phone's speaker and then with headphones (Pause → Preferences → Listening on): are the shots and steps clear? Are the three maps' themes any good?
-- **Look at:** a man's face in the Clinch; the hotel's rooms and corridors; the docks' alleys; a lamp you shoot out; birds at your first shot on Red Teak.
-- **Say if** anything looks worse, plays differently or stutters.
-- Notes from the owner:
 ## 2026-12-23 — The flamethrower (waiting for the owner)
 
 Design §4.18. [On the docks](previews/flamethrower_docks.jpg) · [Poured cold, then lit](previews/flamethrower_wet.jpg) · [Sound](previews/flamethrower_sound_preview.ogg).
@@ -1379,3 +1368,21 @@ The owner reported about 30 FPS and long frames during fights. [The full change 
 - **With the AUG**, track someone while you turn and switch magnification. Check the world outside the scope for lag and watch the lanterns on the docks as you approach.
 - **While aiming**, check the Five-seveN triangle and the Lance dot over distant enemies. Watch for disappearing lights or sharp jumps in detail on the street, in the hotel, through the jungle, by the island house and across the ship's deck.
 - Phone results pending.
+
+## 2026-12-29 — Build 500 played, PR #114 taken out again
+
+Owner, on build 500 (`e4b1f41`, the polish plan's second half): moving and aiming feel "weird and stilted and slow and not explosive and crisp"; about 26 fps in fights, 30 at times in the test range, Deep Water better. "Remove the entirety of that polish plan that was diffed in today." Done: the game is the version from right before that merge (`5873850b`).
+
+Measured on the phone with build 500, on Deadweight (a screenshot of the overlay and of Pause → Map cost test):
+
+- **Standing still, no enemies:** 30 fps, frame 32.9 ms, GPU 14.8, render CPU 3.4, 96 draws, 144k triangles, 626 MB of video memory, scale 0.70, **cap 30**. The cap is what held it at 30. `FramePacer` (new in PR #114) lowered it, and it only went back up when the heaviest recent frame fitted in 13.3 ms. It is gone with the revert.
+- **Cost test at 60 % resolution, all on:** GPU 15.7 ms, frame 19.9. That row has bloom on, which costs 3.3 ms GPU. Ten more men +1.0, HUD hidden -0.7, gun hidden +0.3; reflections, streaks, ripples, rain, steam and fog show no saving.
+- **100 / 70 / 50 % resolution:** GPU 23.9 / 20.3 / 18.0. Most of the cost doesn't follow resolution. The 50 % row is dearer than the 60 % one measured a minute earlier, so the chip had slowed down in between: compare rows with care.
+
+**Next, from the owner:** baselines on this build before any more optimization. Same map and place, a cool phone:
+
+- Pause → Map cost test, and a screenshot of it.
+- Pause → Benchmark (about nine minutes, copies its report).
+- The overlay in a fight on Deadweight and on Chinatown.
+- Does moving and aiming feel right again?
+- Notes from the owner:
