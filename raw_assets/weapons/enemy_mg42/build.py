@@ -136,9 +136,19 @@ def build_enemy_mg42():
 
     low = join_obs(obs, "mg42")
     n_in = tri(low)
+    bakeutil.weld_for_reduction(low)
+    # The six tiny strips on the left readout collapse to double-sided
+    # triangles at this ratio. Lock just those vertices in gun space.
+    free = low.vertex_groups.new(name="reducible")
+    free.add([v.index for v in low.data.vertices if not
+              (-.076 < v.co.x < -.039 and v.co.y > .0255 and -.017 < v.co.z < -.010)], 1., 'REPLACE')
     dec = low.modifiers.new("decimate", "DECIMATE")
     dec.ratio = min(1.0, MG42_TRIS / max(n_in, 1))
+    dec.vertex_group = free.name
     apply_mods(low)
+    low.vertex_groups.clear()
+    low.data.shade_smooth()
+    low.data.set_sharp_from_angle(angle=math.radians(38))
     low.data.transform(Matrix.Translation(MG42_OFFSET))
     low.modifiers.new("tri", "TRIANGULATE")
     apply_mods(low)
@@ -161,7 +171,10 @@ def build_enemy_mg42():
             if "emission" in nm:
                 m.node_tree.nodes.remove(nd)
                 continue
-            key = "basecolor" if "basecolor" in nm else ("orm" if "orm" in nm else "normal")
+            # "normal" also contains "orm". Match the channel suffix exactly.
+            key = nm.rsplit("_", 1)[-1].split(".")[0]
+            if key not in ("basecolor", "orm", "normal"):
+                raise ValueError(f"Unexpected MG42 texture: {nm}")
             dst_png = os.path.join(tex_dst_dir, f"mg42_tp_{key}.png")
             new_img = bpy.data.images.load(dst_png, check_existing=True)
             if key != "basecolor":

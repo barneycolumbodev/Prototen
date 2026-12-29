@@ -2000,7 +2000,7 @@ func _process(delta: float) -> void:
 		var lamp: Color = d.glow_hot_color if gun.under_selected else d.glow_color
 		s.rig.set_glow(lamp, d.glow_energy.x if gun.under_reload > 0.0 else d.glow_energy.y)
 	else:
-		s.rig.set_reticle_color(ReticleStyle.color(enemy_amount))
+		s.rig.set_reticle_target(enemy_amount)
 	if s.rig.has_part(&"holo"):
 		var full: float = float(gun.magazine) / float(maxi(d.magazine_size, 1))
 		s.rig.set_holo(gun.magazine, d.magazine_size, gun.chambered, a, enemy_amount, clampf(1.0 - _since_shot / 0.14, 0.0, 1.0))

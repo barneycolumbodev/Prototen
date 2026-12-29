@@ -272,10 +272,44 @@ func test_aiming_leaves_only_the_guns_own_sight() -> void:
 		assert_eq(shown, 1.0 if gun in keep else 0.0, "%s: crosshair while aimed" % gun)
 
 
-func test_rail_reflex_reticle_follows_the_enemy_colour() -> void:
+func test_micro_triangle_stays_green_and_moves_with_the_pistol_slide() -> void:
+	weapon.select_now(weapon.index_of("Five-seveN SR"))
+	var rig: ViewmodelRig = weapon.rig()
+	var lens := rig.find_child("lens", true, false) as MeshInstance3D
+	var glass := lens.material_override as ShaderMaterial
+	assert_true(rig.has_part(&"reticle"))
+	var triangle: bool = glass.get_shader_parameter(&"triangle")
+	assert_true(triangle)
+	var projected: bool = glass.get_shader_parameter(&"projected")
+	assert_true(projected)
+	var start: Vector3 = lens.global_position
+	rig.set_slide(weapon.data.slide_travel)
+	assert_almost_eq(lens.global_position.distance_to(start), weapon.data.slide_travel, 0.0001)
+	rig.set_slide(0.0)
+	rig.set_aimed(1.0)
+	var aimed: float = glass.get_shader_parameter(&"aim")
+	assert_eq(aimed, 1.0)
+	for amount: float in [0.0, 1.0]:
+		rig.set_reticle_target(amount)
+		assert_gt(rig.reticle_color().g, 0.9)
+		assert_lt(rig.reticle_color().r, 0.4)
+	rig.set_aimed(0.0)
+	var resting: float = glass.get_shader_parameter(&"aim")
+	assert_eq(resting, 0.0)
+
+
+func test_rail_reflex_dot_stays_red_and_deepens_over_an_enemy() -> void:
 	weapon.select_now(weapon.index_of("RC-6 Lance"))
 	var rig: ViewmodelRig = weapon.rig()
-	assert_true(rig.has_part(&"reticle"), "rail carbine reticle is its own part")
+	assert_true(rig.has_part(&"reticle"))
+	var lens := rig.find_child("lens", true, false) as MeshInstance3D
+	var glass := lens.material_override as ShaderMaterial
+	var projected: bool = glass.get_shader_parameter(&"projected")
+	assert_true(projected)
+	var triangle: bool = glass.get_shader_parameter(&"triangle")
+	assert_false(triangle)
+	assert_gt(rig.reticle_color().r, 0.95)
+	assert_lt(rig.reticle_color().g, 0.1)
 	GunplayDemo.aim_at(player, room.shooting_range.targets[0].parts[&"chest"].global_position)
 	await wait_physics_frames(4)
 	await wait_seconds(0.15)

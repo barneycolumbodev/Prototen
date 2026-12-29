@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_vm")
+reflex = 2
 eye_position = Vector3(-0.485, 0.215, -0.225)
 look_target = Vector3(0.78, 0.016, -0.041)
 support_grip = Vector3(0.18, -0.093, 0)

@@ -38,9 +38,16 @@ Axes: +X = muzzle, +Z = up, -Y = the gun's RIGHT side. Origin on the bore, x
 placed so the grip's top sits where the hands close (raw_assets/characters/
 fp_arms_mp40). Units: metres.
 
+Finish study. On the straightened Erma photograph the 39 mm round tube
+holds a long line of light. The darker resin step carries two slotted
+fasteners, with a duller lower half under the stock bars. At the back the
+ring meets a curved sling bridge. Give the 30 mm bridge a shallow crown
+across the back and seat the small maker and year dies against the curve.
+The folded struts polish the hinge, and a sling rubs the mouth of the slot.
+
 Run:
   tools/blender.sh raw_assets/weapons/mp40/build.py --out assets/weapons/mp40/mp40.gltf --tex 4096 \\
-      --preview docs/previews/mp40.png
+      --maps /tmp/mp40_maps --preview /tmp/mp40.png
   Fast look at the procedural HIGH model (no bake): --preview /tmp/mp40.png [--only side,fp] [--fast]
   Photo match: --overlay /tmp/mp40_overlay.png --photo <the straightened photo>
      (python3 raw_assets/weapons/mp40/straighten_photo.py <the 1920 px Commons copy> <out.png>)
@@ -66,7 +73,7 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="", help=".gltf path; enables bake + export")
 ap.add_argument("--tex", type=int, default=4096)
-ap.add_argument("--emission-size", type=int, default=256)
+ap.add_argument("--maps", default="/tmp/mp40_maps", help="scratch maps for finish.py")
 ap.add_argument("--preview", default="", help="preview stem; renders <stem>_<shot>.png")
 ap.add_argument("--only", default="", help="comma list of preview shots to render")
 ap.add_argument("--samples", type=int, default=96)
@@ -182,7 +189,7 @@ GRIP_PANEL = [(1622, 380), (1688, 378), (1700, 405), (1726, 446), (1755, 490), (
 GRIP_SCREW = (1688, 495)
 CAP_PLATE = [(1690, 108), (1712, 108), (1735, 114), (1762, 135), (1783, 168), (1796, 205), (1801, 240), (1801, 280),
              (1795, 322), (1778, 348), (1752, 360), (1718, 358), (1692, 345), (1690, 300)]
-SLING_SLOT = ((1747, 160), (1786, 219), 8.5)   # stadium: end centres, half width (px)
+SLING_SLOT = ((1744, 160), (1783, 219), 8.5)   # stadium: end centres, half width (px)
 HINGE = (1738, 297, 48.0)                      # the stock hinge disc: centre, radius (px)
 LATCH = (1748, 296)                            # knurled lock button, 25 x 18 mm
 BUTT_PLATE = [(873, 306), (900, 303), (960, 304), (1020, 307), (1080, 313), (1130, 323), (1175, 338),
@@ -232,39 +239,6 @@ def WP(px, py, y=0.0):
 
 
 # ---------------------------------------------------------------- materials
-def bakelite_material(name, base_lo, base_hi, rough=0.34, coat=0.25):
-    """Phenolic resin: a mottled red-brown (or black) with a soft sheen and fine pitting."""
-    m = bpy.data.materials.new(name)
-    nt = m.node_tree
-    N, L = nt.nodes, nt.links
-    bsdf = N["Principled BSDF"]
-    bsdf.inputs["Roughness"].default_value = rough
-    bsdf.inputs["Coat Weight"].default_value = coat
-    bsdf.inputs["Coat Roughness"].default_value = 0.2
-    tc = N.new("ShaderNodeTexCoord")
-    n1 = N.new("ShaderNodeTexNoise")
-    n1.inputs["Scale"].default_value = 90.0
-    n1.inputs["Detail"].default_value = 6.0
-    n1.inputs["Roughness"].default_value = 0.62
-    L.new(tc.outputs["Object"], n1.inputs["Vector"])
-    ramp = N.new("ShaderNodeValToRGB")
-    e = ramp.color_ramp.elements
-    e[0].position, e[0].color = 0.32, (*base_lo, 1)
-    e[1].position, e[1].color = 0.7, (*base_hi, 1)
-    L.new(n1.outputs["Fac"], ramp.inputs["Fac"])
-    L.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
-    pit = N.new("ShaderNodeTexNoise")
-    pit.inputs["Scale"].default_value = 1400.0
-    pit.inputs["Detail"].default_value = 2.0
-    L.new(tc.outputs["Object"], pit.inputs["Vector"])
-    bump = N.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.12
-    bump.inputs["Distance"].default_value = 0.0001
-    L.new(pit.outputs["Fac"], bump.inputs["Height"])
-    L.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-    return m
-
-
 # Blued steel worn silver on the edges, as the photo's: a dark slate blue-grey.
 M_BLUE = mat("blued", (0.042, 0.047, 0.056), 0.42, 1.0, wear=(0.3, 0.31, 0.33), wear_rough=0.26, brushed=0.05,
              bump_scale=220.0, bump_strength=0.025)
@@ -274,12 +248,13 @@ M_PHOS = mat("phosphate", (0.07, 0.072, 0.075), 0.55, 0.8, wear=(0.3, 0.3, 0.31)
 M_BARE = mat("bare_steel", (0.42, 0.43, 0.44), 0.28, 1.0, brushed=0.08)   # the bolt's machined body
 M_DARK = mat("dark_steel", (0.022, 0.023, 0.026), 0.45, 0.9)
 M_BORE = mat("bore", (0.006, 0.006, 0.007), 0.6, 0.6)
-M_RED = bakelite_material("bakelite_red", (0.024, 0.0068, 0.0055), (0.066, 0.0195, 0.0148))
-M_BLACK = bakelite_material("bakelite_black", (0.012, 0.011, 0.011), (0.034, 0.03, 0.03), rough=0.42, coat=0.1)
+M_CAP = mat("sling_bridge", (0.045, 0.048, 0.051), 0.37, 0.95)
+M_RED = mat("bakelite_red", (0.025, 0.009, 0.006), 0.37, 0.0, coat=0.14)
+M_BLACK = mat("bakelite_black", (0.018, 0.015, 0.014), 0.42, 0.0, coat=0.1)
 M_BRASS = mat("brass", (0.80, 0.57, 0.25), 0.25, 1.0, wear=(0.9, 0.75, 0.45), wear_rough=0.15)
 M_JACKET = mat("jacket", (0.72, 0.46, 0.3), 0.3, 1.0)
 M_MARK = mat("engraving", (0.1, 0.105, 0.11), 0.5, 1.0)
-MATERIALS = [M_BLUE, M_TUBE, M_MAGS, M_PHOS, M_BARE, M_DARK, M_BORE, M_RED, M_BLACK, M_BRASS, M_JACKET, M_MARK]
+MATERIALS = [M_BLUE, M_TUBE, M_MAGS, M_PHOS, M_BARE, M_DARK, M_BORE, M_RED, M_BLACK, M_BRASS, M_JACKET, M_MARK, M_CAP]
 
 PART_IDS = {"body": 0, "slide": 1, "magazine": 2}
 CURRENT = ["body"]
@@ -516,24 +491,61 @@ def build_front():
 
 
 # ---------------------------------------------------------------- receiver
+def sling_bridge():
+    """Crown the rear face by 1.4 mm across the 30 mm bridge. The centre
+    section follows the trace. The front, under the collar, stays square."""
+    profile = chaikin(PT(CAP_PLATE), 2)
+    crown = 1.4 * np.clip((PXm(1712) - profile[:, 0]) / 12.0, 0, 1)
+    bm = bmesh.new()
+    last = None
+    for y in np.linspace(-15, 15, 13 if hi() else 5):
+        row = [bm.verts.new(W(x + amount * (y / 15)**2, y, z)) for (x, z), amount in zip(profile, crown)]
+        if last:
+            for i in range(len(row)):
+                bm.faces.new([last[i-1], last[i], row[i], row[i-1]])
+        if abs(y) == 15:
+            bm.faces.new(row)
+        last = row
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    if hi():
+        # Same small marks as the original. Wrap them down the curve so the
+        # outside of the die doesn't disappear through the sides of the crown.
+        back = profile[profile[:, 0] < PXm(1730)]
+        back = back[back[:, 1].argsort()]
+        for name, mark, size, level in (("model", "M.P.40", 4.6, 8.0), ("maker", "ayf  43", 4.15, 3.4)):
+            stamp = text(name, mark, MM(size), (0, 0, 0), (0, 0, 0), M_MARK, extrude=MM(.065))
+            stamp.data.align_x = 'CENTER'
+            stamp.data.align_y = 'CENTER'
+            bpy.ops.object.select_all(action="DESELECT")
+            stamp.select_set(True)
+            bpy.context.view_layer.objects.active = stamp
+            bpy.ops.object.convert(target="MESH")
+            for v in stamp.data.vertices:
+                u, h, d = v.co * 1000
+                z = level + .84 * h
+                x = np.interp(z, back[:, 1], back[:, 0]) + 1.4 * (u / 15)**2
+                v.co = W(x - .04 - d, -u, z)
+    return hs.mesh_object("cap_plate", bm)
+
+
 def build_receiver():
     part("body")
     tube = lathe("receiver", [(TUBE_X1, TUBE_R), (TUBE_X0, TUBE_R)], verts=128)   # seen close when aimed
+    # A 1.4 mm wall. A second solid cylinder here used to hide the
+    # travelling steel behind both openings, even with the bolt back.
+    hs.cut(tube, cyl_x("inside", TUBE_R - 1.4, TUBE_X1 - .65, TUBE_X0 + .65, verts=64))
     # Cocking slot (left) with the safety notch, ejection port (right).
     x0, x1, t, b = SLOT
     slot = hs.section("cock_slot", [(MM(TUBE_R - 6.0), MZ(PZm(t))), (MM(TUBE_R + 6.0), MZ(PZm(t))),
                                     (MM(TUBE_R + 6.0), MZ(PZm(b))), (MM(TUBE_R - 6.0), MZ(PZm(b)))],
                       MX(PXm(x1)), MX(PXm(x0)))
     hs.cut(tube, slot)
-    notch = hs.side_profile("safety_notch", [M(*P(px, py)) for px, py in NOTCH], MM(16.0), y=MM(TUBE_R))
+    notch = hs.side_profile("safety_notch", [M(*P(px, py)) for px, py in NOTCH], MM(23.0), y=MM(TUBE_R))
     hs.cut(tube, notch)
     px0, px1, pz0, pz1 = PORT
-    port = box("eject_port", (px0 - px1, 16.0, pz1 - pz0), ((px0 + px1) / 2, -TUBE_R, (pz0 + pz1) / 2))
+    port = box("eject_port", (px0 - px1, 23.0, pz1 - pz0), ((px0 + px1) / 2, -TUBE_R, (pz0 + pz1) / 2))
     hs.cut(tube, port)
     finish(tube, M_TUBE, bevel=MM(0.5))
-    # The dark inside of the tube (seen through the slot and the port).
-    finish(lathe("receiver_in", [(TUBE_X1 + 2.0, TUBE_R - 1.4), (TUBE_X0 - 2.0, TUBE_R - 1.4)], verts=40),
-           M_BORE, bevel=0)
     # The telescoping recoil spring's tube (it collapses as the bolt comes back; shown at its cocked length).
     finish(cyl_x("spring_tube", 9.0, PXm(1700.0), PXm(1683.0) - 1.0, verts=32), M_PHOS, bevel=MM(0.3))
     # The flat rib along the left of the tube (a lighter strip in the photo) and the right.
@@ -547,8 +559,11 @@ def build_receiver():
         ring = lathe(name, [(PXm(b_), r - 0.6), (PXm(b_) + 0.6, r), (PXm(a) - 0.6, r), (PXm(a), r - 0.6)], verts=80)
         finish(ring, M_BLUE, bevel=MM(0.3))
     # The ring's window on the left (the photo's lighter rectangle) is the hinge spring's cover: a plate.
-    cx, cz = P(1628, 140)
-    finish(box("ring_plate", (PR(28.0), 1.0, PR(52.0)), (cx, RING_R - 0.2, cz)), M_BLUE, bevel=MM(0.3))
+    # Wrap the spring cover around the collar, so both ends sit on metal.
+    arc = np.linspace(.077, 1.045, 18 if hi() else 7)
+    yz = [(MM(r * math.cos(a)), MM(r * math.sin(a))) for r, angles in
+          ((RING_R + .43, arc), (RING_R - .4, arc[::-1])) for a in angles]
+    finish(hs.section("ring_plate", yz, MX(PXm(1642)), MX(PXm(1614))), M_PHOS, bevel=MM(.23))
     # The housing's saddle under the tube between the bands.
     sad = lathe("saddle", [(PXm(925.0), TUBE_R + 1.1), (PXm(740.0), TUBE_R + 1.1)], verts=72)
     hs.cut(sad, box("saddle_top", (PXm(740.0) - PXm(925.0) + 4.0, 60.0, 40.0),
@@ -570,7 +585,7 @@ def build_receiver():
     cap = lathe("end_cap", [(PXm(1730.0), 4.0), (PXm(1728.0), PR(30.0)), (PXm(1716.0), PR(52.0)),
                             (PXm(1700.0), PR(60.0)), (PXm(1682.0), PR(63.0))], verts=64)
     finish(cap, M_BLUE, bevel=MM(0.4))
-    plate = profile("cap_plate", CAP_PLATE, 30.0, smooth=2)
+    plate = sling_bridge()
     (ax, ay), (bx, by), hw_ = SLING_SLOT
     a3, b3 = V((PXm(ax), 0, PZm(ay))), V((PXm(bx), 0, PZm(by)))
     d = (b3 - a3)
@@ -586,7 +601,7 @@ def build_receiver():
         slot_pts.append(b3 + (dd * math.cos(ang) + n.normalized() * math.sin(ang)) * PR(hw_))
     sl = hs.side_profile("sling_slot", [M(p.x, p.z) for p in slot_pts], MM(40.0))
     hs.cut(plate, sl)
-    finish(plate, M_BLUE, bevel=MM(0.9))
+    finish(plate, M_CAP, bevel=MM(1.1))
     hx, hz = P(HINGE[0], HINGE[1])
     for s in (1, -1):
         finish(cyl_y(f"hinge_disc{s}", PR(HINGE[2]), 3.6, (hx, s * 16.4, hz), verts=56), M_BLUE, bevel=MM(0.5))
@@ -606,14 +621,15 @@ def build_receiver():
                 hs.cut(k, box(f"latch_knurl_trim4{i}{j}", (40.0, 4.0, 40.0), (lx_ - 32.0, 21.7, lz_)))
                 finish(k, M_DARK, bevel=0)
     if hi():
-        # "S" for the safety notch, and the markings on top of the tube behind the rear sight.
-        sx, sz = P(1384, 134)
-        text("safe_s", "S", MM(6.0), W(sx, TUBE_R * math.cos(math.radians(28)) + 0.15, sz), (PI / 2 - math.radians(28), 0, PI),
-             M_MARK)
-        text("top_mp40", "MP40", MM(5.0), W(PXm(1330.0), 4.0, TUBE_R + 0.05), (0, 0, -PI / 2), M_MARK)
-        text("top_maker", "ayf  43", MM(4.0), W(PXm(1420.0), 4.0, TUBE_R + 0.05), (0, 0, -PI / 2), M_MARK)
-        text("tube_serial", "4271", MM(3.0), W(PXm(670.0), TUBE_R * math.cos(math.radians(55)) + 0.1, PZm(128.0)),
-             (PI / 2 - math.radians(55), 0, PI), M_MARK)
+        # "S" for the safety notch, and the serial on the tube.
+        for label, mark, px, py, size in (("safe_s", "S", 1380, 138, 6.5),
+                                          ("tube_serial", "4271", 670, 128, 3.2)):
+            x, z = P(px, py)
+            a = math.asin(z / TUBE_R)
+            stamp = text(label, mark, MM(size), W(x, TUBE_R * math.cos(a) + .045, z),
+                         (PI / 2 - a, 0, PI), M_MARK)
+            stamp.data.align_x = 'CENTER'
+            stamp.data.align_y = 'CENTER'
 
 
 # ---------------------------------------------------------------- magazine housing
@@ -628,7 +644,7 @@ def build_housing():
     part("body")
     lo, hi_ = bounds(HOUSING, 2.0, HOUSING_HW + 2.0)
     ob = sculpt("mag_housing", lo, hi_, housing_f, sculpt_h(0.00045), M_BLUE)
-    place("mag_housing", ob, 2600)
+    place("mag_housing", ob, 2460)
     for i, (t, b, a, c) in enumerate(HOUSING_RIBS):
         r = PR((b - t) / 2)
         for s in (1, -1):
@@ -710,7 +726,7 @@ def build_lower():
     part("body")
     lo, hi_ = bounds(LOWER, 2.0, PANEL_HW + 2.0)
     ob = sculpt("lower_housing", lo, hi_, lower_f, sculpt_h(0.0005), M_RED)
-    place("lower_housing", ob, 4200)
+    place("lower_housing", ob, 3820)
     # Screws: the front one under the step, the rear one on the panel (both sides).
     for (px, py, hw) in ((1045, 262, LOWER_HW), (1607, 252, PANEL_HW)):
         x, z = P(px, py)
@@ -768,7 +784,7 @@ def build_grip():
     lo, hi_ = bounds(GRIP, 2.0, 17.0)
     ob = sculpt("grip", lo, hi_, grip_f, sculpt_h(0.00042), M_BLUE)
     grip_panels(ob)
-    place("grip", ob, 3000)
+    place("grip", ob, 2760)
     gx, gz = P(*GRIP_SCREW)
     for s in (1, -1):
         finish(cyl_y(f"grip_washer{s}", PR(12.0), 1.0, (gx, s * 15.0, gz), verts=28), M_BARE, bevel=MM(0.3))
@@ -1121,18 +1137,16 @@ elif args.out:
     low = build(hs.LOW, "mp40_low")
     bakeutil.unwrap(low, boost={M_BLUE.name: 1.25, M_TUBE.name: 1.25, M_MAGS.name: 1.1, M_PHOS.name: 0.6,
                                 M_BARE.name: 0.8, M_DARK.name: 0.8, M_BORE.name: 0.3, M_RED.name: 1.3,
-                                M_BLACK.name: 1.3, M_BRASS.name: 0.6, M_JACKET.name: 0.5, M_MARK.name: 1.5},
-                    angle_deg=35.0)
+                                M_BLACK.name: 1.3, M_BRASS.name: 0.6, M_JACKET.name: 0.5, M_MARK.name: 1.5,
+                                M_CAP.name: 3.82}, angle_deg=35.0, margin=.00155)
     tex_dir = os.path.join(os.path.dirname(os.path.abspath(args.out)), "textures")
     explode(high, 1)
     explode(low, 1)
-    tex = bakeutil.bake_textures(high, low, MATERIALS, args.tex, tex_dir, "mp40", cage=0.0010, ray=0.004,
-                                 ao_distance=0.015, grime=0.3, log=print)
+    tex = bakeutil.bake_finished(high, low, MATERIALS, args.tex, tex_dir, "mp40",
+                                 os.path.join(HERE, "finish.py"), args.maps, spread=EXPLODE.values(),
+                                 cage=0.0010, ray=0.004)
     bpy.data.objects.remove(high)
     explode(low, -1)
-    em = tex["emission"]
-    em.scale(args.emission_size, args.emission_size)
-    em.save()
     bakeutil.apply_baked_material(low, tex, "mp40", emission_strength=1.0)
     objs = split_parts(low)
     export(objs, args.out)

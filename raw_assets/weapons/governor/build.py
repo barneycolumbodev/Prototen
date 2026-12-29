@@ -66,7 +66,7 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="", help=".gltf path; enables bake + export")
 ap.add_argument("--tex", type=int, default=4096)
-ap.add_argument("--emission-size", type=int, default=256)
+ap.add_argument("--maps", default="/tmp/governor_maps", help="scratch maps for finish.py")
 ap.add_argument("--preview", default="", help="preview stem; renders <stem>_<shot>.png")
 ap.add_argument("--samples", type=int, default=96)
 ap.add_argument("--res", default="1600x900")
@@ -78,7 +78,7 @@ ap.add_argument("--overlay", default="", help="render the right view at the phot
 ap.add_argument("--photo", default="", help="levelled photo to composite the overlay on")
 ap.add_argument("--mask", default="", help="the photo's gun silhouette (trace.py --save-mask) for the overlay")
 ap.add_argument("--tri-report", action="store_true", help="list the heaviest parts of the game mesh")
-ap.add_argument("--low-stock", type=int, default=2400)
+ap.add_argument("--low-stock", type=int, default=2850)
 ap.add_argument("--low-fore", type=int, default=1500)
 ap.add_argument("--low-lever", type=int, default=1800)
 args = ap.parse_args(argv)
@@ -244,11 +244,10 @@ def screw(name, px, py, r_px, y_out, slot_deg=30.0, m=M_SCREW, sides=(-1, 1)):
     x, z = P(px, py)
     for s in sides:
         head = hs.cyl_y(f"{name}{s}", MM(r_px), 0.0014, (x, s * (y_out + 0.0004), z), verts=24)
-        if hi():
-            a = math.radians(slot_deg)
-            hs.cut(head, hs.box(f"{name}{s}_slot", (MM(2 * r_px) + 0.002, 0.0012, 0.0007),
-                                (x, s * (y_out + 0.0011), z), (0, a, 0)))
-        finish(head, m, bevel=0.0003)
+        a = math.radians(slot_deg)
+        hs.cut(head, hs.box(f"{name}{s}_slot", (MM(2 * r_px) + 0.002, 0.0012, 0.00075),
+                            (x, s * (y_out + 0.0011), z), (0, a, 0)))
+        finish(head, m, bevel=0.00016)
 
 
 def rot_px(pts, pivot, deg):
@@ -347,6 +346,8 @@ def sculpt(name, lo, hi_, model, h, m):
 
 def decimated(ob, tris):
     dec = ob.modifiers.new("decimate", "DECIMATE")
+    if ob.name == "fore_end_low":
+        dec.use_collapse_triangulate = True
     dec.ratio = min(1.0, tris / max(1, 2 * len(ob.data.polygons)))
     bpy.ops.object.select_all(action="DESELECT")
     ob.select_set(True)
@@ -358,7 +359,9 @@ def decimated(ob, tris):
 def sculpted(name, lo, hi_, model, m, h_high, low_tris):
     if hi():
         return sculpt(name + "_high", lo, hi_, model, 2.2 * h_high if args.fast else h_high, m)
-    return decimated(sculpt(name + "_low", lo, hi_, model, 0.0011, m), low_tris)
+    # Resolve both walls around the barrel channel before reducing the fore-end.
+    step = 0.00073 if name == "fore_end" else 0.0011
+    return decimated(sculpt(name + "_low", lo, hi_, model, step, m), low_tris)
 
 
 def panel_model(body, panel, lo, hi_):
@@ -415,7 +418,10 @@ def stock_model():
     def detail(fv, x, y, z):
         # A shallow border groove round the wrist panel (the panel itself is the stipple shell).
         return carve(fv, np.abs(poly_sdf(x, z, WRIST_PANEL)) - F32(0.0006), 0.0005)
-    m.fn(WRIST_LO, WRIST_HI, detail)
+    # The groove is narrower than the low sculpt's voxel spacing. Project
+    # it from the high surface instead of splitting the wrist along it.
+    if hi():
+        m.fn(WRIST_LO, WRIST_HI, detail)
     return m
 
 
@@ -430,8 +436,12 @@ def split_x(ob, x):
         bm = bmesh.new()
         bm.from_mesh(o.data)
         geom = list(bm.verts) + list(bm.edges) + list(bm.faces)
-        bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(x, 0, 0), plane_no=(1, 0, 0), clear_inner=clear_inner,
-                               clear_outer=not clear_inner)
+        cut = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(x, 0, 0), plane_no=(1, 0, 0),
+                                     clear_inner=clear_inner, clear_outer=not clear_inner)
+        # The game hides the back half in aim. Cap the wrist as well as
+        # the stock so pulling the stock away cannot expose the interior.
+        rim = [e for e in cut["geom_cut"] if isinstance(e, bmesh.types.BMEdge) and e.is_boundary]
+        bmesh.ops.holes_fill(bm, edges=rim)
         bm.to_mesh(o.data)
         bm.free()
     hs.PARTS.append(back)
@@ -504,10 +514,16 @@ def build_receiver():
     screw("tang_screw", 390, 67.8, 3.0, REC_HW, 20)
     screw("hammer_screw", *HAMMER_PIVOT, 3.0, REC_HW, 65)
     screw("lever_screw", *LEVER_PIVOT, 3.4, REC_HW, 10)
-    # Drilled and tapped for a scope base: four filler screws on top.
-    for i, px in enumerate((404, 425, 462, 484)):
-        finish(hs.cyl_z(f"top_plug{i}", MM(2.4), 0.0008, (PX(px), 0, PZ(41) - 0.0002), verts=16), M_SCREW,
-               bevel=0.0002)
+    # The top slopes one photo pixel between the rear and front pairs.
+    # Seat the slotted plugs against it, visible just beyond the hammer.
+    for i, (px, deg) in enumerate(((404, 23), (425, 67), (462, 38), (481, -7))):
+        x, z = PX(px), PZ(41 + (px - 384.75) / 99.35)
+        seat = hs.cyl_z(f"plug_seat{i}", .00278, .00061, (x, 0, z - .0002), verts=32)
+        finish(seat, M_DARK, bevel=0)
+        plug = hs.cyl_z(f"top_plug{i}", .00234, .001, (x, 0, z + .00009), verts=32)
+        hs.cut(plug, hs.box(f"top_slot{i}", (.0057, .00081, .00079),
+                            (x, 0, z + .00056), (0, 0, math.radians(deg))))
+        finish(plug, M_SCREW, bevel=.00013)
     # Markings: calibre on the left of the receiver, a serial on the right under the port.
     text("mark_cal", "45-70 GOVT", 0.0033, (PX(450), REC_HW + 0.00005, PZ(86)), (PI / 2, 0, PI))
     text("mark_serial", "GV0417X", 0.0024, (PX(432), -REC_HW - 0.00005, PZ(70)), (PI / 2, 0, 0))
@@ -538,12 +554,12 @@ def build_hammer():
     spur = rot_px([(362.6, 42.4), (370.5, 41.1), (376.0, 43.2), (375.0, 47.0), (368.5, 46.0), (362.9, 45.0)],
                   HAMMER_PIVOT, HAMMER_COCK_DEG)
     sp = profile("hammer_spur", spur, 0.0108, smooth=1)
-    if hi():
-        for i in range(5):
-            x, z = P(*rot_px([(364.5 + 2.2 * i, 41.0)], HAMMER_PIVOT, HAMMER_COCK_DEG)[0])
-            ang = math.radians(-HAMMER_COCK_DEG + 8)
-            hs.cut(sp, hs.box(f"spur_groove{i}", (0.0008, 0.016, 0.0016), (x, 0, z), (0, ang, 0)))
-    finish(sp, M_BLUED, bevel=0.0005)
+    # Follow the curved crown of the spur so all five cuts meet the surface.
+    for i, py in enumerate((42.26, 41.9, 41.56, 41.38, 41.86)):
+        x, z = P(*rot_px([(364.5 + 2.2 * i, py)], HAMMER_PIVOT, HAMMER_COCK_DEG)[0])
+        ang = math.radians(-HAMMER_COCK_DEG + (8 if i > 2 else -8))
+        hs.cut(sp, hs.box(f"spur_groove{i}", (0.00087, 0.016, 0.00175), (x, 0, z), (0, ang, 0)))
+    finish(sp, M_SCREW, bevel=0.0002)
     part("body")
 
 
@@ -629,7 +645,10 @@ def fore_body(x, y, z):
     d = rinter(d, np.maximum(F32(FORE_X0) - x, x - F32(FORE_X1)), 0.0016)
     # The barrel channel: the fore-end hugs the barrel's lower half.
     rb = np.interp(x, [PX(497), PX(560), PX(620), PX(700)], [0.0112, 0.0104, 0.0093, 0.0084]).astype(np.float32)
-    return np.maximum(d, -(np.sqrt(y * y + z * z) - rb - F32(0.0003)))
+    # Keep the lip on the high sculpt. A vertical opening on the low avoids
+    # pinching the thin edge into a second shell when the barrel tapers.
+    height = z if hi() else np.minimum(z, 0)
+    return np.maximum(d, -(np.sqrt(y * y + height * height) - rb - F32(0.0003)))
 
 
 def fore_model():
@@ -639,7 +658,9 @@ def fore_model():
     def detail(fv, x, y, z):
         for px in MLOK_X:
             fv = carve(fv, seg_sdf(x, z, P(px - 12.5, 76.0), P(px + 12.5, 76.0), 0.0035), 0.0026)
-        return carve(fv, np.abs(poly_sdf(x, z, FORE_PANEL)) - F32(0.0006), 0.0005)
+        if hi():
+            return carve(fv, np.abs(poly_sdf(x, z, FORE_PANEL)) - F32(0.0006), 0.0005)
+        return fv
     m.fn(FORE_LO, FORE_HI, detail)
     return m
 
@@ -1023,6 +1044,16 @@ def render_overlay(path):
               f"photo-only {(photo & ~model).sum()}, model-only {(model & ~photo).sum()}")
 
 
+def closeup(p, normal, name):
+    if name == "screw_blued" and -.06 < p.x < .105:
+        return 2.05
+    if name == "blued_steel" and -.047 < p.x < .12 and p.z > -.04:
+        return 1.52
+    if name in ("black_synthetic", "synthetic_stipple") and -.143 < p.x < -.031:
+        return 1.42
+    return 1.
+
+
 # ---------------------------------------------------------------- run
 if args.fast:
     args.samples = min(args.samples, 24)
@@ -1054,21 +1085,20 @@ if args.from_gltf:
 elif args.out:
     high = build(hs.HIGH, "governor_high")
     low = build(hs.LOW, "governor_low")
+    bakeutil.clean_low(low, tolerance=1.e-6)
     bakeutil.unwrap(low, boost={M_BLUED.name: 1.3, M_BARREL.name: 1.0, M_SYNTH.name: 0.95, M_STIPPLE.name: 1.0,
                                 M_RUBBER.name: 0.8, M_STEEL.name: 1.3, M_SCREW.name: 1.4, M_DARK.name: 0.4,
                                 M_BRASS.name: 1.2, M_LEAD.name: 1.0, M_MARK.name: 1.6, M_FIBER_R.name: 1.0,
                                 M_FIBER_G.name: 1.0},
-                    angle_deg=35.0)
+                    angle_deg=35.0, margin=.00165, closeup=closeup)
     tex_dir = os.path.join(os.path.dirname(os.path.abspath(args.out)), "textures")
     explode(high, 1)
     explode(low, 1)
-    tex = bakeutil.bake_textures(high, low, MATERIALS, args.tex, tex_dir, "governor", cage=0.0015, ray=0.005,
-                                 ao_distance=0.025, grime=0.35, log=print)
+    tex = bakeutil.bake_finished(high, low, MATERIALS, args.tex, tex_dir, "governor",
+                                 os.path.join(HERE, "finish.py"), args.maps, spread=EXPLODE.values(),
+                                 cage=0.0015, ray=0.005)
     bpy.data.objects.remove(high)
     explode(low, -1)
-    em = tex["emission"]
-    em.scale(args.emission_size, args.emission_size)
-    em.save()
     bakeutil.apply_baked_material(low, tex, "governor", emission_strength=4.0)
     objs = split_parts(low)
     export(list(objs.values()), args.out)

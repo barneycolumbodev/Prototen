@@ -1,4 +1,4 @@
-"""Fit the Five-seveN's sight inserts and Fire-Control Link rear plate.
+"""Fit the Five-seveN's Fire-Control Link rear plate.
 
 Called after build.py's bake. The fittings use swatches of the slide's own
 baked colour, ORM and emission maps, so the whole slide stays one surface.
@@ -41,7 +41,6 @@ def swatches(folder):
         "rim": (132, 134, 137, 253, 78, 245),
         "plate": (67, 68, 72, 246, 131, 168),
         "well": (30, 30, 31, 150, 130, 232),
-        "paint": (184, 186, 190, 253, 110, 43),
         "signal": (255, 182, 69, 240, 110, 0),
     }.items():
         lit = (255, 172, 68) if key == "signal" else (0, 0, 0)
@@ -87,14 +86,6 @@ def hardware(palette):
         for r, offset, key in radii:
             shape = [(z + r*np.cos(a), y + r*np.sin(a)) for a in angles]
             prev = profile(lambda h: plane(h) - offset, shape, key, prev)
-
-    # Ceramic light wells. The amber front is deliberately distinct from
-    # the two off-white rear dots. Keep the U notch and blade silhouette clear.
-    for side in (-1, 1):
-        round_cap(lambda h: -91.06, 14.59, side * 4.1,
-                  [(1.0, .18, "paint"), (1.27, .29, "plate"), (1.46, -.38, "rim")])
-    round_cap(lambda h: 85.42 + .33*(h-15), 15, 0,
-              [(.98, .25, "signal"), (1.2, .36, "well"), (1.35, -.20, "rim")])
 
     def plane(h):
         return -100.0 + .275 * h

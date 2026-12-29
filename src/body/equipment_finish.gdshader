@@ -5,6 +5,7 @@ render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_lambert, specular_s
 
 // Weapon atlas or an unbaked mechanical part with the player's livery.
 uniform bool baked = false;
+uniform float steel_contrast = 0.0;
 uniform sampler2D tex_albedo : source_color, hint_default_white, filter_linear_mipmap;
 uniform sampler2D tex_orm : hint_default_white, filter_linear_mipmap;
 uniform sampler2D tex_normal : hint_normal, filter_linear_mipmap;
@@ -31,6 +32,7 @@ void fragment() {
 	float metal = metallic;
 	float cavity = 1.0;
 	vec3 reflected_glow = vec3(0.0);
+	RADIANCE = vec4(0.0);
 	NORMAL_MAP = vec3(0.5, 0.5, 1.0);
 	if (baked) {
 		vec3 orm = texture(tex_orm, UV).rgb;
@@ -39,6 +41,25 @@ void fragment() {
 		metal *= orm.b;
 		cavity = orm.r;
 		NORMAL_MAP = texture(tex_normal, UV).rgb;
+		if (steel_contrast > 0.0) {
+			// The sky panorama has a uniform grey floor and misses the hands.
+			// Approximate their occlusion in the bright metal only. Fit the
+			// falloff to the 629 photo's cylinder, but follow the reflected
+			// ray so the band of light travels as the gun rolls.
+			float steel = smoothstep(0.83, 0.97, metal) * (1.0 - smoothstep(0.1, 0.28, finish.r - finish.b));
+			steel *= steel_contrast * (1.0 - smoothstep(0.35, 0.5, rough));
+			vec2 xy = NORMAL_MAP.rg * 2.0 - 1.0;
+			vec3 n = normalize(mat3(TANGENT, BINORMAL, NORMAL) * vec3(xy, sqrt(max(0.0, 1.0 - dot(xy, xy)))));
+			vec3 ray = reflect(-VIEW, n);
+			float up = (INV_VIEW_MATRIX * vec4(mix(ray, n, 0.53), 0.0)).y;
+			float ground = 1.0 - smoothstep(-0.42, 0.09, up);
+			float sky = smoothstep(0.16, 0.66, up);
+			float hand = smoothstep(0.65, 0.99, ray.z) * (1.0 - smoothstep(-0.24, 0.28, up));
+			float shade = max(max(ground * 0.98, sky * 0.88), hand * 0.82) * steel;
+			RADIANCE = vec4(vec3(0.005, 0.008, 0.012), shade);
+			cavity *= 1.0 - 0.63 * shade;
+			finish *= mix(vec3(1.0 + 0.1 * steel), vec3(0.46, 0.51, 0.56), shade);
+		}
 		if (any(greaterThan(lamp, vec3(0.0)))) {
 			reflected_glow = texture(tex_emission, UV).rgb * lamp;
 		}
