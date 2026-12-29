@@ -21,6 +21,7 @@ attack_dog_weight = 0.0
 flamer_weight = 0.08
 bruiser_weight = 0.12
 grenadier_weight = 0.06
+sandbox_extra_weight = 0.08
 mg42_team_weight = 0.05
 kite_weight = 0.05
 hornet_weight = 0.02

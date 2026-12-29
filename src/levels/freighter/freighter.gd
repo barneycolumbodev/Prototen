@@ -74,7 +74,7 @@ func _on_spawner(spawner: RollingSpawner) -> void:
 	if spawner is SurvivalDirector:
 		return
 	spawner.spawned.connect(func(e: Enemy) -> void:
-		if spawner.spawned_total == 1 and e.config.officer:
+		if spawner.spawned_total == 1 and e.config.officer and not e.boss:
 			_mark_broker(e))
 
 

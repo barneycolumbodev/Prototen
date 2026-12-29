@@ -163,7 +163,10 @@ func _process(delta: float) -> void:
 		return
 	var real: float = TimeControl.real_delta(delta)
 	if not running:
-		if not is_instance_valid(boss) or not boss.boss or not boss.boss.is_down():
+		if not is_instance_valid(boss):
+			queue_free()  # a Sandbox restart cleared the kneeling boss
+			return
+		if not boss.boss or not boss.boss.is_down():
 			prompt = false
 			return
 		prompt = can_start()

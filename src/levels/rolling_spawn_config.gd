@@ -37,6 +37,8 @@ extends Resource
 ## Hornet (two switched Glocks, low and close).
 @export var kite_weight: float = 0.0
 @export var hornet_weight: float = 0.0
+## Regular enemies added by hand to a Sandbox map that doesn't normally send them.
+@export_range(0.01, 1.0) var sandbox_extra_weight: float = 0.08
 ## One HK-09 in the opening group, then at least this many arrivals apart.
 ## Zero leaves the chassis out of this roster.
 @export var hunter_interval: int = 0
@@ -90,3 +92,23 @@ func pick_role(r: float) -> String:
 		if x < 0.0:
 			return names[i]
 	return "red_pole"
+
+
+## Keep the map's relative odds among enabled enemies. With only one free
+## place a two-person team must wait, even when it is the only choice.
+func pick_allowed(roles: Array[String], rng: RandomNumberGenerator, room_for_team: bool) -> String:
+	if roles.is_empty() or (not room_for_team and roles.size() == 1 and roles[0] == "mg42_gunner"):
+		return ""
+	var weights := _weights()
+	var choices: PackedFloat32Array = []
+	for role: String in roles:
+		var i := PICKED.find(role)
+		var weight := weights[i] if i >= 0 else 0.0
+		if role == "red_pole":
+			weight = red_pole_weight
+		if weight == 0.0:
+			weight = sandbox_extra_weight
+		if role == "mg42_gunner" and not room_for_team:
+			weight = 0.0
+		choices.append(weight)
+	return roles[rng.rand_weighted(choices)]

@@ -32,6 +32,7 @@ var hunter: HunterKiller
 var _next_hunter: int
 var _hunter_role: String
 var _turn := HunterKiller.AIR_ROLE
+var _roster: SandboxRoster
 ## Most dead dogs left lying about (oldest go first).
 const MAX_DOG_BODIES: int = 4
 ## One draw for every man's contact shadow.
@@ -75,6 +76,9 @@ func use_seed(value: int) -> void:
 func start() -> void:
 	if running:
 		return
+	_roster = null if BenchFight.wanted_on(level.scene_file_path) else Settings.sandbox_roster
+	if _roster and _roster.roles.is_empty():
+		return
 	running = true
 	_build_squad()
 	kills = 0
@@ -86,6 +90,14 @@ func start() -> void:
 	_queue = config.start_count
 	# The first wave: enough of each role in the oven for the opening spawns.
 	var roles: Array[String] = config.men()
+	if _roster:
+		if _roster.regular.is_empty():
+			_queue = int(not _roster.bosses.is_empty()) + int(not _roster.robots.is_empty())
+		roles = _roster.regular.duplicate()
+		roles.erase(AttackDog.ROLE)
+		if "mg42_gunner" in roles:
+			roles.append("mg42_loader")
+		roles.append_array(_roster.bosses)
 	AttackDog.prefetch()
 	_warm_up(roles)
 	for role: String in roles:
@@ -124,6 +136,8 @@ func _build_squad() -> void:
 func stop() -> void:
 	running = false
 	_clear_reserve()
+	_looks.clear()
+	_pack_left = 0
 	_emitted_kills = -1
 	_emitted_left = -1
 	for e: Enemy in enemies:
@@ -198,7 +212,10 @@ func _process(delta: float) -> void:
 	if not running:
 		return
 	var fighters: int = fighting()
-	if wants_batch(fighters, _queue, config):
+	if _roster and _roster.regular.is_empty():
+		# With no escorts there is only one living slot of each kind.
+		_queue = int(_boss_due()) + int(_robot_due())
+	elif wants_batch(fighters, _queue, config):
 		_queue = config.batch
 		_pack_left = 0  # a batch is a pack of its own
 		_timer = minf(_timer, 0.8)
@@ -207,17 +224,20 @@ func _process(delta: float) -> void:
 		if _timer <= 0.0 and alive() < config.max_alive:
 			var role := _next_role()
 			var tall := role in HunterKiller.ROLES
-			var i := pick_spawn(true, tall)
+			var i := pick_spawn(true, tall) if not role.is_empty() else -1
 			if i < 0 and tall:
-				role = config.pick_role(_rng.randf())
-				i = pick_spawn()
+				role = _regular_role()
+				if not role.is_empty():
+					i = pick_spawn()
 			if i >= 0:
-				if role == "mg42_gunner" and (_queue < 2 or alive() + 2 > config.max_alive):
+				if not _roster and role == "mg42_gunner" and (_queue < 2 or alive() + 2 > config.max_alive):
 					role = "gunman"
 				_spawn_role(role, spawn_points[i])
 				fighters = fighting()
 				_queue -= 2 if role == "mg42_gunner" else 1
 				_timer = config.spawn_gap
+			elif role.is_empty() and _queue == 1 and _roster and not _roster.regular.is_empty():
+				_queue = 0  # a team cannot fill the last place on its own
 			else:
 				_timer = 0.3  # nowhere hidden right now: try again shortly
 	_stock_up()
@@ -226,10 +246,38 @@ func _process(delta: float) -> void:
 
 func _next_role() -> String:
 	if spawned_total == 0:
-		return config.opening_role(_rng.randf())
+		var opener := config.opening_role(_rng.randf())
+		if not _roster or (opener in _roster.regular and opener != "mg42_gunner"):
+			return opener
+	if _roster:
+		if _boss_due():
+			return _roster.bosses[_rng.randi_range(0, _roster.bosses.size() - 1)]
+		if _robot_due():
+			if _hunter_role not in _roster.robots:
+				return _roster.robots[_rng.randi_range(0, _roster.robots.size() - 1)]
+			return _hunter_role
+		return _regular_role()
 	if _next_is_hunter():
 		return _hunter_role
-	return config.pick_role(_rng.randf())
+	return _regular_role()
+
+
+func _regular_role() -> String:
+	if not _roster:
+		return config.pick_role(_rng.randf())
+	return config.pick_allowed(_roster.regular, _rng, _queue >= 2 and alive() + 2 <= config.max_alive)
+
+
+func _boss_due() -> bool:
+	return not _roster.bosses.is_empty() and not get_tree().has_group(&"boss") and not get_tree().has_group(&"boss_cinematic")
+
+
+func _robot_due() -> bool:
+	if _roster.robots.is_empty():
+		return false
+	if _roster.regular.is_empty():
+		return not _hunter_alive() and _navigation_ready()
+	return _next_is_hunter()
 
 
 func _emit(fighters: int = -1) -> void:
@@ -287,11 +335,13 @@ func pick_spawn(for_pack: bool = true, tall: bool = false) -> int:
 
 
 func _next_is_hunter() -> bool:
+	return config.hunter_interval > 0 and spawned_total >= _next_hunter and not _hunter_alive() and _navigation_ready()
+
+
+func _navigation_ready() -> bool:
 	# The async navigation bake can still be moving disconnected starts
 	# onto walkable ground. Leave the Hunter due until its route is ready.
-	if level is ChinatownMap and (level as ChinatownMap).spawns_fixed < 0:
-		return false
-	return config.hunter_interval > 0 and spawned_total >= _next_hunter and not _hunter_alive()
+	return not (level is ChinatownMap) or (level as ChinatownMap).spawns_fixed >= 0
 
 
 ## The next machine: ground and air take turns, and now and then the heavy
@@ -431,7 +481,7 @@ func _spawn(role: String, at: Vector3) -> Enemy:
 	e.face(atan2(to.x, to.z))
 	e.awareness = config.arrival_awareness
 	e.last_known = player.global_position + Vector3(_rng.randf_range(-4, 4), 0, _rng.randf_range(-4, 4))
-	e._enter(Enemy.State.ALERT)
+	e._enter(Enemy.State.COMBAT if e.boss else Enemy.State.ALERT)
 	blobs.track(e)
 	e.died.connect(func(_x: Enemy) -> void:
 		kills += 1
