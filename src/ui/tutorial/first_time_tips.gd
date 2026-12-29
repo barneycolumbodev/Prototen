@@ -9,14 +9,14 @@ extends Node
 ##
 ## Pause → Preferences → "Show first-time tips again" brings them all back.
 
-## id → [title, text]. Button names as on the pad (CLAUDE.md §9.4).
+## id → [title, text]. Button names as on the pad by default (Glyphs.say).
 const TIPS: Dictionary[StringName, Array] = {
 	&"run_start": ["SURVIVAL", "A boss arrives every fifth wave. Clear wave 20 to extract or keep fighting in Endless. Death ends your run."],
-	&"mark_one": ["MK I", "RX-9 is built in on D-pad left. Your starter is on down. Upgrade either at the bench or save your Creds."],
+	&"mark_one": ["MK I", "RX-9 is built in on D-pad left. Your starter is on {active_select_2}. Upgrade either at the bench or save your Creds."],
 	&"last_man": ["LAST HOSTILE", "The last man of a wave is marked on your HUD. Go and get him."],
-	&"drop": ["FIELD TERMINAL", "Your first pick is free. Buy another with Creds or press Y to pin a part for later."],
-	&"new_gun": ["NEW GUN", "Tap Y for your last gun. Hold Y for the wheel: the stick picks a type, the D-pad scrolls."],
-	&"new_active": ["NEW ACTIVE", "D-pad down and right select your two actives. Left selects RX-9. Press LB to use the selected part."],
+	&"drop": ["FIELD TERMINAL", "Your first pick is free. Buy another with Creds or press {menu Y} to pin a part for later."],
+	&"new_gun": ["NEW GUN", "Tap Y for your last gun. Hold Y for the wheel: the {look} picks a type, {active_select_1} and {active_select_3} scroll."],
+	&"new_active": ["NEW ACTIVE", "{active_select_2} and {active_select_3} select your two actives, {active_select_1} the RX-9. Press LB to use the selected part."],
 	&"hatchet": ["HATCHET MAN", "He comes in fast from cover. When the arm goes up, slide out of the chop or hit him first with R3."],
 	&"dog": ["ATTACK DOGS", "They run straight at you and leap. R3 knocks a dog out of the air."],
 	&"flamer": ["FLAMER", "Shoot the can in his hand. It goes up and takes the men near him with it."],

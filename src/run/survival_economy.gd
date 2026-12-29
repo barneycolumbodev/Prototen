@@ -44,6 +44,7 @@ var par_time_sec: float = 60.0
 var boss_killed_this_wave: bool = false
 ## Run-wide totals (for profile meta-progression milestones).
 var run_clinch_snatch_kills: int = 0
+var run_headshot_kills: int = 0
 var run_bosses_executed: int = 0
 
 class WaveBreakdown:
@@ -121,6 +122,7 @@ func record_kill(victim: Node, info: DamageInfo, via_snatch: bool = false, via_d
 	if info:
 		if info.has_flag(DamageInfo.Flags.HEADSHOT):
 			headshot_kills += 1
+			run_headshot_kills += 1
 		if info.has_flag(DamageInfo.Flags.AMBUSH):
 			stealth_kills += 1
 	if via_snatch:

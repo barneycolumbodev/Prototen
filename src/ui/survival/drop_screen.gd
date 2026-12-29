@@ -87,7 +87,7 @@ func _build_cards() -> void:
 		t.custom_minimum_size = Vector2(400, 0)
 		v.add_child(t)
 		v.add_child(RunUi.label(RunUi.tags_text(o.item.tags), 12, RunUi.C_DIM))
-		var body: String = o.item.description()
+		var body: String = Glyphs.say(o.item.description())
 		if o.item.kind() == RunItem.Kind.ACTIVE:
 			body = RunUi.mark_changes(o.item, o.mark - 1 if o.upgrade else 0, o.mark) if o.upgrade else body
 		var d: Label = RunUi.label(body, 16, RunUi.C_TEXT, true)
@@ -105,7 +105,7 @@ func _build_cards() -> void:
 		pc.add_child(v)
 		_row.add_child(pc)
 		_cards.append(pc)
-	_hint.text = "‹  ›    Choose         A    Take" if offers.size() > 1 else "A    Take"
+	_hint.text = Glyphs.hint("‹  ›    Choose         {A}    Take" if offers.size() > 1 else "{A}    Take")
 	_paint()
 
 
@@ -140,10 +140,10 @@ func _input(event: InputEvent) -> void:
 	var handled: bool = true
 	if event.is_action_pressed(&"ui_left"):
 		choose(pick - 1)
-		Sfx.play_ui(&"wheel_tick", -8.0, 0.02)
+		RunUi.tick()
 	elif event.is_action_pressed(&"ui_right"):
 		choose(pick + 1)
-		Sfx.play_ui(&"wheel_tick", -8.0, 0.02)
+		RunUi.tick()
 	elif event.is_action_pressed(&"ui_accept"):
 		take()
 	else:

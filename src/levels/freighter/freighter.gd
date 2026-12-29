@@ -79,7 +79,7 @@ func _on_spawner(spawner: RollingSpawner) -> void:
 
 
 func _start_game(survival_mode: bool = false) -> void:
-	super._start_game(survival_mode)
+	await super._start_game(survival_mode)
 	if CaptureDirector.is_capturing() or not LoadoutStore.enabled() or BenchFight.wanted_on(scene_file_path):
 		return
 	_report = CanvasLayer.new()

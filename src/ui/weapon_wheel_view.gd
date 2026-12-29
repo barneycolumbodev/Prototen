@@ -27,6 +27,7 @@ func _ready() -> void:
 	add_to_group(&"weapon_wheel")
 	resized.connect(queue_redraw)
 	Settings.hud_insets_changed.connect(queue_redraw)
+	Settings.prompts_changed.connect(queue_redraw)
 
 
 func _process(_delta: float) -> void:
@@ -123,7 +124,7 @@ func _draw() -> void:
 	var pick_i := clampi(weapon.wheel_pick, 0, weapon.slots.size() - 1)
 	var pick: WeaponData = weapon.slots[pick_i].data
 	var loaded := weapon.slots[pick_i].mechanism.loaded()
-	var status := "IN HAND" if pick_i == weapon.current else "RELEASE Y TO EQUIP"
+	var status := "IN HAND" if pick_i == weapon.current else Glyphs.say("RELEASE {switch_weapon} TO EQUIP").to_upper()
 	_centered(FACE, c + Vector2(0, -60), status, 15, amber)
 	_centered(FACE, c + Vector2(0, -18), pick.display_name, 25, paper)
 	_centered(ThemeDB.fallback_font, c + Vector2(0, 6), pick.caliber, 15, steel)
@@ -131,10 +132,17 @@ func _draw() -> void:
 			Color(Instrument.SEA if loaded else Instrument.ALERT, a))
 	var in_cat: Array[int] = weapon.wheel_guns(weapon.wheel_category)
 	if in_cat.size() > 1:
-		var hint := "D-PAD    %d / %d" % [in_cat.find(pick_i) + 1, in_cat.size()]
+		var hint := "%s    %d / %d" % [_scroll_keys(), in_cat.find(pick_i) + 1, in_cat.size()]
 		_centered(FACE, c + Vector2(0, 74), hint, 16, amber)
 		for side: float in [-1.0, 1.0]:
 			_chevron(c + Vector2(side * 52.0, 68), side, amber)
+
+
+## The two buttons that scroll a category: the D-pad unless they were moved.
+static func _scroll_keys() -> String:
+	var back := Glyphs.of(&"active_select_1")
+	var on := Glyphs.of(&"active_select_3")
+	return "D-PAD" if back.begins_with("D-pad") and on.begins_with("D-pad") else ("%s / %s" % [back, on]).to_upper()
 
 
 ## A small arrow pointing left (side -1) or right (+1).

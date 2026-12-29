@@ -80,7 +80,7 @@ func shot_limit() -> int:
 func hud_name() -> String:
 	if not is_running():
 		return data.short_name
-	return "%s   %d/%d   %s" % [data.short_name, caught, shot_limit(), "DRIVING" if driving else "LB  PUSH  %.1fs" % remaining]
+	return "%s   %d/%d   %s" % [data.short_name, caught, shot_limit(), "DRIVING" if driving else Glyphs.say("LB  PUSH  %.1fs") % remaining]
 
 
 func _plant() -> bool:

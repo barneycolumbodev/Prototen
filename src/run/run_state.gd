@@ -77,6 +77,10 @@ var wave: int = 0
 var victory: bool = false
 var endless: bool = false
 var kills: int = 0
+## For the results screen: how long it took, what ended it, the best on this map before it.
+var seconds: float = 0.0
+var killed_by: KillReport
+var best_before: RunProfile.MapRecord
 var drops: int = 0
 ## What was taken, in order (the run-over screen).
 var history: Array[String] = []

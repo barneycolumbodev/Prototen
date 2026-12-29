@@ -5,6 +5,7 @@ extends CanvasLayer
 ## a line or two of text, a checklist, and a bar along the bottom. It never
 ## takes input and never pauses anything: it sits clear of the debug numbers
 ## (top left), the wave banner (top centre) and the health and ammo (bottom).
+## Its text names the default buttons; Glyphs.say() turns them into today's.
 
 const W: float = 420.0
 const MARGIN: float = 24.0
@@ -57,6 +58,7 @@ class CheckRow:
 
 	func display(text: String, done: bool, accent: Color) -> void:
 		_label.text = text
+		_label.add_theme_font_size_override("font_size", HudStyle.px(16))
 		_label.add_theme_color_override("font_color", accent if done else RunUi.C_TEXT)
 		_done = done
 		_tint = accent
@@ -100,7 +102,7 @@ func _ready() -> void:
 	_checks.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_checks.add_theme_constant_override("separation", 1)
 	v.add_child(_checks)
-	_hint = RunUi.label("", 14, RunUi.C_WARN, true)
+	_hint = RunUi.label("", 16, RunUi.C_WARN, true)
 	v.add_child(_hint)
 	_bar_back = ColorRect.new()
 	_bar_back.color = Color(RunUi.C_DIM.r, RunUi.C_DIM.g, RunUi.C_DIM.b, 0.25)
@@ -112,7 +114,17 @@ func _ready() -> void:
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar_back.add_child(_bar)
 	_panel.modulate.a = 0.0
+	Settings.prompts_changed.connect(refresh)
+	Settings.changed.connect(_resize)
+	_resize()
 	refresh()
+
+
+## Larger HUD text (docs/polish-plan.md F4).
+func _resize() -> void:
+	_heading.add_theme_font_size_override("font_size", HudStyle.px(16))
+	_body.add_theme_font_size_override("font_size", HudStyle.px(16))
+	_hint.add_theme_font_size_override("font_size", HudStyle.px(14))
 
 
 ## Shows the card with what's set now (fades in if it was hidden).
@@ -140,7 +152,7 @@ func refresh() -> void:
 	_heading.text = heading
 	_heading.add_theme_color_override("font_color", accent)
 	_title.text = title
-	_body.text = body
+	_body.text = Glyphs.say(body)
 	_body.visible = body != ""
 	# One row per check: done in the accent, still to do in white.
 	while _checks.get_child_count() < checks.size():
@@ -152,9 +164,9 @@ func refresh() -> void:
 			continue
 		var done: bool = checks[i][1]
 		var text: String = checks[i][0]
-		row.display(text, done, accent)
+		row.display(Glyphs.say(text), done, accent)
 	_checks.visible = not checks.is_empty()
-	_hint.text = hint
+	_hint.text = Glyphs.say(hint)
 	_hint.visible = hint != ""
 	_bar_back.visible = progress >= 0.0
 	_bar.color = accent
@@ -166,9 +178,9 @@ func _process(delta: float) -> void:
 		return
 	var vp: Vector2 = get_viewport().get_visible_rect().size
 	var wheel := get_tree().get_first_node_in_group(&"weapon_wheel") as WeaponWheelView
-	var width := W
+	var width := W * HudStyle.text
 	if wheel and wheel.is_visible_in_tree():
-		width = clampf(WeaponWheelView.side_width(vp, Settings.hud_insets.z), 218.0, W)
+		width = clampf(WeaponWheelView.side_width(vp, Settings.hud_insets.z), 218.0, width)
 	_panel.size = Vector2(width, 0)
 	var meter: Control = get_tree().get_first_node_in_group(&"reload_meter") as Control
 	var offset: float = meter.size.y + 8.0 if meter and meter.is_visible_in_tree() else 0.0

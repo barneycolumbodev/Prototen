@@ -6,11 +6,12 @@
 script = ExtResource("1")
 id = &"street"
 room_size = 0.42
-damping = 0.45
-predelay_msec = 28.0
+damping = 0.55
+predelay_msec = 95.0
 spread = 1.0
-hipass = 0.05
-echo_db = -10.0
-tail_db = -8.0
+hipass = 0.04
+flutter = 0.2
+echo_db = -13.0
+tail_db = -9.0
 outside_db = 0.0
 concrete = &"concrete_wet"

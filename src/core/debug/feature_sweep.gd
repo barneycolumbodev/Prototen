@@ -279,5 +279,5 @@ func _show() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _layer and _layer.visible and event.is_action_pressed(&"pause"):
+	if _layer and _layer.visible and InputBindings.menu_pressed(event, &"pause"):
 		_layer.visible = false

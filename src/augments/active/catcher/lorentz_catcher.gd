@@ -230,7 +230,7 @@ class CatchView:
 		else:
 			_text(Vector2(0, vp.y - 98), ("FULL  %d / %d" if full else "CAUGHT  %d / %d") % [n, cap], vp.x, 18, col)
 		if p.mode == LorentzCatcher.Mode.CATCHING:
-			_text(Vector2(0, vp.y - 76), "LET GO OF LB TO THROW THEM BACK", vp.x, 12, Color(1, 1, 1, 0.8 * a))
+			_text(Vector2(0, vp.y - 76), Glyphs.say("LET GO OF LB TO THROW THEM BACK"), vp.x, 12, Color(1, 1, 1, 0.8 * a))
 		var w: float = 220.0 * clampf(p.charge_fraction(), 0.0, 1.0)
 		draw_rect(Rect2(mid.x - 110.0, 58.0, 220.0, 3.0), Color(0, 0, 0, 0.4 * a))
 		draw_rect(Rect2(mid.x - w * 0.5, 58.0, w, 3.0), Color(gc, a))

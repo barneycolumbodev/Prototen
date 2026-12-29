@@ -11,8 +11,6 @@ extends Node
 
 const USE: StringName = &"active_use"
 const SELECT: Array[StringName] = [&"active_select_1", &"active_select_2", &"active_select_3"]
-## Short labels for each slot's D-pad direction.
-const SLOT_NAMES: Array[String] = ["D-LEFT", "D-DOWN", "D-RIGHT"]
 const SLOT_ARROWS: Array[String] = ["<", "v", ">"]
 
 signal selected_changed(slot: int)
@@ -32,6 +30,16 @@ var _recon_layer: CanvasLayer
 var hud: AugmentHud
 ## The body-status screen (View button).
 var status: BodyStatus
+
+
+## "LEFT", "DOWN" or "RIGHT", or the button that picks this slot now ("" for none).
+static func pick_name(slot: int) -> String:
+	return Glyphs.of(SELECT[slot - 1]).trim_prefix("D-pad ").to_upper() if slot in [1, 2, 3] else ""
+
+
+## "LB, D-pad down": what picks and what fires this slot now.
+static func slot_key(slot: int) -> String:
+	return "%s, %s" % [Glyphs.of(USE), Glyphs.of(SELECT[slot - 1])]
 
 
 func _ready() -> void:

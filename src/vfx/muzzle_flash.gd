@@ -1,7 +1,11 @@
 extends MeshInstance3D
 ## Two lateral gas jets and a crown across the bore, in a single draw.
-## The crown stays visible looking down the barrel from either direction.
+## The crown stays visible looking down the barrel from either direction, and
+## a halo round them faces the eye (docs/design.md §6.2).
 ## Each flash owns its clock so death or a change of weapon can't strand it.
+
+## The halo's width (m) on a flash of size 1.
+const HALO: float = 0.52
 
 static var _geometry: ArrayMesh
 var _material: ShaderMaterial
@@ -58,7 +62,7 @@ func _process(delta: float) -> void:
 static func _build_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# UV.x is 0..1 along the lateral jets and 2..3 on the crown.
+	# UV.x is 0..1 along the lateral jets, 2..3 on the crown, 4..5 on the halo.
 	for i: int in 3:
 		var side: Vector3 = Vector3.UP if i == 0 else Vector3.BACK
 		for uv: Vector2 in [Vector2.ZERO, Vector2.DOWN, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.RIGHT]:
@@ -68,4 +72,7 @@ static func _build_mesh() -> ArrayMesh:
 			else:
 				st.set_uv(uv)
 				st.add_vertex(Vector3.RIGHT * uv.x * 0.21 + side * (uv.y - 0.5) * 0.148)
+	for uv: Vector2 in [Vector2.ZERO, Vector2.DOWN, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.RIGHT]:
+		st.set_uv(uv + 4.0 * Vector2.RIGHT)
+		st.add_vertex(Vector3(0.05, (uv.x - 0.5) * HALO, (uv.y - 0.5) * HALO))
 	return st.commit()

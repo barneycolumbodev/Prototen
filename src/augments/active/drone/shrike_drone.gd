@@ -108,7 +108,7 @@ class DroneView:
 		var range_m: float = drone.body.link_range_m() if drone.body else 0.0
 		var top: String = "SD-3 SHRIKE    LINK %d%%    %.0f / %.0f m    BATTERY %.0f s" % [roundi(drone.link * 100.0), drone.distance, range_m, maxf(drone.battery, 0.0)]
 		draw_string(font, Vector2(0, 46), top, HORIZONTAL_ALIGNMENT_CENTER, vp.x, 16, c)
-		draw_string(font, Vector2(0, vp.y - 30), "RT  DETONATE      LB  CUT LINK      A / B  CLIMB / SINK", HORIZONTAL_ALIGNMENT_CENTER, vp.x, 14, Color(c, 0.75))
+		draw_string(font, Vector2(0, vp.y - 30), Glyphs.say("RT  DETONATE      LB  CUT LINK      {jump} / {slide}  CLIMB / SINK"), HORIZONTAL_ALIGNMENT_CENTER, vp.x, 14, Color(c, 0.75))
 		if drone._alarm > 0.0:
 			draw_string(font, Vector2(0, 84), "BODY UNDER FIRE", HORIZONTAL_ALIGNMENT_CENTER, vp.x, 22, Color(1.0, 0.25, 0.2, 0.6 + 0.4 * sin(TimeControl.now_ms() * 0.02)))
 		if drone.link < 0.35:

@@ -111,6 +111,7 @@ func _on_state_changed(s: State) -> void:
 
 func _on_blend(a: float) -> void:
 	rig.seek(arm_blend(a))
+	rig.extra.origin = cfg.mast_from * (1.0 - smoothstep(0.0, 0.35, arm_blend(a)))
 	if _glow:
 		_glow.emission_energy_multiplier = cfg.glow_idle * arm_blend(a)
 

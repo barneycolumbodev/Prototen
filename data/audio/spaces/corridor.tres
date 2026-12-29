@@ -6,11 +6,12 @@
 script = ExtResource("1")
 id = &"corridor"
 room_size = 0.1
-damping = 0.38
-predelay_msec = 4.0
-spread = 0.3
-hipass = 0.18
-echo_db = -3.0
+damping = 0.12
+predelay_msec = 6.0
+spread = 0.25
+hipass = 0.24
+flutter = 0.42
+echo_db = -1.2
 tail_db = -18.0
 outside_db = -14.0
 concrete = &"concrete"

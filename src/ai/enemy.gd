@@ -2645,6 +2645,7 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot", attac
 		var heavy: float = clampf(hit.damage.impulse, 4.0, 40.0) * (hit.weapon.ragdoll_push if hit.weapon else 1.0)
 		impulse = (hit.direction * heavy * 1.4 + Vector3.UP * heavy * 0.15) * TimeControl.impact_multiplier()
 		point = hit.point
+	var was_down: bool = body.ragdolling
 	if tumble.is_loose():
 		# In the air or on the floor already: he goes on as he was, dead.
 		tumble.on_death()
@@ -2660,6 +2661,8 @@ func die(hit: BallisticHit, zone: StringName, cause: StringName = &"shot", attac
 		if hit.weapon.kill_pitch > 0.0:
 			var back := -global_basis.z
 			body.buckle_knee(back, pitch * back.dot(away))
+	elif cause == &"shot" and not was_down:
+		DeathStart.begin(body, hit, zone, velocity)
 	if arrows:
 		arrows.on_death()
 	body.ragdoll_frozen.connect(_on_frozen, CONNECT_ONE_SHOT)
@@ -2728,6 +2731,7 @@ func _on_shot_heard(shooter: Node, origin: Vector3, _dir: Vector3) -> void:
 	if not remote_blast and p and p.weapon() and p.weapon().data and p.weapon().data.flash_scale < 0.5:
 		range_m *= config.suppressed_hearing  # suppressed guns
 	if global_position.distance_to(origin) < range_m:
+		_glance_at(origin, EnemyLife.SET.look_at_noise)
 		last_known = origin
 		awareness = maxf(awareness, 0.8)
 		if state == State.IDLE:
@@ -2739,10 +2743,17 @@ func _on_blast_heard(_source: Node, at: Vector3, loudness: float) -> void:
 		return
 	var range_m: float = maxf(config.hearing_range, loudness)
 	if global_position.distance_to(at) < range_m:
+		_glance_at(at, EnemyLife.SET.look_at_noise)
 		last_known = at
 		awareness = maxf(awareness, 0.85)
 		if state == State.IDLE:
 			_enter(State.ALERT)
+
+
+## The eyes are quicker than the rest of him (EnemyLife; only drawn).
+func _glance_at(at: Vector3, seconds: float, anyway: bool = false) -> void:
+	if body.drawn and body.drawn.life:
+		body.drawn.life.look(at, seconds, anyway)
 
 
 ## A friend went down where this one could see it.
@@ -2752,6 +2763,7 @@ func on_ally_down(where: Vector3, gory: bool, officer: bool) -> void:
 	var d: float = global_position.distance_to(where)
 	if d > 20.0:
 		return
+	_glance_at(where + Vector3.UP * 0.6, EnemyLife.SET.look_at_fallen, true)
 	morale -= (0.12 + (0.12 if gory else 0.0)) * (1.0 - d / 25.0) + (0.25 if officer else 0.0)
 	last_known = where if last_known == Vector3.INF else last_known
 	awareness = maxf(awareness, 0.7)

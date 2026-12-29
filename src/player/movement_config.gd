@@ -121,6 +121,8 @@ extends Resource
 @export var gun_turn_per_mps: float = 0.55
 @export var gun_rise_per_mps: float = 0.0016
 @export var gun_step_scale: float = 1.6
+## The lag shown by the gun changes at most this fast (m/s per s): thrusters start in one frame.
+@export var gun_lean_slew: float = 160.0
 @export_group("Footsteps (2026-11-17)")
 ## Volume (dB) of a step at a walk; a sprint adds sprint_step_db and the
 ## suit's gear, crouching takes crouch_step_db off. Landing: land_step_db at 8 m/s.
