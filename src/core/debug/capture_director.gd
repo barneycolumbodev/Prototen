@@ -12,7 +12,8 @@ extends Node
 ##   --capture-pause            open the pause menu before shooting
 ##   --capture-tuning           open the gun tuning menu before shooting
 ##   --capture-strike=<frames>  R3 strike, then the active shot that many frames later
-##   --capture-weapon=<name>    put this gun in the player's hands first (display name, "_" for spaces)
+##   --capture-weapon=<name>    put this gun in the player's hands first (display name, "_" for spaces;
+##                              an enemy's you'd snatch by its id: smg, type56, saiga12k, magnum44, m32)
 ##   --capture-ads              hold aim down sights for the active shot
 ##   --capture-views[=<json>]   the map's fixed views instead (FixedViews; tools/views.sh)
 ##   --set=<setting>=<value>    a Settings value for this run only, e.g. --set=picture=1
@@ -62,6 +63,8 @@ func _ready() -> void:
 	# Software rendering is slow: keep captures at full resolution.
 	Settings.adaptive.held = true
 	EffectLoad.on = false
+	if "--capture-reduced-detail" in OS.get_cmdline_user_args():
+		Settings.adaptive.set_reduced_detail(true)
 	DirAccess.make_dir_recursive_absolute(_dir)
 	_run.call_deferred()
 
@@ -111,7 +114,7 @@ func _run() -> void:
 		var player: Player = get_tree().get_first_node_in_group(&"player") as Player
 		if player and not _weapon.is_empty():
 			var w: PlayerWeapon = player.weapon()
-			w.select_now(w.index_of(_weapon))
+			_hand_over(player, w)
 			await _frames(_warmup)
 		if _ads:
 			Input.action_press(&"aim")
@@ -147,8 +150,9 @@ func _capture_views() -> void:
 		if not _only.is_empty() and view_name not in _only.split(","):
 			continue
 		var men: Array[Node] = await FixedViews.place(get_tree(), v, cam)
-		await _frames(FixedViews.SETTLE)
-		FixedViews.hide_hud(get_tree())
+		await _frames(int(FixedViews.num(v, "settle", FixedViews.SETTLE)))
+		if not v.has("hud"):
+			FixedViews.hide_hud(get_tree())
 		RenderingServer.render_loop_enabled = true
 		await _frames(FixedViews.DRAWN)
 		await RenderingServer.frame_post_draw
@@ -170,7 +174,7 @@ func _capture_operative(player: Player, scene_name: String) -> int:
 	player.input_enabled = false
 	if not _weapon.is_empty():
 		var weapon: PlayerWeapon = player.weapon()
-		weapon.select_now(weapon.index_of(_weapon))
+		_hand_over(player, weapon)
 	player.camera().make_current()
 	player.set_view(player.yaw, -Player.PITCH_LIMIT)
 	await _frames(_warmup)
@@ -209,3 +213,15 @@ func _save(file_name: String) -> int:
 func _frames(count: int) -> void:
 	for i: int in count:
 		await get_tree().process_frame
+
+
+func _hand_over(player: Player, w: PlayerWeapon) -> void:
+	if not PlayerSnatch.is_supported(StringName(_weapon)):
+		w.select_named(_weapon)
+		return
+	var prop: SnatchableWeapon = SnatchableWeapon.new()
+	prop.add_child((load(PlayerSnatch.WORLD_SCENES[StringName(_weapon)]) as PackedScene).instantiate())
+	player.get_parent().add_child(prop)
+	prop.configure(StringName(_weapon), null, true)
+	prop.global_position = player.global_position + Vector3.UP
+	player.snatch.script_snatch(prop)

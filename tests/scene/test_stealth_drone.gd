@@ -140,7 +140,7 @@ func test_drone_detonation_preserves_cloak_and_suppressed_fire_costs_less() -> v
 	# Suppressed fire vs loud fire charge cost comparison.
 	var w: PlayerWeapon = player.weapon()
 	var sup_i: int = w.index_of("Five-seveN SR")
-	var loud_i: int = w.index_of("Saiga-12K")
+	var loud_i: int = w.index_of("Mossberg 500")
 	assert_gte(sup_i, 0)
 	assert_gte(loud_i, 0)
 	w.select_now(sup_i)

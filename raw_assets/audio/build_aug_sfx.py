@@ -23,6 +23,7 @@ import os
 import sys
 
 import numpy as np
+from scipy.io import wavfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.argv = sys.argv[:2]
@@ -60,6 +61,21 @@ def tail():
     return base * 0.5 + low * 0.45 + refl
 
 
+def zoom(out, v):
+    """The scope's zoom ring thrown to its stop (docs/design.md 4.10): a greased turn, then the fin's dead stop.
+    Cut from takes already in the game (CREDITS.md): a holster's cloth and a rifle's trigger."""
+    def take(name, start, sec, speed):
+        sr, x = wavfile.read(os.path.join(out, name + ".wav"))
+        x = (x if x.ndim == 1 else x.mean(axis=1)).astype(float) / 32768
+        x = np.interp(np.arange(0, len(x), speed * sr / SR), np.arange(len(x)), x)
+        x = x[int(start * SR):int((start + sec) * SR)]
+        return x / (np.max(np.abs(x)) + 1e-9)
+    turn = w.band(take(f"holster_{1 + v}", 0.0, 0.17, 1.5), 700, 5200)
+    turn = turn / np.max(np.abs(turn)) * np.linspace(0.35, 1.0, len(turn)) ** 1.5
+    stop = w.band(take("fenrir_dry_fire_1", 0.0, 0.08, 1.12 + 0.06 * v), 500, 9000)
+    return w.at(0.30, (0.0, turn * 0.30), (0.150, stop))
+
+
 def write_all():
     out = sys.argv[1] if len(sys.argv) > 1 else "assets/audio/sfx"
     w.OUT = out
@@ -73,6 +89,8 @@ def write_all():
         w.save("aug_tail_1", tail(), -5)
     from build_handling_sfx import action
     action(out, "aug_")
+    for v in (1, 2):
+        w.save(f"aug_zoom_{v}", zoom(out, v), -9)
     print(f"wrote AUG sounds to {out}")
 
 

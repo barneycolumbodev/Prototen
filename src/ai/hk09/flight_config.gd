@@ -32,4 +32,6 @@ extends Resource
 ## One rocket per offset, in metres across and along the line of fire.
 @export var pattern: PackedVector2Array
 @export var reload_seconds: float
+## A pilot's pods come back in this share of it (owner, 2026-12-25: minus 25%).
+@export_range(0.05, 1.0) var pilot_reload: float = 1.0
 @export var warning_seconds: float

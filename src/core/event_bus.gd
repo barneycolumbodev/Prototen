@@ -10,6 +10,9 @@ signal shot_fired(shooter: Node, origin: Vector3, direction: Vector3)
 ## enemies to the blast origin without breaking a remote player's personal cloak.
 @warning_ignore("unused_signal")
 signal blast_heard(source: Node, at: Vector3, loudness: float)
+## Open fire somewhere (an ember, a splash of plasma, a blast): lights unlit fuel within `radius`.
+@warning_ignore("unused_signal")
+signal heat(at: Vector3, radius: float)
 @warning_ignore("unused_signal")
 signal killed(victim: Node, info: DamageInfo)
 @warning_ignore("unused_signal")
@@ -45,7 +48,7 @@ signal slide_impact(enemy: Node, push: float)
 @warning_ignore("unused_signal")
 signal dropkick_impact(enemy: Node, push: float)
 ## The Clinch (docs/design.md §5.7c): a move out of the grip (&"grab",
-## &"collar_check", &"throw", &"overcharge", &"alley_oop", &"spike",
+## &"collar_check", &"throw", &"smash", &"sling", &"overcharge", &"alley_oop", &"spike",
 ## &"launch" (A, off his back), &"grenade", ...),
 ## and a kill out of it (the HUD's hitmarker, Survival's future stats).
 @warning_ignore("unused_signal")

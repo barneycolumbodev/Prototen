@@ -89,3 +89,13 @@ GUT tests for zone lookup, armor/penetration maths and pool caps. Screenshots of
 - Caps now: 768 drops, 40 bursts, 112 + 384 stains, 14 pools, 150 rays a frame. `_splatter()` shares out one tick's pellets and `BloodDrops.crowding()` thins sustained fire; use them for anything new that throws blood per hit.
 - Bleeders (`Enemy._bleeders`) are visual only. Blood loss is `bleed_dps`. A `minor` one is an ordinary wound that spurts for a moment.
 - Captures: `--demo=splatter` on any map with `--fixed-fps 60`. It renders only the frames it saves, which makes it several times faster in the cloud.
+
+## As built (2026-12-27: living ragdolls, slams, dents)
+
+- Design §5.7f. `src/ai/tumble/` (`Tumble` state per Enemy, `RagdollImpacts` contacts, `TumbleConfig`), `src/vfx/body_slam.gd` (sound, dust, blood, mark), `src/vfx/wall_dents.gd` (one MultiMesh). Everything that throws a man goes through `Enemy.send_flying` / `launch` / `clinch_hurl`; don't move his capsule while `tumble.active()`: the bones have him, and setting `global_position` does nothing.
+- A contact at 8 m/s is reported centimetres off the wall's face. Ray back onto the surface before placing anything on it.
+- His arms often land a step or two before his head or chest. Judge a slam over its window (`slam_window`), not on the first contact, in code and in tests.
+- `EnemyBody.flex` takes `delta`: at a fixed share per step, hit-stop and RX-9 made him stiff. Keep it conserving turn, or he glides without tumbling.
+- `BodySlam` and `Tumble` reach maps by group and `call` (doors: `breach_doors`): a typed reference makes a script load cycle.
+- Film before tuning: `-- --demo=tumble:<name>&from=..&every=..` with `--fixed-fps 60`. Clipping into the camera shows only at `every=1`.
+- Repeat a physics test a dozen times before trusting it; several misses here were 1 in 15.

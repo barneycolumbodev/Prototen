@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1")
 threats = PackedStringArray("hatchet_breath", "boss_charge", "boss_swing", "boss_roar", "gx4_shot", "hk09_cannon", "hk09_order", "hk12_swing", "hk12_spool", "jet_dive", "dog_snarl", "flamer_ignite")
-landed = PackedStringArray("impact_flesh", "impact_metal", "gore_sever", "clinch_crunch", "clinch_spike", "clinch_knife", "exec_", "kr5_hit", "mw7_cut", "melee_stick_flesh", "plasma_flesh", "bolt_burst", "sx8_hit", "sx8_cavity", "slagger_impact", "grenade_blast", "explosion", "flamer_can_boom", "boss_pound", "hk12_cannon_shot", "whizz")
+landed = PackedStringArray("impact_flesh", "impact_metal", "arrow_pin", "arrow_flesh", "arrow_rip", "arrow_winch_slam", "gore_sever", "slam_", "clinch_crunch", "clinch_spike", "clinch_knife", "exec_", "kr5_hit", "mw7_cut", "melee_stick_flesh", "plasma_flesh", "bolt_burst", "sx8_hit", "sx8_cavity", "slagger_impact", "grenade_blast", "explosion", "flamer_can_boom", "boss_pound", "hk12_cannon_shot", "whizz")
 threat_lines = PackedStringArray("hatchet_charge", "grenadier_lob", "flamer_spray", "boss_incense_gauss")
 loud = PackedStringArray("grenade_blast", "explosion", "flamer_can_boom", "bolt_burst", "boss_pound")
 roof_db_per_s = 20.0
@@ -26,6 +26,9 @@ voices_per_far_gun = 2
 voices_per_bank = 3
 mouths = 4
 mouth_floor_db = -24.0
+voice_ranges = Vector2(14, 30)
+voice_tokens = Vector3i(2, 1, 1)
+voice_intervals = Vector3(0.8, 1.1, 1.5)
 guns_heard = 2
 guns_near = 12.0
 gun_window = 0.7

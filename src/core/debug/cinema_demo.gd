@@ -3,8 +3,10 @@ extends Node
 ## Contact sheets of the scenes (docs/design.md §5.9), for checking them in
 ## the cloud. Run with Godot's `--fixed-fps 30`:
 ##   `-- --demo=cinema --moves=pistol_chin,shotgun_boot`
-## Options: `--victim=surrender|cower|crawl|gut`, `--gun=<weapon>`,
-## `--blade=hatchet|cleaver`, `--frames=12`, `--cols=4`, `--from=0.0`,
+## With --write-movie, add --reel=1 to log frame ranges instead of sheets.
+## Use --moves=new for 2.5, --moves=all for the whole library.
+## Options: `--body=ghost|default|juggernaut`, `--victim=surrender|cower|crawl|gut`, `--gun=<weapon>`,
+## `--blade=fire_axe|cleaver`, `--frames=12`, `--cols=4`, `--from=0.0`,
 ## `--to=9.0`, `--place=x,y,z,yaw`. Only the pictures it keeps are drawn, so a
 ## scene costs about as many seconds as it has pictures.
 
@@ -41,7 +43,17 @@ func _run() -> void:
 	if room:
 		room.shooting_range.clear_targets()
 	_player.invulnerable = true
-	for id: String in _opt("moves", "pistol_chin").split(","):
+	if _opts.has("reel"):
+		MusicDirector.disarm()
+		AudioServer.set_bus_mute(AudioServer.get_bus_index(&"Music"), true)
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+	var ids: PackedStringArray = _opt("moves", "pistol_chin").split(",")
+	if ids[0] in ["all", "new"]:
+		var reel: Array[ExecMove] = PlayerExecution.moves() if ids[0] == "all" else ExecGrapples.moves() + ExecArsenal.moves()
+		ids.clear()
+		for m: ExecMove in reel:
+			ids.append(m.id)
+	for id: String in ids:
 		await _execution(StringName(id))
 	RenderingServer.render_loop_enabled = true
 	remove_from_group(&"capture_busy")
@@ -56,35 +68,61 @@ func _place() -> Vector4:
 ## The gun each move was made for, by the start of its name.
 const GUNS: Dictionary[String, String] = {
 	"shotgun": "spas12", "rifle": "aug", "long": "aug", "heavy": "mg42", "mg": "mg42", "smg": "mp5",
-	"magnum": "magnum44", "slagger": "slagger", "bolter": "bolter", "amr": "kestrel", "m32": "m32",
+	"magnum": "magnum44", "slagger": "slagger", "bolter": "bolter", "amr": "kestrel", "m32": "m32", "flame": "flamethrower", "ironstave": "ironstave",
 }
 
 
-func _arm(id: StringName) -> void:
+## The game preview and the playback test use the same loadout for a move.
+static func equip(p: Player, id: StringName, opts: Dictionary[String, String] = {}) -> bool:
+	var preset: String = opts.get("body", {&"flash_flurry": "ghost", &"choke_slam": "juggernaut", &"ear_box": "default"}.get(id, ""))
+	if preset != "":
+		var path: String = "res://data/body/loadout_default.tres" if preset == "default" else "res://data/body/presets/%s.tres" % preset
+		if not ResourceLoader.exists(path):
+			push_warning("cinema: no body preset %s" % preset)
+			return false
+		p.apply_loadout((load(path) as BodyLoadout).copy())
+	var move: ExecMove = PlayerExecution.find(id)
+	if move and move.part_id != &"" and not p.augments.find(move.part_id):
+		var lo: BodyLoadout = p.loadout.copy()
+		lo.install(LoadoutStore.LIBRARY.find(move.part_id))
+		p.apply_loadout(lo)
 	var kind: String = String(id).get_slice("_", 0)
 	var usual: String = "fire_axe" if kind == "axe" else ("cleaver" if kind == "cleaver" else "")
-	var blade: String = _opt("blade", usual)
-	_player.melee_weapon.unequip()
+	var blade: String = opts.get("blade", usual)
+	p.melee_weapon.unequip()
 	if blade != "":
-		_player.melee_weapon.equip(load("res://data/weapons/snatched/%s.tres" % blade) as MeleeWeaponData)
-		return
-	var gun: String = _opt("gun", GUNS[kind] if GUNS.has(kind) else "pistol_57")
-	var w: PlayerWeapon = _player.weapon()
+		p.melee_weapon.equip(load("res://data/weapons/snatched/%s.tres" % blade) as MeleeWeaponData)
+		return true
+	var gun: String = opts.get("gun", GUNS.get(kind, "pistol_57"))
+	var w: PlayerWeapon = p.weapon()
 	for i: int in w.slots.size():
 		if w.slots[i].data.resource_path.get_file().get_basename() == gun:
 			w.select_now(i)
-			return
+			return true
 	push_warning("cinema: no gun %s" % gun)
+	return false
 
 
 ## Whose moves start behind him, or with him on the floor.
-func _behind(id: StringName) -> bool:
-	return _opts.has("behind") or id in [&"pistol_nape", &"long_back", &"cleaver_throat", &"neck_snap"]
+static func starts_behind(id: StringName) -> bool:
+	return id in [&"pistol_nape", &"long_back", &"cleaver_throat", &"neck_snap", &"german_suplex", &"prone_hoist", &"shotgun_yoke", &"rifle_vault", &"axe_crook"]
 
 
-func _state(id: StringName) -> Enemy.State:
-	var usual: String = "crawl" if String(id).begins_with("prone") or id in [&"axe_log", &"cleaver_spine"] else "surrender"
-	match _opt("victim", usual):
+static func starts_prone(id: StringName) -> bool:
+	return String(id).begins_with("prone") or id in [&"axe_log", &"cleaver_spine", &"rifle_vault"]
+
+
+static func starts_flank(id: StringName) -> bool:
+	return id in [&"heel_arc", &"smg_slide", &"shotgun_snap"]
+
+
+static func entry_state(id: StringName, override: String = "") -> Enemy.State:
+	var usual: String = "crawl" if starts_prone(id) else "surrender"
+	if id in [&"front_lock", &"rifle_charge", &"cleaver_rise"]:
+		usual = "gut"
+	elif id in [&"pistol_wrist", &"shotgun_snap", &"ear_box"]:
+		usual = "cower"
+	match override if override != "" else usual:
 		"crawl":
 			return Enemy.State.CRAWL
 		"gut":
@@ -111,20 +149,30 @@ func _execution(id: StringName) -> void:
 	_player.global_position = Vector3(p.x, p.y, p.z)
 	_player.set_view(yaw, 0.0)
 	_player.reset_camera_smoothing()
-	_arm(id)
+	if not equip(_player, id, _opts):
+		return
 	var ahead: Vector3 = Vector3(-sin(yaw), 0.0, -cos(yaw))
 	var e: Enemy = _man(_player.global_position + ahead * 1.5, 31 + id.hash() % 40)
-	var away: float = 1.0 if _behind(id) or _state(id) == Enemy.State.CRAWL else -1.0
-	e.face(atan2(ahead.x * away, ahead.z * away))
-	await _wait(20)
-	e._enter(_state(id))
-	await _wait(24)
+	var state: Enemy.State = entry_state(id, _opt("victim", ""))
+	var away: float = 1.0 if _opts.has("behind") or starts_behind(id) or state == Enemy.State.CRAWL else -1.0
+	e.face(yaw + PI / 2 if starts_flank(id) else atan2(ahead.x * away, ahead.z * away))
+	await _wait(4 if _opts.has("reel") else 20)
+	e._enter(state)
+	await _wait(8 if _opts.has("reel") else 24)
 	var ex: PlayerExecution = _player.execution
 	if not ex.begin(e, id):
-		print("capture: no such move ", id)
+		print("capture: cannot play ", id)
+		e.queue_free()
 		return
-	await _sheet(ex.stage, String(id))
-	await _wait(20)
+	if _opts.has("reel"):
+		var start: int = Engine.get_process_frames()
+		RenderingServer.render_loop_enabled = true
+		await ex.stage.finished
+		RenderingServer.render_loop_enabled = false
+		print("reel ", id, " ", start, " ", Engine.get_process_frames())
+	else:
+		await _sheet(ex.stage, String(id))
+	await _wait(4 if _opts.has("reel") else 20)
 	print("capture: %s alive=%s input=%s at=%s" % [id, is_instance_valid(e) and e.alive, _player.input_enabled, _player.global_position])
 	if is_instance_valid(e):
 		e.queue_free()

@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="WeaponData" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="WeaponData" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://src/weapons/weapon_data.gd" id="1"]
 [ext_resource type="Texture2D" path="res://assets/ui/weapon_icons/aug.png" id="wheel_icon"]
+[ext_resource type="Resource" path="res://data/weapons/optics/scope_1_8x28.tres" id="rifle_scope"]
 
 [resource]
 script = ExtResource("1")
@@ -40,15 +41,14 @@ max_range = 900.0
 max_penetrations = 6
 penetration_scale = 1.0
 max_ricochets = 2
-optic_eye_position = Vector3(-0.215, 0.0695, 0)
-optic_look_target = Vector3(1, 0.0695, 0)
+optic_eye_position = Vector3(-0.215, 0.0766, 0)
+optic_look_target = Vector3(1, 0.0766, 0)
+optic_magnification = 1.5
 optic_fov_scale = 0.667
 optic_ads_time = 0.24
 optic_sensitivity = 0.68
 integral_optic = true
-scope_reticle = &"ring"
-scope_ring_deg = 1.4
-scope_eyepiece = 0.46
+rifle_scope = ExtResource("rifle_scope")
 mag_arc_center = Vector3(0.361, 0.0095, 0)
 mag_follower_step_deg = -0.5417
 damage_per_joule = 0.14
@@ -81,8 +81,8 @@ ads_time = 0.24
 ads_fov_scale = 0.667
 ads_sensitivity = 0.68
 ads_move_speed = 0.7
-ads_eye_position = Vector3(-0.215, 0.0695, 0)
-ads_look_target = Vector3(1, 0.0695, 0)
+ads_eye_position = Vector3(-0.215, 0.0766, 0)
+ads_look_target = Vector3(1, 0.0766, 0)
 sway_per_turn = 0.02
 sway_max_deg = 5.5
 sway_spring_hz = 5.0

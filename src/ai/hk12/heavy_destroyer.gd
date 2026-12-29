@@ -56,6 +56,10 @@ func _tread(gait: HK09.Mode, _left: bool, point: Vector3) -> void:
 		player.add_shake(heavy.tread_shake * near * (1.6 if gait == HK09.Mode.SPRINT else 1.0))
 
 
+func pilot_view() -> PilotView:
+	return HK12PilotView.new()
+
+
 func grappleable() -> bool:
 	return false
 
@@ -180,8 +184,12 @@ func _charge_cannon(delta: float, can_track: bool, at: Vector3) -> bool:
 	return _next_round <= 0.0
 
 
+func cycle() -> float:
+	return heavy.belt_seconds
+
+
 func rail_ready() -> float:
-	return 1.0 - _cooldown / heavy.belt_seconds if piloted else 1.0
+	return 1.0 - _cooldown / cycle() if piloted else 1.0
 
 
 func gauge() -> float:
@@ -212,9 +220,10 @@ func _fire() -> void:
 	arms.recoil()
 	if not clear_path(chest_position(), barrel.origin):
 		return
-	Ballistics.fire(weapon, barrel.origin, dir, self, barrel.origin, 0, 1.0, Color(0, 0, 0, 0), 1.0, damage_scale())
-	Fx.muzzle_flash(Transform3D(Basis(Quaternion(Vector3.RIGHT, dir)), barrel.origin), weapon)
-	var port := barrel.origin - barrel.basis.z * 0.9
+	var seen := pilot.muzzle(barrel.origin) if piloted else barrel.origin
+	Ballistics.fire(weapon, barrel.origin, dir, self, seen, 0, 1.0, Color(0, 0, 0, 0), 1.0, damage_scale())
+	Fx.muzzle_flash(Transform3D(Basis(Quaternion(Vector3.RIGHT, dir)), seen), weapon, piloted)
+	var port := seen - barrel.basis.z * 0.9
 	Fx.eject_shell(port, -barrel.basis.x * 2.6 + Vector3.UP * 1.4, barrel.basis)
 	if piloted:
 		pilot.fired()
@@ -222,4 +231,3 @@ func _fire() -> void:
 	else:
 		Sfx.play_at(&"hk12_cannon_shot", barrel.origin, 4.0, 0.03)
 	EventBus.shot_fired.emit(self, barrel.origin, dir)
-	impulse(0.4)

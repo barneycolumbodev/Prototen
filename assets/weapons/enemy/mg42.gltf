@@ -61,14 +61,19 @@
 		},
 		{
 			"sampler":0,
-			"source":0
+			"source":1
 		},
 		{
 			"sampler":0,
-			"source":1
+			"source":2
 		}
 	],
 	"images":[
+		{
+			"mimeType":"image/png",
+			"name":"mg42_tp_normal",
+			"uri":"textures/mg42_tp_normal.png"
+		},
 		{
 			"mimeType":"image/png",
 			"name":"mg42_tp_orm",
@@ -84,73 +89,73 @@
 		{
 			"bufferView":0,
 			"componentType":5126,
-			"count":8236,
+			"count":6206,
 			"max":[
-				0.8101810812950134,
-				0.12340913712978363,
-				0.045500002801418304
+				0.809994637966156,
+				0.12305101752281189,
+				0.04528071731328964
 			],
 			"min":[
-				-0.41086894273757935,
-				-0.10774117708206177,
-				-0.028800001367926598
+				-0.4104844927787781,
+				-0.10740189254283905,
+				-0.028667110949754715
 			],
 			"type":"VEC3"
 		},
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":8236,
+			"count":6206,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":8236,
+			"count":6206,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":3,
 			"componentType":5126,
-			"count":8236,
+			"count":6206,
 			"type":"VEC4"
 		},
 		{
 			"bufferView":4,
 			"componentType":5123,
-			"count":11400,
+			"count":11322,
 			"type":"SCALAR"
 		}
 	],
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":98832,
+			"byteLength":74472,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":98832,
-			"byteOffset":98832,
+			"byteLength":74472,
+			"byteOffset":74472,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":65888,
-			"byteOffset":197664,
+			"byteLength":49648,
+			"byteOffset":148944,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":131776,
-			"byteOffset":263552,
+			"byteLength":99296,
+			"byteOffset":198592,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":22800,
-			"byteOffset":395328,
+			"byteLength":22644,
+			"byteOffset":297888,
 			"target":34963
 		}
 	],
@@ -162,7 +167,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":418128,
+			"byteLength":320532,
 			"uri":"mg42.bin"
 		}
 	]

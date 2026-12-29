@@ -84,6 +84,13 @@ func shot(muzzle: Transform3D, gap: Vector3, side: Vector3, data: WeaponData, ca
 	_spawn_acc = 0.0
 
 
+## A breath of smoke out of an open ejection port, after the case.
+func vent(at: Vector3, out: Vector3, carried: Vector3) -> void:
+	for i: int in 4:
+		_spawn(at, out * _rng.randf_range(0.5, 1.1) + _rand_dir() * 0.12 + carried, _rng.randf_range(0.5, 0.9),
+				0.012, _rng.randf_range(0.06, 0.1), 0.2, 4.5)
+
+
 ## Each frame while the gun is out: the wisp rises from the muzzle as it is
 ## now (`muzzle` INF: the gun is away, no wisp), then every puff moves.
 func follow(muzzle: Vector3, delta: float) -> void:

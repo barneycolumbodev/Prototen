@@ -424,7 +424,11 @@
       "debut_mg42": "Thermal's flagging a two-man belt-fed crew. Hit them while they're hauling the tripod—once it's planted, drop the loader or flank outside their firing arc.",
       "intro_chinatown": "Signal's clean. Pier 3 is crawling with Triad muscle—docks are locked down until you clear the block. Stay moving; wet asphalt hides nothing on thermal.",
       "intro_hotel": "You're inside the Golden Dragon. Elevators are still live—expect hit squads pouring out of the lift hall and street doors. Watch the gallery glass.",
+      "intro_island": "House reads empty. No staff, no guests, no target. Just music, and ice still melting in the glasses. He knew you were coming.",
       "intro_jungle": "Daylight op, Red Teak logging camp. They're scattered through the treeline and paddies—use the trunks, hit fast, and don't get boxed in at the longhouse.",
+      "island_bait": "This was never his party. He has friends in places we don't, and one of them sold him your landing time. Speedboat at the pier, more of them under the rocks.",
+      "island_deep": "They brought you out to deep water to drown you, operative. Show them who's still swimming.",
+      "island_house": "They've lost you. Glass hides you as long as it's whole. Let them crowd the door, then put your boot through it.",
       "terminal_open_0": "Requisition uplink live. Pick fast.",
       "terminal_open_1": "Supply channel open—make every cred count.",
       "terminal_open_2": "Pod's down. Upgrade, patch up, and lock in."

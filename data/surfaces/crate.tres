@@ -24,3 +24,6 @@ particle_count = 10
 impact_sound = &"wood"
 is_flesh = false
 flammable = true
+body_hardness = 0.75
+dent = &"wood"
+dent_min_speed = 5.0

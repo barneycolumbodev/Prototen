@@ -96,6 +96,30 @@ func test_dodging_after_coil_lock_evades_the_round() -> void:
 	assert_eq(player.health, hp)
 
 
+func test_close_aim_keeps_the_scanner_and_weapons_aligned_after_pose_drift() -> void:
+	var kit := _spawn(1.4).kit
+	var sk := kit.skeleton
+	# A small scale error from the animated parent used to reset rotations
+	# during the blend in long fights.
+	sk.set_bone_pose_scale(sk.find_bone("Thorax"), Vector3(0.999986, 1, 1))
+	var aim := sk.to_global(Vector3(0, 1.1, 6))
+	var blade := sk.to_global(Vector3(0.05, 1.4, 1.15))
+	var scanner := sk.find_bone("Scanner")
+	var start := sk.get_bone_global_pose(scanner).basis.orthonormalized()
+	kit.update(1.0 / 60, aim, 0, blade)
+	var first := sk.get_bone_global_pose(scanner).basis.orthonormalized()
+	assert_lt(start.get_rotation_quaternion().angle_to(first.get_rotation_quaternion()), 0.1)
+	for tick: int in 30:
+		kit.update(1.0 / 60, aim, 0, blade)
+	var expected := Basis(Vector3.RIGHT, 0.41) * sk.get_bone_global_rest(scanner).basis
+	assert_lt(sk.get_bone_global_pose(scanner).basis.z.distance_to(expected.z), 0.0001)
+	var left := kit.left.mount_pose()
+	var right := kit.right.mount_pose()
+	kit.update(1.0 / 60, aim, 0, blade)
+	assert_lt((kit.left.mount_pose() * Vector3.BACK).distance_to(left * Vector3.BACK), 0.0001)
+	assert_lt((kit.right.mount_pose() * Vector3.BACK).distance_to(right * Vector3.BACK), 0.0001)
+
+
 func test_close_saw_deploys_before_it_cuts_once() -> void:
 	var robot := _spawn(1.4)
 	var hp := player.health

@@ -3,11 +3,13 @@ render_mode cull_disabled;
 
 // The hammer's capacitor bank. Idles cyan with a slow pulse, goes white-hot
 // from the thrusters forward on a blow, goes dark with the power (heat < 0).
+#include "res://src/player/first_person.gdshaderinc"
 uniform float heat = 0.0;
 varying float behind;
 
 void vertex() {
 	behind = clamp(0.5 - VERTEX.z * 2.0, 0.0, 1.0);
+	Z_CLIP_SCALE = held_depth;
 }
 
 void fragment() {

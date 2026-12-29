@@ -199,6 +199,8 @@ var _crouch_blend: float = 0.0
 var _coyote: float = 0.0
 var _jump_buffer: float = 0.0
 var _capsule: CapsuleShape3D
+var _capsule_height: float = -1.0
+var _wall_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, Ballistics.LAYER_WORLD)
 var _last_yaw: float = 0.0
 ## Camera offset that eases out after stepping up or down a curb (m).
 var _step_offset: float = 0.0
@@ -1150,7 +1152,7 @@ func _physics_body(delta: float) -> void:
 	if is_on_floor():
 		# Momentum above a full sprint carries; anything slower (aiming,
 		# crouching, the shield) brakes normally.
-		var carry: float = cfg.sprint_speed * sprint_scale * aug_move_scale * speed_factor()
+		var carry: float = cfg.sprint_speed * sprint_scale * maxf(move_scale, 1.0) * aug_move_scale * speed_factor()
 		horizontal = cfg.ground_step(horizontal, wish, speed, agility, delta, carry)
 	else:
 		horizontal = cfg.air_step(horizontal, wish, maxf(speed, cfg.walk_speed * move_scale * aug_move_scale * speed_factor()), agility, delta)
@@ -1567,9 +1569,10 @@ func _side_wall() -> Dictionary:
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var from: Vector3 = global_position + Vector3.UP * 1.0
 	var right: Vector3 = global_basis.x
+	_wall_ray.from = from
 	for side: float in [1.0, -1.0]:
-		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, from + right * side * (_capsule.radius + cfg.wallrun_detect), Ballistics.LAYER_WORLD)
-		var res: Dictionary = space.intersect_ray(q)
+		_wall_ray.to = from + right * side * (_capsule.radius + cfg.wallrun_detect)
+		var res: Dictionary = space.intersect_ray(_wall_ray)
 		if not res.is_empty():
 			var n: Vector3 = res["normal"]
 			if absf(n.y) < 0.3:
@@ -2129,8 +2132,9 @@ func _try_mantle() -> bool:
 	var feet: Vector3 = global_position
 	var wall: Dictionary = {}
 	for h: float in [0.5, 1.1, 1.7]:
-		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(feet + Vector3.UP * h, feet + Vector3.UP * h + fwd * (_capsule.radius + cfg.mantle_reach), Ballistics.LAYER_WORLD)
-		wall = space.intersect_ray(q)
+		_wall_ray.from = feet + Vector3.UP * h
+		_wall_ray.to = _wall_ray.from + fwd * (_capsule.radius + cfg.mantle_reach)
+		wall = space.intersect_ray(_wall_ray)
 		if not wall.is_empty():
 			break
 	if wall.is_empty():
@@ -2138,8 +2142,9 @@ func _try_mantle() -> bool:
 	var wall_at: Vector3 = wall["position"]
 	var max_h: float = cfg.mantle_max_height * body.stat(&"climb")
 	var probe: Vector3 = Vector3(wall_at.x, feet.y + max_h + 0.3, wall_at.z) + fwd * 0.4
-	var down: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(probe, Vector3(probe.x, feet.y + cfg.mantle_min_height - 0.05, probe.z), Ballistics.LAYER_WORLD)
-	var top: Dictionary = space.intersect_ray(down)
+	_wall_ray.from = probe
+	_wall_ray.to = Vector3(probe.x, feet.y + cfg.mantle_min_height - 0.05, probe.z)
+	var top: Dictionary = space.intersect_ray(_wall_ray)
 	if top.is_empty():
 		return false
 	var top_at: Vector3 = top["position"]
@@ -2224,8 +2229,12 @@ func _update_crouch_pose(delta: float) -> void:
 	# Eased in and out (smoothstep), so the camera doesn't drop at a constant rate.
 	var ease_c: float = _crouch_blend * _crouch_blend * (3.0 - 2.0 * _crouch_blend)
 	var height: float = lerpf(cfg.stand_height, cfg.crouch_height, _crouch_blend)
-	_capsule.height = height
-	_collision.position.y = height * 0.5
+	# Writing the shape invalidates Jolt's collider, even while standing
+	# still. Compare the requested height before the engine rounds it.
+	if height != _capsule_height:
+		_capsule_height = height
+		_capsule.height = height
+		_collision.position.y = height * 0.5
 	_step_offset = lerpf(_step_offset, 0.0, 1.0 - exp(-cfg.step_smooth * delta))
 	_land_spring.step(delta)
 	# Airborne dropkick sits slightly above crouch height, then drops to crouch on touchdown.

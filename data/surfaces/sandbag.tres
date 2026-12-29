@@ -22,3 +22,4 @@ particle_kind = &"dust"
 particle_count = 18
 impact_sound = &"dirt"
 is_flesh = false
+body_hardness = 0.5

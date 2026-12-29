@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="SoundSpace" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_space.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pavilion"
+room_size = 0.55
+damping = 0.25
+predelay_msec = 12.0
+spread = 0.8
+hipass = 0.03
+echo_db = -5.0
+tail_db = -16.0
+outside_db = -14.0
+concrete = &"tile"

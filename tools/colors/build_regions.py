@@ -15,7 +15,8 @@ How a texel is classified:
 
 Rerun after the operative or the arms are rebuilt:
   python3 tools/colors/build_regions.py
-It also writes each PNG's .import (lossless, no mipmaps, never VRAM-compressed: the bytes are ids).
+Keep exact, unmipped one-byte IDs. Store raw texels in the .ctex so a weapon switch never has
+to decode a lossless WebP on the main thread. The Android packer deflates the .ctex in the APK.
 """
 import base64
 import json
@@ -49,7 +50,7 @@ dest_files=["res://.godot/imported/{file}-{hash}.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=3
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

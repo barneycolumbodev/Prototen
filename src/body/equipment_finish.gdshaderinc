@@ -1,6 +1,8 @@
 // The single shared mask is baked at 96 mm per tile. Keep the grain in
 // part space so the slide and hand can move independently of the stock.
 uniform sampler2D service_tile : filter_linear_mipmap, repeat_enable;
+// How much of it shows: brushed scoring suits bare and blued steel, not paint.
+uniform float service_wear = 1.0;
 varying vec2 service_uv;
 
 vec2 finish_projection(vec3 position) {
@@ -11,10 +13,10 @@ vec2 finish_projection(vec3 position) {
 vec3 equipment_finish(inout vec3 paint, inout float rough, float metal, float ao,
 		float weave, vec3 normal, vec3 view, vec2 coord) {
 	vec3 detail = texture(service_tile, coord).rgb;
-	float grain = detail.r - 0.5;
+	float grain = (detail.r - 0.5) * service_wear;
 	float thread = (detail.b - 0.5) * weave;
 	float polished = 1.0 - rough;
-	float rub = detail.g * ao * (0.3 + 0.7 * metal);
+	float rub = detail.g * service_wear * ao * (0.3 + 0.7 * metal);
 	// Fine scoring exposes the lighter layer under the coating. Rubber
 	// and composite show handling in the sheen, with much less abrasion.
 	paint *= 1.0 + grain * 0.72 + thread * 0.61;

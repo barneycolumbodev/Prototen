@@ -8,7 +8,7 @@ extends Node3D
 ## and starts a run on this map. Sandbox is the open mode: Loadout opens the
 ## loadout screen over the scene with him in the clear left quarter, wearing
 ## every part as it's browsed and installed; what's built is saved and goes
-## into Sandbox. Sandbox fades to black and starts the chosen map (Chinatown
+## into Sandbox. Sandbox opens enemy selection and starts the chosen map (Chinatown
 ## starts right here, on this map).
 ##
 ## Lives under ChinatownMap (which builds the map, the atmosphere and the
@@ -26,6 +26,8 @@ const MAPS: Array[Array] = [
 	["res://src/levels/chinatown/chinatown.tscn", "Chinatown docks"],
 	["res://src/levels/hotel/hotel.tscn", "Golden Dragon hotel"],
 	["res://src/levels/jungle/jungle.tscn", "Red Teak camp"],
+	["res://src/levels/island/island.tscn", "Deep Water"],
+	["res://src/levels/freighter/freighter.tscn", "Deadweight"],
 	["res://src/levels/test_room.tscn", "Test range"],
 ]
 ## Boot camp's end card picked Survival: the menu opens on the kit screen.
@@ -56,6 +58,7 @@ var _summary: Label
 var _hints: Label
 var _black: ColorRect
 var _loadout_return: Control
+var sandbox: SandboxMenu
 
 
 func _ready() -> void:
@@ -114,6 +117,8 @@ func _ready() -> void:
 				kit.move(0)).call_deferred()
 		elif a == "--capture-menu-loadout":
 			open_loadout.call_deferred()
+		elif a == "--capture-sandbox":
+			open_sandbox.call_deferred()
 		elif a.begins_with("--pose-t="):
 			smoker.hold_t = a.get_slice("=", 1).to_float()
 		elif a.begins_with("--capture-menu-preset="):
@@ -236,7 +241,7 @@ func _build_ui() -> void:
 	box.add_child(_list)
 	_add("survival", "SURVIVAL", open_kit)
 	_add("boot_camp", "BOOT CAMP", begin_boot_camp)
-	_add("begin", "SANDBOX", begin)
+	_add("begin", "SANDBOX", open_sandbox)
 	_add("loadout", "LOADOUT", open_loadout)
 	_add("map", "MAP", func() -> void: cycle_map(1))
 	_buttons["map"].gui_input.connect(_on_map_input)
@@ -398,7 +403,7 @@ func _refresh() -> void:
 			_context.text = "%s   /   %d PARTS" % [loadout.display_name.to_upper(), loadout.parts.size()]
 			_summary.text = ("  ·  ".join(acts) if not acts.is_empty() else "No actives installed")
 			if _selected == "begin":
-				_summary.text = "Sandbox at %s\n%s" % [map_name(), _summary.text]
+				_summary.text = "Choose enemies at %s\n%s" % [map_name(), _summary.text]
 		"map":
 			_context.text = "LOCATION   /   %02d OF %02d" % [map_index + 1, MAPS.size()]
 			_summary.text = "Use left and right to change maps. The test range is available in Sandbox only."
@@ -544,6 +549,20 @@ func begin_boot_camp() -> void:
 	var tw: Tween = create_tween()
 	tw.tween_property(_black, "color:a", 1.0, 0.45)
 	tw.tween_callback(func() -> void: begin_requested.emit("res://src/levels/test_room.tscn"))
+
+
+func open_sandbox() -> void:
+	if _starting or not _panel.visible:
+		return
+	if not sandbox:
+		sandbox = SandboxMenu.new()
+		_ui.add_child(sandbox)
+		sandbox.confirmed.connect(func(_changed: bool) -> void: begin())
+		sandbox.cancelled.connect(func() -> void:
+			_panel.show()
+			_buttons["begin"].grab_focus())
+	_panel.hide()
+	sandbox.open(map_path(), map_name())
 
 
 func begin() -> void:

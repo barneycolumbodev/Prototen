@@ -14,9 +14,12 @@ extends Node3D
 ##   `stock`    hidden while aiming (it would sit against the cheek, filling the screen)
 ##   `vent`     lifts (+Y) while a railgun vents heat
 ##   `glow`     emissive faces; their colour and brightness are set live (charge, heat)
-##   `lens`     optic glass: gets a transparent, slightly reflective material
+##   `lens`     optic glass, including reflex marks projected on a single pane
 ##   `reticle`  a projected optic reticle: self-lit, coloured like every
 ##              reticle (seaglass, crimson over an enemy; ReticleStyle)
+##   `holo`     a holographic sight's plate: the reticle is drawn at infinity
+##              in it, one segment of its ring for each round in the magazine;
+##              `glow` is then four pips for the magazine (holo_reticle.gdshader)
 ##   `optic`    shown only while the loaded shells use it (Saiga-12K slugs)
 ##   `shell_hull`, `mag_tape`  tinted with the loaded shell type's colour
 ##   `charging_handle`  travels −X while the bolt is held open (MP5 cocking handle)
@@ -49,7 +52,8 @@ var _loaded: bool = false
 ## Only the most recent wheel choice needs its uninstantiated scenes.
 ## Hold them on that rig so leaving the map also releases the preview.
 static var _preview: WeakRef
-var _prefetched: Dictionary[String, PackedScene] = {}
+var _prefetched: Dictionary[String, Resource] = {}
+var _arm_mask: String = ""
 var _model_nodes: Array[Node] = []
 var _display := Transform3D.IDENTITY
 var _rim: ShaderMaterial
@@ -69,11 +73,16 @@ var _stock: Node3D
 var _vent: Node3D
 var _vent_rest: Vector3
 var _glow: GeometryInstance3D
+var _needle: Node3D
 var _glow_mat: StandardMaterial3D
 var _rail_lamps: ShaderMaterial
 var _lens: GeometryInstance3D
+var _reflex: ShaderMaterial
 var _reticle: GeometryInstance3D
 var _reticle_mat: StandardMaterial3D
+var _holo: GeometryInstance3D
+var _holo_mat: ShaderMaterial
+var _pips: ShaderMaterial
 var _optic: Node3D
 var _handle: Node3D
 var _handle_rest: Vector3
@@ -86,6 +95,11 @@ var _speedloader: Node3D
 var _speedloader_rest: Vector3
 var _lever: Node3D
 var _lever_rest: Transform3D
+## A flamethrower's grip levers: the fuel valve (RT) and the igniter (LT).
+var _valve: Node3D
+var _valve_rest: Transform3D
+var _igniter: Node3D
+var _igniter_rest: Transform3D
 var _bolt: Node3D
 var _bolt_rest: Vector3
 var _hammer: Node3D
@@ -165,8 +179,8 @@ func is_loaded() -> bool:
 	return _loaded
 
 
-## Starts loading the gun and arm glTFs on a worker thread (called while the
-## previous gun holsters so switching incurs no main-thread load hitch).
+## Start the gun, arm and paint mask together while the previous gun holsters.
+## The mask is bound by BodyColors, so the glTF loader won't request it.
 func preload_async() -> void:
 	var previous: ViewmodelRig = _preview.get_ref() if _preview else null
 	if previous != self:
@@ -176,16 +190,25 @@ func preload_async() -> void:
 	if _loaded or not is_inside_tree():
 		return
 	for p: String in model_paths:
-		if not p.is_empty() and not ResourceLoader.has_cached(p) \
-				and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_prefetch_scene(get_tree(), p)
+		if p.is_empty():
+			continue
+		_prefetch_asset(get_tree(), p)
+		if _pending_colors and p.get_file().begins_with("fp_arms"):
+			_arm_mask = p.get_base_dir().path_join("textures/%s_regions.png" % p.get_file().get_basename())
+			# Shared grips use the original arms' atlas and paint mask.
+			if not ResourceLoader.exists(_arm_mask.replace("_regions.png", "_basecolor.png")):
+				_arm_mask = "res://assets/characters/fp_arms/textures/fp_arms_regions.png"
+			if ResourceLoader.exists(_arm_mask):
+				_prefetch_asset(get_tree(), _arm_mask)
 
 
 ## Every successful threaded request must be collected, even if the player
 ## skips past it or changes maps before it finishes. Poll from the tree so
 ## an outgoing rig cannot strand the job. A fast switch may already have
 ## collected it synchronously in ensure_loaded().
-static func _prefetch_scene(tree: SceneTree, path: String) -> void:
+static func _prefetch_asset(tree: SceneTree, path: String) -> void:
+	if ResourceLoader.has_cached(path) or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		return
 	if ResourceLoader.load_threaded_request(path) != OK:
 		return
 	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(path)
@@ -194,10 +217,10 @@ static func _prefetch_scene(tree: SceneTree, path: String) -> void:
 		status = ResourceLoader.load_threaded_get_status(path)
 	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		return
-	var scene: PackedScene = ResourceLoader.load_threaded_get(path) as PackedScene
+	var asset: Resource = ResourceLoader.load_threaded_get(path)
 	var rig: ViewmodelRig = _preview.get_ref()
-	if scene and rig and not rig._loaded and path in rig.model_paths:
-		rig._prefetched[path] = scene
+	if asset and rig and not rig._loaded and (path in rig.model_paths or path == rig._arm_mask):
+		rig._prefetched[path] = asset
 
 
 ## Instantiates the gun and arm models if they haven't been loaded yet.
@@ -213,15 +236,15 @@ func ensure_loaded() -> void:
 				continue
 			var ps: PackedScene
 			if _prefetched.has(p):
-				ps = _prefetched[p]
+				ps = _prefetched[p] as PackedScene
 			elif ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 				ps = ResourceLoader.load_threaded_get(p) as PackedScene
 			else:
 				ps = load(p) as PackedScene
 			if ps:
 				scenes.append(ps)
-	_prefetched.clear()
 	if scenes.is_empty():
+		_prefetched.clear()
 		return
 	_loaded = true
 	for idx: int in scenes.size():
@@ -254,10 +277,14 @@ func ensure_loaded() -> void:
 			_vent = model.find_child("vent", true, false) as Node3D
 		if _glow == null:
 			_glow = model.find_child("glow", true, false) as GeometryInstance3D
+		if _needle == null:
+			_needle = model.find_child("needle", true, false) as Node3D
 		if _lens == null:
 			_lens = model.find_child("lens", true, false) as GeometryInstance3D
 		if _reticle == null:
 			_reticle = model.find_child("reticle", true, false) as GeometryInstance3D
+		if _holo == null:
+			_holo = model.find_child("holo", true, false) as GeometryInstance3D
 		if _optic == null:
 			_optic = model.find_child("optic", true, false) as Node3D
 		if _handle == null:
@@ -277,6 +304,10 @@ func ensure_loaded() -> void:
 			_speedloader = model.find_child("speedloader", true, false) as Node3D
 		if _lever == null:
 			_lever = model.find_child("lever", true, false) as Node3D
+		if _valve == null:
+			_valve = model.find_child("valve_lever", true, false) as Node3D
+		if _igniter == null:
+			_igniter = model.find_child("igniter_lever", true, false) as Node3D
 		if _bolt == null:
 			_bolt = model.find_child("bolt", true, false) as Node3D
 		if _hammer == null:
@@ -311,6 +342,10 @@ func ensure_loaded() -> void:
 		_handle_rest = _handle.position
 	if _lever:
 		_lever_rest = _lever.transform
+	if _valve:
+		_valve_rest = _valve.transform
+	if _igniter:
+		_igniter_rest = _igniter.transform
 	if _bolt:
 		_bolt_rest = _bolt.position
 	if _hammer:
@@ -346,7 +381,15 @@ func ensure_loaded() -> void:
 		lit.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		lit.albedo_color = Color(0.45, 1.0, 0.5)
 		_laser.material_override = lit
-	if _glow and _vent:
+	if _holo:
+		_holo_mat = ShaderMaterial.new()
+		_holo_mat.shader = preload("res://src/weapons/holo_reticle.gdshader")
+		_holo.material_override = _holo_mat
+	if _glow and _holo:
+		_pips = ShaderMaterial.new()
+		_pips.shader = preload("res://src/weapons/mag_pips.gdshader")
+		_glow.material_override = _pips
+	elif _glow and _vent:
 		_rail_lamps = ShaderMaterial.new()
 		_rail_lamps.shader = preload("res://src/weapons/rail_lamps.gdshader")
 		_glow.material_override = _rail_lamps
@@ -372,8 +415,18 @@ func ensure_loaded() -> void:
 		glass.set_shader_parameter(&"aperture", Vector4(box.get_center().z, box.get_center().y,
 				2.0 / maxf(box.size.z, 0.001), 2.0 / maxf(box.size.y, 0.001)))
 		_lens.material_override = glass
+		if config and config.reflex != ViewmodelConfig.Reflex.NONE:
+			_reflex = glass
+			_reflex.set_shader_parameter(&"projected", true)
+			_reflex.set_shader_parameter(&"triangle", config.reflex == ViewmodelConfig.Reflex.GREEN_TRIANGLE)
+			set_reticle_target(0.0)
 	if _pending_colors:
+		# Keep the texture cached until the material takes ownership. A
+		# fast draw may beat the process-frame collector above.
+		if not _arm_mask.is_empty() and ResourceLoader.load_threaded_get_status(_arm_mask) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_prefetched[_arm_mask] = ResourceLoader.load_threaded_get(_arm_mask)
 		_pending_colors.apply_to_model(self, false)
+	_prefetched.clear()
 	if _scoped:
 		for n: Node in _model_nodes:
 			var n3: Node3D = n as Node3D
@@ -439,11 +492,16 @@ func unload_models() -> void:
 	_stock = null
 	_vent = null
 	_glow = null
+	_needle = null
 	_glow_mat = null
 	_rail_lamps = null
 	_lens = null
+	_reflex = null
 	_reticle = null
 	_reticle_mat = null
+	_holo = null
+	_holo_mat = null
+	_pips = null
 	_optic = null
 	_handle = null
 	_laser = null
@@ -451,6 +509,8 @@ func unload_models() -> void:
 	_crane = null
 	_speedloader = null
 	_lever = null
+	_valve = null
+	_igniter = null
 	_bolt = null
 	_hammer = null
 	_load_round = null
@@ -489,6 +549,10 @@ func has_part(part_name: StringName) -> bool:
 	match part_name:
 		&"lever":
 			return _lever != null
+		&"valve_lever":
+			return _valve != null
+		&"igniter_lever":
+			return _igniter != null
 		&"bolt":
 			return _bolt != null
 		&"hammer":
@@ -516,7 +580,9 @@ func has_part(part_name: StringName) -> bool:
 		&"lens":
 			return _lens != null
 		&"reticle":
-			return _reticle != null
+			return _reticle != null or _reflex != null
+		&"holo":
+			return _holo != null
 		&"optic":
 			return _optic != null
 		&"charging_handle":
@@ -622,6 +688,14 @@ func set_cover_open(angle_deg: float, hinge: Vector3) -> void:
 func set_lever(angle_deg: float, hinge: Vector3) -> void:
 	if _lever:
 		_lever.transform = _hinged(angle_deg, hinge) * _lever_rest
+
+
+## A flamethrower's grip levers, 0 (out) to 1 (pulled in).
+func set_fuel_levers(valve: float, igniter: float, d: WeaponData) -> void:
+	if _valve:
+		_valve.transform = _hinged(d.lever_squeeze_deg * valve, d.valve_hinge) * _valve_rest
+	if _igniter:
+		_igniter.transform = _hinged(d.lever_squeeze_deg * igniter, d.igniter_hinge) * _igniter_rest
 
 
 func lever_transform() -> Transform3D:
@@ -742,6 +816,8 @@ static func _hinged(angle_deg: float, hinge: Vector3) -> Transform3D:
 func set_aimed(ads: float) -> void:
 	if _stock:
 		_stock.visible = ads < 0.6
+	if _reflex:
+		_reflex.set_shader_parameter(&"aim", ads)
 
 
 ## Vent shroud lift above its rest position, metres.
@@ -761,18 +837,61 @@ func set_glow(color: Color, energy: float, charge: float = 1.0) -> void:
 		_glow_mat.emission_energy_multiplier = energy
 
 
-## Optic reticle colour (seaglass / crimson).
+## A charge meter's needle: 0..1 is 92 degrees of scale, and it lags like a real movement.
+func set_meter(charge: float, delta: float) -> void:
+	if _needle:
+		_needle.rotation.x = lerpf(_needle.rotation.x, deg_to_rad(92.0) * clampf(charge, 0.0, 1.0), 1.0 - exp(-14.0 * delta))
+
+
+## The holographic sight: `rounds` of `capacity` light the ring, a round in the
+## chamber the dot. `amount` 0..1 raised to the eye, `enemy` 0..1 on a man,
+## `kick` 1 as a shot goes off.
+func set_holo(rounds: int, capacity: int, chambered: bool, amount: float, enemy: float, kick: float) -> void:
+	if _holo_mat:
+		_holo_mat.set_shader_parameter(&"rounds", rounds)
+		_holo_mat.set_shader_parameter(&"capacity", capacity)
+		_holo_mat.set_shader_parameter(&"chambered", 1.0 if chambered else 0.0)
+		_holo_mat.set_shader_parameter(&"amount", amount)
+		_holo_mat.set_shader_parameter(&"enemy", enemy)
+		_holo_mat.set_shader_parameter(&"kick", kick)
+
+
+## The sight's four magazine pips.
+func set_pips(lit: int, color: Color) -> void:
+	if _pips:
+		_pips.set_shader_parameter(&"lit", lit)
+		_pips.set_shader_parameter(&"tint", color)
+
+
+## Preserve a reflex sight's native hue. The Lance deepens to crimson
+## over a target, the pistol's green triangle grows a little brighter.
+func set_reticle_target(enemy: float) -> void:
+	if _reflex:
+		var color: Color = Color(1.0, 0.055, 0.025).lerp(ReticleStyle.CRIMSON, enemy)
+		if config.reflex == ViewmodelConfig.Reflex.GREEN_TRIANGLE:
+			color = Color(0.08, 0.94, 0.28).lerp(Color(0.38, 1.0, 0.45), enemy)
+		set_reticle_color(color)
+	elif _reticle_mat:
+		set_reticle_color(ReticleStyle.color(enemy))
+
+
 func set_reticle_color(color: Color) -> void:
 	if _reticle_mat:
 		_reticle_mat.albedo_color = color
+	if _reflex:
+		_reflex.set_shader_parameter(&"ink", color)
 
 
 func set_reticle_visible(on: bool) -> void:
 	if _reticle:
 		_reticle.visible = on
+	if _reflex:
+		_reflex.set_shader_parameter(&"projected", on)
 
 
 func reticle_color() -> Color:
+	if _reflex:
+		return _reflex.get_shader_parameter(&"ink")
 	return _reticle_mat.albedo_color if _reticle_mat else Color.WHITE
 
 

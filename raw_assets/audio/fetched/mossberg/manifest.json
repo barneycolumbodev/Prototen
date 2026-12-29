@@ -1,0 +1,37 @@
+{
+ "items": [
+  {
+   "source": "freesound",
+   "page": "https://freesound.org/people/Pacifici/sounds/351226/",
+   "id": "351226",
+   "author": "Pacifici",
+   "title": "shotgun_rack.wav by Pacifici",
+   "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "description": "Racking and dry-firing of my Mossberg 590a1",
+   "files": [
+    {
+     "url": "https://cdn.freesound.org/previews/351/351226_4978050-hq.mp3",
+     "path": "raw_assets/audio/fetched/mossberg/fs_351226_shotgun_rack.wav_by_Pacifici.mp3",
+     "bytes": 67642
+    }
+   ]
+  },
+  {
+   "source": "freesound",
+   "page": "https://freesound.org/people/awrmacd/sounds/387190/",
+   "id": "387190",
+   "author": "awrmacd",
+   "title": "Pump Action Shotgun by awrmacd",
+   "license": "http://creativecommons.org/publicdomain/zero/1.0/",
+   "description": "A few pumps of a Mossberg 12 Gauge shotgun.",
+   "files": [
+    {
+     "url": "https://cdn.freesound.org/previews/387/387190_4724550-hq.mp3",
+     "path": "raw_assets/audio/fetched/mossberg/fs_387190_Pump_Action_Shotgun_by_awrmacd.mp3",
+     "bytes": 89112
+    }
+   ]
+  }
+ ],
+ "errors": []
+}

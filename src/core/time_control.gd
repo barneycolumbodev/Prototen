@@ -115,6 +115,11 @@ func is_hitstopped() -> bool:
 	return now_ms() < _hitstop_until_ms
 
 
+## Multiply a delta by this for something that goes on through a hit-stop.
+func out_of_hitstop() -> float:
+	return 1.0 / maxf(_hitstop_scale, 0.001) if is_hitstopped() else 1.0
+
+
 func scale() -> float:
 	return Engine.time_scale
 

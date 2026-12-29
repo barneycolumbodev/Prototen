@@ -22,7 +22,7 @@ extends RefCounted
 ## (`WeaponData.charge_power`). Every shot heats the rails in proportion to
 ## its energy; at full heat the gun vents for `vent_time` and can't fire
 ## (reloading still works). Heat bleeds off once the gun has rested.
-## Shell types (guns with `WeaponData.ammo_types`, the Saiga-12K): the
+## Shell types (guns with `WeaponData.ammo_types`): the
 ## chamber and the magazine each remember which load they hold. A reload
 ## seats a magazine of `load_ammo`. A swap (`request_swap()`, or reload while
 ## another load is selected) is a magazine change followed by racking the
@@ -34,7 +34,9 @@ extends RefCounted
 ## round every `round_load_time` (EV_ROUND_IN, ammo committed each time) until
 ## it's full, then closes (EV_SLIDE_RELEASE). A trigger pull with a round in
 ## closes it early and the shot goes once it's shut; a cancel (sprint, switch)
-## stops it with whatever went in.
+## stops it with whatever went in. With shell types (the Mossberg 500), a swap
+## opens the same way, tips every old round out (EV_TUBE_EMPTIED), then loads
+## the new ones; a trigger pull before they're out drops the swap.
 ##
 ## Cyclic rate is exact: time left over after a cycle carries into the next
 ## shot, so 0.05 s (1,200 rpm) fires every third 60 Hz physics tick instead of
@@ -49,6 +51,7 @@ const EV_DRY_FIRE: StringName = &"dry_fire"
 const EV_ACTIVE_RELOAD: StringName = &"active_reload"
 const EV_RELOAD_START: StringName = &"reload_start"
 const EV_MAG_OUT: StringName = &"mag_out"
+const EV_TUBE_EMPTIED: StringName = &"tube_emptied"
 const EV_MAG_IN: StringName = &"mag_in"
 const EV_SLIDE_RELEASE: StringName = &"slide_release"
 const EV_RELOAD_DONE: StringName = &"reload_done"
@@ -80,6 +83,8 @@ var stall_left: float = 0.0
 var overdrive_rounds: int = 0
 var support_free: bool = true
 var last_shot_rounds: int = 1
+## A special bow head spends several shafts on one projectile.
+var arrow_cost: int = 1
 var last_shot_overdrive: bool = false
 var followup_shot_id: int = -1
 var followup_ready: bool = false
@@ -105,6 +110,8 @@ var load_ammo: int = 0
 ## Load of the round the last EV_FIRE fired, and of the shell the last swap racked out.
 var fired_ammo: int = 0
 var ejected_ammo: int = 0
+## Rounds the last EV_TUBE_EMPTIED tipped out.
+var tipped_out: int = 0
 ## Set by the weapon from the body (docs/design.md §3.6): reloads and draws
 ## run this many times faster (reload speed × proficiency, handling).
 var reload_rate: float = 1.0
@@ -191,13 +198,17 @@ func feed_from_reserve(rounds: int) -> int:
 	# Precharged cells cannot mix with ordinary rounds from passive feeds.
 	if state == State.RELOADING or rounds <= 0 or has_charged_cell():
 		return 0
-	var count: int = mini(rounds, capacity() - loaded())
-	if not data.infinite_reserve:
-		count = mini(count, reserve)
-	if count <= 0:
-		return 0
+	var count: int = feed(rounds if data.infinite_reserve else mini(rounds, reserve))
 	if not data.infinite_reserve:
 		reserve -= count
+	return count
+
+
+## A powered feed or a returning arrow. The next round counts toward capacity.
+func feed(rounds: int) -> int:
+	var count: int = mini(rounds, capacity() - loaded())
+	if count <= 0:
+		return 0
 	magazine += count
 	if not chambered:
 		chambered = true
@@ -237,6 +248,16 @@ func _attempt_reload(events: Array[StringName]) -> void:
 		timing = Timing.MISSED
 		stall_left = clampf(reload_duration() * ACTIVE.stall_fraction, ACTIVE.stall_limits.x, ACTIVE.stall_limits.y)
 	events.append(EV_ACTIVE_RELOAD)
+
+
+## The magazine, the round in the chamber and the reserve go over to another
+## build of the same gun (WeaponData.variant).
+func take_over(from: GunMechanism) -> void:
+	magazine = mini(from.magazine, data.magazine_size)
+	chambered = from.chambered
+	reserve = from.reserve
+	overdrive_rounds = mini(from.overdrive_rounds, loaded())
+	from.clear_overdrive()
 
 
 func clear_overdrive() -> void:
@@ -352,10 +373,16 @@ func under_lift() -> float:
 
 ## Holstered guns finish their background cycles silently.
 func idle(delta: float) -> void:
-	stall_left = maxf(stall_left - delta, 0.0)
-	var events: Array[StringName] = []
-	_update_rail(delta, events)
-	_advance_underbarrel(delta, events)
+	if stall_left > 0.0:
+		stall_left = maxf(stall_left - delta, 0.0)
+	# Ordinary holstered guns only need their clock. Keep ticking the
+	# capacitor and the launcher on the builds that actually have them.
+	if data.is_rail():
+		_update_rail(delta, [])
+	else:
+		_since_shot += delta
+	if data.underbarrel:
+		_advance_underbarrel(delta, [])
 
 
 ## The gun holds something other than the selected load.
@@ -468,7 +495,7 @@ func update(delta: float, pull: bool, held: bool, reload: bool, blocked: bool, c
 			_buffered = -1.0
 		elif wants_shot:
 			_buffered = -1.0
-			if chambered:
+			if chambered and loaded() >= arrow_cost:
 				_fire(events)
 			else:
 				events.append(EV_DRY_FIRE)
@@ -509,8 +536,9 @@ func can_pair() -> bool:
 func _fire(events: Array[StringName]) -> void:
 	last_shot_overdrive = overdrive_rounds > 0
 	last_shot_rounds = 2 if can_pair() else 1
+	var cost: int = arrow_cost if data.bow else last_shot_rounds
 	if last_shot_overdrive:
-		overdrive_rounds -= last_shot_rounds
+		overdrive_rounds = maxi(0, overdrive_rounds - cost)
 	last_power = data.charge_power(_since_shot)
 	_since_shot = 0.0
 	_charged_sent = not data.is_rail()
@@ -523,8 +551,8 @@ func _fire(events: Array[StringName]) -> void:
 			_vent_left = data.vent_time
 			events.append(EV_OVERHEAT)
 	fired_ammo = chamber_ammo
-	# A pair shares the load. Spend the extra round before cycling the chamber.
-	magazine -= last_shot_rounds - 1
+	# Spend the extra round of a pair or a special head before cycling.
+	magazine -= cost - 1
 	if magazine > 0:
 		magazine -= 1
 		chambered = true
@@ -554,6 +582,8 @@ func _start_reload(events: Array[StringName], swap: bool = false) -> void:
 	_single_need = capacity() - loaded()
 	if not data.infinite_reserve:
 		_single_need = mini(_single_need, reserve)
+	if swapping:
+		_single_need = capacity() if data.infinite_reserve else mini(capacity(), reserve + loaded())
 	_fire_after_close = false
 	_enter(State.RELOADING)
 	events.append(EV_RELOAD_START)
@@ -568,6 +598,10 @@ func _advance_single(delta: float, pull: bool, cancel: bool, events: Array[Strin
 		# Enough: shut it and shoot.
 		_fire_after_close = true
 		if load_phase == LoadPhase.OPENING:
+			if swapping:
+				# The old rounds are still in it: shoot those.
+				swapping = false
+				empty_reload = false
 			# Not open yet: close from as far as it got.
 			_phase_time = data.reload_close_time * (1.0 - clampf(_phase_time / maxf(data.reload_open_time, 0.01), 0.0, 1.0))
 		else:
@@ -581,6 +615,13 @@ func _advance_single(delta: float, pull: bool, cancel: bool, events: Array[Strin
 				_phase_time -= data.reload_open_time
 				load_phase = LoadPhase.LOADING
 				events.append(EV_MAG_OUT)
+				if swapping:
+					_tip_out(events)
+		LoadPhase.LOADING when _swap_wanted and needs_swap():
+			# Another load picked halfway through: start over with that one.
+			_swap_wanted = false
+			empty_reload = true
+			_tip_out(events)
 		LoadPhase.LOADING:
 			if _phase_time >= data.round_load_time:
 				_phase_time -= data.round_load_time
@@ -597,6 +638,25 @@ func _advance_single(delta: float, pull: bool, cancel: bool, events: Array[Strin
 				_fire_after_close = false
 
 
+## Every round in a tube comes out again before another load goes in.
+func _tip_out(events: Array[StringName]) -> void:
+	swapping = false
+	tipped_out = loaded()
+	ejected_ammo = mag_ammo
+	if not data.infinite_reserve:
+		reserve += tipped_out
+	clear_overdrive()
+	magazine = 0
+	chambered = false
+	chamber_ammo = load_ammo
+	mag_ammo = load_ammo
+	rounds_loaded = 0
+	_single_need = capacity() if data.infinite_reserve else mini(capacity(), reserve)
+	_phase_time = 0.0
+	if tipped_out > 0:
+		events.append(EV_TUBE_EMPTIED)
+
+
 func _insert_round(events: Array[StringName]) -> void:
 	if rounds_loaded == 0:
 		clear_overdrive()
@@ -604,12 +664,13 @@ func _insert_round(events: Array[StringName]) -> void:
 		if reserve <= 0:
 			return
 		reserve -= 1
+	if loaded() == 0:
+		mag_ammo = load_ammo
 	if not chambered:
 		chambered = true
-		chamber_ammo = load_ammo
+		chamber_ammo = mag_ammo
 	else:
 		magazine += 1
-	mag_ammo = load_ammo
 	rounds_loaded += 1
 	events.append(EV_ROUND_IN)
 

@@ -17,6 +17,38 @@ static func long_gun(c: ExecContext) -> bool:
 	return c.gun != null and not c.gun.sidearm and c.gun.weapon_class != WeaponData.WeaponClass.HEAVY
 
 
+## A straight launch up to a free-fall apex, with horizontal drift authored
+## separately on root. A swap can interrupt the flight at the top.
+static func launch(who: Puppet, from: float, peak: float) -> void:
+	var height: float = 0.5 * 9.81 * (peak - from) * (peak - from)
+	who.track.move(from, peak, {&"altitude": height}, &"rise")
+	who.track.move(peak, peak + (peak - from), {&"altitude": 0.0}, &"fall")
+
+
+## Draw a real NT-5 cable on the left wrist. The active's gameplay tip,
+## grip, cooldown and first-person rig never leave the player's control.
+static func mesh_grab(c: ExecContext, target: CineRef, from: float, caught: float, release: float) -> void:
+	var arm: MeshArm = c.parts[&"nt5_mesh_arm"] as MeshArm
+	var s: CineStage = c.stage
+	var cable: MeshInstance3D = arm.tendril_copy()
+	var mesh: ImmediateMesh = cable.mesh as ImmediateMesh
+	var mat: ShaderMaterial = cable.material_override as ShaderMaterial
+	s.prop(cable)
+	s.during(from, release + 0.16, func(_k: float, _dt: float) -> void:
+		var start: Vector3 = c.a.point(&"hand.L")
+		var fold: float = smoothstep(release, release + 0.16, s.t)
+		var reach: float = smoothstep(from, caught, s.t) * (1.0 - fold)
+		var tip: Vector3 = start.lerp(target.world(s.xf), reach)
+		cable.visible = tip.distance_squared_to(start) > 0.0004
+		if cable.visible:
+			var grip: float = smoothstep(caught - 0.03, caught + 0.055, s.t) * (1.0 - fold)
+			mat.set_shader_parameter(&"pulse", reach)
+			arm.draw_tendril(mesh, start, tip, s.xf.basis.x, grip, grip > 0.35))
+	s.at(from, func() -> void: s.sound(&"nt5_shoot", c.a.point(&"hand.L")))
+	s.at(caught, func() -> void: s.sound(&"nt5_grab", target.world(s.xf), 1.0))
+	s.at(release, func() -> void: s.sound(&"nt5_throw", c.a.point(&"hand.L"), 1.0))
+
+
 ## Walks the operative in from where RB was pressed to `to` (stage metres ahead
 ## of the man: negative is this side), arriving at `until`.
 static func close_in(c: ExecContext, pose: Dictionary, to: float, until: float, side: float = 0.0, start: float = -1.15) -> void:
@@ -97,3 +129,52 @@ static func thud(c: ExecContext, at: float) -> void:
 ## The stump of his neck keeps going.
 static func neck_fountain(c: ExecContext, strength: float = 1.1, seconds: float = 1.7) -> void:
 	c.stage.open_wound(c.v, &"neck", Vector3(0.0, 0.08, 0.0), Vector3(0.0, 1.0, 0.15), strength, seconds)
+
+
+## Preserve the pose the enemy was in when RB was pressed. On a flank,
+## retain the actual direction of his shoulders until the first blow.
+static func broken(c: ExecContext, facing: float = 180.0) -> Dictionary:
+	var pose: Dictionary = {&"yaw": facing}
+	match c.state:
+		Enemy.State.COWER:
+			pose.merge({&"hips": Vector3(0, 0.42, -0.07), &"bend": Vector3(29, 0, 6),
+				&"head_r": Vector3(21, 8, 0), &"hand_l": Vector3(0.13, 1.02, 0.32),
+				&"hand_r": Vector3(-0.13, 1.01, 0.3), &"tremble": 2.1})
+		Enemy.State.GUT:
+			pose.merge({&"hips": Vector3(0, 0.56, 0), &"bend": Vector3(26, 5, -8),
+				&"hand_l": Vector3(-0.03, 0.77, 0.25), &"hand_r": Vector3(0.04, 0.72, 0.26),
+				&"elbow_l": null, &"elbow_r": null, &"head_r": Vector3(18, 0, -6)})
+		Enemy.State.CRAWL:
+			return on_face(pose)
+	return CinePose.kneel(pose)
+
+
+## Release a guard, with enough time for the elbows to come round.
+static func open_guard(c: ExecContext, start: float, end: float) -> void:
+	c.v.track.move(start, end, {&"hips": Vector3(0, 0.54, 0), &"bend": Vector3(3, 0, 0),
+		&"head_r": Vector3(-6, 0, 0), &"hand_l": Vector3(0.26, 1, 0.24),
+		&"hand_r": Vector3(-0.31, 0.85, 0.22), &"elbow_l": null, &"elbow_r": null, &"tremble": 0.0})
+
+
+static func grab(c: ExecContext, time: float, bone: StringName = &"chest") -> void:
+	c.stage.contact(time, func() -> void:
+		c.stage.sound(&"clinch_grab", c.v.point(bone), 1)
+		c.v.enemy.vocal(&"enemy_pain")
+		c.stage.cam.shake(0.24))
+
+
+static func crush(c: ExecContext, time: float, direction: Vector3, shatter: bool = true) -> void:
+	var s: CineStage = c.stage
+	s.contact(time, func() -> void:
+		var d: Vector3 = s.dir(direction)
+		var head: Vector3 = c.v.point(&"head")
+		s.sound(&"clinch_crunch", head, 2)
+		s.sound(&"exec_skull", head, 1)
+		if shatter:
+			s.behead(c.v, d * 4.5, true, DamageInfo.Type.BLUNT)
+			neck_fountain(c, 0.83, 0.95)
+		else:
+			s.kill(c.v, &"head", d * 4, DamageInfo.Type.BLUNT)
+			s.wound(c.v, &"head", head, d, 0.078, 1.3)
+		s.punch(0.087, 0.84, Vector3(1, 1, 0.2)))
+	s.slow(time, 0.4, 0.34)

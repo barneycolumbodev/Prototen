@@ -67,7 +67,7 @@ def foley_preview():
     path.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run([g.ffmpeg(), "-v", "error", "-y", "-f", "f32le", "-ar", str(g.SR), "-ac", "1", "-i", "-",
                     "-c:a", "libvorbis", "-q:a", "6", "-metadata", "title=GRAFT | Foley",
-                    "-metadata", "comment=CC0 sources by Kenney, TinyWorlds, Fantozzi and e9118586020. See CREDITS.md.",
+                    "-metadata", "comment=Original Foley generated with OpenAI Sound. CC0 source credits in CREDITS.md.",
                     str(path)], input=g.limit(out * 1.6, -2.8).astype("<f4").tobytes(), check=True)
 
 

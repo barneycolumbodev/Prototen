@@ -6,6 +6,8 @@ extends Resource
 ## False for an indoor map (the hotel): no moon, harbour water, skyline,
 ## rain or steam; reflection probes come from the map's "probe" markers.
 @export var outdoor: bool = true
+## Replace the city and quay with open ocean on all sides.
+@export var open_sea: bool = false
 ## A day map (Red Teak, 2026-12-01): a sun instead of the moon (it lights
 ## the characters and guns; the map's own sunlight is baked), no harbour
 ## water, skyline, rain or steam vents. Smoke from the map's "smoke" markers.

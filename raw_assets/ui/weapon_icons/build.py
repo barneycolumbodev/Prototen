@@ -27,7 +27,7 @@ args = ap.parse_args(argv)
 GUNS = {
     "pistol_57": "assets/weapons/pistol_57/pistol_57.gltf",
     "mg42": "assets/weapons/mg42/mg42.gltf",
-    "saiga12k": "assets/weapons/saiga12k/saiga12k.gltf",
+    "mossberg500": "assets/weapons/mossberg500/mossberg500.gltf",
     "rail_carbine": "assets/weapons/rail_carbine/rail_carbine.gltf",
     "m14p": "assets/weapons/m14p/m14p.gltf",
     "mp5": "assets/weapons/mp5/mp5.gltf",
@@ -42,18 +42,56 @@ GUNS = {
     "bolter": "assets/weapons/bolter/bolter.gltf",
     "kestrel": "assets/weapons/kestrel/kestrel.gltf",
     "fenrir": "assets/weapons/fenrir/fenrir.gltf",
+    "hati": "assets/weapons/hati/hati.gltf",
+    "flamethrower": "assets/weapons/flamethrower/flamethrower.gltf",
+    "ironstave": "assets/weapons/ironstave/ironstave.gltf",
 }
 # Parts left out of the icon (shown only in some states in game).
-HIDE = {"lens", "reticle", "load_round", "plasma_core", "mag_rounds", "speedloader"}
+HIDE = {"lens", "reticle", "load_round", "plasma_core", "mag_rounds", "speedloader", "holo"}
+
+# The hose hangs down out of the frame: the gun alone reads better.
+# The Saiga only has its scope on with slugs.
+HIDE_FOR = {"flamethrower": {"magazine"}, "saiga12k": {"optic"}}
+
+
+BOW_TILT = math.radians(-90.0)
+
+
+def string_bow(scene):
+    """The Ironstave lies flat across the frame, strung and a little drawn, the cord thick enough to read at the
+    size of the ammunition panel. The numbers are raw_assets/weapons/ironstave/build.py's."""
+    hinge, end, turn = Vector((0.055, 0.0, 0.262)), Vector((-0.175, 0.0, 0.620)), math.radians(3.0)
+    d = end - hinge
+    tip = hinge + Vector((d.x * math.cos(turn) - d.z * math.sin(turn), 0.0, d.x * math.sin(turn) + d.z * math.cos(turn)))
+    nock = Vector((tip.x - math.sqrt(end.z ** 2 - tip.z ** 2), 0.0, 0.0))
+    for s, side in ((1, "top"), (-1, "bottom")):
+        limb = scene.objects[f"limb_{side}"]
+        limb.rotation_mode = "XYZ"
+        limb.rotation_euler = (0.0, -turn * s, 0.0)
+        p = Vector((tip.x, 0.0, tip.z * s))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.009, depth=(nock - p).length, location=(nock + p) / 2)
+        o = bpy.context.active_object
+        o.rotation_mode = "QUATERNION"
+        o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference((nock - p).normalized())
+    pivot = bpy.data.objects.new("pivot", None)
+    scene.collection.objects.link(pivot)
+    for o in list(scene.objects):
+        if o.parent is None and o is not pivot:
+            o.parent = pivot
+    pivot.rotation_euler = (0.0, BOW_TILT, 0.0)
+    bpy.context.view_layer.update()
 
 
 def render(name, path, out_dir, w, h):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     bpy.ops.import_scene.gltf(filepath=path)
+    if name == "ironstave":
+        string_bow(scene)
     meshes = [o for o in scene.objects if o.type == "MESH"]
     for o in meshes:
-        if o.name.split(".")[0] in HIDE:
+        part = o.name.split(".")[0]
+        if part in HIDE or part in HIDE_FOR.get(name, ()):
             o.hide_render = True
     lo = Vector((1e9, 1e9, 1e9))
     hi = Vector((-1e9, -1e9, -1e9))

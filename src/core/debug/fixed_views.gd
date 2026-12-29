@@ -1,12 +1,16 @@
 class_name FixedViews
 extends RefCounted
-## The fixed set of views every visual change is judged on: 3 maps × 8
+## The fixed set of views every visual change is judged on: 5 maps × 8
 ## (docs/polish-plan.md A5). tools/views/views.json holds them; tools/views.sh
 ## takes them all and tools/views/measure.py measures them.
 ##
 ## A view is a free camera ("eye", "target", "fov") or, with "player", the
 ## operative's own view from "eye" (his feet) along "yaw" and "pitch", gun up.
-## "line_up" puts the three men of --line-up in front of him for that shot.
+## "line_up" puts the three men of --line-up in front of him for that shot,
+## "weapon" (display name) and "ads" what he holds and that he aims it, "power"
+## the stop of a rifle scope, "fire" that he's shooting, "settle" how many
+## frames he has had when the drawing starts (default SETTLE). "hud" keeps the HUD
+## (scopes are drawn there): list those views before the ones without.
 ## Everything random is seeded and the clock runs in fixed steps, so two
 ## captures of one build match almost pixel for pixel.
 
@@ -57,6 +61,28 @@ static func hide_hud(tree: SceneTree) -> void:
 		(n as CanvasLayer).visible = false
 
 
+## The global seed doesn't affect independent generators. A different
+## spread can hit a different body part, change hit-stop and even leave a
+## different round count in the HUD. Only scripted firing views use this.
+static func _steady_fire(w: PlayerWeapon, men: Array[Node]) -> void:
+	seed(1997)
+	var sources: Array[RandomNumberGenerator] = [w._rng, w.smoke._rng, Ballistics._rng,
+			Fx._rng, Gore._rng, Gore.drops._rng, Gore.bursts_fx._rng, Sfx._rng]
+	if w.data.fuel:
+		var fire := FuelFire.get_for(w)
+		sources.append(fire._rng)
+		sources.append(fire.fx._rng)
+	for man: Enemy in men:
+		sources.append(man._rng)
+	for i: int in sources.size():
+		sources[i].seed = 1997 + i
+	var emitters := w.get_tree().root.find_children("*", "CPUParticles3D", true, false)
+	for i: int in emitters.size():
+		var particle := emitters[i] as CPUParticles3D
+		particle.use_fixed_seed = true
+		particle.seed = 100 + i
+
+
 ## Moves the view into place. Returns the men it added, for the caller to free.
 static func place(tree: SceneTree, v: Dictionary, cam: Camera3D) -> Array[Node]:
 	var men: Array[Node] = []
@@ -69,6 +95,9 @@ static func place(tree: SceneTree, v: Dictionary, cam: Camera3D) -> Array[Node]:
 		cam.look_at_from_position(vec(v, "eye"), vec(v, "target"))
 		cam.make_current()
 		return men
+	# Let go before the physics steps that set up the next line-up.
+	if player.weapon() and player.weapon()._script_hold:
+		player.weapon().script_hold(false)
 	player.velocity = Vector3.ZERO
 	player.global_position = vec(v, "eye")
 	player.set_view(deg_to_rad(num(v, "yaw", 0.0)), deg_to_rad(num(v, "pitch", 0.0)))
@@ -79,6 +108,16 @@ static func place(tree: SceneTree, v: Dictionary, cam: Camera3D) -> Array[Node]:
 		for n: Node in tree.current_scene.get_children():
 			if n is Enemy:
 				men.append(n)
+	if v.has("weapon"):
+		var w: PlayerWeapon = player.weapon()
+		var gun: String = v["weapon"]
+		if w.data.display_name != gun:
+			w.select_now(w.index_of(gun))
+		w.active_slot().scope_stop = int(num(v, "power", 0.0))
+		w.script_input(false, v.has("ads"))
+		if v.has("fire"):
+			_steady_fire(w, men)
+		w.script_hold(v.has("fire"))
 	return men
 
 

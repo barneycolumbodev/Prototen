@@ -32,6 +32,7 @@ var hunter: HunterKiller
 var _next_hunter: int
 var _hunter_role: String
 var _turn := HunterKiller.AIR_ROLE
+var _roster: SandboxRoster
 ## Most dead dogs left lying about (oldest go first).
 const MAX_DOG_BODIES: int = 4
 ## One draw for every man's contact shadow.
@@ -48,6 +49,10 @@ var _recent: Array[int] = []
 var _looks: Dictionary[String, Array] = {}
 ## A body per role, for the first look in `_looks`, being built or ready.
 var _reserve: Dictionary[String, EnemyBody] = {}
+## The resource cache uses weak references. Retain the warm model between
+## spawns, including when the last dog dies, only for this map.
+var _dog_scene: PackedScene
+var _stock_pending: bool = false
 const LOOKS_AHEAD: int = 2
 ## Men left to place in the pack being spawned, and where it came in
 ## (INF: the next man starts a new pack, away from the others).
@@ -71,6 +76,9 @@ func use_seed(value: int) -> void:
 func start() -> void:
 	if running:
 		return
+	_roster = null if BenchFight.wanted_on(level.scene_file_path) else Settings.sandbox_roster
+	if _roster and _roster.roles.is_empty():
+		return
 	running = true
 	_build_squad()
 	kills = 0
@@ -82,6 +90,14 @@ func start() -> void:
 	_queue = config.start_count
 	# The first wave: enough of each role in the oven for the opening spawns.
 	var roles: Array[String] = config.men()
+	if _roster:
+		if _roster.regular.is_empty():
+			_queue = int(not _roster.bosses.is_empty()) + int(not _roster.robots.is_empty())
+		roles = _roster.regular.duplicate()
+		roles.erase(AttackDog.ROLE)
+		if "mg42_gunner" in roles:
+			roles.append("mg42_loader")
+		roles.append_array(_roster.bosses)
 	AttackDog.prefetch()
 	_warm_up(roles)
 	for role: String in roles:
@@ -97,7 +113,7 @@ func _warm_up(roles: Array[String]) -> void:
 	for role: String in roles:
 		configs.append(enemy_config(role))
 	RoleWarmup.run(configs)
-	RoleWarmup.dog()
+	_dog_scene = RoleWarmup.dog()
 
 
 ## The squad every spawn joins, with cover sampled over `cover_regions`.
@@ -120,6 +136,8 @@ func _build_squad() -> void:
 func stop() -> void:
 	running = false
 	_clear_reserve()
+	_looks.clear()
+	_pack_left = 0
 	_emitted_kills = -1
 	_emitted_left = -1
 	for e: Enemy in enemies:
@@ -193,7 +211,11 @@ func _process(delta: float) -> void:
 		return
 	if not running:
 		return
-	if wants_batch(fighting(), _queue, config):
+	var fighters: int = fighting()
+	if _roster and _roster.regular.is_empty():
+		# With no escorts there is only one living slot of each kind.
+		_queue = int(_boss_due()) + int(_robot_due())
+	elif wants_batch(fighters, _queue, config):
 		_queue = config.batch
 		_pack_left = 0  # a batch is a pack of its own
 		_timer = minf(_timer, 0.8)
@@ -202,32 +224,64 @@ func _process(delta: float) -> void:
 		if _timer <= 0.0 and alive() < config.max_alive:
 			var role := _next_role()
 			var tall := role in HunterKiller.ROLES
-			var i := pick_spawn(true, tall)
+			var i := pick_spawn(true, tall) if not role.is_empty() else -1
 			if i < 0 and tall:
-				role = config.pick_role(_rng.randf())
-				i = pick_spawn()
+				role = _regular_role()
+				if not role.is_empty():
+					i = pick_spawn()
 			if i >= 0:
-				if role == "mg42_gunner" and (_queue < 2 or alive() + 2 > config.max_alive):
+				if not _roster and role == "mg42_gunner" and (_queue < 2 or alive() + 2 > config.max_alive):
 					role = "gunman"
 				_spawn_role(role, spawn_points[i])
+				fighters = fighting()
 				_queue -= 2 if role == "mg42_gunner" else 1
 				_timer = config.spawn_gap
+			elif role.is_empty() and _queue == 1 and _roster and not _roster.regular.is_empty():
+				_queue = 0  # a team cannot fill the last place on its own
 			else:
 				_timer = 0.3  # nowhere hidden right now: try again shortly
 	_stock_up()
-	_emit()
+	_emit(fighters)
 
 
 func _next_role() -> String:
 	if spawned_total == 0:
-		return config.opening_role(_rng.randf())
+		var opener := config.opening_role(_rng.randf())
+		if not _roster or (opener in _roster.regular and opener != "mg42_gunner"):
+			return opener
+	if _roster:
+		if _boss_due():
+			return _roster.bosses[_rng.randi_range(0, _roster.bosses.size() - 1)]
+		if _robot_due():
+			if _hunter_role not in _roster.robots:
+				return _roster.robots[_rng.randi_range(0, _roster.robots.size() - 1)]
+			return _hunter_role
+		return _regular_role()
 	if _next_is_hunter():
 		return _hunter_role
-	return config.pick_role(_rng.randf())
+	return _regular_role()
 
 
-func _emit() -> void:
-	var left: int = fighting() + _queue
+func _regular_role() -> String:
+	if not _roster:
+		return config.pick_role(_rng.randf())
+	return config.pick_allowed(_roster.regular, _rng, _queue >= 2 and alive() + 2 <= config.max_alive)
+
+
+func _boss_due() -> bool:
+	return not _roster.bosses.is_empty() and not get_tree().has_group(&"boss") and not get_tree().has_group(&"boss_cinematic")
+
+
+func _robot_due() -> bool:
+	if _roster.robots.is_empty():
+		return false
+	if _roster.regular.is_empty():
+		return not _hunter_alive() and _navigation_ready()
+	return _next_is_hunter()
+
+
+func _emit(fighters: int = -1) -> void:
+	var left: int = (fighting() if fighters < 0 else fighters) + _queue
 	if kills == _emitted_kills and left == _emitted_left:
 		return
 	_emitted_kills = kills
@@ -281,11 +335,13 @@ func pick_spawn(for_pack: bool = true, tall: bool = false) -> int:
 
 
 func _next_is_hunter() -> bool:
+	return config.hunter_interval > 0 and spawned_total >= _next_hunter and not _hunter_alive() and _navigation_ready()
+
+
+func _navigation_ready() -> bool:
 	# The async navigation bake can still be moving disconnected starts
 	# onto walkable ground. Leave the Hunter due until its route is ready.
-	if level is ChinatownMap and (level as ChinatownMap).spawns_fixed < 0:
-		return false
-	return config.hunter_interval > 0 and spawned_total >= _next_hunter and not _hunter_alive()
+	return not (level is ChinatownMap) or (level as ChinatownMap).spawns_fixed >= 0
 
 
 ## The next machine: ground and air take turns, and now and then the heavy
@@ -390,6 +446,7 @@ func _spawn_role(role: String, at: Vector3) -> void:
 ## An attack dog: it knows where the operative is (by scent) and comes straight in.
 func _spawn_dog(at: Vector3) -> AttackDog:
 	var d: AttackDog = AttackDog.new()
+	d.model_scene = _dog_scene
 	d.player = player
 	level.add_child(d)
 	var jit: Vector3 = at + Vector3(_rng.randf_range(-0.3, 0.3), 0.0, _rng.randf_range(-0.3, 0.3))
@@ -424,7 +481,7 @@ func _spawn(role: String, at: Vector3) -> Enemy:
 	e.face(atan2(to.x, to.z))
 	e.awareness = config.arrival_awareness
 	e.last_known = player.global_position + Vector3(_rng.randf_range(-4, 4), 0, _rng.randf_range(-4, 4))
-	e._enter(Enemy.State.ALERT)
+	e._enter(Enemy.State.COMBAT if e.boss else Enemy.State.ALERT)
 	blobs.track(e)
 	e.died.connect(func(_x: Enemy) -> void:
 		kills += 1
@@ -470,14 +527,17 @@ func _dress(e: Enemy, role: String) -> void:
 ## Men are put together before they're called for (EnemyBody.build_step), one
 ## job a frame, so a spawn doesn't hold up the frame it lands in.
 func _stock_up() -> void:
+	if not _stock_pending:
+		return
+	var waiting: bool = false
 	for role: String in _stock_roles():
-		var looks: Array = _looks.get(role, [])
-		if looks.is_empty():
+		if not _looks.has(role) or _looks[role].is_empty():
 			continue
 		var next: EnemyBody = _reserve.get(role)
 		if next == null:
-			var look: TriadLook = looks[0]
+			var look: TriadLook = _looks[role][0]
 			if not EnemyBody.can_build(look):
+				waiting = true
 				continue
 			next = EnemyBody.new()
 			next.setup(null, enemy_config(role), look)
@@ -488,6 +548,9 @@ func _stock_up() -> void:
 			if not next.build_step():
 				next.ready_pieces()
 			return
+	# Once all roles are ready, only a new queue or a consumed look can
+	# create another job. Keep polling outstanding texture and mesh loads.
+	_stock_pending = waiting
 
 
 ## Whose bodies are worth having ready.
@@ -499,6 +562,7 @@ func _clear_reserve() -> void:
 	for b: EnemyBody in _reserve.values():
 		b.free()
 	_reserve.clear()
+	_stock_pending = false
 
 
 func _notification(what: int) -> void:
@@ -517,6 +581,7 @@ func _take_look(role: String) -> TriadLook:
 func _fill_looks(role: String, count: int) -> void:
 	if role == AttackDog.ROLE or role in HunterKiller.ROLES:
 		return  # no human wardrobe
+	_stock_pending = true
 	if not _looks.has(role):
 		_looks[role] = []
 	var list: Array = _looks[role]

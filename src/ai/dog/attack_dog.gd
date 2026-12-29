@@ -95,6 +95,9 @@ var _scent_timer: float = 0.0
 var _lost_visual: bool = false
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
+## The spawner supplies its already loaded model. A standalone dog can
+## still collect a pending threaded load or load it directly.
+var model_scene: PackedScene
 static var _blob_mesh: QuadMesh
 static var _blob_mat: StandardMaterial3D
 
@@ -138,9 +141,16 @@ static func prefetch() -> void:
 		ResourceLoader.load_threaded_request(SCENE)
 
 
+static func load_model() -> PackedScene:
+	if ResourceLoader.load_threaded_get_status(SCENE) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		return ResourceLoader.load_threaded_get(SCENE) as PackedScene
+	return load(SCENE) as PackedScene
+
+
 ## What the first dog costs once: his coat's shader and the shadow under him.
-static func warm() -> void:
+static func warm(scene: PackedScene) -> void:
 	var first: AttackDog = AttackDog.new()
+	first.model_scene = scene
 	first.config = load("res://data/enemies/%s.tres" % ROLE) as DogConfig
 	first._build_model()
 	first.free()
@@ -155,12 +165,9 @@ static func sample() -> Array[Node]:
 
 
 func _build_model() -> void:
-	var ps: PackedScene
-	if ResourceLoader.load_threaded_get_status(SCENE) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-		ps = ResourceLoader.load_threaded_get(SCENE) as PackedScene
-	else:
-		ps = load(SCENE) as PackedScene
-	model = ps.instantiate() as Node3D
+	if not model_scene:
+		model_scene = load_model()
+	model = model_scene.instantiate() as Node3D
 	model.name = "Model"
 	model.quaternion = MODEL_REST
 	add_child(model)
@@ -176,6 +183,7 @@ func _build_model() -> void:
 	for mi: Node in model.find_children("*", "MeshInstance3D", true, false):
 		var m: MeshInstance3D = mi as MeshInstance3D
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Settings.adaptive.track(m, AdaptiveResolution.DOGS)
 		_dress(m)
 	_build_blob()
 	_build_hitboxes()
@@ -701,6 +709,8 @@ func _resolve_bite(damage: float, push: float, reach: float) -> void:
 
 func _move(want: Vector3, delta: float) -> void:
 	if want != Vector3.INF:
+		if alive:
+			want = FuelFire.steer(global_position, want)
 		var accel: float = config.acceleration if alive else 6.0
 		_run_vel = _run_vel.move_toward(want, accel * delta)
 	var vy: float = velocity.y - GRAVITY * delta if (not is_on_floor() or velocity.y > 0.0) else -0.5

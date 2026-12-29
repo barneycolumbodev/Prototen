@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="ThrowMove" format=3]
+
+[ext_resource type="Script" path="res://src/player/throw_move.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+label = "OVER THE EDGE"
+coil_at = Vector3(0.1, 0.04, 0.16)
+coil_tilt_deg = Vector3(-6, 6, 0)
+coil_rot_deg = Vector3(-1, 7, 2)
+coil_shift = Vector3(0.02, -0.02, 0.1)
+coil_kick_deg = Vector3(-0.8, 0.8, 1)
+swing_time = 0.12
+let_go_at = Vector3(0.08, 0.02, 0.86)
+let_go_tilt_deg = Vector3(20, 0, 0)
+speed = 1.0
+least_up = 1.0
+spin_deg = Vector3(150, 0, 0)
+head_first = false
+heave_rot_deg = Vector3(-6, -5, -2)
+heave_shift = Vector3(-0.02, -0.05, -0.16)
+heave_hz = 4.4
+settle_hz = 1.7
+reach_time = 0.14
+hand_end = Vector3(-0.08, -0.16, -0.78)
+hand_hold = 0.0
+gun_offset = Vector3(0.06, -0.12, 0.1)
+gun_rot_deg = Vector3(-6, 14, 22)
+step = 0.0
+recoil = 0.0
+kick_deg = Vector3(-3, 0, -2)
+hitstop = Vector2(0.04, 0.2)
+rumble = Vector3(0.7, 0.9, 0.18)

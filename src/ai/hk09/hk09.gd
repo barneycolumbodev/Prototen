@@ -52,6 +52,9 @@ var _shell_name := "HK-09 Baseline"
 
 func _ready() -> void:
 	plating.dress(_model)
+	var chassis := shell()
+	if chassis:
+		Settings.adaptive.track(chassis, AdaptiveResolution.ACTORS)
 	for bank: StringName in [&"hk09_walk", &"hk09_run", &"hk09_wall", &"hk09_swing",
 			&"hk09_drive", &"hk09_load", &"hk09_purge"]:
 		Sfx.bank(bank)

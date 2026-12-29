@@ -55,6 +55,8 @@ var _last_prune_frame: int = -1
 var decoy_pos: Vector3 = Vector3.INF
 var decoy_until: float = 0.0
 var _decoy_found: bool = false
+## Maps with houses to hide in (Deep Water): what they do when he's gone into one.
+var house: HouseSearch
 ## Last uncloaked operative position so lookouts never track a cloaked player live.
 var _last_uncloaked: Vector3 = Vector3.INF
 
@@ -147,6 +149,8 @@ func hold_point(e: Enemy) -> Vector3:
 	var anchor: Vector3 = p.global_position
 	if has_active_decoy():
 		anchor = decoy_pos
+	elif house and house.active():
+		anchor = house.anchor()
 	elif p.body != null and p.body.cloak > 0.6:
 		if intel.is_finite():
 			anchor = intel
@@ -420,8 +424,30 @@ func build_cover(origin: Vector3, half_extent: float, world: World3D, append: bo
 	var sphere_q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	sphere_q.shape = sphere_s
 	sphere_q.collision_mask = Ballistics.LAYER_WORLD
+	# A point can only qualify if a horizontal ray 0.8 m above the
+	# ground hits something. Test a whole 2 x 2 block for that possibility
+	# in one query. The ground probe spans -0.5 to +0.3, so the low rays
+	# are at +0.3 to +1.1 and extend 0.9 m. Pad each side by 0.1 m.
+	var box := BoxShape3D.new()
+	box.size = Vector3(COVER_SPACING + 2.0, 1.0, COVER_SPACING + 2.0)
+	var block := PhysicsShapeQueryParameters3D.new()
+	block.shape = box
+	block.collision_mask = Ballistics.LAYER_WORLD
+	var columns := PackedInt32Array()
 	for ix: int in steps + 1:
-		for iz: int in steps + 1:
+		# Share the columns between rows, retaining the original sample
+		# order (and therefore the same tie-breaks when claiming cover).
+		if ix % 2 == 0:
+			columns.clear()
+			for iz: int in range(0, steps + 1, 2):
+				var middle := origin + Vector3((ix + 0.5) * COVER_SPACING - half_extent,
+						0.7, (iz + 0.5) * COVER_SPACING - half_extent)
+				block.transform = Transform3D(Basis(), middle)
+				if not space.intersect_shape(block, 1).is_empty():
+					columns.append(iz)
+					if iz < steps:
+						columns.append(iz + 1)
+		for iz: int in columns:
 			var p: Vector3 = origin + Vector3(-half_extent + ix * COVER_SPACING, 0.0, -half_extent + iz * COVER_SPACING)
 			# Standing room: nothing at 0.5 m or 1.6 m right here.
 			ray_q.from = p + Vector3.UP * 0.3
@@ -433,9 +459,10 @@ func build_cover(origin: Vector3, half_extent: float, world: World3D, append: bo
 			sphere_q.transform = Transform3D(Basis(), ground + Vector3.UP * 0.9)
 			if not space.intersect_shape(sphere_q, 1).is_empty():
 				continue
+			var lower := ground + Vector3.UP * 0.8
 			for d: Vector3 in dirs:
-				ray_q.from = ground + Vector3.UP * 0.8
-				ray_q.to = ray_q.from + d * 0.9
+				ray_q.from = lower
+				ray_q.to = lower + d * 0.9
 				var low: Dictionary = space.intersect_ray(ray_q)
 				if low.is_empty():
 					continue
@@ -541,6 +568,28 @@ func on_ambush_witness(victim: Enemy) -> void:
 			e.morale = maxf(0.0, e.morale - 0.12)
 
 
+## One of theirs is nailed to a wall in front of them (docs/design.md §4.19).
+## Everyone who sees it stops dead for a moment; some of them don't start again.
+func on_pinned(victim: Enemy, at: Vector3, bow: BowData) -> void:
+	_prune()
+	var nearest: Enemy
+	var best: float = INF
+	for e: Enemy in members:
+		if not is_instance_valid(e) or not e.alive or e == victim or e.boss or e.held or e.clinched or e.nailed:
+			continue
+		var d: float = e.global_position.distance_to(at)
+		if d > bow.dread_range or not _can_see(e, at):
+			continue
+		e.on_dread(bow.dread * lerpf(1.0, 0.3, d / bow.dread_range), bow.stare_time * randf_range(0.6, 1.3))
+		if d < best and not e.out_of_fight():
+			best = d
+			nearest = e
+	if nearest:
+		# "He's a machine!" / "He's not human! Run!" / "We can't beat him! Go!"
+		var lines: Array[int] = [2, 4, 6]
+		callout(nearest, &"flee", true, lines[randi() % lines.size()])
+
+
 # ------------------------------------------------------------------ the hunt
 
 func _physics_process(delta: float) -> void:
@@ -572,11 +621,15 @@ func _physics_process(delta: float) -> void:
 	var refresh: float = hunt.last_refresh if few else hunt.intel_refresh
 	var decoy: bool = has_active_decoy()
 	var loud: bool = p.noise_level() > 1.0
+	var to_ground: bool = house != null and house.tick(self, p, delta)
 	if decoy:
 		if clock - maxf(seen_at, tip_at) > refresh:
 			_lookout_tip(p, hunt.last_noise if few else hunt.intel_noise)
 	elif hidden and not loud:
 		# Cloaked and quiet: pause lookout tips completely so packs never home in on a ghost.
+		pass
+	elif to_ground:
+		# He's in a building, or lying low: nobody can say where.
 		pass
 	else:
 		var sig: float = clampf(p.body.signature_now(), 0.25, 2.5) if p.body else 1.0
@@ -650,6 +703,10 @@ func unstick(e: Enemy) -> bool:
 func search_point(e: Enemy) -> Vector3:
 	if hunt and not is_hunting(e.pack):
 		return hold_point(e)
+	if house and not has_active_decoy():
+		var ordered: Vector3 = house.point_for(e)
+		if ordered.is_finite():
+			return ordered
 	var base: Vector3 = decoy_pos if has_active_decoy() else (intel if intel != Vector3.INF else e.global_position)
 	var r: float = hunt.search_radius if hunt else 6.0
 	if e.last_known == Vector3.INF or _flat(e.last_known - base).length() > r:

@@ -145,11 +145,31 @@ func test_headshot_kills_and_ragdolls_then_freezes() -> void:
 	assert_true(e.dead)
 	assert_true(e.body.ragdolling)
 	assert_true(e.body.is_simulating())
+	assert_false(e.body._tree.active, "the simulator owns the fall")
 	var head_y: float = e.body.bone_position(&"head").y
 	await wait_seconds(RagdollBudget.FREEZE_AFTER * 2.0 + 0.5)
 	assert_true(e.body.frozen, "frozen after it settles")
 	assert_lt(e.body.bone_position(&"head").y, head_y - 0.8, "and it fell (head %.2f m)" % e.body.bone_position(&"head").y)
 	assert_gt(Gore.pool_count(), 0, "a pool under the body")
+	var body := e.body
+	assert_eq(body.skeleton.modifier_callback_mode_process, Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL)
+	var chest := body.chest_position()
+	body.push_bone(&"chest", Vector3.UP * 130.0, chest)
+	await wait_physics_frames(6)
+	assert_true(body.is_simulating())
+	assert_false(body._tree.active, "waking a corpse does not restart its last clip")
+	assert_gt(body.chest_position().y, chest.y + 0.02, "the hit zones follow the revived simulation")
+
+
+func test_throw_from_limp_grip_restores_muscle_targets_until_death() -> void:
+	var body := _target().body
+	body.ragdoll(Vector3.ZERO, body.chest_position(), &"chest")
+	assert_false(body._tree.active)
+	body.begin_tumble(9.8)
+	assert_true(body._tree.active)
+	body.let_tumble_go()
+	assert_false(body._tree.active)
+	assert_true(body.is_simulating())
 
 
 func test_at_most_three_ragdolls_simulate() -> void:

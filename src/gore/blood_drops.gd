@@ -68,6 +68,7 @@ class Landing:
 var clock: float = 0.0
 ## Landings that haven't happened yet.
 var landings: Array[Landing] = []
+var _next_landing: float = INF
 ## Counters for the overlay and tests.
 var emitted: int = 0
 var rays_cast: int = 0
@@ -88,6 +89,7 @@ var _late_from: PackedVector3Array = PackedVector3Array()
 var _late_velocity: PackedVector3Array = PackedVector3Array()
 var _late_what: PackedVector4Array = PackedVector4Array()
 var _late_end: PackedVector2Array = PackedVector2Array()
+var _late_first: int = 0
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _query: PhysicsRayQueryParameters3D
 
@@ -105,8 +107,6 @@ func _init() -> void:
 	_mm.mesh = quad
 	_mm.instance_count = MAX_DROPS
 	_mm.visible_instance_count = 0
-	for i: int in MAX_DROPS:
-		_mm.set_instance_transform(i, Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO))
 	_ends.resize(MAX_DROPS)
 	multimesh = _mm
 	top_level = true
@@ -128,23 +128,43 @@ func advance(delta: float) -> Array[Landing]:
 		_launch_late()
 	# Landings can outlive their recycled slots. Still deliver them when
 	# there is nothing in flight and the renderer can skip this batch.
-	if _mm.visible_instance_count > 0:
+	if _last_end > 0.0:
 		if clock >= _last_end:
 			_mm.visible_instance_count = 0
 			_next = 0
+			_last_end = 0.0
 		else:
+			# The shader skips now >= end. Trim only that suffix so the
+			# ring, draw order and lifetime of every live drop stay intact.
+			var count := _mm.visible_instance_count
+			while count > 0 and clock >= _ends[count - 1]:
+				count -= 1
+			if count != _mm.visible_instance_count:
+				_mm.visible_instance_count = count
 			_mat.set_shader_parameter(&"now", clock)
 	var due: Array[Landing] = []
-	if landings.is_empty():
+	if clock < _next_landing:
 		return due
-	var later: Array[Landing] = []
-	for l: Landing in landings:
+	# Keep launch order for splats due in the same frame. Their order also
+	# determines which atlas cell each one gets.
+	var keep: int = 0
+	_next_landing = INF
+	for i: int in landings.size():
+		var l: Landing = landings[i]
 		if l.time <= clock:
 			due.append(l)
 		else:
-			later.append(l)
-	landings = later
+			_next_landing = minf(_next_landing, l.time)
+			if i != keep:
+				landings[keep] = l
+			keep += 1
+	landings.resize(keep)
 	return due
+
+
+func _schedule(l: Landing) -> void:
+	landings.append(l)
+	_next_landing = minf(_next_landing, l.time)
 
 
 ## Lamp light on what is in the air (Gore.lamp_light where it left).
@@ -171,7 +191,8 @@ func crowding() -> float:
 func clear() -> void:
 	recent = 0.0
 	landings.clear()
-	_forget_late(_late_from.size())
+	_next_landing = INF
+	_clear_late()
 	_ends.fill(0.0)
 	_last_end = 0.0
 	_mm.visible_instance_count = 0
@@ -242,7 +263,7 @@ func emit(origin: Vector3, velocity: Vector3, size: float, drag: float, stain: b
 				var p: Vector3 = res["position"]
 				var n: Vector3 = res["normal"]
 				end = t + (t2 - t) * clampf(a.distance_to(p) / maxf(a.distance_to(b), 0.0001), 0.0, 1.0)
-				landings.append(Landing.new(clock + end, p, n, velocity_at(velocity, k, end), size, stain_size))
+				_schedule(Landing.new(clock + end, p, n, velocity_at(velocity, k, end), size, stain_size))
 				t = life
 				break
 			a = b
@@ -253,7 +274,7 @@ func emit(origin: Vector3, velocity: Vector3, size: float, drag: float, stain: b
 		end = time_to_height(origin, velocity, k, floor_y, life)
 		if stain and end < life:
 			var p: Vector3 = position_at(origin, velocity, k, end)
-			landings.append(Landing.new(clock + end, Vector3(p.x, floor_y, p.z), Vector3.UP, velocity_at(velocity, k, end), size, stain_size))
+			_schedule(Landing.new(clock + end, Vector3(p.x, floor_y, p.z), Vector3.UP, velocity_at(velocity, k, end), size, stain_size))
 	_launch(origin, velocity, clock, end, size, k, kind)
 	emitted += 1
 	recent += 1.0
@@ -272,8 +293,8 @@ func _launch(origin: Vector3, velocity: Vector3, at: float, end: float, size: fl
 	_last_end = maxf(_last_end, at + end)
 	if _mm.visible_instance_count == 0:
 		_mat.set_shader_parameter(&"now", clock)
-	if _mm.visible_instance_count < MAX_DROPS:
-		_mm.visible_instance_count = maxi(_mm.visible_instance_count, i + 1)
+	if i >= _mm.visible_instance_count:
+		_mm.visible_instance_count = i + 1
 
 
 ## A fine drop for a frame with more room, from here and now.
@@ -287,22 +308,33 @@ func _launch_later(origin: Vector3, velocity: Vector3, size: float, drag: float,
 
 
 func _launch_late() -> void:
-	var n: int = mini(_late_from.size(), LAUNCHES_PER_FRAME)
-	for i: int in n:
+	var stop: int = mini(_late_from.size(), _late_first + LAUNCHES_PER_FRAME)
+	for i: int in range(_late_first, stop):
 		var what: Vector4 = _late_what[i]
 		var end: float = _late_end[i].y
 		if _late_end[i].x > -INF:
 			end = time_to_height(_late_from[i], _late_velocity[i], what.z, _late_end[i].x, end)
 		if what.x + end > clock:
 			_launch(_late_from[i], _late_velocity[i], what.x, end, what.y, what.z, int(what.w))
-	_forget_late(n)
+	_late_first = stop
+	if stop == _late_from.size():
+		_clear_late()
+	elif stop >= LAUNCHES_PER_FRAME * 2 and stop * 2 >= _late_from.size():
+		# A sustained burst can add more every frame. Reclaim the consumed
+		# prefix occasionally instead of copying the entire backlog each tick.
+		_late_from = _late_from.slice(stop)
+		_late_velocity = _late_velocity.slice(stop)
+		_late_what = _late_what.slice(stop)
+		_late_end = _late_end.slice(stop)
+		_late_first = 0
 
 
-func _forget_late(n: int) -> void:
-	_late_from = _late_from.slice(n)
-	_late_velocity = _late_velocity.slice(n)
-	_late_what = _late_what.slice(n)
-	_late_end = _late_end.slice(n)
+func _clear_late() -> void:
+	_late_from.clear()
+	_late_velocity.clear()
+	_late_what.clear()
+	_late_end.clear()
+	_late_first = 0
 
 
 ## A cone of `count` drops from `at` along `dir`. Speeds between the two

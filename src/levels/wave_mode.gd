@@ -29,7 +29,9 @@ var wave: int = 0
 var running: bool = false
 var kills: int = 0
 var enemies: Array[Enemy] = []
+var dogs: Array[AttackDog] = []
 var hunter: HunterKiller
+var _roster: SandboxRoster
 ## The machine waiting in the next drill: each one in turn.
 const DRILLS: Array[String] = [HunterKiller.AIR_ROLE, HunterKiller.ROLE, HunterKiller.HEAVY_ROLE]
 var drill_role := DRILLS[0]
@@ -55,6 +57,10 @@ func _ready() -> void:
 func start() -> void:
 	if running:
 		return
+	# Boot camp and the loaner drill have scripted opponents.
+	_roster = Settings.sandbox_roster if one_wave.is_empty() and not drilling() else null
+	if _roster and _roster.roles.is_empty():
+		return
 	running = true
 	room.shooting_range.clear_targets()
 	_build_navigation()
@@ -66,8 +72,13 @@ func start() -> void:
 	squad.build_cover(Vector3(0, 0, 0), 15.5, room.get_world_3d())
 	squad.build_cover(Vector3(0, TestRoom.MEZZ_TOP, -12.0), 15.5, room.get_world_3d(), true)
 	wave = 0
+	_break = 0.0
 	kills = 0
 	_next_wave()
+
+
+func drilling() -> bool:
+	return _previous_kit != null
 
 
 ## A loaner in Range 7, without changing the saved loadout. The captured
@@ -107,6 +118,7 @@ func stop() -> void:
 		if is_instance_valid(e):
 			e.queue_free()
 	enemies.clear()
+	_clear_dogs()
 	if is_instance_valid(hunter):
 		hunter.end_hack()
 		hunter.queue_free()
@@ -173,7 +185,12 @@ static func composition(n: int) -> Array[String]:
 
 func _next_wave() -> void:
 	wave += 1
-	_queue = one_wave.duplicate() if not one_wave.is_empty() else composition(wave)
+	if _roster:
+		_queue = _roster.wave(wave, mini(3 + wave, MAX_ACTIVE), _rng)
+	elif not one_wave.is_empty():
+		_queue = one_wave.duplicate()
+	else:
+		_queue = composition(wave)
 	_spawn_timer = 1.5
 	EventBus.wave_changed.emit(wave, -1)
 
@@ -208,8 +225,10 @@ func _process(delta: float) -> void:
 			_spawn(role)
 			_spawn_timer = SPAWN_GAP
 		return
-	var left: int = squad.fighting_count() + int(is_instance_valid(hunter) and hunter.alive and not hunter.hacked)
+	var left: int = squad.fighting_count() + _dogs_alive() + int(is_instance_valid(hunter) and hunter.alive and not hunter.hacked)
 	if left == 0:
+		if get_tree().has_group(&"boss_cinematic"):
+			return
 		if is_instance_valid(hunter) and hunter.hacked:
 			hunter.end_hack()
 			hunter.queue_free()
@@ -229,21 +248,47 @@ func _process(delta: float) -> void:
 		if _break <= 0.0:
 			_break = 0.0
 			_cleanup(true)
+			_clear_dogs()
 			_next_wave()
 	else:
 		EventBus.wave_changed.emit(wave, left)
 
 
 func _alive() -> int:
-	var n := int(is_instance_valid(hunter) and hunter.alive)
+	var n := _dogs_alive() + int(is_instance_valid(hunter) and hunter.alive)
 	for e: Enemy in enemies:
 		if is_instance_valid(e) and e.alive:
 			n += 1
 	return n
 
 
+func _dogs_alive() -> int:
+	var n := 0
+	for dog: AttackDog in dogs:
+		if is_instance_valid(dog) and dog.alive:
+			n += 1
+	return n
+
+
+func _clear_dogs() -> void:
+	for dog: AttackDog in dogs:
+		if is_instance_valid(dog):
+			dog.queue_free()
+	dogs.clear()
+
+
 func _spawn(role: String) -> Enemy:
 	var at: Vector3 = _pick_spawn()
+	if role == AttackDog.ROLE:
+		var dog := AttackDog.new()
+		dog.player = room.player
+		room.add_child(dog)
+		dog.global_position = at
+		var to := room.player.global_position - at
+		dog.face(atan2(to.x, to.z))
+		dog.died.connect(func(_dog: AttackDog) -> void: kills += 1)
+		dogs.append(dog)
+		return null
 	if role in HunterKiller.ROLES:
 		if is_instance_valid(hunter):
 			hunter.queue_free()
@@ -269,7 +314,7 @@ func _spawn_one(role: String, at: Vector3) -> Enemy:
 	e.face(atan2(to.x, to.z))
 	e.awareness = 0.6
 	e.last_known = room.player.global_position
-	e._enter(Enemy.State.ALERT)
+	e._enter(Enemy.State.COMBAT if e.boss else Enemy.State.ALERT)
 	e.died.connect(func(_x: Enemy) -> void: kills += 1)
 	enemies.append(e)
 	_cleanup(false)

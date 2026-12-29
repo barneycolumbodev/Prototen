@@ -76,6 +76,16 @@ func muzzle(point: Vector3) -> Transform3D:
 	return _ring() * turret.transform * cradle.transform * Transform3D(Basis.IDENTITY, point)
 
 
+## Where the barrel is pointed, in the world.
+func line() -> Vector3:
+	return _line
+
+
+## The hammer in his hands, from this tick's pose.
+func hammer_pose() -> Transform3D:
+	return skeleton.global_transform * skeleton.get_bone_global_pose(_hand) * Transform3D(_grip)
+
+
 ## Middle of the striking face.
 func head() -> Vector3:
 	return skeleton.global_transform * skeleton.get_bone_global_pose(_hand) * (_grip * FACE)

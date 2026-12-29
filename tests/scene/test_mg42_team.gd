@@ -101,7 +101,7 @@ func test_mg42_team_assets_and_map_spawns() -> void:
 	c.red_pole_weight = 0.0
 	c.mg42_team_weight = 1.0
 	assert_eq(c.pick_role(0.5), "mg42_gunner")
-	for lv: String in ["chinatown", "hotel", "jungle"]:
+	for lv: String in ["chinatown", "hotel", "jungle", "island"]:
 		var sc: RollingSpawnConfig = load("res://data/levels/%s_spawns.tres" % lv) as RollingSpawnConfig
 		assert_gt(sc.mg42_team_weight, 0.0, "%s spawns MG42 teams" % lv)
 

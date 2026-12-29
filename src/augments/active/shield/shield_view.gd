@@ -6,7 +6,9 @@ extends Node3D
 var _parts: Array[Node3D] = []
 var _glow: StandardMaterial3D
 var _glow_held: StandardMaterial3D
+var _throw_glow: StandardMaterial3D
 var _disc: Node3D
+var _deployed: MeshInstance3D
 var _trail: ImmediateMesh = ImmediateMesh.new()
 var _points: PackedVector3Array = PackedVector3Array()
 var _spin: float = 0.0
@@ -37,14 +39,14 @@ func setup(rig: ArmRig, cfg: FanShieldData, glow: StandardMaterial3D, colors: Bo
 		mesh.position -= hub.position
 	source.free()
 	rig.seek(0.0)
-	var merged: MeshInstance3D = RigidMerge.apply(_disc).merged
-	for i: int in merged.mesh.get_surface_count():
-		if merged.mesh.surface_get_material(i).resource_name == "glow":
+	_deployed = RigidMerge.apply(_disc).merged
+	for i: int in _deployed.mesh.get_surface_count():
+		if _deployed.mesh.surface_get_material(i).resource_name == "glow":
 			# Thrown, it's out in the world: the arm's lights, at ordinary depth.
 			_glow_held = glow
 			_glow = glow.duplicate() as StandardMaterial3D
 			_glow.use_z_clip_scale = false
-			merged.set_surface_override_material(i, _glow)
+			_deployed.set_surface_override_material(i, _glow)
 	add_to_group(&"suit_painted")
 	repaint(colors)
 	var ribbon: MeshInstance3D = MeshInstance3D.new()
@@ -71,6 +73,28 @@ func setup(rig: ArmRig, cfg: FanShieldData, glow: StandardMaterial3D, colors: Bo
 func repaint(colors: BodyColors) -> void:
 	if colors:
 		colors.apply_to_model(_disc, true)
+
+
+## The bind pose already has the fan open. A cinematic throw can share
+## those vertices and the suit paint, with its own light and no live rig.
+func deployed_copy() -> MeshInstance3D:
+	var disc: MeshInstance3D = MeshInstance3D.new()
+	disc.mesh = _deployed.mesh
+	disc.cast_shadow = _deployed.cast_shadow
+	for i: int in disc.mesh.get_surface_count():
+		var mat: Material = _deployed.get_surface_override_material(i)
+		if not mat:
+			continue
+		if mat == _glow:
+			# Keep the material with the shield across throws, including
+			# when the temporary mesh is freed before the next draw.
+			if not _throw_glow:
+				_throw_glow = _glow.duplicate() as StandardMaterial3D
+				_throw_glow.emission_energy_multiplier = 4.0
+			_throw_glow.emission = _glow.emission
+			mat = _throw_glow
+		disc.set_surface_override_material(i, mat)
+	return disc
 
 
 func dock() -> void:

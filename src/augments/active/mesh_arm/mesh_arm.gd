@@ -61,18 +61,12 @@ func _ready() -> void:
 	if player == null:
 		add_child(rig)
 	_root_node = rig.part("tendril_root")
-	_mesh = MeshInstance3D.new()
-	_mesh.name = "Tendril"
-	_mesh.top_level = true
-	_mesh.mesh = _im
-	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mat = ShaderMaterial.new()
 	var sh: Shader = Shader.new()
 	sh.code = TENDRIL_SHADER
 	_mat.shader = sh
 	_mat.set_shader_parameter(&"glow", cfg.glow_color)
-	_mesh.material_override = _mat
-	_mesh.visible = false
+	_mesh = _tendril(_im, _mat)
 	add_child(_mesh)
 	state_changed.connect(_on_state_changed)
 
@@ -314,32 +308,51 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var r: Vector3 = root()
-	var cam: Camera3D = player.camera()
-	var span: float = r.distance_to(tip)
+	_mat.set_shader_parameter(&"pulse", _pulse)
+	draw_tendril(_im, root(), tip, -player.camera().global_basis.x, _grip, mode == Mode.HOLDING)
+
+
+static func _tendril(mesh: ImmediateMesh, material: ShaderMaterial) -> MeshInstance3D:
+	var cable: MeshInstance3D = MeshInstance3D.new()
+	cable.name = "Tendril"
+	cable.top_level = true
+	cable.mesh = mesh
+	cable.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cable.material_override = material
+	cable.hide()
+	return cable
+
+
+func tendril_copy() -> MeshInstance3D:
+	return _tendril(ImmediateMesh.new(), _mat.duplicate() as ShaderMaterial)
+
+
+## The external camera can use the same braid and claw, anchored to the
+## world-space wrist, without taking control of the active's live capture.
+func draw_tendril(mesh: ImmediateMesh, r: Vector3, end_point: Vector3, left: Vector3, grip: float, holding: bool) -> void:
+	var span: float = r.distance_to(end_point)
 	# The tendril sags a little and bows out to the left on the way.
-	var mid: Vector3 = r.lerp(tip, 0.5) + Vector3.DOWN * minf(span * 0.06, 0.5) - cam.global_basis.x * minf(span * 0.05, 0.4)
-	var path: PackedVector3Array = Tube.bezier(r, mid, tip, clampi(roundi(span * 3.0) + 4, 4, 26))
+	var mid: Vector3 = r.lerp(end_point, 0.5) + Vector3.DOWN * minf(span * 0.06, 0.5) + left * minf(span * 0.05, 0.4)
+	var path: PackedVector3Array = Tube.bezier(r, mid, end_point, clampi(roundi(span * 3.0) + 4, 4, 26))
 	var radii: PackedFloat32Array = PackedFloat32Array()
 	for i: int in path.size():
 		var t: float = float(i) / (path.size() - 1)
 		# Thinner as it stretches; a swell at the wrist and at the claw.
 		radii.append(cfg.radius * (1.0 / (1.0 + span * 0.04)) * (1.0 + 0.35 * pow(1.0 - t, 6.0) + 0.3 * pow(t, 8.0)))
-	_mat.set_shader_parameter(&"pulse", _pulse)
-	_im.clear_surfaces()
-	_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	Tube.add(_im, path, radii, 8, 6.0)
+	mesh.clear_surfaces()
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	Tube.add(mesh, path, radii, 8, 6.0)
 	# The claw: four fingers that splay open or wrap round what it holds.
-	var fwd: Vector3 = (tip - path[path.size() - 2]).normalized()
+	var fwd: Vector3 = (end_point - path[path.size() - 2]).normalized()
 	var up: Vector3 = fwd.cross(Vector3.UP if absf(fwd.y) < 0.9 else Vector3.RIGHT).normalized()
 	var side: Vector3 = fwd.cross(up)
-	var wrap: float = 0.34 if mode == Mode.HOLDING else 0.09
+	var wrap: float = 0.34 if holding else 0.09
 	for k: int in 4:
 		var a: float = TAU * k / 4.0 + 0.6
 		var out: Vector3 = up * cos(a) + side * sin(a)
-		var open: float = lerpf(0.9, 0.15, _grip)
-		var p0: Vector3 = tip
-		var p1: Vector3 = tip + out * wrap * (0.55 + 0.45 * open) + fwd * wrap * 0.35
-		var p2: Vector3 = tip + out * wrap * open + fwd * wrap * lerpf(1.0, 0.55, _grip) - out * wrap * 0.9 * _grip
-		Tube.add(_im, Tube.bezier(p0, p1, p2, 5), PackedFloat32Array([cfg.radius * 0.6, cfg.radius * 0.55, cfg.radius * 0.45, cfg.radius * 0.35, cfg.radius * 0.25, cfg.radius * 0.12]), 5, 6.0)
-	_im.surface_end()
+		var open: float = lerpf(0.9, 0.15, grip)
+		var p0: Vector3 = end_point
+		var p1: Vector3 = end_point + out * wrap * (0.55 + 0.45 * open) + fwd * wrap * 0.35
+		var p2: Vector3 = end_point + out * wrap * open + fwd * wrap * lerpf(1.0, 0.55, grip) - out * wrap * 0.9 * grip
+		Tube.add(mesh, Tube.bezier(p0, p1, p2, 5), PackedFloat32Array([cfg.radius * 0.6, cfg.radius * 0.55, cfg.radius * 0.45, cfg.radius * 0.35, cfg.radius * 0.25, cfg.radius * 0.12]), 5, 6.0)
+	mesh.surface_end()

@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ckjxc1kkid1pn"
-path.s3tc="res://.godot/imported/mp5_basecolor.png-2b5d063622557c3653e4ae074566ae7e.s3tc.ctex"
-path.etc2="res://.godot/imported/mp5_basecolor.png-2b5d063622557c3653e4ae074566ae7e.etc2.ctex"
+path.bptc="res://.godot/imported/mp5_basecolor.png-2b5d063622557c3653e4ae074566ae7e.bptc.ctex"
+path.astc="res://.godot/imported/mp5_basecolor.png-2b5d063622557c3653e4ae074566ae7e.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,12 +13,12 @@ metadata={
 [deps]
 
 source_file="res://assets/weapons/mp5/textures/mp5_basecolor.png"
-dest_files=["res://.godot/imported/mp5_basecolor.png-2b5d063622557c3653e4ae074566ae7e.s3tc.ctex", "res://.godot/imported/mp5_basecolor.png-2b5d063622557c3653e4ae074566ae7e.etc2.ctex"]
+dest_files=["res://.godot/imported/mp5_basecolor.png-2b5d063622557c3653e4ae074566ae7e.bptc.ctex", "res://.godot/imported/mp5_basecolor.png-2b5d063622557c3653e4ae074566ae7e.astc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

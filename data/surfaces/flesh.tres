@@ -21,3 +21,4 @@ particle_kind = &"blood"
 particle_count = 18
 impact_sound = &"flesh"
 is_flesh = true
+body_hardness = 0.3

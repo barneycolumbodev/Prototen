@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="ArrowData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/weapons/bow/arrow_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+kind = 3
+display_name = "Winch harpoon"
+short_name = "WINCH"
+color = Color(0.42, 1, 0.62, 1)
+mesh_node = &"arrow_winch"
+cost = 2
+recallable = false
+mass_g = 105.0
+speed_scale = 0.8
+drag_per_m = 0.0014
+flesh_j_per_cm = 20.0
+hard_coeff = 6.0
+steel_j_per_cm = 260.0
+pierce_men = 0
+damage_snap = 25.0
+damage_full = 45.0
+bleed_dps = 3.0
+boss_scale = 1.0
+machine_damage = 60.0
+impulse = 14.0
+pin_power = 1.0
+carry_range = 0.0
+throw_speed = 0.0
+rip_damage = 0.0
+return_damage = 0.0
+winch_range = 9.0
+winch_speed = 13.0

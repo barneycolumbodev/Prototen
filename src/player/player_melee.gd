@@ -1,6 +1,6 @@
 class_name PlayerMelee
 extends Node
-## R3 melee strike (CLAUDE.md §9.4). A short lunge, then a blow to the
+## R3 melee strike (CLAUDE.md §9.4). A short lunge, then a stab at the
 ## enemy nearest the centre of view within reach. How hard it lands comes
 ## from the body (docs/design.md §3.6): damage = config × melee_power ×
 ## usable strength; the shove = config × mass/100 × usable strength × impact
@@ -20,6 +20,8 @@ var _scripted: bool = false
 var push_bonus: float = 1.0
 ## The first-person knife that plays the strike (null in bare tests without a camera).
 var knife: KnifeViewmodel
+## Whoever the stab is going for: the arm turns toward him.
+var _going_for: Node3D
 
 
 func _ready() -> void:
@@ -28,9 +30,17 @@ func _ready() -> void:
 
 
 func _make_knife() -> void:
-	if player and cfg.knife_scene and player.camera() and cfg.knife_times.size() >= 2:
-		knife = KnifeViewmodel.make(player, cfg)
-		add_child(knife)
+	if player == null or player.camera() == null:
+		return
+	# Out loud: a strike with no knife still hits, so for weeks nobody saw why it
+	# never came out on the phone (docs/design.md §3.6).
+	var wrong: String = "no model" if cfg.knife_scene == null else "no stab" if cfg.stab == null else cfg.stab.problem()
+	if not wrong.is_empty():
+		push_error("The R3 knife can't be shown: %s" % wrong)
+		return
+	knife = KnifeViewmodel.make(player, cfg)
+	knife.pulled.connect(_on_knife_pulled)
+	add_child(knife)
 
 
 func _process(delta: float) -> void:
@@ -74,10 +84,14 @@ func _physics_process(delta: float) -> void:
 	if player.melee_weapon and player.melee_weapon.is_active():
 		pressed = false
 	if pressed and cooldown <= 0.0 and windup_left < 0.0 and not player.dead and not player.is_mantling() and not player.is_dropkicking():
-		_start()
+		if BreachDoors.at_hand:
+			_kick_door()
+		else:
+			_start()
 	if windup_left >= 0.0:
 		windup_left -= delta
 		var t: Enemy = target()
+		_going_for = t if t else dog_target()
 		if t and cfg.lunge_speed > 0.0:
 			var to: Vector3 = t.global_position - player.global_position
 			to.y = 0.0
@@ -90,14 +104,52 @@ func _physics_process(delta: float) -> void:
 			_land()
 
 
+## A shut door in reach (Deep Water): the boot instead of the knife.
+func _kick_door() -> void:
+	var doors: BreachDoors = player.get_tree().get_first_node_in_group(&"breach_doors") as BreachDoors
+	if doors == null:
+		return
+	cooldown = doors.cfg.kick_cooldown
+	doors.start_kick(player, BreachDoors.at_hand)
+
+
 func _start() -> void:
 	windup_left = cfg.windup / maxf(player.body.stat(&"melee_speed"), 0.1)
 	cooldown = windup_left + recovery()
 	player.stop_sprint()
 	player.kick_view(cfg.windup_kick_deg)
+	_going_for = target()
+	if _going_for == null:
+		_going_for = dog_target()
 	if knife:
-		knife.play(player.body.stat(&"melee_speed"))
+		knife.play(player.body.stat(&"melee_speed"), cfg.stab, windup_left, _mark)
 	Sfx.play_ui(&"mw7_swish", -7.0, 0.12)
+
+
+## Where the blade is going: his chest.
+func _mark() -> Vector3:
+	return _heart(_going_for)
+
+
+static func _heart(n: Node3D) -> Vector3:
+	if not is_instance_valid(n):
+		return Vector3.INF
+	var dog: AttackDog = n as AttackDog
+	if dog:
+		return dog.chest_position()
+	var e: Enemy = n as Enemy
+	return e.body.chest_position() if e and e.body else n.global_position + Vector3.UP * 1.2
+
+
+## The blade comes back out of him (the first blow of the strike is long past:
+## he's already on his way down).
+func _on_knife_pulled() -> void:
+	var cam: Camera3D = player.camera()
+	player.kick_view(cfg.pull_kick_deg)
+	Rumble.pulse(cfg.pull_rumble, Rumble.Rank.HIT)
+	Sfx.play_ui(&"cleaver_rip", -9.0, 0.1)
+	var at: Vector3 = cam.global_transform * (knife.entry_direction() * 0.75)
+	Gore.spray(at, (cam.global_basis.x * 0.7 + cam.global_basis.z * 0.5 + cam.global_basis.y * 0.55).normalized(), 0.55, 5)
 
 
 ## The living enemy the blow would land on, or null.
@@ -165,10 +217,7 @@ func _land() -> void:
 	Sfx.play_at(&"mw7_cut", hit_at, -4.0 if stealth_takedown else 0.0, 0.1)
 	if knife:
 		knife.cut(lethal)
-	# The blood leaves along the slash: right to left across the view, a little down.
-	var across: Vector3 = (-cam.global_basis.x - cam.global_basis.y * 0.35 + dir * 0.6).normalized()
-	Gore.spray(hit_at, across, clampf(push / 8.0, 0.5, 2.0), 8 if lethal else 5)
-	Gore.mist(hit_at, across, 1.0 if lethal else 0.6)
+	_bleed(e, hit_at, dir, push, lethal)
 	TimeControl.hitstop(cfg.hitstop_time * (1.6 if lethal else 1.0), cfg.hitstop_scale)
 	Rumble.pulse(cfg.rumble, Rumble.Rank.HIT)
 	EventBus.slide_impact.emit(e, push)
@@ -204,12 +253,11 @@ func dog_target() -> AttackDog:
 
 
 func _land_on_dog(d: AttackDog) -> void:
-	var cam: Camera3D = player.camera()
 	var dmg: float = damage()
 	var push: float = push_speed()
 	var dir: Vector3 = d.global_position - player.global_position
 	dir.y = 0.0
-	dir = dir.normalized() if dir.length() > 0.05 else -cam.global_basis.z
+	dir = dir.normalized() if dir.length() > 0.05 else -player.camera().global_basis.z
 	var lethal: bool = push >= cfg.lethal_push or dmg >= d.health
 	var hit_at: Vector3 = d.chest_position()
 	d.strike(9999.0 if lethal else dmg, dir * push * 0.8, player)
@@ -217,9 +265,20 @@ func _land_on_dog(d: AttackDog) -> void:
 	Sfx.play_at(&"mw7_cut", hit_at, 0.0, 0.1)
 	if knife:
 		knife.cut(lethal)
-	var across: Vector3 = (-cam.global_basis.x - cam.global_basis.y * 0.35 + dir * 0.6).normalized()
-	Gore.spray(hit_at, across, clampf(push / 8.0, 0.5, 2.0), 8 if lethal else 5)
-	Gore.mist(hit_at, across, 1.0 if lethal else 0.6)
+	_bleed(null, hit_at, dir, push, lethal)
 	TimeControl.hitstop(cfg.hitstop_time * (1.6 if lethal else 1.0), cfg.hitstop_scale)
 	Rumble.pulse(cfg.rumble, Rumble.Rank.HIT)
 	struck.emit(d, dmg, push)
+
+
+## A stab bleeds along the blade: past him, and back out round the steel. The
+## hole stays on him where the blade went in.
+func _bleed(e: Enemy, hit_at: Vector3, dir: Vector3, push: float, lethal: bool) -> void:
+	var strength: float = clampf(push / 8.0, 0.5, 2.0)
+	Gore.spray(hit_at + dir * 0.12, (dir + Vector3.DOWN * 0.15).normalized(), strength, 8 if lethal else 5)
+	Gore.spray(hit_at - dir * 0.14, (-dir * 0.5 + player.camera().global_basis.x * 0.4 + Vector3.UP * 0.25).normalized(), 0.45, 3)
+	Gore.mist(hit_at - dir * 0.1, -dir, 0.8 if lethal else 0.5)
+	if e and e.body and e.body.hitboxes.has(&"chest"):
+		var eye: Vector3 = player.camera().global_position
+		var chest: Vector3 = e.body.chest_position()
+		e.body.add_wound(&"chest", chest + (eye - chest).normalized() * 0.13, 0.034, false)

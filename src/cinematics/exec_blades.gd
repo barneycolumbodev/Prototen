@@ -94,40 +94,81 @@ static func _axe_split(c: ExecContext) -> void:
 		s.punch(0.06, 0.6)
 		s.drop(v, s.dir(Vector3.BACK) * 1.6, s.dir(Vector3.RIGHT) * -1.8))
 	s.cam.lead = -1.0
-	s.cam.shot(0.4, Vector3(1.6, 0.8, -0.75), Vector3(0.0, 1.35, -0.4), 58.0, &"out")
-	s.cam.shot(0.75, Vector3(1.45, 0.95, -0.3), Vector3(0.0, 1.25, -0.35), 52.0)
-	s.cam.shot(1.5, Vector3(1.1, 1.15, -0.05), Vector3(0.0, 1.25, -0.35), 46.0)
-	s.cam.shot(2.6, Vector3(1.6, 0.9, 0.4), Vector3(0.0, 0.9, -0.3), 54.0, &"out")
+	s.cam.shot(0, Vector3(1.79, 0.85, -0.81), Vector3(0, 1.21, -0.41), 57)
+	s.cam.shot(0.58, Vector3(2.02, 0.98, -0.46), Vector3(0, 1.45, -0.39), 57)
+	s.cam.shot(1.01, Vector3(1.58, 1.11, -0.2), Vector3(0, 1.31, -0.35), 51)
+	s.cam.shot(1.56, Vector3(1.32, 1.18, -0.01), Vector3(0, 1.29, -0.35), 48)
+	s.cam.shot(2.67, Vector3(1.81, 0.92, 0.42), Vector3(0, 0.95, -0.26), 55)
 
 
-## Flat, from the hips, all the way round. His head leaves first.
+## One horizontal cut at the actual neck seam. Keep the blade out on the
+## far side until the head clears, then flip it once into a low carry.
 static func _axe_behead(c: ExecContext) -> void:
 	var s: CineStage = c.stage
 	var a: Puppet = c.a
 	var v: Puppet = c.v
-	s.length = 2.5
-	ExecKit.close_in(c, _carry(c, {}), -0.88, 0.42)
-	a.track.move(0.1, 0.58, {&"hand_r": Vector3(-0.42, 1.25, 0.0), &"tool": CineTool.point(Vector3(0.15, 0.0, 1.0), Vector3(-0.9, 0.25, -0.2)), &"bend": Vector3(4.0, -46.0, 0.0), &"hips_r": Vector3(0.0, -26.0, 0.0), &"hips": Vector3(-0.04, 0.93, -0.02)}, &"io")
-	a.track.move(0.64, 0.76, {&"hand_r": Vector3(-0.08, 1.24, 0.46), &"tool": CineTool.point(Vector3(1.0, 0.0, 0.1), Vector3(0.0, 0.05, 1.0)), &"bend": Vector3(12.0, 4.0, 0.0), &"hips_r": Vector3(4.0, 0.0, 0.0), &"hips": Vector3(0.02, 0.9, 0.05)}, &"in")
-	a.track.move(0.76, 0.94, {&"hand_r": Vector3(0.36, 1.3, 0.3), &"tool": CineTool.point(Vector3(0.2, 0.2, -1.0), Vector3(1.0, 0.2, 0.3)), &"bend": Vector3(8.0, 48.0, 0.0), &"hips_r": Vector3(0.0, 26.0, 0.0)}, &"out")
-	a.track.move(1.6, 2.1, {&"hand_r": Vector3(-0.18, 0.96, 0.22), &"tool": CineTool.point(Vector3(0.0, -0.5, 1.0), Vector3(0.7, 0.75, 0.1)), &"bend": Vector3(3.0, 0.0, 0.0), &"hips_r": Vector3.ZERO})
+	s.length = 2.19
+	var seam: CineRef = v.ref(&"neck", Vector3(0, 0.065, 0))
+	var flat: Vector3 = Vector3(0, 0.015, 1)
+	ExecKit.close_in(c, _carry(c, {&"support": 0.0, &"hand_l": Vector3(0.21, 1.23, 0.27), &"fist_r": 1.0}), -0.73, 0.4)
+	a.track.move(0.07, 0.52, {&"hand_r": Vector3(-0.57, 1.29, 0.02), &"tool": CineTool.point(Vector3(0.15, 0.04, 1), Vector3(-1, 0.19, 0)),
+		&"hand_l": Vector3(0.17, 1.32, 0.44), &"fist_l": 0.8, &"bend": Vector3(7, -34, -4),
+		&"hips_r": Vector3(0, -23, 0), &"hips": Vector3(-0.06, 0.91, -0.03)})
+	a.track.move(0.53, 0.68, {&"hand_r": Vector3(-0.47, 1.22, 0.41), &"tool": CineTool.point(Vector3(0.78, -0.02, 0.62), Vector3(-0.62, 0, 0.78)),
+		&"hand_l": Vector3(0.33, 1.35, 0.14), &"bend": Vector3(9, -8, 0), &"hips_r": Vector3(4, 7, 0), &"hips": Vector3(0, 0.9, 0.05)}, &"in")
+	a.track.move(0.68, 0.75, {&"tool": CineTool.press(seam, Vector3.RIGHT, 0.0, flat),
+		&"hand_r": Vector3(-0.14, 1.17, 0.52), &"hand_l": Vector3(0.42, 1.28, -0.14),
+		&"bend": Vector3(8, 12, 0), &"hips_r": Vector3(3, 18, 0)}, &"lin")
+	a.track.move(0.75, 0.85, {&"hand_r": Vector3(0.23, 1.17, 0.52), &"tool": CineTool.point(Vector3(1, 0.04, -0.6), Vector3(0.6, 0.03, 1)),
+		&"bend": Vector3(9, 32, 1), &"hips_r": Vector3(5, 26, 0), &"hips": Vector3(0.07, 0.91, 0.08)}, &"out")
+	a.track.move(0.85, 1.02, {&"hand_r": Vector3(0.44, 1.25, 0.28), &"tool": CineTool.point(Vector3(0.24, 0.28, -1), Vector3(1, 0.2, 0.24)),
+		&"bend": Vector3(6, 41, 1), &"hand_l": Vector3(0.37, 1.09, -0.27)}, &"out")
+	a.track.move(1.0, 1.34, {&"hand_r": Vector3(-0.38, 0.97, 0.32), &"tool": CineTool.point(Vector3.BACK),
+		&"hand_l": Vector3(0.31, 0.97, 0.17), &"hips_r": Vector3.ZERO, &"hips": Vector3(0, 0.93, 0), &"bend": Vector3(5, -9, 1), &"look": null})
+	a.track.move(1.34, 1.46, {&"hand_r": Vector3(-0.43, 1.18, 0.37), &"fist_r": 0.13, &"hand_l": Vector3(0.29, 0.99, 0.2)}, &"in")
+	a.track.move(1.87, 1.94, {&"fist_r": 1.0}, &"out")
+	a.track.move(1.94, 2.15, {&"hand_r": Vector3(-0.36, 0.93, 0.23), &"tool": CineTool.point(Vector3(0, -0.8, 1), Vector3(0, 1, 0.8)),
+		&"bend": Vector3(8, 2, 0), &"hand_l": Vector3(0.27, 0.95, 0.19)}, &"out")
 	v.track.key(0.0, CinePose.kneel({&"yaw": _yaw(c)}))
-	v.track.move(0.76, 0.9, {&"hips_r": Vector3(0.0, 0.0, -6.0), &"bend": Vector3(-2.0, 0.0, -8.0)}, &"out")
-	v.track.move(0.95, 1.4, {&"hand_l": Vector3(0.3, 0.5, 0.05), &"hand_r": Vector3(-0.3, 0.5, 0.05), &"elbow_l": null, &"elbow_r": null, &"hips": Vector3(0.0, 0.4, -0.1)}, &"io")
-	s.at(0.64, func() -> void: s.sound(&"axe_power", a.point(&"head"), 1.0))
-	s.at(0.77, func() -> void:
-		s.sound(&"axe_hit", v.point(&"neck"), 3.0)
-		s.behead(v, s.dir(Vector3(0.75, 1.0, 0.25)) * 4.6, false, DamageInfo.Type.BLADE)
-		Gore.spray(v.point(&"neck", Vector3(0.0, 0.06, 0.0)), s.dir(Vector3(1.0, 0.3, 0.1)), 1.6, 40)
-		s.punch(0.12, 0.9, Vector3(0.9, 1.0, 0.2))
-		ExecKit.neck_fountain(c, 1.5, 1.7))
-	s.slow(0.78, 0.22, 0.65)
-	s.at(1.5, func() -> void: s.drop(v, s.dir(Vector3(0.5, 0.0, -0.4)) * 0.7, s.dir(Vector3.RIGHT) * -0.6))
+	v.track.move(0.15, 0.47, {&"hand_l": Vector3(0.29, 0.57, 0.13), &"hand_r": Vector3(-0.27, 0.66, 0.17),
+		&"elbow_l": null, &"elbow_r": null, &"bend": Vector3.ZERO, &"head_r": Vector3(-15, -8, 0)})
+	v.track.move(0.75, 0.95, {&"bend": Vector3(-5, 0, 6 if c.behind else -6), &"hand_l": Vector3(0.34, 0.56, 0.04), &"hand_r": Vector3(-0.33, 0.51, 0.1)}, &"out")
+	v.track.move(0.96, 1.22, {&"hips": Vector3(0, 0.38, -0.09), &"bend": Vector3(7, 5, 0)}, &"in")
+	s.at(0.56, func() -> void: s.sound(&"axe_power", a.point(&"hand.R"), 1.0))
+	s.contact(0.75, func() -> void:
+		s.sound(&"axe_hit", seam.world(s.xf), 3.0)
+		s.behead(v, s.dir(Vector3(1, 0.61, 0.46)) * 3.65, false, DamageInfo.Type.BLADE)
+		Gore.spray(seam.world(s.xf), s.dir(Vector3(1, 0.16, 0.12)), 0.85, 18)
+		s.punch(0.072, 0.55, Vector3(0.95, 1, 0.17))
+		ExecKit.neck_fountain(c, 0.92, 1.3))
+	s.slow(0.75, 0.31, 0.41)
+	s.at(1.2, func() -> void:
+		s.cam.keep = [a.ref(&"head", Vector3(0, 0.24, 0))]
+		s.drop(v, s.dir(Vector3(0.25, -0.4, 1)) * 1.35, s.dir(Vector3.RIGHT) * 1.7))
+	s.at(1.43, func() -> void: s.sound(&"exec_flick", a.point(&"hand.R")))
+	# A free toss about the axe's balance point, without turning the wrist
+	# through 360 degrees. The palm is waiting at the same height at catch.
+	s.during(1.46, 1.94, func(k: float, _dt: float) -> void:
+		if not a.held:
+			return
+		var pose: Transform3D = a.held.pose
+		var centre: Vector3 = Vector3(0.035, 0.125, 0.0)
+		var turn: Basis = pose.basis * Basis(Vector3.BACK, -TAU * k)
+		var rise: float = 0.5 * 9.81 * 0.48 * 0.48 * k * (1.0 - k)
+		a.held.pose = Transform3D(turn, pose * centre - turn * centre + Vector3.UP * rise)
+		a.held.node.transform = a.held.pose)
+	s.contact(1.94, func() -> void:
+		s.sound(&"exec_grab", a.point(&"hand.R"), -4)
+		a.jolt(&"chest", Vector3(2, -2, 0)))
 	s.cam.lead = 1.0
-	s.cam.shot(0.4, Vector3(1.5, 1.05, -0.5), Vector3(0.0, 1.2, -0.4), 54.0, &"out")
-	s.cam.shot(0.76, Vector3(1.55, 0.85, 0.1), Vector3(0.0, 1.2, -0.35), 54.0)
-	s.cam.shot(1.4, Vector3(1.35, 0.7, 0.4), Vector3(0.05, 1.25, -0.35), 54.0)
-	s.cam.shot(2.3, Vector3(1.7, 0.8, 0.5), Vector3(0.0, 0.85, -0.3), 54.0, &"out")
+	s.cam.shot(0, Vector3(-1.98, 1.56, -0.63), Vector3(0, 1.2, -0.58), 48)
+	s.cam.shot(0.59, Vector3(-1.54, 1.6, 0.33), Vector3(-0.09, 1.28, -0.39), 47, -2)
+	s.cam.shot(0.86, Vector3(-1.32, 1.49, 0.7), Vector3(0, 1.29, -0.31), 46, 1)
+	s.cam.shot(1.24, Vector3(-1.67, 1.25, 0.34), Vector3(-0.05, 1.24, -0.36), 48, 2)
+	# Leave the whole handle visible at the top of the toss.
+	s.cam.shot(1.69, Vector3(-1.92, 1.34, -0.29), Vector3(-0.22, 1.52, -0.51), 47)
+	s.cam.shot(1.94, Vector3(-1.82, 1.28, -0.39), Vector3(-0.2, 1.38, -0.49), 46)
+	s.cam.shot(2.17, Vector3(-1.73, 1.22, -0.33), Vector3(-0.16, 1.27, -0.49), 44)
 
 
 ## An arm first. Then where the arm was.
@@ -172,10 +213,11 @@ static func _axe_timber(c: ExecContext) -> void:
 		Gore.spray(v.point(&"neck"), s.dir(Vector3(0.6, 0.8, -0.6)), 1.4, 30)
 		s.drop(v, s.dir(Vector3(0.6, 0.0, 0.5)) * 1.0, s.dir(Vector3.BACK) * -1.0))
 	s.cam.lead = 1.0
-	s.cam.shot(0.34, Vector3(-1.6, 1.0, -0.6), Vector3(0.0, 1.15, -0.35), 54.0, &"out")
-	s.cam.shot(1.1, Vector3(-1.5, 0.85, -0.1), Vector3(0.0, 1.1, -0.35), 54.0)
-	s.cam.shot(1.8, Vector3(-1.2, 0.9, 0.2), Vector3(0.0, 1.15, -0.3), 48.0)
-	s.cam.shot(2.7, Vector3(-1.7, 0.9, 0.4), Vector3(0.0, 0.85, -0.2), 54.0, &"out")
+	s.cam.shot(0, Vector3(-1.85, 1, -0.72), Vector3(0, 1.16, -0.41), 55)
+	s.cam.shot(0.44, Vector3(-2.01, 0.94, -0.39), Vector3(0, 1.43, -0.42), 57)
+	s.cam.shot(1.04, Vector3(-1.65, 0.97, -0.11), Vector3(0, 1.19, -0.35), 54)
+	s.cam.shot(1.78, Vector3(-1.38, 1, 0.24), Vector3(0, 1.2, -0.3), 49)
+	s.cam.shot(2.7, Vector3(-1.8, 0.92, 0.48), Vector3(0, 0.89, -0.2), 54)
 
 
 ## Splitting wood: he's the block.
@@ -195,7 +237,7 @@ static func _axe_log(c: ExecContext) -> void:
 	v.track.move(0.84, 0.94, {&"bend": Vector3(-26.0, 0.0, 0.0), &"neck_r": Vector3(-24.0, 0.0, 0.0), &"head_r": Vector3(-24.0, 0.0, 0.0), &"foot_l": Vector3(0.16, 0.3, -0.8), &"foot_r": Vector3(-0.2, 0.26, -0.8), &"hand_l": Vector3(0.44, 0.16, 0.5), &"hand_r": Vector3(-0.44, 0.16, 0.5)}, &"out")
 	v.track.move(0.98, 1.25, {&"bend": Vector3(-4.0, 0.0, 0.0), &"neck_r": Vector3(-6.0, 20.0, 0.0), &"head_r": Vector3(-6.0, 34.0, 0.0), &"foot_l": Vector3(0.16, 0.02, -0.98), &"foot_r": Vector3(-0.2, 0.02, -0.94), &"tremble": 6.0}, &"in")
 	s.at(0.68, func() -> void: s.sound(&"axe_swing", a.point(&"head"), 1.0))
-	s.at(0.84, func() -> void:
+	s.contact(0.84, func() -> void:
 		s.sound(&"axe_embed", v.point(&"chest"), 3.0)
 		s.sound(&"clinch_crunch", v.point(&"chest"), 1.0)
 		s.kill(v, &"chest", Vector3.DOWN, DamageInfo.Type.BLADE, &"death_choke")
@@ -207,9 +249,14 @@ static func _axe_log(c: ExecContext) -> void:
 		s.sound(&"axe_wrench", v.point(&"chest"), 2.0)
 		Gore.spray(v.point(&"chest", Vector3(0.0, 0.16, -0.12)), s.dir(Vector3(-0.3, 1.0, -0.4)), 1.5, 34)
 		s.drop(v))
-	s.cam.shot(0.4, Vector3(0.95, 0.45, 1.65), Vector3(-0.1, 1.0, -0.1), 58.0, &"out")
-	s.cam.shot(0.82, Vector3(0.85, 0.35, 1.5), Vector3(-0.1, 0.8, 0.0), 58.0)
-	s.cam.shot(2.3, Vector3(1.3, 0.7, 1.5), Vector3(-0.1, 0.8, 0.0), 56.0)
+	s.cam.lead = 1.0
+	s.tight = true
+	s.cam.shot(0, Vector3(1.71, 0.84, 1.29), Vector3(-0.12, 0.83, -0.33), 55)
+	s.cam.shot(0.68, Vector3(1.94, 0.89, 0.49), Vector3(-0.12, 1.05, -0.11), 64, -3)
+	s.cam.shot(0.94, Vector3(1.54, 0.93, 0.06), Vector3(-0.09, 0.67, 0.09), 56, -1)
+	s.cam.shot(1.27, Vector3(1.14, 0.86, -0.05), Vector3(-0.06, 0.48, 0.16), 47)
+	s.cam.shot(1.91, Vector3(1.65, 0.55, 0.61), Vector3(-0.16, 0.86, -0.04), 55)
+	s.cam.shot(2.65, Vector3(2.02, 0.48, 1.04), Vector3(-0.16, 0.82, -0.06), 56)
 
 
 # ------------------------------------------------------------------ the cleaver
@@ -263,10 +310,10 @@ static func _cleaver_butcher(c: ExecContext) -> void:
 	s.slow(1.46, 0.3, 0.5)
 	s.at(2.08, func() -> void: s.drop(v, s.dir(Vector3(0.2, 0.0, -0.3)), s.dir(Vector3.RIGHT) * -1.4))
 	s.cam.lead = 1.0
-	s.cam.shot(0.32, Vector3(1.35, 1.25, -0.9), Vector3(0.0, 1.15, -0.2), 52.0, &"out")
+	s.cam.shot(0, Vector3(1.35, 1.25, -0.9), Vector3(0.0, 1.15, -0.2), 52.0)
 	s.cam.shot(1.0, Vector3(1.3, 1.1, -0.4), Vector3(0.0, 1.1, -0.2), 52.0)
 	s.cam.shot(1.75, Vector3(1.0, 1.05, 0.15), Vector3(0.0, 1.2, -0.2), 48.0)
-	s.cam.shot(2.6, Vector3(1.4, 0.95, 0.3), Vector3(0.0, 0.9, -0.1), 54.0, &"out")
+	s.cam.shot(2.6, Vector3(1.4, 0.95, 0.3), Vector3(0.0, 0.9, -0.1), 54.0)
 
 
 ## Edge on into the top of his skull, and left there a moment.
@@ -303,10 +350,11 @@ static func _cleaver_crown(c: ExecContext) -> void:
 		Gore.spray(v.point(&"head", Vector3(0.0, 0.17, 0.05)), s.dir(Vector3(-0.4, 0.8, -0.8)), 1.4, 32)
 		s.drop(v, s.dir(Vector3.BACK) * 1.6, s.dir(Vector3.RIGHT) * -1.8))
 	s.cam.lead = 1.0
-	s.cam.shot(0.34, Vector3(-1.5, 1.3, -0.4), Vector3(0.0, 1.25, -0.3), 52.0, &"out")
-	s.cam.shot(0.85, Vector3(-1.25, 1.2, -0.1), Vector3(0.0, 1.32, -0.25), 48.0)
-	s.cam.shot(1.4, Vector3(-1.0, 1.15, 0.0), Vector3(0.0, 1.3, -0.2), 44.0)
-	s.cam.shot(2.4, Vector3(-1.6, 1.0, 0.1), Vector3(0.0, 0.95, -0.1), 54.0, &"out")
+	s.cam.shot(0, Vector3(-1.72, 1.23, -0.62), Vector3(0, 1.21, -0.34), 53)
+	s.cam.shot(0.72, Vector3(-1.88, 1.19, -0.26), Vector3(0, 1.46, -0.32), 55)
+	s.cam.shot(1.12, Vector3(-1.52, 1.16, -0.12), Vector3(0, 1.32, -0.22), 50)
+	s.cam.shot(1.52, Vector3(-1.24, 1.12, 0.02), Vector3(0, 1.3, -0.2), 46)
+	s.cam.shot(2.42, Vector3(-1.76, 1, 0.28), Vector3(0, 0.95, -0.1), 55)
 
 
 ## From behind: his head back by the hair, the edge drawn across.
@@ -338,7 +386,7 @@ static func _cleaver_throat(c: ExecContext) -> void:
 		s.open_wound(v, &"neck", Vector3(-0.04, 0.04, 0.08), Vector3(-0.3, 0.2, 1.0), 1.1, 1.7))
 	s.slow(1.06, 0.3, 0.6)
 	s.at(2.0, func() -> void: s.drop(v, s.dir(Vector3.BACK) * 0.9, s.dir(Vector3.RIGHT) * 1.6))
-	s.cam.shot(0.4, Vector3(0.75, 1.05, 1.45), Vector3(0.0, 1.25, -0.1), 48.0, &"out")
+	s.cam.shot(0, Vector3(0.75, 1.05, 1.45), Vector3(0.0, 1.25, -0.1), 48.0)
 	s.cam.shot(1.0, Vector3(0.5, 0.98, 1.25), Vector3(0.0, 1.28, -0.05), 44.0)
 	s.cam.shot(1.9, Vector3(0.75, 0.85, 1.5), Vector3(0.0, 1.15, -0.05), 48.0)
 	s.cam.shot(2.6, Vector3(1.0, 0.8, 1.6), Vector3(0.0, 0.9, 0.0), 54.0)
@@ -384,6 +432,6 @@ static func _cleaver_spine(c: ExecContext) -> void:
 		s.open_wound(v, &"neck", Vector3(0.0, 0.08, 0.0), Vector3(0.0, 1.0, -0.2), 1.3, 1.6))
 	s.slow(1.39, 0.3, 0.45)
 	s.at(1.75, func() -> void: s.drop(v))
-	s.cam.shot(0.4, Vector3(1.0, 0.65, 1.4), Vector3(0.0, 0.7, 0.0), 54.0, &"out")
-	s.cam.shot(1.3, Vector3(0.8, 0.45, 1.35), Vector3(0.0, 0.55, 0.1), 54.0)
-	s.cam.shot(2.5, Vector3(1.3, 0.8, 1.6), Vector3(0.0, 0.75, 0.0), 54.0)
+	s.cam.shot(0, Vector3(1.46, 0.74, 1.63), Vector3(0, 0.75, -0.05), 55)
+	s.cam.shot(1.31, Vector3(1.16, 0.65, 1.42), Vector3(0, 0.56, 0.12), 54)
+	s.cam.shot(2.58, Vector3(1.52, 0.85, 1.66), Vector3(0, 0.75, 0), 55)

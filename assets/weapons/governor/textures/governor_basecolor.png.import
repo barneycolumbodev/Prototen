@@ -3,8 +3,8 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://drl675p7q3318"
-path.s3tc="res://.godot/imported/governor_basecolor.png-54f1a426f9d3718e955b156daddee77a.s3tc.ctex"
-path.etc2="res://.godot/imported/governor_basecolor.png-54f1a426f9d3718e955b156daddee77a.etc2.ctex"
+path.bptc="res://.godot/imported/governor_basecolor.png-54f1a426f9d3718e955b156daddee77a.bptc.ctex"
+path.astc="res://.godot/imported/governor_basecolor.png-54f1a426f9d3718e955b156daddee77a.astc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
@@ -13,12 +13,12 @@ metadata={
 [deps]
 
 source_file="res://assets/weapons/governor/textures/governor_basecolor.png"
-dest_files=["res://.godot/imported/governor_basecolor.png-54f1a426f9d3718e955b156daddee77a.s3tc.ctex", "res://.godot/imported/governor_basecolor.png-54f1a426f9d3718e955b156daddee77a.etc2.ctex"]
+dest_files=["res://.godot/imported/governor_basecolor.png-54f1a426f9d3718e955b156daddee77a.bptc.ctex", "res://.godot/imported/governor_basecolor.png-54f1a426f9d3718e955b156daddee77a.astc.ctex"]
 
 [params]
 
 compress/mode=2
-compress/high_quality=false
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

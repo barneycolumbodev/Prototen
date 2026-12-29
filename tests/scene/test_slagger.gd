@@ -63,6 +63,17 @@ func test_holding_charges_and_letting_go_fires() -> void:
 	assert_eq(weapon.mechanism.loaded(), weapon.data.magazine_size - 1, "one cell charge spent")
 
 
+func test_the_meter_on_the_back_follows_the_charge() -> void:
+	var rig: ViewmodelRig = weapon.slots[weapon.current].rig
+	var needle: Node3D = rig.find_child("needle", true, false) as Node3D
+	weapon.script_hold(true)
+	await wait_seconds(2.2)
+	assert_gt(rad_to_deg(needle.rotation.x), 30.0, "it climbs while you charge")
+	weapon.script_hold(false)
+	await wait_seconds(0.6)
+	assert_lt(rad_to_deg(needle.rotation.x), 5.0, "and falls back after the shot")
+
+
 func test_a_full_charge_takes_two_point_seven_five_seconds() -> void:
 	var pd: PlasmaData = weapon.data.plasma
 	assert_almost_eq(pd.full_charge_time, 2.75, 0.001)

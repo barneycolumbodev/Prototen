@@ -211,6 +211,24 @@ func test_a_big_burst_is_spread_but_loses_nothing() -> void:
 	assert_almost_eq(Gore.drops._last_end, hit_at + BloodDrops.MAX_FLIGHT, 0.001, "the last ones left when he was hit too")
 
 
+func test_short_spray_ends_before_the_last_drop_lands() -> void:
+	var drops := BloodDrops.new()
+	# Outside the world the floor rule makes the times independent of scenery.
+	for x: int in [1, 2, 3, 4]:
+		var h := 1.0 if x % 2 else 0.1
+		drops.emit(Vector3(x, h, 0), Vector3.ZERO, 0.01, 0.1, true, 0.0)
+	assert_true(drops.advance(0.01).is_empty())
+	var early := drops.advance(0.2)
+	assert_eq(early.size(), 2)
+	assert_eq([early[0].point.x, early[1].point.x], [2.0, 4.0], "launch order within a frame")
+	assert_eq(drops.multimesh.visible_instance_count, 3, "trim only the expired tail")
+	var late := drops.advance(0.6)
+	assert_eq(late.size(), 2)
+	assert_eq([late[0].point.x, late[1].point.x], [1.0, 3.0])
+	assert_eq(drops.multimesh.visible_instance_count, 0)
+	drops.free()
+
+
 func test_gore_off_spills_nothing() -> void:
 	Settings.gore_level = Gore.Level.OFF
 	Gore.spray(SPOT + Vector3.UP, Vector3.UP, 1.0, 20)

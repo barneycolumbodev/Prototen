@@ -78,10 +78,10 @@ func test_guns_are_grouped_by_category() -> void:
 	assert_eq(PlayerWeapon.wheel_categories(), 6)
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.PISTOLS)), PackedStringArray(["Five-seveN SR", "Glock 22 (switch)", "Model 629"]))
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.SMGS)), PackedStringArray(["MP5/SD-L", "MP40"]))
-	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.SHOTGUNS)), PackedStringArray(["Saiga-12K", "SPAS-12"]))
+	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.SHOTGUNS)), PackedStringArray(["Mossberg 500", "SPAS-12"]))
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.RIFLES)), PackedStringArray(["M14/P", "The Governor", "AUG A1", "SCAR-UH Fenrir"]))
 	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.HEAVY)), PackedStringArray(["MG42/A", "M32A1 MGL", "AMR-50 Kestrel"]))
-	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.SPECIAL)), PackedStringArray(["RC-6 Lance", "SL-9 Slagger", "Bolter"]))
+	assert_eq(_names(weapon.wheel_guns(WeaponData.WheelCategory.SPECIAL)), PackedStringArray(["RC-6 Lance", "SL-9 Slagger", "Bolter", "Type 1-1 Flamethrower", "WB-4 Ironstave"]))
 	var total: int = 0
 	for c: int in PlayerWeapon.wheel_categories():
 		total += weapon.wheel_guns(c).size()
@@ -171,14 +171,14 @@ func test_every_gun_is_on_the_wheel() -> void:
 	var names: PackedStringArray = PackedStringArray()
 	for s: PlayerWeapon.Slot in weapon.slots:
 		names.append(s.data.display_name)
-	for want: String in ["Five-seveN SR", "MG42/A", "Saiga-12K", "RC-6 Lance", "M14/P", "MP5/SD-L", "M32A1 MGL"]:
+	for want: String in ["Five-seveN SR", "MG42/A", "Mossberg 500", "RC-6 Lance", "M14/P", "MP5/SD-L", "M32A1 MGL"]:
 		assert_true(names.has(want), "%s in the loadout %s" % [want, names])
 
 
 func test_tap_y_swaps_to_the_previous_gun_and_back() -> void:
 	var rail: int = weapon.index_of("RC-6 Lance")
 	weapon.select_now(rail)
-	weapon.select_now(weapon.index_of("Saiga-12K"))
+	weapon.select_now(weapon.index_of("Mossberg 500"))
 	weapon.script_wheel(true)
 	await _frames()
 	weapon.script_wheel(false)
@@ -194,10 +194,10 @@ func test_hold_y_opens_the_wheel_slows_time_and_the_stick_picks() -> void:
 	assert_true(weapon.wheel_open, "holding Y opens the wheel")
 	assert_almost_eq(Engine.time_scale, weapon.wheel_config.time_scale, 0.01, "game slowed")
 	assert_true(player.look_blocked, "the right stick picks instead of looking")
-	var target: int = weapon.index_of("Saiga-12K")
+	var target: int = weapon.index_of("Mossberg 500")
 	await _point_at(WeaponData.WheelCategory.SHOTGUNS)
 	assert_eq(weapon.wheel_category, WeaponData.WheelCategory.SHOTGUNS, "stick points at the shotguns")
-	assert_eq(weapon.wheel_pick, target, "the Saiga is the shotgun shown")
+	assert_eq(weapon.wheel_pick, target, "the Mossberg is the shotgun shown")
 	# Firing is held while the wheel is up.
 	var loaded: int = weapon.mechanism.loaded()
 	Input.action_press(&"fire")
@@ -211,7 +211,7 @@ func test_hold_y_opens_the_wheel_slows_time_and_the_stick_picks() -> void:
 	assert_false(player.look_blocked)
 	assert_almost_eq(player.pitch, start_pitch, 0.0001)
 	await wait_seconds(weapon.loadout[0].holster_time + weapon.loadout[target].draw_time + 0.2)
-	assert_eq(weapon.data.display_name, "Saiga-12K", "letting go draws the pick")
+	assert_eq(weapon.data.display_name, "Mossberg 500", "letting go draws the pick")
 
 
 func test_releasing_on_the_gun_in_hand_keeps_it() -> void:
@@ -243,7 +243,7 @@ func test_reticle_is_seaglass_and_turns_crimson_over_an_enemy() -> void:
 
 func test_shotgun_reticle_is_a_circle_and_a_dot_with_slugs() -> void:
 	assert_eq(_reticle_shape(), 0, "pistol: cross")
-	weapon.select_now(weapon.index_of("Saiga-12K"))
+	weapon.select_now(weapon.index_of("Mossberg 500"))
 	await wait_physics_frames(2)
 	await get_tree().process_frame
 	assert_eq(_reticle_shape(), 1, "buck: circle")
@@ -254,10 +254,62 @@ func test_shotgun_reticle_is_a_circle_and_a_dot_with_slugs() -> void:
 	assert_eq(_reticle_shape(), 2, "slugs: dot")
 
 
-func test_rail_reflex_reticle_follows_the_enemy_colour() -> void:
+func test_aiming_leaves_only_the_guns_own_sight() -> void:
+	# Owner, 2026-12-27: the drawn crosshair goes away aimed, except on guns
+	# with no sight to look down (and a pistol in each hand, test_glock22.gd).
+	var keep: PackedStringArray = PackedStringArray(["SPAS-12", "Type 1-1 Flamethrower"])
+	weapon.script_input(false, true)
+	for i: int in weapon.slots.size():
+		weapon.select_now(i)
+		await wait_physics_frames(2)
+		weapon.ads = 1.0
+		await wait_physics_frames(1)
+		await _frames()
+		var gun: String = weapon.data.display_name
+		assert_eq(weapon.ads, 1.0, "%s: at the sights" % gun)
+		var st: Dictionary = hud.call(&"reticle_state")
+		var shown: float = st["alpha"]
+		assert_eq(shown, 1.0 if gun in keep else 0.0, "%s: crosshair while aimed" % gun)
+
+
+func test_micro_triangle_stays_green_and_moves_with_the_pistol_slide() -> void:
+	weapon.select_now(weapon.index_of("Five-seveN SR"))
+	var rig: ViewmodelRig = weapon.rig()
+	var lens := rig.find_child("lens", true, false) as MeshInstance3D
+	var glass := lens.material_override as ShaderMaterial
+	assert_true(rig.has_part(&"reticle"))
+	var triangle: bool = glass.get_shader_parameter(&"triangle")
+	assert_true(triangle)
+	var projected: bool = glass.get_shader_parameter(&"projected")
+	assert_true(projected)
+	var start: Vector3 = lens.global_position
+	rig.set_slide(weapon.data.slide_travel)
+	assert_almost_eq(lens.global_position.distance_to(start), weapon.data.slide_travel, 0.0001)
+	rig.set_slide(0.0)
+	rig.set_aimed(1.0)
+	var aimed: float = glass.get_shader_parameter(&"aim")
+	assert_eq(aimed, 1.0)
+	for amount: float in [0.0, 1.0]:
+		rig.set_reticle_target(amount)
+		assert_gt(rig.reticle_color().g, 0.9)
+		assert_lt(rig.reticle_color().r, 0.4)
+	rig.set_aimed(0.0)
+	var resting: float = glass.get_shader_parameter(&"aim")
+	assert_eq(resting, 0.0)
+
+
+func test_rail_reflex_dot_stays_red_and_deepens_over_an_enemy() -> void:
 	weapon.select_now(weapon.index_of("RC-6 Lance"))
 	var rig: ViewmodelRig = weapon.rig()
-	assert_true(rig.has_part(&"reticle"), "rail carbine reticle is its own part")
+	assert_true(rig.has_part(&"reticle"))
+	var lens := rig.find_child("lens", true, false) as MeshInstance3D
+	var glass := lens.material_override as ShaderMaterial
+	var projected: bool = glass.get_shader_parameter(&"projected")
+	assert_true(projected)
+	var triangle: bool = glass.get_shader_parameter(&"triangle")
+	assert_false(triangle)
+	assert_gt(rig.reticle_color().r, 0.95)
+	assert_lt(rig.reticle_color().g, 0.1)
 	GunplayDemo.aim_at(player, room.shooting_range.targets[0].parts[&"chest"].global_position)
 	await wait_physics_frames(4)
 	await wait_seconds(0.15)

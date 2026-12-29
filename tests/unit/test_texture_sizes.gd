@@ -7,6 +7,8 @@ const LIMIT: int = 2048
 const WHITELIST: Dictionary[String, String] = {
 	"res://assets/levels/chinatown/lightmap.png": "the baked map lightmap: one texture for the whole map",
 	"res://assets/levels/hotel/lightmap.png": "the baked map lightmap: one texture for the whole map (as Chinatown's)",
+	"res://assets/levels/island/lightmap.png": "the baked map lightmap: one texture for the whole map (as Chinatown's)",
+	"res://assets/levels/freighter/lightmap.png": "one 3072² lightmap for the entire ship, including the stacked containers and bridge",
 }
 
 

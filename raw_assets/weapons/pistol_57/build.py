@@ -18,8 +18,8 @@ As the photo shows it (the USG/IOM pattern sold by FNH USA): the tall slide with
 polymer cover over its top and sides, the raised cartouche of eleven slanted cocking
 grooves at the back and the bar behind them, the long ejection port on the top right
 with the barrel's chamber block in it ("5.7x28"), the seams where the cover meets the
-bare steel nose, "cal. 5.7x28" on the right; the adjustable rear sight (the leaf, the
-windage screw, the long base and its screw) and the tall front blade; the polymer frame
+bare steel nose, "cal. 5.7x28" on the right; the tall front blade below a compact green
+reflex sight in the rear cut (owner, 2026-12-29) and the polymer frame
 with the long dust cover, the steel insert in it and the four-slot rail, the pocketed
 ambidextrous safety over the trigger, the pins, "FNH USA / FREDERICKSBURG, VA"; the
 squared trigger guard with its serrated front, the curved trigger; the long grip with
@@ -35,7 +35,8 @@ AXIS), matched at the middle of the hand; the real grip is 6° more upright and 
 deeper each side, which the hands hide.
 
 Parts (per-face part id, split after the bake): body, slide (with the sights and the
-chamber block), magazine (floor plate, body, the top round). Axes: +X = muzzle, +Z = up,
+chamber block), magazine (floor plate, body, the top round). The clear pane is a child
+of the slide and carries the projected triangle in the game. Axes: +X = muzzle, +Z = up,
 -Y = the gun's RIGHT side. Origin = the bore axis. Metres.
 
 Run:
@@ -67,7 +68,7 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="", help=".gltf path; enables bake + export")
 ap.add_argument("--tex", type=int, default=4096)
-ap.add_argument("--emission-size", type=int, default=256)
+ap.add_argument("--maps", default="/tmp/pistol_57_maps", help="scratch maps for finish.py")
 ap.add_argument("--preview", default="", help="preview stem; renders <stem>_<shot>.png")
 ap.add_argument("--shots", default="side,left,beauty,detail,top,rear", help="which preview shots")
 ap.add_argument("--samples", type=int, default=96)
@@ -181,7 +182,7 @@ Z_TOP = PZ(129.5)                     # slide top
 Z_PART_R, Z_PART_F = PZ(239.5), PZ(232.0)
 SLIDE_X0 = PX(424.0)
 MUZZLE_X = PX(1514.0)
-SIGHT_Z = PZ(84.0)                    # the front blade's top: the sight line
+SIGHT_Z = .024                       # green triangle, above the back-up front blade
 BARREL_R = 0.0062
 CAN_R = 0.0143                        # a 1.125" can: the front blade clears it by 2.8 mm
 CAN_X0, CAN_X1 = MUZZLE_X + 0.0018, MUZZLE_X + 0.0018 + 0.176
@@ -191,7 +192,10 @@ FWD = V((-AXIS.z, 0.0, AXIS.x))
 
 # Regions and lines read off the photo (pixels).
 GRIP_ZONE = [(395, 300), (812, 300), (812, 505), (770, 520), (760, 900), (395, 900)]
-GUARD_LINE = [(820, 494), (900, 494), (1040, 490), (1072, 480), (1090, 458), (1094, 420), (1093, 370), (1090, 345)]
+# Follow the middle of the traced bar. Following the inside of the opening
+# lets the outside flare back out to the full width of the frame.
+GUARD_LINE = [(824, 505), (900, 505), (960, 501), (1040, 494), (1067, 484),
+              (1084, 458), (1090, 420), (1094, 387), (1090, 345)]
 # The stippled panel's edge: round the top of the grip under the pins, down the thumb rest and
 # along the rear of the smooth band; LINE_B is the front of the band.
 LINE_A = [(433, 357), (435, 307), (447, 295), (470, 289), (518, 289), (531, 297), (547, 299), (568, 287), (589, 289),
@@ -275,7 +279,7 @@ def frame_hw(x, z):
     hw = F32(FHW) + F32(GHW - FHW) * g
     rail = f2.ss(PX(1180), PX(1192), x) * f2.ss(PZ(306), PZ(314), z)
     hw = hw + (F32(RAIL_HW) - hw) * rail
-    gu = f2.ss(0.0040, 0.0026, GUARD_F.sample(x, z)) * f2.ss(PZ(350), PZ(362), z) * (1 - g)
+    gu = f2.ss(0.0055, 0.0038, GUARD_F.sample(x, z)) * f2.ss(PZ(350), PZ(362), z) * (1 - g)
     return hw + (F32(GUARD_HW) - hw) * gu, g
 
 
@@ -509,23 +513,52 @@ def profile(name, pts_px, width, y=0.0, smooth=1):
     return hs.side_profile(name, [tuple(map(float, p)) for p in xz], width, y=y)
 
 
+# A shallow arch between two raised impact corners. Coordinates across and
+# above the slide in mm. The inner outline is shared with the clear pane.
+WINDOW = [(-9.45, 16), (9.45, 16), (10.85, 17.65), (11.05, 29.3), (9.42, 31.12),
+          (5.8, 31.86), (0, 32.1), (-5.8, 31.86), (-9.42, 31.12), (-11.05, 29.3), (-10.85, 17.65)]
+
+
+def micro_sight():
+    """A 26 mm open emitter sight that moves with the slide."""
+    # Low foot, inclined battery door and gasket against the slide cut.
+    foot = [(-.097, .0083), (-.097, .0117), (-.094, .0147), (-.073, .0147),
+            (-.066, .0193), (-.056, .0193), (-.056, .0083)]
+    finish(hs.side_profile("micro_base", foot, .0244), M_STEEL, bevel=.00063)
+    finish(hs.box("seal", (.039, .0248, .00085), (-.0765, 0, .00922)), M_BORE, bevel=.00016)
+    # Break the front and rear edges of the protective hood. The two ears
+    # stand proud of the centre to protect the glass if the gun is dropped.
+    shell = [(-12.2, 12), (12.2, 12), (13.05, 31.8), (12.05, 34.7), (8.7, 34.25),
+             (5.4, 33.94), (0, 33.78), (-5.4, 33.94), (-8.7, 34.25), (-12.05, 34.7), (-13.05, 31.8)]
+    def panel(name, section, back, front):
+        return hs.section(name, [(u * .001, v * .001) for u, v in section], back, front)
+    hood = panel("micro_hood", shell, -.066, -.0555)
+    hs.cut(hood, panel("clear_aperture", WINDOW, -.069, -.052))
+    finish(hood, M_STEEL, bevel=.00052, angle=31)
+    # Recessed emitter, elevation drum, retained fasteners and two controls.
+    finish(hs.box("emitter", (.0061, .0079, .0017), (-.084, 0, .01502)), M_BORE, bevel=.00033)
+    finish(hs.box("port", (.0012, .0042, .001), (-.0812, 0, .01507)), M_GLASS, bevel=0)
+    for side in (-1, 1):
+        y = side * .00762
+        finish(hs.cyl_z("micro_seat", .00242, .00045, (-.0812, y, .01473), verts=20), M_BORE, bevel=0)
+        cap = hs.cyl_z("micro_cap", .00202, .00078, (-.0812, y, .01488), verts=24)
+        hs.cut(cap, hs.box("slot", (.0049, .0006, .00088), (-.0812, y, .01534), (0, 0, side * .5)))
+        finish(cap, M_SLIDE, bevel=.0001)
+    for i in range(2):
+        x = -.0902 + .006 * i
+        finish(hs.cyl_y("brightness", .00213, .00093, (x, .01224, .01208), verts=20), M_COVER, bevel=.00027)
+        if hs.D["text"]:
+            finish(hs.box("minus", (.00244, .00023, .0004), (x, .01273, .01208)), M_GREY, bevel=0)
+            if i:
+                finish(hs.box("plus", (.0004, .00023, .00244), (x, .01273, .01208)), M_GREY, bevel=0)
+    adjust = hs.cyl_y("adjust", .00245, .00128, (-.0752, -.01221, .012), verts=24)
+    hs.cut(adjust, hs.box("adjust_slot", (.0008, .001, .0042), (-.0752, -.01291, .012), (0, .41, 0)))
+    finish(adjust, M_SLIDE, bevel=.00015)
+
+
 def build_slide_parts():
     part("slide")
-    # Rear sight: the long base and the leaf (traced), the U notch through the leaf.
-    rs = TRACE["parts"]["rear_sight"]
-    base = profile("rear_base", rs, 0.0090)
-    leaf = profile("rear_leaf", [(486, 132), (486, 92), (490, 87), (503, 87), (507, 96), (507, 132)], 0.0128)
-    for ob in (base, leaf):
-        hs.cut(ob, hs.box(f"{ob.name}_notch", (0.012, 0.0034, 0.0042), (PX(497), 0.0, PZ(87) - 0.0001)))
-        hs.cut(ob, hs.cyl_x(f"{ob.name}_notch_u", 0.0017, PX(470), PX(520), verts=24, z=PZ(87) - 0.0021))
-    finish(base, M_STEEL, bevel=0.0003, angle=30)
-    finish(leaf, M_STEEL, bevel=0.0003, angle=30)
-    # The windage screw (end on in the photo) and the base's screw.
-    ws = hs.cyl_y("windage_screw", 0.0024, 0.0112, (PX(517), 0.0, PZ(113)), verts=32)
-    finish(ws, M_STEEL, bevel=0.0003)
-    for s in (-1, 1):
-        finish(hs.box(f"ws_slot{s}", (0.0035, 0.0004, 0.0006), (PX(517), s * 0.0056, PZ(113))), M_BORE, bevel=0)
-    finish(hs.cyl_z("base_screw", 0.0016, 0.0010, (PX(628), 0.0, PZ(110.5)), verts=20), M_STEEL, bevel=0.0002)
+    micro_sight()
     # Front blade (traced) on its base.
     fs = TRACE["parts"]["front_sight"]
     finish(profile("front_blade", fs, 0.0033), M_STEEL, bevel=0.0003, angle=30)
@@ -643,17 +676,19 @@ def build_frame_parts():
 # ---------------------------------------------------------------- suppressor
 def build_suppressor():
     finish(hs.cyl_x("thread", 0.0058, MUZZLE_X, CAN_X0 + 0.004, verts=32), M_BARREL, bevel=0.0001)
-    prof = [(CAN_X0, CAN_R - 0.0016), (CAN_X0 + 0.0012, CAN_R), (CAN_X1 - 0.0016, CAN_R), (CAN_X1, CAN_R - 0.0018)]
+    # One continuous shell. Turn both joints and the two chamfers into
+    # the low mesh too, so the cap edges catch the light in silhouette.
+    prof = [(CAN_X0 + x * .001, CAN_R - inset * .001) for x, inset in (
+        (0, 1.6), (1.2, 0), (17.9, 0), (18.45, .58), (19.2, .58), (19.75, 0),
+        (159.2, 0), (159.65, .5), (160.3, .5), (160.75, 0), (174.4, 0), (176, 1.8))]
     tube = hs.lathe_x("can", prof, verts=64)
     hs.cut(tube, hs.cyl_x("can_bore", 0.0033, CAN_X1 - 0.02, CAN_X1 + 0.01, verts=24))
     finish(tube, M_CAN, bevel=0.0)
-    # Knurled band on the rear cap and a seam where the front cap screws on.
+    # Fine grooves in the rear collar project onto the uninterrupted low ring.
     for i in range(10 if hs.D["text"] else 0):
         x = CAN_X0 + 0.0045 + i * 0.0012
         finish(hs.lathe_x(f"knurl{i}", [(x, CAN_R - 0.0001), (x + 0.0004, CAN_R + 0.00035), (x + 0.0008, CAN_R - 0.0001)],
                           verts=64), M_CAN, bevel=0)
-    finish(hs.lathe_x("cap_seam", [(CAN_X1 - 0.0165, CAN_R + 0.00005), (CAN_X1 - 0.0158, CAN_R + 0.00005)], verts=64),
-           M_BORE, bevel=0)
     finish(hs.cyl_x("can_bore_dark", 0.0032, CAN_X1 - 0.02, CAN_X1 - 0.001, verts=24), M_BORE, bevel=0)
     if hs.D["text"]:
         text("mark_can", "5.7x28  //  SR-57S", 0.0026, (CAN_X0 + 0.030, -CAN_R - 0.00003, -0.0012), (PI / 2, 0, 0),
@@ -767,6 +802,8 @@ def split_parts(low):
         objs.append(ob)
         print(f"pistol_57: part {pname}: {bakeutil.tri_count(ob)} tris")
     bpy.data.objects.remove(low)
+    glass = [(u * .001035, SIGHT_Z + (v - 24) * .00104) for u, v in WINDOW]
+    objs.append(hs.reflex_lens(objs[PART_IDS["slide"]], glass, -.0628, .135, (.024, .166, .115)))
     return objs
 
 
@@ -909,7 +946,7 @@ def render_overlay(path):
 
 
 def print_data():
-    print(f"sight line z (front blade top): {SIGHT_Z:.4f}")
+    print(f"sight line z (reflex centre): {SIGHT_Z:.4f}")
     print(f"slide top z: {Z_TOP:.4f}, slide {SLIDE_X0:.4f} .. {MUZZLE_X:.4f}")
     print(f"suppressor muzzle x: {CAN_X1:.4f}")
     print(f"ejection port: x {PX(PORT[0]):.4f} .. {PX(PORT[1]):.4f}, bottom z {PZ(PORT[2]):.4f}")
@@ -924,24 +961,24 @@ if args.print_data:
 elif args.out:
     high = build(hs.HIGH, "pistol_57_high")
     low = build(hs.LOW, "pistol_57_low")
+    bakeutil.clean_low(low, tolerance=1.e-6)
     # The slide and sights get the most texels (always in view), then the grip.
     bakeutil.unwrap(low, boost={M_COVER.name: 1.7, M_SLIDE.name: 1.7, M_STEEL.name: 1.5, M_MARK.name: 1.6,
                                 M_GRIP.name: 1.2, M_FRAME.name: 1.1, M_AMBER.name: 1.2, M_GREY.name: 1.3,
-                                M_MARK_FRAME.name: 1.4, M_CAN.name: 0.8, M_MAG.name: 0.6, M_BRASS.name: 0.6},
-                    angle_deg=35.0)
+                                M_MARK_FRAME.name: 1.4, M_CAN.name: 1.04, M_MAG.name: 0.6, M_BRASS.name: 0.6},
+                    angle_deg=35.0, margin=.0018,
+                    closeup=lambda p, n, m: 1.75 if p.x < -.054 and p.z > .010 else 1.)
     tex_dir = os.path.join(os.path.dirname(os.path.abspath(args.out)), "textures")
     explode(high, 1)
     explode(low, 1)
-    tex = bakeutil.bake_textures(high, low, MATERIALS, args.tex, tex_dir, "pistol_57", cage=0.0010, ray=0.004,
-                                 ao_distance=0.012, grime=0.3, log=print)
+    tex = bakeutil.bake_finished(high, low, MATERIALS, args.tex, tex_dir, "pistol_57",
+                                 os.path.join(HERE, "finish.py"), args.maps, spread=EXPLODE.values(),
+                                 cage=0.0010, ray=0.004)
     bpy.data.objects.remove(high)
     explode(low, -1)
-    em = tex["emission"]
-    em.scale(args.emission_size, args.emission_size)
-    em.save()
     bakeutil.apply_baked_material(low, tex, "pistol_57", emission_strength=4.0)
     export(split_parts(low), args.out)
-    # The small ceramic sight dots and rear plate use the finished atlas.
+    # The Fire-Control Link rear plate samples the finished atlas.
     sys.path.insert(0, HERE)
     import sight_kit
     sight_kit.fit(args.out)

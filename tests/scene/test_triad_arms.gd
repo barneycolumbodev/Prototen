@@ -2,7 +2,7 @@ extends GutTest
 ## The triad's weapons traced from photos (docs/design.md §5.6c), the Grenadier
 ## (§8.8d) and the Enforcer (§8.8e).
 
-const GUNS: Array[String] = ["type56", "pump", "smg", "hatchet", "cleaver", "m32", "magnum44"]
+const GUNS: Array[String] = ["type56", "saiga12k", "smg", "hatchet", "cleaver", "m32", "magnum44"]
 
 var room: TestRoom
 var player: Player
@@ -31,6 +31,7 @@ func before_each() -> void:
 func _spawn(at: Vector3, cfg: EnemyConfig) -> Enemy:
 	var e: Enemy = Enemy.new()
 	e.config = cfg
+	e.look_seed = 7  # The animation phase also sets the muzzle position.
 	squad.add(e)
 	room.add_child(e)
 	e.global_position = at
@@ -110,6 +111,9 @@ func test_the_grenadier_lobs_40mm_at_the_operative_and_marks_where() -> void:
 	assert_not_null(cfg.weapon.grenade, "fires grenades, not rounds")
 	player.global_position = Vector3(0, 0, -6)
 	var e: Enemy = _spawn(Vector3(0, 0, 12), cfg)
+	# The first lob deliberately has double scatter. Use a repeatable
+	# warning shot when checking the blast against the stationary player.
+	e._rng.seed = 7
 	await wait_physics_frames(2)
 	assert_true(e.body.gun.scene_file_path.ends_with("m32.gltf"))
 	assert_true(String(e.body.look.whole_body().mesh).ends_with("_bandana"), "the black bandana")
@@ -146,7 +150,7 @@ func test_the_enforcer_carries_the_44_and_closes_in() -> void:
 
 
 func test_the_maps_spawn_bruisers_and_grenadiers() -> void:
-	for lv: String in ["chinatown", "hotel", "jungle"]:
+	for lv: String in ["chinatown", "hotel", "jungle", "island"]:
 		var c: RollingSpawnConfig = load("res://data/levels/%s_spawns.tres" % lv) as RollingSpawnConfig
 		var seen: Dictionary = {}
 		for i: int in 200:

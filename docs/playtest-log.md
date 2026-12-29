@@ -1196,3 +1196,186 @@ What changed is in [`polish-plan.md`](polish-plan.md) under "Status". Nothing ab
 - **Look at:** a man's face in the Clinch; the hotel's rooms and corridors; the docks' alleys; a lamp you shoot out; birds at your first shot on Red Teak.
 - **Say if** anything looks worse, plays differently or stutters.
 - Notes from the owner:
+## 2026-12-23 — The flamethrower (waiting for the owner)
+
+Design §4.18. [On the docks](previews/flamethrower_docks.jpg) · [Poured cold, then lit](previews/flamethrower_wet.jpg) · [Sound](previews/flamethrower_sound_preview.ogg).
+
+- **Get it:** hold Y, point to Special, D-pad right past the bolter. In Survival it can drop from wave 5.
+- **Try:** a short burst across three men. A doorway set alight while they're coming. Fire banked along a wall into a room.
+- **Then D-pad up:** pour a line across a street, wait for them to stand in it, hold LT and tap RT. A grenade or Dragon's Breath lights it too.
+- **Watch the frame rate** with a street on fire, on the docks in the rain most of all. This is the first thing I'd cut back.
+- **Feel:** is it too strong? Is 7.5 s a tank right? Does your own fire hurt you enough, or too much? Is it too heavy?
+- **Listen:** does the roar sit well with voices and music over it?
+- Notes from the owner:
+
+## 2026-12-23 — The Ironstave warbow (waiting for the owner)
+
+Design §4.19. [Pinned](previews/ironstave_pin.jpg) · [Unfolding](previews/ironstave_unfold.jpg) · [Sound](previews/ironstave_sound_preview.ogg).
+
+- **Get it:** hold Y, point to Special, D-pad right past the flamethrower. In Survival it can drop from wave 4.
+- **Try:** a full draw at a man with a wall behind him, while his friends watch. Then three or four arrows in different men, and press X.
+- **Up close:** tap RT instead of holding it. Is it enough to stay alive with?
+- **Heads (D-pad up):** RHINO through a line of men or into a Hunter-Killer. BREAKER in a doorway, then X. WINCH into a man near another man, or into a wall and wait.
+- **Feel:** is the draw heavy but not slow? Does the clunk at full draw land? Is the kick enough?
+- **Too strong?** The Call can keep the quiver full. If it never runs dry, say so.
+- Notes from the owner:
+
+## 2026-12-24 — SCAR-UH Hati (waiting for the owner)
+
+Design §4.20. [The gun](previews/hati_beauty.jpg) · [Close](previews/hati_flank.jpg) · [In the game](previews/hati_ingame.jpg) · [Sound](previews/hati_sound_preview.ogg).
+
+- **Get it:** take the Fenrir (hold Y, Rifles), then hold D-pad up. Hold it again to go back. A tap on the Fenrir is still the 10 gauge.
+- **The look:** the first one was a toy. Is this one a real, used gun? If yes, the same finish can go on the others.
+- **Try:** sprint a lap with it, then with the Fenrir. Snap to the sights and fire twos and threes. Dump the magazine from the hip.
+- **Feel:** is the kick punchy or only annoying? Is it too fast on its feet, or not enough? Does it make the Fenrir pointless?
+- **The sight:** can you read the ring as your ammunition in a fight? Too busy?
+- **Listen:** does the suppressed shot still sound like it hurts?
+- Notes from the owner:
+
+## 2026-12-24 — Deep Water, map 4 (waiting for the owner)
+
+Design §7.4. Main menu → Map ▶ Deep Water, then Begin or Survival. Same day: every model rebuilt in Blender, light rebaked with Cycles; the places, spawns and rules are the same.
+
+- **Do this first:** get seen, run into the House (the white one with the turquoise roof), close a door behind you by just walking on, and crouch. Wait. They come to the doors and shout. When the prompt turns amber (BREACH), press R3.
+- **Then try** leaving by another door while they're still shouting at that one. The men searching the house shouldn't know.
+- **Shoot out through a whole window,** then look at how they answer.
+- **The trap door** is among the rocks past the service yard, north-east. Stand near it, not on it.
+- **Watch the frame rate** on the palm drive looking at the House, and from the roof terrace: the longest views. Pause → Benchmark includes the island. The rebuilt island draws about twice the triangles of the first one: if it drops below 60, say where.
+- **Feel:** are they too slow to find you, or too quick? Does the kick land? Do doors open early enough when you run?
+- Notes from the owner:
+
+## 2026-12-24 — The Uzi, the Type 56 and the Slagger, graphized (waiting for the owner)
+
+Design §5.6c. [Uzi](previews/uzi_graphized.jpg) and [Type 56](previews/type56_graphized.jpg), before and after. Design §4.9: [Slagger](previews/slagger_graphized.jpg).
+
+- **Get the Uzi:** Sandbox, a Red Pole. Knock it out of his hands and take it with RB.
+- **Look down the sights** (LT). There's a real peep sight now, with a hole a bit bigger than the real gun's. Can you see your man through it in a fight? Too much metal in the way?
+- **Watch the knob on top** when you fire: it starts at the back and slams forward, like the real one.
+- **On him:** does it read as an Uzi at ten metres, in the dark?
+- **Get the Type 56:** Sandbox, any Gunman; the same way.
+- **The sights:** they were too high to see before. Now the post stands in its ring, inside the notch. Easy enough to find in a fight?
+- **The wood and the steel:** still the photo you liked, on the phone's screen?
+- **The Slagger:** Sandbox, weapon wheel. It's rebuilt, not repainted: hold RT and watch the needle on the back climb to 100 with the plasma. Is the dial easy to read in a fight?
+- **Aim it.** The dial sits right under the sights. Too much gun in the way?
+- **The colour:** ochre paint now, not bright yellow. Still the Slagger to you?
+- Notes from the owner:
+
+## 2026-12-25 — Piloting the hunter-killers (waiting for the owner)
+
+Design §8.8j. [From the seat, before and after](previews/hk_pilot_view.jpg).
+
+- **Fly the HK-09F:** Range → the Hunter-Killer drill, RK-8 at Mk II or III. Go flat out, dive, strafe, turn hard. Does anything of the machine ever get in the way?
+- **Too bare?** You only see the gun now, low on the left. Do you still feel like you're in a machine?
+- **The rail gun:** hold RT, then tap it. Is three a second what you meant by almost semi-automatic? Is it too strong?
+- **The HK-12:** cannon and hammer sit clear of the view too, and men now glow in it like in the others.
+
+## 2026-12-25 — The stolen shotgun is now a Mossberg 500 (waiting for the owner)
+
+Design §5.6c. [Before and after](previews/mossberg500_graphized.jpg). The first try, a police Remington 870 with a folded stock, looked too much like the SPAS-12 (owner, same day).
+
+- **Get it:** Sandbox, a Bruiser (the man with the shotgun). Knock it out of his hands and take it with RB. Six shells, then it's gone.
+- **The look:** black, pistol grip, no stock. Different enough from the SPAS-12 now?
+- **Rack it:** new sounds from real Mossbergs, a short beat at the rear, a harder slam home, a rumble at each end. Satisfying? Too slow, too loud?
+- **Aim it** (LT): put the brass bead on the man, inside the ring. There's no drawn reticle any more. Easy to find in the dark?
+- Notes from the owner: 2026-12-25: "it looked good and had a great sight picture ... that's the model that I want the player to be able to wield". Done, below.
+
+## 2026-12-25 — The Saiga-12K, graphized and kitted out (waiting for the owner)
+
+Design §4.3. [Before and after](previews/saiga12k_graphized.jpg).
+
+- **Get it:** the weapon wheel, Shotguns, or Survival's first gun. It handles, hits and sounds as before: only the look changed.
+- **The kit:** slotted handguard, rails, a light, a folding tube stock, a ribbed magazine, a toothed brake. Too much, about right, or do you want more on it?
+- **Is it still the Saiga to you,** or has it become another black rifle?
+- **Aim it** with buckshot: there's an amber dot on the front post now. Easier to find in a fight?
+- **Slugs** (D-pad up): the scope sits on top of the rail now. Does it look right going on and off?
+- **The light doesn't shine.** Do you want it to? It would cost one of the four lights the phone can afford.
+- Notes from the owner:
+
+## 2026-12-25 — The Saiga-12K, with its bulk back (waiting for the owner)
+
+Design §4.3, "The bulk". [Before and after](previews/saiga12k_bulk.jpg).
+
+- **Fire it from the hip, one shell at a time.** Is that what was missing? If not quite: is it still too small, too quiet or too light?
+- **Watch the right side:** the handle slams back and the shell comes out over the top. Can you follow it on the phone?
+- **Then hold a rhythm** as fast as it goes. Is the shake heavy, or does it get tiring?
+- **With slugs** (D-pad up) from the hip: does the scope get in the way when it kicks?
+- **In a fight:** does the bigger gun hide men on the right?
+- Notes from the owner: 2026-12-25: "I want the characters to wield a version of the Saiga ... I don't like that gun very much". Done, below.
+
+## 2026-12-25 — The Mossberg is yours, the Saiga is theirs (waiting for the owner)
+
+Design §4.21, §8.8e. [In the hands, and the Bruiser with his](previews/mossberg500_ingame.jpg).
+
+- **The Mossberg 500:** hold Y, Shotguns, next to the SPAS-12; or start a Survival run with it. Same gun, same sights, same pump as the one you stole.
+- **Its shells:** D-pad up for slugs and Dragon's Breath. The old shells drop out and the new ones go in one by one. Is the swap too slow in a fight?
+- **Next to the SPAS-12:** a reason to pick each?
+- **The Bruiser** has the Saiga: two or three quick shells, then a pause. Fair? Knock it loose and take it with RB: ten shells of buck.
+- Notes from the owner:
+
+## 2026-12-26 — The knife, at last (waiting for the owner)
+
+Design §3.6, §5.7c. [The stab and the clinch kill](previews/knife_stab.png).
+
+- **It was missing from the APK, not from the game.** The build threw the knife's animation away, so your phone never made one; here it always showed. The build now checks itself for that.
+- **R3 on a man:** do you see it? The fist comes up with the blade out of the bottom of it, stabs him in the chest, holds, and tears out red.
+- **R3 while you hold a man (RB first):** the same grip, into the side of his neck.
+- **Speed:** the hit lands exactly as fast as before; the knife stays up about a tenth of a second longer. Too slow, too fast, right?
+- **How long it stays in him:** longer, for more weight? Shorter, to get your gun back sooner?
+- **In a loud fight:** warning shouts and boss wind-ups should now come through over the gunfire. That was lost the same way.
+- Notes from the owner:
+
+## 2026-12-27 — Throwing people (waiting for the owner)
+
+Design §5.7c, §5.7f. [Wall smash](previews/throw_smash.jpg), [into a group](previews/throw_pack.jpg), [a kick into four](previews/tumble_group.jpg), [the hole he leaves](previews/throw_dents.jpg).
+
+- **Where to try it:** the Golden Dragon or Deep Water for plaster, Chinatown for brick and tin.
+- **RB to grab, then look around before you press it again:** the ring names the throw. Is it the one you wanted? Up to a wall, at two men, up, down off a ledge, and while turning fast.
+- **Head into plaster:** does the hole read on the phone? Does he stay in it long enough, or too long?
+- **Out of a window** on Deep Water, or over the gallery rail in the hotel: does it feel like you did it?
+- **Brick:** he should drop and stay down, with RB to finish him. Too easy, now that a plain throw leaves him alive for it?
+- **Hold RB for the Overcharge:** that one kills. Worth the wait?
+- **Dropkick or throw a man into three:** do they fall like people?
+- **Smoothness:** does anything jump between the wind-up and him leaving your hand?
+- **Frame rate** with four or five men going over at once (the overlay): this is the part I can't measure here.
+- Notes from the owner:
+
+## 2026-12-27 — A real scope on the AUG (waiting for the owner)
+
+Design §4.10. [Before and after](previews/aug_scope_before_after.jpg), [three maps](previews/aug_scope.jpg), [the scope itself](previews/aug_scope_model.png).
+
+- **Hold LT:** does it feel like looking through a scope? The middle is sharp, the edges are the real world at normal size, blurred.
+- **Someone walking in from the side:** do you catch him in the blur? Too blurred, not enough, too dark?
+- **D-pad up** throws it between 1.5x and 4x. Is 4x what you'd pick, or more? Does the click feel right?
+- **The reticle:** red ring and dot up close, the fine black scale at 4x. Is the dot easy to find on the phone's screen? The black lines get lost on dark clothes at night, as they do on the real one.
+- **It no longer changes colour on an enemy**, it only glows brighter. Miss it?
+- **Moving and firing:** the scope sways and kicks around the dot. Enough, too much?
+- **Frame rate** while aiming, on Red Teak and Deep Water (the overlay): this is the part I can't measure here.
+- Notes from the owner:
+
+## 2026-12-27 — No crosshair at the sights (waiting for the owner)
+
+Design §4.7, §4.19. [The bow, before and after](previews/ironstave_sight_before_after.jpg).
+
+- **The bow, LT:** the ring round the pins and the little pointer are gone. Three pins, and the top one's fibre lights up as you draw. Can you still tell when it's at full draw?
+- **Every other gun, LT:** only its own sight. Does any gun still show you a crosshair while aiming? Say which.
+- **The flamethrower, LT:** it has no sights, so its crosshair now stays, like the SPAS-12's. Better, or take it away again?
+- Notes from the owner:
+
+## 2026-12-28 — Performance compared with build 482
+
+The update uses the regular GRAFT app. Keep the same picture settings, resolution and frame cap for both runs. The [cloud comparison](performance-optimization.md) covers loading, fights and image checks. Phone results are still open.
+
+- **Pause → Benchmark** runs all five maps in about nine minutes and copies the results. A cool start and the same graphics settings make the runs easier to compare.
+- **Busy fights** are the most useful check. Watch for pauses when several enemies arrive, the first limb comes off or the flamethrower fills the view. Compare aim movement and the appearance of rain, clothing, wounds and fire.
+
+## 2026-12-29 — Map fights with the weapon update
+
+The owner reported about 30 FPS and long frames during fights. [The full change list and cloud measurements](performance-map-fights.md) use PR #132 as the starting point, including the new weapon finishes and sights.
+
+- **Pause → Benchmark** runs a fight on each map and copies the report. Compare cool starts with the same cap, Auto setting and anti-aliasing. Look at slowest 1%, frames over 33.4 ms, GPU time, measured scale and the new distant geometry line. The first few seconds have a separate worst-frame reading.
+- **In a fight**, check the first corner with wet reflections, the next pack of dogs, several close kills and a quick change from the MP40 to the MG42. Watch for hesitation as a new model appears.
+- **Against the HK-09**, approach during the rail charge and watch the scanner dip and the saw unfold. The arm should track you smoothly even after a long fight.
+- **On Deep Water**, lead a squad towards the house and turn back. The men should keep closing in and change direction with you. One pursuit from the east used to stop more than 40 m short.
+- **With the AUG**, track someone while you turn and switch magnification. Check the world outside the scope for lag and watch the lanterns on the docks as you approach.
+- **While aiming**, check the Five-seveN triangle and the Lance dot over distant enemies. Watch for disappearing lights or sharp jumps in detail on the street, in the hotel, through the jungle, by the island house and across the ship's deck.
+- Phone results pending.

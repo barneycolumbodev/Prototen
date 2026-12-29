@@ -64,9 +64,13 @@ func test_the_split_body_is_one_mesh() -> void:
 	var expected: int = 0
 	var clothes: int = 0
 	for part: StringName in [&"body"] + EnemyBody.SEGMENT_ORDER:
-		var mi: MeshInstance3D = e.body.skeleton.get_node(NodePath("part_" + String(part))) as MeshInstance3D
+		var piece: StringName = StringName("part_" + String(part))
+		var mesh: ArrayMesh = EnemyBody.source_meshes()[piece] as ArrayMesh
+		assert_not_null(mesh, "source for %s" % part)
+		if part != &"body":
+			assert_false(e.body.skeleton.has_node(NodePath(piece)), "no hidden instance of %s" % part)
 		if e.body.look.whole_body() == null:  # a whole Tripo man is his own body
-			expected += (mi.mesh as ArrayMesh).surface_get_array_len(0)
+			expected += mesh.surface_get_array_len(0)
 		# Everything he wears is cut at the same places and comes along in the same mesh.
 		for g: Garment in e.body.look.garments:
 			var w: Mesh = EnemyBody.wardrobe_mesh(StringName("w_%s__%s" % [g.mesh, part]))
@@ -262,6 +266,8 @@ func test_the_gauss_slug_bursts_a_man() -> void:
 	await _shoot(gauss, e.body.chest_position())
 	assert_true(e.dead)
 	assert_true(e.body.gibbed, "blown apart")
+	assert_false(e.body._tree.active, "the invisible rig stops animating")
+	assert_false(get_tree().physics_frame.is_connected(e.body.drawn._sample), "no invisible fall to sample")
 	assert_eq(Gore.bursts, before + 1)
 	for seg: StringName in [&"head", &"upper_arm_L", &"upper_arm_R", &"thigh_L", &"thigh_R"]:
 		assert_true(e.body.is_severed(seg), "%s flew off" % seg)

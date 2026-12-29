@@ -1,6 +1,6 @@
 class_name AmmoData
 extends Resource
-## One shell type for a gun that takes several (the Saiga-12K: 00 buck,
+## One shell type for a gun that takes several (the Mossberg 500: 00 buck,
 ## slugs, Dragon's Breath). One .tres per load in data/weapons/ammo/.
 ##
 ## A load replaces the gun's ballistic, shot and flash values; `apply_to()`
@@ -50,7 +50,7 @@ extends Resource
 ## Shot sound bank prefix ("saiga_db_" plays saiga_db_shot). Empty = the gun's.
 @export var sound_prefix: String = ""
 @export_range(-30.0, 6.0) var shot_volume_db: float = 0.0
-## Mount the optic while this load is in the gun (slugs get the PSO-pattern 1x).
+## Mount the gun's optic while this load is in it.
 @export var use_optic: bool = false
 
 
@@ -88,6 +88,13 @@ func apply_to(gun: WeaponData) -> WeaponData:
 		r.sound_prefix = sound_prefix
 	r.shot_volume_db = shot_volume_db
 	return r
+
+
+## The plastic of the shell itself. `color` is for the HUD, bright enough to
+## read; a real hull that bright looks like a toy in the light of a map.
+func hull() -> Color:
+	var grey: float = color.get_luminance()
+	return Color(lerpf(color.r, grey, 0.12) * 0.6, lerpf(color.g, grey, 0.12) * 0.6, lerpf(color.b, grey, 0.12) * 0.6)
 
 
 ## Total muzzle energy of one shell, joules.

@@ -166,33 +166,70 @@ func test_switching_to_the_damage_shader_preserves_the_kit() -> void:
 	assert_eq(tex, TriadLook.KIT)
 
 
-## Check the distant triangle budget, then the separation of the cut
-## pieces at every level of detail, including the kit.
+## Exercise the exported resources directly. A second cut after a hand or
+## foot is gone should never need to build a mesh on the frame of impact.
+func test_complete_bank_includes_follow_up_cuts_without_prefetch() -> void:
+	for garment: Garment in _bodies():
+		var look := TriadLook.new()
+		look.garments.append(garment)
+		var intact := TriadMeshBaker.take(look, "I")
+		assert_not_null(intact, String(garment.mesh))
+		var split := TriadMeshBaker.take(look, "S")
+		assert_not_null(split, String(garment.mesh))
+		if not intact or not split:
+			continue
+		assert_same(TriadMeshBaker.take(look, "I"), intact, "repeated spawns share a mesh")
+		assert_same(TriadMeshBaker.take(look, "S"), split, "repeated cuts share a mesh")
+		for part: StringName in EnemyBody.SEGMENT_ORDER:
+			var chain: Array[StringName] = []
+			var vertices := 0
+			for seg: StringName in EnemyBody.intact_group(part):
+				chain.append(seg)
+				var key := "G|" + ",".join(PackedStringArray(chain))
+				var source := EnemyBody.wardrobe_mesh(StringName("w_%s__%s" % [garment.mesh, seg])) as ArrayMesh
+				vertices += source.surface_get_array_len(0)
+				var centre: Array[Vector3] = []
+				var piece := TriadMeshBaker.take(look, key, centre)
+				assert_not_null(piece, "%s %s" % [garment.mesh, key])
+				if piece:
+					assert_eq(centre.size(), 1)
+					assert_eq(piece.surface_get_array_len(0), vertices, key)
+					assert_eq(piece.surface_get_format(0) & Mesh.ARRAY_FORMAT_BONES, 0, "rigid")
+
+
 func test_whole_men_get_lods_that_never_join_two_pieces() -> void:
-	var look: TriadLook = TriadLook.new()
+	var look := TriadLook.new()
 	look.garments.append(load("res://data/enemies/bodies/tp_sum_singlet.tres") as Garment)
-	var specs: Array = TriadMeshBaker.split_specs(look, EnemyBody.source_meshes())
-	for spec_list: Array in [specs, TriadMeshBaker.intact_specs(look)]:
-		for spec: Array in spec_list:
-			var nm: StringName = spec[0]
-			TriadMeshBaker._read_source(nm, EnemyBody.wardrobe_mesh(nm))
-	var ii: ImporterMesh = TriadMeshBaker.with_lods(TriadMeshBaker.concat(TriadMeshBaker.intact_specs(look), Vector3.ZERO), false)
-	var ii_idx: PackedInt32Array = ii.get_surface_arrays(0)[Mesh.ARRAY_INDEX]
-	var full: int = ii_idx.size() / 3
-	var far: int = ii.get_surface_lod_indices(0, ii.get_surface_lod_count(0) - 1).size() / 3
-	assert_gt(ii.get_surface_lod_count(0), 1, "LODs")
-	assert_lt(float(far), full * 0.3, "far LOD %d of %d triangles" % [far, full])
-	var arrays: Array = TriadMeshBaker.concat(specs, Vector3.ZERO)
-	var im: ImporterMesh = TriadMeshBaker.with_lods(arrays, true, ii)
-	assert_gt(im.get_surface_lod_count(0), 0, "the split mesh has LODs too")
-	var c0: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0]
-	var bad: int = 0
-	for li: int in im.get_surface_lod_count(0):
-		var idx: PackedInt32Array = im.get_surface_lod_indices(0, li)
-		for t: int in idx.size() / 3:
-			var s0: int = int(c0[idx[t * 3] * 4 + 3] + 0.5) % 16
-			var s1: int = int(c0[idx[t * 3 + 1] * 4 + 3] + 0.5) % 16
-			var s2: int = int(c0[idx[t * 3 + 2] * 4 + 3] + 0.5) % 16
+	var intact := TriadMeshBaker.take(look, "I")
+	var split := TriadMeshBaker.take(look, "S")
+	# The imported meshes have fewer than 65536 vertices, hence 16-bit indices.
+	for mesh: ArrayMesh in [intact, split]:
+		assert_lt(mesh.surface_get_array_len(0), 65536)
+		var lods: Array = RenderingServer.mesh_get_surface(mesh.get_rid(), 0)["lods"]
+		assert_gt(lods.size(), 1, "intact and split LODs")
+		var far_indices: PackedByteArray = lods[-1]["index_data"]
+		assert_lt(far_indices.size() / 2.0, mesh.surface_get_array_index_len(0) * 0.3)
+	var data := split.surface_get_arrays(0)
+	var c0: PackedByteArray = data[Mesh.ARRAY_CUSTOM0]
+	var c1: PackedByteArray = data[Mesh.ARRAY_CUSTOM1]
+	var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
+	var rest_error := 0.0
+	var normal_error := 0.0
+	for i: int in vertices.size():
+		for k: int in 3:
+			rest_error = maxf(rest_error, absf(c0.decode_half(i * 8 + k * 2) - vertices[i][k]))
+			normal_error = maxf(normal_error, absf(c1.decode_s8(i * 4 + k) / 127.0 - normals[i][k]))
+	assert_lt(rest_error, 0.001, "wound coordinates within a millimetre")
+	assert_lt(normal_error, 0.0041, "rest normal within one half quantization step")
+	var bad := 0
+	var levels: Array = RenderingServer.mesh_get_surface(split.get_rid(), 0)["lods"]
+	for lod: Dictionary in levels:
+		var idx: PackedByteArray = lod["index_data"]
+		for t: int in range(0, idx.size(), 6):
+			var s0 := c0.decode_half(idx.decode_u16(t) * 8 + 6)
+			var s1 := c0.decode_half(idx.decode_u16(t + 2) * 8 + 6)
+			var s2 := c0.decode_half(idx.decode_u16(t + 4) * 8 + 6)
 			if s0 != s1 or s1 != s2:
 				bad += 1
 	assert_eq(bad, 0, "no LOD triangle spans two pieces")

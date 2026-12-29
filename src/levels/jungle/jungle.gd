@@ -36,6 +36,8 @@ var terrain_material: ShaderMaterial
 var _terrain_far_material: ShaderMaterial
 var foliage_material: ShaderMaterial
 var grass_material: ShaderMaterial
+var _cards: Array[MeshInstance3D] = []
+var _card_centres := PackedVector3Array()
 var water_material: ShaderMaterial
 var far_material: ShaderMaterial
 var shadow_proxies: Array[MeshInstance3D] = []
@@ -111,31 +113,54 @@ func bench_point() -> Vector3:
 	return b2g([2.0, -2.0, 0.0])
 
 
+## Outdoor day maps built the same way (Deep Water) override these.
+func look_path() -> String:
+	return JUNGLE_LOOK
+
+
+func materials_path() -> String:
+	return "res://assets/env/jungle/materials.json"
+
+
+func terrain_lightmap_path() -> String:
+	return TERRAIN_LIGHTMAP
+
+
+## The ground's four layers in the texture array; the last is what the painted weights leave.
+func terrain_layers() -> Array[String]:
+	return ["laterite", "grass", "litter", "mud"]
+
+
+func terrain_shader() -> Shader:
+	return preload("res://src/levels/jungle/terrain.gdshader")
+
+
 # ------------------------------------------------------------------ meshes
 
 func _build_map_meshes() -> void:
-	look = load(JUNGLE_LOOK) as JungleLookConfig
+	look = load(look_path()) as JungleLookConfig
 	var tex: String = world_texture_prefix()
 	var albedo_arr: Resource = load(tex + "albedo.webp")
-	var mats: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/env/jungle/materials.json"))
+	var mats: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(materials_path()))
 	var layers: Dictionary = mats["layers"]
 	var sun_dir: Vector3 = Vector3(0.6, 0.74, 0.22)
-	var lay: Dictionary = read_layout(JUNGLE_LAYOUT)
-	if lay.has("sun"):
-		var s: Dictionary = lay["sun"]
+	if layout.has("sun"):
+		var s: Dictionary = layout["sun"]
 		var sd: Array = s["dir"]
 		sun_dir = b2g(sd).normalized()
 	_sun_dir = sun_dir
 	terrain_material = ShaderMaterial.new()
-	terrain_material.shader = preload("res://src/levels/jungle/terrain.gdshader")
-	# Draw right after nearest world bucket (buildings/trunks) so they Early-Z reject ground.
-	terrain_material.render_priority = WORLD_PRIORITY + 1
+	terrain_material.shader = terrain_shader()
+	# Draw nearby trunks and buildings before the four-layer ground.
+	# With eight-metre bands the first band alone barely covers a room.
+	# Keep near terrain ahead of the outer terrain and water passes.
+	terrain_material.render_priority = WORLD_PRIORITY + WORLD_BUCKETS - 2
 	terrain_material.set_shader_parameter(&"albedo_arr", albedo_arr)
-	if ResourceLoader.exists(TERRAIN_LIGHTMAP):
-		terrain_material.set_shader_parameter(&"lightmap", load(TERRAIN_LIGHTMAP))
+	if ResourceLoader.exists(terrain_lightmap_path()):
+		terrain_material.set_shader_parameter(&"lightmap", load(terrain_lightmap_path()))
 	var li: Vector4 = Vector4.ZERO
 	var ti: Vector4 = Vector4.ZERO
-	var names: Array[String] = ["laterite", "grass", "litter", "mud"]
+	var names: Array[String] = terrain_layers()
 	for i: int in 4:
 		var L: Dictionary = layers[names[i]]
 		var idx: float = L["index"]
@@ -181,9 +206,13 @@ func _build_map_meshes() -> void:
 	set_world_param(&"lm_gain", look.world_gain)
 	set_world_param(&"ambient_mix", 0.0)
 	set_shadow_lift(1.0)
+	var dense := map_scene_path() == JUNGLE_SCENE
 	for n: Node in map_root.find_children("*", "MeshInstance3D", true, false):
 		var mi: MeshInstance3D = n as MeshInstance3D
 		var nm: String = String(mi.name)
+		if dense and (nm.ends_with("grass") or nm.ends_with("foliage")):
+			_cards.append(mi)
+			_card_centres.append(mi.global_transform * mi.get_aabb().get_center())
 		if nm.ends_with("grass"):
 			# Godot tests distance to the batch centre. A merged quadrant
 			# can reach the player's feet even with its centre 40 m away.
@@ -199,6 +228,8 @@ func _build_map_meshes() -> void:
 		elif nm.ends_with("far"):
 			mi.extra_cull_margin = 0.0
 			mi.lod_bias = 0.45
+	if dense:
+		Settings.adaptive.detail_changed.connect(_order_foliage)
 	var cfg: NightAtmosphereConfig = load(atmos_config_path()) as NightAtmosphereConfig
 	if cfg and cfg.sun_shadows and not ("--no-sun-shadows" in OS.get_cmdline_user_args()):
 		_build_shadow_proxies()
@@ -209,6 +240,21 @@ func _on_heat() -> void:
 	var share: float = look.grass_when_hot if Settings.adaptive.gives_up(HeatGuard.Step.FOLIAGE) else 1.0
 	grass_material.set_shader_parameter(&"fade_start", look.grass_fade_start * share)
 	grass_material.set_shader_parameter(&"fade_end", look.grass_fade_end * share)
+
+
+func _assign_world_buckets(origin: Vector3) -> void:
+	super._assign_world_buckets(origin)
+	if Settings.adaptive.reduced_detail:
+		_order_foliage(true)
+
+
+## Unlike smoke, these cutouts write depth. Under load draw nearby leaves
+## first so they cover the more distant ones. Godot sorts transparent
+## batches by distance minus offset, largest first. Subtract twice the
+## distance to reverse their order within the foliage priority alone.
+func _order_foliage(reduced: bool) -> void:
+	for i: int in _cards.size():
+		_cards[i].sorting_offset = 2.0 * _card_centres[i].distance_to(_bucket_cam_pos) if reduced else 0.0
 
 
 func set_shadow_lift(keep: float) -> void:
@@ -364,6 +410,7 @@ func _build_colliders() -> void:
 		py0 = y0 - 4.0
 		px1 = x1 + 4.0
 		py1 = y1 + 4.0
+	var shapes: Array[Dictionary] = []
 	for c: Dictionary in layout["colliders"]:
 		var clip: bool = fbool(c, "clip")
 		if not clip and has_play:
@@ -372,20 +419,8 @@ func _build_colliders() -> void:
 			var cy: float = cc[1]
 			if cx < px0 or cx > px1 or cy < py0 or cy > py1:
 				continue
-		var body: StaticBody3D = _body(fstr(c, "surface"), clip)
-		var cs: CollisionShape3D = CollisionShape3D.new()
-		if fstr(c, "shape") == "cyl":
-			var cyl: CylinderShape3D = CylinderShape3D.new()
-			var sz: Vector3 = collider_size(c)
-			cyl.radius = sz.x * 0.5
-			cyl.height = sz.y
-			cs.shape = cyl
-		else:
-			var box: BoxShape3D = BoxShape3D.new()
-			box.size = collider_size(c)
-			cs.shape = box
-		cs.transform = collider_transform(c)
-		body.add_child(cs)
+		shapes.append(c)
+	_add_colliders(shapes)
 	if not layout.has("heightmap"):
 		return
 	var hm: Dictionary = layout["heightmap"]

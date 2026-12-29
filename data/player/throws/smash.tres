@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="ThrowMove" format=3]
+
+[ext_resource type="Script" path="res://src/player/throw_move.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+label = "WALL SMASH"
+coil_at = Vector3(-0.02, 0.06, 0.08)
+coil_tilt_deg = Vector3(-11, 6, 0)
+coil_rot_deg = Vector3(2.5, 9, 3)
+coil_shift = Vector3(0.03, -0.02, 0.15)
+coil_kick_deg = Vector3(-1.8, 1, 1.2)
+swing_time = 0.115
+let_go_at = Vector3(0.06, 0.1, 0.9)
+let_go_tilt_deg = Vector3(50, 0, 0)
+speed = 0.98
+least_up = 0.0
+spin_deg = Vector3(80, 0, 0)
+head_first = false
+heave_rot_deg = Vector3(-8, -6, -3)
+heave_shift = Vector3(-0.04, -0.08, -0.3)
+heave_hz = 5.2
+settle_hz = 1.5
+reach_time = 0.16
+hand_end = Vector3(-0.06, -0.1, -0.8)
+hand_hold = 0.13
+gun_offset = Vector3(0.08, -0.16, 0.12)
+gun_rot_deg = Vector3(-10, 18, 28)
+step = 0.7
+recoil = 3.6
+kick_deg = Vector3(-5, 0, 3)
+hitstop = Vector2(0.085, 0.06)
+rumble = Vector3(1, 1, 0.26)

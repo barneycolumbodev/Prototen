@@ -9,7 +9,7 @@ Written 2026-12-22, after a review of PR #104 ("Polish GRAFT lighting, character
 | Item | State | What only the phone, or the owner, can tell |
 |---|---|---|
 | A1 to A3 | Built. Four test jobs, APK and publish side by side; the import is cached; the release notes open with failing tests | |
-| A4 | Built: Pause → Benchmark, all three maps | The owner's numbers |
+| A4 | Pause → Benchmark runs five maps and a worst case and records the measured 3D scale and pipeline compilation counts for each. The report goes to Download and the clipboard. | The owner's numbers |
 | A5 | Built: `tools/views.sh`, 24 fixed views measured and set side by side | |
 | A6 | Part. One skin for eleven pairs of arms, the robots' textures as files ([`performance-pass.md`](performance-pass.md)). **Short of the 350 MB goal:** what is left is 82 MB of map surfaces, about 150 MB of weapons and people, 40 MB of sound and voices and 24 MB of engine, and cutting those costs sharpness | |
 | B1 | Built: 4x MSAA by default | Its cost |
@@ -30,7 +30,7 @@ Written 2026-12-22, after a review of PR #104 ("Polish GRAFT lighting, character
 | E6 | Filmed at the slowest moment; casings, blood, smoke and the gun hold up at any frame. [Six frames](previews/polish3/e6_rx9.jpg). No change needed | |
 | F1 to F7 | Built: loading screen, first ten minutes, controls, options, results, wave cards, one page of rules ([`ui-rules.md`](ui-rules.md)) | Is it readable at arm's length? |
 | G1, G2 | Built: furniture, doors, fittings, plants and landmarks on all three maps. [Hotel](previews/polish3/g1_hotel.jpg), [docks](previews/polish3/g1_docks.jpg), [Red Teak](previews/polish3/g1_jungle.jpg), before and after | |
-| G3 | Moths, birds. Not built: swaying signs and flags, rain on the gun (design §7.4) | |
+| G3 | Moths, birds. Not built: swaying signs and flags, rain on the gun (design §7.6) | |
 | G4 | Built (design §6.4). Not built: bottles that break | |
 | G5 | Blinking, pain, slack in death, loose hems (design §5.6e). Not built: eyes that follow you, moving hair | |
 | G6 | Built: a theme per map, an ending phrase, a layer for low health (design §6.1) | Nobody has listened yet |

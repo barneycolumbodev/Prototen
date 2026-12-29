@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="FuelData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/weapons/fuel_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+speed = 32.0
+gravity = 9.0
+drag = 0.12
+lifetime = 2.4
+braced_speed = 1.12
+overpressure_speed = 1.35
+reach = 0.5
+skid_angle_deg = 34.0
+skid_keep = 0.62
+contact_damage = 3.0
+push = 0.3
+soak_per_gob = 0.13
+soak_drain = 0.05
+burn_time = Vector2(3.5, 9)
+burn_dps = Vector2(13, 46)
+agony_time = Vector2(1.6, 7)
+flash_damage = 45.0
+self_ignite = 0.4
+boss_scale = 0.4
+machine_damage = 40.0
+dog_damage = 9.0
+pool_per_gob = 2.4
+pool_max = 11.0
+pool_radius = Vector2(0.5, 1.15)
+pool_merge = 0.8
+wall_share = 0.35
+pool_dps = 16.0
+pool_player_dps = 13.0
+player_burn_time = 0.9
+player_burn_dps = 6.0
+front_speed = 7.0
+wet_time = 30.0
+fear = 0.9
+light_color = Color(1, 0.5, 0.18, 1)
+stream_light = 5.0
+pool_light = 4.0
+light_range = 11.0

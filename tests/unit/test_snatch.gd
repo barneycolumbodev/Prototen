@@ -6,7 +6,7 @@ extends GutTest
 
 func test_snatchable_id_mapping_and_labels() -> void:
 	assert_eq(SnatchableWeapon.id_from_scene_path("res://assets/weapons/enemy/type56.gltf"), &"type56")
-	assert_eq(SnatchableWeapon.id_from_scene_path("res://assets/weapons/enemy/pump.gltf"), &"pump")
+	assert_eq(SnatchableWeapon.id_from_scene_path("res://assets/weapons/enemy/saiga12k.gltf"), &"saiga12k")
 	assert_eq(SnatchableWeapon.id_from_scene_path("res://assets/weapons/enemy/smg.gltf"), &"smg")
 	assert_eq(SnatchableWeapon.id_from_scene_path("res://assets/weapons/enemy/hatchet.gltf"), &"hatchet")
 	assert_eq(SnatchableWeapon.id_from_scene_path("res://assets/weapons/enemy/cleaver.gltf"), &"cleaver")
@@ -17,7 +17,7 @@ func test_snatchable_id_mapping_and_labels() -> void:
 	assert_true(SnatchableWeapon.is_melee_id(&"cleaver"))
 	assert_false(SnatchableWeapon.is_melee_id(&"type56"))
 	assert_eq(SnatchableWeapon.label_for(&"hatchet"), "FIRE AXE")
-	assert_eq(SnatchableWeapon.label_for(&"pump"), "ITHACA 37")
+	assert_eq(SnatchableWeapon.label_for(&"saiga12k"), "SAIGA-12K")
 
 
 func test_melee_power_attack_scales_with_strength_weight_and_charge() -> void:
@@ -46,7 +46,6 @@ func test_melee_power_attack_scales_with_strength_weight_and_charge() -> void:
 func test_snatched_firearm_resources_are_single_magazine() -> void:
 	for path: String in [
 		"res://data/weapons/snatched/type56.tres",
-		"res://data/weapons/snatched/ithaca37.tres",
 		"res://data/weapons/snatched/uzi.tres",
 	]:
 		var wd: WeaponData = load(path) as WeaponData
@@ -73,7 +72,6 @@ func test_snatched_fp_models_exist_with_expected_parts() -> void:
 
 	var gun_parts: Dictionary[String, Array] = {
 		"res://assets/weapons/snatched/type56_fp.gltf": ["body", "slide", "magazine"],
-		"res://assets/weapons/snatched/ithaca37_fp.gltf": ["body", "pump"],
 		"res://assets/weapons/snatched/uzi_fp.gltf": ["body", "slide"],
 	}
 	for p: String in gun_parts:

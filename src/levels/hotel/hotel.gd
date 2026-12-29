@@ -25,6 +25,50 @@ var lifts: Array[Lift] = []
 var glass: GlassPanes
 
 
+## What the rooms' walls are faced with (raw_assets/levels/hotel/build.py,
+## TYPES and wall_style): silk and damask over a rosewood dado, painted
+## plaster behind the scenes, rosewood in the bar. Marble and stone aren't here.
+const PAPERED: String = "acgtfpS"
+const PAINTED: String = "sk"
+const PANELLED: String = "b"
+const DADO: float = 1.0
+
+
+func _enter_tree() -> void:
+	SurfaceLibrary.facing = wall_facing
+
+
+func _exit_tree() -> void:
+	SurfaceLibrary.facing = Callable()
+
+
+## The face of the wall at `at`, looking out along `normal` (a surface id).
+func wall_facing(at: Vector3, normal: Vector3) -> StringName:
+	if absf(normal.y) > 0.5 or not layout.has("cells"):
+		return &""
+	var cells: Dictionary = layout["cells"]
+	var floor2: float = fnum(layout, "floor2", 4.5)
+	var up: bool = at.y > floor2 - 0.3
+	var rows: Array = cells["l2" if up else "l1"]
+	var origin: Array = cells["origin"]
+	var x0: float = origin[0]
+	var y1: float = origin[1]
+	var p: Vector3 = at + normal * 0.4
+	var col: int = floori(p.x - x0)
+	var row: int = floori(y1 + p.z)
+	if row < 0 or row >= rows.size():
+		return &""
+	var line: String = rows[row]
+	if col < 0 or col >= line.length():
+		return &""
+	var room: String = line[col]
+	if room in PAINTED:
+		return &"drywall"
+	if room in PAPERED:
+		return &"wood" if at.y - (floor2 if up else 0.0) < DADO and room != "S" else &"drywall"
+	return &"wood" if room in PANELLED else &""
+
+
 func layout_path() -> String:
 	return HOTEL_LAYOUT
 

@@ -10,6 +10,11 @@ extends Resource
 ## Point in weapon space the eye looks at (screen centre).
 @export var look_target: Vector3 = Vector3(0.35, -0.07, -0.004)
 
+## Single-pane reflex sights. A moving slide can carry the glass while
+## the illuminated mark stays on the camera's line of fire.
+enum Reflex { NONE, GREEN_TRIANGLE, RED_DOT }
+@export var reflex: Reflex = Reflex.NONE
+
 
 ## Per-hand offsets let another grip share the same prosthetic arm meshes.
 @export var firing_hand_offset: Vector3 = Vector3.ZERO

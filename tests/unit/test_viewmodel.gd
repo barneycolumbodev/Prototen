@@ -4,7 +4,7 @@ extends GutTest
 ## of the crosshair and point forward, like most console shooters.
 
 const CONFIGS: Array[String] = ["res://data/player/viewmodel_pistol57.tres", "res://data/player/viewmodel_mg42.tres",
-		"res://data/player/viewmodel_saiga.tres", "res://data/player/viewmodel_rail.tres"]
+		"res://data/player/viewmodel_mossberg500.tres", "res://data/player/viewmodel_rail.tres"]
 
 
 func test_guns_sit_lower_right_of_the_crosshair_pointing_forward() -> void:
@@ -29,7 +29,8 @@ func test_player_has_every_gun_and_arms_without_shadows() -> void:
 	var player: Player = (load("res://src/player/player.tscn") as PackedScene).instantiate() as Player
 	add_child_autofree(player)
 	var rigs: Array[Node] = player.find_children("*", "ViewmodelRig", true, false)
-	assert_eq(rigs.size(), player.weapon().loadout.size(), "one rig per gun in the loadout")
+	assert_eq(rigs.size(), player.weapon().all_builds().size(), "one rig per gun in the loadout, and one per second build")
+	assert_eq(player.weapon().slots.size(), player.weapon().loadout.size())
 	var loaded_at_spawn: int = 0
 	for r: Node in rigs:
 		var vr: ViewmodelRig = r as ViewmodelRig
@@ -44,9 +45,9 @@ func test_player_has_every_gun_and_arms_without_shadows() -> void:
 	var mg: ViewmodelRig = player.get_node(^"Head/Camera3D/ViewmodelMG42") as ViewmodelRig
 	for part: StringName in [&"cover", &"magazine", &"belt", &"stock"]:
 		assert_true(mg.has_part(part), "MG42 has a moving %s" % part)
-	var saiga: ViewmodelRig = player.get_node(^"Head/Camera3D/ViewmodelSaiga") as ViewmodelRig
-	for part: StringName in [&"slide", &"magazine", &"stock", &"optic"]:
-		assert_true(saiga.has_part(part), "Saiga has a %s part" % part)
+	var mossberg: ViewmodelRig = player.get_node(^"Head/Camera3D/ViewmodelMossberg") as ViewmodelRig
+	for part: StringName in [&"pump", &"load_round", &"support_arm"]:
+		assert_true(mossberg.has_part(part), "Mossberg has a %s part" % part)
 	var rail: ViewmodelRig = player.get_node(^"Head/Camera3D/ViewmodelRail") as ViewmodelRig
 	for part: StringName in [&"magazine", &"vent", &"glow", &"lens"]:
 		assert_true(rail.has_part(part), "rail carbine has a %s" % part)
@@ -54,21 +55,28 @@ func test_player_has_every_gun_and_arms_without_shadows() -> void:
 
 func test_skipped_wheel_preview_releases_threaded_requests() -> void:
 	var path: String = "res://assets/weapons/mg42/mg42.gltf"
+	var arms: String = "res://assets/characters/fp_arms_mg42/fp_arms_mg42.gltf"
+	var mask: String = "res://assets/characters/fp_arms/textures/fp_arms_regions.png"
 	var skipped: ViewmodelRig = ViewmodelRig.new()
 	skipped.config = load(CONFIGS[1]) as ViewmodelConfig
-	skipped.model_paths = PackedStringArray([path])
+	skipped.model_paths = PackedStringArray([path, arms])
+	skipped.repaint(BodyColors.new())
 	skipped.visible = false
 	add_child(skipped)
 	skipped.preload_async()
 	skipped.preload_async()  # same choice during wheel selection and holster
+	assert_true(ResourceLoader.has_cached(mask) or ResourceLoader.load_threaded_get_status(mask) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE,
+			"load the exact arm paint with the gun")
 	skipped.free()
-	var deadline: int = TimeControl.now_ms() + 3000
-	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS \
-			and TimeControl.now_ms() < deadline:
-		await wait_process_frames(1)
-	await wait_process_frames(2)
-	assert_eq(ResourceLoader.load_threaded_get_status(path), ResourceLoader.THREAD_LOAD_INVALID_RESOURCE,
-			"no outstanding loader reference after leaving during a preview")
+	# Real time: the loader's thread doesn't run on the tests' fixed clock.
+	var deadline: int = Time.get_ticks_msec() + 10000
+	for asset: String in [path, arms, mask]:
+		while ResourceLoader.load_threaded_get_status(asset) == ResourceLoader.THREAD_LOAD_IN_PROGRESS \
+				and Time.get_ticks_msec() < deadline:
+			await wait_process_frames(1)
+		await wait_process_frames(2)
+		assert_eq(ResourceLoader.load_threaded_get_status(asset), ResourceLoader.THREAD_LOAD_INVALID_RESOURCE,
+				"no outstanding loader reference after a skipped preview of %s" % asset)
 
 
 func test_reload_hand_stays_on_the_magazine_and_recovers_when_interrupted() -> void:

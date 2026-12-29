@@ -9,10 +9,10 @@ enum Rank { WORLD, LANDED, THREAT }
 @export_group("Who comes first")
 ## Banks by rank: a name covers every bank that starts with it, the longest
 ## match wins, and anything not named is WORLD. Threats have their own voices.
-@export var threats: PackedStringArray = []
-@export var landed: PackedStringArray = []
+@export var threats: PackedStringArray = PackedStringArray()
+@export var landed: PackedStringArray = PackedStringArray()
 ## What a man shouts just before it hurts (VoiceLines situations).
-@export var threat_lines: PackedStringArray = []
+@export var threat_lines: PackedStringArray = PackedStringArray()
 
 @export_group("Echo")
 ## Banks the place answers, besides every gun's `_shot`: what's loud enough to
@@ -55,6 +55,14 @@ enum Rank { WORLD, LANDED, THREAT }
 @export_range(1, 12) var mouths: int = 4
 ## A voice that would reach the ear below this (dB) stays a subtitle.
 @export_range(-80.0, 0.0) var mouth_floor_db: float = -24.0
+
+@export_group("Enemy speech")
+## Metres to the listener separating nearby, middle and distant voices.
+@export var voice_ranges: Vector2 = Vector2(14.0, 30.0)
+## Simultaneous speakers in each band, including those waiting for a decoder.
+@export var voice_tokens: Vector3i = Vector3i(2, 1, 1)
+## Even a short or interrupted shout occupies its slot for this many seconds.
+@export var voice_intervals: Vector3 = Vector3(0.8, 1.1, 1.5)
 
 @export_group("A crowd of guns")
 ## This many of the nearest guns are always heard one by one.

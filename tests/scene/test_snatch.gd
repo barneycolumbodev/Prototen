@@ -120,19 +120,19 @@ func test_snatched_firearm_single_mag_no_wheel_and_auto_discard() -> void:
 	var w: PlayerWeapon = player.weapon()
 	var owned_slots: int = w.slots.size()
 	var owned_name: String = w.data.display_name
-	var sw: SnatchableWeapon = _spawn_popped(&"pump")
+	var sw: SnatchableWeapon = _spawn_popped(&"saiga12k")
 	await wait_physics_frames(2)
 	assert_true(player.snatch.script_snatch(sw))
 	assert_true(w.is_snatched_active())
-	assert_eq(w.data.display_name, "Ithaca 37")
-	assert_eq(w.mechanism.loaded(), 6, "Snatched Ithaca 37 must start with a full 6-round magazine")
+	assert_eq(w.data.display_name, "Saiga-12K")
+	assert_eq(w.mechanism.loaded(), 10, "Snatched Saiga-12K must start with a full 10-round magazine")
 	assert_eq(w.mechanism.reserve, 0, "Snatched firearm must have 0 reserve ammo")
 	assert_false(w.mechanism.can_reload(), "Snatched firearm must not be reloadable")
 	assert_eq(w.slots.size(), owned_slots, "Snatched firearm must never be added to Weapon Wheel slots")
 	# Verify not present in any weapon wheel category.
 	for cat: int in PlayerWeapon.wheel_categories():
 		for idx: int in w.wheel_guns(cat):
-			assert_ne(w.slots[idx].data.display_name, "Ithaca 37")
+			assert_ne(w.slots[idx].data.display_name, "Saiga-12K")
 	# Drain magazine to 0 and tick past empty_discard_delay -> auto-tosses back to owned gun!
 	w.mechanism.magazine = 0
 	w.mechanism.chambered = false
@@ -141,12 +141,29 @@ func test_snatched_firearm_single_mag_no_wheel_and_auto_discard() -> void:
 	assert_eq(w.data.display_name, owned_name, "Player should return rapidly to their owned gun")
 
 
+func test_the_stolen_saiga_is_bare_and_throws_its_hull_off_the_bolt() -> void:
+	var w: PlayerWeapon = player.weapon()
+	assert_true(player.snatch.script_snatch(_spawn_popped(&"saiga12k")))
+	assert_false(w.has_shell_types(), "buckshot only: the shell types are the Mossberg's")
+	await wait_seconds(0.6)
+	assert_false(w.rig().optic_mounted(), "no slug scope on it")
+	Fx.enabled = true
+	Fx.clear()
+	w.script_input(true, false)
+	await wait_physics_frames(1)
+	w.end_script_input()
+	assert_eq(w.mechanism.loaded(), 9)
+	assert_eq(Fx.live_shells(), 0, "the bolt is still on its way back")
+	await wait_physics_frames(8)
+	assert_eq(Fx.live_shells(), 1, "one shell, one hull")
+
+
 func test_every_snatched_firearm_fires_on_first_pull() -> void:
 	# Regression: snatched guns came up with a full magazine but nothing chambered,
 	# so RT only dry-clicked. Each must fire its first round and count down.
 	var w: PlayerWeapon = player.weapon()
 	# Take the Type 56 again after eviction to check it can reload its model.
-	for id: StringName in [&"type56", &"pump", &"smg", &"magnum44", &"m32", &"type56"]:
+	for id: StringName in [&"type56", &"saiga12k", &"smg", &"magnum44", &"m32", &"type56"]:
 		var sw: SnatchableWeapon = _spawn_popped(id)
 		await wait_physics_frames(2)
 		assert_true(player.snatch.script_snatch(sw), "Should snatch %s" % id)

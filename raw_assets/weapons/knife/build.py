@@ -1,18 +1,25 @@
-"""KB-1 combat knife in the operative's right hand: the first-person model for the R3 strike (CLAUDE.md §9.4).
+"""KB-1 combat knife in the operative's right hand: the first-person model for the R3 stab and the Clinch's
+knife kill (CLAUDE.md §9.4, docs/design.md §3.6).
 
-The gun drops out of view, this hand comes in from the lower right with the knife, slashes across and leaves
-(PlayerMelee drives it procedurally; the model itself is static). Grounded hardware: a 17 cm clip-point blade,
+The gun drops out of view, this hand comes up from the lower right with the knife and drives it in
+(KnifeViewmodel moves it; the model itself is static). Grounded hardware: a 17 cm clip-point blade,
 black-coated with a bright steel grind and edge, a gunmetal guard and pommel, a dark rubber grip. The hand and
 forearm are the GS-2 graft suit's (raw_assets/augments/actives/_kit.py), so the suit colours apply.
 
-Pose: hammer grip, the handle across the palm under the knuckles, the blade out of the thumb side, the wrist
-bent 30 degrees toward the little finger so the blade leans forward along the forearm. Edge on the finger side.
+The blade has a 5 mm spine and a shallow fuller milled into the black flats.
+The grind follows the belly, with a 1.6 mm honed land. The cross pin keys the
+guard to the tang. The pommel ends in a bare steel glass breaker.
 
-The origin is the centre of the handle (the game pivots the slash there). Empties `blade_base` and `blade_tip`
-mark the edge for the motion trail. In Godot axes: the blade points along (0.5, 0, -0.866), the edge faces -Y.
+Pose (owner, 2026-12-26: "holding the knife pointing outward from your forearm"): reverse grip. The handle
+across the palm, the blade out of the little finger's side at a right angle to the forearm and a little
+forward, edge away from the wrist, the thumb capping the pommel to drive it.
+
+The origin is the centre of the handle (the game pivots the stab there). Empties `blade_base` and `blade_tip`
+mark the blade for the motion trail and for how deep it is in. In Godot axes: the forearm runs to -X, the
+blade out along +Z and a little +X.
 
 Run:
-  tools/blender.sh raw_assets/weapons/knife/build.py --out assets/weapons/knife/knife_fp.gltf \
+  tools/blender.sh raw_assets/weapons/knife/build.py --maps /tmp/kb1_maps --out assets/weapons/knife/knife_fp.gltf \
       --preview docs/previews/knife_fp.png
 """
 import math
@@ -27,26 +34,30 @@ import blade_finish  # noqa: E402
 import bmesh  # noqa: E402
 from mathutils import Matrix  # noqa: E402
 
+w_args = blade_finish.options()
 args = K.init("kb1", 0, "0", views_default="fp,hero")
 K.mat("blade_coat", (0.035, 0.036, 0.038), 0.42, 0.75)
 K.mat("knife_grip", (0.03, 0.032, 0.03), 0.78, 0.0)
 
-YAW = -30.0                       # wrist bend toward the little finger (about +Z)
+YAW = 17.0                        # wrist bend toward the thumb (about +Z): the blade leans forward
+ROLL = 50.0                       # the knife about its own handle: the flat of the blade to the eye, edge down
+SEAT = 0.008                      # the guard drawn up against the little finger
 HX, HZ = 0.09, -0.034             # handle axis (along Y) in the hand's frame
 Y_GUARD, Y_BLADE, Y_TIP = 0.050, 0.058, 0.235
 Z_SPINE, Z_EDGE, Z_TIP = -0.021, -0.057, -0.033
 
 # ---------------------------------------------------------------- forearm and hand
-arm = K.part("forearm", K.forearm(side=1))
+# A longer sleeve than the shared one: this arm comes across the view, and its end must stay out of it.
+sleeve = hs.lathe_x("sleeve_up", [(-0.72, 0.0), (-0.72, 0.066), (-0.60, 0.061), (-0.46, 0.0565), (-0.46, 0.0)], verts=28)
+arm = K.part("forearm", K.forearm(side=1) + [K.piece(sleeve, "weave", bevel=0.0)])
 wrist, palm, fingers, tsegs = K.hand(side=1)
 CURL = {"index": (54, 92, 62), "middle": (58, 92, 62), "ring": (62, 94, 62), "little": (66, 96, 64)}
 for fname, segs in fingers.items():
     for seg, a in zip(segs, CURL[fname]):
         seg.rotation_euler = (0.0, math.radians(a), 0.0)
-r0 = tsegs[0].rotation_euler
-tsegs[0].rotation_euler = (r0[0] + math.radians(14), r0[1] + math.radians(10), r0[2] - math.radians(44))
-tsegs[1].rotation_euler = (0.0, math.radians(38), 0.0)
-tsegs[2].rotation_euler = (0.0, math.radians(30), 0.0)
+# The thumb lies over the pommel.
+for seg, turn in zip(tsegs, ((-10, 20, 14), (0, 24, -8), (0, 22, 0))):
+    seg.rotation_euler = tuple(math.radians(a) for a in turn)
 
 
 # ---------------------------------------------------------------- the knife
@@ -103,12 +114,17 @@ for i in range(7):
 for y in (-0.03, -0.012, 0.006, 0.024):
     kp.append(K.piece(hs.cyl_y("grip_ring", 0.0134, 0.0028, (HX, y, HZ), verts=14), "knife_grip", bevel=0.0004, segments=1))
 knife = K.part("knife", kp, pivot=(HX, 0.0, HZ))
-blade_finish.finish(knife, "kb1")
+blade_finish.finish(knife, "kb1_fp", os.path.join(os.path.dirname(__file__), "finish.py"), args.out, w_args.maps)
 K.parent(knife, palm)
 base = K.empty("blade_base", (HX, Y_BLADE + 0.01, (Z_SPINE + Z_EDGE) / 2))
 tip = K.empty("blade_tip", (HX, Y_TIP, Z_TIP))
 K.parent(base, palm)
 K.parent(tip, palm)
+# Built and baked blade-to-thumb, then turned end for end in the fist.
+turn = Matrix.Translation((HX, SEAT, HZ)) @ Matrix.Rotation(math.radians(ROLL), 4, "Y") \
+    @ Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Translation((-HX, 0.0, -HZ))
+for ob in (knife, base, tip):
+    ob.matrix_basis = turn @ ob.matrix_basis
 
 # ---------------------------------------------------------------- the wrist and the origin
 wrist.rotation_euler = (0.0, 0.0, math.radians(YAW))
@@ -121,9 +137,10 @@ outer = K.empty("knife_fp")
 K.parent(root, outer)
 
 VIEWS = {
-    # Roughly the game's view: the hand low right, blade toward the screen centre.
-    "fp": ((-0.30, -0.30, 0.18), (0.25, 0.12, -0.02), 62),
-    "hero": ((0.10, -0.42, 0.12), (0.0, 0.03, -0.01), 0),
+    # Roughly the game's view: looking down the stab, over the thumb.
+    "fp": ((-0.10, 0.42, 0.16), (-0.02, -0.10, 0.0), 50),
+    "hero": ((0.34, -0.20, 0.16), (0.0, -0.06, -0.01), 0),
+    "palm": ((0.20, 0.10, -0.42), (0.0, -0.05, 0.0), 0),
 }
 print(f"kb1: {K.tri_count()} triangles")
 if args.preview:

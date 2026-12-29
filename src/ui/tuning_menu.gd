@@ -39,8 +39,8 @@ const WEAPON_PARAMS: Array = [
 	["Accuracy", "bloom_per_shot_deg", 0.0, 2.0, 0.05, "Bloom per shot (°)"],
 	["Fire", "fire_interval", 0.05, 1.2, 0.005, "Fastest follow-up (s)"],
 	["Fire", "fire_buffer", 0.0, 0.3, 0.01, "Trigger buffer (s)"],
-	["Carry", "carry_speed_scale", 0.3, 1.0, 0.01, "Move speed with gun"],
-	["Carry", "carry_sprint_scale", 0.3, 1.0, 0.01, "Sprint speed with gun"],
+	["Carry", "carry_speed_scale", 0.3, 1.4, 0.01, "Move speed with gun"],
+	["Carry", "carry_sprint_scale", 0.3, 1.4, 0.01, "Sprint speed with gun"],
 	["Carry", "hip_walk_deg_s", 0.0, 10.0, 0.25, "Hip walk (°/s of fire)"],
 	["Carry", "hip_walk_max_deg", 0.0, 10.0, 0.25, "Hip walk max (°)"],
 	["Ballistics", "muzzle_velocity", 300.0, 3500.0, 10.0, "Muzzle velocity (m/s)"],
@@ -95,6 +95,16 @@ const WEAPON_PARAMS: Array = [
 	["Hand cannon", "shot_fov_punch_deg", 0.0, 8.0, 0.25, "View punch (° FOV)"],
 	["Hand cannon", "blast_smoke", 0.0, 2.5, 0.05, "Muzzle cloud"],
 	["Hand cannon", "barrel_smoke", 0.0, 5.0, 0.1, "Barrel smokes for (s)"],
+	["Bow", "draw_time", 0.2, 2.0, 0.02, "Full draw after (s)"],
+	["Bow", "tap_time", 0.05, 0.4, 0.01, "A tap draws for (s)"],
+	["Bow", "stack", 1.0, 3.0, 0.1, "Gets heavier toward the end (curve)"],
+	["Bow", "steady_time", 0.5, 10.0, 0.1, "Steady at full draw for (s)"],
+	["Bow", "full_speed", 40.0, 300.0, 2.0, "Arrow speed, full draw (m/s)"],
+	["Bow", "snap_power", 0.2, 1.0, 0.05, "Speed left in a snap shot (×)"],
+	["Bow", "unfold_time", 0.1, 1.5, 0.05, "Unfolds in (s)"],
+	["Bow", "nail_time", 0.0, 15.0, 0.5, "Nailed alive for (s)"],
+	["Bow", "dread", 0.0, 1.0, 0.02, "Nerve a pinning costs his friends"],
+	["Bow", "call_speed", 15.0, 150.0, 1.0, "Arrows fly home at (m/s)"],
 	["Plasma", "full_charge_time", 0.5, 5.0, 0.05, "Full charge after (s)"],
 	["Plasma", "min_charge", 0.0, 0.5, 0.01, "Fizzles below (charge)"],
 	["Plasma", "overload_time", 0.5, 8.0, 0.25, "Overload after full (s)"],
@@ -177,8 +187,8 @@ const DROPKICK_PARAMS: Array = [
 ]
 
 ## The Clinch (data/player/clinch_default.tres; docs/design.md §5.7c).
-## Saved under its own section (clinch_v3 since the 2026-11-30 retune).
-const CLINCH_SECTION: String = "clinch_v3"
+## Saved under its own section (clinch_v4 since the 2026-12-27 throws).
+const CLINCH_SECTION: String = "clinch_v4"
 const CLINCH_PARAMS: Array = [
 	["Clinch", "reach", 1.0, 4.0, 0.1, "Reach (m)"],
 	["Clinch", "cone_deg", 10.0, 80.0, 1.0, "Reach cone (°)"],
@@ -193,9 +203,10 @@ const CLINCH_PARAMS: Array = [
 	["Clinch", "carry_share", 0.0, 1.0, 0.05, "His weight on your load (×)"],
 	["Clinch", "sidearm_draw_speed", 1.0, 4.0, 0.1, "Sidearm draw (× speed)"],
 	["Clinch", "throw_speed", 3.0, 16.0, 0.25, "Throw speed (m/s)"],
-	["Clinch", "throw_up", 0.0, 6.0, 0.1, "Throw lift (m/s)"],
-	["Clinch", "throw_spin_deg", 0.0, 900.0, 10.0, "Throw tumble (°/s)"],
-	["Clinch", "crunch_speed", 1.0, 10.0, 0.25, "Crunch: breaks him at (m/s)"],
+	["Clinch", "throw_up", 0.0, 6.0, 0.1, "Throw lift, at most (m/s)"],
+	["Clinch", "aim_cone_deg", 1.0, 25.0, 1.0, "Throw at the man within (°)"],
+	["Clinch", "smash_reach", 1.0, 3.0, 0.05, "Wall smash from (m)"],
+	["Clinch", "sling_turn_deg", 40.0, 400.0, 10.0, "Sling: turning faster than (°/s)"],
 	["Clinch", "overcharge_scale", 1.0, 2.0, 0.05, "Overcharge (×)"],
 	["Clinch", "alley_up", 3.0, 12.0, 0.2, "Toss height (m/s up)"],
 	["Clinch", "heave_windup", 0.05, 0.35, 0.01, "Throw wind-up (s)"],
@@ -329,7 +340,7 @@ func save() -> void:
 	cfg.load(SAVE_PATH)  # keep the other guns' sections
 	if cfg.has_section("weapon"):
 		cfg.erase_section("weapon")  # pre-MG42 single-gun section, migrated below
-	for slot: PlayerWeapon.Slot in _weapon.slots:
+	for slot: PlayerWeapon.Slot in _weapon.all_builds():
 		save_weapon(cfg, slot.data)
 	if _assist:
 		cfg.set_value("aim_assist", "enabled", _assist.enabled)
@@ -355,7 +366,7 @@ func save() -> void:
 		# The Clinch was reworked on 2026-11-29 (the shield, the hurl, the Launch)
 		# and its throw and Launch retuned on 2026-11-30: tuning saved for the
 		# older ones (sections "clinch", "clinch_v2") no longer applies.
-		for old_section: String in ["clinch", "clinch_v2", CLINCH_SECTION]:
+		for old_section: String in ["clinch", "clinch_v2", "clinch_v3", CLINCH_SECTION]:
 			if cfg.has_section(old_section):
 				cfg.erase_section(old_section)
 		var def_cl: ClinchConfig = ResourceLoader.load(_clinch.resource_path, "", ResourceLoader.CACHE_MODE_IGNORE) as ClinchConfig
@@ -440,6 +451,7 @@ const GRENADE_KEY: String = "grenade/"
 const PLASMA_KEY: String = "plasma/"
 const BOLT_KEY: String = "bolt/"
 const UNDER_KEY: String = "underbarrel/"
+const BOW_KEY: String = "bow/"
 
 
 static func key_prefix(param: Array) -> String:
@@ -451,6 +463,8 @@ static func key_prefix(param: Array) -> String:
 		return BOLT_KEY
 	if param[0] == "Underbarrel":
 		return UNDER_KEY
+	if param[0] == "Bow":
+		return BOW_KEY
 	return ""
 
 
@@ -458,7 +472,8 @@ static func key_prefix(param: Array) -> String:
 ## (which have no use for the bullet's ballistics).
 static func shows(param: Array, data: WeaponData) -> bool:
 	if param[0] == "Scope":
-		return data.optic_magnification > 0.0
+		# A rifle scope's powers are its ring's stops (RifleScopeConfig).
+		return data.optic_magnification > 0.0 and (data.rifle_scope == null or param[1] != "optic_magnification")
 	if param[0] == "Aiming":
 		return data.optic_magnification == 0.0
 	if param[0] == "Railgun":
@@ -473,6 +488,8 @@ static func shows(param: Array, data: WeaponData) -> bool:
 		return data.bolt != null
 	if param[0] == "Underbarrel":
 		return data.underbarrel != null
+	if param[0] == "Bow":
+		return data.bow != null
 	if param[0] == "Strength":
 		return data.wield_strength > 0.0
 	if param[0] == "Lever":
@@ -482,7 +499,7 @@ static func shows(param: Array, data: WeaponData) -> bool:
 	if param[0] == "Hand cannon":
 		return data.vm_flip_deg > 0.0 or data.barrel_smoke > 0.0
 	if param[0] == "Ballistics":
-		return data.grenade == null and data.plasma == null and data.bolt == null
+		return data.grenade == null and data.plasma == null and data.bolt == null and data.bow == null
 	return true
 
 
@@ -496,6 +513,8 @@ static func param_target(param: Array, data: WeaponData) -> Resource:
 		return data.bolt
 	if param[0] == "Underbarrel":
 		return data.underbarrel
+	if param[0] == "Bow":
+		return data.bow
 	return data
 
 
@@ -506,7 +525,7 @@ static func section_for(data: WeaponData) -> String:
 
 ## Applies saved tuning to every gun in the loadout and the aim assist (call at spawn).
 static func load_saved_all(weapon: PlayerWeapon, assist: AimAssistConfig) -> void:
-	for slot: PlayerWeapon.Slot in weapon.slots:
+	for slot: PlayerWeapon.Slot in weapon.all_builds():
 		load_saved(slot.data, null)
 	load_saved(null, assist)
 	var player: Player = weapon.get_parent() as Player
@@ -621,6 +640,10 @@ static func load_saved(data: WeaponData, assist: AimAssistConfig) -> void:
 				var up: String = prop.trim_prefix(UNDER_KEY)
 				if data.underbarrel and up in data.underbarrel:
 					data.underbarrel.set(up, cfg.get_value(section, prop))
+			elif prop.begins_with(BOW_KEY):
+				var wp: String = prop.trim_prefix(BOW_KEY)
+				if data.bow and wp in data.bow:
+					data.bow.set(wp, cfg.get_value(section, prop))
 			elif prop.begins_with(BOLT_KEY):
 				var bp: String = prop.trim_prefix(BOLT_KEY)
 				if data.bolt and bp in data.bolt:

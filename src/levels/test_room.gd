@@ -209,6 +209,16 @@ func _ready() -> void:
 			mg.room = self
 			mg.shot = arg.trim_prefix("--demo=magnum44:")
 			add_child(mg)
+		elif arg.begins_with("--demo=flamethrower:"):
+			var fd: FlamethrowerDemo = FlamethrowerDemo.new()
+			fd.room = self
+			fd.shot = arg.trim_prefix("--demo=flamethrower:")
+			add_child(fd)
+		elif arg.begins_with("--demo=ironstave:"):
+			var isd: IronstaveDemo = IronstaveDemo.new()
+			isd.room = self
+			isd.shot = arg.trim_prefix("--demo=ironstave:")
+			add_child(isd)
 		elif arg == "--demo=kestrel":
 			var kestrel := preload("res://src/core/debug/kestrel_demo.gd").new()
 			kestrel.room = self
@@ -218,6 +228,18 @@ func _ready() -> void:
 			fenrir.room = self
 			fenrir.rebound = arg.ends_with(":rebound")
 			add_child(fenrir)
+		elif arg.begins_with("--demo=hati:"):
+			var hati: HatiDemo = HatiDemo.new()
+			hati.room = self
+			hati.folder = arg.trim_prefix("--demo=hati:")
+			hati.process_mode = Node.PROCESS_MODE_ALWAYS
+			add_child(hati)
+		elif arg.begins_with("--demo=pilot:"):
+			var pilot_demo: PilotDemo = PilotDemo.new()
+			pilot_demo.room = self
+			pilot_demo.folder = arg.trim_prefix("--demo=pilot:")
+			pilot_demo.process_mode = Node.PROCESS_MODE_ALWAYS
+			add_child(pilot_demo)
 		elif arg.begins_with("--demo=bolter:"):
 			var bd: BolterDemo = BolterDemo.new()
 			bd.room = self
@@ -228,10 +250,12 @@ func _ready() -> void:
 			m40.room = self
 			m40.shot = arg.trim_prefix("--demo=mp40:")
 			add_child(m40)
-		elif arg.begins_with("--demo=spas12:"):
+		elif arg.begins_with("--demo=spas12:") or arg.begins_with("--demo=mossberg500:"):
 			var sp: Spas12Demo = Spas12Demo.new()
 			sp.room = self
-			sp.shot = arg.trim_prefix("--demo=spas12:")
+			sp.shot = arg.get_slice(":", 1)
+			if arg.begins_with("--demo=mossberg500:"):
+				sp.gun = "Mossberg 500"
 			add_child(sp)
 		elif arg.begins_with("--demo=wall:"):
 			var wall: WallDemo = WallDemo.new()
@@ -251,12 +275,18 @@ func _ready() -> void:
 			cd.room = self
 			cd.mode = arg.trim_prefix("--demo=")
 			add_child(cd)
+		elif arg.begins_with("--demo=tumble:"):
+			var td: TumbleDemo = TumbleDemo.new()
+			td.room = self
+			td.shot = arg.trim_prefix("--demo=tumble:")
+			add_child(td)
 		elif arg == "--demo=cinema":
 			var cine: CinemaDemo = CinemaDemo.new()
 			cine.room = self
 			add_child(cine)
-		elif arg == "--demo=snatch":
+		elif arg in ["--demo=snatch", "--demo=snatch_guns"]:
 			var snd: SnatchDemo = SnatchDemo.new()
+			snd.guns_only = arg == "--demo=snatch_guns"
 			snd.room = self
 			add_child(snd)
 		elif arg.begins_with("--demo="):

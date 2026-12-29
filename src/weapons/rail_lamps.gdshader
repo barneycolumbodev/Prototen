@@ -1,5 +1,5 @@
 shader_type spatial;
-// RC-6. The six pairs of side windows and the six panes above the
+// RC-6. The six pairs of side windows and the six panes below the
 // sight share one mesh. The layout in rail_carbine/build.py is in mm.
 render_mode unshaded;
 #include "res://src/player/first_person.gdshaderinc"

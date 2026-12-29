@@ -34,7 +34,7 @@ func reset_glint() -> void:
 func tick(delta: float) -> void:
 	_lob_delay -= delta
 	var ready: bool = e.state in [Enemy.State.COMBAT, Enemy.State.ALERT] and e.has_gun and not e.held and not e.clinched \
-			and not e.engulfed and not e.melee_embedded and e.stun_left <= 0.0 and not e.in_air()
+			and not e.engulfed and not e.melee_embedded and not e.nailed and e.stun_left <= 0.0 and not e.in_air()
 	if not ready or not e.sees_player or e._aim_off_left > 0:
 		reset_glint()
 	if plate:

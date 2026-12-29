@@ -25,6 +25,11 @@ Built *(Claude's reading of the M32A1 pattern, not a measured copy)*:
     fuze-setter ring at the muzzle.
   - Telescoping skeletal stock on a buffer tube, cheek riser, rubber pad.
 
+Finish study: keep the hard-anodised 143 mm drum and coated frame
+separate. The flutes catch the light along two milled lips. An alloy ring
+seats the rear lens in the hood, and a pair of recessed pad bolts retains
+the rubber on the stock. finish.py follows those same curves in the bake.
+
 Moving parts (separate nodes in the glTF, see src/player/viewmodel_rig.gd):
   body          everything that doesn't move
   crane         the yoke the cylinder swings out on (swing only)
@@ -40,7 +45,7 @@ Axes: +X = muzzle, +Z = up, -Y = the gun's RIGHT side. Origin = bore axis above
 the grip. Units: metres.
 
 Run:
-  tools/blender.sh raw_assets/weapons/m32/build.py --out assets/weapons/m32/m32.gltf --tex 2048 \
+  tools/blender.sh raw_assets/weapons/m32/build.py --out assets/weapons/m32/m32.gltf --tex 4096 \
       --preview docs/previews/m32.png
   Fast look at the HIGH model (no bake): --preview /tmp/m32.png [--only side,fp] [--open 1]
 """
@@ -61,8 +66,8 @@ import hardsurface as hs  # noqa: E402
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="", help=".gltf path; enables bake + export")
-ap.add_argument("--tex", type=int, default=2048)
-ap.add_argument("--emission-size", type=int, default=512)
+ap.add_argument("--tex", type=int, default=4096)
+ap.add_argument("--maps", default="/tmp/m32_maps", help="scratch maps for finish.py")
 ap.add_argument("--preview", default="", help="preview stem; renders <stem>_<shot>.png")
 ap.add_argument("--samples", type=int, default=64)
 ap.add_argument("--res", default="1600x900")
@@ -213,9 +218,10 @@ def screw(name, loc, axis, r, m=M_STEEL, proud=0.0008, slot="hex"):
             s.name = name + "_socket"
             finish(s, M_BORE, bevel=0, smooth=False)
     else:
-        finish(hs.cyl_x(name, r, x, x + sgn * proud, verts=20, y=y, z=z), m, bevel=0.0003, segments=2)
+        face = x + sgn * proud
+        finish(hs.cyl_x(name, r, *sorted((x, face)), verts=20, y=y, z=z), m, bevel=0.0003, segments=2)
         if hi():
-            finish(hs.cyl_x(name + "_socket", r * 0.55, x + sgn * proud, x + sgn * (proud + 0.0002), verts=6,
+            finish(hs.cyl_x(name + "_socket", r * 0.55, *sorted((face, face + sgn * .0002)), verts=6,
                             fixed=True, y=y, z=z), M_BORE, bevel=0, smooth=False)
 
 
@@ -276,6 +282,11 @@ def build_rear_frame():
     rec = hs.side_profile("receiver", [(REC_X0, STRAP_Z1), (RF_X0, STRAP_Z1), (RF_X0, -0.034), (-0.020, -0.034),
                                        (-0.090, -0.034), (-0.104, -0.026), (REC_X0, -0.010)], REC_HW * 2)
     finish(rec, M_FRAME, bevel=0.0020)
+    # Flush end plate under the top rail, just above the stock tube.
+    finish(hs.box("rear_plate", (.0016, .029, .012), (REC_X0 - .0003, 0, .033)),
+           M_ANOD, bevel=.00061)
+    for sy in (-1, 1):
+        screw("end_screw", (REC_X0 - .0011, sy * .010, .033), "x-", .0029, proud=.0007)
     # Side cover plates with the lockwork pins.
     for sy in (-1, 1):
         plate = hs.side_profile(f"rec_cover{sy}", [(-0.092, 0.030), (0.030, 0.030), (0.030, -0.028), (-0.080, -0.028),
@@ -561,6 +572,14 @@ def build_sight():
     bpy.context.view_layer.objects.active = hood
     bpy.ops.object.transform_apply(location=True)
     finish(hood, M_ANOD, bevel=0.0007, angle=30)
+    # A separate retaining ring with two opposing spanner slots. Keep the
+    # full clear aperture and leave the moving reticle and glass alone.
+    bezel = lathe_loop("lens_retainer", [(SX0 - .0011, WIN_R + .00238), (SX0 + .0018, WIN_R + .00238),
+                                         (SX0 + .0018, WIN_R + .00081), (SX0 - .0011, WIN_R + .00081)], verts=96)
+    for sy in (-1, 1):
+        hs.cut(bezel, hs.box("slot", (.0022, .004, .0025), (SX0 - .00115, sy * (WIN_R + .0017), 0)))
+    bezel.location.z = SIGHT_Z
+    finish(bezel, M_STEEL, bevel=.00027)
     # Range drum on the left (graduated in tens of metres; the FCS drives it) and the brightness knob on top.
     drum_x = (SX0 + SX1) / 2 - 0.006
     finish(hs.cyl_y("range_drum", 0.0125, 0.0090, (drum_x, WIN_R + 0.0095, SIGHT_Z - 0.006), verts=48), M_ANOD,
@@ -638,8 +657,12 @@ def build_stock():
                                      (-0.225 + k, 0.050, 0.030, 0.0170), (-0.210 + k, 0.044, 0.030, 0.0140)], power=4.0),
            M_POLY, bevel=0.0012)
     finish(hs.box("stock_latch", (0.030, 0.0080, 0.0060), (-0.214 + k, 0, -0.012)), M_POLY, bevel=0.0012)
-    finish(hs.loft_x("butt_pad", [(-0.318 + k, 0.042, -0.090, 0.0172), (-0.326 + k, 0.044, -0.092, 0.0180),
-                                  (-0.334 + k, 0.040, -0.088, 0.0168)], power=4.0), M_RUBBER, bevel=0.0015)
+    pad = hs.loft_x("butt_pad", [(-0.318 + k, .042, -.090, .0172), (-0.326 + k, .044, -.092, .0180),
+                                 (-0.334 + k, .040, -.088, .0168)], power=4.0)
+    for z in (-.06125, .01375):
+        hs.cut(pad, hs.cyl_x("socket", .0044, -.336 + k, -.331 + k, verts=24, z=z))
+        screw("pad_bolt", (-.331 + k, 0, z), "x-", .00365, proud=.0012)
+    finish(pad, M_RUBBER, bevel=.0009)
     if hi():
         for i in range(10):
             z = -0.080 + i * 0.0125
@@ -890,19 +913,34 @@ def moving_objects():
 
 
 # ---------------------------------------------------------------- run
+def closeup(p, normal, name):
+    if p.x < -.108 and name in ("blued_steel", "black_anodised") and p.z > .025:
+        return 1.9   # rear plate and fasteners
+    if p.z > .056 and p.x < .087 and name != "lens_coated":
+        return 1.7   # retainer, range knob and rear of the sight
+    return 1.
+
+
 if args.out and not args.reuse:
     high = build(hs.HIGH, "m32_high")
     low = build(hs.LOW, "m32_low")
+    # The bevel at a chamber lip can leave sub-micron slivers that
+    # collapse during the round trip through the projection lanes.
+    bakeutil.clean_low(low, tolerance=2.e-6)
     bakeutil.unwrap(low, boost={M_FRAME.name: 1.1, M_ANOD.name: 1.1, M_STEEL.name: 1.0, M_MARK.name: 1.6,
-                                M_PAINT.name: 1.5, M_POLY.name: 0.8, M_RUBBER.name: 0.8, M_BORE.name: 0.5,
-                                M_ALU_CASE.name: 1.3})
+                                M_PAINT.name: 1.7, M_POLY.name: 1.05, M_RUBBER.name: 1.2, M_BORE.name: 0.5,
+                                M_ALU_CASE.name: 1.3, M_LED.name: 2.2, M_LENS.name: .7}, margin=.0015, closeup=closeup)
+    # Otherwise the chamber faces pick up the rounds and the recoil shield
+    # when the camera looks into the open cylinder during a reload.
+    lanes = (0., .25, .5, .75, 1., 1.25) + (1.5,) * 6
+    for ob in (high, low):
+        bakeutil.separate_for_bake(ob, lanes)
     tex_dir = os.path.join(os.path.dirname(os.path.abspath(args.out)), "textures")
-    tex = bakeutil.bake_textures(high, low, MATERIALS, args.tex, tex_dir, "m32", cage=0.0012, ray=0.004,
-                                 ao_distance=0.03, grime=0.35, log=print)
+    tex = bakeutil.bake_finished(high, low, MATERIALS, args.tex, tex_dir, "m32",
+                                 os.path.join(HERE, "finish.py"), args.maps,
+                                 spread=lanes, cage=0.0012, ray=0.004)
+    bakeutil.separate_for_bake(low, lanes, -1)
     bpy.data.objects.remove(high)
-    em = tex["emission"]
-    em.scale(args.emission_size, args.emission_size)
-    em.save()
     bakeutil.apply_baked_material(low, tex, "m32", emission_strength=4.0)
     objs = split_parts(low)
     export(list(objs.values()), args.out)

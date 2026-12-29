@@ -33,9 +33,10 @@ same gun can share reports, with handling and reflections mixed separately.
   Enemy Type 56         AK-47, 7.62x39 (library): a Type 56 is a Chinese AK
   Enemy SMG             Uzi, matching the Red Pole model. The Type 85 name
                         and 7.62x25 ballistics in smg.tres are unchanged.
-  Enemy pump shotgun    Benelli Nova and Mossberg near takes, racked after
-                        each shot with the SPAS-12's real Remington 870 strokes
-  Snatched Ithaca       same as the enemy pump, but the rack is separate
+  Enemy Saiga-12K       the Saiga-12K reports above, in mono
+  Mossberg 500          Benelli Nova and Mossberg near takes; the rack is
+                        separate (build_mossberg500_sfx.py), the loading the
+                        SPAS-12's (a real Remington 870)
   Snatched Uzi          Uzi burst (FilmmakersManual, Freesound 522544)
 
 Processing (raw_assets/audio/_real_gun.py): each shot is cut from its onset,
@@ -71,7 +72,7 @@ LIB_OLD = os.path.join(HERE, "fetched", "oga_Prepared_SFX_Library")
 
 P226 = (FA, "fs_828790_*")
 JW9 = (FA, "fs_377789_*")
-# The SPAS-12's real pump strokes, already cut (for the enemy pump gun's rack).
+# The finished sounds in the game (the enemy's Saiga comes from the player's).
 OUT_REF = os.path.join(HERE, "..", "..", "assets", "audio", "sfx")
 G19X = (FA, "fs_828786_*")
 SAIGA = (FA, "fs_569309_*.ogg")
@@ -104,9 +105,9 @@ LEVELS = {
     "saiga_db_shot": (-16.4, 0.25), "saiga_db_tail": (-23.2, 1.0),
     "governor_shot": (-13.0, 0.25), "governor_tail": (-21.5, 1.0),
     "m32_shot": (-13.0, 0.25), "m32_tail": (-22.5, 1.0),
-    "enemy_t56_tail": (-26.1, 1.0), "uzi_tail": (-27.5, 1.0), "ithaca37_tail": (-25.8, 1.0),
-    "uzi_shot": (-21.5, 0.25), "ithaca37_shot": (-17.1, 0.25),
-    "enemy_t56_shot": (-21.9, 0.25), "enemy_smg_shot": (-24.4, 0.25), "enemy_pump_shot": (-17.1, 0.25),
+    "enemy_t56_tail": (-26.1, 1.0), "uzi_tail": (-27.5, 1.0), "mossberg500_tail": (-25.8, 1.0),
+    "uzi_shot": (-21.5, 0.25), "mossberg500_shot": (-17.1, 0.25),
+    "enemy_t56_shot": (-21.9, 0.25), "enemy_smg_shot": (-24.4, 0.25), "enemy_saiga_shot": (-17.9, 0.25),
 }
 
 
@@ -335,18 +336,6 @@ def m32():
     put("m32_tail_1", tail(lib("Model_12__K_17P"), 0, 1.6, lp=1500, fade_in=0.12, pitch=1.15, gap=2.0), -4.0)
 
 
-def rack(n):
-    """The enemy pump gun is racked after each shot: the real Remington 870
-    strokes the SPAS-12 uses (build_spas12_real_sfx.py), quieter, behind it."""
-    out = np.zeros((n, 2))
-    for at, name in ((0.30, "spas12_pump_back_2"), (0.46, "spas12_pump_forward_2")):
-        x = g.load(OUT_REF, name + ".wav")
-        a = int(at * SR)
-        k = min(len(x), n - a)
-        out[a:a + k] += x[:k] * 0.32
-    return out
-
-
 def enemies():
     print("Enemy guns (mono, played in 3D):")
     t56 = [L(lib("AK-47__C_28P"), 0, gap=2.0), L(lib("AK-47__C_28P"), 1, gap=2.0), L(lib("AK-47__C_31P"), 0, gap=2.0)]
@@ -354,24 +343,27 @@ def enemies():
         put(f"enemy_t56_shot_{v}", shot([s], 0.5, 12.0, (0.06, 0.08, 4.0), W_RIFLE, (0.12, 0.12), 0.12), -2.0,
             mono=True)
     uzi(enemy=True)
-    pump = [L(lib("Nova__O_21P", True), 0, gap=2.0), L(lib("Nova__O_21P", True), 1, gap=2.0),
-            L(lib("Mossberg__N_30P", True), 0, gap=2.0)]
-    for v, s in enumerate(pump, 1):
-        x = shot([s], 0.75, 14.0, (0.06, 0.08, 5.0), W_SHOTGUN, (0.22, 0.1), 0.2)
-        put(f"enemy_pump_shot_{v}", x + rack(len(x)), -1.0, mono=True)
+
+
+def enemy_saiga():
+    # The Bruiser's (2026-12-25): the player's three finished reports, mono for a gun out in the world, with the
+    # sting taken off the top by the air in between. Needs no source recording.
+    for v in (1, 2, 3):
+        x = g.load(OUT_REF, f"saiga_shot_{v}.wav")
+        put(f"enemy_saiga_shot_{v}", g.lowpass(x, 9000), -1.0, mono=True)
 
 
 def snatched():
-    # Enemy banks are mono and can bake in the pump stroke. In first person
-    # the Ithaca calls the rack cues separately on the animation timeline.
+    # The Mossberg 500 is here too (the player's own since 2026-12-25): the game plays its rack on the animation's
+    # timeline, so none is baked in.
     # No snatched gun should play the shared suppressed pistol's tail.
     put("enemy_t56_tail_1", tail(lib("AK-47__C_28P"), 2, 1.2, gap=2.0), -6)
     nova = lib("Nova__O_21P", True)
     mossberg = lib("Mossberg__N_30P", True)
     for v, (src, i) in enumerate(((nova, 0), (nova, 1), (mossberg, 0)), 1):
         x = shot([L(src, i, gap=2.0)], 0.48, 14.0, (0.06, 0.08, 5.0), W_SHOTGUN, (0.15, 0.1), 0.2)
-        put(f"ithaca37_shot_{v}", x, -3.0)
-    put("ithaca37_tail_1", tail(mossberg, 1, 1.3, gap=2.0), -6)
+        put(f"mossberg500_shot_{v}", x, -3.0)
+    put("mossberg500_tail_1", tail(mossberg, 1, 1.3, gap=2.0), -6)
     uzi(enemy=False)
 
 
@@ -398,7 +390,7 @@ def uzi(enemy):
 
 
 GUNS = {"shot": five_seven, "mp5": mp5, "m14": m14, "glock": glock, "aug": aug, "saiga": saiga,
-        "governor": governor, "m32": m32, "enemy": enemies, "snatched": snatched}
+        "governor": governor, "m32": m32, "enemy": enemies, "enemy_saiga": enemy_saiga, "snatched": snatched}
 
 if __name__ == "__main__":
     for k, f in GUNS.items():

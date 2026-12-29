@@ -5,7 +5,7 @@ extends Node
 ## Captures:
 ##   sn_01_pop_prompt.png    - Collar Check pops enemy Type 56 spinning airborne + RB SNATCH prompt
 ##   sn_02_type56_fp.png     - Snatched Type 56 wielded in first person (single mag badge)
-##   sn_03_ithaca37_fp.png   - Snatched Ithaca 37 pump shotgun wielded in first person
+##   sn_03_saiga12k_fp.png   - Snatched Saiga-12K wielded in first person
 ##   sn_04_uzi_fp.png        - Snatched Uzi SMG wielded in first person
 ##   sn_05_fire_axe_fp.png   - Snatched Fire Axe wielded in first person
 ##   sn_06_axe_embed.png     - Fire Axe overhead power strike sunk into enemy + LT WRENCH prompt
@@ -13,8 +13,12 @@ extends Node
 ##   sn_08_cleaver_fp.png    - Snatched Chinese Cleaver wielded in first person
 ##   sn_09_throw_cock.png    - Holding LT to cock melee weapon back (RT THROW reticle)
 ##   sn_10_throw_impact.png  - Hurling the Fire Axe / Cleaver into an enemy with LT + RT
+## `-- --demo=snatch_guns` shows only the Uzi, the Type 56 and the Saiga-12K: sn_<gun>_hip,
+## _aim and _fire.png. `--guns=saiga12k` shows only that one.
 
 var room: TestRoom
+var guns_only: bool = false
+var _guns: Array[StringName] = [&"smg", &"type56", &"saiga12k"]
 var _frame: int = 0
 var _dir: String = ""
 var _player: Player
@@ -27,6 +31,8 @@ func _ready() -> void:
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--capture-dir="):
 			_dir = arg.trim_prefix("--capture-dir=")
+		if arg.begins_with("--guns="):
+			_guns.assign(Array(arg.trim_prefix("--guns=").split(",")).map(func(n: String) -> StringName: return StringName(n)))
 	_player = room.player
 	_player.invulnerable = true
 	room.shooting_range.clear_targets()
@@ -84,6 +90,9 @@ func _spawn_airborne(id: StringName, offset: Vector3 = Vector3(0.0, 1.35, -1.6))
 
 func _process(_delta: float) -> void:
 	_frame += 1
+	if guns_only:
+		_show_guns()
+		return
 	var sn: PlayerSnatch = _player.snatch
 	var mw: PlayerMeleeWeapon = _player.melee_weapon
 	var w: PlayerWeapon = _player.weapon()
@@ -105,11 +114,11 @@ func _process(_delta: float) -> void:
 		40:
 			_shoot("02_type56_fp")
 		46:
-			# 3. Chain directly into an Ithaca 37 pump shotgun!
-			var sw_p: SnatchableWeapon = _spawn_airborne(&"pump")
+			# 3. Chain directly into a Saiga-12K!
+			var sw_p: SnatchableWeapon = _spawn_airborne(&"saiga12k")
 			sn.script_snatch(sw_p)
 		66:
-			_shoot("03_ithaca37_fp")
+			_shoot("03_saiga12k_fp")
 		72:
 			# 4. Chain directly into an Uzi SMG!
 			var sw_u: SnatchableWeapon = _spawn_airborne(&"smg")
@@ -163,6 +172,31 @@ func _process(_delta: float) -> void:
 			_report.append("snatch demo: snatches=%d chains=%d embeds=%d wrenches=%d throws=%d gun=%s" % [
 				sn.snatches, sn.chains, mw.embeds, mw.wrenches, mw.throws, w.data.display_name])
 			_finish()
+
+
+func _show_guns() -> void:
+	var w: PlayerWeapon = _player.weapon()
+	var step: int = _frame % 100
+	var id: StringName = _guns[mini(_frame / 100, _guns.size() - 1)]
+	match step:
+		10:
+			_clear_men()
+			_player.snatch.script_snatch(_spawn_airborne(id))
+		34:
+			_shoot("%s_hip" % id)
+		36:
+			w.script_input(false, true)
+		58:
+			_shoot("%s_aim" % id)
+		62:
+			w.script_input(true, true)
+		64:
+			_shoot("%s_fire" % id)
+		66:
+			w.script_input(false, false)
+		99:
+			if _frame / 100 >= _guns.size() - 1:
+				_finish()
 
 
 func _finish() -> void:

@@ -18,6 +18,17 @@ The owner doesn't make assets; Claude does (CLAUDE.md §7). Build gameplay with 
 - After each change render a preview (turntable or four views), Read it, and only then commit. Send the important ones to the owner.
 - Detail goes first to first-person arms, weapons and augment hardware (always on screen), then hit effects and gore, lighting, enemies, environments (docs/design.md §6).
 
+## Guns must not look like toys
+
+To fix one that does, use the `graphize` skill. This is what it came from.
+
+Owner, 2026-12-24, on the first Hati: "it looks like a toy gun ... I feel like you default to like a slightly cartoony base, and I don't like that when it comes to the guns in this game." What made it one, and what fixed it (`raw_assets/weapons/hati/`):
+
+- **Shapes.** Take proportions from photos of the real gun and real part sizes (1913 rail: 5.35 mm slots on a 10 mm pitch). Edge breaks of 0.3 to 0.8 mm, not fat bevels. No decorative panels, repeated slashes or two-tone plates; every line is a seam, a pocket or a fastener that does something.
+- **Finish.** Flat colour plus noise plus even edge wear reads as plastic. `raw_assets/_lib/fieldwear.py` lays the finish on in the order it happens (metal, coating, paint, chips, scratches, soot, oil, dust), with masks from scans of real worn metal (`_lib/scans/`, CC0) and wear placed where hands, magazines and doorframes go. Leave some areas almost clean. `bakeutil.bake_maps()` bakes what it needs once; after that a finish change takes about a minute, no re-bake.
+- **Brightness.** Judge it in the game with the **Mobile** renderer. Without `mesa-vulkan-drivers` Godot silently falls back to Compatibility, which blows whites out (check the log's first lines for `Forward Mobile`). The Hati's white is 0.37 linear.
+- **Texture where the eye is.** `bake.unwrap(closeup=...)` gives the faces next to the aiming eye 2x the texels.
+
 ## Smoke test
 
 `tools/blender.sh raw_assets/_smoke/test_render.py /tmp/smoke.png` builds a bevelled cube and renders it with Cycles on the CPU.

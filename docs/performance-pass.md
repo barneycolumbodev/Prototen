@@ -1,5 +1,7 @@
 # Performance pass, 2026-12-23
 
+The [December 28 follow-up](performance-optimization.md) covers all five maps, combat, frame timing and pixel comparisons.
+
 Asked for by the owner: an audit and optimization for the Moto G 5G (2025), with no loss of polish or fidelity. Stopped early for usage. Everything here was measured in the cloud, **nothing on the phone**. Pause → Benchmark gives the numbers that count.
 
 ## What was found

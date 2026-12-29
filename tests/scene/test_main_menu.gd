@@ -94,7 +94,8 @@ func test_the_loadout_screen_dresses_him() -> void:
 
 
 func test_begin_starts_chinatown_here() -> void:
-	menu.begin()
+	menu.open_sandbox()
+	await _pad(JOY_BUTTON_A)
 	var t: int = 0
 	while map.player == null and t < 120:
 		await wait_process_frames(1)
@@ -181,3 +182,29 @@ func test_view_opens_loadout_and_options_does_not_control_the_kit_underneath() -
 	await _pad(JOY_BUTTON_B)
 	assert_false(menu.kit.visible)
 	assert_eq(get_viewport().gui_get_focus_owner(), menu._buttons["survival"])
+
+
+func test_sandbox_controller_groups_individuals_and_back() -> void:
+	menu._buttons["begin"].grab_focus()
+	await _pad(JOY_BUTTON_A)
+	var picker := menu.sandbox
+	assert_true(picker.visible)
+	assert_eq(get_viewport().gui_get_focus_owner(), picker._apply)
+	assert_has(picker._enabled, "hk09")
+	assert_does_not_have(picker._enabled, "vanguard")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	assert_eq(get_viewport().gui_get_focus_owner(), picker._groups["Infantry"])
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	assert_eq(get_viewport().gui_get_focus_owner(), picker._groups["Specialists"])
+	await _pad(JOY_BUTTON_DPAD_RIGHT)
+	assert_eq(get_viewport().gui_get_focus_owner(), picker._groups["Bosses"])
+	await _pad(JOY_BUTTON_A)
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	await _pad(JOY_BUTTON_A)
+	assert_has(picker._enabled, "vanguard")
+	assert_does_not_have(picker._enabled, "incense_master")
+	for b: Button in picker._buttons.values():
+		assert_true(get_viewport().get_visible_rect().encloses(b.get_global_rect()), b.text)
+	await _pad(JOY_BUTTON_B)
+	assert_null(Settings.sandbox_roster, "Back discards the draft")
+	assert_eq(get_viewport().gui_get_focus_owner(), menu._buttons["begin"])

@@ -44,7 +44,7 @@ func _ready() -> void:
 		if arg.begins_with("--weapon="):
 			room.player.weapon().select_now(arg.trim_prefix("--weapon=").to_int())
 	for arg: String in OS.get_cmdline_user_args():
-		if arg.begins_with("--ammo="):  # shell type for guns that take several (Saiga: 0 buck, 1 slug, 2 dragon's breath)
+		if arg.begins_with("--ammo="):  # shell type for guns that take several (Mossberg 500: 0 buck, 1 slug, 2 dragon's breath)
 			room.player.weapon().select_ammo_now(arg.trim_prefix("--ammo=").to_int())
 	if mode == "wheel":
 		# Hold Y with the stick on category `--wheel-pick=<n>` (WeaponData.WheelCategory), then

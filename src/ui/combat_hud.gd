@@ -519,9 +519,12 @@ class ClinchPrompt:
 			var sw: SnatchableWeapon = s.prompt_weapon
 			key = "snatch%s%d" % [sw.display_name, int(sw.pinned)]
 			animate = true
+		elif BreachDoors.at_hand and not (c and c.is_holding()):
+			key = "door%d" % BreachDoors.behind_it
+			animate = BreachDoors.behind_it > 0
 		elif c:
 			if c.is_holding():
-				key = "hold%d%s%d%d%d%d" % [int(c.hold_fraction() * 40.0), c.throw_kind(), int(c.overcharge_fraction() * 10.0),
+				key = "hold%d%s%d%d%d%d" % [int(c.hold_fraction() * 40.0), c.throw_label(), int(c.overcharge_fraction() * 10.0),
 						int(c.grenade_ready()), int(c.launch_ready()), int(_no_sidearm())]
 			elif c.prompt != &"":
 				key = "%s%d" % [c.prompt, int(c.prompt_brace * 50.0)]
@@ -585,6 +588,13 @@ class ClinchPrompt:
 			_pill("RB", "%s %s" % [verb, sw.display_name], y, Color(col_s, pulse_s))
 			return
 		var c: PlayerClinch = player.clinch if player else null
+		if BreachDoors.at_hand and not (c and c.is_holding()):
+			# White: a door. Amber: somebody is standing behind it.
+			if BreachDoors.behind_it > 0:
+				_pill("R3", "BREACH", y, Color(AMBER, 0.78 + 0.22 * sin(t * 11.0)))
+			else:
+				_pill("R3", "KICK", y, Color(WHITE, 0.72))
+			return
 		if c == null:
 			return
 		if c.is_holding():
@@ -593,10 +603,10 @@ class ClinchPrompt:
 			var r: float = 34.0
 			draw_arc(centre, r, -PI * 0.5, -PI * 0.5 + TAU * left, 48, Color(shade, 0.45), 6.0, true)
 			draw_arc(centre, r, -PI * 0.5, -PI * 0.5 + TAU * left, 48, Color(WHITE, 0.85), 3.0, true)
-			var kind: StringName = c.throw_kind()
-			var label: String = {&"throw": "THROW", &"alley_oop": "TOSS", &"spike": "SPIKE", &"meteor": "METEOR"}.get(kind, "THROW")
+			# Amber: there's something there to throw him into.
+			var label: String = c.throw_label()
 			var over: float = c.overcharge_fraction()
-			var col: Color = WHITE.lerp(AMBER, over)
+			var col: Color = AMBER if c.throw_counts() else WHITE.lerp(AMBER, over)
 			if over > 0.0:
 				label = "OVERCHARGE" if over >= 1.0 else label
 				draw_arc(centre, r + 7.0, -PI * 0.5, -PI * 0.5 + TAU * over, 48, Color(AMBER, 0.9), 3.0, true)

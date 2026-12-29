@@ -45,7 +45,8 @@ func _ready() -> void:
 			continue
 		var size: Vector3 = Vector3(ChinatownMap.fnum(m, "w"), ChinatownMap.fnum(m, "h"), ChinatownMap.fnum(m, "t", 0.02))
 		# Blender yaw about +Z is the same turn about Godot's +Y.
-		var b: Basis = Basis(Vector3.UP, deg_to_rad(ChinatownMap.fnum(m, "yaw")))
+		# `pitch` lays it over (a skylight).
+		var b: Basis = Basis(Vector3.UP, deg_to_rad(ChinatownMap.fnum(m, "yaw"))) * Basis(Vector3.RIGHT, deg_to_rad(ChinatownMap.fnum(m, "pitch")))
 		var xf: Transform3D = Transform3D(b, ChinatownMap.fpos(m))
 		_xforms.append(xf)
 		_sizes.append(size)
@@ -98,12 +99,43 @@ func panes_near(point: Vector3, radius: float) -> PackedInt32Array:
 		var c: Vector3 = _xforms[i].origin
 		var half: Vector3 = _sizes[i] * 0.5
 		var local: Vector3 = _xforms[i].affine_inverse() * point
-		if absf(local.x) > half.x + radius or absf(local.z) > radius + 0.3:
+		if absf(local.x) > half.x + radius or absf(local.z) > radius + 0.3 or absf(_xforms[i].basis.y.y) < 0.5:
 			continue
 		if point.y < c.y - half.y - 0.3 or point.y > c.y + half.y + 1.2:
 			continue
 		out.append(i)
 	return out
+
+
+## The pane a body with its middle at `from`, going `v` (m/s), is about to go
+## through: straight through the glass, over a balustrade's top edge, not past
+## the end of it into the wall. -1: none.
+func pane_ahead(from: Vector3, v: Vector3, reach: float = 0.95) -> int:
+	var speed: float = v.length()
+	if speed < 0.1:
+		return -1
+	var to: Vector3 = from + v / speed * maxf(speed * 0.1, reach)
+	for i: int in panes_near(from, 1.6):
+		var inv: Transform3D = _xforms[i].affine_inverse()
+		var a: Vector3 = inv * from
+		var b: Vector3 = inv * to
+		if a.z * b.z > 0.0 and absf(a.z) > 0.12:
+			continue
+		var k: float = clampf(a.z / (a.z - b.z), 0.0, 1.0) if absf(a.z - b.z) > 0.001 else 0.0
+		var on: Vector3 = a.lerp(b, k)
+		var half: Vector3 = _sizes[i] * 0.5
+		if absf(on.x) > half.x + 0.05 or on.y < -half.y - 0.35 or on.y > half.y + 0.9:
+			continue
+		# Off the end or over the top: a wall there stops him, a handrail or a
+		# post doesn't. The difference is at head height.
+		if on.y > half.y + 0.05 or absf(on.x) > half.x - 0.15:
+			var up: Vector3 = Vector3.UP * 0.45
+			var wall: Dictionary = get_world_3d().direct_space_state.intersect_ray(
+					PhysicsRayQueryParameters3D.create(from + up, _xforms[i] * on + v / speed * 0.25 + up, Ballistics.LAYER_WORLD))
+			if not wall.is_empty() and not wall["collider"] is Pane:
+				continue
+		return i
+	return -1
 
 
 func is_broken(i: int) -> bool:
@@ -123,7 +155,7 @@ func shatter(i: int, dir: Vector3, at: Vector3) -> void:
 	var push: Vector3 = dir.normalized() * 2.2
 	var n: int = clampi(roundi(size.x * size.y * 7.0), 4, 12)
 	for k: int in n:
-		var p: Vector3 = c + across * randf_range(-0.45, 0.45) * size.x + Vector3.UP * randf_range(-0.45, 0.45) * size.y
+		var p: Vector3 = c + across * randf_range(-0.45, 0.45) * size.x + _xforms[i].basis.y * randf_range(-0.45, 0.45) * size.y
 		Fx.debris(p, push * randf_range(0.3, 1.0), Color(0.75, 0.85, 0.86), 0.05, 1, 0.5, &"glass")
 	Fx._emit(&"sparks", at, dir, Color(0.85, 0.95, 1.0, 1.0), 14, 1.4)
 	Sfx.play_at(&"glass_shatter", at, 0.0, 0.08)

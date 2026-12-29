@@ -68,6 +68,8 @@ var effects_level: int = 3
 var voice_level: int = 3
 ## Friendly handler radio volume: 0 off, 1 low, 2 medium, 3 full.
 var radio_level: int = 3
+## Null uses each map's defaults. An empty custom selection is free practice.
+var sandbox_roster: SandboxRoster
 
 ## Choices added with the polish plan (docs/polish-plan.md, 2026-12-22). Each
 ## is an index into CHOICES; `cycle()`, `choice_name()`, saving and loading
@@ -198,6 +200,13 @@ func load_settings() -> void:
 	voice_level = clampi(voice, 0, 3)
 	var radio: int = cfg.get_value("audio", "radio_level", radio_level)
 	radio_level = clampi(radio, 0, 3)
+	sandbox_roster = null
+	var saved_roles: Variant = cfg.get_value("sandbox", "enemies", null)
+	if saved_roles is PackedStringArray:
+		var ids: PackedStringArray = saved_roles
+		var selected: Array[String] = []
+		selected.assign(Array(ids))
+		sandbox_roster = SandboxRoster.new(selected)
 	for id: StringName in CHOICES:
 		var value: int = cfg.get_value("choices", id, get(id))
 		set(id, clampi(value, 0, CHOICES[id].size() - 1))
@@ -230,6 +239,8 @@ func save_settings() -> void:
 	cfg.set_value("audio", "effects_level", effects_level)
 	cfg.set_value("audio", "voice_level", voice_level)
 	cfg.set_value("audio", "radio_level", radio_level)
+	if sandbox_roster:
+		cfg.set_value("sandbox", "enemies", PackedStringArray(sandbox_roster.roles))
 	for id: StringName in CHOICES:
 		cfg.set_value("choices", id, get(id))
 	for action: StringName in controls:

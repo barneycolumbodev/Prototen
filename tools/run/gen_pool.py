@@ -27,7 +27,7 @@ POOL = [
     # ---------------------------------------------------------- guns
     (W, "pistol_57", ["stealth", "precision"], 1.0, 1, False, "Suppressed 5.7 mm. Quiet, precise, fast follow-ups; rounds go through one man into the next.", {}, {}),
     (W, "mp5", ["mobility", "stealth", "close"], 1.0, 1, False, "Suppressed 9 mm with a green laser: the tightest hip fire on the run, even mid-jump.", {}, {}),
-    (W, "saiga12k", ["close", "heavy"], 1.0, 1, False, "Semi-auto 12-gauge. Buck, slugs or Dragon's Breath on D-pad up.", {}, {}),
+    (W, "mossberg500", ["close", "heavy"], 1.0, 1, False, "Mossberg 500, a 12-gauge pump: six and one. Buck, slugs or Dragon's Breath on D-pad up.", {}, {}),
     (W, "glock22", ["close", "mobility"], 1.0, 2, False, "A switched Glock: .40 at 1,200 rpm, 22 rounds gone in a second. Climbs hard.", {}, {}),
     (W, "m14p", ["precision", "stealth"], 1.0, 2, False, "Suppressed 7.62 mm battle rifle. Heavy, controllable, kills in one or two.", {}, {}),
     (W, "mg42", ["heavy"], 0.9, 4, False, "1,200 rpm of 7.62 mm from a 150-round box. Loose from the hip, slows you down.", {}, {}),
@@ -35,13 +35,15 @@ POOL = [
     (W, "rail_carbine", ["precision", "tech"], 0.7, 7, False, "A personal railgun. Any torso hit kills; the slug goes on through walls and men.", {}, {}),
     (W, "governor", ["precision", "heavy"], 0.9, 3, False, "The Governor: a .45-70 lever action. Seven rounds that throw men off their feet; work the lever between shots.", {}, {}),
     (W, "aug", ["precision", "mobility"], 1.0, 2, False, "Steyr AUG: 5.56 mm bullpup with a 1.5x scope. Squeeze for single shots, pull through for automatic.", {}, {}),
-    (W, "spas12", ["close", "heavy"], 1.0, 2, False, "SPAS-12, pump only: slower than the Saiga, but every shell hits harder, flies further and groups tighter.", {}, {}),
+    (W, "spas12", ["close", "heavy"], 1.0, 2, False, "SPAS-12, pump only: buckshot and nothing else, but more of it. Slower than the Mossberg, harder, further and tighter.", {}, {}),
     (W, "magnum44", ["precision", "close"], 1.0, 2, False, "S&W Model 629, .44 Magnum: six rounds that take heads off. It leaps in your hands; a speedloader puts six back at once.", {}, {}),
     (W, "mp40", ["precision", "close"], 1.0, 2, False, "MP40: a slower 9 mm that hits harder. Tight on the irons, loose from the hip; run dry, the bolt rides home and the reload cocks it.", {}, {}),
     (W, "slagger", ["tech", "close"], 0.8, 4, False, "SL-9 plasma pistol. Hold to charge, let go to fire: grazes set men alight, a full charge burns through them.", {}, {}),
     (W, "bolter", ["heavy", "tech"], 0.6, 6, False, "A .75 bolter: every round a rocket that bursts inside what it hits. Built for stronger arms than yours; it fights a weak body.", {}, {}),
-    (W, "fenrir", ["precision", "close", "heavy"], 0.8, 4, False, "SCAR-UH Fenrir fires slow, heavy bursts. D-pad up selects the single 10-gauge shot. It reloads on its own.", {}, {}),
+    (W, "fenrir", ["precision", "close", "heavy"], 0.8, 4, False, "SCAR-UH Fenrir fires slow, heavy bursts. D-pad up selects the single 10-gauge shot. Hold it for the Hati: short, suppressed, faster, and it kicks harder.", {}, {}),
     (W, "kestrel", ["precision", "heavy"], 0.8, 4, False, "AMR-50 Kestrel. A semi-auto .50 BMG with a 6× rangefinding scope. Hits hard. Aim for the HK-09 scanner.", {}, {}),
+    (W, "flamethrower", ["close", "heavy"], 0.7, 5, False, "Type 1-1 flamethrower. RT pours burning fuel that sticks to men and floors. D-pad up shuts the igniter: soak them first, light it with LT.", {}, {}),
+    (W, "ironstave", ["precision", "stealth", "heavy"], 0.8, 4, False, "WB-4 Ironstave warbow. Hold RT to draw. A full draw nails men to walls. X calls every arrow back through whoever's in the way; D-pad up changes the head.", {}, {}),
     # ---------------------------------------------------------- actives (mk1, mk2 overrides)
     (P, "rx9_reflex_overclock", ["precision", "mobility"], 1.0, 1, False, "",
      {"charge_max": 4.0, "world_scale": 0.4, "regen_per_s": 0.3},
@@ -166,25 +168,25 @@ DOCTRINES = [
      ["vj4_vector_thrusters", "mw7_monofilament_whip", "hv3_harvester_hive", "xs4_switchback"], "mobility", "close",
      ["vj4_vector_thrusters", "kd4_gyro_knees", "fr2_modular_rails", "pd6_piledriver", "km1_kinetic_dynamo",
       "ql2_mag_holsters", "af1_aero_shroud", "sp6_sprint_pistons", "ft1_fast_twitch", "sr7_stim_reservoir"],
-     ["mp5", "glock22", "saiga12k", "aug"], (0.32, 0.78, 1.0, 1.0)),
+     ["mp5", "glock22", "mossberg500", "aug"], (0.32, 0.78, 1.0, 1.0)),
     ("Reaper", "Close work, clinch, and lifesteal: titanium skeleton, myofibrils, synaptic accelerator. Feeds close quarters and mobility.",
      ["tl3_titanium_skeleton", "em2_myofibrils", "sa2_synaptic_accelerator"],
      ["mw7_monofilament_whip", "kr5_ram_thrusters", "nt5_mesh_arm", "hv3_harvester_hive", "pd6_piledriver"], "close", "mobility",
      ["hv3_harvester_hive", "pd6_piledriver", "ks2_striker_rams", "rp2_ram_plating", "er2_reflex_bypass",
       "hm5_hydraulic_myomer", "sr7_stim_reservoir", "hn1_hemostatic_nanites", "mw7_monofilament_whip"],
-     ["saiga12k", "spas12", "magnum44", "mp40"], (0.95, 0.34, 0.30, 1.0)),
+     ["mossberg500", "spas12", "magnum44", "mp40"], (0.95, 0.34, 0.30, 1.0)),
     ("Siege", "Heavy armour and firepower: carbon sheathing, ceramic trauma plating, subdermal heat sinks, leg frame. Feeds heavy hardware.",
      ["cb1_carbon_sheathing", "ct7_trauma_plating", "hs5_heat_sinks", "lf8_leg_frame"],
      ["bw6_fan_shield", "kr5_ram_thrusters", "bl8_breakwater", "pd6_piledriver"], "heavy", "close",
      ["bl8_breakwater", "pd6_piledriver", "dl1_dorsal_load_frame", "tn9_tungsten_cores",
       "hm5_hydraulic_myomer", "sr3_recoil_struts", "pc5_phase_sink", "ch2_cardiac_pump"],
-     ["mg42", "bolter", "spas12", "m32"], (1.0, 0.66, 0.24, 1.0)),
+     ["mg42", "bolter", "spas12", "m32", "flamethrower"], (1.0, 0.66, 0.24, 1.0)),
     ("Marksman", "Every round placed: synaptic accelerator, ballistic eyes, threat graph. Feeds precision and tech.",
      ["sa2_synaptic_accelerator", "ob5_ocular_ballistics", "tg6_threat_graph"],
      ["sx8_urticating_setae", "cw7_crosswire"], "precision", "tech",
      ["sx8_urticating_setae", "cw7_crosswire", "fc1_fire_control", "dt2_dual_band_relay", "dg3_dexterity_grafts",
       "vs1_vestibular_stabilizer", "sr3_recoil_struts", "cb1_carbon_sheathing"],
-     ["m14p", "governor", "aug", "rail_carbine"], (0.92, 0.84, 0.42, 1.0)),
+     ["m14p", "governor", "aug", "rail_carbine", "ironstave"], (0.92, 0.84, 0.42, 1.0)),
     ("Handler", "Remote tech and arc chains: cortical uplink, betavoltaic power cell, mesh relay. Feeds tech and precision.",
      ["nl3_cortical_uplink", "pc3_power_cell", "mr1_mesh_relay"],
      ["sd3_shrike_drone", "ad2_arc_projector", "cw7_crosswire", "ps2_acoustic_lure"], "tech", "precision",
@@ -193,7 +195,7 @@ DOCTRINES = [
      ["aug", "slagger", "m32", "rail_carbine"], (0.66, 0.56, 1.0, 1.0)),
 ]
 
-STARTER_WEAPONS = ["pistol_57", "mp5", "saiga12k"]
+STARTER_WEAPONS = ["pistol_57", "mp5", "mossberg500"]
 
 # (role, cost, first wave, weight, weight per wave, min weight, max count, max count late, late wave)
 ROSTER = [
@@ -206,7 +208,7 @@ ROSTER = [
     ("attack_dog", 1.5, 6, 1.0, 0.03, 0.1, 3, 5, 12),
     # Triad Flamer (owner, 2026-11-23; design §8.8c): agile aerosol-and-lighter arsonist; shoot the can.
     ("flamer", 3.0, 7, 0.8, 0.03, 0.05, 2, 3, 12),
-    # Bruiser (the old Enforcer's Ithaca pump gun) and Grenadier (M32 lobs, black bandana), 2026-12-01
+    # Bruiser (a Saiga-12K since 2026-12-25; before that an Ithaca pump gun) and Grenadier (M32 lobs, black bandana), 2026-12-01
     # (owner; design §8.8d, §8.8e). The Enforcer is now the .44 Magnum man who rushes cover to cover.
     ("bruiser", 3.0, 2, 0.7, 0.04, 0.05, 0, 0, 10),
     ("grenadier", 3.5, 3, 0.55, 0.03, 0.05, 1, 2, 10),
@@ -342,6 +344,8 @@ def main():
          {"bruiser": 2.0, "shield_man": 2.1, "enforcer": 1.5, "marksman": 0.6}),
         ("jungle", "LONGHOUSE", (-8, 0.85, -5.4), (-6, 0, 3), 0.0,
          {"hatchet_man": 1.8, "attack_dog": 2.0, "flamer": 1.6, "marksman": 1.9}),
+        ("island", "THE HOUSE", (0, 4.05, -5.0), (-3.5, 3.05, 6.9), 0.0,
+         {"hatchet_man": 1.7, "enforcer": 1.7, "bruiser": 1.4, "attack_dog": 0.8, "marksman": 1.2}),
     ]:
         with open(os.path.join(os.path.dirname(OUT), "survival_" + name + ".tres"), "w") as fh:
             fh.write('[gd_resource type="Resource" script_class="SurvivalConfig" format=3]\n\n'

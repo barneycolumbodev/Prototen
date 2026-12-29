@@ -27,7 +27,7 @@ const SEQUENCES: Dictionary[String, Array] = {
 		[3, -1, 0, &"head", 1],            # rail carbine: the head comes apart
 		[4, -1, 3, &"chest", 2],           # M14/P: through and through, spray on the wall behind
 		[3, -1, 1, &"l_forearm", 1],       # rail carbine: forearm off
-		[2, 0, 2, &"stomach", 1],          # Saiga buck: gut shot, doubled over
+		[2, 0, 2, &"stomach", 1],          # Mossberg buck: gut shot, doubled over
 		[1, -1, 3, &"r_shin", 6],          # MG42: chews a shin off the body
 	],
 	"wounds": [

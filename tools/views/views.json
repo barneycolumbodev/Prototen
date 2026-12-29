@@ -28,5 +28,25 @@
 		{"name": "paddies", "eye": [20, 0.2, 33], "target": [-2, 1, 6], "fov": 65},
 		{"name": "cabin", "eye": [-11.5, 2.4, -7.5], "target": [0, 1.6, -9], "fov": 65},
 		{"name": "men", "player": true, "line_up": true, "eye": [-16, 1.2, 2.5], "yaw": -90}
+	],
+	"island": [
+		{"name": "arrival", "eye": [-27.2, 4.6, -27.6], "target": [-20.0, 4.6, -6.0], "fov": 70},
+		{"name": "house", "eye": [-29.6, 5.6, -5.6], "target": [-10, 5.6, -15], "fov": 70},
+		{"name": "pool", "eye": [-15.2, 4.7, 17.8], "target": [4, 5.4, 0], "fov": 70},
+		{"name": "courtyard", "eye": [-5.2, 5.6, -9.9], "target": [4.0, 5.2, -20.0], "fov": 70},
+		{"name": "great_room", "eye": [-7.8, 5.7, -0.9], "target": [6.5, 5.0, -6.5], "fov": 70},
+		{"name": "pavilion", "eye": [-27.6, 7.3, 15.6], "target": [-43.5, 8.6, 25.0], "fov": 70},
+		{"name": "pier", "eye": [-33.4, 2.7, -59.0], "target": [-22.0, 3.0, -40.0], "fov": 70},
+		{"name": "trap_door", "eye": [33.2, 4.9, -28.9], "target": [37.2, 1.4, -36.0], "fov": 70}
+	],
+	"freighter": [
+		{"name": "gantry", "eye": [-2, 1.64, 17], "target": [2, 4.23, -1], "fov": 70},
+		{"name": "bridge", "eye": [2.13, 1.62, 16.3], "target": [0, 4.61, 35], "fov": 70},
+		{"name": "transfer", "eye": [-7.82, 4.17, 2.32], "target": [3, 2, -2], "fov": 70},
+		{"name": "port", "eye": [-13.99, 1.7, 15.67], "target": [-15, 1.67, -7], "fov": 70},
+		{"name": "manifest", "eye": [0.16, 1.68, -23.82], "target": [1.4, 1.47, -31.4], "fov": 70},
+		{"name": "bow", "eye": [7.21, 1.71, -36.91], "target": [10.3, -2, -60], "fov": 70},
+		{"name": "lee", "eye": [15.61, 1.64, -3], "target": [24, -5, -8], "fov": 70},
+		{"name": "reefer", "eye": [7.61, 1.55, 14.3], "target": [7.73, 1.24, 7.51], "fov": 70}
 	]
 }

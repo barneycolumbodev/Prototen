@@ -69,6 +69,25 @@ def section(name, yz, x0, x1):
     return prism(name, [(x0, y, z) for y, z in yz], (x1 - x0, 0, 0))
 
 
+def reflex_lens(parent, outline, x, slope, tint):
+    """Clear combiner in the weapon's local frame. Fit after the bake so
+    glass cannot project a silhouette onto the metal. Its own material is
+    transparent off the player too. The rig projects the aiming mark.
+    """
+    z0 = min(z for _, z in outline)
+    panel = prism("lens", [(x + slope * (z - z0), y, z) for y, z in outline], (.00072, 0, 0))
+    glass = bpy.data.materials.new("reflex_glass")
+    glass.use_nodes = True
+    glass.surface_render_method = "BLENDED"
+    shader = glass.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Base Color"].default_value = (*tint, 1)
+    shader.inputs["Alpha"].default_value = .115
+    shader.inputs["Roughness"].default_value = .12
+    panel.data.materials.append(glass)
+    panel.parent = parent
+    return panel
+
+
 def box(name, size, loc, rot=(0, 0, 0)):
     bpy.ops.mesh.primitive_cube_add(size=1, location=loc, rotation=rot)
     ob = bpy.context.active_object

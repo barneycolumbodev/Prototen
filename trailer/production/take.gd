@@ -344,7 +344,7 @@ func setup_game():
 			end=123
 		"spray","wall","reflex":
 			line(Vector3(-18. if alt==2 else -14.,-.11,-7.63),Vector3.FORWARD)
-			gun("fenrir" if shot=="wall" else ("aug" if shot=="reflex" else "saiga12k"))
+			gun("fenrir" if shot=="wall" else ("aug" if shot=="reflex" else "mossberg500"))
 			fit(&"rx9_reflex_overclock")
 			a=man("gunman",3.67 if alt==2 else 3.4,.35)
 			b=man("enforcer",3.65,3.21)
@@ -382,7 +382,7 @@ func setup_game():
 			end=94
 		"hounds":
 			line(Vector3(13,.05,5.45),Vector3.LEFT)
-			gun("saiga12k")
+			gun("mossberg500")
 			a=wm._spawn_dog(mark(11,.23))
 			b=wm._spawn_dog(mark(15,-.82))
 			c=wm._spawn_dog(mark(18,.64))

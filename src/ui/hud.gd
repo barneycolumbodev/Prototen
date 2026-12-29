@@ -3,13 +3,14 @@ extends CanvasLayer
 ## pellet pattern, hidden when aimed so the iron sights do the work), hit
 ## markers (white hit, gold headshot, red kill), ammo, the loaded shell type
 ## (and the one being swapped to), reload bar, the scope view through the
-## Saiga's PSO-pattern optic, a capacitor charge / rail heat gauge for
+## PSO-pattern slug optic, a capacitor charge / rail heat gauge for
 ## railguns, the weapon wheel (hold Y), controller prompt, benchmark status.
 ## Reticles are seaglass, crimson while the line of sight is on an enemy
 ## (ReticleStyle); the shotgun's is a circle the size of the pattern, a dot
 ## with slugs. A gun with a laser (the MP5) hides the hip reticle while the
 ## dot is on a surface: the dot is the reticle. Guns whose rounds follow the
-## gun (`aim_follows_gun`) draw the reticle where the aim line points.
+## gun (`aim_follows_gun`) draw the reticle where the aim line points. Aiming
+## down a sight hides the reticle (`crosshair_alpha`).
 ## Grenade launchers (the M32A1): a ring at the hip plus a diamond where the
 ## round would land and how far; aimed, the fire control's readout beside the
 ## sight (range, AIRBURST +1.5 m / IMPACT / SAFE inside the arming distance).
@@ -49,6 +50,7 @@ class AmmoPanel:
 	const W := 244.0
 	const H := 54.0
 	var rounds := -1
+	var figure := ""
 	var capacity := 0
 	var reserve_text := ""
 	var accent := Instrument.PAPER
@@ -78,6 +80,12 @@ class AmmoPanel:
 		rounds = loaded
 		capacity = m.capacity()
 		reserve_text = "∞" if w.data.infinite_reserve else str(reserve)
+		figure = str(loaded)
+		if w.data.fuel:
+			# A tank is read in hundredths; the reserve in tanks.
+			figure = str(ceili(loaded * 100.0 / maxf(m.capacity(), 1.0)))
+			if not w.data.infinite_reserve:
+				reserve_text = "%.1f" % (float(reserve) / w.data.magazine_size)
 		icon = w.data.icon
 		special = ""
 		queue_redraw()
@@ -117,7 +125,7 @@ class AmmoPanel:
 		var notches := capacity if capacity <= 32 else 10
 		for i: int in range(1, notches):
 			draw_rect(Rect2(roundf(10 + track * i / notches), 45, 2, 3), Instrument.INK)
-		draw_string(Instrument.FACE, Vector2(102, 38), str(rounds), HORIZONTAL_ALIGNMENT_RIGHT, 72, 40, accent)
+		draw_string(Instrument.FACE, Vector2(102, 38), figure, HORIZONTAL_ALIGNMENT_RIGHT, 72, 40, accent)
 		if reserve_text == "∞":
 			draw_string(ThemeDB.fallback_font, Vector2(W - 48, 33), reserve_text, HORIZONTAL_ALIGNMENT_CENTER, 40, 28, Instrument.STEEL)
 		else:
@@ -182,6 +190,7 @@ class RailGauge:
 
 var _scope: ScopeView
 var _precision := PrecisionScope.new()
+var _rifle_scope := RifleScope.new()
 
 
 ## What you see through the 1x PSO-pattern optic: the field of view inside the
@@ -196,7 +205,7 @@ class ScopeView:
 	var ammo: AmmoData
 	## Illuminated reticle colour (seaglass, crimson over an enemy; set by the HUD).
 	var lit_color: Color = ReticleStyle.SEAGLASS
-	## &"chevron" (the Saiga slug optic) or &"ring" (the AUG's 1.5x: a circle
+	## &"chevron" (a slug optic) or &"ring" (the AUG's 1.5x: a circle
 	## `ring_deg` across with the aim point in its centre); how much of the
 	## screen height the eyepiece fills (`eyepiece` x 2).
 	var style: StringName = &"chevron"
@@ -351,7 +360,7 @@ class ScopeView:
 
 class Reticle:
 	extends Control
-	enum Shape { CROSS, CIRCLE, DOT, LAUNCHER }
+	enum Shape { CROSS, CIRCLE, DOT, LAUNCHER, BOW }
 	var shape: Shape = Shape.CROSS
 	var color: Color = ReticleStyle.SEAGLASS
 	var gap_px: float = 6.0
@@ -377,6 +386,14 @@ class Reticle:
 	var fcs_alpha: float = 0.0
 	var locks := PackedVector2Array()
 	var sweep_radius: float = 0.0
+	## The Ironstave: how far the string is back (0..1), whether the drum has
+	## clunked, the head's colour, an arrow just caught (1 fading to 0), and
+	## where the arrow comes down at this range relative to the top pin (pixels).
+	var draw_amount: float = 0.0
+	var draw_set: bool = false
+	var draw_color: Color = Color.WHITE
+	var draw_catch: float = 0.0
+	var draw_drop: Vector2 = Vector2.ZERO
 	const MARKER_SEC: float = 0.28
 
 	var _d_shape: int = -1
@@ -394,10 +411,16 @@ class Reticle:
 	var _d_ftext: String = ""
 	var _d_fsub: String = ""
 	var _d_falpha: float = -1.0
+	var _d_draw: Vector3 = Vector3.INF
+	var _d_drop: Vector2 = Vector2.INF
+	var _d_dcolor: Color = Color(-1, -1, -1, -1)
+	var _pop: float = 0.0
 
 	func _process(delta: float) -> void:
 		if marker_time > 0.0:
 			marker_time = maxf(0.0, marker_time - delta)
+		_pop = move_toward(_pop, 1.0, delta / 0.12) if draw_set else 0.0
+		var string_now := Vector3(draw_amount, _pop, draw_catch)
 		# Redrawn only when something it shows changed (optimization overhaul U-07).
 		if int(shape) != _d_shape or color != _d_color or absf(gap_px - _d_gap) > 0.05 \
 				or absf(alpha - _d_alpha) > 0.002 or marker_time != _d_mtime \
@@ -405,7 +428,11 @@ class Reticle:
 				or aim_offset != _d_offset \
 				or size != _d_size or impact_px != _d_impact or impact_text != _d_itext \
 				or impact_safe != _d_isafe or fcs_text != _d_ftext or fcs_sub != _d_fsub \
-				or absf(fcs_alpha - _d_falpha) > 0.002:
+				or absf(fcs_alpha - _d_falpha) > 0.002 \
+				or not string_now.is_equal_approx(_d_draw) or draw_color != _d_dcolor or draw_drop != _d_drop:
+			_d_draw = string_now
+			_d_drop = draw_drop
+			_d_dcolor = draw_color
 			_d_shape = int(shape)
 			_d_color = color
 			_d_gap = gap_px
@@ -441,13 +468,39 @@ class Reticle:
 			draw_string(ThemeDB.fallback_font, badge + Vector2(-10, 5), str(i + 1),
 					HORIZONTAL_ALIGNMENT_CENTER, 20, 14, tint)
 
+	## Two limbs either side of the aim point: they close in and lengthen as the
+	## string comes back, and brighten when the drum clunks. A caught arrow
+	## flashes them. Below the centre, past the range the sight is set for: the
+	## mark the arrow comes down on.
+	func _draw_bow(c: Vector2, col: Color, shadow: Color) -> void:
+		if alpha < 0.01:
+			return
+		var ready: float = 1.0 - pow(1.0 - _pop, 3.0)
+		var lit: Color = col.lerp(Color(draw_color.lerp(Color.WHITE, 0.35), alpha), maxf(ready, draw_catch * 2.0))
+		var r: float = lerpf(maxf(gap_px + 9.0, 26.0), 15.0, draw_amount) + 5.0 * sin(_pop * PI) + 9.0 * draw_catch
+		var half: float = lerpf(0.34, 0.95, draw_amount)
+		var width: float = lerpf(1.6, 2.8, ready)
+		for side: float in [0.0, PI]:
+			draw_arc(c, r, side - half, side + half, 20, shadow, width + 2.2, true)
+			draw_arc(c, r, side - half, side + half, 20, lit, width, true)
+		draw_circle(c, 2.4, shadow, true, -1.0, true)
+		draw_circle(c, 1.5, col, true, -1.0, true)
+
 	func _draw() -> void:
 		var c: Vector2 = size * 0.5 + aim_offset
 		if sweep_radius > 0.0:
 			_draw_marks(c)
 		var col: Color = Color(color.r, color.g, color.b, 0.92 * alpha)
 		var shadow: Color = Color(0, 0, 0, 0.74 * alpha)
-		if alpha > 0.01:
+		if shape == Shape.BOW:
+			_draw_bow(c, col, shadow)
+			if alpha > 0.01 and draw_drop.length_squared() > 25.0:
+				# From the hip, a small pointer marks the measured range. Aimed, the pins do.
+				var at: Vector2 = c + draw_drop + Vector2.LEFT * 4.0
+				var mark := PackedVector2Array([at + Vector2(-5, -3), at, at + Vector2(-5, 3)])
+				draw_polyline(mark, Color(0, 0, 0, 0.85 * alpha), 3.6, true)
+				draw_polyline(mark, Color(color, color.a * alpha), 1.6, true)
+		elif alpha > 0.01:
 			var g: float = gap_px
 			match shape:
 				Shape.CIRCLE:
@@ -571,6 +624,7 @@ func _ready() -> void:
 	add_child(_scope)
 	_precision.visible = false
 	add_child(_precision)
+	add_child(_rifle_scope)
 	_reticle = Reticle.new()
 	_reticle.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_reticle.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -629,8 +683,7 @@ func _process(delta: float) -> void:
 		if cam:
 			_reticle.gap_px = spread_to_pixels(weapon.reticle_spread, cam.fov, _reticle.size.y) + 3.0
 			_scope.fov_deg = cam.fov
-		_reticle.alpha = 0.0 if weapon.laser_on() else (1.0 if weapon.data.reticle_when_aimed or weapon.akimbo_active()
-				else clampf(1.0 - weapon.ads_visual() * 2.0, 0.0, 1.0))
+		_reticle.alpha = crosshair_alpha(weapon)
 		_reticle.aim_offset = aim_offset_px(weapon, cam, _reticle.size)
 		_reload_view.refresh(weapon, delta)
 		if weapon.roll_call.active or _reticle.sweep_radius > 0.0:
@@ -638,6 +691,7 @@ func _process(delta: float) -> void:
 		_reticle.shape = reticle_shape(weapon)
 		_reticle.color = ReticleStyle.color(weapon.enemy_amount)
 		_update_launcher(cam)
+		_update_bow(cam)
 		_scope.lit_color = _reticle.color
 		_wheel.weapon = weapon
 		var show_gauge: bool = weapon.data.is_rail() or (weapon.data.plasma != null and (weapon.plasma_charging or weapon.plasma_locked()))
@@ -654,7 +708,7 @@ func _process(delta: float) -> void:
 				_gauge.heat = weapon.mechanism.heat
 				_gauge.venting = weapon.mechanism.venting
 		var through: float = weapon.scope_amount()
-		_scope.amount = 0.0 if weapon.data.scope_reticle == &"mil" else through
+		_scope.amount = 0.0 if weapon.data.scope_reticle == &"mil" or weapon.data.rifle_scope else through
 		_scope.ammo = weapon.magazine_ammo()
 		_scope.style = weapon.data.scope_reticle
 		_scope.ring_deg = weapon.data.scope_ring_deg
@@ -678,6 +732,7 @@ func _process(delta: float) -> void:
 			_shell.hide()
 			_gauge.hide()
 		_precision.refresh(weapon, through, _scope.fov_deg, _reticle.color)
+		_rifle_scope.refresh(weapon, through, operative.camera() if operative else cam)
 
 
 ## While an active part or snatched melee weapon has the hands, update ammo & reticle cleanly.
@@ -772,11 +827,59 @@ func _update_shell(delta: float) -> void:
 		elif m.under_reload > 0.0:
 			label = "10 GA  %.1fs" % (ceilf(m.under_reload * 10.0) / 10.0)
 			tint = Color(0.75, 0.8, 0.84)
+		if weapon.data.variant and not m.under_selected:
+			label += "   ·   HOLD  HATI"
 		_shell.visible = true
 		if label != _last_shell_text:
 			_last_shell_text = label
 			_shell.text = label
 			_shell.modulate = tint
+		return
+	if weapon.active_slot().alt:
+		var back_txt: String = "HOLD ↑  FENRIR"
+		_shell.visible = true
+		if back_txt != _last_shell_text:
+			_last_shell_text = back_txt
+			_shell.text = back_txt
+			_shell.modulate = Color(0.80, 0.82, 0.84)
+		return
+	if weapon.data.rifle_scope:
+		var power_txt: String = "↑  %s×" % String.num(weapon.scope_stop_power(), 1).trim_suffix(".0")
+		_shell.visible = true
+		if power_txt != _last_shell_text:
+			_last_shell_text = power_txt
+			_shell.text = power_txt
+			_shell.modulate = Color(0.80, 0.82, 0.84)
+		return
+	if weapon.data.bow:
+		# The head on the string, and what the Call would bring back.
+		var b: BowControl = weapon.bow
+		var out: int = b.waiting()
+		var bow_txt: String = "↑  %s" % b.arrow().short_name
+		if b.arrow().cost > 1:
+			bow_txt += "  ×%d" % b.arrow().cost
+		if b.flight().charges() > 0:
+			bow_txt += "  ·  X SETS OFF %d" % b.flight().charges()
+		elif out > 0:
+			bow_txt += "  ·  X CALLS %d" % out
+		elif weapon.mechanism.loaded() < b.arrow().cost and not weapon.data.infinite_reserve \
+				and weapon.mechanism.reserve == 0 and not weapon.is_reloading() and b.flight().homing_count() == 0:
+			bow_txt += "  ·  SWITCH HEAD" if weapon.mechanism.loaded() > 0 else "  ·  EMPTY"
+		_shell.visible = true
+		if bow_txt != _last_shell_text:
+			_last_shell_text = bow_txt
+			_shell.text = bow_txt
+		_shell.modulate = b.arrow().color.lerp(Color.WHITE, 0.35 + b.catch_flash)
+		return
+	if weapon.data.fuel:
+		# The igniter: open, everything that leaves is burning; shut, LT lights it.
+		var burning: bool = weapon.fuel_lit()
+		var fuel_txt: String = "↑  IGNITER  LIT" if not weapon.igniter_shut else ("IGNITER  HELD" if burning else "↑  FUEL ONLY  ·  LT LIGHTS")
+		_shell.visible = true
+		if fuel_txt != _last_shell_text:
+			_last_shell_text = fuel_txt
+			_shell.text = fuel_txt
+		_shell.modulate = Color(1.0, 0.62, 0.28) if burning else Color(0.86, 0.78, 0.55)
 		return
 	var loaded: AmmoData = weapon.chamber_ammo()
 	var show_shell: bool = loaded != null
@@ -849,6 +952,24 @@ func _update_launcher(cam: Camera3D) -> void:
 			_reticle.fcs_color = _reticle.color
 
 
+## The Ironstave's half of the reticle: the draw, the set, the catch, the drop.
+func _update_bow(cam: Camera3D) -> void:
+	var on: bool = weapon.data.bow != null and not weapon.stowed
+	var b: BowControl = weapon.bow
+	_reticle.draw_amount = b.amount if on and b.drawing else 0.0
+	_reticle.draw_set = on and b.is_set
+	_reticle.draw_catch = b.catch_flash if on else 0.0
+	_reticle.draw_drop = Vector2.ZERO
+	if not on:
+		return
+	_reticle.draw_color = b.arrow().color
+	var far: float = weapon.sight_range
+	if cam and far > b.bow().zero_range:
+		var offset: Vector2 = b.pin_offset(far)
+		if offset.is_finite():
+			_reticle.draw_drop = Vector2(offset.x, -offset.y) * (0.5 * _reticle.size.y / tan(deg_to_rad(cam.fov) * 0.5))
+
+
 ## Launcher readout now (tests): the landing text and the fire control's lines.
 func launcher_state() -> Dictionary:
 	return {"impact": _reticle.impact_px, "impact_text": _reticle.impact_text, "fcs": _reticle.fcs_text,
@@ -860,11 +981,24 @@ func shell_text() -> String:
 	return _shell.text if _shell.visible else ""
 
 
+## How visible the drawn crosshair is. Aiming hides it on every gun with a sight
+## of its own (owner, 2026-12-27): the sight does the aiming. Guns with nothing
+## to look down keep it: `reticle_when_aimed`, and a pistol in each hand.
+static func crosshair_alpha(w: PlayerWeapon) -> float:
+	if w.laser_on():
+		return 0.0
+	if w.data.reticle_when_aimed or w.akimbo_active():
+		return 1.0
+	return clampf(1.0 - w.ads_visual() * 2.0, 0.0, 1.0)
+
+
 ## Hip reticle for the gun in hand: a circle for shotgun pellets, a dot for
 ## slugs (a shell-type gun firing single projectiles), ticks for the rest.
 static func reticle_shape(w: PlayerWeapon) -> Reticle.Shape:
 	if w.data.grenade:
 		return Reticle.Shape.LAUNCHER
+	if w.data.bow:
+		return Reticle.Shape.BOW
 	var r: WeaponData = w.round_data()
 	if r.pellets > 1 or w.akimbo_active():
 		return Reticle.Shape.CIRCLE

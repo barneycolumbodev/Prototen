@@ -39,8 +39,11 @@ func _ready() -> void:
 		_build_smoke()
 	elif config.outdoor:
 		_build_moon()
-		_build_water()
-		_build_skyline()
+		if config.open_sea:
+			StormSea.install(self)
+		else:
+			_build_water()
+			_build_skyline()
 	_build_probes()
 	if config.outdoor and not config.daylight:
 		_build_roof_map.call_deferred()
@@ -550,6 +553,9 @@ func _build_probes() -> void:
 	for p: Array in probes:
 		var rp: ReflectionProbe = ReflectionProbe.new()
 		rp.update_mode = ReflectionProbe.UPDATE_ONCE
+		# A probe draws six 128 px faces together. Fine railings and
+		# small props don't need the player's triangle budget in them.
+		rp.mesh_lod_threshold = 10.0
 		rp.box_projection = true
 		rp.size = p[1]
 		rp.max_distance = 45.0
@@ -559,6 +565,17 @@ func _build_probes() -> void:
 		add_child(rp)
 		probe_nodes.append(rp)
 		rp.global_position = p[0]
+		# Queue every static capture on the first view. Godot works through
+		# this list one probe at a time. Turning a corner during a fight
+		# should not be what schedules a new cubemap.
+		RenderingServer.instance_set_ignore_culling(rp.get_instance(), true)
+	if not probe_nodes.is_empty():
+		RenderingServer.frame_post_draw.connect(_restore_probe_culling, CONNECT_ONE_SHOT)
+
+
+func _restore_probe_culling() -> void:
+	for rp: ReflectionProbe in probe_nodes:
+		RenderingServer.instance_set_ignore_culling(rp.get_instance(), false)
 
 
 # ------------------------------------------------------------------ rain (stops under roofs)

@@ -34,9 +34,9 @@ Fire-Control Link readout (design §3.5). The pistol grip sits where the right
 hand of fp_arms_mg42 holds it (the photo is placed so the grip's centre line
 meets the arms' grip frame 50 mm under the bore).
 
-Finish: the real one (owner wanted it "dead on realistic"): phosphated and
-painted dark grey steel, a blued barrel, red-brown bakelite grip panels, a
-black bakelite stock, a bright steel stock ring.
+Finish: finish.py puts the die marks, spot welds and oil on the stamped
+parts. The grip and butt are two grades of phenolic. The belt wears a path
+through the olive enamel at the mouth of the box.
 
 Parts (per-face part id, split after the bake):
   body       everything that doesn't move
@@ -72,7 +72,7 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="", help=".gltf path; enables bake + export")
 ap.add_argument("--tex", type=int, default=4096)
-ap.add_argument("--emission-size", type=int, default=256, help="emission map is mostly black: store it small")
+ap.add_argument("--maps", default="/tmp/mg42_maps", help="scratch maps for finish.py")
 ap.add_argument("--preview", default="", help="preview stem; renders <stem>_<shot>.png")
 ap.add_argument("--only", default="", help="comma list of preview shots to render")
 ap.add_argument("--samples", type=int, default=96)
@@ -488,9 +488,24 @@ def build_cover():
     # Side outline traced: the front over the feed, the hump, the long slope back to the latch.
     pts = trace([(1553, 268), (1556, 246), (1566, 238), (1760, 237), (1800, 232), (1840, 228), (1895, 236),
                  (1905, 250), (2050, 266), (2200, 281), (2330, 276), (2338, 280)])
-    pts += [(PX(2338), SEAM_Z), (FEED_X0 - 0.004, SEAM_Z), (FEED_X0 - 0.004, COVER_LOW_Z), (PX(1553), COVER_LOW_Z)]
-    cover = hs.side_profile("cover", pts, 2 * hw)
-    finish(cover, M_STEEL, bevel=0.0012, segments=3, angle=40)
+    # Roll the two shoulders continuously down the cover. Across the feed
+    # opening the skirt stops higher so the cartridge links still pass.
+    def section(z, bottom):
+        r = min(.004, .72 * (z - bottom))
+        quarter = [(-hw, bottom)]
+        for i in range(5):
+            a = PI * i / 8
+            quarter.append((-hw + r * (1.0 - math.cos(a)), z - r * (1.0 - math.sin(a))))
+        return quarter + [(-y, h) for y, h in reversed(quarter)]
+
+    step = FEED_X0 - .004
+    x0, z0 = pts[3]
+    x1, z1 = pts[4]
+    at_step = z0 + (z1 - z0) * (step - x0) / (x1 - x0)
+    rings = [(x, section(z, SEAM_Z)) for x, z in reversed(pts[4:])]
+    rings.extend([(step, section(at_step, SEAM_Z)), (step + .0008, section(at_step, COVER_LOW_Z))])
+    rings.extend((x, section(z, COVER_LOW_Z)) for x, z in reversed(pts[:4]))
+    finish(loft_rings("cover", rings), M_STEEL, bevel=.00043, angle=42)
     # The three domed heads over the feed (photo 1600 / 1660 / 1722), both sides.
     for xp in (1600, 1660, 1722):
         for sy in (1, -1):
@@ -504,7 +519,31 @@ def build_cover():
     for i, (y, w) in enumerate(((-0.017, 0.010), (0.0, 0.014), (0.017, 0.010))):
         finish(hs.cyl_y(f"cover_hinge{i}", 0.0042, w - 0.001, (PX(1560), y, COVER_LOW_Z + 0.004), verts=20),
                M_STEEL, bevel=0.0005, segments=2)
-    finish(hs.box("cover_latch", (MM(42), 0.016, 0.006), (PX(2220), 0, P(2220, 272)[1])), M_DARK, bevel=0.0012)
+    # The latch used to stand clear of the sheet when viewed along its top.
+    deck = P(2220, 280)[1]
+    shoe = hs.box("latch_shoe", (.024, .020, .0036), (PX(2220), 0, deck + .001))
+    finish(shoe, M_STEEL, bevel=.0014)
+    tab = hs.box("cover_latch", (MM(42), .016, .005), (PX(2220), 0, deck + .004))
+    finish(tab, M_DARK, bevel=.0013)
+    pin = hs.cyl_y("latch_pin", .0018, .021, (PX(2206), 0, deck + .002), verts=20)
+    finish(pin, M_BLUED, bevel=.00035)
+    # A pair of low, tapered pressed ribs runs with the slope. Round the
+    # run-out into the sheet and keep the full height of the traced hump.
+    for sy in (-1, 1):
+        top = (pts[7], pts[8], pts[9])
+        rib = []
+        for u, lift in ((.08, 0.), (.11, .0008), (.16, .00155), (.4915, .00155),
+                        (.83, .00155), (.88, .0008), (.91, 0.)):
+            px = 1905 + u * 295
+            pair = 0 if px <= 2050 else 1
+            a, b = top[pair], top[pair + 1]
+            x = PX(px)
+            z = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])
+            pts_yz = [(sy * .0135 + .0035 * math.cos(t * PI / 6),
+                       z - .0003 + lift * math.sin(t * PI / 6)) for t in range(7)]
+            pts_yz.extend([(sy * .0135 - .0035, z - .0009), (sy * .0135 + .0035, z - .0009)])
+            rib.append((x, pts_yz))
+        finish(loft_rings("pressed_rib", list(reversed(rib))), M_STEEL, bevel=0)
     rib = hs.box("cover_rib", (PX(1905) - PX(2320), 0.0012, 0.0024), ((PX(1905) + PX(2320)) / 2, hw, SEAM_Z + 0.006))
     hs.mirror_y(rib)
     finish(rib, M_STEEL, bevel=0.0004)
@@ -537,10 +576,11 @@ def build_lower():
             hs.cut(p, g)
         finish(p, M_GRIP, bevel=0.0012, segments=3, angle=40)
         # Grip screw, lower screw, the oval medallion.
-        finish(hs.cyl_y(f"grip_screw{sy}", MM(12), 0.003, (PX(2005), sy * 0.0152, P(2005, 505)[1]), verts=20),
-               M_STEEL, bevel=0.0006)
-        finish(hs.cyl_y(f"grip_screw2{sy}", MM(11), 0.003, (PX(2084), sy * 0.0152, P(2084, 645)[1]), verts=20),
-               M_STEEL, bevel=0.0006)
+        for px, py, radius, angle in ((2005, 505, 12, .8), (2084, 645, 11, -.36)):
+            x, z = P(px, py)
+            screw = hs.cyl_y(f"grip_screw{px}_{sy}", MM(radius), .003, (x, sy * .0152, z), verts=24)
+            hs.cut(screw, hs.box("driver_slot", (.013, .002, .0014), (x, sy * .01695, z), (0, angle, 0)))
+            finish(screw, M_BLUED, bevel=.00027)
         finish(hs.cyl_y(f"grip_medal{sy}", MM(15), 0.0026, (PX(2033), sy * 0.0151, P(2033, 452)[1]), verts=24),
                M_STEEL, bevel=0.0005)
     # Tang screw and pin behind the grip.
@@ -867,14 +907,12 @@ elif args.out:
     # Texel density: the receiver/cover/sights get the most (always on screen), the stock the least.
     bakeutil.unwrap(low, boost={M_STOCK.name: 0.8, M_BRASS.name: 1.4, M_COPPER.name: 1.4, M_STEEL.name: 1.1,
                                 M_PAINT.name: 1.5, M_MARK.name: 1.5, M_GRIP.name: 1.2, M_BORE.name: 0.4,
-                                M_BOX.name: 0.8})
+                                M_BOX.name: 0.8, M_AMBER.name: 2.0}, margin=.0016)
     tex_dir = os.path.join(os.path.dirname(os.path.abspath(args.out)), "textures")
-    tex = bakeutil.bake_textures(high, low, MATERIALS, args.tex, tex_dir, "mg42", cage=0.0012, ray=0.004,
-                                 ao_distance=0.03, grime=0.35, log=print)
+    tex = bakeutil.bake_finished(high, low, MATERIALS, args.tex, tex_dir, "mg42",
+                                 os.path.join(HERE, "finish.py"), args.maps,
+                                 cage=0.0012, ray=0.004)
     bpy.data.objects.remove(high)
-    em = tex["emission"]
-    em.scale(args.emission_size, args.emission_size)
-    em.save()
     bakeutil.apply_baked_material(low, tex, "mg42", emission_strength=4.0)
     objs = split_parts(low)
     export(objs, args.out)

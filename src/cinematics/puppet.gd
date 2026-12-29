@@ -19,6 +19,8 @@ const DEFAULTS: Dictionary[StringName, Variant] = {
 	&"root": Vector3.ZERO,  ## Feet, on the stage (x = stage left, z = ahead).
 	&"yaw": 0.0,  ## Degrees, + to his left. 0 faces along the stage's +Z.
 	&"ground": 1.0,  ## Follow the floor under him (0 in the air).
+	&"altitude": 0.0,  ## Ballistic travel, independent of horizontal drift.
+	&"flip": 0.0,  ## Unwrapped pitch about the hips, after posing in the air.
 	&"hips": Vector3(0.0, 0.985, 0.0),
 	&"hips_r": Vector3.ZERO,  ## Degrees: x bows, y turns left, z leans right.
 	&"bend": Vector3.ZERO,  ## Shared over the spine and the chest.
@@ -44,6 +46,9 @@ const DEFAULTS: Dictionary[StringName, Variant] = {
 	&"knee_l": 6.0,  ## Degrees the knee points left of ahead.
 	&"knee_r": -6.0,
 	&"tool": null,  ## CineTool: how the right hand holds the gun or blade.
+	&"holster": 0.0,  ## 1: attached to the right hip until the draw.
+	&"sling": 0.0,  ## 1: across the back. 0: in hand.
+	&"grip_slide": Vector3.ZERO,  ## Right hand off the trigger, in weapon axes.
 	&"support": 0.0,  ## 1: the left hand is on the gun too.
 	&"pin": null,  ## [bone, offset, CineRef]: he's held there; the rest hangs off it.
 	&"tremble": 0.0,  ## Degrees.
@@ -51,7 +56,7 @@ const DEFAULTS: Dictionary[StringName, Variant] = {
 const TORSO: Array[StringName] = [&"hips", &"spine", &"chest", &"neck", &"head"]
 
 
-## What the right hand holds. Everything in the thing's own space.
+## What the weapon hand holds. Everything in the thing's own space.
 class Held:
 	## Moved by the puppet; null when it hangs on the skeleton already.
 	var node: Node3D
@@ -74,6 +79,7 @@ var enemy: Enemy
 var skeleton: Skeleton3D
 var track: PoseTrack = PoseTrack.new()
 var held: Held
+var _weapon_hand: int = 1
 ## The ragdoll has him: `solve` leaves him alone and `point` reads the body.
 var limp: bool = false
 var fall: OperativeFall
@@ -110,6 +116,7 @@ var _floor_set: bool = false
 var _time: float = 0.0
 var _seed: float = 0.0
 var _root_now: Vector3
+var _grip: Transform3D
 
 
 static func for_player(p: Player) -> Puppet:
@@ -182,6 +189,16 @@ func _hold_enemy_gun() -> void:
 	held.grip = (_rest_local[w] * gun).affine_inverse()
 	held.muzzle = Vector3(0.12, 0.2, 0.0) if enemy.config.melee else enemy.config.muzzle
 	held.support = OperativeWeaponPose._grip(Vector3(0.26, -0.02, 0.0), 1.0, 0.19, false)
+
+
+## Leave the right arm free for a Gauss barrel, piston or whip.
+func hold_left(tilt: float = 0.17) -> void:
+	if not held:
+		return
+	_weapon_hand = 0
+	var centre: Vector3 = held.grip * PALM
+	held.grip = OperativeWeaponPose._grip(centre, 1.0, tilt)
+	held.grip.origin = centre - held.grip.basis * PALM
 
 
 var _stowed: Node3D
@@ -313,21 +330,53 @@ func solve(stage: CineStage, t: float, delta: float) -> void:
 	_look(stage, t)
 	for i: int in 2:
 		_leg(stage, t, i)
-	var right: Transform3D = _hand(stage, t, 1)
+	var primary: Transform3D = _hand(stage, t, _weapon_hand)
 	if held:
-		right = _kicked(_tool(stage, t, right))
-	var got: Transform3D = _reach(_arms[1], right, _elbow(t, 1))
+		_grip = held.grip
+		if track.has(&"grip_slide"):
+			_grip.origin += _v(&"grip_slide", t)
+		primary = _kicked(_tool(stage, t, primary))
+	var got: Transform3D = _reach(_arms[_weapon_hand], primary, _elbow(t, _weapon_hand))
 	if held:
-		held.pose = got * held.grip.affine_inverse()
-		if held.node:
-			held.node.transform = held.pose
-	var left: Transform3D = _hand(stage, t, 0)
+		held.pose = got * _grip.affine_inverse()
+		if track.has(&"holster"):
+			var belt := _bore(Vector3(0, -1, 0.05), Vector3.BACK)
+			var palm := _g[_ids[&"hips"]].origin + Vector3(-0.26, -0.02, 0.045) * _u
+			var holstered := Transform3D(belt, palm - belt * (_grip * PALM))
+			held.pose = held.pose.interpolate_with(holstered, _f(&"holster", t))
+		if track.has(&"sling"):
+			var back: Transform3D = Transform3D(_r[_ids[&"chest"]], _g[_ids[&"chest"]].origin)
+			var slung: Transform3D = Transform3D(_bore(Vector3(0.56, -1, 0), Vector3.FORWARD), Vector3(-0.23, 0.22, -0.18))
+			held.pose = held.pose.interpolate_with(back * slung, _f(&"sling", t))
+	var other: int = 1 - _weapon_hand
+	var secondary: Transform3D = _hand(stage, t, other)
 	var on_gun: float = _f(&"support", t)
 	if held and on_gun > 0.0:
-		left = left.interpolate_with(held.pose * held.support, on_gun)
-	_reach(_arms[0], left, _elbow(t, 0))
+		secondary = secondary.interpolate_with(held.pose * held.support, on_gun)
+	_reach(_arms[other], secondary, _elbow(t, other))
 	_note_misses(stage, t)
+	if track.has(&"flip"):
+		_flip(_f(&"flip", t))
+	if held and held.node:
+		held.node.transform = held.pose
 	_write(t)
+
+
+## Spin the entire solved tuck about its centre. Hands, knees, toes and
+## slung weapon turn together, without rotating the character's capsule or
+## asking the leg solver to find the floor while inverted.
+func _flip(degrees: float) -> void:
+	if is_zero_approx(fmod(degrees, 360.0)):
+		return
+	var pitch: Basis = Basis(Vector3.RIGHT, deg_to_rad(degrees))
+	var pivot: Vector3 = _g[_ids[&"hips"]].origin
+	var around: Transform3D = Transform3D(pitch, pivot - pitch * pivot)
+	for i: int in _g.size():
+		if _parent[i] >= 0:
+			_g[i] = around * _g[i]
+			_r[i] = pitch * _r[i]
+	if held:
+		held.pose = around * held.pose
 
 
 func _f(ch: StringName, t: float) -> float:
@@ -343,6 +392,8 @@ func _v(ch: StringName, t: float) -> Vector3:
 func _place(stage: CineStage, t: float, delta: float) -> void:
 	var early: float = 1.0 - PoseTrack.curve(&"io", t / start_time) if start_time > 0.0 else 0.0
 	var root: Vector3 = _v(&"root", t) + start_offset * early
+	if track.has(&"altitude"):
+		root.y += _f(&"altitude", t)
 	var yaw: float = deg_to_rad(_f(&"yaw", t) + start_turn * early)
 	var at: Vector3 = stage.xf * root
 	var follow: float = _f(&"ground", t)
@@ -587,8 +638,8 @@ func _tool(stage: CineStage, t: float, hand: Transform3D) -> Transform3D:
 		return hand
 	var a: Transform3D = _item(stage, _gun(s.a), hand)
 	if s.w <= 0.0:
-		return a * held.grip
-	return a.interpolate_with(_item(stage, _gun(s.b), hand), s.w) * held.grip
+		return a * _grip
+	return a.interpolate_with(_item(stage, _gun(s.b), hand), s.w) * _grip
 
 
 ## `hand` thrown back and up by the shot.
@@ -596,18 +647,18 @@ func _kicked(hand: Transform3D) -> Transform3D:
 	var k: Vector3 = _recoil.value
 	if k.length_squared() < 0.0000001:
 		return hand
-	var item: Transform3D = hand * held.grip.affine_inverse()
-	var fist: Vector3 = item * held.grip * PALM
+	var item: Transform3D = hand * _grip.affine_inverse()
+	var fist: Vector3 = item * _grip * PALM
 	var up: Basis = Basis(item.basis.z.normalized(), deg_to_rad(k.y))
 	item = Transform3D(up * item.basis, fist + up * (item.origin - fist) - item.basis.x * k.x)
-	return item * held.grip
+	return item * _grip
 
 
 func _item(stage: CineStage, tool: CineTool, hand: Transform3D) -> Transform3D:
 	if tool == null:
-		return hand * held.grip.affine_inverse()
+		return hand * _grip.affine_inverse()
 	var palm: Vector3 = hand * (PALM * _u)
-	var fist: Vector3 = held.grip * PALM
+	var fist: Vector3 = _grip * PALM
 	if tool.mode == CineTool.Mode.PRESS:
 		var turn: Basis = _bore(tool.forward, tool.up)
 		var tip: Vector3 = _spot(stage, tool.target) - turn.x * tool.gap * _u
@@ -659,9 +710,9 @@ func _note_misses(stage: CineStage, t: float) -> void:
 		if s.w < 1.0 or not s.b is CineRef:
 			continue
 		var tool: PoseTrack.Sample = track.sample(&"tool", t)
-		if i == 1 and held and tool.b != null and _gun(tool.b).mode == CineTool.Mode.PRESS:
+		if i == _weapon_hand and held and tool.b != null and _gun(tool.b).mode == CineTool.Mode.PRESS:
 			continue
-		if i == 0 and _f(&"support", t) > 0.0:
+		if i != _weapon_hand and _f(&"support", t) > 0.0:
 			continue
 		var gap: float = (_g[_arms[i].bones[3]] * (PALM * _u)).distance_to(_spot(stage, s.b)) * _size
 		if not worst_miss.has(ch) or gap > worst_miss[ch].x:
@@ -675,10 +726,11 @@ func _write(t: float) -> void:
 		if _parent[i] < 0:
 			skeleton.set_bone_pose_position(i, _rest_local[i].origin)
 			q = _rest_local[i].basis.get_rotation_quaternion()
-		elif i == _arms[0].bones[4]:
-			q = Quaternion(Vector3.RIGHT, -1.39 * _f(&"fist_l", t))
-		elif i == _arms[1].bones[4]:
-			q = Quaternion(Vector3.RIGHT, -1.39 * (1.0 if held else _f(&"fist_r", t)))
+		elif i == _arms[0].bones[4] or i == _arms[1].bones[4]:
+			var side: int = 0 if i == _arms[0].bones[4] else 1
+			var fist: StringName = &"fist_l" if side == 0 else &"fist_r"
+			var closed: float = 1.0 if held and side == _weapon_hand and not track.has(fist) else _f(fist, t)
+			q = Quaternion(Vector3.RIGHT, -1.39 * closed)
 		elif i == _ids.get(&"weapon", -1):
 			q = _rest_local[i].basis.get_rotation_quaternion()
 		else:
@@ -693,6 +745,9 @@ func _write(t: float) -> void:
 
 ## Back to the pose the game expects to start from.
 func release() -> void:
+	# A live grip or look target can point back to this puppet through the
+	# other actor's keys. Break those RefCounted cycles when the scene ends.
+	track.channels.clear()
 	if is_instance_valid(_stowed):
 		_stowed.show()
 	if limp or not is_instance_valid(skeleton):

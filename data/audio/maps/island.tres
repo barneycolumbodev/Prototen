@@ -1,0 +1,75 @@
+[gd_resource type="Resource" script_class="SoundMap" load_steps=20 format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_map.gd" id="1"]
+[ext_resource type="Script" path="res://src/audio/sound_zone.gd" id="2"]
+[ext_resource type="Resource" path="res://data/audio/spaces/island.tres" id="s0"]
+[ext_resource type="Resource" path="res://data/audio/spaces/courtyard.tres" id="s1"]
+[ext_resource type="Resource" path="res://data/audio/spaces/house.tres" id="s2"]
+[ext_resource type="Resource" path="res://data/audio/spaces/pavilion.tres" id="s3"]
+[ext_resource type="Resource" path="res://data/audio/spaces/stone_hut.tres" id="s4"]
+
+[sub_resource type="Resource" id="z0"]
+script = ExtResource("2")
+box = AABB(-15, 3.9, -7, 30, 3.6, 7)
+space = ExtResource("s2")
+
+[sub_resource type="Resource" id="z1"]
+script = ExtResource("2")
+box = AABB(-15, 3.9, -29, 6.4, 3.6, 22)
+space = ExtResource("s2")
+
+[sub_resource type="Resource" id="z2"]
+script = ExtResource("2")
+box = AABB(8.6, 3.9, -29, 6.4, 3.6, 22)
+space = ExtResource("s2")
+
+[sub_resource type="Resource" id="z3"]
+script = ExtResource("2")
+box = AABB(-8.6, 3.9, -29, 17.2, 3.6, 6.6)
+space = ExtResource("s2")
+
+[sub_resource type="Resource" id="z4"]
+script = ExtResource("2")
+box = AABB(-47.7, 5.8, 20.3, 9.4, 4.4, 9.4)
+space = ExtResource("s3")
+
+[sub_resource type="Resource" id="z5"]
+script = ExtResource("2")
+box = AABB(-48, 1.15, -41.4, 10, 3.4, 8.8)
+space = ExtResource("s4")
+
+[sub_resource type="Resource" id="z6"]
+script = ExtResource("2")
+box = AABB(-16.3, 1.75, -44.3, 6.6, 3, 6.6)
+space = ExtResource("s4")
+
+[sub_resource type="Resource" id="z7"]
+script = ExtResource("2")
+box = AABB(-1.3, 1.75, -46.8, 6.6, 3, 6.6)
+space = ExtResource("s4")
+
+[sub_resource type="Resource" id="z8"]
+script = ExtResource("2")
+box = AABB(13.7, 1.75, -44.3, 6.6, 3, 6.6)
+space = ExtResource("s4")
+
+[sub_resource type="Resource" id="z9"]
+script = ExtResource("2")
+box = AABB(24, 3.05, -26.6, 10, 3, 7.4)
+space = ExtResource("s4")
+
+[sub_resource type="Resource" id="z10"]
+script = ExtResource("2")
+box = AABB(-8.6, 3.9, -22.4, 17.2, 4.6, 15.4)
+space = ExtResource("s1")
+
+[sub_resource type="Resource" id="z11"]
+script = ExtResource("2")
+box = AABB(34.2, -0.8, -41.4, 3.6, 3.4, 8)
+space = ExtResource("s4")
+
+[resource]
+script = ExtResource("1")
+space = ExtResource("s0")
+zones = Array[ExtResource("2")]([SubResource("z0"), SubResource("z1"), SubResource("z2"), SubResource("z3"), SubResource("z4"), SubResource("z5"), SubResource("z6"), SubResource("z7"), SubResource("z8"), SubResource("z9"), SubResource("z10"), SubResource("z11")])
+waters = Array[AABB]([AABB(-900, -3, -900, 1800, 3.06, 1800)])

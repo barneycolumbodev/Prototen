@@ -1453,6 +1453,161 @@ def _jet_land(t):
     return p
 
 
+# ---------------------------------------------------------------- thrown about (docs/design.md §5.7f)
+# What a thrown man's muscles pull toward while he is a ragdoll ("air"; the first frames of the two
+# get-ups while he lies there), and what he does once he has his own legs again. The lying poses are
+# offset so that he ends standing over the origin (src/ai/tumble.gd HIPS_BACK, HIPS_FRONT).
+def tumble_pose(k):
+    p = {b: euler(*k[b]) for b in ("hips", "spine", "chest", "head")}
+    p["neck"] = euler(x=k["head"][0] * 0.35, z=k["head"][2] * 0.35)
+    p["hips_loc"] = k["hips_loc"]
+    p.update(feet(V(k["foot_l"]), V(k["foot_r"]), l_yaw=k["yaw"][0], r_yaw=k["yaw"][1], l_pitch=k["pitch"][0], r_pitch=k["pitch"][1]))
+    for s in ("l", "r"):
+        S = s.upper()
+        p[f"hand.{S}"] = hand_matrix(V(k[f"hand_{s}"]), k[f"{s}_along"], k[f"{s}_back"])
+        p[f"open.{S}"] = 0.7
+    p["poles"] = {"foot.L": V(k["knee_l"]), "foot.R": V(k["knee_r"]), "hand.L": V(k["elbow_l"]), "hand.R": V(k["elbow_r"])}
+    return p
+
+
+ON_FEET = {
+    "hips": (5, 0, -5), "hips_loc": (0, 0, -0.03), "spine": (6, 0, 2), "chest": (4, 0, 2), "head": (2, 0, 0),
+    "foot_l": (0.13, -0.05, 0.088), "foot_r": (-0.13, 0.05, 0.088), "yaw": (-8, -18), "pitch": (0, 0),
+    "hand_l": (0.3, -0.14, 0.88), "l_along": (0.1, -0.4, -1), "l_back": (1, 0, 0),
+    "hand_r": (-0.3, -0.14, 0.88), "r_along": (-0.1, -0.4, -1), "r_back": (-1, 0, 0),
+    "knee_l": (0.13, -1.0, 0.5), "knee_r": (-0.13, -1.0, 0.5), "elbow_l": (0.6, 0.5, 1.0), "elbow_r": (-0.6, 0.5, 1.0)}
+SUPINE = {
+    "hips": (-90, 0, 0), "hips_loc": (0, 0.36, -0.84), "spine": (2, 0, 0), "chest": (3, 0, 0), "head": (8, 0, 14),
+    "foot_l": (0.17, -0.47, 0.075), "foot_r": (-0.15, -0.44, 0.075), "yaw": (-28, 24), "pitch": (-68, -64),
+    "hand_l": (0.44, 0.28, 0.05), "l_along": (0.35, -1, 0), "l_back": (0, 0, 1),
+    "hand_r": (-0.42, 0.24, 0.05), "r_along": (-0.35, -1, 0), "r_back": (0, 0, 1),
+    "knee_l": (0.25, 0.0, 1.0), "knee_r": (-0.25, 0.0, 1.0), "elbow_l": (0.9, 0.7, 0.05), "elbow_r": (-0.9, 0.7, 0.05)}
+GETUP_BACK = [
+    (0.0, SUPINE),
+    (0.4, dict(SUPINE, **{
+        "hips": (-58, 0, 8), "hips_loc": (0, 0.33, -0.8), "spine": (24, 0, 4), "chest": (18, 0, 4), "head": (22, 0, -6),
+        "foot_l": (0.16, -0.32, 0.088), "foot_r": (-0.16, -0.42, 0.08), "yaw": (-14, 16), "pitch": (-6, -48),
+        "hand_l": (0.34, 0.58, 0.05), "l_along": (0.7, 0.3, 0), "hand_r": (-0.36, 0.6, 0.05), "r_along": (-0.7, 0.3, 0),
+        "elbow_l": (0.7, 1.0, 0.5), "elbow_r": (-0.7, 1.0, 0.5)})),
+    (0.8, dict(SUPINE, **{
+        "hips": (-6, 0, 24), "hips_loc": (-0.03, 0.22, -0.72), "spine": (24, 0, 4), "chest": (18, 0, 0), "head": (2, 0, -14),
+        "foot_l": (0.15, -0.16, 0.088), "foot_r": (-0.17, -0.04, 0.1), "yaw": (-10, 10), "pitch": (0, 14),
+        "hand_l": (0.2, -0.3, 0.5), "l_along": (-0.2, -0.7, -0.6), "l_back": (0.3, -0.6, 0.8),
+        "hand_r": (-0.4, 0.32, 0.05), "r_along": (-0.8, 0.2, 0), "r_back": (0, 0, 1),
+        "knee_l": (0.25, -1.0, 0.8), "knee_r": (-0.3, -1.0, 0.8), "elbow_l": (0.8, 0.2, 0.8), "elbow_r": (-0.9, 0.8, 0.5)})),
+    (1.2, dict(ON_FEET, **{
+        "hips": (42, 0, 8), "hips_loc": (0, 0.1, -0.38), "spine": (22, 0, 0), "chest": (12, 0, 0), "head": (-16, 0, 4),
+        "foot_l": (0.15, -0.13, 0.088), "foot_r": (-0.15, 0.08, 0.1), "pitch": (0, 14),
+        "hand_l": (0.19, -0.32, 0.5), "l_along": (-0.2, -0.6, -0.7), "l_back": (0.4, -0.6, 0.6),
+        "hand_r": (-0.22, -0.34, 0.42), "r_along": (0.1, -0.4, -1), "r_back": (-0.8, -0.4, 0.3)})),
+    (1.7, ON_FEET),
+]
+PRONE = {
+    "hips": (89, 0, 0), "hips_loc": (0, 0.12, -0.85), "spine": (-2, 0, 0), "chest": (-3, 0, 0), "head": (-8, 0, 40),
+    "foot_l": (0.16, 0.96, 0.09), "foot_r": (-0.14, 0.93, 0.09), "yaw": (0, 0), "pitch": (135, 135),
+    "hand_l": (0.36, -0.52, 0.05), "l_along": (-0.2, -1, 0), "l_back": (0, 0, 1),
+    "hand_r": (-0.4, -0.3, 0.05), "r_along": (0.1, -1, 0), "r_back": (0, 0, 1),
+    "knee_l": (0.2, 0.5, -1.0), "knee_r": (-0.2, 0.5, -1.0), "elbow_l": (0.9, -0.1, 0.2), "elbow_r": (-0.9, 0.1, 0.2)}
+GETUP_FRONT = [
+    (0.0, PRONE),
+    (0.4, dict(PRONE, **{
+        "hips": (72, 0, 0), "hips_loc": (0, 0.14, -0.7), "spine": (-8, 0, 0), "chest": (-10, 0, 0), "head": (6, 0, 10),
+        "foot_l": (0.15, 0.8, 0.09), "foot_r": (-0.15, 0.78, 0.09), "pitch": (118, 118),
+        "hand_l": (0.27, -0.36, 0.05), "hand_r": (-0.27, -0.36, 0.05), "elbow_l": (0.8, 0.5, 0.6), "elbow_r": (-0.8, 0.5, 0.6)})),
+    (0.85, dict(PRONE, **{
+        "hips": (62, 0, 6), "hips_loc": (0, 0.14, -0.44), "spine": (10, 0, 0), "chest": (4, 0, 0), "head": (-14, 0, 0),
+        "foot_l": (0.16, -0.06, 0.088), "foot_r": (-0.14, 0.52, 0.11), "pitch": (0, 66),
+        "hand_l": (0.2, -0.3, 0.5), "l_along": (-0.2, -0.6, -0.7), "l_back": (0.4, -0.6, 0.6),
+        "hand_r": (-0.22, -0.4, 0.05), "knee_l": (0.25, -1.0, 0.6), "knee_r": (-0.2, -0.6, -0.2),
+        "elbow_l": (0.7, 0.4, 0.9), "elbow_r": (-0.8, 0.4, 0.6)})),
+    (1.25, dict(ON_FEET, **{
+        "hips": (34, 0, 4), "hips_loc": (0, 0.07, -0.22), "spine": (16, 0, 0), "chest": (8, 0, 0), "head": (-10, 0, 0),
+        "foot_l": (0.15, -0.09, 0.088), "foot_r": (-0.14, 0.2, 0.11), "pitch": (0, 20),
+        "hand_l": (0.2, -0.32, 0.56), "hand_r": (-0.26, -0.24, 0.62)})),
+    (1.7, ON_FEET),
+]
+
+
+@clip("getup_back", 1.7, loop=False)
+def _getup_back(t):
+    return tumble_pose(keyed(t, GETUP_BACK))
+
+
+@clip("getup_front", 1.7, loop=False)
+def _getup_front(t):
+    return tumble_pose(keyed(t, GETUP_FRONT))
+
+
+@clip("air", 1.1)
+def _air(t):
+    # Thrown: arms wheeling for something to hold, legs running on nothing.
+    ph = 2 * math.pi * t / 1.1
+    s, c = math.sin(ph), math.cos(ph)
+    return tumble_pose(dict(ON_FEET, **{
+        "hips": (0, 0, 0), "hips_loc": (0, 0, 0), "spine": (6 + 5 * s, 0, 5 * c), "chest": (4 + 5 * s, 0, 5 * c), "head": (20, 0, -8 * c),
+        "foot_l": (0.2, -0.2 + 0.26 * s, 0.34 + 0.12 * c), "foot_r": (-0.2, -0.2 - 0.26 * s, 0.34 - 0.12 * c), "pitch": (18, 18),
+        "hand_l": (0.44, -0.24 + 0.2 * c, 1.4 + 0.2 * s), "l_along": (0.5, -0.5, 0.6), "l_back": (0.2, 0.7, 0.6),
+        "hand_r": (-0.44, -0.24 - 0.2 * c, 1.4 - 0.2 * s), "r_along": (-0.5, -0.5, 0.6), "r_back": (-0.2, 0.7, 0.6),
+        "elbow_l": (1.0, 0.3, 0.9), "elbow_r": (-1.0, 0.3, 0.9)}))
+
+
+@clip("reel", 1.5, loop=False)
+def _reel(t):
+    # Off the wall on his own feet, face first: he goes backward in three steps that get shorter
+    # (the game moves him: src/ai/tumble.gd REEL_*), hands to his face, and his knees start to go.
+    u = t / 1.5
+    e = ss_f(u / 0.22)
+    sink = ss_f((u - 0.62) / 0.38)
+    step = [0.0, 0.0]
+    lift = [0.0, 0.0]
+    for i, (t0, t1) in enumerate(((0.0, 0.42), (0.36, 0.84), (0.8, 1.26))):
+        side = i % 2
+        k = min(max((t - t0) / (t1 - t0), 0.0), 1.0)
+        lift[side] += 0.09 * math.sin(math.pi * k) ** 2
+        step[side] = (0.17 - 0.03 * i) * math.sin(2 * math.pi * k)
+    k = dict(ON_FEET)
+    k.update({
+        "hips": (-9 + 24 * sink, 0, 6 * math.sin(5 * u)), "hips_loc": (0.03 * math.sin(6 * u), 0.05, -0.05 - 0.2 * sink),
+        "spine": (-10 + 30 * sink, 0, 4), "chest": (-12 + 26 * sink, 0, -4), "head": (-22 + 14 * e + 30 * sink, 0, 8 * math.sin(7 * u)),
+        "foot_l": (0.15, 0.02 + step[0], 0.088 + lift[0]), "foot_r": (-0.16, 0.06 + step[1], 0.088 + lift[1])})
+    p = tumble_pose(k)
+    set_fk(p)
+    bpy.context.view_layer.update()
+    hd = bone_pose("head")
+    for s, sx in (("L", 1), ("R", -1)):
+        up = p[f"hand.{s}"]
+        face = hd @ hand_matrix(V((0.06 * sx, 0.03, 0.15)), (-0.35 * sx, 1, 0.1), (0.3 * sx, 0.1, 1))
+        loc = up.translation.lerp(face.translation, e)
+        m = up.to_quaternion().slerp(face.to_quaternion(), e).to_matrix().to_4x4()
+        m.translation = loc
+        p[f"hand.{s}"] = m
+    p["poles"] = {"hand.L": V((0.6, -0.5, 0.9)), "hand.R": V((-0.6, -0.5, 0.9))}
+    return p
+
+
+@clip("slump", 2.6)
+def _slump(t):
+    # Broken against a wall: sat where he slid down, one leg out, a hand on his ribs.
+    b = math.sin(2 * math.pi * t / 2.6)
+    return tumble_pose(dict(SUPINE, **{
+        "hips": (-20, 0, 4), "hips_loc": (0, 0.0, -0.85), "spine": (8 + 2 * b, 0, 2), "chest": (12 + 2 * b, 0, 2), "head": (22 + 4 * b, 0, 16),
+        "foot_l": (0.22, -0.8, 0.075), "foot_r": (-0.17, -0.5, 0.088), "yaw": (-24, 8), "pitch": (-62, -8),
+        "hand_l": (0.06, -0.23, 0.4), "l_along": (-1, -0.2, 0), "l_back": (0.1, -1, 0.2),
+        "hand_r": (-0.4, -0.14, 0.05), "r_along": (-0.5, -0.9, 0), "r_back": (0, 0, 1),
+        "knee_l": (0.4, -0.5, 1.0), "knee_r": (-0.25, -0.4, 1.2), "elbow_l": (0.8, 0.0, 0.3), "elbow_r": (-0.9, 0.3, 0.6)}))
+
+
+@clip("daze", 2.6)
+def _daze(t):
+    # Broken in the open: on his hands and knees, head hanging.
+    b = math.sin(2 * math.pi * t / 2.6)
+    return tumble_pose(dict(PRONE, **{
+        "hips": (76 + b, 0, 3 * b), "hips_loc": (0.015 * b, 0.22, -0.5), "spine": (8 - 2 * b, 0, 0), "chest": (6, 0, 0), "head": (24 + 5 * b, 0, 10 * b),
+        "foot_l": (0.13, 0.68, 0.07), "foot_r": (-0.13, 0.7, 0.07), "pitch": (150, 150),
+        "hand_l": (0.21, -0.34, 0.05), "hand_r": (-0.23, -0.28, 0.05),
+        "knee_l": (0.2, -0.4, -0.2), "knee_r": (-0.2, -0.4, -0.2), "elbow_l": (0.7, 0.4, 0.5), "elbow_r": (-0.7, 0.4, 0.5)}))
+
+
 def bake_clips():
     global GUN_AIM_CHEST, GUN_LOW_CHEST, GUN_WALK_CHEST, GUN_PORT_CHEST, GUN_COVER_CHEST, AIM_GUN_ARM
     setup_ik()
@@ -2185,7 +2340,7 @@ if args.out:
 # ====================================================================== previews
 def import_guns():
     guns = {}
-    for name in ("type56", "pump", "smg", "hatchet", "cleaver", "m14", "glock"):
+    for name in ("type56", "saiga12k", "smg", "hatchet", "cleaver", "m14", "glock"):
         path = os.path.join(args.guns, f"{name}.gltf")
         if not os.path.exists(path):
             continue
@@ -2260,12 +2415,16 @@ def sheet(paths, cols, out):
 
 
 POSE_SHOTS = [("aim", 0, "type56"), ("idle", 0, "type56"), ("walk_f", 6, "type56"), ("run", 5, "type56"),
-              ("crouch_aim", 0, "pump"), ("cover", 0, "type56"), ("blind_fire", 0, "smg"), ("reload", 30, "type56"),
+              ("crouch_aim", 0, "saiga12k"), ("cover", 0, "type56"), ("blind_fire", 0, "smg"), ("reload", 30, "type56"),
               ("stumble", 12, "type56"), ("gut", 0, "smg"), ("crawl", 18, None), ("surrender", 0, None),
               ("flee", 5, None), ("cower", 0, None), ("choked", 0, None), ("choked", 12, None), ("melee_ready", 0, "hatchet"), ("melee_run", 5, "hatchet"),
               ("chop", 9, "hatchet"), ("chop", 14, "hatchet"), ("chop", 17, "cleaver"), ("vault", 10, "cleaver"),
               ("melee_crouch", 0, "cleaver"), ("jet_hover", 0, "m14"), ("jet_akimbo", 0, "glock"),
-              ("jet_land", 3, "m14"), ("jet_land", 26, "m14"), ("jet_land", 42, "glock"), ("jet_kick", 0, "glock"), ("jet_kick", 6, "m14")]
+              ("jet_land", 3, "m14"), ("jet_land", 26, "m14"), ("jet_land", 42, "glock"), ("jet_kick", 0, "glock"), ("jet_kick", 6, "m14"),
+              ("getup_back", 0, None), ("getup_back", 12, None), ("getup_back", 24, None), ("getup_back", 36, None),
+              ("getup_front", 0, None), ("getup_front", 12, None), ("getup_front", 25, None), ("getup_front", 37, None),
+              ("air", 0, None), ("air", 9, None), ("reel", 2, None), ("reel", 20, None), ("reel", 42, None),
+              ("slump", 0, None), ("daze", 0, None)]
 
 
 PREVIEW_OUTFIT = ("bomber", "cargo", "sneakers", "hair_fade")

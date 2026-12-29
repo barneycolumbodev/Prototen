@@ -239,7 +239,7 @@ func test_dropkick_knocks_the_operative_into_the_dive_stance() -> void:
 
 
 func test_sandbox_rosters_keep_both_flight_kits() -> void:
-	for level: String in ["chinatown", "hotel", "jungle"]:
+	for level: String in ["chinatown", "hotel", "jungle", "island"]:
 		var cfg := load("res://data/levels/%s_spawns.tres" % level) as RollingSpawnConfig
 		assert_eq(cfg.opening_role(0.0), "kite")
 		assert_eq(cfg.opening_role(0.99), "hornet")

@@ -30,6 +30,10 @@ Scale: 0.53 mm per photo pixel (a finger in each groove of the grip): 0.64 m lon
 178 mm deep, the barrel 58 mm across, a 19 mm (.75) bore. Thickness (not in a side photo): frame
 58 mm, upper plate 64, front block and handguard 66, magazine 42, grip 34 (38 at the heel).
 
+Finish study: the two circular bosses sit proud of the casting. The large
+knurled plug has a recessed face. A milled rim protects the dark window
+under the black upper. Keep the cast texture and scoring off that glass.
+
 Moving parts (separate nodes, see src/player/viewmodel_rig.gd):
   slide           the bolt carrier in the right-hand port (runs back on each shot)
   charging_handle the cocking knob in its slot under the port, right side (back on the empty reload)
@@ -70,7 +74,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="", help=".gltf path; enables bake + export")
 ap.add_argument("--round-out", default="", help=".gltf path for the bolt round (flight and the magazine's top round)")
 ap.add_argument("--tex", type=int, default=4096)
-ap.add_argument("--emission-size", type=int, default=256)
+ap.add_argument("--maps", default="/tmp/bolter_maps", help="scratch maps for finish.py")
 ap.add_argument("--preview", default="", help="preview stem; renders <stem>_<shot>.png")
 ap.add_argument("--samples", type=int, default=96)
 ap.add_argument("--res", default="1600x900")
@@ -433,7 +437,14 @@ def build_frame():
         # The two round bosses.
         for i, (x, z, r) in enumerate(FEAT["bosses"]):
             boss = hs.cyl_y(f"boss{side}{i}", mm(r), mm(6.0), (mm(x), side * mm(HW_FRAME + 1.6), mm(z)), verts=56)
-            finish(boss, M_FRAME, bevel=0.0018, segments=3, angle=30)
+            hs.cut(boss, hs.cyl_y("pin_seat", mm(r * .69), .0038,
+                                  (mm(x), side * mm(HW_FRAME + 5.1), mm(z)), verts=48))
+            finish(boss, M_FRAME, bevel=.00062, segments=3, angle=30)
+            pin = hs.cyl_y("boss_pin", mm(r * .638), .0026,
+                           (mm(x), side * mm(HW_FRAME + 2.7), mm(z)), verts=48)
+            hs.cut(pin, hs.cyl_y("socket", mm(r * .31), .004,
+                                 (mm(x), side * mm(HW_FRAME + 4.5), mm(z)), verts=6))
+            finish(pin, M_STEEL, bevel=.00041)
         # The magazine catch: an oblong rim and the lever into it.
         mc = FEAT["mag_catch"]
         ox, oz, ix, iz = mc["outer"]["x"], mc["outer"]["z"], mc["inner"]["x"], mc["inner"]["z"]
@@ -448,6 +459,12 @@ def build_frame():
     x0, x1, z0, z1 = bbox("rear_cap")
     r = (z1 - z0) / 2
     cap = hs.cyl_x("rear_cap", mm(r), mm(x0), mm(x1) + 0.002, verts=64, z=mm((z0 + z1) / 2))
+    centre = mm((z0 + z1) / 2)
+    hs.cut(cap, hs.cyl_x("plug_seat", mm(r - 4.), mm(x0 - 2), mm(x0 + 2.6), verts=64, z=centre))
+    plug = hs.cyl_x("plug", mm(r - 4.9), mm(x0 + 1.2), mm(x0 + 3.8), verts=64, z=centre)
+    for side in (-1, 1):
+        hs.cut(plug, hs.cyl_x("key", .0031, mm(x0), mm(x0 + 5), y=side * mm(r - 12.), z=centre, verts=24))
+    finish(plug, M_FRAME, bevel=.00055)
     if hi():
         for i in range(40):
             a = 2 * PI * i / 40
@@ -479,9 +496,30 @@ def build_upper():
     slot = stadium(-58.0, 34.0, -22.5, -12.5, True, True, 10)
     side_cut(plate, "ch_slot", slot, HW_PLATE, 7.0, -1)
     finish(plate, M_UPPER, bevel=0.0020, segments=3, angle=40)
+    # Back of the receiver in the shoulder view. The two return-spring
+    # anchors sit below the iron sight, in a single removable steel plate.
+    panel = [(-23, 43.9), (23, 43.9), (28, 48.9), (28, 58.5),
+             (24, 62.5), (-24, 62.5), (-28, 58.5), (-28, 48.9)]
+    seal = [(y * .001038, .0532 + (z - 53.2) * .00111) for y, z in panel]
+    finish(hs.section("back_seal", seal, -.0684, -.0667), M_BORE, bevel=.00028)
+    back = hs.section("back_plate", [P(y, z) for y, z in panel], -.0704, -.0679)
+    for s in (-1, 1):
+        y = s * .019
+        hs.cut(back, hs.cyl_x("countersink", .00604, -.073, -.06932, verts=40, y=y, z=.0532))
+        cap = hs.cyl_x("anchor", .00498, -.07072, -.0691, verts=40, y=y, z=.0532)
+        hs.cut(cap, hs.cyl_x("driver", .00273, -.072, -.06956, verts=6, fixed=True, y=y, z=.0532))
+        finish(cap, M_BRIGHT, bevel=.00041)
+        finish(hs.cyl_x("driver_floor", .00265, -.06966, -.0694,
+                        verts=6, fixed=True, y=y, z=.0532), M_BORE, bevel=0)
+    for z in (.0491, .0532, .0573):
+        hs.cut(back, hs.box("relief", (.0024, .0198, .0023), (-.07036, 0, z)))
+        finish(hs.box("shadow", (.00056, .01926, .00174), (-.06902, 0, z)), M_BORE, bevel=0)
+    finish(back, M_STEEL, bevel=.00047, angle=22)
     w = FEAT["window"]
     # The window's glass and the port's dark inside.
-    side_plate("window_glass", window_outline(), HW_PLATE - 3.2, 0.3, 1, M_GLASS, bevel=0, sink=0.1)
+    side_plate("window_seal", window_outline(), HW_PLATE - 3.2, .6, 1, M_BORE, bevel=.0002, sink=.1)
+    glass = stadium(w["x"][0] + 2., w["x"][1] - 2., w["z"][0] + 2., w["z"][1] - 2., True, False, 14)
+    side_plate("window_glass", glass, HW_PLATE - 2.6, .85, 1, M_GLASS, bevel=.00039, sink=.2)
     finish(hs.box("port_inside", (mm(w["x"][1] - w["x"][0]), 0.002, mm(w["z"][1] - w["z"][0])),
                   (mm((w["x"][0] + w["x"][1]) / 2), -mm(HW_PLATE - 15.2), mm((w["z"][0] + w["z"][1]) / 2))),
            M_BORE, bevel=0)
@@ -511,6 +549,13 @@ def build_rear_sight():
     hs.cut(tower, hs.box("notch", (0.06, mm(NOTCH_W), mm(16.0)), (mm((x0 + x1) / 2), 0, mm(floor + r + 8.0))))
     hs.cut(tower, hs.cyl_x("notch_round", mm(r), mm(x0) - 0.01, mm(x1) + 0.01, z=mm(floor + r), verts=24))
     finish(tower, M_UPPER, bevel=0.0010, segments=2, angle=35)
+    # Cross-pin and slotted heads at the foot of the sight. The U and
+    # the centre of the two dots stay on the original aiming line.
+    for side in (-1, 1):
+        x, z = mm(x0 + 13.), mm(rail_top + 6.5)
+        head = hs.cyl_y("sight_pin", .0046, .0025, (x, side * .0121, z), verts=32)
+        hs.cut(head, hs.box("pin_slot", (.011, .0018, .0011), (x, side * .0135, z), rot=(0, .56, 0)))
+        finish(head, M_STEEL, bevel=.00028)
     # Two pale dots either side of the notch on its rear face, for a quick picture through the sights.
     for side in (1, -1):
         dot = hs.cyl_x(f"notch_dot{side}", mm(1.3), mm(back) - 0.0004, mm(back) + 0.0003,
@@ -1103,21 +1148,21 @@ if args.print_data:
 elif args.out:
     high = build(hs.HIGH, "bolter_high")
     low = build(hs.LOW, "bolter_low")
+    bakeutil.clean_low(low)
     bakeutil.unwrap(low, boost={M_UPPER.name: 1.25, M_FRAME.name: 1.2, M_STEEL.name: 1.1, M_BRIGHT.name: 1.1,
                                 M_BARREL.name: 1.1, M_GRIP.name: 1.1, M_GILT.name: 2.0, M_GLASS.name: 0.6,
                                 M_BORE.name: 0.4, M_STENCIL.name: 1.5, M_BRASS.name: 1.0, M_TIP.name: 1.0,
-                                M_DOT.name: 0.5},
-                    angle_deg=35.0)
+                                M_DOT.name: 2.1},
+                    angle_deg=35.0, margin=.00155,
+                    closeup=lambda p, n, m: 1.96 if p.x < -.047 and p.z > .038 else 1.)
     tex_dir = os.path.join(os.path.dirname(os.path.abspath(args.out)), "textures")
     explode(high, 1)
     explode(low, 1)
-    tex = bakeutil.bake_textures(high, low, MATERIALS, args.tex, tex_dir, "bolter", cage=0.0015, ray=0.005,
-                                 ao_distance=0.03, grime=0.35, log=print)
+    tex = bakeutil.bake_finished(high, low, MATERIALS, args.tex, tex_dir, "bolter",
+                                 os.path.join(HERE, "finish.py"), args.maps, spread=EXPLODE.values(),
+                                 cage=0.0015, ray=0.005)
     bpy.data.objects.remove(high)
     explode(low, -1)
-    em = tex["emission"]
-    em.scale(args.emission_size, args.emission_size)
-    em.save()
     bakeutil.apply_baked_material(low, tex, "bolter", emission_strength=2.0)
     objs = split_parts(low)
     export(list(objs.values()), args.out)

@@ -71,6 +71,13 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 ## Range/testing: reserve never runs out.
 @export var infinite_reserve: bool = true
 
+@export_group("Second build")
+## Another build of the same gun (the Fenrir's Hati, docs/design.md §4.20). It
+## shares this gun's slot, magazine and reserve; holding D-pad up swaps them.
+@export var variant: WeaponData
+## How long D-pad up is held for the swap (s, real time). A tap still does what it did.
+@export_range(0.1, 1.0) var variant_hold: float = 0.3
+
 @export_group("Underbarrel")
 ## Independent, self-loading single shot. Its fire interval sets the base
 ## righting time and its empty reload sets the separate refill timer.
@@ -79,6 +86,15 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 @export_range(0.03, 0.3) var cant_time: float = 0.09
 ## Use a two-stop reciprocating animation with separate impact sounds.
 @export var slide_slam: bool = false
+## How the bolt's two stops jolt the gun: hitting the rear (metres back,
+## degrees of muzzle rise, degrees of roll to the left), then slamming home
+## (metres forward, degrees of dip, degrees of roll to the right).
+@export var slam_rear: Vector3 = Vector3(0.009, 0.6, 0.4)
+@export var slam_home: Vector3 = Vector3(0.007, 0.55, 0.3)
+## Camera shake at each of the two stops, and the clunk in the hands when it
+## slams home (weak motor, strong motor, seconds).
+@export_range(0.0, 0.5) var slam_shake: float = 0.0
+@export var rumble_slam: Vector3 = Vector3(0.12, 0.23, 0.03)
 ## Torn tissue radius for a tight volley at Maximum or an RC-6 perforation.
 ## tear_range applies only to the volley.
 @export_range(0.0, 0.15) var tear_radius: float = 0.0
@@ -119,6 +135,11 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 ## values live in the PlasmaData; recoil and kick here are the full-charge
 ## values (PlasmaData.recoil scales them).
 @export var plasma: PlasmaData
+## A bow (the WB-4 Ironstave): hold the trigger to draw, let go to loose
+## (docs/design.md §4.19). The arrows fly through ArrowFlight.
+@export var bow: BowData
+## What this round is, when it's an arrow (ArrowFlight.build_round).
+var arrow: ArrowData
 
 @export_group("Bolt")
 ## A bolter (docs/design.md §4.15): each shot launches a mass-reactive bolt
@@ -127,6 +148,18 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 ## hits. Flight, fuse, gore and warhead in the BoltData; `penetration_scale`
 ## here is its hard tip (what it can cross before the warhead goes off).
 @export var bolt: BoltData
+
+@export_group("Fuel")
+## A flamethrower (docs/design.md §4.18): each "round" is a gob of burning
+## fuel poured from the muzzle (FuelFire) instead of a Ballistics round. How it
+## flies, sticks, pools and burns is in the FuelData. D-pad up shuts the
+## igniter: the fuel leaves unlit until LT (the front grip's lever) lights it.
+@export var fuel: FuelData
+## The two grip levers (rig nodes "valve_lever", "igniter_lever"): where each
+## hinges (weapon space) and how far a hand pulls it in.
+@export var valve_hinge: Vector3 = Vector3.ZERO
+@export var igniter_hinge: Vector3 = Vector3.ZERO
+@export_range(-45.0, 45.0) var lever_squeeze_deg: float = 7.0
 
 @export_group("Wield strength")
 ## The usable strength (body stat, after the skeleton's cap) the gun is built
@@ -174,7 +207,7 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 @export_range(0.0, 1.0) var lever_hand_follow: float = 0.8
 
 @export_group("Pump action")
-## A pump action (the SPAS-12, pump only): `pump_delay` after the shot the
+## A pump action (the SPAS-12, the Mossberg 500): `pump_delay` after the shot the
 ## gun comes up, muzzle high (`pump_raise_deg`: x roll, y yaw, z muzzle rise,
 ## about `grip_pivot`; `pump_raise_offset` camera space), the fore-end
 ## (node "pump", the support arm "support_arm" with it, the bolt "bolt" too)
@@ -189,10 +222,15 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 @export_range(0.0, 0.2) var pump_travel: float = 0.085
 @export var pump_raise_deg: Vector3 = Vector3(-8.0, 6.0, 26.0)
 @export var pump_raise_offset: Vector3 = Vector3(-0.015, 0.035, 0.02)
+## The stroke's rhythm (0..1 of pump_time): the fore-end starts back (x), hits
+## the rear (y), starts forward (z), locks home (w).
+@export var pump_beats: Vector4 = Vector4(0.24, 0.42, 0.47, 0.62)
+## How hard the gun jumps in the hands at the rear and at the lock.
+@export_range(0.0, 4.0) var pump_jolt: float = 1.0
 ## Where in the stroke (0..1 of pump_time) the "pump_back" and "pump_forward"
 ## sounds start. Recorded racks (2026-11-21) begin at the unlock and the start
 ## of the forward push, so they start early enough that their hard stop and
-## lock land when the fore-end reaches the rear (0.42) and home (0.62).
+## lock land when the fore-end reaches the rear and home (pump_beats y and w).
 @export_range(0.0, 1.0) var pump_back_sound_t: float = 0.41
 @export_range(0.0, 1.0) var pump_forward_sound_t: float = 0.6
 @export var rumble_pump_back: Vector3 = Vector3(0.3, 0.6, 0.07)
@@ -223,11 +261,11 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 @export_group("Carry")
 ## Movement while this gun is out, as a fraction of normal. Universal for now;
 ## later it comes from the body's strength and load parts (docs/design.md §3.2).
-@export_range(0.3, 1.0) var carry_speed_scale: float = 1.0
-@export_range(0.3, 1.0) var carry_sprint_scale: float = 1.0
-@export_range(0.3, 1.0) var carry_jump_scale: float = 1.0
+@export_range(0.3, 1.4) var carry_speed_scale: float = 1.0
+@export_range(0.3, 1.4) var carry_sprint_scale: float = 1.0
+@export_range(0.3, 1.4) var carry_jump_scale: float = 1.0
 ## Look speed while this gun is out (a heavy gun turns slower).
-@export_range(0.3, 1.0) var carry_turn_scale: float = 1.0
+@export_range(0.3, 1.4) var carry_turn_scale: float = 1.0
 
 @export_group("Reload")
 ## Magazine change with a round still chambered.
@@ -294,13 +332,17 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 ## The optic is part of the gun (the AUG's 1.5x scope): aiming always goes
 ## through it with the values above, no shell type needed.
 @export var integral_optic: bool = false
-## What the HUD scope view draws: &"chevron" (the Saiga slug optic's ranging
+## What the HUD scope view draws: &"chevron" (a slug optic's ranging
 ## reticle), &"ring" (AUG) or &"mil" (Kestrel rangefinder).
 @export var scope_reticle: StringName = &"chevron"
 ## Ring reticle: angular diameter (degrees of true field) and how much of the
 ## screen's height the eyepiece fills.
 @export_range(0.2, 6.0) var scope_ring_deg: float = 1.6
 @export_range(0.2, 0.6) var scope_eyepiece: float = 0.44
+## A variable-power rifle scope, drawn by RifleScope in place of the HUD's
+## views above. Its powers take over from `optic_magnification` (keep that at
+## the first of them: it's what marks the gun as having a true-power scope).
+@export var rifle_scope: RifleScopeConfig
 
 @export_group("Clear magazine")
 ## A see-through magazine (the AUG's): the viewmodel's "mag_rounds" show the
@@ -444,9 +486,10 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 @export_group("Aim down sights")
 ## Seconds from hip to fully aimed.
 @export_range(0.03, 1.0) var ads_time: float = 0.15
-## Keep the hip reticle while aiming (the SPAS-12: the folded stock sits over
-## the sights, so aiming brings the gun up to the shoulder and the ring stays,
-## shrunk by `ads_spread_scale`).
+## Keep the hip reticle while aiming, for a gun with no sight to look down (the
+## SPAS-12: the folded stock sits over the sights, so aiming brings the gun up
+## to the shoulder and the ring stays, shrunk by `ads_spread_scale`; the
+## flamethrower has none at all). Every other gun hides it.
 @export var reticle_when_aimed: bool = false
 ## Field of view while aimed, as a fraction of the normal one.
 @export_range(0.3, 1.0) var ads_fov_scale: float = 0.8
@@ -493,6 +536,10 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 @export var ejection_velocity: Vector3 = Vector3(-0.6, 1.6, 2.6)
 ## Brass/case ejection. Railguns have no case.
 @export var ejects_shells: bool = true
+## With `slide_slam`: the case leaves when the bolt hits the rear of its stroke,
+## out of the open port with a wisp of smoke, instead of with the shot, where
+## the flash hides it.
+@export var eject_at_rear: bool = false
 ## Suppressed: small flash and dim light.
 @export_range(0.0, 3.0) var flash_scale: float = 0.35
 @export_range(0.0, 20.0) var flash_light_energy: float = 1.2
@@ -531,6 +578,9 @@ const WHEEL_NAMES: PackedStringArray = ["PISTOLS", "SMGs", "SHOTGUNS", "RIFLES",
 ## Sfx bank prefix for this gun's sounds ("mg42_" plays mg42_shot, mg42_mag_in...).
 ## Banks the prefix doesn't have fall back to the plain names.
 @export var sound_prefix: String = ""
+## Another gun's prefix, for what this one has no recording of (loading, the
+## pump, a dry click): the Mossberg 500 works like the SPAS-12.
+@export var handling_sounds: String = ""
 @export_range(-30.0, 6.0) var shot_volume_db: float = 0.0
 ## Shortest gap between room tails (automatic fire would stack dozens).
 @export_range(0.0, 1.0) var tail_interval: float = 0.0

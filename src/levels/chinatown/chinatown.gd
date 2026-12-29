@@ -25,11 +25,15 @@ const PLAYER_SCENE: PackedScene = preload("res://src/player/player.tscn")
 ## (its lighting is baked).
 const MAP_LAYER: int = 2
 const WORLD_PRIORITY: int = 2
-## Front-to-back Early-Z distance buckets for opaque map cells (priorities 2..5).
-const WORLD_BUCKETS: int = 4
-const BUCKET_DIST2: Array[float] = [324.0, 1156.0, 2704.0]  # 18 m, 34 m, 52 m
+## Sort opaque cells near to far. At 18 m, a whole room and the
+## rooms behind it used to draw at the same priority.
+const WORLD_BUCKETS: int = 8
+const BUCKET_WIDTH: float = 8.0
 ## Physics layer for invisible walls: they stop people, not bullets.
 const LAYER_CLIP: int = Ballistics.LAYER_CLIP
+## Bound the box compounds Jolt visits for every character sweep. The
+## shapes stay in map coordinates, including long walls crossing a cell.
+const COLLIDER_CELL: float = 10.0
 const DETAIL_RANGE: float = 42.0
 
 var layout: Dictionary = {}
@@ -146,6 +150,11 @@ func uses_world_normals() -> bool:
 	return true
 
 
+## Whether the map has an occlusion/roughness texture array (Deep Water bakes both into its colours).
+func uses_world_orm() -> bool:
+	return true
+
+
 ## Updates a uniform across every distance-bucketed world material.
 func set_world_param(key: StringName, val: Variant) -> void:
 	for m: ShaderMaterial in _world_buckets:
@@ -182,11 +191,11 @@ func _on_spawner(_spawner: RollingSpawner) -> void:
 ## map scene that loads starts the run with it ([doctrine, gun, active]).
 static var pending_survival: Array = []
 ## Maps Survival can be played on (the test range has no spawns).
-const SURVIVAL_MAPS: Array[String] = ["res://src/levels/chinatown/chinatown.tscn", "res://src/levels/hotel/hotel.tscn", "res://src/levels/jungle/jungle.tscn"]
+const SURVIVAL_MAPS: Array[String] = ["res://src/levels/chinatown/chinatown.tscn", "res://src/levels/hotel/hotel.tscn", "res://src/levels/jungle/jungle.tscn", "res://src/levels/island/island.tscn", "res://src/levels/freighter/freighter.tscn"]
 
 
 func _ready() -> void:
-	var steps: Array[Callable] = [_build_world, _build_colliders, _build_occluders, _build_air]
+	var steps: Array[Callable] = [_build_world, _register_colliders, _build_occluders, _build_air]
 	if not Loading.active:
 		for step: Callable in steps:
 			step.call()
@@ -204,6 +213,14 @@ func _ready() -> void:
 func _build_world() -> void:
 	layout = _read_layout()
 	_build_map_meshes()
+
+
+func _register_colliders() -> void:
+	_build_colliders()
+	# Register each complete compound once. Adding hundreds of shapes to a
+	# body already in the world makes Jolt rebuild it after every addition.
+	for body: StaticBody3D in static_bodies.values():
+		add_child(body)
 
 
 func _build_air() -> void:
@@ -489,6 +506,18 @@ func _start_game(survival_mode: bool = false) -> void:
 			jd.map = self
 			jd.mode = arg.trim_prefix("--demo=")
 			add_child(jd)
+		if arg.begins_with("--demo=flamethrower:"):
+			spawns_on = false
+			var ftd: FlamethrowerDemo = FlamethrowerDemo.new()
+			ftd.map = self
+			ftd.shot = arg.trim_prefix("--demo=flamethrower:")
+			add_child.call_deferred(ftd)
+		if arg.begins_with("--demo=ironstave:"):
+			spawns_on = false
+			var isd: IronstaveDemo = IronstaveDemo.new()
+			isd.map = self
+			isd.shot = arg.trim_prefix("--demo=ironstave:")
+			add_child.call_deferred(isd)
 		if arg == "--demo=clinch_glass":
 			spawns_on = false
 			var cg: ClinchDemo = ClinchDemo.new()
@@ -595,7 +624,8 @@ func _build_map_meshes() -> void:
 	var albedo_arr: Resource = load(tex + "albedo.webp")
 	var use_normals: bool = uses_world_normals()
 	var normal_arr: Resource = load(tex + "normal.webp") if use_normals else null
-	var orm_arr: Resource = load(tex + "orm.webp")
+	var use_orm: bool = uses_world_orm()
+	var orm_arr: Resource = load(tex + "orm.webp") if use_orm else null
 	var lightmap_tex: Resource = load(lightmap_path()) if ResourceLoader.exists(lightmap_path()) else null
 	var outdoor: bool = is_outdoor()
 	var noise_tex: Texture2D = NightAtmosphere._noise_texture(0.06, false, 7) if outdoor else null
@@ -607,13 +637,13 @@ func _build_map_meshes() -> void:
 		m.shader = w_shader
 		# Drawn after the first-person view (0) and the men (EnemyBody.RENDER_PRIORITY):
 		# the Mobile renderer draws lower priorities first (optimization overhaul R-01).
-		# Four distance buckets (2..5) draw near cells first so Mali Early-Z rejects
-		# occluded far geometry before shading it.
+		# Give Mali's early depth test a chance to reject hidden fragments.
 		m.render_priority = WORLD_PRIORITY + b
 		m.set_shader_parameter(&"albedo_arr", albedo_arr)
 		if use_normals:
 			m.set_shader_parameter(&"normal_arr", normal_arr)
-		m.set_shader_parameter(&"orm_arr", orm_arr)
+		if use_orm:
+			m.set_shader_parameter(&"orm_arr", orm_arr)
 		if lightmap_tex != null:
 			m.set_shader_parameter(&"lightmap", lightmap_tex)
 		if outdoor:
@@ -624,12 +654,14 @@ func _build_map_meshes() -> void:
 	glass_material = ShaderMaterial.new()
 	glass_material.shader = preload("res://src/levels/chinatown/glass.gdshader")
 	glass_material.set_shader_parameter(&"albedo_arr", albedo_arr)
-	glass_material.set_shader_parameter(&"orm_arr", orm_arr)
+	if use_orm:
+		glass_material.set_shader_parameter(&"orm_arr", orm_arr)
 	glass_material.render_priority = 1
 	var scene: PackedScene = load(map_scene_path()) as PackedScene
 	map_root = scene.instantiate() as Node3D
 	map_root.name = "Map"
-	add_child(map_root)
+	# Install the final materials and layers before registering the meshes.
+	# The imported materials and default shadow pass never need to draw.
 	_world_cells.clear()
 	_world_centers.clear()
 	_world_cell_bucket.clear()
@@ -646,12 +678,16 @@ func _build_map_meshes() -> void:
 		else:
 			mi.material_override = world_material
 			_world_cells.append(mi)
-			_world_centers.append(mi.global_transform * mi.get_aabb().get_center())
 			_world_cell_bucket.append(0)
+			if nm.ends_with("_main") or nm.ends_with("_detail") or nm.ends_with("_fine"):
+				Settings.adaptive.track(mi, AdaptiveResolution.SCENERY)
 		if nm.ends_with("detail"):
 			mi.visibility_range_end = DETAIL_RANGE
 			mi.visibility_range_end_margin = 4.0
 			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+	add_child(map_root)
+	for mi: MeshInstance3D in _world_cells:
+		_world_centers.append(mi.global_transform * mi.get_aabb().get_center())
 
 
 ## A map's own material for one of its meshes (picked by name), or null for
@@ -662,13 +698,10 @@ func mesh_material(_mi: MeshInstance3D) -> Material:
 
 func _assign_world_buckets(origin: Vector3) -> void:
 	_bucket_cam_pos = origin
-	var d0: float = BUCKET_DIST2[0]
-	var d1: float = BUCKET_DIST2[1]
-	var d2: float = BUCKET_DIST2[2]
 	var count: int = _world_cells.size()
 	for i: int in count:
-		var d2_cell: float = _world_centers[i].distance_squared_to(origin)
-		var b: int = 0 if d2_cell < d0 else (1 if d2_cell < d1 else (2 if d2_cell < d2 else 3))
+		var distance: float = _world_centers[i].distance_to(origin)
+		var b: int = mini(floori(distance / BUCKET_WIDTH), WORLD_BUCKETS - 1)
 		if b != _world_cell_bucket[i]:
 			_world_cell_bucket[i] = b
 			_world_cells[i].material_override = _world_buckets[b]
@@ -738,8 +771,10 @@ func _build_occluders() -> int:
 
 # ------------------------------------------------------------------ colliders
 
-func _body(surface: String, clip: bool) -> StaticBody3D:
+func _body(surface: String, clip: bool, centre: Vector3 = Vector3.INF) -> StaticBody3D:
 	var key: String = ("clip_" if clip else "") + surface
+	if not clip and centre.is_finite():
+		key += "_%d_%d" % [floori(centre.x / COLLIDER_CELL), floori(centre.z / COLLIDER_CELL)]
 	if static_bodies.has(key):
 		return static_bodies[key]
 	var b: StaticBody3D = StaticBody3D.new()
@@ -751,7 +786,8 @@ func _body(surface: String, clip: bool) -> StaticBody3D:
 		b.collision_layer = Ballistics.LAYER_WORLD
 		b.collision_mask = 0
 		b.set_meta(&"surface", StringName(surface))
-	add_child(b)
+		# A shot can enter and exit different cells of the same compound.
+		b.set_meta(&"map_compound", StringName("%d_%s" % [get_instance_id(), surface]))
 	static_bodies[key] = b
 	return b
 
@@ -773,23 +809,41 @@ static func collider_size(c: Dictionary) -> Vector3:
 
 
 func _build_colliders() -> void:
-	for c: Dictionary in layout["colliders"]:
-		var clip: bool = fbool(c, "clip")
-		var body: StaticBody3D = _body(fstr(c, "surface"), clip)
-		var cs: CollisionShape3D = CollisionShape3D.new()
-		if fstr(c, "shape") == "cyl":
-			# Trunks, logs, posts (Red Teak): s = [diameter, diameter, length], along local Z (Blender).
-			var cyl: CylinderShape3D = CylinderShape3D.new()
-			var sz: Vector3 = collider_size(c)
-			cyl.radius = sz.x * 0.5
-			cyl.height = sz.y
-			cs.shape = cyl
-		else:
-			var box: BoxShape3D = BoxShape3D.new()
-			box.size = collider_size(c)
-			cs.shape = box
-		cs.transform = collider_transform(c)
+	var shapes: Array = layout["colliders"]
+	_add_colliders(shapes)
+
+
+## Splitting a compound shifts its local origin in Jolt. On a grazing
+## cylinder hit that can flip the contact normal. Keep those compounds
+## together, including their boxes, to preserve the original coordinates.
+func _add_colliders(shapes: Array) -> void:
+	var rounded: Dictionary[String, bool] = {}
+	for c: Dictionary in shapes:
+		if fstr(c, "shape") == "cyl" and not fbool(c, "clip"):
+			rounded[fstr(c, "surface")] = true
+	for c: Dictionary in shapes:
+		var surface := fstr(c, "surface")
+		var pose := collider_transform(c)
+		var body := _body(surface, fbool(c, "clip"), Vector3.INF if rounded.has(surface) else pose.origin)
+		var cs := _collider_shape(c)
+		cs.transform = pose
 		body.add_child(cs)
+
+
+static func _collider_shape(c: Dictionary) -> CollisionShape3D:
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	if fstr(c, "shape") == "cyl":
+		# Trunks, logs, posts (Red Teak): s = [diameter, diameter, length], along local Z (Blender).
+		var cyl: CylinderShape3D = CylinderShape3D.new()
+		var sz: Vector3 = collider_size(c)
+		cyl.radius = sz.x * 0.5
+		cyl.height = sz.y
+		cs.shape = cyl
+	else:
+		var box: BoxShape3D = BoxShape3D.new()
+		box.size = collider_size(c)
+		cs.shape = box
+	return cs
 
 
 # ------------------------------------------------------------------ markers
@@ -862,6 +916,11 @@ func _build_navigation() -> void:
 	nm.agent_max_slope = 40.0
 	nm.cell_size = 0.25
 	nm.cell_height = 0.1
+	# Recast squares this many cells. Discard isolated patches below 64 m²
+	# (e.g. the raised strip on Deep Water). Otherwise an order can land
+	# on a disconnected surface and search the whole map twice. Narrow
+	# walkways connected to the main floor still belong to that floor.
+	nm.region_min_size = 32.0
 	nm.filter_baking_aabb = nav_bounds()
 	add_child(nav_region)
 	NavigationServer3D.map_set_cell_height(get_world_3d().navigation_map, nm.cell_height)

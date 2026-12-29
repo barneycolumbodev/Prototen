@@ -1,8 +1,7 @@
 class_name PlayerExecution
 extends Node
-## RB on a man who's given up (docs/design.md §5.10): the camera comes out of
-## the operative's head and he finishes him. Which way depends on what's in
-## his hands, what's installed in him, and what's around them.
+## RB on a man who's given up (docs/design.md §5.10). One continuous
+## third-person take, chosen by weapon, installed hardware and surroundings.
 
 signal started(move: ExecMove)
 signal finished(move: ExecMove)
@@ -28,6 +27,8 @@ static func moves() -> Array[ExecMove]:
 		_moves.append_array(ExecBlades.moves())
 		_moves.append_array(ExecBare.moves())
 		_moves.append_array(ExecParts.moves())
+		_moves.append_array(ExecGrapples.moves())
+		_moves.append_array(ExecArsenal.moves())
 		_moves.append_array(ExecPlaces.moves())
 	return _moves
 
@@ -45,9 +46,13 @@ func is_running() -> bool:
 
 ## Broken: on his knees, curled up, holding his guts in, or crawling away.
 static func is_broken(e: Enemy) -> bool:
-	return e != null and e.alive and not e.boss and not e.in_scene and not e.clinched and not e.held and not e.engulfed \
-			and not e.melee_embedded and not e.launched \
-			and e.state in [Enemy.State.SURRENDER, Enemy.State.COWER, Enemy.State.CRAWL, Enemy.State.GUT]
+	if e == null:
+		return false
+	match e.state:
+		Enemy.State.SURRENDER, Enemy.State.COWER, Enemy.State.CRAWL, Enemy.State.GUT:
+			return e.alive and not e.boss and not e.in_scene and not e.clinched and not e.held \
+					and not e.engulfed and not e.melee_embedded and not e.nailed and not e.launched
+	return false
 
 
 ## The broken man in reach and in front, or null.
@@ -86,18 +91,30 @@ func _clear_to(e: Enemy) -> bool:
 
 # ------------------------------------------------------------------ choosing
 
-func choose(c: ExecContext) -> ExecMove:
-	var fit: Array[ExecMove] = []
+func choose(c: ExecContext, category_roll: float = randf()) -> ExecMove:
+	var hands: Array[ExecMove] = []
+	var equipment: Array[ExecMove] = []
 	for m: ExecMove in moves():
-		if m.fits.call(c):
-			fit.append(m)
+		if m.matches(c):
+			if m.pillar == ExecMove.Pillar.BARE:
+				hands.append(m)
+			elif _pillar_weight(m.pillar) > 0.0:
+				equipment.append(m)
+	# Roll before applying the history. Even an exhausted bare pool keeps
+	# its share against a weapon with three different installed combos.
+	var bare: bool = equipment.is_empty() or (not hands.is_empty() and category_roll < cfg.unarmed_chance)
+	var fit: Array[ExecMove] = hands if bare else equipment
 	var fresh: Array[ExecMove] = fit.filter(func(m: ExecMove) -> bool: return m.id not in _recent)
 	if not fresh.is_empty():
 		fit = fresh
+	elif fit.size() > 1 and not _recent.is_empty():
+		# Even a small pool should alternate instead of immediately
+		# repeating its last move once every option is in the history.
+		fit = fit.filter(func(m: ExecMove) -> bool: return m.id != _recent.back())
 	# Each kind is as likely as its weight says, however many moves it has.
 	var kinds: Dictionary[int, float] = {}
 	for m: ExecMove in fit:
-		kinds[m.pillar] = kinds.get(m.pillar, 0.0) + m.weight
+		kinds[m.pillar] = kinds.get(m.pillar, 0.0) + m.weight_for(c)
 	var total: float = 0.0
 	for k: int in kinds:
 		total += _pillar_weight(k)
@@ -108,7 +125,7 @@ func choose(c: ExecContext) -> ExecMove:
 			var inner: float = randf() * kinds[k]
 			for m: ExecMove in fit:
 				if m.pillar == k:
-					inner -= m.weight
+					inner -= m.weight_for(c)
 					if inner <= 0.0:
 						return m
 	return fit[0] if not fit.is_empty() else null
@@ -124,7 +141,7 @@ func _pillar_weight(k: int) -> float:
 			return cfg.part_weight
 		ExecMove.Pillar.PLACE:
 			return cfg.place_weight
-	return cfg.bare_weight
+	return 1.0
 
 
 # ------------------------------------------------------------------ playing
@@ -135,7 +152,7 @@ func begin(e: Enemy, only: StringName = &"") -> bool:
 		return false
 	context = ExecContext.read(player, e)
 	move = find(only) if only != &"" else choose(context)
-	if move == null:
+	if move == null or (only != &"" and not move.matches(context)):
 		return false
 	_recent.append(move.id)
 	while _recent.size() > cfg.remember:
