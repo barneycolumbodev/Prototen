@@ -57,7 +57,7 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="", help=".gltf path; enables bake + export")
 ap.add_argument("--tex", type=int, default=4096)
-ap.add_argument("--emission-size", type=int, default=1024)
+ap.add_argument("--maps", default="/tmp/mp5_maps", help="scratch maps for finish.py")
 ap.add_argument("--preview", default="", help="preview stem; renders <stem>_<shot>.png")
 ap.add_argument("--samples", type=int, default=96)
 ap.add_argument("--res", default="1600x900")
@@ -389,7 +389,19 @@ def build_sights():
     hs.cut(drum, hs.cyl_x("rs_aperture_cone", 0.0048, -0.1375, -0.1325, verts=20, z=SIGHT_Z, radius2=0.0016))
     hs.cut(drum, hs.box("rs_vnotch", (0.03, 0.0030, 0.004), (-0.1245, 0, 0.0645)))
     finish(drum, M_OXIDE, bevel=0.0007)
-    screw("rs_elev_screw", (-0.1245, 0.0052, 0.0639), "z+", 0.0024, m=M_STEEL, proud=0.0005)
+    # The shooter looks straight onto this plug through the optic base.
+    # Give the driver slot real walls and a dark seat in both meshes.
+    finish(hs.cyl_z("rs_elev_seat", .00285, .00045, (-.1245, .00575, .06387), verts=32), M_BORE, bevel=0)
+    head = hs.cyl_z("rs_elev_screw", .00237, .00115, (-.1245, .00575, .06406), verts=36)
+    hs.cut(head, hs.box("rs_drive", (.0056, .00082, .0009), (-.1245, .00575, .06465), (0, 0, .633)))
+    finish(head, M_BOLT, bevel=.00014)
+    # Narrow index marks catch daylight next to the elevation plug.
+    for k in range(5):
+        a = math.radians(25 + k * 31)
+        length = .0014 if k == 2 else .00087
+        finish(hs.box("rs_index", (length, .00038, .00023),
+                      (-.1245 + .00355 * math.cos(a), .00575 + .00355 * math.sin(a), .06394),
+                      (0, 0, a)), M_PAINT, bevel=0)
     finish(hs.cyl_y("rs_windage", 0.0034, 0.0040, (-0.1120, -0.0152, 0.0415), verts=16), M_OXIDE, bevel=0.0006)
     if hi():
         for k in range(4):
@@ -434,6 +446,20 @@ def build_red_dot():
                                   (DOT_X1, z1 - 0.0022, z0 + 0.0012, hw - 0.0016)], power=6.0)
     hs.cut(body, hs.loft_x("rds_window", [(DOT_X0 - 0.01, wz1, wz0, whw), (DOT_X1 + 0.01, wz1, wz0, whw)], power=6.0))
     finish(body, M_ALU, bevel=0.0007)
+    # The clear aperture follows the original glass. A separate retaining
+    # lip picks out the seal against the aluminium rim in the aiming view.
+    seal = hs.loft_x("rds_seal", [(x, wz1+.00152, wz0-.00152, whw+.00152)
+                                  for x in (DOT_X0-.00127, DOT_X0+.0006)], power=6.0)
+    hs.cut(seal, hs.loft_x("clear", [(x, wz1, wz0, whw)
+                                     for x in (DOT_X0-.003, DOT_X0+.002)], power=6.0))
+    finish(seal, M_RUBBER, bevel=.00026)
+    for sign in (-1, 1):
+        y = sign * .0118
+        for z in (DOT_Z - .01635, DOT_Z + .01535):
+            seat = hs.cyl_x("rds_insert", .00165, DOT_X0-.00068, DOT_X0+.00056, verts=24, y=y, z=z)
+            hs.cut(seat, hs.cyl_x("socket", .00089, DOT_X0-.001, DOT_X0-.00016,
+                                   verts=6, fixed=True, y=y, z=z))
+            finish(seat, M_BOLT, bevel=.00012)
     # Roof: emitter housing fins, elevation adjuster.
     for i in range(5):
         finish(hs.box(f"rds_fin{i}", (0.0022, 0.0250, 0.0012), (DOT_X0 + 0.0080 + i * 0.0044, 0, z1 + 0.0003)), M_ALU,
@@ -995,20 +1021,31 @@ def render_previews(stem):
             shoot(cam, f"{stem}_{key}.png", loc, target, lens=lens, fstop=fstop)
 
 
+def closeup(p, normal, name):
+    if -.14 < p.x < -.11 and p.z > .047:
+        return 2.9  # drum against the camera
+    if -.052 < p.x < -.040 and p.z > .052 and normal.x < -.32:
+        return 2.05
+    return 1.
+
+
 # ---------------------------------------------------------------- run
 if args.out:
     high = build(hs.HIGH, "mp5_high")
     low = build(hs.LOW, "mp5_low")
+    bakeutil.clean_low(low, tolerance=1.e-6)
     bakeutil.unwrap(low, boost={M_STEEL.name: 1.1, M_ALU.name: 1.2, M_OXIDE.name: 1.1, M_CAN.name: 0.9, M_BRASS.name: 1.3,
                                 M_MARK.name: 1.5, M_PAINT.name: 1.5, M_POLY.name: 0.9, M_RUBBER.name: 0.9,
-                                M_BORE.name: 0.6})
+                                M_BORE.name: 0.6}, closeup=closeup, margin=.0016)
     tex_dir = os.path.join(os.path.dirname(os.path.abspath(args.out)), "textures")
-    tex = bakeutil.bake_textures(high, low, MATERIALS, args.tex, tex_dir, "mp5", cage=0.0012, ray=0.004,
-                                 ao_distance=0.03, grime=0.35, log=print)
+    lanes = (0., .21, -.21, .42, -.42, .63, -.63, .84)
+    for ob in (high, low):
+        bakeutil.separate_for_bake(ob, lanes)
+    tex = bakeutil.bake_finished(high, low, MATERIALS, args.tex, tex_dir, "mp5",
+                                 os.path.join(HERE, "finish.py"), args.maps, spread=lanes,
+                                 cage=0.0012, ray=0.004)
+    bakeutil.separate_for_bake(low, lanes, -1)
     bpy.data.objects.remove(high)
-    em = tex["emission"]
-    em.scale(args.emission_size, args.emission_size)
-    em.save()
     bakeutil.apply_baked_material(low, tex, "mp5", emission_strength=4.0)
     objs = split_parts(low)
     export(list(objs.values()), args.out)

@@ -12,8 +12,23 @@ const OCULARS: Dictionary[String, Vector3] = {
 	"saiga12k": Vector3(-0.1281, 0.074, 0.0148),
 	"kestrel": Vector3(-0.186, 0.103, 0.025),
 }
+# How much of the sky the shooter and nearby surfaces obscure on polished steel.
+const STEEL_CONTRAST: Dictionary[String, float] = {
+	"magnum44": 0.9,
+	"mp40": 0.63,
+	"mg42": 0.36,
+}
 # Guns whose atlas is painted all over: the brushed scoring would read as wood grain.
 const PAINTED: Dictionary[String, float] = {
+	"magnum44": 0.06,
+	"mp40": 0.018,
+	"mg42": 0.115,
+	"bolter": 0.045,
+	"pistol_57": 0.052,
+	"m32": 0.09,
+	"rail_carbine": 0.082,
+	"mp5": 0.063,
+	"governor": 0.061,
 	"flamethrower": 0.16,
 	"ironstave": 0.2,
 	"hati": 0.12,
@@ -53,6 +68,8 @@ static func apply_weapon(gun: Node) -> void:
 					m.set_shader_parameter(&"ocular", OCULARS[src.resource_name])
 				if PAINTED.has(src.resource_name):
 					m.set_shader_parameter(&"service_wear", PAINTED[src.resource_name])
+				if STEEL_CONTRAST.has(src.resource_name):
+					m.set_shader_parameter(&"steel_contrast", STEEL_CONTRAST[src.resource_name])
 				if src.emission_enabled and src.emission_texture:
 					m.set_shader_parameter(&"tex_emission", src.emission_texture)
 					var c: Color = src.emission.srgb_to_linear()

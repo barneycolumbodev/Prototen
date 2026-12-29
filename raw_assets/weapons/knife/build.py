@@ -6,6 +6,10 @@ The gun drops out of view, this hand comes up from the lower right with the knif
 black-coated with a bright steel grind and edge, a gunmetal guard and pommel, a dark rubber grip. The hand and
 forearm are the GS-2 graft suit's (raw_assets/augments/actives/_kit.py), so the suit colours apply.
 
+The blade has a 5 mm spine and a shallow fuller milled into the black flats.
+The grind follows the belly, with a 1.6 mm honed land. The cross pin keys the
+guard to the tang. The pommel ends in a bare steel glass breaker.
+
 Pose (owner, 2026-12-26: "holding the knife pointing outward from your forearm"): reverse grip. The handle
 across the palm, the blade out of the little finger's side at a right angle to the forearm and a little
 forward, edge away from the wrist, the thumb capping the pommel to drive it.
@@ -15,7 +19,7 @@ mark the blade for the motion trail and for how deep it is in. In Godot axes: th
 blade out along +Z and a little +X.
 
 Run:
-  tools/blender.sh raw_assets/weapons/knife/build.py --out assets/weapons/knife/knife_fp.gltf \
+  tools/blender.sh raw_assets/weapons/knife/build.py --maps /tmp/kb1_maps --out assets/weapons/knife/knife_fp.gltf \
       --preview docs/previews/knife_fp.png
 """
 import math
@@ -30,6 +34,7 @@ import blade_finish  # noqa: E402
 import bmesh  # noqa: E402
 from mathutils import Matrix  # noqa: E402
 
+w_args = blade_finish.options()
 args = K.init("kb1", 0, "0", views_default="fp,hero")
 K.mat("blade_coat", (0.035, 0.036, 0.038), 0.42, 0.75)
 K.mat("knife_grip", (0.03, 0.032, 0.03), 0.78, 0.0)
@@ -109,13 +114,13 @@ for i in range(7):
 for y in (-0.03, -0.012, 0.006, 0.024):
     kp.append(K.piece(hs.cyl_y("grip_ring", 0.0134, 0.0028, (HX, y, HZ), verts=14), "knife_grip", bevel=0.0004, segments=1))
 knife = K.part("knife", kp, pivot=(HX, 0.0, HZ))
-blade_finish.finish(knife, "kb1")
+blade_finish.finish(knife, "kb1_fp", os.path.join(os.path.dirname(__file__), "finish.py"), args.out, w_args.maps)
 K.parent(knife, palm)
 base = K.empty("blade_base", (HX, Y_BLADE + 0.01, (Z_SPINE + Z_EDGE) / 2))
 tip = K.empty("blade_tip", (HX, Y_TIP, Z_TIP))
 K.parent(base, palm)
 K.parent(tip, palm)
-# Built blade-to-thumb (the finish projects on that), then turned end for end in the fist.
+# Built and baked blade-to-thumb, then turned end for end in the fist.
 turn = Matrix.Translation((HX, SEAT, HZ)) @ Matrix.Rotation(math.radians(ROLL), 4, "Y") \
     @ Matrix.Rotation(math.pi, 4, "Z") @ Matrix.Translation((-HX, 0.0, -HZ))
 for ob in (knife, base, tip):

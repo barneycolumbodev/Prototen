@@ -12,8 +12,10 @@ edges, or turned (barrels, tubes) from its measured radius; what the photo hides
 or what stands off the side is drawn in photo pixels with `P()`.
 
 Each weapon is one mesh with one baked material (base colour, ORM, normal at
-1024 px): one draw per man. HIGH (the traced parts with procedural wood, steel
-and polymer) is baked onto LOW (HIGH decimated per part to the budget).
+1024 px): one draw per man. HIGH (the traced parts) is baked onto LOW (HIGH
+decimated per part to the budget). The 156 mm half-hatchet takes the scanned
+finish from snatched/finish.py. The 230 mm cleaver takes the same hammered
+finish, satin grind and guild stamp as the one in the player's hand.
 
 Frame (the enemy-gun convention the triad rig's clips were made for, common.py
 GRIP_R / GRIP_L; these replace the block models of the old enemy_guns and
@@ -25,6 +27,8 @@ muzzle points printed at the end go to data/enemies/*.tres.
 Run:
   tools/blender.sh raw_assets/weapons/triad_arms/build.py --only saiga12k --out assets/weapons/enemy \
       --preview docs/previews/triad_arms
+  Fire axe finish: --only hatchet --maps /tmp/hatchet_maps --out assets/weapons/enemy
+  Cleaver finish: --only cleaver --maps /tmp/cleaver_world --out assets/weapons/enemy
   Look only (no bake): --only hatchet --preview /tmp/hatchet --fast
   Photo match: --only hatchet --overlay /tmp/hatchet_overlay.png   (then trace.py overlay ... draws it on the photo)
 """
@@ -32,6 +36,7 @@ import argparse
 import math
 import os
 import sys
+import tempfile
 
 import bpy  # first: the PyPI bpy module provides bmesh/mathutils
 import bmesh
@@ -48,6 +53,7 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ap = argparse.ArgumentParser()
 ap.add_argument("--only", default="", help="comma list of weapons")
 ap.add_argument("--out", default="", help="output dir; enables bake + export")
+ap.add_argument("--maps", default="", help="retain the blade bakes for repainting")
 ap.add_argument("--tex", type=int, default=1024)
 ap.add_argument("--preview", default="", help="preview stem: <stem>_<weapon>.png")
 ap.add_argument("--overlay", default="", help="orthographic side view at the photo's scale (one weapon)")
@@ -140,8 +146,8 @@ M = {
                     bump_scale=1100, bump_strength=0.09),
     "kurouchi": mat("t_kurouchi", (0.075, 0.072, 0.070), 0.54, 0.88, wear=(0.34, 0.34, 0.35), wear_rough=0.32,
                     bump_scale=520, bump_strength=0.18),
-    "hickory": wood("t_hickory", (0.28, 0.16, 0.060), (0.12, 0.062, 0.022), rough=0.44, scale=110.0, axis="Z"),
-    "pale_wood": wood("t_pale_wood", (0.52, 0.34, 0.17), (0.31, 0.18, 0.075), rough=0.52, scale=95.0, axis="Z"),
+    "hickory": mat("t_hickory", (0.22, 0.125, 0.055), 0.44, 0.0),
+    "pale_wood": mat("t_pale_wood", (0.25, 0.14, 0.07), 0.48, 0.0),
     "edge": mat("t_edge", (0.72, 0.73, 0.76), 0.16, 1.0, brushed=0.05),
     "carbon": mat("t_carbon_steel", (0.34, 0.34, 0.35), 0.36, 1.0, wear=(0.14, 0.12, 0.10), wear_rough=0.52,
                   bump_scale=600, bump_strength=0.10, brushed=0.06),
@@ -398,17 +404,17 @@ def cleaver():
 WEAPONS = {
     # The player's models, reduced: same UVs and maps (at 1024), moved so the grip's top is the origin.
     "m32": {"reduce": "assets/weapons/m32/m32.gltf", "offset": (0.06, 0.0, 0.05), "drop": ("lens", "reticle"),
-            "tris": 4500, "muzzle": (0.486 + 0.06, 0.05)},
+            "weld": True, "seam_tolerance": 1.e-6, "tris": 4500, "muzzle": (0.486 + 0.06, 0.05)},
     "magnum44": {"reduce": "assets/weapons/magnum44/magnum44.gltf", "offset": (0.074, 0.0, 0.045),
-                 "drop": ("speedloader",), "tris": 3200, "muzzle": (0.1769 + 0.074, 0.0014 + 0.045)},
+                 "drop": ("speedloader",), "weld": True, "tris": 3200, "muzzle": (0.1769 + 0.074, 0.0014 + 0.045)},
     # The jet troopers (docs/design.md §8.8g, 2026-12-04): the Kite's suppressed M14 is the operative's
     # M14/P; the Hornet's two switched Glocks are the operative's Glock 22 (it already has the switch).
     "m14": {"reduce": "assets/weapons/m14p/m14p.gltf", "offset": (0.08, 0.0, 0.055), "tris": 4200,
             "muzzle": (0.865 + 0.08, 0.055)},
     "glock": {"reduce": "assets/weapons/glock22/glock22.gltf", "offset": (0.072, 0.0, 0.036), "tris": 3200,
               "muzzle": (0.099 + 0.072, 0.036)},
-    "hatchet": {"build": hatchet, "frame": HATCHET_FRAME, "tris": 2200, "melee": True},
-    "cleaver": {"build": cleaver, "frame": CLEAVER_FRAME, "tris": 2000, "melee": True},
+    "hatchet": {"build": hatchet, "frame": HATCHET_FRAME, "tris": 2200, "finish": "finish.py"},
+    "cleaver": {"build": cleaver, "frame": CLEAVER_FRAME, "tris": 2000, "finish": "cleaver_finish.py"},
     # The Bruiser's (docs/design.md 8.8e): the Saiga-12K that was the player's until 2026-12-25. The type 56's grip.
     "saiga12k": {"reduce": "assets/weapons/saiga12k/saiga12k.gltf", "offset": (0.054, 0.0, 0.047),
                  "drop": ("optic", "mag_tape", "shell_hull"), "weld": True, "tris": 4900, "muzzle": (0.623 + 0.054, 0.047)},
@@ -467,7 +473,10 @@ def make_low(parts, target):
             small_budget += keep
             big_weights.append(0.0)
         elif n <= 1600:
-            keep = min(n, small_cap)
+            # Keep the original 480-triangle turned grip and its full ferrule.
+            # The generic 110 cap crushes the finger grooves into an octagon.
+            cap = 480 if p.name in ("cleaver_handle", "cleaver_ferrule") else small_cap
+            keep = min(n, cap)
             small_keep.append(keep)
             small_budget += keep
             big_weights.append(0.0)
@@ -564,26 +573,26 @@ def bake_and_export(name, parts, out_dir, fp=False):
     # Un-explode after the bake: every vertex knows its part from its height.
     bakeutil.unwrap(low, angle_deg=50.0, margin=0.004)
     tex_dir = os.path.join(out_dir, "textures")
-    mats = [m for m in M.values()]
     stem = f"{name}_fp" if fp else name
     # Parts are exploded 1.0 m apart during bake, so a generous cage/ray completely avoids ray-miss black spots.
-    tex = bakeutil.bake_textures(high, low, mats, args.tex, tex_dir, stem, cage=0.0055, ray=0.022,
-                                 ao_distance=0.022, grime=0.32, log=print)
+    if "finish" in w and not fp:
+        maps = os.path.join(args.maps, name) if args.maps and len(names) > 1 else args.maps
+        with tempfile.TemporaryDirectory() as scratch:
+            tex = bakeutil.bake_finished(high, low, list(high.data.materials), args.tex, tex_dir, stem,
+                                         os.path.join(HERE, "..", "snatched", w["finish"]),
+                                         maps or scratch, cage=0.0055, ray=0.022, emission=False)
+    else:
+        tex = bakeutil.bake_textures(high, low, list(M.values()), args.tex, tex_dir, stem, cage=0.0055, ray=0.022,
+                                     ao_distance=0.022, grime=0.32, log=print)
+        bpy.data.images.remove(tex.pop("emission"))
+        try:
+            os.remove(os.path.join(tex_dir, f"{stem}_emission.png"))
+        except OSError:
+            pass
     bpy.data.objects.remove(high)
     for v in low.data.vertices:
         v.co.z -= round(v.co.z)
-    em = tex.pop("emission")
-    bpy.data.images.remove(em)
-    try:
-        os.remove(os.path.join(tex_dir, f"{stem}_emission.png"))
-    except OSError:
-        pass
-    m = bakeutil.apply_baked_material(low, {**tex, "emission": bpy.data.images.new("black", 4, 4)}, stem,
-                                      emission_strength=0.0)
-    # No emission: drop the node so the exporter writes none.
-    for n in list(m.node_tree.nodes):
-        if n.type == "TEX_IMAGE" and n.image and n.image.name == "black":
-            m.node_tree.nodes.remove(n)
+    bakeutil.apply_baked_material(low, tex, stem)
     out_name = f"{name}_fp" if fp else name
     path = os.path.join(out_dir, f"{out_name}.gltf")
     if fp and groups:
@@ -620,19 +629,11 @@ def reduce_player_model(name, out_dir):
     low = join(obs, name)
     n = tri(low)
     if w.get("weld"):
-        # A glTF comes in split along every UV seam and hard edge, and the reducer tears it open there.
-        import bmesh
-        bm = bmesh.new()
-        bm.from_mesh(low.data)
-        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=2e-5)
-        bm.to_mesh(low.data)
-        bm.free()
-        if low.data.has_custom_normals:
-            with bpy.context.temp_override(object=low, active_object=low, selected_objects=[low]):
-                bpy.ops.mesh.customdata_custom_splitnormals_clear()
+        bakeutil.weld_for_reduction(low, w.get("seam_tolerance", 2.e-5))
     d = low.modifiers.new("decimate", "DECIMATE")
     d.ratio = min(1.0, w["tris"] / max(n, 1))
-    d.use_symmetry = bool(w.get("weld"))
+    # Do not pair the off-centre rangefinder or the cylinder hinge.
+    d.use_symmetry = bool(w.get("weld")) and name != "m32"
     d.symmetry_axis = "Y"
     apply_mods(low)
     if w.get("weld"):
@@ -641,6 +642,8 @@ def reduce_player_model(name, out_dir):
     low.data.transform(Matrix.Translation(w["offset"]))
     low.modifiers.new("tri", "TRIANGULATE")
     apply_mods(low)
+    if w.get("weld"):
+        bakeutil.discard_collapsed_fittings(low)
     os.makedirs(os.path.join(out_dir, "textures"), exist_ok=True)
     for m in low.data.materials:
         m.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 0.0

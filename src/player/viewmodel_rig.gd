@@ -14,7 +14,7 @@ extends Node3D
 ##   `stock`    hidden while aiming (it would sit against the cheek, filling the screen)
 ##   `vent`     lifts (+Y) while a railgun vents heat
 ##   `glow`     emissive faces; their colour and brightness are set live (charge, heat)
-##   `lens`     optic glass: gets a transparent, slightly reflective material
+##   `lens`     optic glass, including reflex marks projected on a single pane
 ##   `reticle`  a projected optic reticle: self-lit, coloured like every
 ##              reticle (seaglass, crimson over an enemy; ReticleStyle)
 ##   `holo`     a holographic sight's plate: the reticle is drawn at infinity
@@ -74,6 +74,7 @@ var _needle: Node3D
 var _glow_mat: StandardMaterial3D
 var _rail_lamps: ShaderMaterial
 var _lens: GeometryInstance3D
+var _reflex: ShaderMaterial
 var _reticle: GeometryInstance3D
 var _reticle_mat: StandardMaterial3D
 var _holo: GeometryInstance3D
@@ -392,6 +393,11 @@ func ensure_loaded() -> void:
 		glass.set_shader_parameter(&"aperture", Vector4(box.get_center().z, box.get_center().y,
 				2.0 / maxf(box.size.z, 0.001), 2.0 / maxf(box.size.y, 0.001)))
 		_lens.material_override = glass
+		if config and config.reflex != ViewmodelConfig.Reflex.NONE:
+			_reflex = glass
+			_reflex.set_shader_parameter(&"projected", true)
+			_reflex.set_shader_parameter(&"triangle", config.reflex == ViewmodelConfig.Reflex.GREEN_TRIANGLE)
+			set_reticle_target(0.0)
 	if _pending_colors:
 		_pending_colors.apply_to_model(self, false)
 	if _scoped:
@@ -457,6 +463,7 @@ func unload_models() -> void:
 	_glow_mat = null
 	_rail_lamps = null
 	_lens = null
+	_reflex = null
 	_reticle = null
 	_reticle_mat = null
 	_holo = null
@@ -539,7 +546,7 @@ func has_part(part_name: StringName) -> bool:
 		&"lens":
 			return _lens != null
 		&"reticle":
-			return _reticle != null
+			return _reticle != null or _reflex != null
 		&"holo":
 			return _holo != null
 		&"optic":
@@ -755,6 +762,8 @@ static func _hinged(angle_deg: float, hinge: Vector3) -> Transform3D:
 func set_aimed(ads: float) -> void:
 	if _stock:
 		_stock.visible = ads < 0.6
+	if _reflex:
+		_reflex.set_shader_parameter(&"aim", ads)
 
 
 ## Vent shroud lift above its rest position, metres.
@@ -800,18 +809,35 @@ func set_pips(lit: int, color: Color) -> void:
 		_pips.set_shader_parameter(&"tint", color)
 
 
-## Optic reticle colour (seaglass / crimson).
+## Preserve a reflex sight's native hue. The Lance deepens to crimson
+## over a target, the pistol's green triangle grows a little brighter.
+func set_reticle_target(enemy: float) -> void:
+	if _reflex:
+		var color: Color = Color(1.0, 0.055, 0.025).lerp(ReticleStyle.CRIMSON, enemy)
+		if config.reflex == ViewmodelConfig.Reflex.GREEN_TRIANGLE:
+			color = Color(0.08, 0.94, 0.28).lerp(Color(0.38, 1.0, 0.45), enemy)
+		set_reticle_color(color)
+	elif _reticle_mat:
+		set_reticle_color(ReticleStyle.color(enemy))
+
+
 func set_reticle_color(color: Color) -> void:
 	if _reticle_mat:
 		_reticle_mat.albedo_color = color
+	if _reflex:
+		_reflex.set_shader_parameter(&"ink", color)
 
 
 func set_reticle_visible(on: bool) -> void:
 	if _reticle:
 		_reticle.visible = on
+	if _reflex:
+		_reflex.set_shader_parameter(&"projected", on)
 
 
 func reticle_color() -> Color:
+	if _reflex:
+		return _reflex.get_shader_parameter(&"ink")
 	return _reticle_mat.albedo_color if _reticle_mat else Color.WHITE
 
 
