@@ -21,14 +21,7 @@ static func install(atmos: NightAtmosphere) -> void:
 	var ocean := StormSea.new()
 	ocean.name = "Squall"
 	ocean._storm = atmos
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(128, 160)
-	plane.subdivide_width = 159
-	plane.subdivide_depth = 199
-	ocean.mesh = plane
-	ocean.custom_aabb = AABB(Vector3(-900, -4, -900), Vector3(1800, 8, 1800))
 	ocean.position.y = ChinatownMap.fnum(atmos.map.layout, "water_z")
-	ocean.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://src/levels/freighter/squall.gdshader")
 	material.render_priority = ChinatownMap.WORLD_PRIORITY + ChinatownMap.WORLD_BUCKETS
@@ -36,10 +29,32 @@ static func install(atmos: NightAtmosphere) -> void:
 	material.set_shader_parameter(&"chop", NightAtmosphere._noise_texture(0.061, true, 927))
 	material.set_shader_parameter(&"froth", NightAtmosphere._noise_texture(0.061, false, 927))
 	ocean.mat = material
-	ocean.material_override = material
+	ocean._build_tiles()
 	atmos.water_material = material
 	atmos.water = ocean
 	atmos.add_child(ocean)
+
+
+## Keep the original 160 x 200 intervals and the same local sample positions.
+## One horizon-wide box made every camera run all four waves on the entire
+## sea, including the water behind the player. Only the outer tiles stretch
+## to the horizon in squall.gdshader (beyond x = ±41 and z = ±57).
+func _build_tiles() -> void:
+	var xs: Array[float] = [-900.0, -32.0, 0.0, 32.0, 900.0]
+	var zs: Array[float] = [-900.0, -48.0, -16.0, 16.0, 48.0, 900.0]
+	for x: int in 4:
+		for z: int in 5:
+			var plane := PlaneMesh.new()
+			plane.size = Vector2(32, 32)
+			plane.subdivide_width = 39
+			plane.subdivide_depth = 39
+			plane.center_offset = Vector3(-48 + 32 * x, 0, -64 + 32 * z)
+			var tile := MeshInstance3D.new()
+			tile.mesh = plane
+			tile.custom_aabb = AABB(Vector3(xs[x], -2, zs[z]), Vector3(xs[x + 1] - xs[x], 4, zs[z + 1] - zs[z]))
+			tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			tile.material_override = mat
+			add_child(tile)
 
 
 func _ready() -> void:

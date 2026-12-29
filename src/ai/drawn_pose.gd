@@ -98,6 +98,10 @@ func _sample() -> void:
 
 
 func _draw() -> void:
+	# A pending skeleton update can finish after a map change has removed
+	# the actor from the tree. There is no pose left to draw in that case.
+	if not _sk.is_inside_tree():
+		return
 	var f: float = SmoothMotion.fraction(_sk.get_tree())
 	if f >= 1.0:
 		return

@@ -15,7 +15,7 @@ dest_files=["res://.godot/imported/fp_arms_mg42_regions.png-635fbf7a6d2ef723f8ca
 
 [params]
 
-compress/mode=0
+compress/mode=3
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

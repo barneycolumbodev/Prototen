@@ -48,6 +48,9 @@ var _recent: Array[int] = []
 var _looks: Dictionary[String, Array] = {}
 ## A body per role, for the first look in `_looks`, being built or ready.
 var _reserve: Dictionary[String, EnemyBody] = {}
+## The resource cache uses weak references. Retain the warm model between
+## spawns, including when the last dog dies, only for this map.
+var _dog_scene: PackedScene
 var _stock_pending: bool = false
 const LOOKS_AHEAD: int = 2
 ## Men left to place in the pack being spawned, and where it came in
@@ -98,7 +101,7 @@ func _warm_up(roles: Array[String]) -> void:
 	for role: String in roles:
 		configs.append(enemy_config(role))
 	RoleWarmup.run(configs)
-	RoleWarmup.dog()
+	_dog_scene = RoleWarmup.dog()
 
 
 ## The squad every spawn joins, with cover sampled over `cover_regions`.
@@ -393,6 +396,7 @@ func _spawn_role(role: String, at: Vector3) -> void:
 ## An attack dog: it knows where the operative is (by scent) and comes straight in.
 func _spawn_dog(at: Vector3) -> AttackDog:
 	var d: AttackDog = AttackDog.new()
+	d.model_scene = _dog_scene
 	d.player = player
 	level.add_child(d)
 	var jit: Vector3 = at + Vector3(_rng.randf_range(-0.3, 0.3), 0.0, _rng.randf_range(-0.3, 0.3))

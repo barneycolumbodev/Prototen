@@ -103,12 +103,15 @@ func test_benchmark_report_reads_without_the_app() -> void:
 	var text: String = BenchFight.report_text(reports, "2026-12-22 12:00")
 	assert_string_contains(text, "RED TEAK CAMP")
 	assert_string_contains(text, "slowest 1 % 20.0 fps")
+	assert_string_contains(text, "1 of 3 frames over 33.4 ms")
 	assert_string_contains(text, "GPU 11.0 ms")
 	assert_string_contains(text, "memory 1.10 of 3.7 GB")
 	assert_string_contains(text, "heat every 10 s: ? moderate")
 	# Keep old reports readable, and show what this map actually drew.
 	r["render_scale"] = 0.725
+	r["reduced_detail"] = true
 	r["pipeline_compilations"] = {"draw": 2, "specialization": 8, "mesh": 4, "surface": 0, "canvas": 1}
 	text = BenchFight.report_text(reports, "2026-12-22 12:00")
 	assert_string_contains(text, "measured 3D scale 72.5 %")
+	assert_string_contains(text, "distant geometry reduced")
 	assert_string_contains(text, "2 at draw, 8 specialized")

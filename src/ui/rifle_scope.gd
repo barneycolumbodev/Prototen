@@ -129,6 +129,9 @@ func _take_up(config: RifleScopeConfig) -> void:
 		_view.positional_shadow_atlas_size = 0
 		add_child(_view)
 		_camera = Camera3D.new()
+		# _look copies the eye on a draw frame. A second interpolation
+		# would put the background behind the head on turns.
+		SmoothMotion.off(_camera)
 		_view.add_child(_camera)
 		_camera.make_current()
 		_blinder = MeshInstance3D.new()
