@@ -240,7 +240,7 @@ func _brief(spawner: RollingSpawner) -> void:
 
 
 func _start_game(survival_mode: bool = false) -> void:
-	await super._start_game(survival_mode)
+	super._start_game(survival_mode)
 	# The sea runs out to 2.6 km, where it meets the painted horizon.
 	player.camera().far = 2700.0
 	if "--demo=breach" in OS.get_cmdline_user_args():
