@@ -17,6 +17,42 @@ import bpy
 import numpy as np
 
 
+def weld_for_reduction(ob, tolerance=2e-5):
+    """Join glTF vertices split for UVs and normals before decimation.
+
+    Blender stores the UVs on the face corners. These stay split, but the
+    reducer can no longer pull the two sides of an edge apart.
+    """
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=tolerance)
+    bm.to_mesh(ob.data)
+    bm.free()
+    if ob.data.has_custom_normals:
+        with bpy.context.temp_override(object=ob, active_object=ob, selected_objects=[ob]):
+            bpy.ops.mesh.customdata_custom_splitnormals_clear()
+
+
+def discard_collapsed_fittings(ob):
+    """Decimation can flatten a tiny screw or lamp into two coincident
+    triangles. Drop only an isolated, double-sided triangle with no volume.
+    This leaves the normals and UVs of every real surface alone.
+    """
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    collapsed = [v for v in bm.verts if len(v.link_faces) == 2
+                 and len(v.link_faces[0].verts) == 3
+                 and set(v.link_faces[0].verts) == set(v.link_faces[1].verts)
+                 and all(len(u.link_faces) == 2 for u in v.link_faces[0].verts)]
+    if collapsed:
+        bmesh.ops.delete(bm, geom=collapsed, context="VERTS")
+        bm.to_mesh(ob.data)
+        ob.data.update()
+    bm.free()
+
+
 def unwrap(low, boost=None, angle_deg=60.0, margin=0.003, closeup=None):
     """Smart-UV-project `low`, scale islands of materials in `boost` (name -> factor), pack.
     `closeup(centre, normal, name)` gives a face its own factor on top: more for what sits against the eye."""
@@ -151,6 +187,45 @@ def bake_textures(high, low, materials, size, tex_dir, prefix, cage=0.0012, ray=
     return final
 
 
+def clean_low(ob, tolerance=2.e-7):
+    """Remove collapsed bevels and lock triangulation before projecting normals.
+
+    Never weld the whole object. Two parts can touch and still need to
+    move apart. Dissolving *edges* only merges already connected points.
+    """
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.dissolve_degenerate(bm, edges=list(bm.edges), dist=tolerance)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    bmesh.ops.dissolve_degenerate(bm, edges=list(bm.edges), dist=tolerance)
+    bm.to_mesh(ob.data)
+    bm.free()
+    ob.data.update()
+
+
+def separate_for_bake(ob, offsets, sign=1.0):
+    """Slide disconnected moving parts into their own lanes for projection.
+
+    offsets is indexed by the face attribute part_id. Pass those same
+    distances to bake_maps as spread to keep scan coordinates assembled.
+    """
+    me = ob.data
+    ids = np.empty(len(me.polygons), np.int32)
+    counts = np.empty_like(ids)
+    vertices = np.empty(len(me.loops), np.int32)
+    me.attributes["part_id"].data.foreach_get("value", ids)
+    me.polygons.foreach_get("loop_total", counts)
+    me.loops.foreach_get("vertex_index", vertices)
+    shifts = np.zeros(len(me.vertices), np.float32)
+    shifts[vertices] = np.repeat(np.asarray(offsets, np.float32)[ids], counts)
+    co = np.empty(3 * len(shifts), np.float32)
+    me.vertices.foreach_get("co", co)
+    co[1::3] += sign * shifts
+    me.vertices.foreach_set("co", co)
+    me.update()
+
+
 def bake_maps(high, low, materials, size, out_dir, spread=0.0, cage=0.0009, ray=0.0032, log=print):
     """Bakes what a finish needs to know about HIGH, as arrays for fieldwear.py: where each texel is on the gun,
     which way it faces, what it's made of, how sharp an edge or deep a corner it sits in, and the tangent normal.
@@ -206,13 +281,17 @@ def bake_maps(high, low, materials, size, out_dir, spread=0.0, cage=0.0009, ray=
             _restore(materials)
         _set_target(materials, img)
         scene.cycles.samples = samples
+        # Even Blender's EXTEND mixes neighbouring values. For positions and
+        # material ids this invents parts in the gutters. Let Surface._pad
+        # extend the finished colours and normals by nearest neighbour. Only
+        # the half-resolution AO needs a border before sampling it.
         bpy.ops.object.bake(type="NORMAL" if kind == "tan" else "EMIT", use_selected_to_active=True, cage_extrusion=cage,
-                            max_ray_distance=ray, margin=14, use_clear=True)
+                            max_ray_distance=ray, margin=4 if kind == "cav" else 0, margin_type="EXTEND", use_clear=True)
         a = _pixels(img).reshape(px, px, 4)[:, :, :3]
         if kind == "pos":
             seen = a[:, :, 0] > 0
             a = a - 4
-            if np.ndim(spread):
+            if not np.isscalar(spread):
                 stands = np.sort(np.asarray(list(spread) + [0.0], np.float32))
                 a[:, :, 1] -= stands[np.searchsorted((stands[1:] + stands[:-1]) / 2, a[:, :, 1])]
             elif spread:
@@ -230,15 +309,17 @@ def bake_maps(high, low, materials, size, out_dir, spread=0.0, cage=0.0009, ray=
 
 
 def bake_finished(high, low, materials, size, tex_dir, prefix, finish_py, maps, spread=0.0, cage=0.0012, ray=0.004,
-                  log=print):
+                  log=print, emission=True):
     """In place of bake_textures() for a gun with its own finish.py: bakes the maps into `maps`, runs the finish over
     them with the system Python (NumPy, SciPy, Pillow) and returns the same {key: image}. The maps stay, so the
     finish can be changed and run again on its own in about a minute (.claude/skills/graphize)."""
     import subprocess
     bake_maps(high, low, materials, size, maps, spread, cage, ray, log)
     subprocess.run(["python3", finish_py, "--maps", maps, "--out", tex_dir], check=True)
-    tex = {k: bpy.data.images.load(os.path.join(tex_dir, f"{prefix}_{k}.png"))
-           for k in ("basecolor", "orm", "normal", "emission")}
+    channels = ["basecolor", "orm", "normal"]
+    if emission:
+        channels.append("emission")
+    tex = {k: bpy.data.images.load(os.path.join(tex_dir, f"{prefix}_{k}.png")) for k in channels}
     for k in ("orm", "normal"):
         tex[k].colorspace_settings.name = "Non-Color"
     return tex

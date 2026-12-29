@@ -6,6 +6,13 @@ BodyColors repaints the arm, plates and lit collar live. Each blade's cutting he
 `blade_*` material names so the dynamic wet/dried blood-coating shader coats the head/blade
 with every hit, chop and wrench-out.
 
+The Plumb-style head is 188 mm poll to bit, wedged into 397 mm of curved
+hickory. The land just behind the cutting edge has been reground by hand.
+The triad's smaller hatchet has its own traced shape and uses the same finish.
+The cleaver has 230 mm of hammered carbon steel, 4 mm across the spine, a
+10.4 mm hanging hole and a turned hardwood grip between the ferrule and tang pin.
+Use --preview alone for fit. Adding --out bakes the weapon and previews that finish.
+
 Hand space (Blender): +X forward along forearm (and cutting edge out the front of the knuckles),
 +Y up out the thumb side (shaft/blade direction), +Z back of hand / -Z palm.
 Origin sits at the centre of the grip inside the fist.
@@ -13,11 +20,10 @@ Empties: `blade_base`, `blade_tip` (motion trail along cutting edge), `embed_poi
 
 Run:
   tools/blender.sh raw_assets/weapons/snatched/build_melee_fp.py --weapon axe \
-      --out assets/weapons/snatched/fire_axe_fp.gltf --preview /tmp/triad_up/fp_axe.png
+      --maps /tmp/axe_maps --out assets/weapons/snatched/fire_axe_fp.gltf --preview /tmp/triad_up/fp_axe.png
   tools/blender.sh raw_assets/weapons/snatched/build_melee_fp.py --weapon cleaver \
-      --out assets/weapons/snatched/cleaver_fp.gltf --preview /tmp/triad_up/fp_cleaver.png
+      --maps /tmp/cleaver_maps --out assets/weapons/snatched/cleaver_fp.gltf --preview /tmp/triad_up/fp_cleaver.png
 """
-import argparse
 import math
 import os
 import sys
@@ -30,14 +36,8 @@ import blade_finish  # noqa: E402
 import bmesh  # noqa: E402
 from mathutils import Matrix  # noqa: E402
 
-# Parse --weapon before K.init consumes standard args.
-argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-w_ap = argparse.ArgumentParser(add_help=False)
-w_ap.add_argument("--weapon", choices=("axe", "cleaver"), default="axe")
-w_args, rest = w_ap.parse_known_args(argv)
-if "--" in sys.argv:
-    sys.argv = sys.argv[:sys.argv.index("--") + 1] + rest
-
+HERE = os.path.dirname(os.path.abspath(__file__))
+w_args = blade_finish.options("axe", "cleaver")
 args = K.init(f"fp_{w_args.weapon}", 0, "0", views_default="fp,hero")
 
 # Blade materials start with `blade_` so the dynamic blood shader wraps them in Godot.
@@ -190,7 +190,7 @@ def build_fire_axe():
         pieces.append(K.piece(binding, "grip_tape", bevel=0.0009, segments=1))
 
     weapon = K.part("fire_axe", pieces, pivot=(HX, 0.0, HZ))
-    blade_finish.finish(weapon, w_args.weapon)
+    blade_finish.finish(weapon, "axe_fp", os.path.join(HERE, "finish.py"), args.out, w_args.maps)
     weapon.rotation_euler = (0.0, math.radians(-90.0), 0.0)
     K.parent(weapon, palm)
     base = K.empty("blade_base", (HX + 0.126, 0.212, HZ))
@@ -292,10 +292,12 @@ def build_cleaver():
     # Punch the iconic circular butcher's hanging hole near the top-front corner using a boolean cylinder.
     hole_cyl = hs.cyl_x("cleaver_hole_cut", 0.0052, HX - 0.012, HX + 0.012, verts=18, y=0.285, z=HZ + 0.002)
     hs.cut(blade, hole_cyl)
-    pieces.append(K.piece(blade, "blade_cleaver_dark", bevel=0.00024, segments=1, smooth=False))
+    # Keep a real 0.08 mm land at the apex. Two 0.24 mm bevels would meet
+    # across the full 0.48 mm edge and collapse the strip between them.
+    pieces.append(K.piece(blade, "blade_cleaver_dark", bevel=0.00020, segments=1, smooth=False))
 
     weapon = K.part("cleaver", pieces, pivot=(HX, 0.0, HZ))
-    blade_finish.finish(weapon, w_args.weapon)
+    blade_finish.finish(weapon, "cleaver_fp", os.path.join(HERE, "cleaver_finish.py"), args.out, w_args.maps)
     weapon.rotation_euler = (0.0, math.radians(-90.0), 0.0)
     K.parent(weapon, palm)
     base = K.empty("blade_base", (HX + 0.068, 0.082, HZ))

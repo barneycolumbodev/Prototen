@@ -66,7 +66,6 @@ func _ready() -> void:
 	_seed.resize(total)
 	_kind.resize(total)
 	_use.resize(total)
-	_birth.fill(-100.0)
 	var flat: QuadMesh = QuadMesh.new()
 	flat.size = Vector2(2.0, 2.0)
 	flat.orientation = PlaneMesh.FACE_Y
@@ -117,6 +116,10 @@ func clear() -> void:
 	_stains_until = -1.0
 	_last_poured = -10.0
 	_stream_glow = 0.0
+	# Keep one empty slot for warm(). Submit the rest only as they are
+	# used, keeping the same pool indices and transparent draw order.
+	_quads.multimesh.visible_instance_count = 1
+	_stains.multimesh.visible_instance_count = 1
 	_quads.visible = false
 	_stains.visible = false
 	_stream_light.visible = false
@@ -136,13 +139,15 @@ func _process(delta: float) -> void:
 	now += delta
 	_warm = maxi(_warm - 1, 0)
 	var fire: bool = Fx.enabled and (now < _until or _warm > 0)
-	if fire and not _quads.visible:
-		_match_picture()
-	_quads.visible = fire
+	if _quads.visible != fire:
+		if fire:
+			_match_picture()
+		_quads.visible = fire
 	if fire:
 		_mat.set_shader_parameter(&"now", now)
 	var ground: bool = Fx.enabled and (now < _stains_until or _warm > 0)
-	_stains.visible = ground
+	if _stains.visible != ground:
+		_stains.visible = ground
 	if ground:
 		_stain_mat.set_shader_parameter(&"now", now)
 	_update_lights(delta)
@@ -164,6 +169,8 @@ func _put(i: int, kind: Kind, at: Vector3, vel: Vector3, dim: Vector3, mov: Vect
 	var seed: float = _rng.randf()
 	_quads.multimesh.set_instance_transform(i, Transform3D(Basis(vel, dim, mov), at))
 	_quads.multimesh.set_instance_custom_data(i, Color(birth, seed, float(kind), life))
+	if i >= _quads.multimesh.visible_instance_count:
+		_quads.multimesh.visible_instance_count = i + 1
 	_birth[i] = birth
 	_life[i] = life
 	_uses += 1
@@ -195,6 +202,8 @@ func _ticket(i: int) -> int:
 func _set_life(i: int, life: float) -> void:
 	_life[i] = life
 	_quads.multimesh.set_instance_custom_data(i, Color(_birth[i], _seed[i], float(_kind[i]), life))
+	if i >= _quads.multimesh.visible_instance_count:
+		_quads.multimesh.visible_instance_count = i + 1
 	_until = maxf(_until, _birth[i] + life)
 
 
@@ -352,6 +361,8 @@ func _stain(p: FuelFire.Pool, lit_at: float, out_at: float) -> void:
 	var b: Basis = Basis(p.normal, float(p.fx) * 1.7) * ExplosionFx._flat_basis(p.normal, across, 1.0)
 	_stains.multimesh.set_instance_transform(p.fx, Transform3D(b, p.at + p.normal * (0.012 + 0.0004 * float(p.fx % 8))))
 	_stains.multimesh.set_instance_custom_data(p.fx, Color(born, fmod(float(p.fx) * 0.377, 1.0), lit_at, out_at))
+	if p.fx >= _stains.multimesh.visible_instance_count:
+		_stains.multimesh.visible_instance_count = p.fx + 1
 	_stains_until = maxf(_stains_until, minf(out_at, now + 200.0) + 26.0)
 
 
@@ -377,6 +388,10 @@ func _stand(p: FuelFire.Pool, fresh: bool) -> void:
 # ------------------------------------------------------------------ light
 
 func _update_lights(delta: float) -> void:
+	var owner_fire: FuelFire = get_parent() as FuelFire
+	var pools := owner_fire != null and owner_fire.lit_pools() > 0
+	if not pools and _stream_glow == 0.0 and _pool_light.light_energy == 0.0 and not _pool_light.visible:
+		return
 	_stream_glow = maxf(0.0, _stream_glow - delta * 5.0)
 	var flick: float = 0.86 + 0.09 * sin(now * 31.0) + 0.07 * sin(now * 53.0 + 1.3)
 	_stream_light.visible = _stream_glow > 0.01 and Fx.enabled
@@ -384,9 +399,8 @@ func _update_lights(delta: float) -> void:
 		_stream_light.global_position = _stream_light.global_position.lerp(_stream_at, clampf(delta * 14.0, 0.0, 1.0)) \
 				if _stream_light.global_position.distance_to(_stream_at) < 12.0 else _stream_at
 		_stream_light.light_energy = _light_energy.x * _stream_glow * flick
-	var owner_fire: FuelFire = get_parent() as FuelFire
 	var cam: Camera3D = get_viewport().get_camera_3d()
-	if owner_fire == null or owner_fire.lit_pools() == 0 or cam == null or not Fx.enabled:
+	if not pools or cam == null or not Fx.enabled:
 		_pool_light.light_energy = move_toward(_pool_light.light_energy, 0.0, delta * 12.0)
 		_pool_light.visible = _pool_light.light_energy > 0.02
 		return

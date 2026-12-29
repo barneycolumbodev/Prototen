@@ -35,91 +35,101 @@ void vertex() {
 	float seed = INSTANCE_CUSTOM.g;
 	float kind = INSTANCE_CUSTOM.b;
 	float life = max(INSTANCE_CUSTOM.a, 0.001);
-	float u = clamp(t / life, 0.0, 1.0);
-	vec3 vel = MODEL_MATRIX[0].xyz;
-	vec3 dim = MODEL_MATRIX[1].xyz;
-	vec3 mov = MODEL_MATRIX[2].xyz;
-	float k = max(mov.y, 0.001);
-	float e = exp(-k * max(t, 0.0));
-	vec3 p = MODEL_MATRIX[3].xyz + vel * (1.0 - e) / k + vec3(0.0, -0.5 * mov.x * t * t, 0.0);
-	vec3 v = vel * e + vec3(0.0, -mov.x * t, 0.0);
-	vec3 to_cam = CAMERA_POSITION_WORLD - p;
-	float dist = length(to_cam);
-	to_cam /= max(dist, 0.001);
-	vec2 q = VERTEX.xy;
 	v_uv = UV;
-	v_side = 0.0;
-	vec3 right = INV_VIEW_MATRIX[0].xyz;
-	vec3 up = INV_VIEW_MATRIX[1].xyz;
-	float size = mix(dim.x, dim.y, 1.0 - exp(-u * 2.6));
-	float opacity = 1.0;
-	float heat = 1.0;
-	float frame = 0.0;
-	if (kind < 0.5 || kind > 3.5) {
-		// The rod: a quad laid along the flight, growing with the distance flown.
-		size = mix(dim.x, dim.y, clamp(t / 0.9, 0.0, 1.0));
-		vec3 ax = normalize(v + vec3(0.0, 1e-4, 0.0));
-		vec3 side = cross(ax, to_cam);
-		float sl = length(side);
-		right = side / max(sl, 0.05);
-		// Seen end on, the streak shortens to a ball. Unlit fuel keeps its length
-		// nearly to the end: only so do its pieces join into one rope.
-		bool wet = kind > 3.5;
-		float turn = wet ? 0.05 : 0.3;
-		v_side = smoothstep(turn * 0.35, turn * 1.6, sl);
-		up = ax * (wet ? dim.z : mix(1.0, dim.z, clamp(sl * 1.4, 0.0, 1.0)));
-		if (sl < turn) {
-			up = mix(INV_VIEW_MATRIX[1].xyz, up, sl / turn);
-			right = mix(INV_VIEW_MATRIX[0].xyz, right, sl / turn);
-		}
-		// The early frames are a small lump: look at its middle only.
-		v_uv = vec2(0.5) + (UV - 0.5) * vec2(fract(seed * 9.0) > 0.5 ? -0.52 : 0.52, 0.5);
-		frame = 10.0 + mod(seed * 7.0 + t * 26.0, 12.0);
-		opacity = smoothstep(0.0, 0.03, t);
-		heat = mix(1.5, 1.15, clamp(t, 0.0, 1.0));
-	} else if (kind < 1.5) {
-		float a = seed * 6.2831 + mov.z * t;
-		vec3 r2 = right * cos(a) + up * sin(a);
-		up = up * cos(a) - right * sin(a);
-		right = r2;
-		frame = 4.0 + u * 58.0;
-		heat = 1.25;
-		opacity = smoothstep(0.0, 0.06, u);
-	} else if (kind < 2.5) {
-		float a = seed * 6.2831 + mov.z * t;
-		vec3 r2 = right * cos(a) + up * sin(a);
-		up = up * cos(a) - right * sin(a);
-		right = r2;
-		frame = 18.0 + u * 44.0;
-		opacity = smoothstep(0.0, 0.2, u) * (1.0 - smoothstep(0.35, 1.0, u));
-	} else {
-		// Standing fire: upright, turned to the camera, its foot on the pool.
-		float grow = smoothstep(0.0, 0.4, t) * smoothstep(0.0, 1.6, life - t);
-		right = normalize(cross(vec3(0.0, 1.0, 0.0), to_cam) + vec3(1e-4, 0.0, 0.0));
-		up = vec3(0.0, 1.0, 0.0);
-		size = dim.x * mix(0.35, 1.0, grow);
-		p.y += size * dim.z * 0.94;
-		up *= dim.z * mix(0.6, 1.0, grow);
-		if (fract(seed * 13.0) > 0.5) {
-			right = -right;
-		}
-		frame = mod(t * (24.0 + 6.0 * fract(seed * 5.0)) + seed * 64.0, 64.0);
-		heat = mix(0.8, 1.2, grow);
-		opacity = smoothstep(0.0, 0.12, grow);
-	}
-	// Close to the eye it thins out: no wall of fire on the lens.
-	opacity *= smoothstep(0.35, 0.95 + size * 0.5, dist);
-	if (t < 0.0 || t > life) {
-		size = 0.0;
-	}
-	vec3 world = p + (right * q.x + up * q.y) * size;
-	VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
-	v_cell = vec4(cell(frame).xy, cell(min(frame + 1.0, 63.0)).xy);
-	if (kind > 2.5 && kind < 3.5) {
-		v_cell.zw = cell(mod(frame + 1.0, 64.0)).xy;
-	}
-	v_info = vec4(kind, fract(frame), opacity, heat);
 	v_seed = seed;
+	v_side = 0.0;
+	if (t < 0.0 || t > life) {
+		// Keep the slot for reuse but skip the trajectory, billboarding
+		// and flipbook calculations outside its original lifetime.
+		VERTEX = vec3(0.0, 0.0, 10.0);
+		v_cell = vec4(0.0);
+		v_info = vec4(0.0);
+	} else {
+		float u = clamp(t / life, 0.0, 1.0);
+		vec3 vel = MODEL_MATRIX[0].xyz;
+		vec3 dim = MODEL_MATRIX[1].xyz;
+		vec3 mov = MODEL_MATRIX[2].xyz;
+		float k = max(mov.y, 0.001);
+		float e = exp(-k * max(t, 0.0));
+		vec3 p = MODEL_MATRIX[3].xyz + vel * (1.0 - e) / k + vec3(0.0, -0.5 * mov.x * t * t, 0.0);
+		vec3 v = vel * e + vec3(0.0, -mov.x * t, 0.0);
+		vec3 to_cam = CAMERA_POSITION_WORLD - p;
+		float dist = length(to_cam);
+		to_cam /= max(dist, 0.001);
+		vec2 q = VERTEX.xy;
+		vec3 right = INV_VIEW_MATRIX[0].xyz;
+		vec3 up = INV_VIEW_MATRIX[1].xyz;
+		float size = mix(dim.x, dim.y, 1.0 - exp(-u * 2.6));
+		float opacity = 1.0;
+		float heat = 1.0;
+		float frame = 0.0;
+		if (kind < 0.5 || kind > 3.5) {
+			// The rod: a quad laid along the flight, growing with the distance flown.
+			size = mix(dim.x, dim.y, clamp(t / 0.9, 0.0, 1.0));
+			vec3 ax = normalize(v + vec3(0.0, 1e-4, 0.0));
+			vec3 side = cross(ax, to_cam);
+			float sl = length(side);
+			right = side / max(sl, 0.05);
+			// Seen end on, the streak shortens to a ball. Unlit fuel keeps its length
+			// nearly to the end: only so do its pieces join into one rope.
+			bool wet = kind > 3.5;
+			float turn = wet ? 0.05 : 0.3;
+			v_side = smoothstep(turn * 0.35, turn * 1.6, sl);
+			up = ax * (wet ? dim.z : mix(1.0, dim.z, clamp(sl * 1.4, 0.0, 1.0)));
+			if (sl < turn) {
+				up = mix(INV_VIEW_MATRIX[1].xyz, up, sl / turn);
+				right = mix(INV_VIEW_MATRIX[0].xyz, right, sl / turn);
+			}
+			// The early frames are a small lump: look at its middle only.
+			v_uv = vec2(0.5) + (UV - 0.5) * vec2(fract(seed * 9.0) > 0.5 ? -0.52 : 0.52, 0.5);
+			frame = 10.0 + mod(seed * 7.0 + t * 26.0, 12.0);
+			opacity = smoothstep(0.0, 0.03, t);
+			heat = mix(1.5, 1.15, clamp(t, 0.0, 1.0));
+		} else if (kind < 1.5) {
+			float a = seed * 6.2831 + mov.z * t;
+			vec3 r2 = right * cos(a) + up * sin(a);
+			up = up * cos(a) - right * sin(a);
+			right = r2;
+			frame = 4.0 + u * 58.0;
+			heat = 1.25;
+			opacity = smoothstep(0.0, 0.06, u);
+		} else if (kind < 2.5) {
+			float a = seed * 6.2831 + mov.z * t;
+			vec3 r2 = right * cos(a) + up * sin(a);
+			up = up * cos(a) - right * sin(a);
+			right = r2;
+			frame = 18.0 + u * 44.0;
+			opacity = smoothstep(0.0, 0.2, u) * (1.0 - smoothstep(0.35, 1.0, u));
+		} else {
+			// Standing fire: upright, turned to the camera, its foot on the pool.
+			float grow = smoothstep(0.0, 0.4, t) * smoothstep(0.0, 1.6, life - t);
+			right = normalize(cross(vec3(0.0, 1.0, 0.0), to_cam) + vec3(1e-4, 0.0, 0.0));
+			up = vec3(0.0, 1.0, 0.0);
+			size = dim.x * mix(0.35, 1.0, grow);
+			p.y += size * dim.z * 0.94;
+			up *= dim.z * mix(0.6, 1.0, grow);
+			if (fract(seed * 13.0) > 0.5) {
+				right = -right;
+			}
+			frame = mod(t * (24.0 + 6.0 * fract(seed * 5.0)) + seed * 64.0, 64.0);
+			heat = mix(0.8, 1.2, grow);
+			opacity = smoothstep(0.0, 0.12, grow);
+		}
+		// Close to the eye it thins out: no wall of fire on the lens.
+		opacity *= smoothstep(0.35, 0.95 + size * 0.5, dist);
+		// All three paths premultiply by opacity. At zero the entire
+		// card would contribute nothing, even when it fills the screen.
+		if (opacity == 0.0) {
+			size = 0.0;
+		}
+		vec3 world = p + (right * q.x + up * q.y) * size;
+		VERTEX = (VIEW_MATRIX * vec4(world, 1.0)).xyz;
+		v_cell = vec4(cell(frame).xy, cell(min(frame + 1.0, 63.0)).xy);
+		if (kind > 2.5 && kind < 3.5) {
+			v_cell.zw = cell(mod(frame + 1.0, 64.0)).xy;
+		}
+		v_info = vec4(kind, fract(frame), opacity, heat);
+	}
 }
 
 // Colour of burning fuel by how much light it gives: red-black edges, deep

@@ -1349,3 +1349,22 @@ Design §4.7, §4.19. [The bow, before and after](previews/ironstave_sight_befor
 - **Every other gun, LT:** only its own sight. Does any gun still show you a crosshair while aiming? Say which.
 - **The flamethrower, LT:** it has no sights, so its crosshair now stays, like the SPAS-12's. Better, or take it away again?
 - Notes from the owner:
+
+## 2026-12-28 — Performance compared with build 482
+
+The update uses the regular GRAFT app. Keep the same picture settings, resolution and frame cap for both runs. The [cloud comparison](performance-optimization.md) covers loading, fights and image checks. Phone results are still open.
+
+- **Pause → Benchmark** runs all five maps in about nine minutes and copies the results. A cool start and the same graphics settings make the runs easier to compare.
+- **Busy fights** are the most useful check. Watch for pauses when several enemies arrive, the first limb comes off or the flamethrower fills the view. Compare aim movement and the appearance of rain, clothing, wounds and fire.
+
+## 2026-12-29 — Map fights with the weapon update
+
+The owner reported about 30 FPS and long frames during fights. [The full change list and cloud measurements](performance-map-fights.md) use PR #132 as the starting point, including the new weapon finishes and sights.
+
+- **Pause → Benchmark** runs a fight on each map and copies the report. Compare cool starts with the same cap, Auto setting and anti-aliasing. Look at slowest 1%, frames over 33.4 ms, GPU time, measured scale and the new distant geometry line. The first few seconds have a separate worst-frame reading.
+- **In a fight**, check the first corner with wet reflections, the next pack of dogs, several close kills and a quick change from the MP40 to the MG42. Watch for hesitation as a new model appears.
+- **Against the HK-09**, approach during the rail charge and watch the scanner dip and the saw unfold. The arm should track you smoothly even after a long fight.
+- **On Deep Water**, lead a squad towards the house and turn back. The men should keep closing in and change direction with you. One pursuit from the east used to stop more than 40 m short.
+- **With the AUG**, track someone while you turn and switch magnification. Check the world outside the scope for lag and watch the lanterns on the docks as you approach.
+- **While aiming**, check the Five-seveN triangle and the Lance dot over distant enemies. Watch for disappearing lights or sharp jumps in detail on the street, in the hotel, through the jungle, by the island house and across the ship's deck.
+- Phone results pending.

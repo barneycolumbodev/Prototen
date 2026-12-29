@@ -1,22 +1,24 @@
 #!/bin/bash
-# The 32 fixed views (docs/polish-plan.md A5): 4 maps x 8, tools/views/views.json.
-# Captures them with software Vulkan and measures contrast, edge detail and the
+# The 40 fixed views (docs/polish-plan.md A5): 5 maps x 8, tools/views/views.json.
+# Captures them with software Vulkan by default and measures contrast, edge detail and the
 # darkest and brightest 1 % (tools/views/measure.py).
 #
 # Usage: tools/views.sh <out_dir> [before_dir]
 #   before_dir  an earlier out_dir: prints the change and writes sheet.jpg
 #
 # Environment:
-#   MAPS="chinatown hotel jungle island"   only these maps
+#   MAPS="chinatown hotel jungle island freighter"   only these maps
 #   ONLY="pillars,marble"           only these views
 #   VIEWS=<json>                    another set of views
+#   METHOD=gl_compatibility         check the optional OpenGL renderer
+#   MAPS=chinatown VIEWS="$PWD/tools/views/combat.json"   weapons, HUD and fire
 #   ARGS="--glow"                   more arguments for the game
 #   SET="picture=1 anti_aliasing=0" Settings values for this capture only
 #   PROJECT=<dir>                   another checkout (it needs fixed_views.gd)
 #   VIEW_TIMEOUT=900                seconds per map
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-[ $# -ge 1 ] || { sed -n 2,18p "$0"; exit 2; }
+[ $# -ge 1 ] || { sed -n 2,19p "$0"; exit 2; }
 mkdir -p "$1"
 OUT="$(cd "$1" && pwd)"
 BEFORE="${2:-}"
@@ -25,16 +27,22 @@ VIEWS="${VIEWS:-$ROOT/tools/views/views.json}"
 GODOT="${GODOT:-godot}"
 LVP=/usr/share/vulkan/icd.d/lvp_icd.json
 [ -f "$LVP" ] && export VK_ICD_FILENAMES="$LVP"
+METHOD="${METHOD:-mobile}"
+driver=vulkan
+if [ "$METHOD" = gl_compatibility ]; then
+  driver=opengl3
+  export LIBGL_ALWAYS_SOFTWARE=1
+fi
 RES="${SHOT_RES:-1280x720}"
 cd "${PROJECT:-$ROOT}"
 extra=()
 [ -n "${ONLY:-}" ] && extra+=("--capture-only=$ONLY")
 for s in ${SET:-}; do extra+=("--set=$s"); done
 bad=0
-for map in ${MAPS:-chinatown hotel jungle island}; do
+for map in ${MAPS:-chinatown hotel jungle island freighter}; do
   log="$OUT/$map.log"
-  timeout "${VIEW_TIMEOUT:-900}" xvfb-run -a -s "-screen 0 ${RES}x24" \
-    "$GODOT" --rendering-method "${METHOD:-mobile}" --rendering-driver vulkan --resolution "$RES" \
+  timeout -k 10 "${VIEW_TIMEOUT:-900}" xvfb-run -a -s "-screen 0 ${RES}x24" \
+    env GRAFT_FIXED_FPS=30 "$GODOT" --rendering-method "$METHOD" --rendering-driver "$driver" --resolution "$RES" \
     --audio-driver Dummy --fixed-fps 30 "res://src/levels/$map/$map.tscn" -- \
     --capture-dir="$OUT" --capture-views="$VIEWS" "${extra[@]}" ${ARGS:-} >"$log" 2>&1 &
   pid=$!
@@ -48,7 +56,10 @@ for map in ${MAPS:-chinatown hotel jungle island}; do
   done
   wait $pid 2>/dev/null
   grep -E "capture: [0-9]+ views|SCRIPT ERROR|SHADER ERROR" "$log" | sort | uniq -c | head -12
-  grep -qE "capture: [0-9]+ views" "$log" || { echo "views: $map failed, see $log"; bad=1; }
+  if ! grep -qE "capture: [0-9]+ views" "$log" || grep -qE 'SCRIPT ERROR|SHADER ERROR' "$log"; then
+    echo "views: $map failed, see $log"
+    bad=1
+  fi
 done
 python3 "$ROOT/tools/views/measure.py" "$OUT" ${BEFORE:+--before "$BEFORE" --sheet "$OUT/sheet.jpg"} || bad=1
 exit $bad

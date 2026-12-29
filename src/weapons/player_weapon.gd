@@ -315,6 +315,7 @@ var _script_up: bool = false
 ## guns instantiated at once keeps weapon VRAM bounded on 4 GB phones.
 const MAX_RESIDENT_RIGS: int = 3
 var _loaded_rigs: Array[ViewmodelRig] = []
+var _sight_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, Ballistics.BULLET_MASK)
 ## The Clinch (docs/design.md §5.7c): the gun you had when it drew the sidearm
 ## (-1: none to go back to), how long you've been on your feet since, the
 ## last sidearm you used, and a faster draw for the Clinch's own swaps.
@@ -1030,10 +1031,9 @@ func _check_enemy() -> void:
 		over_enemy = false
 		return
 	var from: Vector3 = cam.global_position
-	var to: Vector3 = from + aim_forward() * minf(round_data().max_range, 400.0)
-	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(from, to, Ballistics.BULLET_MASK)
-	q.collide_with_areas = false
-	var res: Dictionary = cam.get_world_3d().direct_space_state.intersect_ray(q)
+	_sight_ray.from = from
+	_sight_ray.to = from + aim_forward() * minf(round_data().max_range, 400.0)
+	var res: Dictionary = cam.get_world_3d().direct_space_state.intersect_ray(_sight_ray)
 	over_enemy = false
 	if res.is_empty():
 		return
@@ -1410,12 +1410,19 @@ func strained(power: float) -> float:
 ## stat: base carry ÷ carry, so TL-3 (+25 kg) takes off ~40 % and the DL-1
 ## frame (+55 kg) ~60 %.
 func carry_scale(scale: float) -> float:
-	if _player == null or _player.body == null or is_equal_approx(scale, 1.0):
+	if _player == null or _player.body == null or scale >= 1.0:
 		return scale
-	if scale > 1.0:
+	return _loaded_scale(scale, _carry_ratio(), strained(data.strain_carry))
+
+
+func _carry_ratio() -> float:
+	return clampf(_player.body.frame.carry_kg / maxf(_player.body.stat(&"carry_kg"), 1.0), 0.0, 2.0)
+
+
+static func _loaded_scale(scale: float, ratio: float, effort: float) -> float:
+	if scale >= 1.0 or is_equal_approx(scale, 1.0):
 		return scale  # a light gun's gift, not a load the body can shrink
-	var k: float = clampf(_player.body.frame.carry_kg / maxf(_player.body.stat(&"carry_kg"), 1.0), 0.0, 2.0)
-	return clampf(1.0 - (1.0 - scale) * k * strained(data.strain_carry), 0.1, 1.0)
+	return clampf(1.0 - (1.0 - scale) * ratio * effort, 0.1, 1.0)
 
 
 ## Re-reads tuning that springs cache (call after editing `data` live).
@@ -1522,14 +1529,23 @@ func _feed_stowed(delta: float) -> void:
 			_powered_feed(s, rounds)
 
 
+## Walk the slots directly. Changing builds swaps the slot and its alt,
+## so this also covers the put-away build without rebuilding all_builds().
+func _idle_holstered(delta: float, drawn: Slot) -> void:
+	for s: Slot in slots:
+		if s != drawn:
+			s.mechanism.idle(delta)
+		if s.alt:
+			s.alt.mechanism.idle(delta)
+
+
 func _physics_process(delta: float) -> void:
 	# The gun runs in the player's time (faster than the world while dilated).
 	delta *= TimeControl.player_boost()
 	_feed_stowed(delta)
 	if _melee_stowed:
 		# A snatched melee weapon owns RT & LT; holstered firearms keep idling cleanly.
-		for s: Slot in all_builds():
-			s.mechanism.idle(delta)
+		_idle_holstered(delta, null)
 		trigger_held = false
 		aim_held = false
 		ads = 0.0
@@ -1700,9 +1716,7 @@ func _physics_process(delta: float) -> void:
 
 	# Holstered guns keep recharging and cooling.
 	var out: Slot = active_slot()
-	for s: Slot in all_builds():
-		if s != out:
-			s.mechanism.idle(delta)
+	_idle_holstered(delta, out)
 	var before: int = mechanism.loaded()
 	if data.underbarrel:
 		mechanism.under_control = recoil_scale() / sqrt(maxf(usable_strength(), 0.1))
@@ -1787,7 +1801,8 @@ func _update_spread(r: WeaponData, powered: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	delta *= TimeControl.player_boost()
+	var boost := TimeControl.player_boost()
+	delta *= boost
 	_update_wheel()
 	# Camera recoil always steps so melee strikes & snatch catches kick the view smoothly.
 	cam_recoil.step(delta)
@@ -1808,39 +1823,55 @@ func _process(delta: float) -> void:
 		if smoke:
 			smoke.follow(Vector3.INF, delta)
 		return
-	enemy_amount = move_toward(enemy_amount, 1.0 if over_enemy else 0.0, TimeControl.real_delta(delta / TimeControl.player_boost()) / 0.06)
+	enemy_amount = move_toward(enemy_amount, 1.0 if over_enemy else 0.0, TimeControl.real_delta(delta / boost) / 0.06)
+	# The wheel has settled this frame's active build, including any
+	# snatched gun. Resolve its getters once for all the pose updates.
+	var s := active_slot()
+	var d := s.data
+	var gun := s.mechanism
 	var a: float = ads_visual()
 	var optic: bool = optic_on()
-	var fov: float = data.optic_fov_scale if optic else data.ads_fov_scale
+	var fov: float = d.optic_fov_scale if optic else d.ads_fov_scale
 	# Let the last pair recoil together until the next round is ready.
-	var finishing_pair: bool = mechanism.state == GunMechanism.State.CYCLING \
-			and mechanism.last_shot_rounds == 2 and rig().offhand and rig().offhand.visible \
+	var finishing_pair: bool = gun.state == GunMechanism.State.CYCLING \
+			and gun.last_shot_rounds == 2 and s.rig.offhand and s.rig.offhand.visible \
 			and _support_free() and not is_switching()
 	var paired: bool = akimbo_active() or finishing_pair
 	if paired:
-		fov = data.akimbo_fov_scale
-	var sens: float = data.optic_sensitivity if optic else data.ads_sensitivity
+		fov = d.akimbo_fov_scale
+	var sens: float = d.optic_sensitivity if optic else d.ads_sensitivity
 	var shoulder: float = a
 	var zoom: float = 1.0
 	var look: float = lerpf(1.0, sens * fov, a)
 	_player.fov_scale = lerpf(1.0, fov, a)
-	if optic and data.optic_magnification > 0.0:
+	if optic and d.optic_magnification > 0.0:
 		# Shoulder the gun first. Interpolate in log magnification so apparent
 		# image speed eases in and out, even if LT reverses partway through.
 		shoulder = smoothstep(0.0, 0.75, ads)
-		if data.rifle_scope:
-			var lever: Slot = active_slot()
-			lever.scope_lever = move_toward(lever.scope_lever, lever.scope_stop, delta / data.rifle_scope.throw_time)
+		if d.rifle_scope:
+			s.scope_lever = move_toward(s.scope_lever, s.scope_stop, delta / d.rifle_scope.throw_time)
 		zoom = pow(optic_power(), 0.12 * a + 0.88 * smoothstep(0.43, 1.0, ads))
 		var half: float = deg_to_rad(Settings.vertical_fov) * 0.5
 		_player.fov_scale = atan(tan(half) / zoom) / half
 		look = lerpf(1.0, sens, a) / zoom
-	_player.look_scale = look * carry_scale(data.carry_turn_scale)
-	_player.move_scale = lerpf(1.0, data.ads_move_speed, a) * carry_scale(data.carry_speed_scale)
-	if data.bow:
-		_player.move_scale *= lerpf(1.0, data.bow.draw_move_scale, bow.amount)
-	_player.sprint_scale = carry_scale(data.carry_sprint_scale)
-	_player.jump_scale = carry_scale(data.carry_jump_scale)
+	# Carry and strain are the same for all four handling penalties.
+	var turn := d.carry_turn_scale
+	var speed := d.carry_speed_scale
+	var sprint := d.carry_sprint_scale
+	var jump := d.carry_jump_scale
+	if _player.body and minf(minf(turn, speed), minf(sprint, jump)) < 1.0:
+		var load_ratio := _carry_ratio()
+		var effort := strained(d.strain_carry)
+		turn = _loaded_scale(turn, load_ratio, effort)
+		speed = _loaded_scale(speed, load_ratio, effort)
+		sprint = _loaded_scale(sprint, load_ratio, effort)
+		jump = _loaded_scale(jump, load_ratio, effort)
+	_player.look_scale = look * turn
+	_player.move_scale = lerpf(1.0, d.ads_move_speed, a) * speed
+	if d.bow:
+		_player.move_scale *= lerpf(1.0, d.bow.draw_move_scale, bow.amount)
+	_player.sprint_scale = sprint
+	_player.jump_scale = jump
 	if _player.aim_assist:
 		_player.aim_assist.ads = a
 		_player.aim_assist.angular_scale = 1.0 / zoom
@@ -1852,12 +1883,11 @@ func _process(delta: float) -> void:
 		pose = 2
 	elif _player.is_sprinting() and not firing_on_the_run():
 		pose = 1
-	var s: Slot = active_slot()
 	_player.view_steady = a
 	# A gun too heavy for the arms swings wider and shakes when held up (docs/design.md §4.15).
-	s.motion.weight = strained(data.strain_sway)
+	s.motion.weight = strained(d.strain_sway)
 	s.motion.motion_scale = Settings.motion_scale()
-	s.motion.tremor_deg = data.strain_tremor_deg * clampf(strain() - 0.85, 0.0, 2.0) * lerpf(0.55, 1.0, a)
+	s.motion.tremor_deg = d.strain_tremor_deg * clampf(strain() - 0.85, 0.0, 2.0) * lerpf(0.55, 1.0, a)
 	s.motion.update(delta, a, _player.look_velocity, _move_fraction(), _player.is_on_floor(), pose, _player.gait)
 	# The Clinch's over-the-shoulder stance (docs/design.md §5.7c): from the hip
 	# the sidearm is pushed out over his right shoulder, part of the way to the
@@ -1869,38 +1899,38 @@ func _process(delta: float) -> void:
 	# The sight transform and aim ray are unchanged.
 	if not paired and _player.pitch < -1.0:
 		hip_x.origin.x += _player.body_config.look_down_outset * smoothstep(1.0, 1.5, -_player.pitch)
-	if h_e > 0.001 and data.sidearm:
+	if h_e > 0.001 and d.sidearm:
 		var cc: ClinchConfig = _player.clinch.cfg
 		hip_x = s.hip_xform.interpolate_with(s.ads_xform, cc.shield_ads_share * h_e)
 		hip_x.origin += cc.shield_gun_offset * h_e
-		var g_piv: Vector3 = data.grip_pivot
+		var g_piv: Vector3 = d.grip_pivot
 		hip_x = hip_x * Transform3D(Basis(), g_piv) * Transform3D(Basis.from_euler(cc.shield_gun_rot_deg * (PI / 180.0) * h_e), Vector3.ZERO) * Transform3D(Basis(), -g_piv)
 	var aim_x: Transform3D = s.optic_xform if optic else s.ads_xform
 	if paired:
-		hip_x.origin += data.akimbo_hip_offset
-		aim_x.origin += data.akimbo_aim_offset
-	if data.underbarrel and mechanism.under_cant > 0.0:
+		hip_x.origin += d.akimbo_hip_offset
+		aim_x.origin += d.akimbo_aim_offset
+	if d.underbarrel and gun.under_cant > 0.0:
 		# Roll around the view axis for ADS, around the grip at the hip.
-		var k: float = smoothstep(0.0, 1.0, mechanism.under_cant)
-		var offset: Vector3 = data.underbarrel.ads_eye_position
+		var k: float = smoothstep(0.0, 1.0, gun.under_cant)
+		var offset: Vector3 = d.underbarrel.ads_eye_position
 		var angle: float = atan2(-offset.z, offset.y)
-		var bead: Transform3D = Transform3D(Basis(Vector3.BACK, -angle), Vector3.ZERO) * ads_transform(data.underbarrel)
+		var bead: Transform3D = Transform3D(Basis(Vector3.BACK, -angle), Vector3.ZERO) * ads_transform(d.underbarrel)
 		aim_x = aim_x.interpolate_with(bead, k)
 		var roll: Basis = Basis(Vector3.RIGHT, angle * k)
-		hip_x *= Transform3D(roll, data.grip_pivot - roll * data.grip_pivot)
-	if data.bow:
+		hip_x *= Transform3D(roll, d.grip_pivot - roll * d.grip_pivot)
+	if d.bow:
 		# Leaned over at the hip, all but upright at the eye, turning about the arrow or the sight line.
-		hip_x.origin += data.bow.draw_shift * bow.amount
-		hip_x *= Transform3D(Basis(Vector3.RIGHT, deg_to_rad(data.bow.hip_cant_deg)), Vector3.ZERO)
-		var lean: Basis = Basis(Vector3.RIGHT, deg_to_rad(data.bow.aim_cant_deg))
-		var line: Vector3 = data.ads_look_target
+		hip_x.origin += d.bow.draw_shift * bow.amount
+		hip_x *= Transform3D(Basis(Vector3.RIGHT, deg_to_rad(d.bow.hip_cant_deg)), Vector3.ZERO)
+		var lean: Basis = Basis(Vector3.RIGHT, deg_to_rad(d.bow.aim_cant_deg))
+		var line: Vector3 = d.ads_look_target
 		aim_x *= Transform3D(lean, line - lean * line)
 	s.rig.transform = s.motion.compose(hip_x, aim_x, shoulder)
-	if mechanism.recovery_left > 0.0:
+	if gun.recovery_left > 0.0:
 		# Pitch in camera space so the canted gun kicks up and unwinds together.
-		var lift: float = mechanism.under_lift()
-		var sub: WeaponData = data.underbarrel
-		var pivot: Vector3 = s.rig.transform * data.grip_pivot
+		var lift: float = gun.under_lift()
+		var sub: WeaponData = d.underbarrel
+		var pivot: Vector3 = s.rig.transform * d.grip_pivot
 		var flip: Basis = Basis.from_euler(Vector3(sub.vm_flip_deg, 0.0, sub.vm_flip_roll_deg) * deg_to_rad(lift))
 		s.rig.transform = Transform3D(flip, pivot - flip * pivot + sub.vm_flip_offset * lift) * s.rig.transform
 	var away: float = _player.melee.gun_away() if _player.melee else 0.0
@@ -1911,15 +1941,15 @@ func _process(delta: float) -> void:
 		s.rig.transform.origin += mc.gun_away_offset * away + Vector3.DOWN * mc.gun_away_drop * away * away * away
 	if h_e > 0.001 and _player.clinch:
 		var cc2: ClinchConfig = _player.clinch.cfg
-		if is_reloading() and data.sidearm:
+		if is_reloading() and d.sidearm:
 			# One hand on his neck: the sidearm dips under his shoulder to reload.
-			var rp: float = mechanism.reload_progress()
+			var rp: float = gun.reload_progress()
 			var dip: float = clampf(minf(rp / 0.15, (1.0 - rp) / 0.2), 0.0, 1.0) * h_e
 			dip = dip * dip * (3.0 - 2.0 * dip)
 			s.rig.transform.basis = Basis.from_euler(cc2.reload_dip_rot_deg * (PI / 180.0) * dip) * s.rig.transform.basis
 			s.rig.transform.origin += cc2.reload_dip_offset * dip
 		var jam: float = _player.clinch.jam_amount()
-		if jam > 0.001 and data.grenade:
+		if jam > 0.001 and d.grenade:
 			# The M32's muzzle jammed into his back.
 			var j_e: float = jam * jam * (3.0 - 2.0 * jam)
 			s.rig.transform.basis = Basis.from_euler(cc2.grenade_jam_rot_deg * (PI / 180.0) * j_e) * s.rig.transform.basis
@@ -1940,70 +1970,70 @@ func _process(delta: float) -> void:
 		if dive > 0.001:
 			var d_e: float = dive * dive * (3.0 - 2.0 * dive)
 			var cant_k: float = 1.0
-			if data.weapon_class == WeaponData.WeaponClass.HEAVY:
+			if d.weapon_class == WeaponData.WeaponClass.HEAVY:
 				cant_k = 0.6
-			elif data.weapon_class == WeaponData.WeaponClass.RIFLE or data.weapon_class == WeaponData.WeaponClass.SHOTGUN:
+			elif d.weapon_class == WeaponData.WeaponClass.RIFLE or d.weapon_class == WeaponData.WeaponClass.SHOTGUN:
 				cant_k = 0.78
 			var cant_rad: float = -deg_to_rad(dk_cfg.dive_cant_deg * cant_k) * _player.dive_roll_sign() * d_e
-			var piv: Vector3 = data.grip_pivot
+			var piv: Vector3 = d.grip_pivot
 			var cant_x: Transform3D = Transform3D(Basis(), piv) * Transform3D(Basis(Vector3.RIGHT, cant_rad), Vector3.ZERO) * Transform3D(Basis(), -piv)
 			s.rig.transform = s.rig.transform * cant_x
 			s.rig.transform.origin += dk_cfg.dive_offset * d_e
 	if paired:
-		s.rig.show_offhand(delta, data)
+		s.rig.show_offhand(delta, d)
 	else:
 		s.rig.hide_offhand()
 		var wrist := _player.augments and _player.augments.switchback and _player.augments.switchback.feedback.show_arm()
-		s.rig.set_support_hidden(wrist or hand_k > 0.05 or (data.akimbo and not _player.hand_free(&"left", self)))
-	s.rig.set_slide(s.motion.slide * data.slide_travel)
-	if data.barrel_travel > 0.0:
+		s.rig.set_support_hidden(wrist or hand_k > 0.05 or (d.akimbo and not _player.hand_free(&"left", self)))
+	s.rig.set_slide(s.motion.slide * d.slide_travel)
+	if d.barrel_travel > 0.0:
 		s.rig.set_bolt(s.motion.barrel_back())
-	if data.charging_handle_travel > 0.0:
+	if d.charging_handle_travel > 0.0:
 		# Follow the bolt into lock-back and home again. On an ordinary
 		# shot this non-reciprocating handle stays in its forward notch.
-		var back := data.charging_handle_travel * s.motion.slide
+		var back := d.charging_handle_travel * s.motion.slide
 		s.rig.set_charging_handle(back if s.motion.slide_locked() else minf(back, s.rig.charging_handle_back()))
 	s.rig.set_aimed(a)
-	if data.underbarrel:
-		s.rig.set_reticle_visible(mechanism.under_cant < 0.15 and a > 0.62)
+	if d.underbarrel:
+		s.rig.set_reticle_visible(gun.under_cant < 0.15 and a > 0.62)
 		s.rig.set_reticle_color(Color(1.0, 0.055, 0.025))
-		var lamp: Color = data.glow_hot_color if mechanism.under_selected else data.glow_color
-		s.rig.set_glow(lamp, data.glow_energy.x if mechanism.under_reload > 0.0 else data.glow_energy.y)
+		var lamp: Color = d.glow_hot_color if gun.under_selected else d.glow_color
+		s.rig.set_glow(lamp, d.glow_energy.x if gun.under_reload > 0.0 else d.glow_energy.y)
 	else:
-		s.rig.set_reticle_color(ReticleStyle.color(enemy_amount))
+		s.rig.set_reticle_target(enemy_amount)
 	if s.rig.has_part(&"holo"):
-		var full: float = float(mechanism.magazine) / float(maxi(data.magazine_size, 1))
-		s.rig.set_holo(mechanism.magazine, data.magazine_size, mechanism.chambered, a, enemy_amount, clampf(1.0 - _since_shot / 0.14, 0.0, 1.0))
-		s.rig.set_pips(ceili(full * 4.0), data.glow_hot_color if full <= 0.25 else data.glow_color)
-	if data.slide_slam:
+		var full: float = float(gun.magazine) / float(maxi(d.magazine_size, 1))
+		s.rig.set_holo(gun.magazine, d.magazine_size, gun.chambered, a, enemy_amount, clampf(1.0 - _since_shot / 0.14, 0.0, 1.0))
+		s.rig.set_pips(ceili(full * 4.0), d.glow_hot_color if full <= 0.25 else d.glow_color)
+	if d.slide_slam:
 		if s.motion.slide_hit_rear:
 			_play(&"back", -3.0)
-			s.motion.jolt(Vector3(0, 0.001, data.slam_rear.x), Vector3(-data.slam_rear.z, 0, data.slam_rear.y))
-			_player.add_shake(data.slam_shake)
-			if data.eject_at_rear:
+			s.motion.jolt(Vector3(0, 0.001, d.slam_rear.x), Vector3(-d.slam_rear.z, 0, d.slam_rear.y))
+			_player.add_shake(d.slam_shake)
+			if d.eject_at_rear:
 				_eject_waiting()
 		if s.motion.slide_hit_front:
 			_play(&"slam", -2.0)
-			s.motion.jolt(Vector3(0, -0.001, -data.slam_home.x), Vector3(data.slam_home.z, 0, -data.slam_home.y))
-			_player.add_shake(data.slam_shake)
-			_rumble(data.rumble_slam)
-	if data.is_rail():
+			s.motion.jolt(Vector3(0, -0.001, -d.slam_home.x), Vector3(d.slam_home.z, 0, -d.slam_home.y))
+			_player.add_shake(d.slam_shake)
+			_rumble(d.rumble_slam)
+	if d.is_rail():
 		_update_rail_visuals(delta, s)
 	if has_shell_types():
 		var shown: AmmoData = s.ammo(_shown_ammo())
 		s.rig.set_optic(shown.use_optic)
 		s.rig.set_shell_color(shown.hull())
 		s.rig.set_scoped(scope_amount() > 0.5)
-	elif data.integral_optic:
+	elif d.integral_optic:
 		s.rig.set_scoped(scope_amount() > 0.5)
-	elif data.shotshell:  # one load and no slugs (a stolen Saiga-12K): no scope on it
+	elif d.shotshell:  # one load and no slugs (a stolen Saiga-12K): no scope on it
 		s.rig.set_optic(false)
-		s.rig.set_shell_color(data.hull_color)
+		s.rig.set_shell_color(d.hull_color)
 	if s.rig.has_part(&"mag_rounds"):
-		s.rig.set_mag_rounds(_rounds_in_view(), data.magazine_size, data.mag_arc_center, data.mag_follower_step_deg)
-	if not is_zero_approx(data.cover_open_deg):
-		var cover: float = s.rig.reload_motion.cover_open(mechanism)
-		s.rig.set_cover_open(cover * data.cover_open_deg, data.cover_hinge)
+		s.rig.set_mag_rounds(_rounds_in_view(), d.magazine_size, d.mag_arc_center, d.mag_follower_step_deg)
+	if not is_zero_approx(d.cover_open_deg):
+		var cover: float = s.rig.reload_motion.cover_open(gun)
+		s.rig.set_cover_open(cover * d.cover_open_deg, d.cover_hinge)
 		if cover > 0.5:
 			_cover_closed_sound = false
 		elif not _cover_closed_sound and is_reloading():
@@ -2011,25 +2041,25 @@ func _process(delta: float) -> void:
 			_play(&"slide_release")
 			s.motion.jolt(Vector3(0, -0.006, 0.004), Vector3(-2, 0, -3))
 			_rumble(Vector3(0.3, 0.35, 0.08))
-	if data.belt_jiggle > 0.0:
+	if d.belt_jiggle > 0.0:
 		_belt_shake.step(delta)
 		s.rig.set_belt_offset(_belt_shake.value)
-	if data.cylinder_chambers > 0:
+	if d.cylinder_chambers > 0:
 		_update_cylinder(delta, s)
-	if data.lever_action:
+	if d.lever_action:
 		_update_lever(delta, s)
-	elif data.pump_action:
+	elif d.pump_action:
 		_update_pump(delta, s)
-	if data.plasma:
+	if d.plasma:
 		_update_plasma(delta, s)
-	if data.bow:
+	if d.bow:
 		# A change of carry pose leaves both limbs locked open.
 		bow.frame(delta, s, is_switching() or stowed)
-	if data.fuel:
+	if d.fuel:
 		_update_hose(delta, s)
 	elif _hose:
 		_hose.shut()
-	s.rig.update_reload(mechanism, delta, h_e)
+	s.rig.update_reload(gun, delta, h_e)
 	_update_laser(s)
 	_update_smoke(delta, s)
 

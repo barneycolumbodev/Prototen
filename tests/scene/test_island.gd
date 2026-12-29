@@ -76,6 +76,24 @@ func test_it_builds_and_every_place_can_be_reached() -> void:
 		assert_gt(h.ways_in.size(), 1, "%s has a way out as well as a way in" % h.name)
 
 
+func test_repeated_orders_follow_one_route_past_the_raised_strip() -> void:
+	await NavWait.ready(map)
+	# A pursuit from the east used to stop 44 m short. The nearest
+	# surface to the target was a narrow strip with no way onto it.
+	var man := _man(Vector3(23.56, 3.0, -28.23))
+	await wait_physics_frames(2)
+	var goal := Vector3(-16.11, 3.7, -5.95)
+	man._go(goal)
+	assert_lt(man.nav.get_final_position().distance_to(goal), 2.0)
+	watch_signals(man.nav)
+	man._go(goal)
+	man.nav.get_next_path_position()
+	assert_signal_not_emitted(man.nav, "path_changed")
+	man._go(map.player_start)
+	assert_lt(man.nav.get_final_position().distance_to(map.player_start), 1.5)
+	assert_signal_emitted(man.nav, "path_changed")
+
+
 func test_a_door_hides_you_and_eases_open_and_shut() -> void:
 	var d: BreachDoor = _front_door()
 	var space: PhysicsDirectSpaceState3D = map.get_world_3d().direct_space_state

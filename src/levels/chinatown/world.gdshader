@@ -50,7 +50,13 @@ vec2 ripples(vec2 p, float t) {
 		float ph = fract(t * 0.9 + h.r);
 		vec2 d = f - c * 0.6;
 		float r = length(d);
-		float ring = sin((r - ph * 0.45) * 60.0) * (1.0 - smoothstep(0.0, 0.08, abs(r - ph * 0.45))) * (1.0 - ph);
+		// Outside the ring smoothstep is 1. Skip the sine and the
+		// normalization where their contribution is exactly zero.
+		float offset = r - ph * 0.45;
+		if (abs(offset) > 0.08) {
+			continue;
+		}
+		float ring = sin(offset * 60.0) * (1.0 - smoothstep(0.0, 0.08, abs(offset))) * (1.0 - ph);
 		acc += d / (r + 1e-4) * ring;
 	}
 	return acc * 0.18;
@@ -105,11 +111,14 @@ void fragment() {
 	float micro_ao = mix(1.0, orm.r, 0.85);
 	// Broken reflection of the overcast sky between light probes. Keep
 	// it on the shallow, wet ground and let the dry patches interrupt it.
-	float grazing = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
-	float sheen = up * wet * (0.16 + 0.84 * puddle) * grazing * grazing;
-	// Pick up the hue of the nearest baked light in the specular lobe.
-	vec3 pool = lm / (lm + 0.8);
-	vec3 sky = (vec3(0.026, 0.044, 0.072) + pool * 0.065) * sheen * micro_ao;
+	vec3 sky = vec3(0.0);
+	if (up * wet != 0.0) {
+		float grazing = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+		float sheen = up * wet * (0.16 + 0.84 * puddle) * grazing * grazing;
+		// Pick up the hue of the nearest baked light in the specular lobe.
+		vec3 pool = lm / (lm + 0.8);
+		sky = (vec3(0.026, 0.044, 0.072) + pool * 0.065) * sheen * micro_ao;
+	}
 
 	ALBEDO = alb;
 	ROUGHNESS = rough;

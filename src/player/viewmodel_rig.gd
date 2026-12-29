@@ -14,7 +14,7 @@ extends Node3D
 ##   `stock`    hidden while aiming (it would sit against the cheek, filling the screen)
 ##   `vent`     lifts (+Y) while a railgun vents heat
 ##   `glow`     emissive faces; their colour and brightness are set live (charge, heat)
-##   `lens`     optic glass: gets a transparent, slightly reflective material
+##   `lens`     optic glass, including reflex marks projected on a single pane
 ##   `reticle`  a projected optic reticle: self-lit, coloured like every
 ##              reticle (seaglass, crimson over an enemy; ReticleStyle)
 ##   `holo`     a holographic sight's plate: the reticle is drawn at infinity
@@ -50,7 +50,8 @@ var _loaded: bool = false
 ## Only the most recent wheel choice needs its uninstantiated scenes.
 ## Hold them on that rig so leaving the map also releases the preview.
 static var _preview: WeakRef
-var _prefetched: Dictionary[String, PackedScene] = {}
+var _prefetched: Dictionary[String, Resource] = {}
+var _arm_mask: String = ""
 var _model_nodes: Array[Node] = []
 var _display := Transform3D.IDENTITY
 var _rim: ShaderMaterial
@@ -74,6 +75,7 @@ var _needle: Node3D
 var _glow_mat: StandardMaterial3D
 var _rail_lamps: ShaderMaterial
 var _lens: GeometryInstance3D
+var _reflex: ShaderMaterial
 var _reticle: GeometryInstance3D
 var _reticle_mat: StandardMaterial3D
 var _holo: GeometryInstance3D
@@ -170,8 +172,8 @@ func is_loaded() -> bool:
 	return _loaded
 
 
-## Starts loading the gun and arm glTFs on a worker thread (called while the
-## previous gun holsters so switching incurs no main-thread load hitch).
+## Start the gun, arm and paint mask together while the previous gun holsters.
+## The mask is bound by BodyColors, so the glTF loader won't request it.
 func preload_async() -> void:
 	var previous: ViewmodelRig = _preview.get_ref() if _preview else null
 	if previous != self:
@@ -181,16 +183,22 @@ func preload_async() -> void:
 	if _loaded or not is_inside_tree():
 		return
 	for p: String in model_paths:
-		if not p.is_empty() and not ResourceLoader.has_cached(p) \
-				and ResourceLoader.load_threaded_get_status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			_prefetch_scene(get_tree(), p)
+		if p.is_empty():
+			continue
+		_prefetch_asset(get_tree(), p)
+		if _pending_colors and p.get_file().begins_with("fp_arms"):
+			_arm_mask = p.get_base_dir().path_join("textures/%s_regions.png" % p.get_file().get_basename())
+			if ResourceLoader.exists(_arm_mask):
+				_prefetch_asset(get_tree(), _arm_mask)
 
 
 ## Every successful threaded request must be collected, even if the player
 ## skips past it or changes maps before it finishes. Poll from the tree so
 ## an outgoing rig cannot strand the job. A fast switch may already have
 ## collected it synchronously in ensure_loaded().
-static func _prefetch_scene(tree: SceneTree, path: String) -> void:
+static func _prefetch_asset(tree: SceneTree, path: String) -> void:
+	if ResourceLoader.has_cached(path) or ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		return
 	if ResourceLoader.load_threaded_request(path) != OK:
 		return
 	var status: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(path)
@@ -199,10 +207,10 @@ static func _prefetch_scene(tree: SceneTree, path: String) -> void:
 		status = ResourceLoader.load_threaded_get_status(path)
 	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		return
-	var scene: PackedScene = ResourceLoader.load_threaded_get(path) as PackedScene
+	var asset: Resource = ResourceLoader.load_threaded_get(path)
 	var rig: ViewmodelRig = _preview.get_ref()
-	if scene and rig and not rig._loaded and path in rig.model_paths:
-		rig._prefetched[path] = scene
+	if asset and rig and not rig._loaded and (path in rig.model_paths or path == rig._arm_mask):
+		rig._prefetched[path] = asset
 
 
 ## Instantiates the gun and arm models if they haven't been loaded yet.
@@ -218,15 +226,15 @@ func ensure_loaded() -> void:
 				continue
 			var ps: PackedScene
 			if _prefetched.has(p):
-				ps = _prefetched[p]
+				ps = _prefetched[p] as PackedScene
 			elif ResourceLoader.load_threaded_get_status(p) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 				ps = ResourceLoader.load_threaded_get(p) as PackedScene
 			else:
 				ps = load(p) as PackedScene
 			if ps:
 				scenes.append(ps)
-	_prefetched.clear()
 	if scenes.is_empty():
+		_prefetched.clear()
 		return
 	_loaded = true
 	for idx: int in scenes.size():
@@ -392,8 +400,18 @@ func ensure_loaded() -> void:
 		glass.set_shader_parameter(&"aperture", Vector4(box.get_center().z, box.get_center().y,
 				2.0 / maxf(box.size.z, 0.001), 2.0 / maxf(box.size.y, 0.001)))
 		_lens.material_override = glass
+		if config and config.reflex != ViewmodelConfig.Reflex.NONE:
+			_reflex = glass
+			_reflex.set_shader_parameter(&"projected", true)
+			_reflex.set_shader_parameter(&"triangle", config.reflex == ViewmodelConfig.Reflex.GREEN_TRIANGLE)
+			set_reticle_target(0.0)
 	if _pending_colors:
+		# Keep the texture cached until the material takes ownership. A
+		# fast draw may beat the process-frame collector above.
+		if not _arm_mask.is_empty() and ResourceLoader.load_threaded_get_status(_arm_mask) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_prefetched[_arm_mask] = ResourceLoader.load_threaded_get(_arm_mask)
 		_pending_colors.apply_to_model(self, false)
+	_prefetched.clear()
 	if _scoped:
 		for n: Node in _model_nodes:
 			var n3: Node3D = n as Node3D
@@ -457,6 +475,7 @@ func unload_models() -> void:
 	_glow_mat = null
 	_rail_lamps = null
 	_lens = null
+	_reflex = null
 	_reticle = null
 	_reticle_mat = null
 	_holo = null
@@ -539,7 +558,7 @@ func has_part(part_name: StringName) -> bool:
 		&"lens":
 			return _lens != null
 		&"reticle":
-			return _reticle != null
+			return _reticle != null or _reflex != null
 		&"holo":
 			return _holo != null
 		&"optic":
@@ -755,6 +774,8 @@ static func _hinged(angle_deg: float, hinge: Vector3) -> Transform3D:
 func set_aimed(ads: float) -> void:
 	if _stock:
 		_stock.visible = ads < 0.6
+	if _reflex:
+		_reflex.set_shader_parameter(&"aim", ads)
 
 
 ## Vent shroud lift above its rest position, metres.
@@ -800,18 +821,35 @@ func set_pips(lit: int, color: Color) -> void:
 		_pips.set_shader_parameter(&"tint", color)
 
 
-## Optic reticle colour (seaglass / crimson).
+## Preserve a reflex sight's native hue. The Lance deepens to crimson
+## over a target, the pistol's green triangle grows a little brighter.
+func set_reticle_target(enemy: float) -> void:
+	if _reflex:
+		var color: Color = Color(1.0, 0.055, 0.025).lerp(ReticleStyle.CRIMSON, enemy)
+		if config.reflex == ViewmodelConfig.Reflex.GREEN_TRIANGLE:
+			color = Color(0.08, 0.94, 0.28).lerp(Color(0.38, 1.0, 0.45), enemy)
+		set_reticle_color(color)
+	elif _reticle_mat:
+		set_reticle_color(ReticleStyle.color(enemy))
+
+
 func set_reticle_color(color: Color) -> void:
 	if _reticle_mat:
 		_reticle_mat.albedo_color = color
+	if _reflex:
+		_reflex.set_shader_parameter(&"ink", color)
 
 
 func set_reticle_visible(on: bool) -> void:
 	if _reticle:
 		_reticle.visible = on
+	if _reflex:
+		_reflex.set_shader_parameter(&"projected", on)
 
 
 func reticle_color() -> Color:
+	if _reflex:
+		return _reflex.get_shader_parameter(&"ink")
 	return _reticle_mat.albedo_color if _reticle_mat else Color.WHITE
 
 

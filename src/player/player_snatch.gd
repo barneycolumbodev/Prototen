@@ -122,7 +122,7 @@ func has_snatched_weapon() -> bool:
 
 ## Finds the best snatchable airborne or wall-pinned weapon in reach and view cone.
 func target() -> SnatchableWeapon:
-	if player == null or player.camera() == null:
+	if player == null or not get_tree().has_group(&"snatchable_weapons") or player.camera() == null:
 		return null
 	var cam: Camera3D = player.camera()
 	var eye: Vector3 = cam.global_position
@@ -146,13 +146,12 @@ func target() -> SnatchableWeapon:
 			continue
 		if ang > cfg.snatch_cone_deg and not (dist <= cfg.snatch_close_range and ang < 82.0):
 			continue
-		# Don't snatch through solid walls.
-		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, sw.global_position, Ballistics.LAYER_WORLD)
-		if not space.intersect_ray(q).is_empty():
-			continue
 		# Prefer airborne weapons slightly over wall-pinned ones and closer/centred weapons first.
 		var score: float = ang + dist * 11.0 + (14.0 if sw.pinned else 0.0)
 		if score < best_score:
+			var q := PhysicsRayQueryParameters3D.create(eye, sw.global_position, Ballistics.LAYER_WORLD)
+			if not space.intersect_ray(q).is_empty():
+				continue
 			best_score = score
 			best = sw
 	return best

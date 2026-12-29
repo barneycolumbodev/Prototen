@@ -27,6 +27,7 @@ var _pieces: Array[Node3D] = []
 var _rests: Array[Transform3D] = []
 var _gun_off: bool = false
 var _falling: Array[PhysicalBone3D] = []
+var _to_bone: Array[Transform3D] = []
 var _ids: PackedInt32Array = PackedInt32Array()
 var _was: Array[Transform3D] = []
 var _now: Array[Transform3D] = []
@@ -67,12 +68,15 @@ func start_fall(bones: Dictionary[StringName, PhysicalBone3D]) -> void:
 	let_go()
 	_falling.assign(bones.values())
 	_ids.clear()
+	_to_bone.clear()
 	for bone: StringName in bones:
 		_ids.append(_sk.find_bone(bone))
+		# The joint offset is fixed for the lifetime of the physical bone.
+		_to_bone.append(bones[bone].body_offset.affine_inverse())
 	_was.resize(_ids.size())
 	_now.resize(_ids.size())
 	_sample()
-	_sample()
+	_was.assign(_now)
 	if not _sk.get_tree().physics_frame.is_connected(_sample):
 		_sk.get_tree().physics_frame.connect(_sample)
 
@@ -90,10 +94,14 @@ func _sample() -> void:
 	for i: int in _falling.size():
 		var pb: PhysicalBone3D = _falling[i]
 		_was[i] = _now[i]
-		_now[i] = inv * pb.global_transform * pb.body_offset.affine_inverse()
+		_now[i] = inv * pb.global_transform * _to_bone[i]
 
 
 func _draw() -> void:
+	# A pending skeleton update can finish after a map change has removed
+	# the actor from the tree. There is no pose left to draw in that case.
+	if not _sk.is_inside_tree():
+		return
 	var f: float = SmoothMotion.fraction(_sk.get_tree())
 	if f >= 1.0:
 		return

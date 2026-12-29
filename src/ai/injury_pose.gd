@@ -35,6 +35,9 @@ func step(delta: float) -> void:
 func apply(sk: Skeleton3D) -> void:
 	if stance == &"choked":
 		return
+	var loading_leg := _prone < 0.5 and leg_side != 0.0 and (buckle > 0.0 or limping) and _kneel == 0.0 and stance != &"gut"
+	if not loading_leg and _guard == 0.0 and _kneel == 0.0 and _winded == 0.0 and _prone == 0.0:
+		return
 	var breath := sin(time * 6.8 + 0.45 * sin(time * 2.7))
 	var catch := pow(maxf(0.0, sin(time * 4.1)), 4.0)
 	var bend := _guard * (0.18 + 0.09 * catch) + _kneel * (0.085 + 0.042 * breath)
@@ -43,7 +46,7 @@ func apply(sk: Skeleton3D) -> void:
 		bend += _winded * (0.07 + 0.07 * catch + 0.025 * breath)
 		roll -= breath_side * _winded * (0.07 + 0.04 * breath)
 	# Ease the shift of weight out as the crawl clip takes over.
-	if _prone < 0.5 and leg_side != 0.0 and (buckle > 0.0 or limping) and _kneel == 0.0 and stance != &"gut":
+	if loading_leg:
 		var load := maxf(buckle, 0.18 + minf(speed, 1.0) * 0.19 * (1.0 + sin(stride)))
 		load *= 1.0 - smoothstep(0.0, 0.5, _prone)
 		_sink(sk, load)

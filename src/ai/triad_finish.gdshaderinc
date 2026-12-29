@@ -35,6 +35,20 @@ void street_finish(vec2 uv, vec3 p, vec3 n, out vec3 col, out vec3 orm, out vec3
 			// rest pose, keeping folds, undershirts, ink and faces independent.
 			float x = abs(p.x);
 			float peak = max(col.r, max(col.g, col.b));
+			// Faded weave and rain marks on the jacket. The sample is from
+			// the textile panel beside the hardware in the same sheet.
+			vec3 cloth = texture(kit_tex, vec2(0.006, 0.881) + fract(uv * 3.0) * vec2(0.238, 0.113)).rgb;
+			if (fabric == 8) {
+				// Worn horsehide over dark oiled trousers. Keep highlights on
+				// the folded sleeves and a rubbed, dry edge on the seams.
+				float coat = smoothstep(0.92, 0.982, p.y);
+				vec3 hide = mix(vec3(0.079, 0.069, 0.057), cloth_dye, coat);
+				float wear = smoothstep(0.35, 0.66, cloth.g);
+				col = hide * (0.14 + 1.02 * sqrt(peak)) * (0.75 + cloth.g);
+				col += vec3(0.041, 0.024, 0.009) * wear;
+				orm.gb = vec2(mix(0.66, 0.45, coat) + 0.18 * wear, 0.035);
+				return;
+			}
 			float chroma = (peak - min(col.r, min(col.g, col.b))) / (peak + 0.002);
 			float y = p.y;
 			float sleeve = smoothstep(0.18, 0.27, x) * smoothstep(0.89, 0.95, y);
@@ -89,24 +103,11 @@ void street_finish(vec2 uv, vec3 p, vec3 n, out vec3 col, out vec3 orm, out vec3
 			col *= mix(under, 0.84, textile) * (1.0 - 0.56 * light_cloth);
 			col = mix(col, cloth_dye * peak * gain * 0.72, dye);
 			orm.g = clamp(orm.g, 0.49, 0.86);
-			// Faded weave and rain marks on the jacket. The sample is from
-			// the textile panel beside the hardware in the same sheet.
-			vec3 cloth = texture(kit_tex, vec2(0.006, 0.881) + fract(uv * 3.0) * vec2(0.238, 0.113)).rgb;
 			col *= mix(vec3(1.0), vec3(0.66) + 0.92 * cloth, dye);
 			orm.g += (cloth.g - 0.35) * dye * 0.28;
-			if (fabric == 8) {
-				// Worn horsehide over dark oiled trousers. Keep highlights on
-				// the folded sleeves and a rubbed, dry edge on the seams.
-				float coat = smoothstep(0.92, 0.982, y);
-				vec3 hide = mix(vec3(0.079, 0.069, 0.057), cloth_dye, coat);
-				float wear = smoothstep(0.35, 0.66, cloth.g);
-				col = hide * (0.14 + 1.02 * sqrt(peak)) * (0.75 + cloth.g);
-				col += vec3(0.041, 0.024, 0.009) * wear;
-				orm.gb = vec2(mix(0.66, 0.45, coat) + 0.18 * wear, 0.035);
-			}
 			// Screen print in bind space, continuous over UV seams and cuts.
 			vec2 panel = vec2(-p.x, 1.26 - p.y) / 0.325 + 0.5;
-			if (fabric != 2 && fabric != 8 && p.z < -0.045 && x < 0.162 && abs(panel.y - 0.5) < 0.488) {
+			if (fabric != 2 && p.z < -0.045 && x < 0.162 && abs(panel.y - 0.5) < 0.488) {
 				vec3 print_ink = texture(kit_tex, (panel + vec2(float(insignia), 0.0)) * 0.5).rgb;
 				float paint = smoothstep(0.02, 0.30, max(print_ink.r, print_ink.g)) * smoothstep(0.05, 0.55, -n.z);
 				col = mix(col, print_ink * (0.49 + peak * 0.36), paint * (fabric == 5 ? 0.35 : (field ? 0.58 : 0.94)));

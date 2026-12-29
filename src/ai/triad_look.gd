@@ -60,6 +60,8 @@ func _init() -> void:
 
 ## Mesh ids of everything he wears, in slot order (the cache key for merged meshes).
 func key() -> String:
+	if garments.size() == 1:
+		return String(garments[0].mesh)
 	var ids: PackedStringArray = PackedStringArray()
 	for g: Garment in garments:
 		ids.append(String(g.mesh))

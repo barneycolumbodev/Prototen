@@ -20,22 +20,19 @@
 	],
 	"materials":[
 		{
-			"emissiveTexture":{
-				"index":0
-			},
 			"name":"cleaver",
 			"normalTexture":{
-				"index":1
+				"index":0
 			},
 			"occlusionTexture":{
-				"index":2
+				"index":1
 			},
 			"pbrMetallicRoughness":{
 				"baseColorTexture":{
-					"index":3
+					"index":2
 				},
 				"metallicRoughnessTexture":{
-					"index":2
+					"index":1
 				}
 			}
 		}
@@ -69,18 +66,9 @@
 		{
 			"sampler":0,
 			"source":2
-		},
-		{
-			"sampler":0,
-			"source":3
 		}
 	],
 	"images":[
-		{
-			"mimeType":"image/png",
-			"name":"black",
-			"uri":"textures/black.png"
-		},
 		{
 			"mimeType":"image/png",
 			"name":"cleaver_normal",
@@ -101,10 +89,10 @@
 		{
 			"bufferView":0,
 			"componentType":5126,
-			"count":2082,
+			"count":1993,
 			"max":[
-				0.1551325023174286,
-				0.22060668468475342,
+				0.154710054397583,
+				0.22057604789733887,
 				0.015757575631141663
 			],
 			"min":[
@@ -117,19 +105,19 @@
 		{
 			"bufferView":1,
 			"componentType":5126,
-			"count":2082,
+			"count":1993,
 			"type":"VEC3"
 		},
 		{
 			"bufferView":2,
 			"componentType":5126,
-			"count":2082,
+			"count":1993,
 			"type":"VEC2"
 		},
 		{
 			"bufferView":3,
 			"componentType":5126,
-			"count":2082,
+			"count":1993,
 			"type":"VEC4"
 		},
 		{
@@ -142,32 +130,32 @@
 	"bufferViews":[
 		{
 			"buffer":0,
-			"byteLength":24984,
+			"byteLength":23916,
 			"byteOffset":0,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":24984,
-			"byteOffset":24984,
+			"byteLength":23916,
+			"byteOffset":23916,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":16656,
-			"byteOffset":49968,
+			"byteLength":15944,
+			"byteOffset":47832,
 			"target":34962
 		},
 		{
 			"buffer":0,
-			"byteLength":33312,
-			"byteOffset":66624,
+			"byteLength":31888,
+			"byteOffset":63776,
 			"target":34962
 		},
 		{
 			"buffer":0,
 			"byteLength":12000,
-			"byteOffset":99936,
+			"byteOffset":95664,
 			"target":34963
 		}
 	],
@@ -179,7 +167,7 @@
 	],
 	"buffers":[
 		{
-			"byteLength":111936,
+			"byteLength":107664,
 			"uri":"cleaver.bin"
 		}
 	]

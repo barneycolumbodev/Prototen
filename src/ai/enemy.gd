@@ -32,6 +32,7 @@ enum Tactic { HOLD, MOVE, HIDE, PEEK, ADVANCE }
 const LEG_ZONES: Array[StringName] = [&"l_thigh", &"l_shin", &"l_foot", &"r_thigh", &"r_shin", &"r_foot"]
 const ARM_ZONES: Array[StringName] = [&"l_upper_arm", &"l_forearm", &"l_hand", &"r_upper_arm", &"r_forearm", &"r_hand"]
 const LOS_MASK: int = Ballistics.LAYER_WORLD
+var _sight_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, LOS_MASK)
 
 @export var config: EnemyConfig
 ## Firing-range target: reacts, never fires or walks away.
@@ -426,7 +427,8 @@ func ballistic_exclude() -> Array[RID]:
 ## the counters leave them out).
 static func in_reach(tree: SceneTree) -> Array[Node]:
 	var out: Array[Node] = tree.get_nodes_in_group(&"enemies")
-	out.append_array(tree.get_nodes_in_group(BROKEN))
+	if tree.has_group(BROKEN):
+		out.append_array(tree.get_nodes_in_group(BROKEN))
 	return out
 
 
@@ -2974,8 +2976,9 @@ func _visible_distance(target: CharacterBody3D, eye: Vector3, fwd: Vector3, limi
 		return INF
 	if target is Player and (target as Player).body.hidden_at(dist):
 		return INF
-	var q := PhysicsRayQueryParameters3D.create(eye, at, LOS_MASK)
-	return dist if get_world_3d().direct_space_state.intersect_ray(q).is_empty() else INF
+	_sight_ray.from = eye
+	_sight_ray.to = at
+	return dist if get_world_3d().direct_space_state.intersect_ray(_sight_ray).is_empty() else INF
 
 
 func _check_sight(p: Player, eye: Vector3, fwd: Vector3, dt: float) -> void:
@@ -3059,8 +3062,9 @@ func _update_drone_perception(eye: Vector3, fwd: Vector3) -> void:
 		var flat: Vector3 = Vector3(offset.x, 0.0, offset.z)
 		if not audible and (flat.length_squared() < 0.001 or fwd.angle_to(flat) >= deg_to_rad(config.sight_fov_deg) * 0.5):
 			continue
-		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(eye, drone.global_position, LOS_MASK)
-		if get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+		_sight_ray.from = eye
+		_sight_ray.to = drone.global_position
+		if get_world_3d().direct_space_state.intersect_ray(_sight_ray).is_empty():
 			sees_drone = true
 			_drone_target = drone
 			d_dist = distance
@@ -3727,6 +3731,12 @@ func _release_token() -> void:
 # ------------------------------------------------------------------ movement
 
 func _go(target: Vector3) -> void:
+	# Even assigning the same target clears the path. Keep a route in
+	# progress when the squad repeats its order. The agent handles map
+	# changes and leaving the path. A stuck man still gets a fresh route.
+	if target == _move_target and _stuck_for <= 0.0 and nav.get_current_navigation_path_index() > 0 \
+			and not nav.is_navigation_finished():
+		return
 	_move_target = target
 	nav.target_position = target
 
@@ -3961,17 +3971,18 @@ func _update_bleeders(delta: float) -> void:
 	var floor_y: float = global_position.y
 	var most: bool = Gore.is_maximum()
 	var stump_time: float = Gore.config.stump_time if most else BLEED_TIME
-	var dead_time: float = Gore.config.dead_pressure_time if most else BLEED_PRESSURE_TIME_DEAD
+	var pressure_time: float = BLEED_PRESSURE_TIME if alive else (Gore.config.dead_pressure_time if most else BLEED_PRESSURE_TIME_DEAD)
+	var amount: float = Gore.config.blood_amount
 	for i: int in range(_bleeders.size() - 1, -1, -1):
 		var b := _bleeders[i]
 		b.age += delta
 		if b.age >= (b.time if b.time > 0.0 else stump_time):
 			_bleeders.remove_at(i)
 			continue
-		var pressure: float = b.strength * exp(-b.age / (BLEED_PRESSURE_TIME if alive else dead_time))
-		var flow: float = pressure * push
+		# Between pulses only the slow drip can contribute.
+		var flow: float = b.strength * exp(-b.age / pressure_time) * push if push > 0.0 else 0.0
 		if flow > 0.04:
-			b.owed += delta * (20.0 + 150.0 * flow) * Gore.config.blood_amount
+			b.owed += delta * (20.0 + 150.0 * flow) * amount
 			var n: int = floori(b.owed)
 			if n > 0:
 				b.owed -= float(n)
@@ -3991,7 +4002,7 @@ func _update_bleeders(delta: float) -> void:
 				if beat and flow > 0.1:
 					Gore.pulse(point, axis, 1.0 + 3.8 * flow, lerpf(0.13, 0.42, minf(flow, 1.0)), velocity, floor_y)
 		else:
-			b.owed += delta * 2.5 * b.strength * Gore.config.blood_amount
+			b.owed += delta * 2.5 * b.strength * amount
 			if b.owed >= 1.0:
 				b.owed -= 1.0
 				Gore.drip(_source_point(b), 0.012)

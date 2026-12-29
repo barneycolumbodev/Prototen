@@ -32,6 +32,12 @@ void wound_channels(vec3 p, out float scorch, out float ember, out float edge, o
 			// The far face opens wider. The rim goes from a dark concave
 			// inner edge to a thin wet lip, then into the surrounding stain.
 			float t = half_path > 0.0 ? smoothstep(-half_path, half_path, along) : 0.5;
+			// Grain is at most 1. Once d reaches 1 both the dark edge and
+			// the lip are zero. Include the 5 mm floor in d's denominator.
+			float widest = -radius * mix(0.78, 1.32, t) * 1.27;
+			if (r > widest + max(widest, 0.005)) {
+				continue;
+			}
 			float grain = vnoise(p * 86.0);
 			float torn = -radius * mix(0.78, 1.32, t) * (0.74 + grain * 0.52);
 			if (r < torn) {

@@ -17,6 +17,7 @@ const COVER := Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS
 const CONTACT := 1.14
 
 @export var config: HunterConfig = preload("res://data/enemies/hk09.tres")
+var _cover_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, COVER)
 var player: Player
 var squad: Squad
 var rig: HK09
@@ -313,7 +314,7 @@ func is_threat() -> bool:
 
 
 func operational() -> bool:
-	return alive and state not in [State.DOWN, State.RESTART]
+	return alive and state != State.DOWN and state != State.RESTART
 
 
 func ballistic_exclude() -> Array[RID]:
@@ -501,8 +502,9 @@ func release(escaped: bool) -> void:
 
 
 func clear_path(a: Vector3, b: Vector3) -> bool:
-	var q := PhysicsRayQueryParameters3D.create(a, b, COVER)
-	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	_cover_ray.from = a
+	_cover_ray.to = b
+	return get_world_3d().direct_space_state.intersect_ray(_cover_ray).is_empty()
 
 
 func _steer(target: Vector3, delta: float) -> Vector3:

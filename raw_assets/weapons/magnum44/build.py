@@ -39,9 +39,17 @@ frame (raw_assets/characters/fp_arms: the shared pistol hands close on the
 grip), so the bore is ORIGIN_Z above or below 0 (WeaponData muzzle_point and
 cylinder_axis follow it). Units: metres.
 
+Finish study (Hmaag's 629-2, docs/previews/magnum44_overlay.png). The 44.4 mm
+drum catches a continuous band of light. The barrel flat is drawn lengthwise
+and the rib stays dull. The frame curves into the recoil shield, almost touching
+the case rims. The dark target stocks have an uninterrupted polished border
+around inset checkering. The grip screw and inset medallion sit flush with the
+swell. Retain the traced sight line. The rear view uses the factory white
+outline leaf, red ramp insert and wide target hammer on the six-inch N frame.
+
 Run:
   tools/blender.sh raw_assets/weapons/magnum44/build.py --out assets/weapons/magnum44/magnum44.gltf --tex 4096 \\
-      --preview docs/previews/magnum44.png
+      --maps /tmp/maps629 --preview /tmp/629.png
   Fast look at the procedural HIGH model (no bake): --preview /tmp/m44.png [--only side,fp]
   Photo match: --overlay /tmp/m44_overlay.png --photo <the reference photo>
   Numbers the game needs: --print-data
@@ -66,7 +74,7 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="", help=".gltf path; enables bake + export")
 ap.add_argument("--tex", type=int, default=4096)
-ap.add_argument("--emission-size", type=int, default=256)
+ap.add_argument("--maps", default="/tmp/maps629", help="scratch maps for finish.py")
 ap.add_argument("--preview", default="", help="preview stem; renders <stem>_<shot>.png")
 ap.add_argument("--only", default="", help="comma list of preview shots to render")
 ap.add_argument("--samples", type=int, default=96)
@@ -159,14 +167,15 @@ GUARD_HOLE = PT([
     (628, 339), (641, 325), (646, 305), (645, 285), (640, 270), (632, 262),
 ])
 TRIGGER = PT([
-    (582, 259), (589, 280), (596, 300), (597, 316), (590, 327), (578, 333), (568, 335), (580, 330),
-    (592, 320), (600, 305), (605, 292), (612, 282), (625, 274), (632, 268), (630, 258),
+    (582, 259), (589, 280), (596, 300), (597, 316), (590, 327), (578, 333), (568, 335), (580, 336),
+    (596, 329), (604, 310), (610, 292), (612, 282), (625, 274), (632, 268), (630, 258),
 ])
 HAMMER = PT([  # the spur points back, over the hump
     (660, 100), (687, 113), (697, 122), (710, 119), (730, 115), (747, 117), (752, 123), (743, 128),
-    (720, 129), (705, 134), (695, 142), (682, 140), (670, 125), (662, 112),
+    (720, 129), (705, 134), (695, 142), (683, 152), (673, 154), (662, 112),
 ])
-REAR_SIGHT = PT([(620, 85.5), (620, 79), (659, 79), (659, 69), (664, 69), (668, 79), (668, 96), (664, 96)])
+REAR_SIGHT = PT([(620, 85.5), (620, 79), (668, 79), (668, 96), (664, 96)])
+REAR_LEAF = PT([(659, 82), (659, 69), (664, 69), (668, 79), (668, 82)])
 FRONT_SIGHT = PT([(147.5, 91.5), (147.5, 80), (97, 64), (95, 65), (95, 91.5)])
 THUMBPIECE = P(706, 191)          # round, checkered, r 4.9 mm
 LATCH = P(668, 192)
@@ -210,97 +219,19 @@ def W(x, y, z):
 
 
 # ---------------------------------------------------------------- materials
-def wood_material(name, checkered=False):
-    """Red rosewood / goncalo alves as in the photo: dark figured grain running down the grip, an oil
-    finish. `checkered`: the grips' checkered panels (sharp pyramids, 1.3 mm pitch, through the bake)."""
-    m = bpy.data.materials.new(name)
-    nt = m.node_tree
-    N, L = nt.nodes, nt.links
-    bsdf = N["Principled BSDF"]
-    bsdf.inputs["Roughness"].default_value = 0.45 if checkered else 0.3
-    bsdf.inputs["Coat Weight"].default_value = 0.15 if checkered else 0.5
-    bsdf.inputs["Coat Roughness"].default_value = 0.12
-    tc = N.new("ShaderNodeTexCoord")
-    mp = N.new("ShaderNodeMapping")
-    # Grain runs down the grip (about 22 deg back from vertical): bands across it.
-    mp.inputs["Rotation"].default_value = (0.0, math.radians(-68.0), 0.0)
-    mp.inputs["Scale"].default_value = (1.0, 1.0, 1.0)
-    L.new(tc.outputs["Object"], mp.inputs["Vector"])
-    wave = N.new("ShaderNodeTexWave")
-    wave.wave_type = "BANDS"
-    wave.bands_direction = "X"
-    wave.inputs["Scale"].default_value = 260.0
-    wave.inputs["Distortion"].default_value = 5.0
-    wave.inputs["Detail"].default_value = 6.0
-    wave.inputs["Detail Scale"].default_value = 0.9
-    L.new(mp.outputs["Vector"], wave.inputs["Vector"])
-    fig = N.new("ShaderNodeTexNoise")
-    fig.inputs["Scale"].default_value = 60.0
-    fig.inputs["Detail"].default_value = 8.0
-    L.new(mp.outputs["Vector"], fig.inputs["Vector"])
-    mixf = N.new("ShaderNodeMath")
-    mixf.operation = "MULTIPLY_ADD"
-    mixf.inputs[1].default_value = 0.75
-    L.new(wave.outputs["Fac"], mixf.inputs[0])
-    L.new(fig.outputs["Fac"], mixf.inputs[2])
-    ramp = N.new("ShaderNodeValToRGB")
-    e = ramp.color_ramp.elements
-    e[0].position, e[0].color = 0.3, (0.02, 0.004, 0.0025, 1)
-    e[1].position, e[1].color = 0.95, (0.115, 0.024, 0.013, 1)
-    mid = ramp.color_ramp.elements.new(0.6)
-    mid.color = (0.05, 0.0105, 0.006, 1)
-    L.new(mixf.outputs[0], ramp.inputs["Fac"])
-    L.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
-    bump = N.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.05
-    bump.inputs["Distance"].default_value = 0.0002
-    if checkered:
-        # Two sets of V grooves at +-45 degrees in the grip's side plane: diamonds.
-        tris = []
-        for ang in (45.0, -45.0):
-            mp2 = N.new("ShaderNodeMapping")
-            mp2.inputs["Rotation"].default_value = (0.0, math.radians(ang), 0.0)
-            L.new(tc.outputs["Object"], mp2.inputs["Vector"])
-            w2 = N.new("ShaderNodeTexWave")
-            w2.wave_type = "BANDS"
-            w2.bands_direction = "X"
-            w2.wave_profile = "TRI"
-            w2.inputs["Scale"].default_value = 770.0
-            w2.inputs["Distortion"].default_value = 0.0
-            L.new(mp2.outputs["Vector"], w2.inputs["Vector"])
-            tris.append(w2)
-        mn = N.new("ShaderNodeMath")
-        mn.operation = "MINIMUM"
-        L.new(tris[0].outputs["Fac"], mn.inputs[0])
-        L.new(tris[1].outputs["Fac"], mn.inputs[1])
-        bump.inputs["Strength"].default_value = 0.9
-        bump.inputs["Distance"].default_value = 0.0005
-        L.new(mn.outputs[0], bump.inputs["Height"])
-        dark = N.new("ShaderNodeMix")
-        dark.data_type = "RGBA"
-        dark.inputs["B"].default_value = (0.012, 0.003, 0.002, 1)
-        inv = N.new("ShaderNodeMath")
-        inv.operation = "SUBTRACT"
-        inv.inputs[0].default_value = 0.6
-        L.new(mn.outputs[0], inv.inputs[1])
-        L.new(inv.outputs[0], dark.inputs["Factor"])
-        L.new(ramp.outputs["Color"], dark.inputs["A"])
-        L.new(dark.outputs["Result"], bsdf.inputs["Base Color"])
-    else:
-        L.new(wave.outputs["Fac"], bump.inputs["Height"])
-    L.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
-    return m
-
-
 # Polished stainless: bright, a light brushed grain along the barrel and frame.
+M_DRUM = mat("turned", (0.58, 0.57, 0.55), 0.25, 1.0)
 M_STAIN = mat("stainless", (0.66, 0.66, 0.67), 0.19, 1.0, wear=(0.76, 0.76, 0.77), wear_rough=0.1, brushed=0.08)
 M_SATIN = mat("stainless_satin", (0.58, 0.58, 0.59), 0.3, 1.0, brushed=0.1)   # the bead-blasted rib, sight base
 M_DARK = mat("dark_steel", (0.03, 0.03, 0.032), 0.4, 0.9)                   # sight blade, screws' slots
 M_BORE = mat("bore", (0.006, 0.006, 0.007), 0.6, 0.6)
-M_WOOD = wood_material("wood")
-M_CHECK = wood_material("wood_checkered", checkered=True)
-M_RED = mat("red_insert", (0.55, 0.02, 0.015), 0.35, 0.0, emission=((0.6, 0.02, 0.01), 0.4))
-M_WHITE = mat("white_outline", (0.82, 0.82, 0.8), 0.5, 0.0)
+# A clean blank in the tangent bake. The grain, pores and cut diamonds
+# come from the same surface coordinates in finish.py.
+M_WOOD = mat("wood", (0.075, 0.023, 0.009), 0.34, 0.0, coat=0.25)
+M_CHECK = mat("wood_checkered", (0.041, 0.012, 0.005), 0.47, 0.0)
+M_RAMP = mat("ramp", (0.021, 0.023, 0.026), 0.5, 0.65)
+M_LEAF = mat("leaf", (0.024, 0.025, 0.027), 0.5, 0.65)
+M_HARD = mat("hardened", (0.21, 0.18, 0.145), 0.34, 0.96)
 M_GOLD = mat("medallion", (0.85, 0.62, 0.22), 0.25, 1.0)
 M_BRASS = mat("brass", (0.80, 0.57, 0.25), 0.22, 1.0, wear=(0.9, 0.75, 0.45), wear_rough=0.15)
 M_NICKEL = mat("primer", (0.62, 0.6, 0.56), 0.3, 1.0)
@@ -308,8 +239,8 @@ M_COPPER = mat("jacket", (0.75, 0.40, 0.22), 0.28, 1.0)
 M_LEAD = mat("lead", (0.32, 0.32, 0.34), 0.55, 0.8)
 M_LOADER = mat("loader_black", (0.02, 0.02, 0.021), 0.5, 0.2, bump_scale=2500, bump_strength=0.25)
 M_MARK = mat("engraving", (0.12, 0.12, 0.125), 0.45, 1.0)
-MATERIALS = [M_STAIN, M_SATIN, M_DARK, M_BORE, M_WOOD, M_CHECK, M_RED, M_WHITE, M_GOLD, M_BRASS, M_NICKEL, M_COPPER,
-             M_LEAD, M_LOADER, M_MARK]
+MATERIALS = [M_STAIN, M_DRUM, M_SATIN, M_DARK, M_BORE, M_WOOD, M_CHECK, M_RAMP, M_LEAF, M_GOLD, M_BRASS, M_NICKEL,
+             M_COPPER, M_LEAD, M_LOADER, M_MARK, M_HARD]
 
 PART_IDS = {"body": 0, "cylinder": 1, "crane": 2, "speedloader": 3,
             "round_0": 4, "round_1": 5, "round_2": 6, "round_3": 7, "round_4": 8, "round_5": 9}
@@ -447,10 +378,39 @@ def decimated(ob, tris):
 
 
 # ---------------------------------------------------------------- frame
+def forged_frame():
+    """The shoulders behind the hammer have broad radii, while the flats
+    around the screw heads stay flat. Sweep the radius around the original
+    outline, before the window and hammer slot put sharp edges into it."""
+    outline = chaikin(FRAME, 1)
+    tangent = np.roll(outline, -1, 0) - np.roll(outline, 1, 0)
+    inward = np.stack((-tangent[:, 1], tangent[:, 0]), axis=1)
+    inward /= np.linalg.norm(inward, axis=1, keepdims=True)
+    radii = (8.15 * ss(-8, -22, outline[:, 0]) * ss(-35, -20, outline[:, 1]))
+    bm = bmesh.new()
+    last = None
+    for sign in (1, -1):
+        angles = np.linspace(0, PI / 2, 8 if hi() else 4)
+        for angle in angles if sign == 1 else angles[::-1]:
+            inset = radii * (1. - math.sin(angle))
+            hw = FRAME_HW - radii * (1. - math.cos(angle))
+            row = [bm.verts.new(W(x, sign * width, z))
+                   for (x, z), width in zip(outline + inward * inset[:, None], hw)]
+            if last:
+                for i in range(len(row)):
+                    bm.faces.new([last[i - 1], last[i], row[i], row[i - 1]])
+            if angle == 0:
+                bm.faces.new(row)
+            last = row
+    bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=1e-6)
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    return hs.mesh_object("frame", bm)
+
+
 def build_frame():
     part("body")
     # Side plates: the traced outline at the frame's width, the cylinder window cut out.
-    fr = profile("frame", FRAME, 2 * FRAME_HW, smooth=1)
+    fr = forged_frame()
     win = box("frame_window", (WIN_X1 - WIN_X0, 40.0, WIN_TOP - WIN_BOT),
               ((WIN_X0 + WIN_X1) / 2, 0.0, (WIN_TOP + WIN_BOT) / 2))
     hs.cut(fr, win)
@@ -463,24 +423,29 @@ def build_frame():
     hs.cut(fr, cyl_x("frame_bore", BBL_R0 + 0.3, WIN_X1 - 1.0, FRAME_FRONT + 1.0, verts=40))
     hs.cut(fr, box("crane_seat", (P(450, 0)[0] - WIN_X1 + 0.6, 2 * FRAME_HW + 2.0, 27.5),
                    ((WIN_X1 + P(450, 0)[0]) / 2 + 0.3, 0.0, -33.0)))
-    finish(fr, M_STAIN, bevel=MM(1.1), segments=3)
+    hs.cut(fr, box("hammer_channel", (16.0, 8.0, 27.5), (-20.5, 0, -1.8)))
+    finish(fr, M_STAIN, bevel=MM(0.48), segments=3)
+    finish(box("slot_floor", (15.9, 7.9, 0.6), (-20.5, 0, -15.55)), M_BORE, bevel=0)
     # Rounded topstrap.
     cap = cyl_x("strap_round", STRAP_HW, WIN_X0 - 2.0, FRAME_FRONT - 1.0, verts=40, z_mm=STRAP_TOP - STRAP_HW + 0.3)
     hs.cut(cap, box("strap_round_cut", (FRAME_FRONT - WIN_X0 + 8.0, 20.0, 20.0),
                     ((FRAME_FRONT + WIN_X0) / 2, 0.0, STRAP_TOP - STRAP_HW + 0.3 - 10.0)))
     finish(cap, M_SATIN, bevel=MM(0.4))
     # Recoil shield: the round boss behind the cylinder, the firing-pin bushing.
-    sh = cyl_x("shield", CYL_R - 2.5, SHIELD_X, WIN_X0 + 0.3, verts=56, z_mm=CYL_Z)
+    sh = lathe("shield", [(SHIELD_X - 3.0, 13.6), (SHIELD_X, 17.2), (-3.2, 19.4),
+                          (-1.3, 19.75), (-0.32, 19.65)], verts=64, z_mm=CYL_Z)
+    hs.cut(sh, cyl_x("ratchet_recess", 4.6, -2, 1, verts=28, z_mm=CYL_Z))
     hs.cut(sh, box("shield_top", (12.0, 50.0, 20.0), (SHIELD_X / 2, 0.0, STRAP_BOT + 10.0)))
     finish(sh, M_STAIN, bevel=MM(1.2))
-    finish(cyl_x("firing_pin_bush", 2.6, WIN_X0 - 0.2, WIN_X0 + 0.5, verts=20), M_SATIN, bevel=MM(0.2))
-    if hi():
-        finish(box("hammer_slot", (14.0, 7.4, 4.0), (-18.0, 0.0, 5.5)), M_BORE, bevel=0)
+    finish(cyl_x("firing_pin_bush", 2.6, -0.6, -0.24, verts=20), M_SATIN, bevel=MM(0.2))
     # Thumbpiece (cylinder release), left side: round and checkered, and the latch's boss in front of it.
     tx, tz = THUMBPIECE
     finish(hs.cyl_y("thumbpiece", MM(4.9), MM(3.2), W(tx, FRAME_HW + 1.6, tz), verts=40), M_SATIN, bevel=MM(0.8))
     lx, lz = LATCH
-    finish(hs.cyl_y("latch_boss", MM(4.6), MM(1.4), W(lx, FRAME_HW + 0.6, lz), verts=32), M_STAIN, bevel=MM(0.4))
+    tongue = profile("latch", PT([(666, 181), (682, 181), (707, 176), (711, 205), (683, 201), (666, 203)]),
+                     1.0, y_mm=FRAME_HW + 0.35)
+    finish(tongue, M_SATIN, bevel=MM(0.35))
+    finish(hs.cyl_y("latch_boss", MM(3.85), MM(1.4), W(lx, FRAME_HW + 0.82, lz), verts=32), M_STAIN, bevel=MM(0.4))
     if hi():
         for i in range(-4, 5):
             for j in (0, 1):
@@ -496,16 +461,18 @@ def build_frame():
         hs.cut(ring, hs.cyl_y("emblem_in", MM(7.2), MM(1.0), W(ex, FRAME_HW + 0.05, ez), verts=48))
         finish(ring, M_MARK, bevel=0)
         text("sw_logo", "S&W", MM(4.6), W(ex + 6.0, FRAME_HW + 0.12, ez - 1.6), (PI / 2, 0, PI), M_MARK)
-    # Side plate (right): the seam and the screws.
-    for (sx, sz) in (P(700, 240), P(660, 250), P(735, 175), P(690, 130)):
+    # Three screws seat on the flat of the side plate, clear of the
+    # falling shoulder behind the hammer. The front one retains the yoke.
+    for (sx, sz) in (P(699, 231), P(678, 179), P(571, 245)):
         y = -(FRAME_HW + 0.25)
         finish(hs.cyl_y(f"screw{sx:.0f}", MM(2.6), MM(0.7), W(sx, y, sz), verts=20), M_STAIN, bevel=MM(0.25))
         if hi():
             finish(box(f"screw_slot{sx:.0f}", (4.6, 0.5, 0.55), (sx, y - 0.35, sz), rot=(0, math.radians(20.0), 0)),
                    M_DARK, bevel=0)
     if hi():
-        pts = [W(x, -(FRAME_HW + 0.02), z) for x, z in PT([(642, 128), (660, 112), (682, 132), (722, 162),
-                                                           (748, 196), (735, 240), (690, 260), (645, 254)])]
+        pts = [W(x, -(FRAME_HW + 0.02), z) for x, z in PT([(642, 128), (654, 119), (670, 152), (707, 183),
+                                                           (731, 198), (717, 240), (687, 255), (645, 250),
+                                                           (585, 252), (549, 252), (549, 233)])]
         seam = hs.tube_path("sideplate_seam", pts, MM(0.22))
         PART_OF[seam.name] = CURRENT[0]
         finish(seam, M_DARK, bevel=0, smooth=False)
@@ -518,17 +485,14 @@ def build_guard_trigger_hammer():
     hs.cut(tg, profile("guard_hole", GUARD_HOLE, 14.0, smooth=2))
     finish(tg, M_STAIN, bevel=MM(1.6), segments=3)
     tr = profile("trigger", TRIGGER, 7.6, smooth=2)
-    finish(tr, M_STAIN, bevel=MM(1.4), segments=3)
+    finish(tr, M_HARD, bevel=MM(1.4), segments=3)
     hm = profile("hammer", HAMMER, 6.8, smooth=2)
-    finish(hm, M_STAIN, bevel=MM(0.8), segments=3)
-    # Checkering across the top of the spur (HIGH; baked into the normal map).
-    if hi():
-        (ax, az), (bx, bz) = P(699, 121), P(746, 116.5)
-        for i in range(10):
-            t = (i + 0.5) / 10
-            cx, cz = ax + (bx - ax) * t, az + (bz - az) * t
-            finish(box(f"spur_cut{i}", (0.55, 7.0, 0.8), (cx, 0.0, cz + 0.05), rot=(0, math.radians(-6.0), 0)),
-                   M_DARK, bevel=0)
+    # A half-inch checkered pad flares from the narrow shank. Only the
+    # shank fits into the hammer channel, so start the flare above the web.
+    for v in hm.data.vertices:
+        flare = ss(MX(-25), MX(-34), v.co.x)
+        v.co.y *= 1 + (12.7 / 6.8 - 1) * flare
+    finish(hm, M_HARD, bevel=MM(0.68), segments=3)
 
 
 # ---------------------------------------------------------------- barrel, rib, lug, sights
@@ -566,18 +530,40 @@ def build_barrel():
     finish(lug, M_STAIN, bevel=MM(3.0), segments=4, angle=60.0)
     # Front sight: the black ramp; rear: the adjustable sight, its blade and notch at the back.
     fs = profile("front_sight", FRONT_SIGHT, 3.2, smooth=0)
-    finish(fs, M_DARK, bevel=MM(0.3))
-    rs = profile("rear_sight", REAR_SIGHT, 2 * 5.6, smooth=0)
+    finish(fs, M_RAMP, bevel=MM(0.24))
+    # Adjustable sight on its flat spring. The rear leaf overhangs the
+    # narrower carrier. Its 3 mm opening and top edge stay on the trace.
+    finish(profile("rear_sight", REAR_SIGHT, 11.2, smooth=0), M_DARK, bevel=MM(0.31))
+    finish(box("sight_spring", (31.0, 9.6, 1.15), (14.8, 0, STRAP_TOP + .51)),
+           M_DARK, bevel=MM(.29))
+    finish(hs.cyl_z("sight_retainer", MM(2.2), MM(.45), W(24.7, 0, STRAP_TOP + 1.21), verts=32),
+           M_DARK, bevel=MM(.12))
+    rs = profile("leaf", REAR_LEAF, 15.5, smooth=0)
     nx = P(661.5, 0)[0]
     hs.cut(rs, box("rear_notch", (8.0, 3.0, 3.2), (nx, 0.0, P(0, 69)[1])))
-    finish(rs, M_DARK, bevel=MM(0.35))
+    finish(rs, M_LEAF, bevel=MM(0.12))
+    # The screw heads are below the notch. They catch light in the hip view.
+    mount_z = P(0, 79)[1]
+    finish(hs.cyl_y("windage_screw", MM(1.78), MM(2.7), W(-12.9, -6.86, mount_z - 1.15), verts=28),
+           M_DARK, bevel=MM(0.16))
+    finish(hs.cyl_z("elev_screw", MM(2.45), MM(0.75), W(-6.1, 0.0, mount_z + 0.18), verts=32),
+           M_DARK, bevel=MM(0.17))
     if hi():
-        finish(hs.cyl_y("windage_screw", MM(1.4), MM(1.0), W(-6.0, -5.9, P(0, 82)[1]), verts=16), M_SATIN, bevel=0)
-        finish(hs.cyl_z("elev_screw", MM(1.5), MM(0.8), W(-10.5, 0.0, P(0, 79)[1] + 0.3), verts=16), M_SATIN, bevel=0)
+        finish(box("windage_slot", (3.0, .31, .49), (-12.9, -8.22, mount_z - 1.15),
+                   rot=(0, -.6, 0)), M_BORE, bevel=0)
+        finish(box("retainer_slot", (4.0, .52, .2), (24.7, 0, STRAP_TOP + 1.46),
+                   rot=(0, 0, -.7)), M_BORE, bevel=0)
+        finish(box("elev_slot", (4.35, 0.52, 0.2), (-6.1, 0.0, mount_z + 0.55),
+                   rot=(0, 0, 0.37)), M_BORE, bevel=0)
         # Markings: "SMITH & WESSON" on the left of the barrel (photo), ".44 MAGNUM" on the right.
-        text("maker", "SMITH & WESSON", MM(3.4), W(P(345, 0)[0], LUG_HW + 0.15, P(0, 132)[1]), (PI / 2, 0, PI),
-             M_MARK)
-        text("cal", ".44 MAGNUM", MM(3.6), W(P(290, 0)[0], -(LUG_HW + 0.15), P(0, 132)[1]), (PI / 2, 0, 0), M_MARK)
+        # Roll marks lie tangent to the tapered tube, above the narrower lug.
+        for side, label, mark in ((1, "maker", "SMITH & WESSON"), (-1, "cal", ".44 MAGNUM")):
+            x = P(309, 0)[0]
+            r = BBL_R0 + (BBL_R1 - BBL_R0) * (x - FRAME_FRONT) / (MUZZLE_X - FRAME_FRONT - 1.2)
+            stamp = text(label, mark, MM(4.1), W(x, side * (r + 0.05), 0.0),
+                         (PI / 2, 0, PI if side > 0 else 0), M_MARK)
+            stamp.data.align_x = 'CENTER'
+            stamp.data.align_y = 'CENTER'
 
 
 # ---------------------------------------------------------------- the wood grips (sculpt)
@@ -640,14 +626,26 @@ def build_grips():
     # The gold S&W medallions near the top of each panel, and the grip screw (left) / escutcheon (right).
     for s in (1, -1):
         x, z = MEDALLION
-        y = s * (float(grip_hw(F32(MX(x)), F32(MZ(z)))) * 1000.0 + 0.05)
-        finish(hs.cyl_y(f"medallion{s}", MM(5.6), MM(0.9), W(x, y, z), verts=40), M_GOLD, bevel=MM(0.3))
+        # Sink the rim into the *slope* of each panel, so neither the wood
+        # nor the monogram breaks out through the face of the medallion.
+        hw = lambda dz: float(grip_hw(F32(MX(x)), F32(MZ(z + dz)))) * 1000.0
+        angle = s * math.atan((hw(-1) - hw(1)) / 2)
+        y = s * (hw(0) + 0.05)
+        disc = hs.cyl_y(f"medallion{s}", MM(5.35), MM(1.1), (0, 0, 0), verts=48)
+        disc.location = W(x, y, z)
+        disc.rotation_euler.x = angle
+        finish(disc, M_GOLD, bevel=MM(0.19))
         if hi():
-            text(f"med_sw{s}", "S&W", MM(4.2), W(x - 4.0 * s, y + s * 0.45, z - 1.4),
-                 (PI / 2, 0, PI if s > 0 else 0), M_MARK)
+            label = text(f"med_sw{s}", "S&W", MM(3.5), W(x, y + s * 0.59, z + 0.08),
+                         (PI / 2 - s * angle, 0, PI if s > 0 else 0), M_MARK, extrude=MM(.055))
+            label.data.align_x = label.data.align_y = "CENTER"
         x2, z2 = GRIP_SCREW
-        y2 = s * (float(grip_hw(F32(MX(x2)), F32(MZ(z2)))) * 1000.0 - 0.1)
-        finish(hs.cyl_y(f"grip_screw{s}", MM(2.6), MM(1.0), W(x2, y2, z2), verts=24), M_STAIN, bevel=MM(0.3))
+        y2 = s * float(grip_hw(F32(MX(x2)), F32(MZ(z2)))) * 1000.0
+        finish(hs.cyl_y(f"escutcheon{s}", MM(3.45), MM(0.68), W(x2, y2, z2), verts=32), M_GOLD, bevel=MM(0.14))
+        finish(hs.cyl_y(f"grip_screw{s}", MM(2.5), MM(0.76), W(x2, y2 + s * 0.20, z2), verts=28),
+               M_SATIN, bevel=MM(0.20))
+        if hi() and s > 0:
+            finish(box("grip_slot", (4.25, 0.2, 0.55), (x2, y2 + 0.60, z2), rot=(0, -0.51, 0)), M_DARK, bevel=0)
 
 
 # ---------------------------------------------------------------- cylinder, crane, rounds
@@ -671,7 +669,7 @@ def build_cylinder():
         sy, sz = chamber_yz(k, CYL_R)
         hs.cut(cyl, hs.box(f"stop{k}", (MM(5.5), MM(2.8), MM(2.8)), W(P(610, 0)[0], sy, sz),
                            rot=(-2 * PI * k / 6, 0, 0)))
-    finish(cyl, M_STAIN, bevel=MM(0.5), segments=3)
+    finish(cyl, M_DRUM, bevel=MM(0.5), segments=3)
     # Ejector star at the rear (sits in the rim cuts) and the ratchet.
     star = cyl_x("star", 13.5, -0.05, 1.3, verts=48, z_mm=CYL_Z)
     for k in range(6):
@@ -1050,20 +1048,20 @@ elif args.from_gltf:
 elif args.out:
     high = build(hs.HIGH, "magnum44_high")
     low = build(hs.LOW, "magnum44_low")
-    bakeutil.unwrap(low, boost={M_STAIN.name: 1.3, M_SATIN.name: 1.2, M_WOOD.name: 1.2, M_DARK.name: 0.8,
-                                M_BORE.name: 0.3, M_RED.name: 1.0, M_WHITE.name: 1.0, M_GOLD.name: 1.4,
+    bakeutil.unwrap(low, boost={M_STAIN.name: 1.3, M_DRUM.name: 1.4, M_SATIN.name: 1.4, M_WOOD.name: 1.4,
+                                M_CHECK.name: 1.7, M_DARK.name: 1.4,
+                                M_BORE.name: 0.3, M_RAMP.name: 2.3, M_LEAF.name: 3.8, M_GOLD.name: 1.7,
+                                M_HARD.name: 2.4,
                                 M_BRASS.name: 0.7, M_NICKEL.name: 0.7, M_COPPER.name: 0.6, M_LEAD.name: 0.5,
-                                M_LOADER.name: 0.7, M_MARK.name: 1.5}, angle_deg=35.0)
+                                M_LOADER.name: 0.7, M_MARK.name: 1.5}, angle_deg=35.0, margin=.0016)
     tex_dir = os.path.join(os.path.dirname(os.path.abspath(args.out)), "textures")
     explode(high, 1)
     explode(low, 1)
-    tex = bakeutil.bake_textures(high, low, MATERIALS, args.tex, tex_dir, "magnum44", cage=0.0010, ray=0.004,
-                                 ao_distance=0.015, grime=0.25, log=print)
+    tex = bakeutil.bake_finished(high, low, MATERIALS, args.tex, tex_dir, "magnum44",
+                                 os.path.join(HERE, "finish.py"), args.maps, spread=list(EXPLODE.values()),
+                                 cage=0.0010, ray=0.004)
     bpy.data.objects.remove(high)
     explode(low, -1)
-    em = tex["emission"]
-    em.scale(args.emission_size, args.emission_size)
-    em.save()
     bakeutil.apply_baked_material(low, tex, "magnum44", emission_strength=1.0)
     objs = split_parts(low)
     export(objs, args.out)

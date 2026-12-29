@@ -139,18 +139,21 @@ void fragment() {
 		alpha = 1.0;
 	}
 	if (edge > 0.0) {
-		// Out of focus: eight taps on a turned disc, wider away from the scope.
-		vec2 at = (UV - 0.5) * around_map.xy + 0.5 + around_map.zw;
-		vec2 wide = around_look.x * (0.7 + 0.6 * smoothstep(0.3, 1.0, length(p))) / aspect * around_map.xy;
-		vec3 far = texture(around, at).rgb * 0.8;
-		for (int i = 0; i < 8; i++) {
-			far += texture(around, at + TAPS[i] * wide).rgb;
-		}
-		far *= around_look.y / 8.8;
-		far *= 1.0 - 0.30 * smoothstep(0.45, 1.25, length(p));
 		vec4 metal = texture(art, h / around_look.z / vec2(2.0, 1.0) + 0.5);
-		vec3 body = metal.rgb * (ambient * around_look.w + 0.012);
-		vec3 outside = mix(far, body, metal.a);
+		vec3 outside = metal.rgb * (ambient * around_look.w + 0.012);
+		// The housing covers part of the wide view completely. Keep all
+		// nine samples of that view wherever any of it shows through.
+		if (metal.a < 1.0) {
+			vec2 at = (UV - 0.5) * around_map.xy + 0.5 + around_map.zw;
+			vec2 wide = around_look.x * (0.7 + 0.6 * smoothstep(0.3, 1.0, length(p))) / aspect * around_map.xy;
+			vec3 far = textureLod(around, at, 0.0).rgb * 0.8;
+			for (int i = 0; i < 8; i++) {
+				far += textureLod(around, at + TAPS[i] * wide, 0.0).rgb;
+			}
+			far *= around_look.y / 8.8;
+			far *= 1.0 - 0.30 * smoothstep(0.45, 1.25, length(p));
+			outside = mix(far, outside, metal.a);
+		}
 		color = mix(color * alpha, outside, edge);
 		alpha = mix(alpha, 1.0, edge);
 		color /= max(alpha, 0.001);

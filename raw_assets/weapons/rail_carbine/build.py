@@ -2,7 +2,8 @@
 
 The six pressure frames, exposed bus and armoured capacitor packs
 surround the existing bore, hand poses and sight line. Body, magazine,
-vent, glow (status windows), lens and reticle share one baked atlas.
+vent and glow (status windows) share one baked atlas. The trunnion itself
+protects an open combiner. The game projects one red dot on its clear pane.
 
 Axes: +X = muzzle, +Z = up, -Y = the gun's RIGHT side. Origin = bore axis
 above the grip. Units: metres.
@@ -30,7 +31,7 @@ argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ap = argparse.ArgumentParser()
 ap.add_argument("--out", default="", help=".gltf path; enables bake + export")
 ap.add_argument("--tex", type=int, default=4096)
-ap.add_argument("--emission-size", type=int, default=1024)
+ap.add_argument("--maps", default="/tmp/rail_carbine_maps", help="scratch maps for finish.py")
 ap.add_argument("--preview", default="", help="preview stem; renders <stem>_side/_beauty/_left/_detail/_fp.png")
 ap.add_argument("--samples", type=int, default=96)
 ap.add_argument("--res", default="1600x900")
@@ -105,7 +106,7 @@ M_RAIL = rail_material()
 MATERIALS = [M_CER, M_CER2, M_GRAPH, M_POLY, M_SABOT, M_TUNG, M_GLOW, M_GLASS, M_PAINT, M_MARK,
              M_RUBBER, M_RAIL]
 
-PART_IDS = {"body": 0, "magazine": 1, "vent": 2, "glow": 3, "lens": 4, "reticle": 5}
+PART_IDS = {"body": 0, "magazine": 1, "vent": 2, "glow": 3}
 CURRENT = ["body"]
 PART_OF = {}
 
@@ -243,7 +244,7 @@ def build_shell():
     block("comb", -423, -346, 48, 34, 39, M_RUBBER)
     block("keel", -431, -244, 52, -100, -87, M_CER, 4)
     block("feed_bed", -344, 43, 62, 18, 34, M_GRAPH)
-    block("trunnion", 38, 108, 66, -36, 39, M_CER, 8, edge=.0014)
+    build_trunnion()
     for s in (-1, 1):
         for i in range(3):
             x = -424 + 61*i
@@ -375,58 +376,81 @@ def build_magazine():
     part("body")
 
 
-# ---------------------------------------------------------------- optic
-def build_optic():
-    block("bridge", 47, 106, 41, 38, 62, M_GRAPH)
-    block("mount", 39, 109, 54, 56, 67, M_CER2)
-    for s in (-1,1):
-        slab("clamp", (75, s*23, 48), (54,8,11), M_TUNG, .001, True)
-        for x in (54,96):
-            bolt(x,s*27,48)
-    # Rubber ocular lip inside a separate steel crash cage. The reticle
-    # still sits on the original 88 mm sight line.
-    def hood(name, x0, x1, outer, inner, material):
-        a,b = outer
-        c,d = inner
-        stations = [(x*.001,SIGHT_Z,a*.001,b*.001,c*.001,d*.001) for x in (x0,x1)]
-        finish(ring_loft(name, stations, power=3.5), material, bevel=.00065, angle=38)
-    hood("ocular", 21, 34, (24,22), (18.5,17), M_RUBBER)
-    hood("tube", 31, 113, (25,24), (18.8,17.3), M_GRAPH)
-    hood("rim", 23, 28, (25,23), (23,21), M_TUNG)
-    hood("shield", 33, 80, (29,28), (24,23), M_CER)
-    hood("sunshade", 100, 123, (26,25), (21,20), M_GRAPH)
-    for i in range(4):
-        slab("hood_rib", (40+i*11,0,116), (4,33,2.1), M_CER2)
-    for s in (-1,1):
-        finish(hs.cyl_y("turret", .011, .009, (.059,s*.030,.089), verts=32), M_GRAPH, bevel=.0007)
-        finish(hs.cyl_y("knurl", .009, .004, (.059,s*.035,.089), verts=24), M_TUNG, bevel=.0004)
-        slab("driver", (59,s*37,89), (13,1,2), M_GLASS)
-        for x in (39,74):
-            bolt(x,s*29,83,2.3)
-    # Ocular-side charge gauge, with individual recessed panes.
-    slab("gauge", (36,0,114), (15,38,9), M_GRAPH, .001, True)
-    slab("bezel", (28,0,114), (2,33,6), M_GLASS)
+# ---------------------------------------------------------------- open reflex
+# The magazine ends at X=37, the vent starts at 112. The two rising arms
+# of the trunnion carry the glass, leaving the entire upper arc unobstructed.
+# They sweep forward above the six charge windows, away from the shooter.
+def build_trunnion():
+    right = [(25, -36), (33, -28), (33, 58), (34.6, 72), (34.6, 104),
+             (31, 112), (28, 112), (25, 103), (22.5, 79), (18.5, 73)]
+    section = right + [(-y, z) for y, z in reversed(right)]
+    casting = hs.section("trunnion", [(u * .001, z * .001) for u, z in section], .038, .108)
+    for v in casting.data.vertices:
+        # A sloping rear cheek and a short, swept leading edge.
+        rise = max(v.co.z - .058, 0.)
+        v.co.x += (.63 if v.co.x < .065 else -.082) * rise
+    casting.data.update()
+    finish(casting, M_CER, bevel=.00124, angle=25)
+    # Steel inserts run down both shoulders into the ceramic insulator.
+    # The polished bevel and the narrow copper return pick up separate
+    # highlights when the gun rolls. Leave room for the lifting shroud.
+    def cheek(name, points, y, width, m, bevel, side):
+        shape = [(x * .001, z * .001) for x, z in points]
+        finish(hs.side_profile(name, shape, width * .001, y=side * y * .001),
+               m, bevel=bevel, angle=24)
+    for s in (-1, 1):
+        cheek("web", [(44, 51), (51, 65), (77, 105), (91, 107), (101, 98),
+                      (101, 42), (92, 33), (55, 33)], 33.4, 5.8, M_GRAPH, .0012, s)
+        cheek("inlay", [(51, 50), (80, 96), (93, 96), (93, 63), (77, 41), (59, 41)],
+              36.35, 1.06, M_RUBBER, .00032, s)
+        cheek("return", [(56, 53), (80, 91), (85, 91), (61, 53)], 36.9, 1.24, M_RAIL, .00035, s)
+        cheek("return_shoe", [(67, 53), (81, 75), (89, 75), (89, 65), (80, 53)],
+              36.98, 1.55, M_CER2, .00046, s)
+        for x, z, r in ((65, 45, 3.6), (94, 86, 2.85), (92, 47, 3.1)):
+            bolt(x, s * 36.45, z, r)
+        # Chamfered black face inside each wing, visible from the eye.
+        seal = [(s*y*.001, h*.001) for y, h in
+                ((21.1, 76.), (23.5, 77.), (26.5, 102.), (25., 103.), (22.6, 90.))]
+        finish(hs.section("lens_gasket", seal, .071, .091), M_RUBBER, bevel=.00031)
+        # Recessed stripes in the rear faces taper with the casting. The
+        # paint stops short of the tips so the metal catches a clean edge.
+        for i, material in enumerate((M_GRAPH, M_TUNG, M_PAINT)):
+            h0, h1 = [(76., 102.), (77., 99.), (77., 83.)][i]
+            x = 38 + .63 * (h0 - 58)
+            y = 25.7 + .099 * (h0 - 76) + i * .105
+            w = (7.4, 2.15, 1.68)[i]
+            path = [(x - .42 - i*.37, y - w*.5, h0), (x - .42 - i*.37, y + w*.5, h0)]
+            vector = (.63 * (h1 - h0), .099 * (h1 - h0), h1 - h0)
+            path += [tuple(a+b for a,b in zip(v, vector)) for v in reversed(path)]
+            face = [(.001*u, .001*s*v, .001*h) for u,v,h in path]
+            finish(hs.prism("witness", face, (.001, 0, 0)), material, bevel=.00016)
+    # The emitter is buried in the bridge between the ears. Its cable
+    # disappears into the receiver. No pedestal, rings or upper crossbar.
+    block("emitter_recess", 54, 72, 18.0, 72.1, 74.6, M_GRAPH, 1.2, edge=.0004)
+    block("emitter", 63, 71, 8., 73., 75.1, M_GLASS, .65, edge=.00023)
+    # Keep the same six electrical stages. They now light from left to
+    # right at the foot of the window, just above the moving magazine.
+    block("charge_housing", 38.65, 50., 41., 66.5, 73.65, M_GRAPH, 2., edge=.00049)
+    block("charge_bezel", 38.12, 39.4, 33.6, 67.5, 72.4, M_GLASS, 1., edge=.00019)
     part("glow")
     for i in range(6):
-        slab("charge", (26.9,12.5-5*i,114), (1,3.5,2.6), M_GLOW, 0)
-    # Reflex reticle: ring and centre dot just behind the front glass. Its own part: the game
-    # colours it like every reticle (seaglass, crimson over an enemy).
-    part("reticle")
-    reticle = ring_loft("reticle_ring", [(0.1035, SIGHT_Z, 0.0046, 0.0046, 0.0041, 0.0041),
-                                         (0.1043, SIGHT_Z, 0.0046, 0.0046, 0.0041, 0.0041)], n=hs.nverts(48), power=2.0)
-    finish(reticle, M_GLOW, bevel=0, smooth=False)
-    finish(hs.cyl_x("reticle_dot", 0.00065, 0.1035, 0.1043, verts=12, z=SIGHT_Z), M_GLOW, bevel=0, smooth=False)
-    for k in range(4):  # short ticks at 12/3/6/9 o'clock outside the ring
-        a = math.radians(90 * k)
-        cy, cz = math.cos(a) * 0.0064, math.sin(a) * 0.0064
-        size = (0.0008, 0.0024 if k % 2 == 0 else 0.0007, 0.0007 if k % 2 == 0 else 0.0024)
-        finish(hs.box(f"reticle_tick{k}", size, (0.1039, cy, SIGHT_Z + cz)), M_GLOW, bevel=0, smooth=False)
-    part("lens")
-    for i, x in enumerate((0.031, 0.107)):
-        lens = shell(f"lens{i}", [(x, SIGHT_Z + 0.0172, SIGHT_Z - 0.0172, 0.0188),
-                                  (x + 0.0012, SIGHT_Z + 0.0172, SIGHT_Z - 0.0172, 0.0188)], power=3.5)
-        finish(lens, M_GLASS, bevel=0)
+        slab("charge", (37.98, 12.5 - 5*i, 70.05), (.7, 3.44, 2.32), M_GLOW, 0)
     part("body")
+
+
+def open_glass(body):
+    # The cut corners nest inside the two gaskets. Upper edge left clear.
+    outline = [(-19, 72), (19, 72), (22.8, 78), (25.5, 102), (22.7, 106),
+               (-22.7, 106), (-25.5, 102), (-22.8, 78)]
+    return hs.reflex_lens(body, [(y*.001, z*.001) for y,z in outline], .075, .208, (.03, .095, .155))
+
+
+def closeup(p, normal, name):
+    if .037 < p.x < .11 and p.z > .061:
+        return 2.1 if normal.x < -.48 else 1.36
+    if -.22 < p.x < .036 and p.z > .061:
+        return 1.28
+    return 1.
 
 
 # ---------------------------------------------------------------- grip, trigger, front loop and foregrip
@@ -494,7 +518,6 @@ def build(detail, name):
     build_shell()
     build_rails()
     build_magazine()
-    build_optic()
     build_lower()
     bpy.ops.object.select_all(action="DESELECT")
     for ob in hs.PARTS:
@@ -641,17 +664,22 @@ if not args.out and not args.preview:
 elif args.out:
     high_ob = build(hs.HIGH, "rail_high")
     low = build(hs.LOW, "rail_low")
+    bakeutil.clean_low(low, tolerance=1.e-6)
     bakeutil.unwrap(low, boost={M_CER.name: 1.15, M_GRAPH.name: 1.0, M_POLY.name: 0.7, M_SABOT.name: 1.3,
-                                M_RAIL.name: 1.4, M_PAINT.name: 1.4, M_MARK.name: 1.4})
+                                M_RAIL.name: 1.4, M_PAINT.name: 1.4, M_MARK.name: 1.4},
+                    margin=.0017, closeup=closeup)
     tex_dir = os.path.join(os.path.dirname(os.path.abspath(args.out)), "textures")
-    tex = bakeutil.bake_textures(high_ob, low, MATERIALS, args.tex, tex_dir, "rail_carbine", cage=0.0012, ray=0.004,
-                                 ao_distance=0.025, grime=0.35, log=print)
+    lanes = (0., .25, -.25, .50)
+    for ob in (high_ob, low):
+        bakeutil.separate_for_bake(ob, lanes)
+    tex = bakeutil.bake_finished(high_ob, low, MATERIALS, args.tex, tex_dir, "rail_carbine",
+                                 os.path.join(HERE, "finish.py"), args.maps, spread=lanes,
+                                 cage=0.0012, ray=0.004)
+    bakeutil.separate_for_bake(low, lanes, -1)
     bpy.data.objects.remove(high_ob)
-    em = tex["emission"]
-    em.scale(args.emission_size, args.emission_size)
-    em.save()
     bakeutil.apply_baked_material(low, tex, "rail_carbine", emission_strength=1.6)
     objs = split_parts(low)
+    objs.append(open_glass(objs[PART_IDS["body"]]))
     export(objs, args.out)
     print(f"rail_carbine: exported {args.out}")
     if args.preview:
