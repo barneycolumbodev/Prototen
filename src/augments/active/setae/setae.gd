@@ -208,7 +208,7 @@ class MarkView:
 			var a: float = 0.9 * fade
 			var limit: int = p.mark_limit()
 			draw_string(font, Vector2(0, vp.y - 58), "MARKS  %d / %d" % [p.marks.size(), limit], HORIZONTAL_ALIGNMENT_CENTER, vp.x, 18, Color(mc, a))
-			draw_string(font, Vector2(0, vp.y - 32), "LT  MARK      RT  THROW      LB  FOLD", HORIZONTAL_ALIGNMENT_CENTER, vp.x, 13, Color(1, 1, 1, 0.7 * a))
+			draw_string(font, Vector2(0, vp.y - 32), Glyphs.say("LT  MARK      RT  THROW      LB  FOLD"), HORIZONTAL_ALIGNMENT_CENTER, vp.x, 13, Color(1, 1, 1, 0.7 * a))
 			# The marking time left: a bar that burns down from both ends.
 			var w: float = 260.0 * clampf(p.window_left / maxf(p.window_seconds(), 0.01), 0.0, 1.0)
 			draw_rect(Rect2(mid.x - 130.0, 58.0, 260.0, 3.0), Color(0, 0, 0, 0.4 * a))

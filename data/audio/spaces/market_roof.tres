@@ -5,12 +5,13 @@
 [resource]
 script = ExtResource("1")
 id = &"market_roof"
-room_size = 0.5
-damping = 0.05
-predelay_msec = 16.0
+room_size = 0.56
+damping = 0.0
+predelay_msec = 17.0
 spread = 1.0
-hipass = 0.12
-echo_db = -6.0
+hipass = 0.1
+flutter = 0.0
+echo_db = -5.1
 tail_db = -13.0
 outside_db = -3.0
 concrete = &"concrete"

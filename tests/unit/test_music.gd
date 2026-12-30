@@ -5,7 +5,7 @@ extends GutTest
 
 func before_each() -> void:
 	MusicDirector.disarm()
-	MusicDirector.levels = [0.0, 0.0, 0.0]
+	MusicDirector.levels = [0.0, 0.0, 0.0, 0.0, 0.0]
 	TimeControl.set_dilation(1.0, 1.0)
 	TimeControl.set_slowmo(1.0)
 
@@ -18,7 +18,10 @@ func after_all() -> void:
 
 func test_stems_loop_and_fit_the_budget() -> void:
 	var bytes: int = 0
-	for stem: String in MusicDirector.STEMS:
+	var stems: Array[String] = MusicDirector.STEMS + ([MusicDirector.HURT] as Array[String])
+	for map: String in MusicDirector.THEMED:
+		stems.append(MusicDirector.THEME + map)
+	for stem: String in stems:
 		var s: AudioStreamOggVorbis = load(MusicDirector.DIR + stem + ".ogg") as AudioStreamOggVorbis
 		assert_not_null(s, stem)
 		assert_almost_eq(s.get_length(), 64.0, 0.05, "%s is 32 bars at 120 BPM" % stem)
@@ -32,7 +35,7 @@ func test_stems_loop_and_fit_the_budget() -> void:
 
 func test_layers_follow_the_fight() -> void:
 	var m: Node = MusicDirector
-	assert_eq(MusicDirector.targets(), [0.0, 0.0, 0.0] as Array[float], "silent until a mode runs")
+	assert_eq(MusicDirector.targets(), [0.0, 0.0, 0.0, 0.0, 0.0] as Array[float], "silent until a mode runs")
 	EventBus.wave_changed.emit(1, -1)
 	assert_true(MusicDirector.armed)
 	assert_true(MusicDirector.in_wave)
@@ -54,7 +57,27 @@ func test_layers_follow_the_fight() -> void:
 	EventBus.wave_changed.emit(0, 0)
 	assert_false(MusicDirector.armed, "mode stopped")
 	MusicDirector.step(10.0)
-	assert_eq(MusicDirector.levels, [0.0, 0.0, 0.0] as Array[float], "faded out")
+	assert_eq(MusicDirector.levels, [0.0, 0.0, 0.0, 0.0, 0.0] as Array[float], "faded out")
+
+
+func test_each_map_has_its_theme_and_the_last_word() -> void:
+	MusicDirector.set_theme("chinatown")
+	EventBus.wave_changed.emit(1, -1)
+	assert_gt(MusicDirector.targets()[MusicDirector.LAYER_THEME], 0.0)
+	var rests: int = 0
+	for i: int in 40:
+		var before: bool = MusicDirector.theme_on
+		MusicDirector.step(MusicDirector.PHRASE)
+		rests += 0 if MusicDirector.theme_on else 1
+		assert_true(before or MusicDirector.theme_on, "never silent for two phrases")
+	assert_between(rests, 2, 20, "it comes and goes")
+	EventBus.wave_changed.emit(1, 0)
+	assert_eq(MusicDirector.targets()[MusicDirector.LAYER_COMBAT], 0.0)
+	MusicDirector.hurt = 1.0
+	assert_gt(MusicDirector.targets()[MusicDirector.LAYER_HURT], 0.5, "nearly dead")
+	MusicDirector.hurt = 0.0
+	MusicDirector.set_theme("test_room")
+	assert_eq(MusicDirector.targets()[MusicDirector.LAYER_THEME], 0.0)
 
 
 func test_dilation_pulls_the_score_under_water() -> void:

@@ -160,7 +160,7 @@ func _burn(delta: float) -> void:
 		EventBus.target_hit.emit(&"kill", _burn_hit)
 	elif _burn_shown <= 0.0:
 		_burn_shown = 0.25
-		_readout.text = "BURNING\n%d HP" % maxi(0, ceili(health))
+		_readout.text = "BURNING\nHEALTH %d" % maxi(0, ceili(health))
 		_readout.modulate = Color(1.0, 0.6, 0.25)
 		_readout_time = 0.6
 	if burn_left <= 0.0:
@@ -174,7 +174,7 @@ func _show(zone: StringName, dmg: float, kind: StringName, hit: BallisticHit) ->
 		extra = "  THROUGH"
 	if hit.damage.has_flag(DamageInfo.Flags.PENETRATED):
 		extra += "  (after cover)"
-	_readout.text = "%s  %d%s\n%d HP" % [tag, roundi(dmg), extra, maxi(0, ceili(health))]
+	_readout.text = "%s  %d%s\nHEALTH %d" % [tag, roundi(dmg), extra, maxi(0, ceili(health))]
 	match kind:
 		&"kill":
 			_readout.modulate = Color(1.0, 0.3, 0.25)

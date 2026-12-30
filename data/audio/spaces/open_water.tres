@@ -5,12 +5,13 @@
 [resource]
 script = ExtResource("1")
 id = &"open_water"
-room_size = 0.62
-damping = 0.75
-predelay_msec = 210.0
+room_size = 0.6
+damping = 0.72
+predelay_msec = 205.0
 spread = 1.0
-hipass = 0.0
-echo_db = -9.0
+hipass = 0.03
+flutter = 0.28
+echo_db = -15.3
 tail_db = -5.0
 outside_db = 1.0
 concrete = &"concrete_wet"

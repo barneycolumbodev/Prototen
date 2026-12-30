@@ -29,6 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "..", "_lib"))
 import buildings as B  # noqa: E402
+import fittings as F  # noqa: E402
 import props as P  # noqa: E402
 from envkit import Kit, rot_x, rot_z  # noqa: E402
 from props import RNG, pick, rnd  # noqa: E402
@@ -45,6 +46,7 @@ ROAD_Z = -0.15
 WATER_Z = -2.1
 
 k = Kit(MATS, (XMIN, YMIN, XMAX, YMAX), chunks=(4, 3))
+F.K, F.METAL = k, "galv"
 
 
 def clip_wall(c, s, yaw=0.0):
@@ -57,9 +59,16 @@ def clip_wall(c, s, yaw=0.0):
 def ground():
     k.wet = 1.0
     # street: sunken road, sidewalks at 0, curbs with ramps (no step-up in the controllers)
-    k.box((0, (ROAD_Y0 + ROAD_Y1) / 2, ROAD_Z - 0.1), (XMAX - XMIN + 30, ROAD_Y1 - ROAD_Y0, 0.2), "asphalt", faces=["+z"])
+    k.box((0, (ROAD_Y0 + ROAD_Y1) / 2, ROAD_Z - 0.1), (XMAX - XMIN + 30, ROAD_Y1 - ROAD_Y0, 0.2), "asphalt", (0.72, 0.72, 0.74), faces=["+z"])
     for y, s in ((ROAD_Y0, 1), (ROAD_Y1, -1)):
-        k.box((0, y - s * 0.08, -0.075), (XMAX - XMIN + 30, 0.16, 0.15), "stone", (0.45, 0.44, 0.42), faces=["+z", "-y" if s > 0 else "+y", "+y" if s > 0 else "-y"])
+        # Granite kerbstones, a metre and a half each, their edge worn round and paler.
+        for i, x in enumerate(np.arange(XMIN - 15, XMAX + 15, 1.5)):
+            t = 0.52 + 0.09 * P.look(-1, 1)
+            tint = (t, t * 0.98, t * 0.94)
+            e = y + s * 0.0
+            k.quad(*[(x + a, e + b, z) for a, b, z in (((0.006, -0.3 * s, 0.004), (1.494, -0.3 * s, 0.004), (1.494, -0.035 * s, 0.004), (0.006, -0.035 * s, 0.004))[::s])], "stone", tint)
+            k.quad(*[(x + a, e + b, z) for a, b, z in (((0.006, -0.035 * s, 0.004), (1.494, -0.035 * s, 0.004), (1.494, 0.0, -0.035), (0.006, 0.0, -0.035))[::s])], "stone", tuple(c * 1.25 for c in tint))
+            k.quad(*[(x + a, e + b, z) for a, b, z in (((0.006, 0.0, -0.035), (1.494, 0.0, -0.035), (1.494, 0.0, ROAD_Z), (0.006, 0.0, ROAD_Z))[::s])], "stone", tuple(c * 0.85 for c in tint))
         ang = math.degrees(math.atan2(0.15, 0.6))
         k.colliders.append({"c": [0.0, y + s * 0.3, -0.075 - 0.06], "s": [XMAX - XMIN, 0.62, 0.12], "yaw": 0.0, "rx": round(-s * ang, 2), "surface": "concrete"})
     # road markings: dashed centre line, faded
@@ -92,7 +101,8 @@ def ground():
     # drains and manholes (wisps of steam come out of these in Godot)
     for x, y in ((-26.0, 7.0), (2.0, 6.2), (24.0, 7.6), (-6.0, -18.0), (14.0, 25.0)):
         z = ROAD_Z if ROAD_Y0 < y < ROAD_Y1 else 0.0
-        k.cyl((x, y, z - 0.01), (x, y, z + 0.012), 0.38, "grate", (0.5, 0.5, 0.5), sides=16)
+        k.cyl((x, y, z - 0.01), (x, y, z + 0.012), 0.38, "grate", (0.6, 0.62, 0.65), sides=20)
+        k.turned(np.array((x, y, z)), [(0.46, 0.0), (0.45, 0.014), (0.38, 0.014)], "galv", (0.25, 0.25, 0.25), sides=20)
         k.marker("steam", (x, y, z + 0.05), rate=1.0)
     for x in np.arange(XMIN + 4, XMAX - 2, 9.0):
         for y in (ROAD_Y0 + 0.25, ROAD_Y1 - 0.25):
@@ -303,20 +313,38 @@ def quay():
 
 
 def forklift(pos, yaw):
+    """A tired counterbalance truck: hood, seat, cage, mast and forks."""
     R, w = P.frame(pos, yaw)
-    y = (0.6, 0.45, 0.06)
-    k.box(w((0, 0, 0.75)), (1.1, 2.0, 0.8), "paint_metal", y, yaw=yaw, chamfer=0.05)
-    k.box(w((0, 0.75, 0.75)), (1.1, 0.5, 0.9), "paint_metal", (0.25, 0.25, 0.25), yaw=yaw, chamfer=0.05)
-    k.box(w((0, -0.1, 1.2)), (0.6, 0.5, 0.15), "plastic", (0.08, 0.08, 0.08), yaw=yaw)
+    y, dark = (0.6, 0.42, 0.05), (0.18, 0.18, 0.18)
+    k.cushion(w((0, 0.82, 0.72)), (1.08, 0.5, 0.92), "paint_metal", (0.27, 0.27, 0.27), yaw=yaw, r=0.12)          # counterweight
+    k.box(w((0, 0.2, 0.8)), (0.86, 0.95, 0.62), "paint_metal", y, yaw=yaw, chamfer=0.06)                          # hood
+    k.box(w((0, -0.02, 0.36)), (1.06, 1.6, 0.3), "paint_metal", y, yaw=yaw, chamfer=0.03)                         # frame
+    k.box(w((0, -0.6, 0.53)), (0.94, 0.5, 0.03), "grate", yaw=yaw)
+    k.box(w((0, -0.86, 0.72)), (0.9, 0.09, 0.5), "paint_metal", y, yaw=yaw, chamfer=0.02)                         # dash
+    k.cushion(w((0, 0.08, 1.17)), (0.5, 0.5, 0.13), "plastic", P.RUBBER, yaw=yaw, r=0.05, puff=0.01)              # seat
+    k.cushion(w((0, 0.33, 1.42)), (0.48, 0.12, 0.44), "plastic", P.RUBBER, yaw=yaw, r=0.05, puff=0.02)
+    k.tube([w((0, -0.8, 0.9)), w((0, -0.55, 1.2))], 0.025, "paint_metal", dark, sides=6)
+    Rs = R @ rot_x(40)
+    k.tube([w((0, -0.55, 1.2)) + Rs @ np.array([math.cos(a) * 0.17, math.sin(a) * 0.17, 0]) for a in np.linspace(0, math.tau, 13)[:-1]], 0.014, "plastic", P.RUBBER, sides=5, closed=True)
     for s in (-1, 1):
-        k.box(w((s * 0.45, -0.35, 1.6)), (0.06, 0.06, 1.4), "paint_metal", (0.1, 0.1, 0.1), yaw=yaw)
-        k.box(w((s * 0.45, 0.55, 1.6)), (0.06, 0.06, 1.4), "paint_metal", (0.1, 0.1, 0.1), yaw=yaw)
-        k.box(w((s * 0.3, -1.1, 0.95)), (0.08, 0.06, 1.9), "paint_metal", (0.15, 0.15, 0.15), yaw=yaw)
-        k.box(w((s * 0.25, -1.65, 0.12)), (0.1, 1.1, 0.04), "galv", yaw=yaw)
-        for yy in (-0.6, 0.55):
-            c = w((s * 0.55, yy, 0.3))
-            k.cyl(c - R @ np.array([0.1, 0, 0]), c + R @ np.array([0.1, 0, 0]), 0.3, "plastic", (0.04, 0.04, 0.04), sides=12)
-    k.box(w((0, -0.1, 2.3)), (1.0, 1.0, 0.05), "paint_metal", (0.1, 0.1, 0.1), yaw=yaw)
+        for i in range(4):
+            k.box(w((s * 0.435, 0.3, 0.72 + i * 0.07)), (0.012, 0.42, 0.028), "plastic", (0.08, 0.08, 0.08), yaw=yaw)   # louvres
+        k.tube([w((s * 0.43, -0.86, 0.95)), w((s * 0.43, -0.55, 2.12)), w((s * 0.43, 0.5, 2.12)), w((s * 0.43, 0.68, 1.15))], 0.03, "paint_metal", dark, sides=7)
+        k.extrude([(-0.05, -0.03), (0.05, -0.03), (0.05, 0.03), (-0.05, 0.03)], w((s * 0.32, -1.1, 0.1)), w((s * 0.32, -1.1, 2.05)), "paint_metal", dark, up=tuple(R @ np.array([1.0, 0, 0])))
+        k.box(w((s * 0.21, -1.13, 1.0)), (0.05, 0.05, 1.7), "galv", (0.35, 0.35, 0.35), yaw=yaw)
+        k.box(w((s * 0.25, -1.66, 0.11)), (0.11, 1.06, 0.035), "galv", (0.38, 0.38, 0.38), yaw=yaw, chamfer=0.01)
+        k.box(w((s * 0.25, -1.17, 0.4)), (0.11, 0.045, 0.6), "galv", (0.38, 0.38, 0.38), yaw=yaw)
+        P.wheel(k, w((s * 0.47, -0.62, 0.3)), R @ np.array([float(s), 0, 0]), 0.3, 0.22, "paint_metal", (0.5, 0.36, 0.05))
+        P.wheel(k, w((s * 0.47, 0.62, 0.26)), R @ np.array([float(s), 0, 0]), 0.26, 0.2, "paint_metal", (0.5, 0.36, 0.05))
+        k.box(w((s * 0.4, -0.9, 1.05)), (0.12, 0.06, 0.12), "galv", yaw=yaw, chamfer=0.02)
+    for x in np.linspace(-0.34, 0.34, 6):
+        k.box(w((x, -0.02, 2.13)), (0.035, 1.06, 0.03), "paint_metal", dark, yaw=yaw)
+    for z in (0.32, 0.62):
+        k.box(w((0, -1.15, z)), (0.8, 0.05, 0.1), "galv", (0.35, 0.35, 0.35), yaw=yaw)
+    for z in (0.3, 1.1, 1.98):
+        k.box(w((0, -1.1, z)), (0.7, 0.06, 0.08), "paint_metal", dark, yaw=yaw)
+    k.cyl(w((0, -1.06, 0.3)), w((0, -1.06, 1.5)), 0.035, "galv", sides=10)
+    k.lathe(w((0.3, 0.45, 2.15)), [(0.05, 0.0), (0.05, 0.08), (0.0, 0.1)], "emissive", (0.7, 0.3, 0.03), sides=10, emit=1.0)
     k.collider(w((0, 0, 0.8)), (1.2, 2.2, 1.6), yaw, "sheet_metal")
     P.pallet(k, w((0, -1.65, 0.15)), yaw)
     P.styro_stack(k, w((0, -1.65, 0.3)), yaw, n=2)
@@ -1040,6 +1068,85 @@ def gate_and_ends():
     bs.upper_front(lit_chance=0.5)
 
 
+# ====================================================================== so you know where you are
+
+def painted(text, c, x, up, h, tint=(0.62, 0.5, 0.06)):
+    """Stencilled numerals on a flat surface, worn at the gaps."""
+    c, x, up = (np.asarray(v, np.float64) for v in (c, x, up))
+    w, t = h * 0.5, h * 0.12
+    bars = {"a": (0, h / 2, 1), "g": (0, 0, 1), "d": (0, -h / 2, 1), "f": (-w / 2, h / 4, 0), "b": (w / 2, h / 4, 0), "e": (-w / 2, -h / 4, 0), "c": (w / 2, -h / 4, 0)}
+    for i, ch in enumerate(text):
+        o = (i - (len(text) - 1) / 2) * h * 0.8
+        for s in F.SEG[ch]:
+            dx, dy, flat = bars[s]
+            hx, hy = (w / 2 - t * 0.1, t / 2) if flat else (t / 2, h / 4 - t * 0.12)
+            m = c + x * (o + dx) + up * dy
+            k.quad(m - x * hx - up * hy, m + x * hx - up * hy, m + x * hx + up * hy, m - x * hx + up * hy, "paint_metal", tint)
+
+
+def wall_run(x, y, z, n, meters=2, tint=(0.42, 0.44, 0.42)):
+    """Electricity meters on a board with their conduits, on a wall facing (0, n)."""
+    k.box((x, y + n * 0.02, z), (0.3 * meters + 0.16, 0.03, 0.62), "planks", (0.4, 0.36, 0.3))
+    for i in range(meters):
+        xx = x + (i - (meters - 1) / 2) * 0.3
+        k.box((xx, y + n * 0.08, z + 0.04), (0.2, 0.1, 0.28), "paint_metal", tint, chamfer=0.012)
+        k.cyl((xx, y + n * 0.13, z + 0.08), (xx, y + n * 0.142, z + 0.08), 0.055, "glass", sides=12)
+        k.tube([(xx, y + n * 0.05, z + 0.18), (xx, y + n * 0.05, z + 1.5 + 0.1 * i), (x + 1.4, y + n * 0.05, z + 1.5 + 0.1 * i)], 0.014, "galv", sides=5)
+    k.tube([(x, y + n * 0.05, z - 0.31), (x, y + n * 0.05, 0.0)], 0.022, "galv", sides=6)
+
+
+def landmarks():
+    k.wet = 1.0
+    X, UP, Y = (1.0, 0, 0), (0, 0, 1.0), (0, 1.0, 0)
+    # The quay: berths numbered on the ground and along its edge.
+    for i, x in enumerate((-38.0, -12.0, 6.0, 24.0)):
+        painted(str(i + 1), (x + 2.2, QUAY_EDGE + 3.2, 0.004), X, Y, 1.7)
+        for d in (-1.3, 1.3):
+            k.quad(*[(x + 2.2 + d + a, QUAY_EDGE + 3.2 + b, 0.004) for a, b in ((-0.06, -1.2), (0.06, -1.2), (0.06, 1.2), (-0.06, 1.2))], "paint_metal", (0.62, 0.5, 0.06))
+    for x in np.arange(XMIN + 1.0, XMAX - 1.0, 1.6):
+        if not -31.6 < x < -24.4:
+            k.box((x, QUAY_EDGE - 0.35, 0.004), (0.8, 0.4, 0.008), "paint_metal", (0.62, 0.5, 0.06), faces=["+z", "+y"])
+    # The cold store: door numbers a storey high, one to a door.
+    for x, y, n in ((-39.0, WH_Y0 - 0.19, -1), (-27.0, WH_Y0 - 0.19, -1), (-34.0, WH_Y1 + 0.19, 1)):
+        num = {-39.0: "1", -27.0: "2", -34.0: "3"}[x]
+        painted(num, (x + n * -2.9, y, 2.1), (-n * 1.0, 0, 0), UP, 1.3, (0.6, 0.58, 0.52))
+    # The market: rows lettered in lights, a colour each, seen from both ends.
+    for i, (y, color) in enumerate(((-10.2, (0.2, 0.75, 1.0)), (-6.0, (1.0, 0.75, 0.2)), (-1.8, (0.35, 1.0, 0.45)))):
+        for x, yaw in ((MK_X0 + 0.4, 90), (MK_X1 - 0.4, 270)):
+            if y < -10 and x > 0:
+                continue  # the cold room
+            n = rot_z(yaw) @ np.array((0, -1.0, 0))
+            c = np.array((x, y, 3.6))
+            k.box(c, (0.62, 0.1, 0.8), "paint_metal", (0.16, 0.18, 0.18), yaw=yaw, chamfer=0.015)
+            along = rot_z(yaw) @ np.array(X)
+            for s in F.SEG[str(i + 1)]:
+                dx, dz, flat = {"a": (0, 0.24, 1), "g": (0, 0, 1), "d": (0, -0.24, 1), "f": (-0.13, 0.12, 0), "b": (0.13, 0.12, 0), "e": (-0.13, -0.12, 0), "c": (0.13, -0.12, 0)}[s]
+                for side in (1, -1):
+                    k.box(c + along * dx * side + np.array((0, 0, dz)) + n * side * 0.055, (0.25 if flat else 0.035, 0.012, 0.035 if flat else 0.22), "emissive",
+                          tuple(v * 0.5 for v in color), yaw=yaw, emit=7.0)
+            k.glow(c + n * 0.08, 0.4, 0.6, yaw, color)
+            for d in (-0.25, 0.25):
+                k.cyl(c + along * d + (0, 0, 0.4), c + along * d + (0, 0, 1.35), 0.006, "galv", sides=4, caps=False)
+    # The back alley: three stretches, each its own colour. West: a drinks
+    # machine; middle: neon (back_alley); east: cold strip lights over a cold store.
+    F.vending((-27.0, 28.0, 0.0), (1, 0), (0, -1))
+    P.light(k, (-27.0, 27.3, 1.3), (0.55, 0.9, 1.0), 30.0, radius=0.6, kind="AREA", rng=5.0)
+    for x in (15.5, 21.5, 27.0):
+        P.fluoro(k, (x, 22.35, 3.5), 0, length=1.2, energy=26.0, color=(0.65, 0.88, 1.0))
+    k.sign((18.5, 22.0 + 0.03, 2.1), 1.0, 1.0, 180, "signs_b", "notice")
+    k.sign((-24.0, 28.0 - 0.03, 2.1), 0.8, 1.05, 0, "props", "posters")
+    k.sign((5.0, 28.0 - 0.03, 1.9), 0.8, 1.05, 0, "props", "posters")
+    k.sign((-9.0, 28.0 - 0.03, 2.3), 1.0, 0.25, 0, "signs_b", "nosmoke")
+    for x, y, n in ((-19.0, 28.0, -1), (-1.5, 22.0, 1), (8.0, 28.0, -1), (13.5, 22.0, 1), (25.0, 28.0, -1)):
+        wall_run(x, y, 1.75, n, meters=2 + int(x) % 2)
+    F.hose_box((6.02, 18.6, 1.3), (0, 1), (-1, 0))
+    F.switchgear((-19.8, -5.0 + 2.6, 1.45), (0, 1), (1, 0))
+    F.extinguisher((WH_X1 - 0.18, -3.9, 0.6), (-1, 0))
+    # The dead corner east of the shops: a lamp on the tenement's flank, and its street number.
+    P.bulb(k, (21.6, -4.0, 4.4), (1.0, 0.72, 0.42), 45.0, cord=0.05, shade=(0.2, 0.24, 0.22))
+    painted("88", (21.99, -7.0, 2.4), (0, -1.0, 0), UP, 0.9, (0.6, 0.58, 0.52))
+
+
 # ====================================================================== neon text
 
 _FONT_CACHE = {}
@@ -1108,6 +1215,7 @@ def neon_text(text, pos, size, yaw, color, vertical=False, board=True, latin=Fal
         k.sign(pos, w, h, yaw if facing < 0 else yaw + 180, "props", "black_pad", depth=0.06, back_tint=(0.08, 0.08, 0.08))
         for zz in (h * 0.3, -h * 0.3):
             k.cyl(pos + (0, 0, zz) - n * 0.0, pos + (0, 0, zz) - n * -0.4 + n * 0.0 - n * 0.4, 0.02, "galv", sides=4)
+    k.glow(pos + n * 0.12, size if vertical else total, total if vertical else size, yaw if facing < 0 else yaw + 180, color)
     light_pos = pos + n * 0.5
     P.light(k, light_pos, color, 30.0 * size * count, radius=size * count * 0.4, kind="AREA", dyn=True, rng=7.0)
 
@@ -1152,6 +1260,7 @@ def main():
     back_alley()
     street()
     gate_and_ends()
+    landmarks()
     gameplay_markers()
     print("kit:", k.stats(), flush=True)
 

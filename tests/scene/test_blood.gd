@@ -20,6 +20,7 @@ func before_each() -> void:
 	player.invulnerable = true
 	await wait_physics_frames(20)
 	Gore.clear()
+	Fx.clear()  # fires an earlier test left on limbs
 
 
 func after_each() -> void:

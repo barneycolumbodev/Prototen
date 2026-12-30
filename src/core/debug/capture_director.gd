@@ -62,6 +62,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	# Software rendering is slow: keep captures at full resolution.
 	Settings.adaptive.held = true
+	EffectLoad.on = false
 	if "--capture-reduced-detail" in OS.get_cmdline_user_args():
 		Settings.adaptive.set_reduced_detail(true)
 	DirAccess.make_dir_recursive_absolute(_dir)

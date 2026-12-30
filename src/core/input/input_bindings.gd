@@ -3,7 +3,8 @@ extends RefCounted
 ## Default controls (CLAUDE.md §9.4), registered into the InputMap at startup.
 ## Keyboard and mouse bindings are for desktop testing only; the game targets
 ## a controller. Stick deadzones are applied in code (see Stick), so stick
-## actions use a tiny action deadzone.
+## actions use a tiny action deadzone. ControlMap moves the buttons to where
+## the player wants them.
 
 const STICK_DEADZONE: float = 0.02
 const TRIGGER_DEADZONE: float = 0.3
@@ -78,7 +79,29 @@ static func defaults() -> Array[Binding]:
 		# Menus only (2026-11-11): RB on the loadout screen goes to the part
 		# that supplies what the selected one needs.
 		_button(&"menu_jump", JOY_BUTTON_RIGHT_SHOULDER, [KEY_G]),
+		# Menus only: the right stick scrolls and turns, LT zooms, whatever
+		# the sticks and triggers do in play (docs/polish-plan.md F3).
+		_axis(&"menu_scroll_up", JOY_AXIS_RIGHT_Y, -1.0, [KEY_UP], STICK_DEADZONE),
+		_axis(&"menu_scroll_down", JOY_AXIS_RIGHT_Y, 1.0, [KEY_DOWN], STICK_DEADZONE),
+		_axis(&"menu_turn_left", JOY_AXIS_RIGHT_X, -1.0, [KEY_LEFT], STICK_DEADZONE),
+		_axis(&"menu_turn_right", JOY_AXIS_RIGHT_X, 1.0, [KEY_RIGHT], STICK_DEADZONE),
+		_axis(&"menu_zoom", JOY_AXIS_TRIGGER_LEFT, 1.0, [], TRIGGER_DEADZONE, MOUSE_BUTTON_RIGHT),
 	]
+
+
+static var _menu_buttons: Dictionary[StringName, JoyButton] = {}
+
+
+## Is this a press of the button `action` is on by default? Menus use this
+## for everything but ui_*: their buttons stay put when play is remapped.
+static func menu_pressed(event: InputEvent, action: StringName) -> bool:
+	var jb: InputEventJoypadButton = event as InputEventJoypadButton
+	if jb == null:
+		return event is not InputEventJoypadMotion and event.is_action_pressed(action)
+	if _menu_buttons.is_empty():
+		for b: Binding in defaults():
+			_menu_buttons[b.action] = b.joy_button
+	return jb.pressed and jb.button_index == _menu_buttons.get(action, JOY_BUTTON_INVALID)
 
 
 ## Controller buttons for Godot's built-in menu actions. Godot 4.7's defaults

@@ -13,7 +13,7 @@ const Instrument := preload("res://src/ui/instrument.gd")
 var augments: Augments
 var _view: View
 var _flash: float = 0.0
-var _last_origin := Vector2.INF
+var _last_vp := Vector2.INF
 var _last_sel: int = -1
 var _last_flash: float = -1.0
 var _last_sig: PackedInt64Array = PackedInt64Array([-1, -1, -1])
@@ -47,10 +47,14 @@ class View:
 			var why := p.offline_reason()
 			if not why.is_empty():
 				col = Instrument.ALERT
-				label += "   OFFLINE   " + why
-				var hint := BodyStatus.fix_hint(LoadoutStore.LIBRARY, p.data, p.body) if p.body else ""
+				label += "   OFFLINE"
+				# In big letters only the picked one says why, or they'd run over the subtitles.
+				var tell := sel or HudStyle.text <= 1.0
+				if tell:
+					label += "   " + why
+				var hint := BodyStatus.fix_hint(LoadoutStore.LIBRARY, p.data, p.body) if tell and p.body else ""
 				if not hint.is_empty():
-					label += "  (%s · View)" % hint
+					label += "  (%s · %s)" % [hint, Glyphs.of(&"body_status")]
 			var alpha := 1.0 if sel or p.is_running() else 0.74
 			var x0 := 61.0
 			var width := maxf(W, x0 + font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 12.0)
@@ -65,7 +69,7 @@ class View:
 				draw_rect(Rect2((centre + arm * 6.0 - half).round(), half * 2.0),
 						Instrument.PAPER if slot == d + 1 else Color(Instrument.STEEL, 0.33))
 			if sel:
-				Instrument.key(self, Rect2(30, y - 24, 26, 20), "LB", col.lerp(Instrument.PAPER, flash), 14)
+				Instrument.key(self, Rect2(29, y - 24, 28, 20), "LB", col.lerp(Instrument.PAPER, flash), 14)
 			if why.is_empty():
 				_charge(p, Vector2(x0, y - 6), width - x0 - 12, Color(col, alpha))
 			draw_string(font, Vector2(x0, y - (10 if why.is_empty() else 8)), label, HORIZONTAL_ALIGNMENT_LEFT,
@@ -96,6 +100,11 @@ func _ready() -> void:
 	_view.font = Instrument.FACE
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_view)
+	_view.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED
+	Settings.prompts_changed.connect(_view.queue_redraw)
+	Settings.changed.connect(_place)
+	Settings.hud_insets_changed.connect(_place)
+	_place()
 
 
 ## The D-pad picked a part: pulse its row.
@@ -103,16 +112,21 @@ func flash_selection() -> void:
 	_flash = 1.0
 
 
+func _place() -> void:
+	var pad: Vector4 = Settings.hud_insets
+	var s: float = HudStyle.text
+	_view.scale = Vector2(s, s)
+	_view.position = Vector2(24.0 + pad.x, get_viewport().get_visible_rect().size.y - 20.0 - 60.0 * s - pad.w)
+
+
 func _process(delta: float) -> void:
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash - TimeControl.real_delta(delta) * 3.0)
-	var pad: Vector4 = Settings.hud_insets
-	var origin := Vector2(24.0 + pad.x, get_viewport().get_visible_rect().size.y - 80.0 - pad.w)
 	var dirty: bool = false
-	if origin != _last_origin:
-		_last_origin = origin
-		_view.position = origin
-		dirty = true
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	if vp != _last_vp:
+		_last_vp = vp
+		_place()
 	if absf(_flash - _last_flash) > 0.002:
 		_last_flash = _flash
 		dirty = true

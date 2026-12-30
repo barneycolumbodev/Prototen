@@ -8,7 +8,7 @@ shader_type spatial;
 // so shallow pools need no extra surfaces, textures or transparency pass.
 render_mode blend_mix, depth_draw_opaque, cull_back, unshaded, shadows_disabled;
 
-uniform sampler2DArray albedo_arr : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2DArray albedo_arr : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lightmap : hint_default_black, filter_linear_mipmap, repeat_disable;
 // texture-array layer of each ground layer, and its tile size (m)
 uniform vec4 layers = vec4(0.0, 1.0, 2.0, 3.0);
