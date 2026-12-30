@@ -72,9 +72,9 @@ func _draw_sight() -> void:
 	var alert := part.hazard()
 	var words := swaps < TEACH or _word > 0.0
 	if not alert.is_empty():
-		_badge(centre + Vector2.DOWN * 62.0, Glyphs.of(Augments.USE) if words else "", "LET GO   /   " + alert if words else alert, AMBER)
+		_badge(centre + Vector2.DOWN * 62.0, "LB" if words else "", "LET GO   /   " + alert if words else alert, AMBER)
 	elif words:
-		_badge(centre + Vector2.DOWN * 62.0, Glyphs.of(Augments.USE), "LET GO TO SWAP", CYAN)
+		_badge(centre + Vector2.DOWN * 62.0, "LB", "LET GO TO SWAP", CYAN)
 
 
 ## Cyan goes, amber comes: the colours on the cuff's own dial.
@@ -89,7 +89,7 @@ func _chevrons(at: Vector2, radius: float, alpha: float) -> void:
 func _badge(at: Vector2, button: String, words: String, ink: Color) -> void:
 	var font: Font = Instrument.FACE
 	var text := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-	var key := 0.0 if button.is_empty() else 36.0
+	var key := 0.0 if button.is_empty() else Instrument.key_width(button, 20.0) + 8.0
 	var x := roundf(at.x - (text + key) * 0.5)
 	Instrument.plate(_ink, Rect2(x - 9.0, at.y - 13.0, text + key + 18.0, 26.0), Color(Instrument.INK, 0.8 * ink.a))
 	if key > 0.0:

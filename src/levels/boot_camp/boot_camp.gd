@@ -17,15 +17,15 @@ signal finished(seconds: float)
 
 enum Step { MOVE, SPRINT, SLIDE, SHOOT, KNIFE, DROPKICK, GAUSS, SLOWMO, LIVE, DONE }
 
-## Step → [title, text, hint when stuck]. Button names as on the pad (CLAUDE.md §9.4).
+## Step → [title, text, hint when stuck]. Button names as on the pad by default (Glyphs.say).
 const TEXT: Dictionary[Step, Array] = {
-	Step.MOVE: ["MOVE", "Left stick moves, right stick looks. Walk to the marker.", "The marker is the green ring ahead of you."],
-	Step.SPRINT: ["SPRINT", "Press the left stick in (L3) to sprint. Run to the next marker.", "Push the left stick forward and click it down."],
+	Step.MOVE: ["MOVE", "{Move} moves, {look} looks. Walk to the marker.", "The marker is the green ring ahead of you."],
+	Step.SPRINT: ["SPRINT", "Press {how sprint} to sprint. Run to the next marker.", "Push the left stick forward, then press {how sprint}."],
 	Step.SLIDE: ["SLIDE", "Sprint, then press B to slide.", "Get up to a sprint first: a slide from a walk is just a crouch."],
-	Step.SHOOT: ["SHOOT", "Aim with LT and fire with RT. Knock down the steel plates. X reloads. Tap X again on teal for speed or on white for Nanite Overdrive. Miss and the reload stalls.", "The plates stand in a row by the far wall, past the crates."],
-	Step.KNIFE: ["KNIFE", "Walk up to him and press the right stick in (R3).", "Get within a couple of metres, him in the middle of the view."],
+	Step.SHOOT: ["SHOOT", "Aim with LT and fire with RT. Knock down the steel plates. {reload} reloads. Tap X again on teal for speed or on white for Nanite Overdrive. Miss and the reload stalls.", "The plates stand in a row by the far wall, past the crates."],
+	Step.KNIFE: ["KNIFE", "Walk up to him and press {how melee}.", "Get within a couple of metres, him in the middle of the view."],
 	Step.DROPKICK: ["DROPKICK", "Run at him, jump with A, then press A again in midair.", "Jump from a few metres away. The kick pulls you onto him."],
-	Step.GAUSS: ["ACTIVE PARTS", "The D-pad picks which part LB fires. Try the GX-4 Gauss arm.", "D-pad down selects it; the HUD above your health shows which part is picked."],
+	Step.GAUSS: ["ACTIVE PARTS", "{active_select_1}, {active_select_2} and {active_select_3} pick which part LB fires. Try the GX-4 Gauss arm.", "D-pad down selects it; the HUD above your health shows which part is picked."],
 	Step.SLOWMO: ["RX-9", "Now the RX-9 Reflex Overclock: it slows the world, not you.", "D-pad left selects it. LB on, LB off."],
 	Step.LIVE: ["LIVE FIRE", "Triad men are coming in from the edges of the room, and these shoot back. Clear the room.", "Keep moving. Health comes back once you stop taking hits."],
 	Step.DONE: ["BOOT CAMP DONE", "", ""],
@@ -434,14 +434,19 @@ func _build_end_screen() -> void:
 	h.add_theme_font_override("font", RunUi.title_font())
 	v.add_child(h)
 	var how: String = "every step cleared" if skipped == 0 else "%d of %d steps, %d skipped" % [STEPS_SHOWN - skipped, STEPS_SHOWN, skipped]
-	v.add_child(RunUi.label("%d:%02d  ·  %s" % [floori(clock / 60.0), floori(fmod(clock, 60.0)), how], 16, RunUi.C_ACCENT))
-	v.add_child(RunUi.label("Survival is the main mode: waves on a map, a supply drop after each. Tips come up the first time something new happens.", 15, RunUi.C_DIM, true))
+	v.add_child(RunUi.label("%d:%02d  ·  %s" % [floori(clock / 60.0), floori(fmod(clock, 60.0)), how], 18, RunUi.C_ACCENT))
+	v.add_child(RunUi.label("Survival is the main mode: waves on a map, the field terminal after each. Tips come up the first time something new happens.", 17, RunUi.C_DIM, true))
 	var gap: Control = Control.new()
 	gap.custom_minimum_size = Vector2(0, 8)
 	v.add_child(gap)
 	var first: Button = _end_button(v, "SURVIVAL", _to_survival)
 	_end_button(v, "STAY ON THE RANGE", stay)
 	_end_button(v, "MAIN MENU", _to_menu)
+	var keys := HBoxContainer.new()
+	keys.add_theme_constant_override("separation", 20)
+	v.add_child(keys)
+	RunUi.command(keys, "A", "Select")
+	RunUi.command(keys, "B", "Stay on the range")
 	room.player.input_enabled = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	# The debug numbers would sit over the card.
@@ -451,19 +456,21 @@ func _build_end_screen() -> void:
 
 
 func _end_button(parent: Control, text: String, cb: Callable) -> Button:
-	var b: Button = Button.new()
-	b.text = text
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(0, 44)
-	b.add_theme_font_size_override("font_size", 20)
-	b.add_theme_stylebox_override("normal", RunUi.box(false))
-	b.add_theme_stylebox_override("focus", RunUi.box(true))
-	b.add_theme_stylebox_override("hover", RunUi.box(true))
-	b.add_theme_stylebox_override("pressed", RunUi.box(true))
-	b.pressed.connect(cb)
+	var b: Button = RunUi.row_button(text, 21)
+	b.pressed.connect(func() -> void:
+		Sfx.play_menu(&"menu_accept")
+		cb.call())
 	b.mouse_entered.connect(b.grab_focus)
 	parent.add_child(b)
 	return b
+
+
+## B on the end card: back to the range.
+func _input(event: InputEvent) -> void:
+	if end_screen and event.is_action_pressed(&"ui_cancel"):
+		Sfx.play_menu(&"menu_back")
+		get_viewport().set_input_as_handled()
+		stay()
 
 
 func _to_survival() -> void:
@@ -474,7 +481,7 @@ func _to_survival() -> void:
 func _to_menu() -> void:
 	DebugOverlay.visible = _overlay_was
 	ChinatownMap.menu_on_load = true
-	get_tree().change_scene_to_file.call_deferred("res://src/levels/chinatown/chinatown.tscn")
+	Loading.go("res://src/levels/chinatown/chinatown.tscn", "")
 
 
 ## Stay on the range: the range targets come back, all the guns, the loadout screen.

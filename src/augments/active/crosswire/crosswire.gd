@@ -98,7 +98,7 @@ func hud_name() -> String:
 	if not is_running():
 		return data.short_name
 	var mode: String = _prompt if deployed < 2 else ("BURST" if _armed else "CUT / BURST")
-	return "%s   LB  %s   %.1fs" % [data.short_name, mode, remaining]
+	return Glyphs.say("%s   LB  %s   %.1fs") % [data.short_name, mode, remaining]
 
 
 func toggle() -> void:

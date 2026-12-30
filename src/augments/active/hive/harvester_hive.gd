@@ -84,7 +84,7 @@ class TargetView:
 			draw_arc(sp, r + 6.0, -PI * 0.5, -PI * 0.5 + TAU * k2, 40, Color(col, 0.9), 3.0, true)
 		var label: String = "HARVEST  %dm" % roundi(dist) if p.phase != HarvesterHive.Phase.RETURN else "HARVESTED"
 		if not live:
-			label = "LB  HARVEST"
+			label = Glyphs.say("LB  HARVEST")
 		draw_string(font, sp + Vector2(r + 8.0, -r * 0.5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, a * 0.85))
 
 

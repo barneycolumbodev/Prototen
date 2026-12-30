@@ -56,7 +56,7 @@ func test_player_has_every_gun_and_arms_without_shadows() -> void:
 func test_skipped_wheel_preview_releases_threaded_requests() -> void:
 	var path: String = "res://assets/weapons/mg42/mg42.gltf"
 	var arms: String = "res://assets/characters/fp_arms_mg42/fp_arms_mg42.gltf"
-	var mask: String = "res://assets/characters/fp_arms_mg42/textures/fp_arms_mg42_regions.png"
+	var mask: String = "res://assets/characters/fp_arms/textures/fp_arms_regions.png"
 	var skipped: ViewmodelRig = ViewmodelRig.new()
 	skipped.config = load(CONFIGS[1]) as ViewmodelConfig
 	skipped.model_paths = PackedStringArray([path, arms])

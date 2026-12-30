@@ -49,7 +49,7 @@ func _draw_sight() -> void:
 		return
 	var distance := cam.global_position.distance_to(at)
 	var tint := cfg.lock_color
-	var label := "LB   HACK   %d m" % roundi(distance)
+	var label := Glyphs.say("LB   HACK   %d m") % roundi(distance)
 	var fraction := 0.0
 	var radius := clampf(180.0 / maxf(distance, 0.1), 14.0, 38.0)
 	if part.state == ActivePart.State.ACTIVE:

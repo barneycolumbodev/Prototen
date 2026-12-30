@@ -45,6 +45,8 @@ if [[ " $STEPS " == *" tests "* ]]; then
   where=(-gdir=res://tests -ginclude_subdirs)
   # With -gtest, GUT must not read the folders in .gutconfig.json as well.
   [ -n "${SHARD:-}" ] && where=(-gconfig= "$(python3 tools/test_shards.py "$SHARD")")
+  # GRAFT_HARVEST=<file.tres>: also note the shaders code makes (tools/shaders/).
+  [ -n "${GRAFT_HARVEST:-}" ] && where+=(-gpre_run_script=res://tools/shaders/harvest_hook.gd)
   # A fixed time step: the result doesn't depend on how fast the machine is,
   # and quick tests don't wait for the clock (TimeControl.now_ms).
   GRAFT_FIXED_FPS=60 timeout "${TEST_TIMEOUT:-900}" "$GODOT" --headless --fixed-fps 60 -s addons/gut/gut_cmdln.gd "${where[@]}" -gexit \
@@ -54,8 +56,8 @@ if [[ " $STEPS " == *" tests "* ]]; then
   [ $status -eq 124 ] && echo "TIMED OUT after ${TEST_TIMEOUT:-900} s, in: $(grep -oE "res://tests/\S+\.gd" "$LOG_DIR/gut.log" | tail -1)"
   grep -E "^(Tests|Passing Tests|Failing Tests|Risky|Asserts|Time)|\[Failed\]|FAILED|---- " "$LOG_DIR/gut.log" | head -40
   # GUT exits 0 when a test file fails to load, so check the log as well.
-  if [ $status -ne 0 ] || grep -qE "SCRIPT ERROR|Parse Error|Nothing was run|Ignoring script" "$LOG_DIR/gut.log"; then
-    grep -E "SCRIPT ERROR|Parse Error|Ignoring script|Nothing was run" "$LOG_DIR/gut.log" | head -20
+  if [ $status -ne 0 ] || grep -qE "SCRIPT ERROR|Parse Error|Nothing was run|Ignoring script|Could not find script" "$LOG_DIR/gut.log"; then
+    grep -E "SCRIPT ERROR|Parse Error|Ignoring script|Nothing was run|Could not find script" "$LOG_DIR/gut.log" | head -20
     fail=1
   fi
 fi

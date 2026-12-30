@@ -8,6 +8,8 @@ extends RefCounted
 ## Rotations are in weapon space, degrees: x = roll about the bore,
 ## y = yaw, z = muzzle rise. Offsets are in camera space, metres.
 
+const FEEL: ArmsFeel = preload("res://data/player/arms_feel.tres")
+
 var data: WeaponData
 
 ## Recoil: position (camera space) and rotation (weapon space).
@@ -17,6 +19,17 @@ var sway: Spring
 var pose_pos: Spring
 var pose_rot: Spring
 var land: Spring
+## The fall still to be pushed into `land` (m), and the arms giving after a long burst.
+var _landing: float = 0.0
+var _land_rate: float = 0.0
+var settle_pos: Spring = Spring.new(3.2, 0.62)
+var settle_rot: Spring = Spring.new(3.2, 0.55)
+var _burst: float = 0.0
+var _since_shot: float = 99.0
+## Breathing: the chest moves a gun at rest. `_spent`: 0 rested .. 1 after a long sprint.
+var breath: float = 0.0
+var _breath_t: float = 0.0
+var _spent: float = 0.0
 
 var bob_phase: float = 0.0
 var bob: Vector3 = Vector3.ZERO
@@ -62,6 +75,9 @@ func start_draw() -> void:
 	pose_rot.reset(data.draw_rotation_deg)
 	recoil_pos.reset()
 	recoil_rot.reset()
+	settle_pos.reset()
+	settle_rot.reset()
+	_burst = 0.0
 	_slide_locked = false
 	_slide_time = 1.0
 	_flip_t = 99.0
@@ -89,6 +105,8 @@ func fire(ads: float, rng: RandomNumberGenerator, strength: float = 1.0) -> void
 	recoil_rot.kick(Vector3(rng.randf_range(-1.0, 1.0) * data.vm_kick_roll_deg,
 			rng.randf_range(-0.3, 0.3) * data.vm_kick_roll_deg,
 			data.vm_kick_rise_deg * rng.randf_range(0.85, 1.1)) * s)
+	_burst += data.fire_interval
+	_since_shot = 0.0
 	_cycle_time = data.slide_cycle_time
 	_slide_time = 0.0
 	if data.vm_flip_deg > 0.0:
@@ -136,7 +154,8 @@ func jolt(pos: Vector3, rot_deg: Vector3) -> void:
 
 
 func landed(fall_speed: float) -> void:
-	land.kick(Vector3(0.0, -fall_speed * data.land_dip, 0.0))
+	_landing = fall_speed * data.land_dip
+	_land_rate = _landing / FEEL.land_spread
 
 
 ## `look_rate`: degrees per second, x = turning right, y = looking up.
@@ -182,7 +201,12 @@ func update(delta: float, ads: float, look_rate: Vector2, move_fraction: float,
 	pose_rot.step(delta)
 	recoil_pos.step(delta)
 	recoil_rot.step(delta)
+	if _landing > 0.0:
+		var push: float = minf(_landing, _land_rate * delta)
+		land.kick(Vector3(0.0, -push, 0.0))
+		_landing -= push
 	land.step(delta)
+	_settle(delta, ads, move_fraction, pose == 1)
 	_flip_t += delta
 
 	var steady: float = 1.0 - 0.85 * ads
@@ -235,6 +259,23 @@ func update(delta: float, ads: float, look_rate: Vector2, move_fraction: float,
 		slide = 0.0
 
 
+## The arms give when a long burst ends, and the chest never quite stops.
+func _settle(delta: float, ads: float, move_fraction: float, sprinting: bool) -> void:
+	_since_shot += delta
+	if _burst > 0.0 and _since_shot > maxf(data.fire_interval * 1.7, 0.1):
+		var k: float = clampf(inverse_lerp(FEEL.burst_from, FEEL.burst_full, _burst), 0.0, 1.0) * (1.0 - 0.7 * ads)
+		if k > 0.0:
+			settle_pos.kick(FEEL.burst_offset * k)
+			settle_rot.kick(FEEL.burst_turn_deg * k)
+		_burst = 0.0
+	settle_pos.step(delta)
+	settle_rot.step(delta)
+	_spent = move_toward(_spent, 1.0 if sprinting else 0.0, delta / (FEEL.spent_after if sprinting else FEEL.rested_after))
+	_breath_t = fmod(_breath_t + delta * lerpf(FEEL.breath.y, FEEL.breath_spent.y, _spent), 1.0)
+	var rest: float = (1.0 - ads) * (1.0 - clampf(move_fraction * 1.5, 0.0, 1.0))
+	breath = sin(TAU * _breath_t) * lerpf(FEEL.breath.x, FEEL.breath_spent.x, _spent) * rest
+
+
 ## First part of the carrier stroke, then a separate return before the
 ## carrier starts forward. Releasing a locked slide starts after this window.
 func barrel_back() -> float:
@@ -273,8 +314,10 @@ func compose(hip: Transform3D, ads_xform: Transform3D, ads: float) -> Transform3
 	var base: Transform3D = hip.interpolate_with(ads_xform, ads)
 	var f: float = _flip_curve(_flip_t)
 	var flip: Vector3 = Vector3(data.vm_flip_roll_deg, 0.0, data.vm_flip_deg) * f
-	var rot: Vector3 = (recoil_rot.value + sway_shown() + pose_rot.value + gait_rot + flip + tremor) * (PI / 180.0)
+	var rot: Vector3 = (recoil_rot.value + sway_shown() + pose_rot.value + gait_rot + flip + tremor
+			+ settle_rot.value + Vector3(0.0, 0.0, breath * FEEL.breath_turn * motion_scale)) * (PI / 180.0)
 	var pivot: Vector3 = data.grip_pivot
 	var local: Transform3D = Transform3D(Basis(), pivot) * Transform3D(Basis.from_euler(rot), Vector3.ZERO) * Transform3D(Basis(), -pivot)
-	var offset: Vector3 = recoil_pos.value + pose_pos.value + land.value * motion_scale + bob + gait_pos + data.vm_flip_offset * maxf(f, 0.0)
+	var offset: Vector3 = recoil_pos.value + pose_pos.value + land.value * motion_scale + bob + gait_pos \
+			+ settle_pos.value + Vector3(0.0, breath * motion_scale, 0.0) + data.vm_flip_offset * maxf(f, 0.0)
 	return Transform3D(Basis(), offset) * base * local

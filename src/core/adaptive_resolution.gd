@@ -11,6 +11,12 @@ extends Node
 ## while: step back up toward the player's chosen render scale. Never below
 ## MIN_SCALE. Off in the pause menu (Render scale: fixed), and held still
 ## during benchmarks.
+##
+## What a hot phone gives up (HeatGuard) lives off the same windows. Nothing
+## here touches the frame cap: it is the player's (owner, 2026-12-30).
+
+## HeatGuard took something away or gave it back; `gives_up` says what.
+signal heat_changed
 
 signal detail_changed(reduced: bool)
 
@@ -31,6 +37,8 @@ const BUDGET_SHARE: float = 0.88
 ## wouldn't bring it back, only blur the picture (2026-11-12: the owner saw
 ## 45 fps at 70 % and at the 60 % floor alike, and a grainier image).
 const GPU_BUSY: float = 0.75
+## Seconds between two questions to Android about its temperature.
+const HEAT_ASK: float = 5.0
 ## A GPU this far under budget may climb back up even while frames miss.
 const GPU_IDLE: float = 0.6
 
@@ -53,6 +61,11 @@ var reduced_detail: bool = false
 ## and the map's benchmark. Both still need it at a fixed render scale.
 var frame_seconds: float = 0.0
 var _last_us: int = 0
+var heat: HeatGuard = HeatGuard.new()
+## Is there a fight on? MusicDirector says (this autoload can't ask it).
+var fight: bool = false
+var _heat_ask: float = 0.0
+var _status: int = -1
 
 var _t: float = 0.0
 var _gpu_sum: float = 0.0
@@ -76,10 +89,29 @@ func reset() -> void:
 	_clear_window()
 	_calm_windows = 0
 	_settle = SETTLE_TIME
+	heat.new_map()
+	EffectLoad.reset()
 	if not held:
 		set_reduced_detail(false)
-		scale = max_scale
+		scale = top_scale()
 		_apply()
+		_apply_rate()
+
+
+## The most resolution there is now: the player's, or a step less when hot.
+func top_scale() -> float:
+	if heat.level >= HeatGuard.Step.SCALE and max_scale > MIN_SCALE:
+		return maxf(MIN_SCALE, _snap_down(max_scale, max_scale))
+	return max_scale
+
+
+## Has a hot phone given this up?
+func gives_up(step_name: HeatGuard.Step) -> bool:
+	return heat.level >= step_name
+
+
+func _apply_rate() -> void:
+	Engine.max_fps = Settings.max_fps
 
 
 func configure(on: bool, user_scale: float) -> void:
@@ -90,7 +122,9 @@ func configure(on: bool, user_scale: float) -> void:
 	if not on:
 		set_reduced_detail(false)
 	max_scale = user_scale
-	scale = user_scale if not on else minf(scale, user_scale)
+	scale = top_scale() if not on else minf(scale, top_scale())
+	if not held:
+		_apply_rate()
 	if not held and not is_equal_approx(get_tree().root.scaling_3d_scale, scale):
 		_apply()
 
@@ -129,7 +163,9 @@ func _process(_delta: float) -> void:
 	var now: int = Time.get_ticks_usec()
 	frame_seconds = (now - _last_us) * 0.000001 if _last_us else 0.0
 	_last_us = now
-	if not enabled or held or get_tree().paused or frame_seconds <= 0.0:
+	if frame_seconds > 0.0 and not Loading.active and not get_tree().paused:
+		EffectLoad.watch(frame_seconds, frame_budget_ms() * 0.001)
+	if held or Loading.active or get_tree().paused or frame_seconds <= 0.0:
 		return
 	# Keep a single load stall from dominating a whole control window.
 	var delta: float = minf(frame_seconds, 0.1)
@@ -147,7 +183,23 @@ func _process(_delta: float) -> void:
 	var gpu: float = _gpu_sum / maxi(1, _gpu_samples)
 	var frame: float = _t * 1000.0 / _n
 	_clear_window()
-	_adjust(gpu, frame, frame_budget_ms())
+	var budget: float = frame_budget_ms()
+	if enabled:
+		_adjust(gpu, frame, budget)
+	_watch_heat(gpu)
+
+
+## The slower thing, from the same window: the heat.
+func _watch_heat(gpu: float) -> void:
+	var cpu: float = (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0
+	_heat_ask -= WINDOW
+	if _heat_ask <= 0.0:
+		_heat_ask = HEAT_ASK
+		_status = HeatGuard.thermal_status()
+	if heat.window(WINDOW, maxf(cpu, gpu / (scale * scale)), 1000.0 / Settings.max_fps, fight, Settings.bloom, _status):
+		scale = minf(scale, top_scale())
+		_apply()
+		heat_changed.emit()
 
 
 func _adjust(gpu: float, frame: float, budget: float) -> void:
@@ -159,13 +211,13 @@ func _adjust(gpu: float, frame: float, budget: float) -> void:
 		# When badly behind, use both in the same window.
 		if load_ms < budget * 1.25:
 			return
-	var next: float = clampf(step(scale, gpu, frame, budget, _calm_windows), MIN_SCALE, max_scale)
+	var next: float = clampf(step(scale, gpu, frame, budget, _calm_windows), MIN_SCALE, top_scale())
 	_calm_windows = _calm_windows + 1 if is_calm(gpu, frame, budget) else 0
 	if not is_equal_approx(next, scale):
 		scale = next
 		_calm_windows = 0
 		_apply()
-	elif reduced_detail and is_equal_approx(scale, max_scale) and _calm_windows >= RECOVERY_WINDOWS:
+	elif reduced_detail and is_equal_approx(scale, top_scale()) and _calm_windows >= RECOVERY_WINDOWS:
 		set_reduced_detail(false)
 		_calm_windows = 0
 

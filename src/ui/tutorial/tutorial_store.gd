@@ -53,17 +53,26 @@ static func mark(id: StringName) -> void:
 	_save()
 
 
+## Nothing shown and nothing finished: the game has just been installed.
+static func is_fresh() -> bool:
+	_load()
+	return _mem.is_empty()
+
+
 static func boot_camp_done() -> bool:
 	return seen(&"boot_camp_done")
 
 
-## Pause → Options → Tips: show again. Every tip comes back (boot camp stays done).
+## Pause → Options → Tips: show again. Every tip comes back (boot camp and the setup stay done).
 static func reset_tips() -> void:
 	_load()
-	var keep: bool = _mem.get(&"boot_camp_done", false)
+	var keep: Array[StringName] = []
+	for id: StringName in [&"boot_camp_done", &"setup_done"] as Array[StringName]:
+		if _mem.get(id, false):
+			keep.append(id)
 	_mem.clear()
-	if keep:
-		_mem[&"boot_camp_done"] = true
+	for id: StringName in keep:
+		_mem[id] = true
 	_save()
 
 

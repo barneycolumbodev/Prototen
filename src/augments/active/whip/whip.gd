@@ -313,14 +313,18 @@ func _read_controls() -> void:
 			fire and Input.is_action_pressed(&"fire"))
 
 
-func _pose(dt: float) -> void:
+func _aim_pose() -> Transform3D:
 	var a: Vector2 = controller.aim
 	var reach: float = clampf(a.length(), 0.0, 1.0)
 	var rotation := Vector3(a.y * 0.40, -a.x * 0.40, -a.x * 0.14 + a.y * 0.1)
 	var pos := Vector3(-a.x * 0.06, a.y * 0.03, -reach * 0.023)
 	if controller.phase == WhipController.Phase.PREPARE:
 		pos.z += 0.045
-	rig.extra = Transform3D(Basis.from_euler(rotation), pos)
+	return Transform3D(Basis.from_euler(rotation), pos)
+
+
+func _pose(dt: float) -> void:
+	rig.extra = _aim_pose()
 	rig.tick(dt, arm_blend(blend), player)
 
 
@@ -409,6 +413,9 @@ func _process(delta: float) -> void:
 	if not rig.visible:
 		return
 	if not was_active:
+		if state == State.DEPLOYING:
+			# Down to where the wire hangs from before it's let out, not after.
+			rig.extra = Transform3D.IDENTITY.interpolate_with(_aim_pose(), smoothstep(0.5, 1.0, blend))
 		rig.tick(real, arm_blend(blend), player)
 	if state == State.RECOVERING and _live:
 		var r: Vector3 = root()

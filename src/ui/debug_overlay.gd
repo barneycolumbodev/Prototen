@@ -113,7 +113,7 @@ func _build_text() -> String:
 		OS.get_static_memory_usage() / 1048576.0,
 		Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0,
 		get_tree().root.scaling_3d_scale,
-		str(Engine.max_fps) if Engine.max_fps > 0 else "off"])
+		(str(Engine.max_fps) if Engine.max_fps > 0 else "off") + ("  hot: " + HeatGuard.STEP_NAMES[Settings.adaptive.heat.level] if Settings.adaptive.heat.level else "")])
 	lines.append("enemies %d  ragdolls %d  holes %d  debris %d  shells %d  rounds in flight %d" % [
 		tree.get_node_count_in_group(&"enemies"),
 		tree.get_node_count_in_group(&"ragdolls"),
