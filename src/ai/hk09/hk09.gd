@@ -44,7 +44,8 @@ var paces: Array[float] = SPEED
 var releases: Array[float] = RELEASE
 var landings: Array[StringName] = LAND
 var _jet_at := Vector3(0.04, -0.15, -0.115)
-var _cell_at := Vector3(0.0321, 0.08, 0.211)
+var _cell_at := Vector3(0.0321, 0.0795, 0.2695)
+var _cell_tilt := 0.0
 var _shell_name := "HK-09 Baseline"
 @onready var _model: Node3D = $Model
 @onready var _player: AnimationPlayer = $Model/AnimationPlayer
@@ -114,7 +115,7 @@ func set_reserves(chest: HitboxPart, remaining: int) -> void:
 			shutter.mesh = cover
 			shutter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			shutter.position = _cell_at * Vector3(side, 1, 1)
-			shutter.rotation.x = 0.18
+			shutter.rotation.x = _cell_tilt
 			chest.add_child(shutter)
 			_shutters.append(shutter)
 	for i: int in _shutters.size():

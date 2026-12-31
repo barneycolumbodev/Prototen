@@ -8,6 +8,7 @@ signal died
 enum State { SUPPORT, PURSUIT, CUT, STRUGGLE, STAGGER, DOWN, RESTART, DEAD, FLIGHT, STOMP }
 
 const RIG := preload("res://src/ai/hk09/hk09.tscn")
+const AIR_RIG := preload("res://src/ai/hk09/hk09f.tscn")
 const ROLE := "hk09"
 const AIR_ROLE := "hk09f"
 ## The HK-12 heavy destroyer (HeavyDestroyer), docs/design.md §8.8k.
@@ -64,6 +65,8 @@ var _stagger := Vector3.ZERO
 var _pressure := 0.0
 var _eye: HitboxPart
 var chest: HitboxPart
+## The gunship's body instead of the ground machine's. Set before it enters the tree.
+var airframe := false
 
 
 static func spawn(level: Node3D, team: Squad, at: Vector3, role := ROLE) -> HunterKiller:
@@ -75,6 +78,7 @@ static func spawn(level: Node3D, team: Squad, at: Vector3, role := ROLE) -> Hunt
 			robot = Ravager.new()
 		_:
 			robot = HunterKiller.new()
+	robot.airframe = role == AIR_ROLE
 	robot.player = team.player()
 	robot.squad = team
 	level.add_child(robot)
@@ -121,7 +125,7 @@ func _ready() -> void:
 
 ## The chassis, its weapons and its armour.
 func _assemble() -> void:
-	rig = RIG.instantiate() as HK09
+	rig = (AIR_RIG if airframe else RIG).instantiate() as HK09
 	add_child(rig)
 	rig.set_physics_process(false)
 	kit = HK09Armament.new(rig._skeleton)

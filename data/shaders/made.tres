@@ -1278,6 +1278,7 @@ shader_parameter/rim_color = null
 shader_parameter/rim_strength = null
 shader_parameter/rim_alive = null
 shader_parameter/fill_light = null
+shader_parameter/oil = null
 shader_parameter/body_light = null
 shader_parameter/place_mean = null
 shader_parameter/place_x = null

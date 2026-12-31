@@ -1828,6 +1828,8 @@ Both land hard, lift off and can fly boots first at the operative. A hit launche
 
 ### 8.8h Baseline HK-09 Hunter Killer
 
+**Look** (owner, 2026-12-31: "a feared assassin droid ... something that causes dread on the battlefield"; of the first attempt, "TERRIBLE ... so much better and more menacing"; of this one, "fucking awesome"). The three machines before the Mark 50 were rebuilt the way it was, each round one idea, none of them the Mark 50's. The HK-09 is **an executioner**: a hood and a torn half-cape over oxide-black steel, edges ground bright, a scowling mask with one red eye, an inverted sword down the chest with the power cells let into it, one stroke of oxide red on the left shoulder. Joints, clips, hit zones and weapons' positions are unchanged. [In the game](previews/hk09_ingame.jpg) · [all three](previews/hk_lineup.jpg) · [how it's built](../raw_assets/characters/hunter_killer_baseline/README.md)
+
 In Sandbox, Chinatown, the Golden Dragon hotel and Red Teak reserve the first hidden spot with enough headroom after the opening jet trooper for a flying HK-09F. Ground and flight units alternate after that. Both share one living slot with at least 15 arrivals between deployments. Now and then the HK-12 heavy destroyer (§8.8k) comes in between. In the Range, wave 5 introduces the ground HK-09 and wave 6 introduces the HK-09F. They alternate every wave from there, with the heavy in their place on every seventh. Survival uses its own roster.
 
 During its 0.78 m/s walk the HK-09 calls nearby humans into the fight and shares your position every 2.2 seconds. Watch the six stages light up on its left forearm. The cannon takes 1.4 seconds to accelerate an 18 g slug, commits to its aim for the final 0.32 seconds and can fire once every 3.6 seconds. Sidestep late or break sight early. After 4.8 seconds of support and any shot in progress it loads the springs, vents and pursues at 10 m/s for up to 3.6 seconds. Aim for the red scanner. The chassis takes 21% of incoming damage and the scanner takes 85%.
@@ -1850,11 +1852,13 @@ The HK-09 and its flight variant use the same arm rig. It stores the dimensions 
 
 ### 8.8i HK-09F airborne Hunter Killer
 
-Compare [portraits 29 and 30](previews/graft_enemy_guide.pdf#page=10) and [watch the HK-09F attack](previews/hk09f_attack.mp4). The HK-09F carries two armoured turbines behind its shoulders. They swivel as it banks, with the spring legs tucked up behind it. Listen for the low turbine note under the rail charge.
+**Look** (owner, 2026-12-31: "a heavy-duty mobile weapons platform, simulating like a UAV or air support"). It has its own body now, not the ground unit's with engines on: **an attack aircraft that grew arms**. A chined nose with no window, the red camera ball slung under the beak, two raked intakes for a chest, saw-toothed joints, landing gear for legs, and engines that tilt with their own wings and rocket launchers. Dark low-visibility grey, titanium edges, soot and stencils. Same skeleton, clips, hit zones and guns. [In the game](previews/hk09f_ingame.jpg) · [how it's built](../raw_assets/characters/hunter_killer_flight/README.md)
+
+[Watch the HK-09F attack](previews/hk09f_attack.mp4) (the old body). It carries two armoured turbines behind its shoulders. They swivel as it banks, with the spring legs tucked up behind it. Listen for the low turbine note under the rail charge.
 
 It skims through covered routes at up to 9 m/s, climbs to about 3.8 m above open ground and strafes for a shot. A low ceiling or a narrow firing lane can keep it below that height. After firing, it marks a five-rocket salvo if you are still exposed. The warning ring stays on the original point. Move clear before the first rocket launches. The machine starts a powered dive 1.2 seconds after the shot or when you close inside 4 m. An amber ring warns of the impact. On landing it loads the springs for the standard pursuit and saw attack. The HK-09F can take off again if you open the gap. Both variants use the same armour, scanner, health and rescue rules. A disabled airborne unit cuts thrust and falls before a squadmate can restart it.
 
-The [flight controller](../src/ai/hk09/flight.gd) drives the lift frame and the in-air pose. The [Blender generator](../raw_assets/characters/hunter_killer_baseline/armament.py) builds the cross-shaft and both pivoting turbines along with the shared weapons.
+The [flight controller](../src/ai/hk09/flight.gd) drives the lift frame and the in-air pose. `HunterKiller.airframe` picks the body (`hk09f.tscn`); [frame.py](../raw_assets/characters/hunter_killer_flight/frame.py) builds the wings and both pivoting engines.
 
 ### 8.8j RK-8 Requisition Key
 
@@ -1911,7 +1915,7 @@ A siege unit on the wide, booted chassis the HK-09 was slimmed down from. It sta
 - **20 mm autocannon, left shoulder.** The feed motor spools for 0.55 s, then eight rounds at about 360 rpm, then two quiet seconds. The turret holds its line while the machine walks but swings at only 24° a second. Measured at 6 to 15 m: standing in the open costs up to 140 health a burst, strafing 16 to 67, sprinting across it 17 to 34. Get close and keep moving across it.
 - **Impact hammer.** A capacitor bank in the head idles cyan and burns white as the thrusters behind it light, 0.34 s before the blow. The **sweep** reaches 2.45 m and lands at 0.72 s: back out of it. The **slam** lands 2.1 m in front of it at 0.95 s and shakes the ground 3.6 m around that point: jump it, or be behind it. It turns with you for the first 62% of a wind-up, then it's committed. Both knock you flying. There is no RB struggle: you can't catch a hammer.
 - **Charge.** 5.4 m/s, half the HK-09's sprint, and it can't turn well. Its footsteps shake the view inside 13 m.
-- **Durability.** 1,900 HP behind the same armour (21% of incoming damage; the scanner 70%). A dropkick only staggers it from a body of 140 kg and 1.5 usable strength. The rescue chance is 35%. It goes down on one knee behind the hammer, shut down or dead.
+- **Durability.** 2,600 HP (1,900 before 2026-12-31; owner: "a little bit more health") behind the same armour (21% of incoming damage; the scanner 70%): 2.6 times the HK-09, and the hardest of the four machines to wear down, the Mark 50 included. A dropkick only staggers it from a body of 140 kg and 1.5 usable strength. The rescue chance is 35%. It goes down on one knee behind the hammer, shut down or dead.
 
 **Rare.** In Sandbox about one machine in six after the first is the heavy (`heavy_chance` in the maps' `*_spawns.tres`), never two in a row. In Survival it debuts on wave 13, then turns up in roughly 2 to 11% of waves, and never in a wave with another machine. In the Range it replaces the HK-09 every seventh wave.
 
