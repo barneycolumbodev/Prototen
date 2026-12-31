@@ -1910,7 +1910,11 @@ Owner, 2026-12-22: "a new hunter killer robot, the heavy destroyer, which rarely
 
 [In the game](previews/hk12_ingame.jpg) · [From the pilot's seat](previews/hk12_requisition.jpg)
 
-A siege unit on the wide, booted chassis the HK-09 was slimmed down from. It stands 2.7 m tall in dark gunmetal with worn oxide on the shoulder. The baseline's mind drives it: it calls the squad in, walks its gun onto you, then charges.
+[All four machines](previews/hk_lineup.jpg)
+
+**The look** (2026-12-31; owner: "obviously like a walking tank ... just unstoppable"): a main battle tank that stood up, and every part of it is a part of a tank doing that job somewhere new. A welded turret sunk between the shoulders is its head, the gunner's sight glowing red in a slot its eye; a glacis hung with reactive bricks, a tow cable and spare track its chest; road wheels its elbows and knees, side skirts its hips, mufflers its back, track pads its feet. Olive so dark it is nearly brown, mud to the shin, soot behind the stacks. 2.7 m tall, about 43,500 triangles with both weapons. Generator: [`hunter_killer_heavy`](../raw_assets/characters/hunter_killer_heavy/README.md).
+
+A siege unit. The baseline's mind drives it: it calls the squad in, walks its gun onto you, then charges.
 
 - **20 mm autocannon, left shoulder.** The feed motor spools for 0.55 s, then eight rounds at about 360 rpm, then two quiet seconds. The turret holds its line while the machine walks but swings at only 24° a second. Measured at 6 to 15 m: standing in the open costs up to 140 health a burst, strafing 16 to 67, sprinting across it 17 to 34. Get close and keep moving across it.
 - **Impact hammer.** A capacitor bank in the head idles cyan and burns white as the thrusters behind it light, 0.34 s before the blow. The **sweep** reaches 2.45 m and lands at 0.72 s: back out of it. The **slam** lands 2.1 m in front of it at 0.95 s and shakes the ground 3.6 m around that point: jump it, or be behind it. It turns with you for the first 62% of a wind-up, then it's committed. Both knock you flying. There is no RB struggle: you can't catch a hammer.

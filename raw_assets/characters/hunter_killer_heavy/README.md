@@ -1,27 +1,34 @@
 # HK-12 · Heavy destroyer
 
-The rare heavy Hunter-Killer (design §8.8k). Copied from [the original heavy reference](../hunter_killer/README.md), which stays intact, then given a gorget, side skirts, hip tassets, a gun plinth and feed magazine on the left shoulder, and hands closed on a haft.
+The rare heavy Hunter-Killer (design §8.8k): **a main battle tank that stood up.** Everything on it is a part of a tank doing a tank's job in a new place: a turret sunk between the shoulders for a head, with the gunner's sight for an eye; a glacis for a chest, with reactive bricks, a tow cable and spare track on it; final drives for shoulders, road wheels for elbows and knees, side skirts on the hips, mufflers on its back, a track pad under each foot.
 
 [In the game](../../../docs/previews/hk12_ingame.jpg)
 
-About 2.7 m tall, 32,468 triangles in two meshes: `HK-12` (everything a pilot sits inside, hidden from the scanner view) and `HK-12 Arms`. Faces −Y in Blender and +Z in Godot.
+About 2.7 m tall, about 35,000 triangles in two meshes: `HK-12` (everything a pilot sits inside, hidden from the seat) and `HK-12 Arms`. Faces −Y in Blender and +Z in Godot. The dense master (about 640,000 triangles) and the game mesh come from the same calls.
 
 | File | What it makes |
 | --- | --- |
-| `build.py` | The chassis; previews, poses and the bake |
-| `finish.py`, `markings.py` | Paint, wear and stencils |
-| `transfer.py` | Bakes to 2048 px maps, splits, rigs, exports `hk12.glb` |
+| `body.py` | The chassis, part by part, and the hands' frames on the haft |
+| `arms.py` | The impact hammer and the autocannon, at the size they are in the game |
+| `finish.py`, `markings.py` | Surfaces and stencils |
+| `build.py` | Previews and the way into the bake |
+| `transfer.py` | Bakes to 2048 px maps (1024 for each weapon), splits, rigs, exports |
 | `motion.py` | Walk, Sprint, Brace, Sweep, Slam, Collapse. Both hands are solved onto the haft every frame |
-| `armament.py` | `impact_hammer.glb` and `autocannon.glb`, vertex painted, with the turret's moving parts as nodes |
+| `pose.py` | The exported machine with both weapons on it, stopped anywhere in a clip |
 
-`SWINGS` in `motion.py` holds when each blow lands. `HK12.BLOWS` in `src/ai/hk12/hk12.gd` has to match it, and `HK12Armament.MOUNT` and `FACE` have to match `armament.py`.
+The tools they share with the other machines are in [`../hunter_killer_shop`](../hunter_killer_shop).
+
+These have to match the game: `SWINGS` in `motion.py` and `HK12.BLOWS`; the hammer's face and `HK12Armament.FACE`; the ring on the left shoulder (`body.magazine`) and `HK12Armament.MOUNT`; the three amber cells and the calf vents and `HK12._cell_at`, `_jet_at` (`src/ai/hk12/`).
 
 ```sh
 P=/opt/bpy-venv/bin/python
-$P build.py --view study --pose Slam 0.95 --draft --out rebuild
-$P build.py --bake 2048 --out rebuild        # then copy rebuild/hk12.glb to assets/characters/hk12/
+$P build.py --view hero face --samples 8                  # the dense master; --low for the game mesh, --only head for a part
+$P build.py --only armed --view hero                      # with the cannon on
+$P build.py --bake 2048 --maps maps --out rebuild         # about 2 min; hk12.glb
+$P build.py --finish --maps maps --out rebuild            # the kept bake graded again, seconds
+$P build.py --weapons --bake 1024 --maps maps --out rebuild
+$P pose.py --from rebuild --view hero --at Slam 0.95      # look before copying to assets/characters/hk12/
 python3 ../../_lib/glb_textures.py ../../../assets/characters/hk12/hk12.glb   # its maps move to textures/
-$P armament.py                               # writes assets/characters/hk12/
 ```
 
 The sounds come from `raw_assets/audio/build_hk12_sfx.py`.

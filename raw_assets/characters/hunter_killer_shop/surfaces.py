@@ -226,7 +226,7 @@ def _paint(look, key, mat, bs, s, edge):
         # Bounced: a bright dish through the paint and a burnt ring round it
         dent, splash = _strikes(g, _scaled(g, p, (1 / s.get("bore", 1.0),) * 3), mid, s["hits"])
         col = g.mix(-3.9, g.op("MULTIPLY", -4, splash, 0.72), col, rgb("17130f"))
-        col = g.mix(-3.8, g.op("MULTIPLY", -4, dent, 0.85), col, rgb("8d8f8e"))
+        col = g.mix(-3.8, g.op("MULTIPLY", -4, dent, 0.85), col, rgb(s.get("struck", "8d8f8e")))
     wet = 0.0
     if s.get("mud", 0):
         # splashed up from the ground, thick at the feet, in spatters above
