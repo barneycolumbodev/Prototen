@@ -2,21 +2,28 @@ extends SceneTree
 ## Finds the brick walls in the maps' meshes: data/levels/brick_walls.tres.
 ## godot --headless -s tools/levels/brick_walls.gd
 
-## The map's folder, and the brick's place in its texture array (materials.json).
-const MAPS: Dictionary[String, String] = {"chinatown": "res://assets/env/world/materials.json"}
+## The map's folder: its materials, and which of them are brick underneath.
+const MAPS: Dictionary[String, Array] = {
+	"chinatown": ["res://assets/env/world/materials.json", "brick"],
+	"laundry": ["res://assets/env/laundry/materials.json", "brick", "plasterbrick", "limewash"],
+}
 
 
 func _init() -> void:
 	var out := BrickWalls.new()
 	for map: String in MAPS:
-		var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(MAPS[map]))
-		var layers: Dictionary = file["layers"]
-		var brick: Dictionary = layers["brick"]
-		var layer: int = brick["index"]
+		var path: String = MAPS[map][0]
+		var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+		var kinds: Dictionary = file["layers"]
+		var bricks := PackedInt32Array()
+		for kind: String in MAPS[map].slice(1):
+			var entry: Dictionary = kinds[kind]
+			var index: int = entry["index"]
+			bricks.append(index)
 		var level: Node = (load("res://assets/levels/%s/%s.gltf" % [map, map]) as PackedScene).instantiate()
 		var planes: Dictionary[String, Array] = {}
 		for node: Node in level.find_children("*", "MeshInstance3D", true, false):
-			_read(node as MeshInstance3D, layer, planes)
+			_read(node as MeshInstance3D, bricks, planes)
 		var all := PackedFloat32Array()
 		for key: String in planes:
 			for box: AABB in _joined(planes[key]):
@@ -29,7 +36,7 @@ func _init() -> void:
 	quit()
 
 
-func _read(m: MeshInstance3D, layer: int, planes: Dictionary[String, Array]) -> void:
+func _read(m: MeshInstance3D, bricks: PackedInt32Array, planes: Dictionary[String, Array]) -> void:
 	var place := Transform3D.IDENTITY
 	var up: Node = m
 	while up is Node3D:
@@ -43,7 +50,7 @@ func _read(m: MeshInstance3D, layer: int, planes: Dictionary[String, Array]) -> 
 		var c: PackedColorArray = a[Mesh.ARRAY_COLOR]
 		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 		for t: int in range(0, ix.size(), 3):
-			if roundi(c[ix[t]].a * 255.0) != layer:
+			if not bricks.has(roundi(c[ix[t]].a * 255.0)):
 				continue
 			var p: Array[Vector3] = []
 			for k: int in 3:

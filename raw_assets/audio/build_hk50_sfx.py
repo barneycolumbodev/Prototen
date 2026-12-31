@@ -2,7 +2,8 @@
 
 Run from the project root with NumPy and SciPy. Layers GRAFT's own files (the
 recordings among them are CC0 cuts already credited in CREDITS.md) over the
-HK-09's synthesized motors and plates. Weight is in the order things arrive:
+HK-09's synthesized motors and plates. The roar and the huffs are real apes put
+through a machine (hk50_voice.py). Weight is in the order things arrive:
 steel on the ground, the frame's thump, the dampers taking it, and the loose
 plates settling after. Most of each hit sits at 150-500 Hz, where a phone
 speaker still has something to say.
@@ -11,6 +12,7 @@ speaker still has something to say.
 import sys
 
 import build_hk09_sfx as hk
+import hk50_voice as voice
 import numpy as np
 from build_hk09_sfx import SR, add, motor, noise, peak, plate, sample, time
 from scipy import signal
@@ -163,44 +165,74 @@ def throat(t, pitch, rough, formants):
     return peak(out)
 
 
-def roar(variant):
-    """Not an animal and not a siren: reeds the size of a chest, and every
-    motor it has wound against its brakes."""
-    k = [0.94, 1.0, 1.07][variant - 1]
-    long = [2.15, 1.95, 2.3][variant - 1]
+def own_dice(seed):
+    """The voice comes out the same whatever was built before it."""
+    rng.bit_generator.state = np.random.default_rng(seed).bit_generator.state
+
+
+def bellow(variant):
+    """The apes, before anything is done to them, one after the other as one
+    breath: the gorilla opens it, the chimpanzee's scream carries it with the
+    baboons behind it, the gorilla's huffs end it."""
+    k = [0.93, 1.0, 1.07][variant - 1]
+    long = [2.2, 1.95, 2.35][variant - 1]
     t = time(long)
     u = t / long
-    env = np.interp(u, [0, 0.035, 0.11, 0.42, 0.66, 0.86, 1], [0, 0.55, 1, 0.92, 0.7, 0.3, 0])
-    pitch = np.interp(u, [0, 0.08, 0.3, 0.6, 1], [74, 122, 113, 92, 58]) * k
-    x = 1.0 * throat(t, pitch, 0.62, [(270 * k, 90, 0.8), (560 * k, 130, 1.0), (1120 * k, 240, 0.72), (2300 * k, 480, 0.4)]) * env
-    # A second reed a little off the first: the beating never settles.
-    x += 0.55 * throat(t, pitch * 1.488, 0.5, [(410 * k, 110, 0.8), (900 * k, 200, 0.8), (1900 * k, 420, 0.4)]) * env**1.4
-    # The beast in it
-    growl = sample("dog_growl", 0.40 * k, variant)
-    add(x, 0.0, growl * np.interp(np.arange(len(growl)) / len(growl), [0, 0.1, 0.8, 1], [0, 1, 0.7, 0]), 0.6)
-    add(x, 0.02, sample("dog_snarl", 0.36 * k, 1 + variant % 2), 0.65)
-    # The machine
-    add(x, 0.0, motor(long * 0.94, [(0, 0.4), (0.12, 1.5), (0.5, 1.62), (0.8, 1.1), (1, 0.3)], 96 * k), 0.34)
-    x += 0.42 * noise(t, 60, 260) * env
-    add(x, 0.03, plate(0.4), 0.45)
-    for i in range(16):  # Plates standing up along its back
-        add(x, 0.08 + 0.042 * i + rng.uniform(0, 0.02), plate(rng.uniform(1.2, 2.1)), 0.09)
-    add(x, long * 0.7, damper(long * 0.26, 0.7), 0.2)
-    save("roar", variant, x, 0.98, 2.1, 60, 1.1)
+    first = voice.level(voice.cry(voice.GORILLA, [0.66 * k, 0.55 * k, 0.4 * k], long), 9, 0.35)
+    carry = [voice.CHIMP, voice.CHIMP_AGAIN, voice.CHIMP][variant - 1]
+    speed = [0.34, 0.36, 0.29][variant - 1] * k
+    main = voice.level(voice.cry(carry, [speed * 0.8, speed * 1.25, speed * 1.1, speed * 0.7], long), 7, 0.6)
+    troop = voice.level(voice.cry(voice.BABOONS, [0.56 * k, 0.42 * k], long), 7, 0.6)
+    main = peak(main + [0.2, 0.15, 0.65][variant - 1] * troop)
+    main = voice.rattle(main, 0.7)
+    x = first * np.interp(t, [0, 0.4, 0.62, 0.8], [1, 1, 0.45, 0])
+    late = round(0.16 * SR)
+    x[late:] += (main * np.interp(u, [0, 0.06, 0.24, 0.42, 0.62, 0.8, 1], [0, 0.5, 1.25, 1.0, 1.2, 0.3, 0]))[:-late]
+    huffs = voice.cry(voice.GORILLA_HUFFS, 0.44 * k, 0.74)
+    add(x, long * 0.7, huffs, 0.75)
+    return t, k, peak(x) * np.interp(t, [0, 0.03, 0.09, long * 0.94, long], [0, 0.7, 1, 0.7, 0])
+
+
+def roar(variant):
+    """An ape's roar (hk50_voice.py) out of half a ton of machine: its reeds,
+    its bad clock, its steel throat, and every motor wound against its brakes."""
+    own_dice(500 + variant)
+    t, k, ape = bellow(variant)
+    long = t[-1]
+    u = t / long
+    env = voice.follow(ape, 12)
+    env /= env.max()
+    pitch = np.interp(u, [0, 0.05, 0.2, 0.42, 0.62, 0.8, 1], [46, 88, 124, 104, 116, 74, 48]) * k
+    x = voice.machine(ape, pitch, rng, k)
+    x = voice.catch(x, long * [0.60, 0.52, 0.66][variant - 1], 0.062, [3, 4, 5][variant - 1])
+    # The machine round the voice
+    add(x, 0.0, motor(long * 0.94, [(0, 0.4), (0.12, 1.5), (0.5, 1.62), (0.8, 1.1), (1, 0.3)], 96 * k), 0.12)
+    x += 0.16 * noise(t, 60, 240) * env
+    add(x, 0.0, boom(time(0.5), 130 * k, 44 * k, 0.07, 0.2), 0.45)
+    add(x, 0.03, plate(0.4), 0.3)
+    for i in range(16):  # Plates standing up along its back, shaken by it
+        add(x, 0.08 + 0.042 * i + rng.uniform(0, 0.02), plate(rng.uniform(1.2, 2.1)), 0.05)
+    add(x, long * 0.76, damper(long * 0.22, 0.7), 0.12)
+    save("roar", variant, voice.horn(x, 1.7), 0.98, 1.35, 48, 0.5)
 
 
 def huff(variant):
-    """It breathes out through its gills."""
-    k = rng.uniform(0.92, 1.1)
+    """It breathes out through its gills: the same throat, not trying."""
+    own_dice(520 + variant)
+    k = rng.uniform(0.92, 1.08)
     long = 0.62
     t = time(long)
     u = t / long
+    ape = voice.cry(voice.GORILLA_HUFFS, [0.5 * k, 0.56 * k, 0.42 * k], long)
+    if variant == 2:
+        ape = voice.cry(voice.BABOONS_AGAIN, [0.5 * k, 0.42 * k], long)
+    ape = voice.level(ape, 9, 0.4) * np.interp(u, [0, 0.05, 0.3, 0.7, 1], [0, 1, 0.8, 0.3, 0])
+    x = voice.machine(ape, np.interp(u, [0, 0.2, 1], [84, 74, 46]) * k, rng, k, {"clock": 0.3, "chop": 0.0, "edge": 0.25})
     env = np.interp(u, [0, 0.06, 0.3, 0.7, 1], [0, 1, 0.7, 0.25, 0])
-    x = 0.8 * throat(t, np.interp(u, [0, 0.2, 1], [96, 84, 52]) * k, 0.7, [(230 * k, 80, 1.0), (520 * k, 120, 0.7), (1240 * k, 260, 0.35)]) * env
-    x += 0.55 * noise(t, 420 * k, 3400) * env**1.5
-    x += 0.4 * noise(t, 90, 300) * env
+    x += 0.4 * noise(t, 420 * k, 3400) * env**1.5
+    x += 0.3 * noise(t, 90, 300) * env
     add(x, 0.0, plate(1.1 * k), 0.16)
-    save("huff", variant, x, 0.84, 1.5)
+    save("huff", variant, voice.horn(x, 1.5), 0.84, 1.2)
 
 
 def swing(variant):

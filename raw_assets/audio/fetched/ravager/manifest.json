@@ -1,0 +1,49 @@
+{
+ "entries": [
+  {
+   "source": "freesound_page",
+   "page": "https://freesound.org/people/J0ck0/sounds/397054/",
+   "id": "397054",
+   "title": "Freesound - Gorillaschrei.wav by J0ck0",
+   "author": "J0ck0",
+   "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+   "description": "The roar of an alpha gorilla. Recorded in a zoo in middle Germany.",
+   "used_for": "the core of the roar and the huffs",
+   "file": "fs_397054_Gorillaschrei_by_J0ck0.mp3",
+   "bytes": 60240,
+   "sha256": "12536da60cb87a07200ba19c8856aa0d981d187a6ed7f962c24d52b91dec8611",
+   "fetched": "2026-12-31",
+   "what": "Freesound HQ preview (mp3), whole"
+  },
+  {
+   "source": "freesound_page",
+   "page": "https://freesound.org/people/craigsmith/sounds/675430/",
+   "id": "675430",
+   "title": "Freesound - S27-30 Chimpanzee Loud screams.wav by craigsmith",
+   "author": "craigsmith",
+   "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+   "description": "Chimpanzee Loud screams",
+   "used_for": "the rattle and the mouth",
+   "file": "fs_675430_S27-30_Chimpanzee_Loud_screams_by_craigsmith.mp3",
+   "bytes": 88176,
+   "sha256": "185e521eace2f2cb61a63a551b2e8e9a307f81b2ecf5ccf57bdfa81c92c14686",
+   "fetched": "2026-12-31",
+   "what": "Freesound HQ preview (mp3), whole"
+  },
+  {
+   "source": "freesound_page",
+   "page": "https://freesound.org/people/craigsmith/sounds/675433/",
+   "id": "675433",
+   "title": "Freesound - S28-11 Group of baboons talking and screaming.wav by craigsmith",
+   "author": "craigsmith",
+   "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+   "description": "Group of baboons talking and screaming",
+   "used_for": "the body",
+   "file": "fs_675433_S28-11_Group_of_baboons_talking_and_screaming_by_craigsmith.mp3",
+   "bytes": 731472,
+   "sha256": "fbaa1ac77c8594a94c04530c34335ee63dc6fb4e7c18260a44985ce1a908e349",
+   "fetched": "2026-12-31",
+   "what": "Freesound HQ preview (mp3), whole"
+  }
+ ]
+}
