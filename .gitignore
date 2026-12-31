@@ -19,6 +19,10 @@ export_credentials.cfg
 /raw_assets/**/__pycache__/
 /raw_assets/**/*.blend1
 
+# Downloads and working files of the generators
+/raw_assets/**/_cache/
+/raw_assets/levels/laundry/_build/
+
 # OS / editor
 .DS_Store
 *.swp

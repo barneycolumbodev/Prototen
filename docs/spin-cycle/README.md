@@ -1,6 +1,6 @@
 # Spin Cycle · development plan
 
-**Status — proposed level, checked collision study.** The playable map, final art and tuning are the next job. The reference revision is `437b7bd1` (Godot 4.7.2). The project ignores this directory on import. Keep the shipped level independent of files in `docs/`.
+**Status — built 2026-12-31** ([design §7.6](../design.md)), with a different art direction by the owner: a poor, worn Chinatown family laundry instead of the orange and teal below. The layout, routes and numbers are this plan's. Not done: the controller session and the phone playtest. What follows is the plan as written. The reference revision is `437b7bd1` (Godot 4.7.2). The project ignores this directory on import. Keep the shipped level independent of files in `docs/`.
 
 [12-page design guide](Spin-Cycle.pdf) · [Exact blockout](layout.json) · [Godot checks](check_layout.gd) · [Blender concept source](render_study.py)
 

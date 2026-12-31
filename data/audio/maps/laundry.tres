@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="SoundMap" format=3]
+
+[ext_resource type="Script" path="res://src/audio/sound_map.gd" id="1"]
+[ext_resource type="Script" path="res://src/audio/sound_zone.gd" id="2"]
+[ext_resource type="Resource" path="res://data/audio/spaces/washhouse.tres" id="room"]
+[ext_resource type="Resource" path="res://data/audio/spaces/washhouse_wet.tres" id="wet"]
+[ext_resource type="Resource" path="res://data/audio/spaces/truck_bay.tres" id="trucks"]
+
+[sub_resource type="Resource" id="lanes"]
+script = ExtResource("2")
+box = AABB(-7, -1, -7, 14, 5, 14)
+space = ExtResource("wet")
+
+[sub_resource type="Resource" id="dispatch"]
+script = ExtResource("2")
+box = AABB(8, -1, -18, 14, 11, 36)
+space = ExtResource("trucks")
+
+[resource]
+script = ExtResource("1")
+space = ExtResource("room")
+zones = Array[ExtResource("2")]([SubResource("lanes"), SubResource("dispatch")])

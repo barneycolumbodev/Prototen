@@ -1340,7 +1340,7 @@ Asked for 2026-11-27: "Adaptive Industrial Combat Score & Event Stingers". Comba
 
 - **Automatic detail (2026-12-29).** When GPU work exceeds budget on a map, Auto asks distant scenery, enemies and dogs for simpler meshes. The weapon, hands, sights and HUD stay outside that selection. Auto gives geometry 0.75 s to save a resolution change, unless the load already reaches 125% of the frame budget. In that case it can use both measures at once. At the selected render scale, six calm seconds restore the usual detail. Fixed scale keeps the usual detail. [Combat measurements and tradeoffs](performance-map-fights.md) cover both settings.
 - **Map drawing.** Opaque scenery follows the weapon and people in eight distance bands, each 8 m wide with everything beyond 56 m in the last. On Red Teak and Deep Water, nearby buildings and trees draw before the layered ground so hidden ground costs less to shade. Red Teak draws leaves near to far under load. The mountains and Deadweight's hull, deck and waves have smaller bounds so the camera can skip whole sections. Static reflection probes take their pictures on map entry using coarser geometry. At distance, Chinatown lanterns keep the same openings and outline with half the triangles in the paper. Their halos stay attached.
-- **Fixed views.** `tools/views.sh <out> [before]` captures 40 fixed views (eight on each of five maps, `tools/views/views.json`). It measures contrast, edge detail, the brightest and darkest 1 % and rendering costs. With a baseline it also compares the original RGB pixels. Use `SET="picture=1"` to change a setting for that capture only. The [map fight checks](performance-map-fights.md) include 15 more views with weapons, sights and live fire.
+- **Fixed views.** `tools/views.sh <out> [before]` captures 48 fixed views (eight on each of six maps, `tools/views/views.json`). It measures contrast, edge detail, the brightest and darkest 1 % and rendering costs. With a baseline it also compares the original RGB pixels. Use `SET="picture=1"` to change a setting for that capture only. The [map fight checks](performance-map-fights.md) include 15 more views with weapons, sights and live fire.
 - **Edges** (`Settings.anti_aliasing`): 4x MSAA by default, SMAA or off. In the captures MSAA closes broken cables and smooths beams and leaves (alpha to coverage on the foliage). In the engine source the Mobile renderer keeps its single render pass with MSAA, which suits a tile GPU, while SMAA forces separate full-screen passes. Neither has been measured on the phone, and SMAA hasn't been captured. The project setting matches the default because shaders are built for it while a map loads.
 - **Picture** (`Settings.picture`): Deep (default) and Open, which keeps the values of PR #104. Deep is a `PictureLook` inside each map's `NightAtmosphereConfig` .tres: exposure, a black point, contrast, one colour contrast per map, and fog that starts 12 to 14 m out. `Settings.brightness_gain()` is the last multiplier; step 0 is 1.0.
 - **The hotel's light** (2026-12-23, B3). Its lightmap had been baked for an older unwrap than the shipped mesh, so whole walls, ceilings and pillar faces were black or flat grey. It's baked again by a baker of our own, `raw_assets/levels/_lib/lightbake.py`, that asks every lamp for every texel and gathers three bounces: Cycles left blotches at any time worth waiting for. `_lib/lightmap_uv.py` packs the charts at 24 texels a metre instead of 15. Faces buried in others are left out of the mesh. Pure black is 0.8 % of the eight hotel views on average; what is left is the black marble (1.7 % by the lifts, 2.9 % beside the stairs).
@@ -1518,7 +1518,38 @@ The chip racks use the bone contacts from the throw system (§5.7f). A hit at or
 
 [Deck plan](previews/freighter_deck.png) · [Gantry](previews/freighter_gantry.jpg) · [Bridge](previews/freighter_bridge.jpg) · [Upper route](previews/freighter_transfer.jpg) · [Starboard passage](previews/freighter_reefer.jpg) · [HK-7 cases](previews/freighter_manifest.jpg) · [Sea](previews/freighter_lee.jpg)
 
-### 7.6 Small life (2026-12-23, docs/polish-plan.md G3)
+### 7.6 Spin Cycle: Wing Kee Laundry (永記洗衣) (owner, 2026-12-31)
+
+04:40, the laundry that washes the Golden Dragon's linen. The Wing Kee family lives in the building it works in and owes the triad: a second manifest under a hotel linen tag shows what the baskets really carry. The layout, routes and numbers are [the plan's](spin-cycle/README.md). The look isn't. The owner replaced its orange and teal with "a rustic Chinatown laundry aesthetic, like low income, ghetto". It is the last map before 1.0.
+
+![Down the wet lane from the counter](previews/laundry/wash_run.jpg)
+
+**The room.** One floor, 44 × 36 m under a tin roof on timber beams, and close after Deadweight. It works as a figure of eight:
+
+- **The wet lanes.** Three banks of old front-loaders, 3.4 m apart. The middle one, **02**, is the turn: its number is painted in red on both ends and yellow dashes cross the floor where you come out. From its west side a man on the main lane is hidden until you're 0.6 m from the end, then he's 3.8 m away.
+- **West, the press and the boiler.** Hard cover, two turns, a way out at each end. The steam press lets go every ten seconds or so. The ancestors' shrine glows red next to the boiler.
+- **East, Dispatch.** The long view, 23 m, with laundry carts across it. The carts are wood: rifles go through the long side, pistols and the MP5 don't. Nothing goes through a machine.
+- **North, where they live.** A day bed, a television, the children's drawings, the truck.
+
+Men come from six bays behind old party walls cut down to head height (three places each, 18 in all). Each has a shutter jammed knee-high with the street's light under it. You hear it knocked when a group ducks in, and see nobody arrive: wherever you stand, crouch or jump, at least ten of those places are out of sight and 12 m away.
+
+**What "poor" is made of.** Limewash and jade paint coming off brick, a red line at the dado, broken tile, enamel gone to rust, machines patched with panels of other machines, cardboard and tin in the windows, hoses over the floor to the drains, striped nylon bags, other people's sheets on lines under the roof. "欠債還錢" (pay what you owe) is thrown on two walls in red paint. Signs are lettered by hand. Surfaces and furniture are photo scans (CC0), graded to belong together.
+
+**Sandbox:** six men at the start, three more whenever fewer than four fight, nine at most: gunmen, Enforcers, Bruisers, Hatchet Men, Red Poles (`data/levels/laundry_spawns.tres`). No robots of its own. Pick one in **Enemy selection** and it comes in among the men, one for about every twelve (`RollingSpawner.PICKED_ROBOT_GAP`; before, a map without robots ignored the choice unless only robots were picked).
+
+**Survival:** the usual director (`data/run/survival_laundry.tres`). There's no open sky for a boss to drop from, so he throws a shutter up and walks in from the nearest bay you can't see into (`LaundryMap.boss_arrival`). The jammer stands by the press, the drop lands in Dispatch.
+
+**Sound.** A brick room with machines in it: washers thumping a load off balance, dryers, the boiler, a radio in the living corner. The wet lanes, the room and Dispatch each answer a shot differently (`data/audio/maps/laundry.tres`). All synthesized.
+
+**Against the plan.** The art direction above. 18 low colliders were added for furniture along the outside walls (bed, shrine, desk, stove, tyres), none in a lane; the 35 planned ones are untouched, and the plan's own checks run on the finished room in `tests/scene/test_laundry.gd`.
+
+**Cost** (cloud captures, 720p): 8 to 33 draw calls and 27k to 105k triangles in the seven empty views, 35 and 146k with men in Dispatch, 315 to 335 MB of textures. Inside the budget, and lighter than the docks. Not measured on the phone.
+
+**Build.** `raw_assets/env/laundry/models.py` (furniture, once), `raw_assets/env/laundry/build.py` (texture array and signs), then `raw_assets/levels/laundry/build.py` (geometry, collision, markers; about 5 s) and `bake.py -- --size 2048` (light, about 5 minutes; `--quick` for a noisy preview). Sounds: `raw_assets/audio/build_laundry_sfx.py`.
+
+[The turn](previews/laundry/turn.jpg) · [Press](previews/laundry/press.jpg) · [Shrine](previews/laundry/shrine.jpg) · [Dispatch](previews/laundry/dispatch.jpg) · [Counter](previews/laundry/intake.jpg) · [Where they live](previews/laundry/home.jpg) · [Men in Dispatch](previews/laundry/men.jpg)
+
+### 7.7 Small life (2026-12-23, docs/polish-plan.md G3)
 
 `Wildlife`, two draw calls, moved by their shaders: moths round every bulb on the docks, and a flock that takes off at the first shot after 25 quiet seconds, gulls over the harbour and white egrets off Red Teak's paddies. They tell nobody where anyone is. Steam, rain, ripples, campfire smoke and swaying leaves were there before. Not built: swaying signs and flags (they are part of the baked map) and rain on the gun.
 

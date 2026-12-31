@@ -20,6 +20,7 @@ const MAPS: Array[String] = [
 	"res://src/levels/jungle/jungle.tscn",
 	"res://src/levels/island/island.tscn",
 	"res://src/levels/freighter/freighter.tscn",
+	"res://src/levels/laundry/laundry.tscn",
 	"res://src/levels/chinatown/chinatown.tscn" + WORST,
 ]
 const WORST: String = "#worst"

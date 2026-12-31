@@ -1,6 +1,6 @@
 class_name FixedViews
 extends RefCounted
-## The fixed set of views every visual change is judged on: 5 maps × 8
+## The fixed set of views every visual change is judged on: 6 maps × 8
 ## (docs/polish-plan.md A5). tools/views/views.json holds them; tools/views.sh
 ## takes them all and tools/views/measure.py measures them.
 ##
