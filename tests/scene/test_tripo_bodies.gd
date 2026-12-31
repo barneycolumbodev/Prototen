@@ -200,8 +200,9 @@ func test_complete_bank_includes_follow_up_cuts_without_prefetch() -> void:
 func test_whole_men_get_lods_that_never_join_two_pieces() -> void:
 	var look := TriadLook.new()
 	look.garments.append(load("res://data/enemies/bodies/tp_sum_singlet.tres") as Garment)
-	var intact := TriadMeshBaker.take(look, "I")
-	var split := TriadMeshBaker.take(look, "S")
+	var intact := TriadMeshBaker._imported(look)
+	var pieces: Dictionary = intact.get_meta(&"cut_meshes")
+	var split: ArrayMesh = pieces["S"]
 	# The imported meshes have fewer than 65536 vertices, hence 16-bit indices.
 	for mesh: ArrayMesh in [intact, split]:
 		assert_lt(mesh.surface_get_array_len(0), 65536)
@@ -233,6 +234,18 @@ func test_whole_men_get_lods_that_never_join_two_pieces() -> void:
 			if s0 != s1 or s1 != s2:
 				bad += 1
 	assert_eq(bad, 0, "no LOD triangle spans two pieces")
+	# Compatibility needs all four rest attributes. In particular, deleting
+	# the head (segment 1) must leave the torso (segment 0) on screen.
+	var gl := TriadMeshBaker._for_gl(split)
+	var expanded: PackedFloat32Array = gl.surface_get_arrays(0)[Mesh.ARRAY_CUSTOM0]
+	var parts := {}
+	for i: int in vertices.size():
+		parts[int(expanded[4 * i + 3]) % 16] = true
+	assert_eq(parts.size(), EnemyBody.SEGMENT_ORDER.size() + 1)
+	assert_true(parts.has(0) and parts.has(1))
+	var gl_levels: Array = RenderingServer.mesh_get_surface(gl.get_rid(), 0)["lods"]
+	assert_eq(gl_levels, levels)
+	assert_same(TriadMeshBaker._for_gl(split), gl)
 
 
 func test_a_whole_man_is_one_mesh_with_his_own_maps() -> void:

@@ -103,10 +103,13 @@ static func is_settled(look: TriadLook) -> bool:
 static func take(look: TriadLook, what: String, centre: Array[Vector3] = []) -> ArrayMesh:
 	var whole := _imported(look)
 	if whole:
-		if what == "I":
-			return whole
-		var pieces: Dictionary = whole.get_meta(&"cut_meshes")
-		return _unpack(pieces.get(what), centre)
+		var mesh := whole
+		if what != "I":
+			var pieces: Dictionary = whole.get_meta(&"cut_meshes")
+			mesh = _unpack(pieces.get(what), centre)
+		if mesh and RenderingServer.get_current_rendering_method() == "gl_compatibility":
+			return _for_gl(mesh)
+		return mesh
 	var key: String = look.key()
 	_retired.erase(key)
 	_reap(key)
@@ -120,6 +123,39 @@ static func take(look: TriadLook, what: String, centre: Array[Vector3] = []) -> 
 		res.erase(what)
 	_mutex.unlock()
 	return _unpack(item, centre)
+
+
+## Godot 4.7 GLES reads the RGBA_HALF attribute as a constant segment 1
+## (head) across the whole mesh. A head cut then hides the entire man and
+## even the loose piece. Expand just this attribute on the GL path. The
+## Mobile renderer keeps the compact import and never reads the mesh back.
+static func _for_gl(mesh: ArrayMesh) -> ArrayMesh:
+	var fmt := mesh.surface_get_format(0)
+	const MASK := Mesh.ARRAY_FORMAT_CUSTOM_MASK << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+	if (fmt & MASK) != (Mesh.ARRAY_CUSTOM_RGBA_HALF << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT):
+		return mesh
+	if mesh.has_meta(&"gl_mesh"):
+		return mesh.get_meta(&"gl_mesh")
+	var arrays := mesh.surface_get_arrays(0)
+	var half: PackedByteArray = arrays[Mesh.ARRAY_CUSTOM0]
+	# Use native buffer conversions once per mesh, outside the pose loop.
+	var rest := Image.create_from_data(half.size() / 8, 1, false, Image.FORMAT_RGBAH, half)
+	rest.convert(Image.FORMAT_RGBAF)
+	arrays[Mesh.ARRAY_CUSTOM0] = rest.get_data().to_float32_array()
+	# Imported bodies have 16-bit LOD indices. Pad each with a zero
+	# high word (integer channels, no normalization) for Godot’s int32s.
+	var surface := RenderingServer.mesh_get_surface(mesh.get_rid(), 0)
+	var lods := {}
+	for lod: Dictionary in surface.get("lods", []):
+		var data: PackedByteArray = lod["index_data"]
+		var indices := Image.create_from_data(data.size() / 2, 1, false, Image.FORMAT_R16I, data)
+		indices.convert(Image.FORMAT_RG16I)
+		lods[lod["edge_length"]] = indices.get_data().to_int32_array()
+	var out := ArrayMesh.new()
+	var flags := (fmt & ~MASK) | (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods, flags)
+	mesh.set_meta(&"gl_mesh", out)
+	return out
 
 
 static func _unpack(item: Variant, centre: Array[Vector3]) -> ArrayMesh:
