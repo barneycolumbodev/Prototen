@@ -16,8 +16,10 @@ uniform vec3 rim_color : source_color = vec3(0.62, 0.72, 0.85);
 uniform float rim_strength = 0.8;
 uniform float rim_alive : hint_range(0.0, 1.0) = 1.0;
 uniform float fill_light = 0.5;
-// How hot it's running: the wires under the plates and the vents on its back.
+// How hot it's running, and whether this is something that heats: the muscle's
+// wire does, the armour over it doesn't.
 uniform float rage = 0.0;
+uniform float heats = 0.0;
 uniform float glow_of_rage = 0.9;
 #include "res://src/ai/character_light.gdshaderinc"
 #include "res://src/player/first_person.gdshaderinc"
@@ -73,5 +75,5 @@ void fragment() {
 			+ col * room * hue * metal * rim_alive * mix(0.4, 1.0, orm.r)
 			+ texture(emit_tex, UV).rgb * glow * (1.0 + rage * 1.6)
 			// The wire heats between the strands, where the air can't get at it.
-			+ vec3(1.0, 0.16, 0.03) * rage * strands * (0.10 + 1.1 * pow(1.0 - orm.r, 1.5)) * glow_of_rage;
+			+ vec3(1.0, 0.16, 0.03) * rage * heats * (0.015 + 1.5 * pow(smoothstep(0.2, 0.62, 1.0 - orm.r), 1.5)) * glow_of_rage;
 }

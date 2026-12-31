@@ -1299,6 +1299,7 @@ shader_parameter/rim_strength = null
 shader_parameter/rim_alive = null
 shader_parameter/fill_light = null
 shader_parameter/rage = null
+shader_parameter/heats = null
 shader_parameter/glow_of_rage = null
 shader_parameter/body_light = null
 shader_parameter/place_mean = null

@@ -115,6 +115,9 @@ func test_every_button_does_something_with_empty_hands() -> void:
 			await wait_physics_frames(1)
 			seen.append(it.body.clip)
 		assert_true(seen.any(func(c: StringName) -> bool: return c in wants[button]), "%s: %s" % [button, seen])
+	# When it rages the muscle's wire glows. The armour over it stays black.
+	var hot := it.body.plating.skins.filter(func(m: ShaderMaterial) -> bool: return m.get_shader_parameter(&"heats") == 1.0)
+	assert_between(hot.size(), 1, it.body.plating.skins.size() - 1)
 
 
 func test_a_hurled_man_goes_into_the_concrete_and_comes_out_again() -> void:

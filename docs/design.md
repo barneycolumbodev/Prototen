@@ -1953,7 +1953,7 @@ A later generation than the HK-09. 2.44 m reared up, about 1.8 m on its knuckles
 | A | Jump; hold: the great leap, up to 16 m, with a ring where it lands; in the air: **the Superman punch** | The same with him |
 | B | Dash; in the air: down on them with both fists | Chokeslam |
 | X | The tail: whoever is behind it, or a full turn; it keeps the first man it finds | Over to the tail; again: back |
-| Y | Roar: men freeze or run, then 8 s faster | Roars in his face |
+| Y | Roar: men freeze or run, then 8 s faster, the muscle glowing between its wires | Roars in his face |
 | R3 | Backhand across the front | Finishes him |
 | D-pad | Up: the lenses see men through walls for 4 s | Down: puts him down |
 
