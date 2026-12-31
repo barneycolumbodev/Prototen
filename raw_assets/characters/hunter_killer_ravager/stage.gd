@@ -86,7 +86,7 @@ func _enter() -> void:
 		var mi := n as MeshInstance3D
 		for i: int in mi.mesh.get_surface_count():
 			var skin := mi.get_surface_override_material(i) as ShaderMaterial
-			skin.shader = load("res://raw_assets/characters/hunter_killer_ravager/ravager.gdshader")
+			skin.shader = load("res://src/ai/hk50/ravager.gdshader")
 			skin.set_shader_parameter(&"strands", 1.0 if "wire" in mi.mesh.surface_get_material(i).resource_name else 0.0)
 
 

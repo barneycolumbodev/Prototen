@@ -16,6 +16,20 @@ import motion
 import sketch
 
 
+def sheet(path):
+    """What the game has to know about each clip: src/ai/hk50/clip_sheet.gd."""
+    rows = []
+    for name, clip in clips.LIBRARY.items():
+        d = {"length": round(clip.length, 4), "loop": clip.loop, **{k: round(v, 4) for k, v in clip.marks.items()}}
+        if hasattr(clip, "stride"):
+            g = clip.stride.g
+            d["speed"] = g.speed
+            d["steps"] = [round(v % 1, 4) for v in (*g.hands, *g.feet)]
+        lit = lambda v: "true" if v is True else "false" if v is False else str(v)  # noqa: E731
+        rows.append(f'&"{name}": {{' + ", ".join(f'"{k}": {lit(v)}' for k, v in d.items()) + "}")
+    Path(path).write_text('[gd_resource type="Resource" script_class="RavagerClips" format=3]\n\n[ext_resource type="Script" path="res://src/ai/hk50/clip_sheet.gd" id="1"]\n\n[resource]\nscript = ExtResource("1")\nclips = {\n' + ",\n".join(rows) + "\n}\n")
+
+
 def main():
     out, names = sys.argv[1], sys.argv[2:] or list(clips.LIBRARY)
     joints = sketch.joints()
@@ -55,3 +69,5 @@ def main():
 
 if __name__ == "__main__":
     main()
+    if len(sys.argv) == 2:
+        sheet(HERE.parents[2] / "data/enemies/hk50/clips.tres")

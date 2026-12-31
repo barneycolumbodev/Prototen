@@ -264,12 +264,23 @@ func select(slot: int) -> bool:
 ## Clinch first (the HV-3 vents into him; docs/design.md §5.7c).
 func use_selected() -> void:
 	var p: ActivePart = selected_part()
+	# In the Ravager's hand LB is the way out, whatever the D-pad was on (§8.8l).
+	if player.seized_by and requisition():
+		p = requisition()
 	if p == null:
 		return
 	if player.clinch and player.clinch.on_lb(p):
 		return
 	_prefer(p)
 	p.toggle()
+
+
+## The RK-8, if it's one of the installed actives.
+func requisition() -> RequisitionKey:
+	for part: ActivePart in parts.values():
+		if part is RequisitionKey:
+			return part as RequisitionKey
+	return null
 
 
 func emp(seconds: float, drain_j: float) -> void:

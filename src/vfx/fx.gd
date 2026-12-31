@@ -225,6 +225,8 @@ func clear() -> void:
 		_explosions.clear()
 	if _dents != null:
 		_dents.clear()
+	if _craters != null:
+		_craters.clear()
 	for beam: GaussBeam in _beams:
 		beam.visible = false
 		beam.age = beam.life
@@ -259,6 +261,17 @@ func dents() -> WallDents:
 		_dents = WallDents.new()
 		add_child(_dents)
 	return _dents
+
+
+var _craters: WallCraters
+
+
+## What the HK-50 Ravager leaves in them (WallCraters).
+func craters() -> WallCraters:
+	if _craters == null:
+		_craters = WallCraters.new()
+		add_child(_craters)
+	return _craters
 
 
 ## Dust, crumbs or splinters off a surface something heavy hit.

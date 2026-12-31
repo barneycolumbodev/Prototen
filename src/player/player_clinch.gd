@@ -225,7 +225,7 @@ func held_enemy() -> Enemy:
 
 ## His squad holds fire for the first half second of the grab.
 func squad_holds_fire() -> bool:
-	return phase == Phase.STRUGGLE or (held_enemy() != null and hold_t < cfg.squad_hold_fire)
+	return phase == Phase.STRUGGLE or player.seized_by != null or (held_enemy() != null and hold_t < cfg.squad_hold_fire)
 
 
 ## The left hand is out (on a collar, a scruff, the boss's arm, or the stiff-arm).
@@ -812,6 +812,8 @@ func _execution_target() -> Enemy:
 
 
 func _press() -> void:
+	if player.seized_by:
+		return
 	if player.melee_weapon and (player.melee_weapon.is_embedded() or player.melee_weapon.is_wrenching()):
 		return
 	var ex: BossExecution = boss_execution()

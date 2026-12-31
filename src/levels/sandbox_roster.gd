@@ -7,7 +7,7 @@ const GROUPS: Dictionary[String, Array] = {
 	"Infantry": ["gunman", "blue_lantern", "enforcer", "bruiser", "red_pole", "hatchet_man", "flamer", "grenadier"],
 	"Specialists": ["marksman", "shield_man", "emp_specialist", "mg42_gunner", "kite", "hornet", "attack_dog"],
 	"Bosses": ["incense_master", "straw_sandal", "white_paper_fan", "vanguard"],
-	"Robots": ["hk09", "hk09f", "hk12"],
+	"Robots": ["hk09", "hk09f", "hk12", "hk50"],
 }
 
 var roles: Array[String] = []

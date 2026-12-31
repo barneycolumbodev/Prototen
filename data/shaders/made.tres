@@ -11,6 +11,7 @@
 [ext_resource type="Shader" path="res://src/ai/hk09/plating.gdshader" id="7_ffsd3"]
 [ext_resource type="Shader" path="res://src/ai/jet/jet_flame.gdshader" id="8_40icx"]
 [ext_resource type="Shader" path="res://src/ai/jet/jet_rig.gdshader" id="9_mf237"]
+[ext_resource type="Shader" path="res://src/ai/hk50/ravager.gdshader" id="9_x45xd"]
 [ext_resource type="Shader" path="res://src/ai/triad.gdshader" id="10_ub888"]
 [ext_resource type="Shader" path="res://src/ai/triad_holed.gdshader" id="11_bjkq6"]
 [ext_resource type="Shader" path="res://src/ai/triad_tripo.gdshader" id="12_qj8tf"]
@@ -40,18 +41,25 @@
 [ext_resource type="Shader" path="res://src/levels/grid.gdshader" id="36_fjnwi"]
 [ext_resource type="Shader" path="res://src/levels/hotel/arrival.gdshader" id="37_bcc1l"]
 [ext_resource type="Shader" path="res://src/levels/hotel/gallery.gdshader" id="38_ftb51"]
+[ext_resource type="Shader" path="res://src/levels/freighter/squall.gdshader" id="38_opptc"]
 [ext_resource type="Shader" path="res://src/levels/hotel/lift_brass.gdshader" id="39_64gx1"]
+[ext_resource type="Shader" path="res://src/levels/freighter/steel.gdshader" id="39_waf1b"]
 [ext_resource type="Shader" path="res://src/levels/jungle/campfire.gdshader" id="40_ph04r"]
 [ext_resource type="Shader" path="res://src/levels/jungle/far.gdshader" id="41_enlhd"]
 [ext_resource type="Shader" path="res://src/levels/jungle/foliage.gdshader" id="42_kj8r0"]
 [ext_resource type="Shader" path="res://src/levels/jungle/paddy_water.gdshader" id="43_0mjvj"]
 [ext_resource type="Shader" path="res://src/levels/jungle/terrain.gdshader" id="44_oty84"]
+[ext_resource type="Shader" path="res://src/levels/island/door.gdshader" id="44_p1gnt"]
+[ext_resource type="Shader" path="res://src/levels/island/pool.gdshader" id="45_aihqc"]
 [ext_resource type="Shader" path="res://src/levels/jungle/world_jungle.gdshader" id="45_slvax"]
+[ext_resource type="Shader" path="res://src/levels/island/sea.gdshader" id="46_0dol4"]
 [ext_resource type="Shader" path="res://src/levels/range/panel.gdshader" id="46_5qduv"]
+[ext_resource type="Shader" path="res://src/levels/island/terrain_island.gdshader" id="47_b7dpx"]
 [ext_resource type="Shader" path="res://src/levels/life/birds.gdshader" id="47_bad7q"]
 [ext_resource type="Shader" path="res://src/ui/hk09/scanner.gdshader" id="47_pdb1d"]
 [ext_resource type="Shader" path="res://src/levels/life/moths.gdshader" id="48_c7ex2"]
 [ext_resource type="Shader" path="res://src/ui/main_menu/cig_smoke.gdshader" id="48_o22tq"]
+[ext_resource type="Shader" path="res://src/levels/island/world_island.gdshader" id="48_qm5tr"]
 [ext_resource type="Shader" path="res://src/ui/main_menu/menu_lens.gdshader" id="49_jf6gq"]
 [ext_resource type="Shader" path="res://src/ui/reload_icon.gdshader" id="50_ts1jh"]
 [ext_resource type="Shader" path="res://src/ui/scope_glass.gdshader" id="51_ows68"]
@@ -62,21 +70,31 @@
 [ext_resource type="Shader" path="res://src/vfx/gauss_beam.gdshader" id="56_vbc6f"]
 [ext_resource type="Shader" path="res://src/vfx/laser_beam.gdshader" id="57_txiey"]
 [ext_resource type="Shader" path="res://src/vfx/laser_dot.gdshader" id="58_i112s"]
+[ext_resource type="Shader" path="res://src/player/knife_blade.gdshader" id="58_j48gu"]
 [ext_resource type="Shader" path="res://src/vfx/halo.gdshader" id="58_o388j"]
 [ext_resource type="Shader" path="res://src/vfx/impact_marks.gdshader" id="59_qr0as"]
 [ext_resource type="Shader" path="res://src/vfx/muzzle_flash.gdshader" id="59_rp4k8"]
 [ext_resource type="Shader" path="res://src/vfx/nanite_rim.gdshader" id="60_etpbf"]
 [ext_resource type="Shader" path="res://src/vfx/pilot_flame.gdshader" id="61_2crx8"]
 [ext_resource type="Shader" path="res://src/vfx/plasma.gdshader" id="62_xii1h"]
+[ext_resource type="Shader" path="res://src/ui/rifle_scope.gdshader" id="63_7mrm3"]
 [ext_resource type="Shader" path="res://src/vfx/plasma_field.gdshader" id="63_gc1at"]
+[ext_resource type="Shader" path="res://src/ui/scope_blinder.gdshader" id="64_jqau6"]
 [ext_resource type="Shader" path="res://src/vfx/rail_slug.gdshader" id="64_wqfba"]
 [ext_resource type="Shader" path="res://src/vfx/rail_trail.gdshader" id="65_cd1gg"]
 [ext_resource type="Shader" path="res://src/vfx/round_wake.gdshader" id="66_jacnm"]
 [ext_resource type="Shader" path="res://src/vfx/scorch.gdshader" id="67_yroac"]
 [ext_resource type="Shader" path="res://src/vfx/shell_case.gdshader" id="68_x0hva"]
 [ext_resource type="Shader" path="res://src/weapons/mag_rounds.gdshader" id="69_nkoda"]
+[ext_resource type="Shader" path="res://src/vfx/fuel_flame.gdshader" id="70_thlfi"]
 [ext_resource type="Shader" path="res://src/weapons/rail_lamps.gdshader" id="70_u2bax"]
 [ext_resource type="Shader" path="res://src/weapons/reflex_glass.gdshader" id="71_d0htx"]
+[ext_resource type="Shader" path="res://src/vfx/fuel_ground.gdshader" id="71_fjnwi"]
+[ext_resource type="Shader" path="res://src/vfx/nozzle_flame.gdshader" id="79_bcc1l"]
+[ext_resource type="Shader" path="res://src/vfx/wall_dent.gdshader" id="88_ftb51"]
+[ext_resource type="Shader" path="res://src/weapons/bow/bow_sight.gdshader" id="89_64gx1"]
+[ext_resource type="Shader" path="res://src/weapons/holo_reticle.gdshader" id="90_ph04r"]
+[ext_resource type="Shader" path="res://src/weapons/mag_pips.gdshader" id="91_enlhd"]
 
 [sub_resource type="PanoramaSkyMaterial" id="m6bb66f4b69"]
 
@@ -217,6 +235,21 @@ metadata/_gltf_primary_texture_coord = 0
 
 [sub_resource type="StandardMaterial3D" id="m1b3dd8df10"]
 vertex_color_use_as_albedo = true
+
+[sub_resource type="StandardMaterial3D" id="md640050067"]
+vertex_color_use_as_albedo = true
+metallic_texture_channel = 2
+roughness_texture_channel = 1
+normal_enabled = true
+metadata/_gltf_primary_texture_coord = 0
+
+[sub_resource type="StandardMaterial3D" id="meb31b78fb1"]
+vertex_color_use_as_albedo = true
+metallic_texture_channel = 2
+roughness_texture_channel = 1
+normal_enabled = true
+use_z_clip_scale = true
+metadata/_gltf_primary_texture_coord = 0
 
 [sub_resource type="StandardMaterial3D" id="mee95b0bc5d"]
 diffuse_mode = 1
@@ -1208,6 +1241,23 @@ render_priority = 0
 shader = ExtResource("7_c7ex2")
 shader_parameter/heat = null
 
+[sub_resource type="ShaderMaterial" id="m3b91ca0003"]
+render_priority = 0
+shader = ExtResource("9_x45xd")
+shader_parameter/strands = null
+shader_parameter/glow = null
+shader_parameter/rim_color = null
+shader_parameter/rim_strength = null
+shader_parameter/rim_alive = null
+shader_parameter/fill_light = null
+shader_parameter/rage = null
+shader_parameter/glow_of_rage = null
+shader_parameter/body_light = null
+shader_parameter/place_mean = null
+shader_parameter/place_x = null
+shader_parameter/place_y = null
+shader_parameter/place_z = null
+
 [sub_resource type="ShaderMaterial" id="m260cf02965"]
 render_priority = 0
 shader = ExtResource("8_40icx")
@@ -1425,7 +1475,9 @@ shader_parameter/phase = null
 [sub_resource type="ShaderMaterial" id="me9d6a62aa1"]
 render_priority = 0
 shader = ExtResource("22_oy1sl")
+shader_parameter/service_wear = null
 shader_parameter/baked = null
+shader_parameter/steel_contrast = null
 shader_parameter/lamp = null
 shader_parameter/base = null
 shader_parameter/roughness = null
@@ -1436,6 +1488,7 @@ shader_parameter/ocular = null
 [sub_resource type="ShaderMaterial" id="m4f111f3a14"]
 render_priority = 0
 shader = ExtResource("23_5poma")
+shader_parameter/service_wear = null
 shader_parameter/prosthetic = null
 shader_parameter/albedo_factor = null
 shader_parameter/rough_factor = null
@@ -1552,6 +1605,25 @@ shader_parameter/lamps_out = null
 shader_parameter/lamps_out_count = null
 shader_parameter/debug_view = null
 
+[sub_resource type="ShaderMaterial" id="m1776ae4402"]
+render_priority = 0
+shader = ExtResource("38_opptc")
+shader_parameter/waves = null
+shader_parameter/clock = null
+shader_parameter/flash = null
+shader_parameter/streaks = null
+
+[sub_resource type="ShaderMaterial" id="mfa9091770f"]
+render_priority = 0
+shader = ExtResource("39_waf1b")
+shader_parameter/puddles = null
+shader_parameter/rain = null
+shader_parameter/ripple_amount = null
+shader_parameter/lm_gain = null
+shader_parameter/emission_gain = null
+shader_parameter/debug_view = null
+shader_parameter/shadow_bounce = null
+
 [sub_resource type="ShaderMaterial" id="m02c83a8db5"]
 render_priority = 0
 shader = ExtResource("36_fjnwi")
@@ -1570,6 +1642,69 @@ shader = ExtResource("38_ftb51")
 [sub_resource type="ShaderMaterial" id="mea92c387dd"]
 render_priority = 0
 shader = ExtResource("39_64gx1")
+
+[sub_resource type="ShaderMaterial" id="ma7546c6caa"]
+render_priority = 0
+shader = ExtResource("44_p1gnt")
+shader_parameter/layer_gloss = null
+shader_parameter/shadow_lift = null
+shader_parameter/sky = null
+
+[sub_resource type="ShaderMaterial" id="mfb73f8d7a4"]
+render_priority = 0
+shader = ExtResource("45_aihqc")
+shader_parameter/sky_horizon = null
+shader_parameter/sky_zenith = null
+shader_parameter/sun_dir = null
+shader_parameter/sun_color = null
+shader_parameter/daylight = null
+
+[sub_resource type="ShaderMaterial" id="ma207314b1e"]
+render_priority = 0
+shader = ExtResource("46_0dol4")
+shader_parameter/shoal = null
+shader_parameter/lagoon = null
+shader_parameter/reef = null
+shader_parameter/deep = null
+shader_parameter/sky_horizon = null
+shader_parameter/sky_zenith = null
+shader_parameter/sun_dir = null
+shader_parameter/sun_color = null
+shader_parameter/chop = null
+shader_parameter/reflect_amount = null
+
+[sub_resource type="ShaderMaterial" id="mc676c8a614"]
+render_priority = 0
+shader = ExtResource("47_b7dpx")
+shader_parameter/layers = null
+shader_parameter/tiles = null
+shader_parameter/lm_max = null
+shader_parameter/lm_gain = null
+shader_parameter/shadow_lift = null
+shader_parameter/blend_sharp = null
+shader_parameter/debug_view = null
+shader_parameter/sun_dir = null
+shader_parameter/sky_horizon = null
+shader_parameter/sky_zenith = null
+shader_parameter/puddle_reflect = null
+
+[sub_resource type="ShaderMaterial" id="m377323fa3a"]
+render_priority = 0
+shader = ExtResource("48_qm5tr")
+shader_parameter/layer_gloss = null
+shader_parameter/brass_layer = null
+shader_parameter/lm_max = null
+shader_parameter/lm_gain = null
+shader_parameter/emission_gain = null
+shader_parameter/ambient_mix = null
+shader_parameter/shadow_lift = null
+shader_parameter/sun_dir = null
+shader_parameter/sun_color = null
+shader_parameter/sky_horizon = null
+shader_parameter/sky_zenith = null
+shader_parameter/reflect_gain = null
+shader_parameter/relief = null
+shader_parameter/debug_view = null
 
 [sub_resource type="ShaderMaterial" id="m29ced9ea2d"]
 render_priority = 0
@@ -1656,6 +1791,15 @@ shader_parameter/cell_size = null
 shader_parameter/grid = null
 shader_parameter/pattern = null
 
+[sub_resource type="ShaderMaterial" id="m12fcd4be55"]
+render_priority = 0
+shader = ExtResource("58_j48gu")
+shader_parameter/coat = null
+shader_parameter/fresh = null
+shader_parameter/tip = null
+shader_parameter/base = null
+shader_parameter/skin = null
+
 [sub_resource type="ShaderMaterial" id="md6165eed96"]
 shader = ExtResource("47_pdb1d")
 shader_parameter/signal_state = null
@@ -1672,6 +1816,22 @@ shader_parameter/ember_uv = null
 
 [sub_resource type="ShaderMaterial" id="m5ff7dfc06d"]
 shader = ExtResource("50_ts1jh")
+
+[sub_resource type="ShaderMaterial" id="ma55ab883d0"]
+shader = ExtResource("63_7mrm3")
+shader_parameter/eye = null
+shader_parameter/image = null
+shader_parameter/around_map = null
+shader_parameter/around_look = null
+shader_parameter/mil = null
+shader_parameter/etched = null
+shader_parameter/lit = null
+shader_parameter/glow = null
+
+[sub_resource type="ShaderMaterial" id="mc0913bac13"]
+render_priority = 0
+shader = ExtResource("64_jqau6")
+shader_parameter/hole = null
 
 [sub_resource type="ShaderMaterial" id="m0138505630"]
 shader = ExtResource("51_ows68")
@@ -1697,6 +1857,19 @@ shader_parameter/now = null
 shader_parameter/length_m = null
 shader_parameter/intensity = null
 shader_parameter/seed = null
+
+[sub_resource type="ShaderMaterial" id="m2cad9c66ef"]
+render_priority = 0
+shader = ExtResource("70_thlfi")
+shader_parameter/now = null
+shader_parameter/brightness = null
+shader_parameter/agx = null
+
+[sub_resource type="ShaderMaterial" id="mb7fa27e3cf"]
+render_priority = 0
+shader = ExtResource("71_fjnwi")
+shader_parameter/now = null
+shader_parameter/char_time = null
 
 [sub_resource type="ShaderMaterial" id="m58a0b66599"]
 render_priority = 0
@@ -1740,6 +1913,12 @@ shader_parameter/seed = null
 [sub_resource type="ShaderMaterial" id="m441bda3098"]
 render_priority = 0
 shader = ExtResource("60_etpbf")
+shader_parameter/strength = null
+
+[sub_resource type="ShaderMaterial" id="m6051d47309"]
+render_priority = 0
+shader = ExtResource("79_bcc1l")
+shader_parameter/now = null
 shader_parameter/strength = null
 
 [sub_resource type="ShaderMaterial" id="m65763caf6a"]
@@ -1803,6 +1982,49 @@ shader_parameter/metallic = null
 shader_parameter/roughness = null
 shader_parameter/tinted = null
 
+[sub_resource type="ShaderMaterial" id="ma75c98e662"]
+render_priority = 0
+shader = ExtResource("88_ftb51")
+shader_parameter/cells = null
+shader_parameter/depth_m = null
+shader_parameter/march = null
+shader_parameter/raw_plaster = null
+shader_parameter/raw_paper = null
+shader_parameter/raw_wood = null
+shader_parameter/raw_stone = null
+shader_parameter/light_from = null
+
+[sub_resource type="ShaderMaterial" id="m6f6754ce69"]
+render_priority = 0
+shader = ExtResource("89_64gx1")
+shader_parameter/aim = null
+shader_parameter/middle = null
+shader_parameter/bottom = null
+shader_parameter/bead = null
+shader_parameter/draw = null
+shader_parameter/set_amount = null
+
+[sub_resource type="ShaderMaterial" id="mdfb30baf11"]
+render_priority = 0
+shader = ExtResource("90_ph04r")
+shader_parameter/rounds = null
+shader_parameter/capacity = null
+shader_parameter/chambered = null
+shader_parameter/amount = null
+shader_parameter/enemy = null
+shader_parameter/kick = null
+shader_parameter/tint = null
+shader_parameter/steady = null
+shader_parameter/ring_deg = null
+shader_parameter/line_deg = null
+shader_parameter/dot_deg = null
+
+[sub_resource type="ShaderMaterial" id="mebaeeae17f"]
+render_priority = 0
+shader = ExtResource("91_enlhd")
+shader_parameter/tint = null
+shader_parameter/lit = null
+
 [sub_resource type="ShaderMaterial" id="m82ebcfaa47"]
 render_priority = 0
 shader = ExtResource("69_nkoda")
@@ -1821,7 +2043,11 @@ shader_parameter/charge = null
 render_priority = 0
 shader = ExtResource("71_d0htx")
 shader_parameter/aperture = null
+shader_parameter/projected = null
+shader_parameter/triangle = null
+shader_parameter/aim = null
+shader_parameter/ink = null
 
 [resource]
 script = ExtResource("1_rirdh")
-materials = Array[Material]([SubResource("m6bb66f4b69"), SubResource("m16f8e4e359"), SubResource("m743872c23a"), SubResource("mec8957346d"), SubResource("m49d52db180"), SubResource("mbb5788fb1f"), SubResource("m14322c632a"), SubResource("m3ab4070f13"), SubResource("m10c033f72f"), SubResource("m77f8c72c98"), SubResource("m3afc22fab8"), SubResource("mc79cc0e35b"), SubResource("m966add01a6"), SubResource("m1dc26b5cdb"), SubResource("m0a53bf96f7"), SubResource("m53cd328344"), SubResource("mafdc92caf8"), SubResource("m364373e209"), SubResource("mbe553f22ce"), SubResource("mea5060b2b2"), SubResource("m1b3dd8df10"), SubResource("mee95b0bc5d"), SubResource("me110c71f18"), SubResource("meb3491c808"), SubResource("mc371d2e77c"), SubResource("m7aa7bccdf0"), SubResource("mf95b626db8"), SubResource("me9bec383a3"), SubResource("m53ec704b76"), SubResource("m9c5085751a"), SubResource("m4edea9a89e"), SubResource("m1a9590f2b1"), SubResource("m73201b7b63"), SubResource("mf09b7f2a06"), SubResource("m069d74b0e1"), SubResource("med8f090b8d"), SubResource("mee1df164d4"), SubResource("mf6f5ed7967"), SubResource("m5d038f5257"), SubResource("m6cce10e5de"), SubResource("m4ece389c6b"), SubResource("mfd06381e90"), SubResource("m0d7e18da2a"), SubResource("mf7e28191b9"), SubResource("m7280876c48"), SubResource("m45a083dc9a"), SubResource("md7fb21e7eb"), SubResource("mbaca13adad"), SubResource("mf15a8324dd"), SubResource("m801f0edda2"), SubResource("m9cbcb6995f"), SubResource("m4e22a12f77"), SubResource("m5f01cf9eb5"), SubResource("m2a93bae098"), SubResource("md3b3dce418"), SubResource("m30083f5a43"), SubResource("m7eb3c22254"), SubResource("m825dec68ef"), SubResource("m113a456f6c"), SubResource("m009c0b8f5a"), SubResource("m1e3cad5f16"), SubResource("m4c10fbcb90"), SubResource("m2a95c9342b"), SubResource("mcc7eebf849"), SubResource("m7f7e957278"), SubResource("m0c884c3569"), SubResource("m9317eb7581"), SubResource("m7ea760ecea"), SubResource("me8cab46fdb"), SubResource("mf9bc146df1"), SubResource("m409460db63"), SubResource("m7788c7f463"), SubResource("m9a7565733d"), SubResource("maa50a15b48"), SubResource("m098f762272"), SubResource("mb272e37131"), SubResource("m44411e43e0"), SubResource("m9f370afd87"), SubResource("mf8c808bc8e"), SubResource("m69f3b6b18e"), SubResource("m7b64d42c3c"), SubResource("m08db46a0ee"), SubResource("m0b627ecfba"), SubResource("m5e7ab030b1"), SubResource("m260cf02965"), SubResource("m9a30e48fec"), SubResource("mefd8757bc9"), SubResource("m46a2fc51c9"), SubResource("ma42697089f"), SubResource("m1859c40f46"), SubResource("m246552685d"), SubResource("ma9b4d9adaa"), SubResource("ma3fe6599f2"), SubResource("m6fb1ea59ec"), SubResource("m10dd009d41"), SubResource("m460cf2db0a"), SubResource("md1911954e7"), SubResource("m2d83fa7f51"), SubResource("me9d6a62aa1"), SubResource("m4f111f3a14"), SubResource("m25cb179a61"), SubResource("md34a52e5c5"), SubResource("m1316ecda39"), SubResource("m5ff54eba83"), SubResource("m33e09bbb5e"), SubResource("m7845b4eab4"), SubResource("m2ce74fa680"), SubResource("m11d3cb4b02"), SubResource("mc7bb9f93cc"), SubResource("m0659c79c77"), SubResource("me68bde6ef6"), SubResource("ma8007e274a"), SubResource("m02c83a8db5"), SubResource("m81d0507287"), SubResource("mc7298bd011"), SubResource("mea92c387dd"), SubResource("m29ced9ea2d"), SubResource("mf78d84213b"), SubResource("m8a79e45aaf"), SubResource("m9991d6ab42"), SubResource("m501bb04bc3"), SubResource("mdbd1cd3bf5"), SubResource("m4569a8e841"), SubResource("m0acb61c928"), SubResource("m19fc8cf104"), SubResource("md6165eed96"), SubResource("ma23f7d46cf"), SubResource("m67b4ecd959"), SubResource("m5ff7dfc06d"), SubResource("m0138505630"), SubResource("m12bf02f3fb"), SubResource("m733901a4bc"), SubResource("m5bd6710f77"), SubResource("me96b9d665a"), SubResource("m58a0b66599"), SubResource("mda99f4fbd5"), SubResource("m5419c35b10"), SubResource("m0d01b6f28a"), SubResource("m38a3aa3e04"), SubResource("m8ea199d7ff"), SubResource("m441bda3098"), SubResource("m65763caf6a"), SubResource("m4bba06a7f2"), SubResource("m1ffea4ade2"), SubResource("m6921663e00"), SubResource("mf2b53b318f"), SubResource("m1186580667"), SubResource("m3dd12fa6e5"), SubResource("m4807886e09"), SubResource("m82ebcfaa47"), SubResource("m9178ddd52b"), SubResource("mf53a2d77fe")])
+materials = Array[Material]([SubResource("m6bb66f4b69"), SubResource("m16f8e4e359"), SubResource("m743872c23a"), SubResource("mec8957346d"), SubResource("m49d52db180"), SubResource("mbb5788fb1f"), SubResource("m14322c632a"), SubResource("m3ab4070f13"), SubResource("m10c033f72f"), SubResource("m77f8c72c98"), SubResource("m3afc22fab8"), SubResource("mc79cc0e35b"), SubResource("m966add01a6"), SubResource("m1dc26b5cdb"), SubResource("m0a53bf96f7"), SubResource("m53cd328344"), SubResource("mafdc92caf8"), SubResource("m364373e209"), SubResource("mbe553f22ce"), SubResource("mea5060b2b2"), SubResource("m1b3dd8df10"), SubResource("md640050067"), SubResource("meb31b78fb1"), SubResource("mee95b0bc5d"), SubResource("me110c71f18"), SubResource("meb3491c808"), SubResource("mc371d2e77c"), SubResource("m7aa7bccdf0"), SubResource("mf95b626db8"), SubResource("me9bec383a3"), SubResource("m53ec704b76"), SubResource("m9c5085751a"), SubResource("m4edea9a89e"), SubResource("m1a9590f2b1"), SubResource("m73201b7b63"), SubResource("mf09b7f2a06"), SubResource("m069d74b0e1"), SubResource("med8f090b8d"), SubResource("mee1df164d4"), SubResource("mf6f5ed7967"), SubResource("m5d038f5257"), SubResource("m6cce10e5de"), SubResource("m4ece389c6b"), SubResource("mfd06381e90"), SubResource("m0d7e18da2a"), SubResource("mf7e28191b9"), SubResource("m7280876c48"), SubResource("m45a083dc9a"), SubResource("md7fb21e7eb"), SubResource("mbaca13adad"), SubResource("mf15a8324dd"), SubResource("m801f0edda2"), SubResource("m9cbcb6995f"), SubResource("m4e22a12f77"), SubResource("m5f01cf9eb5"), SubResource("m2a93bae098"), SubResource("md3b3dce418"), SubResource("m30083f5a43"), SubResource("m7eb3c22254"), SubResource("m825dec68ef"), SubResource("m113a456f6c"), SubResource("m009c0b8f5a"), SubResource("m1e3cad5f16"), SubResource("m4c10fbcb90"), SubResource("m2a95c9342b"), SubResource("mcc7eebf849"), SubResource("m7f7e957278"), SubResource("m0c884c3569"), SubResource("m9317eb7581"), SubResource("m7ea760ecea"), SubResource("me8cab46fdb"), SubResource("mf9bc146df1"), SubResource("m409460db63"), SubResource("m7788c7f463"), SubResource("m9a7565733d"), SubResource("maa50a15b48"), SubResource("m098f762272"), SubResource("mb272e37131"), SubResource("m44411e43e0"), SubResource("m9f370afd87"), SubResource("mf8c808bc8e"), SubResource("m69f3b6b18e"), SubResource("m7b64d42c3c"), SubResource("m08db46a0ee"), SubResource("m0b627ecfba"), SubResource("m5e7ab030b1"), SubResource("m3b91ca0003"), SubResource("m260cf02965"), SubResource("m9a30e48fec"), SubResource("mefd8757bc9"), SubResource("m46a2fc51c9"), SubResource("ma42697089f"), SubResource("m1859c40f46"), SubResource("m246552685d"), SubResource("ma9b4d9adaa"), SubResource("ma3fe6599f2"), SubResource("m6fb1ea59ec"), SubResource("m10dd009d41"), SubResource("m460cf2db0a"), SubResource("md1911954e7"), SubResource("m2d83fa7f51"), SubResource("me9d6a62aa1"), SubResource("m4f111f3a14"), SubResource("m25cb179a61"), SubResource("md34a52e5c5"), SubResource("m1316ecda39"), SubResource("m5ff54eba83"), SubResource("m33e09bbb5e"), SubResource("m7845b4eab4"), SubResource("m2ce74fa680"), SubResource("m11d3cb4b02"), SubResource("mc7bb9f93cc"), SubResource("m0659c79c77"), SubResource("me68bde6ef6"), SubResource("ma8007e274a"), SubResource("m1776ae4402"), SubResource("mfa9091770f"), SubResource("m02c83a8db5"), SubResource("m81d0507287"), SubResource("mc7298bd011"), SubResource("mea92c387dd"), SubResource("ma7546c6caa"), SubResource("mfb73f8d7a4"), SubResource("ma207314b1e"), SubResource("mc676c8a614"), SubResource("m377323fa3a"), SubResource("m29ced9ea2d"), SubResource("mf78d84213b"), SubResource("m8a79e45aaf"), SubResource("m9991d6ab42"), SubResource("m501bb04bc3"), SubResource("mdbd1cd3bf5"), SubResource("m4569a8e841"), SubResource("m0acb61c928"), SubResource("m19fc8cf104"), SubResource("m12fcd4be55"), SubResource("md6165eed96"), SubResource("ma23f7d46cf"), SubResource("m67b4ecd959"), SubResource("m5ff7dfc06d"), SubResource("ma55ab883d0"), SubResource("mc0913bac13"), SubResource("m0138505630"), SubResource("m12bf02f3fb"), SubResource("m733901a4bc"), SubResource("m5bd6710f77"), SubResource("me96b9d665a"), SubResource("m2cad9c66ef"), SubResource("mb7fa27e3cf"), SubResource("m58a0b66599"), SubResource("mda99f4fbd5"), SubResource("m5419c35b10"), SubResource("m0d01b6f28a"), SubResource("m38a3aa3e04"), SubResource("m8ea199d7ff"), SubResource("m441bda3098"), SubResource("m6051d47309"), SubResource("m65763caf6a"), SubResource("m4bba06a7f2"), SubResource("m1ffea4ade2"), SubResource("m6921663e00"), SubResource("mf2b53b318f"), SubResource("m1186580667"), SubResource("m3dd12fa6e5"), SubResource("m4807886e09"), SubResource("ma75c98e662"), SubResource("m6f6754ce69"), SubResource("mdfb30baf11"), SubResource("mebaeeae17f"), SubResource("m82ebcfaa47"), SubResource("m9178ddd52b"), SubResource("mf53a2d77fe")])

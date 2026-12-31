@@ -33,7 +33,7 @@ var dogs: Array[AttackDog] = []
 var hunter: HunterKiller
 var _roster: SandboxRoster
 ## The machine waiting in the next drill: each one in turn.
-const DRILLS: Array[String] = [HunterKiller.AIR_ROLE, HunterKiller.ROLE, HunterKiller.HEAVY_ROLE]
+const DRILLS: Array[String] = [HunterKiller.AIR_ROLE, HunterKiller.ROLE, HunterKiller.HEAVY_ROLE, HunterKiller.RAVAGER_ROLE]
 var drill_role := DRILLS[0]
 var _previous_kit: BodyLoadout
 var _previous_slot := 0

@@ -307,8 +307,8 @@ heads = Move(0.76, (0.0, HOLD), (0.17, apart, "brake"), (0.255, to(HOLD, root=(0
              (0.40, to(HOLD, root=(0, 0.06, -0.18), jaw=30, hl=palm(1, 0.40, -1.10, 1.70, (-84, 0, 0), OPEN), hr=palm(-1, 0.40, -1.10, 1.70, (-84, 0, 0), OPEN)), "soft"), (0.76, KN), hits=((0.255, 3.0),), stiff=1.5, go=0.27, free=0.44)  # fmt: skip
 scorpion = Move(  # Hips up, the tail over its own head and down the other side
     0.80, (0.0, KN), (0.16, to(KN, root=(0, 0.22, -0.30), pelvis=(40, 0, 0), lumbar=(18, 0, 0), thorax=(14, 0, 0), gaze=(-10, 0, 0), jaw=12, tail=((-26, 0), (-14, 0), (-6, 0), (4, 0), (8, 0))), "brake"),
-    (0.30, to(KN, root=(0, 0.10, -0.02), pelvis=(66, 0, 0), lumbar=(10, 0, 0), thorax=(4, 0, 0), gaze=(-4, 0, 0), jaw=36, hl=knuck(1, 0.52, -0.66, 14, 20), hr=knuck(-1, 0.50, -0.50, 16, 20), tail=((38, 0), (36, 0), (14, 0), (2, 0), (6, 0))), "whip"),
-    (0.42, to(KN, root=(0, 0.14, -0.06), pelvis=(58, 0, 0), tail=((36, 0), (40, 0), (22, 0), (10, 0), (12, 0)), jaw=30), "brake"), (0.80, KN), parts={"tail": 3.4}, stiff=1.35, hits=((0.30, 1.4),), go=0.28, free=0.46,
+    (0.30, to(KN, root=(0, 0.10, -0.02), pelvis=(66, 0, 0), lumbar=(10, 0, 0), thorax=(4, 0, 0), gaze=(-4, 0, 0), jaw=36, hl=knuck(1, 0.52, -0.66, 14, 20), hr=knuck(-1, 0.50, -0.50, 16, 20), tail=((12, 0), (9, 0), (7, 0), (7, 0), (10, 0))), "whip"),
+    (0.42, to(KN, root=(0, 0.14, -0.06), pelvis=(58, 0, 0), tail=((17, 0), (15, 0), (11, 0), (10, 0), (12, 0)), jaw=30), "brake"), (0.80, KN), parts={"tail": 3.4}, stiff=1.35, hits=((0.30, 1.4),), go=0.28, free=0.46,
 )  # fmt: skip
 
 # ------------------------------------------------------------------ a man as a tool
@@ -363,6 +363,46 @@ death = Move(1.9, (0.0, KN), (0.10, to(KN, root=(0.04, 0.50, -0.06), pelvis=(-2,
              (0.55, to(UP, root=(0.0, 0.40, -0.26), pelvis=(4, 10, 14), thorax=(6, 14, 12), gaze=(10, 20, 24), jaw=30, hr=palm(-1, 0.8, -0.3, 0.9, (-10, 0, 0), "rest"), hl=palm(1, 0.7, -0.4, 1.0, (-10, 0, 0), "rest"))),
              (0.95, wreck, "whip"), (1.9, wreck), hits=((0.0, 3.0), (0.95, 3.4)), stiff=0.9, down=0.93)  # fmt: skip
 
+# ------------------------------------------------------------------ executions. What each hand holds is in data/enemies/hk50/
+
+GRIP = "neck"
+# Wishbone: a leg in each hand, upside down, and then there are two of him
+legs_low = to(HOLD, root=(0, 0.10, -0.30), pelvis=(26, 0, 0), lumbar=(10, 0, 0), thorax=(12, 0, 0), gaze=(8, 0, 0), jaw=16, hl=palm(1, 0.30, -1.10, 1.00, (-70, 0, 0), GRIP, (0.9, 0.3, 0)), hr=palm(-1, 0.30, -1.10, 1.00, (-70, 0, 0), GRIP, (0.9, 0.3, 0)))
+legs_up = to(HOLD, root=(0, 0.16, -0.06), pelvis=(2, 0, 0), lumbar=(-4, 0, 0), thorax=(-6, 0, 0), gaze=(8, 0, 0), jaw=26, hl=palm(1, 0.26, -0.96, 2.30, (-110, 0, 0), GRIP, (0.9, 0.3, 0.2)), hr=palm(-1, 0.26, -0.96, 2.30, (-110, 0, 0), GRIP, (0.9, 0.3, 0.2)))
+split_ = to(legs_up, root=(0, 0.18, -0.12), thorax=(-12, 0, 0), jaw=44, gaze=(-4, 0, 0), ml=(8, -14, -10), mr=(8, -14, -10), hl=palm(1, 1.30, -0.44, 2.10, (-90, 40, 0), GRIP, (0.5, 0.6, 0.4)), hr=palm(-1, 1.30, -0.44, 2.10, (-90, 40, 0), GRIP, (0.5, 0.6, 0.4)))
+wishbone = Move(2.35, (0.0, HOLD), (0.26, legs_low, "drop"), (0.62, legs_up, "brake"), (0.98, to(legs_up, hl=palm(1, 0.44, -0.92, 2.28, (-110, 10, 0), GRIP, (0.9, 0.3, 0.2)), hr=palm(-1, 0.44, -0.92, 2.28, (-110, 10, 0), GRIP, (0.9, 0.3, 0.2)), jaw=34)), (1.14, split_, "whip"),
+                (1.60, to(split_, gaze=(-10, 8, -6), jaw=38)), (2.35, KN, "drop", 0.2), hits=((0.30, 0.8), (1.14, 2.0), (2.2, 1.0)), stiff=1.2, take=0.26, hit=1.12, go=1.55, free=2.0)  # fmt: skip
+# Skullcap: held up by the neck, the other hand over the top of his skull, a quarter turn and up
+cap = to(HOLD, root=(0.02, 0.06, -0.12), thorax=(4, -4, 0), jaw=20, mr=(-8, 16, -10), hr=palm(-1, -0.20, -0.96, 2.22, (-150, 0, 0), GRIP, (0.95, 0.2, 0.5)))
+twist = to(cap, root=(0.0, 0.04, -0.14), thorax=(6, 8, -4), jaw=30, hr=palm(-1, -0.20, -0.96, 2.22, (-150, 60, 0), GRIP, (0.9, 0.5, 0.4)))
+pull = to(cap, root=(0.02, 0.14, -0.02), pelvis=(2, -8, 0), thorax=(-8, -14, 6), gaze=(-10, 6, -4), jaw=42, mr=(4, -12, -20), hr=palm(-1, 0.44, -0.52, 2.78, (-170, 60, 0), GRIP, (0.8, 0.5, 0.4)))
+skullcap = Move(2.3, (0.0, HOLD), (0.30, cap, "brake"), (0.56, cap), (0.70, twist, "whip"), (0.92, twist), (1.08, pull, "whip"), (1.55, to(pull, gaze=(-4, 16, -8), jaw=26, hr=palm(-1, 0.46, -0.72, 2.40, (-140, 40, 0), GRIP, (0.8, 0.5, 0.2)))),
+                (1.70, to(pull, gaze=(-2, 18, -8), jaw=40, hr=palm(-1, 0.46, -0.72, 2.36, (-140, 40, 0), "fist", (0.8, 0.5, 0.2))), "whip"), (2.3, KN, "drop", 0.2), hits=((0.70, 1.2), (1.08, 1.6), (1.70, 1.0)), stiff=1.3, take=0.28, crack=0.68, hit=1.05, pop=1.68, free=1.95)  # fmt: skip
+# Rag doll: by one ankle, over its head to one side, then the other, then the first again
+up_l = to(HOLD, root=(-0.04, 0.24, -0.04), pelvis=(-2, 10, -4), lumbar=(-6, 6, 0), thorax=(-10, 10, -6), gaze=(10, 0, 0), jaw=26, ml=(6, -12, -18), hl=palm(1, 0.30, -0.10, 2.76, (-165, 0, 0), GRIP, (0.9, 0.3, 0.3)), hr=palm(-1, 0.86, -0.20, 1.40, (-40, 0, 0), "claw"))
+side = lambda s: to(down, root=(0.06 * s, 0.10, -0.34), pelvis=(38, 16 * s, 4 * s), lumbar=(20, 8 * s, 0), thorax=(20, 14 * s, 2 * s), gaze=(12, 8 * s, 0), jaw=38, hl=palm(1, 0.86 * s if s > 0 else -0.60, -1.00, 0.34, (-20, 0, 0), GRIP, (0.9, 0.2, 0.4)), hr=palm(-1, 0.80, -0.10, 0.9, (-20, 0, 0), "claw"))  # noqa: E731
+ragdoll = Move(2.5, (0.0, HOLD), (0.22, legs_low, "drop"), (0.44, up_l, "brake"), (0.58, side(1), "whip"), (0.86, up_l, "brake"), (1.00, side(-1), "whip"), (1.28, up_l, "brake"), (1.42, side(1), "whip"), (1.70, to(up_l, thorax=(-14, 22, -6), hl=palm(1, 0.80, 0.30, 2.40, (-150, 30, 0), GRIP, (0.9, 0.3, 0.3))), "brake"), (1.84, sling1, "whip"),
+               (2.5, KN, "soft", 0.12), hits=((0.58, 3.0), (1.00, 3.0), (1.42, 3.4), (1.84, 1.4)), stiff=1.35, take=0.24, hit=0.575, hit2=0.995, hit3=1.415, go=1.82, free=2.1)  # fmt: skip
+# Drum solo: on his back on the floor, one hand on his throat, then both fists
+kneel = to(CROUCH, root=(0, 0.16, -0.40), pelvis=(34, 0, 0), thorax=(16, 0, 0), gaze=(22, 0, 0), jaw=30, hl=palm(1, 0.22, -0.92, 0.36, (-20, 0, 0), GRIP, (0.95, 0.3, 0.4)), hr=palm(-1, 0.60, -0.40, 1.60, (-60, 0, 0), "fist", (0.9, 0.5, 0.4)))
+drum_l = to(kneel, root=(0.02, 0.12, -0.38), thorax=(20, 10, -4), hl=palm(1, 0.50, -0.50, 1.76, (-90, 0, 0), "fist", (0.9, 0.5, 0.4)), hr=palm(-1, 0.02, -1.00, 0.30, (-14, 0, 0), "fist", (0.95, 0.2, 0.4)), jaw=36)
+drum_r = to(kneel, root=(-0.02, 0.12, -0.38), thorax=(20, -10, 4), hr=palm(-1, 0.50, -0.50, 1.76, (-90, 0, 0), "fist", (0.9, 0.5, 0.4)), hl=palm(1, 0.02, -1.00, 0.30, (-14, 0, 0), "fist", (0.95, 0.2, 0.4)), jaw=36)
+beats = [0.62 + 0.105 * i for i in range(8)]
+drum = Move(2.5, (0.0, HOLD), (0.16, aloft, "brake"), (0.30, kneel, "whip"), (0.50, kneel), *[(b, drum_l if i % 2 == 0 else drum_r, "whip") for i, b in enumerate(beats)], (1.62, to(over, root=(0, 0.26, -0.10)), "brake"), (1.74, to(down, hl=palm(1, 0.12, -1.02, 0.22, (-6, 4, 0), "fist"), hr=palm(-1, 0.12, -1.02, 0.22, (-6, 4, 0), "fist")), "whip"), (2.5, KN, "soft"),
+            hits=((0.30, 2.4), *[(b, 1.0) for b in beats], (1.74, 4.0)), stiff=1.5, parts={"arm": 1.5}, slam=0.29, hit=beats[0], hit2=beats[1], hit3=beats[2], hit4=beats[3], hit5=beats[4], hit6=beats[5], hit7=beats[6], hit8=beats[7], end=1.73, free=2.1)  # fmt: skip
+# Hood ornament: into the wall by the throat, and a fist through him to keep him there
+press = to(drive1, root=(0, -0.10, -0.12), pelvis=(22, 0, 0), thorax=(10, 6, 0), gaze=(4, 0, 0), jaw=26, hl=palm(1, 0.16, -1.46, 1.74, (-90, 0, 0), GRIP, (0.9, 0.3, -0.3)), hr=palm(-1, 0.80, 0.30, 1.60, (-60, -10, 0), "fist", (0.8, 0.7, 0.4)), mr=(8, -18, -8))
+through = to(press, root=(0, -0.30, -0.16), pelvis=(28, 14, 0), thorax=(12, 30, -8), jaw=42, mr=(-18, 28, 4), hr=palm(-1, -0.06, -1.62, 1.42, (-90, 4, 0), "fist", (0.9, 0.4, -0.2)))
+ornament = Move(2.2, (0.0, HOLD), (0.12, drive0, "brake"), (0.22, press, "whip"), (0.72, to(press, gaze=(2, 12, -8), jaw=18)), (0.86, to(press, root=(0.04, 0.02, -0.14), thorax=(4, -14, 4))), (0.95, through, "whip"), (1.45, to(through, gaze=(0, -10, 8), jaw=30)), (1.62, to(press, root=(0, 0.10, -0.14), hr=palm(-1, 0.40, -0.70, 1.30, (-60, 0, 0), "fist"), hl=palm(1, 0.40, -1.10, 1.60, (-80, 0, 0), OPEN))), (2.2, KN, "drop"),
+                hits=((0.22, 2.6), (0.95, 3.4)), stiff=1.45, slam=0.215, hit=0.94, go=1.50, free=1.85)  # fmt: skip
+# Headhunter: let go of, and hit before he's fallen an inch
+headhunter = Move(1.7, (0.0, HOLD), (0.30, blast_hold, "brake"), (0.52, to(blast_hold, jaw=26)), (0.62, to(jaw1, root=(-0.06, -0.26, -0.16), thorax=(10, 44, -8), jaw=44, hr=palm(-1, -0.16, -1.66, 1.98, (-90, 14, 0), "fist", (0.9, 0.2, 0.1)), hl=palm(1, 0.56, -0.90, 1.80, (-80, 10, 0), GRIP)), "whip"),
+                  (0.74, to(jaw1, root=(-0.10, -0.26, -0.20), thorax=(14, 60, -10), hr=palm(-1, -0.80, -1.10, 1.70, (-60, 60, 0), "fist", (0.9, 0.2, 0.3)), hl=palm(1, 0.56, -0.86, 1.80, (-80, 10, 0), GRIP)), "brake"), (1.10, to(HOLD, gaze=(6, -16, 8), jaw=20)), (1.7, KN, "drop"), hits=((0.62, 3.0),), stiff=1.5, hit=0.615, go=1.20, free=1.40)  # fmt: skip
+# The hanging: the tail has him by the neck, over its own head, where it can look at him
+hang = to(UP, root=(0, 0.06, -0.14), pelvis=(22, 6, 0), lumbar=(4, 12, 0), thorax=(2, 30, -4), gaze=(-6, 74, 0), jaw=20, tail=((24, 8), (18, 12), (4, 8), (-2, 2), (-6, 0)))
+hanging = Move(1.9, (0.0, KN), (0.34, hang, "brake"), (0.80, to(hang, gaze=(-12, 80, -8), jaw=30)), (0.92, to(hang, root=(0, 0.10, -0.20), tail=((26, 8), (22, 12), (10, 8), (0, 2), (-22, 0)), jaw=44), "whip"), (1.25, to(hang, gaze=(-2, 66, 8), jaw=30)), (1.9, KN, "drop", 0.15),
+               hits=((0.92, 1.4), (1.75, 0.8)), parts={"tail": 2.6}, stiff=1.2, crack=0.91, hit=0.92, go=1.22, free=1.5)  # fmt: skip
+
 # ------------------------------------------------------------------ with a man, moving
 
 
@@ -403,6 +443,7 @@ LIBRARY |= {
     "Hurl": hurl, "Crush": crush, "Discus": discus, "Bowl": bowl, "Sky": sky, "Spike": spike, "Edge": edge, "Fastball": fastball, "Heads": heads, "Scorpion": scorpion,
     "Club": club, "ClubBack": club_back, "ChokeAir": choke_air, "ChokeLand": choke_land, "ToTail": over_tail, "FromTail": from_tail, "RoarFace": roar_face, "Drop": drop,
     "Stagger": stagger, "ArmDown": arm_down, "LegDown": leg_down, "Grapple": grapple, "Burnout": burnout, "Death": death,
+    "Wishbone": wishbone, "Skullcap": skullcap, "Ragdoll": ragdoll, "Drum": drum, "Ornament": ornament, "Headhunter": headhunter, "Hanging": hanging,
 }  # fmt: skip
 
 

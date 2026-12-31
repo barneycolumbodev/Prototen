@@ -43,7 +43,8 @@ const CONTEXTS: Dictionary[String, Array] = {
 			&"active_select_1", &"active_select_2", &"active_select_3", &"item_next", &"body_status", &"pause"],
 	"in the Clinch": [&"clinch", &"jump", &"slide", &"reload", &"melee", &"active_use", &"fire", &"aim", &"pause"],
 	"using an active": [&"active_use", &"fire", &"aim", &"jump", &"slide", &"clinch", &"pause"],
-	"piloting a robot": [&"fire", &"aim", &"jump", &"slide", &"clinch", &"melee", &"sprint", &"active_use", &"pause"],
+	"piloting a robot": [&"fire", &"aim", &"jump", &"slide", &"clinch", &"melee", &"sprint", &"active_use", &"reload", &"switch_weapon",
+			&"item_next", &"active_select_1", &"active_select_2", &"active_select_3", &"pause"],
 	"in the weapon wheel": [&"switch_weapon", &"active_select_1", &"active_select_3"],
 }
 

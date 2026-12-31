@@ -164,6 +164,13 @@ func shockwave(at: Vector3, normal: Vector3, radius: float) -> void:
 	_scorch(at - n * 0.03, n, radius * 0.3, 0.12)
 
 
+## Dust jumping off a wall, or off a blow that hard: gone in a blink, so you see
+## him in the hole and not the dust in front of him.
+func wall_ring(at: Vector3, normal: Vector3, radius: float) -> void:
+	bursts += 1
+	_puff(at + normal * 0.04, _flat_basis(normal, radius, 0.16), 0.0, 2.0, _rng.randf() * 10.0, 0.42)
+
+
 ## Puffs alive now or about to be born (tests).
 func live_puffs() -> int:
 	var n: int = 0

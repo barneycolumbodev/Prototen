@@ -503,7 +503,7 @@ class ClinchPrompt:
 		var m: PlayerMeleeWeapon = player.melee_weapon if player else null
 		var key: String = ""
 		var animate: bool = false
-		if c and c.phase == PlayerClinch.Phase.STRUGGLE:
+		if c and (c.phase == PlayerClinch.Phase.STRUGGLE or player.seized_by):
 			key = "saw"
 			animate = true
 		elif m and m.is_embedded():
@@ -534,6 +534,20 @@ class ClinchPrompt:
 			_key = key
 			queue_redraw()
 
+	## The Ravager has you by the throat: the RK-8 is the way out. Without it
+	## you break its grip, or you're thrown.
+	func _in_its_hand(beast: Ravager, centre: Vector2, y: float) -> void:
+		var way := beast.brain.escape()
+		var start := Vector2(centre.x - 118, y + 20)
+		var beat := AMBER.lerp(WHITE, 0.4 + 0.4 * sin(t * 18.0))
+		if LastResort.key_ready(player):
+			_pill("LB", "RK-8  /  TAKE IT", y - 46.0, AMBER)
+		_pill("RT", "TAP FAST  /  BREAK ITS GRIP", y, beat)
+		draw_rect(Rect2(start - Vector2(3, 3), Vector2(242, 22)), Color(0, 0, 0, 0.7))
+		draw_rect(Rect2(start, Vector2(236, 8)), Color(WHITE, 0.24))
+		draw_rect(Rect2(start, Vector2(236 * clampf(way.x, 0.0, 1.0), 8)), WHITE)
+		draw_rect(Rect2(start + Vector2(0, 12), Vector2(236 * way.y, 4)), RED)
+
 	func _draw() -> void:
 		var vp: Vector2 = get_viewport_rect().size
 		var centre: Vector2 = vp * 0.5
@@ -552,6 +566,10 @@ class ClinchPrompt:
 				var col := WHITE if i < struggle.struggle_taps else Color(WHITE, 0.24)
 				draw_rect(Rect2(start + Vector2(i * stride, 0), Vector2(stride - 2, 8)), col)
 			draw_rect(Rect2(start + Vector2(0, 12), Vector2(236 * left, 4)), RED)
+			return
+		var beast := player.seized_by as Ravager if player else null
+		if beast:
+			_in_its_hand(beast, centre, vp.y * 0.81)
 			return
 		var m: PlayerMeleeWeapon = player.melee_weapon if player else null
 		if m and m.is_embedded():

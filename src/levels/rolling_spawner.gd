@@ -29,6 +29,8 @@ var enemies: Array[Enemy] = []
 ## Attack dogs (docs/design.md §8.8b) aren't men: kept apart, counted with them.
 var dogs: Array[AttackDog] = []
 var hunter: HunterKiller
+## Lets the HK-50 Ravager in when you're being buried (docs/design.md §8.8l).
+var resort := LastResort.new()
 var _next_hunter: int
 var _hunter_role: String
 var _turn := HunterKiller.AIR_ROLE
@@ -65,6 +67,9 @@ var _emitted_left: int = -1
 func _ready() -> void:
 	_rng.randomize()
 	add_child(blobs)
+	resort.name = "LastResort"
+	resort.spawner = self
+	add_child(resort)
 	EventBus.player_died.connect(_on_player_died)
 
 
@@ -98,6 +103,13 @@ func start() -> void:
 		if "mg42_gunner" in roles:
 			roles.append("mg42_loader")
 		roles.append_array(_roster.bosses)
+	resort.asked_for = _roster != null and HunterKiller.RAVAGER_ROLE in _roster.robots
+	if resort.asked_for and not _roster.regular.is_empty():
+		# Even picked by hand it waits until you're losing.
+		_roster = SandboxRoster.new(_roster.roles)
+		_roster.robots.erase(HunterKiller.RAVAGER_ROLE)
+	resort.set_physics_process(_roster == null or resort.asked_for)
+	resort.begin()
 	AttackDog.prefetch()
 	_warm_up(roles)
 	for role: String in roles:
@@ -347,6 +359,8 @@ func _navigation_ready() -> bool:
 ## The next machine: ground and air take turns, and now and then the heavy
 ## destroyer comes in between.
 func _after(role: String) -> String:
+	if role == HunterKiller.RAVAGER_ROLE:
+		return _hunter_role  # it isn't one of the turns
 	if role != HunterKiller.HEAVY_ROLE:
 		_turn = HunterKiller.ROLE if role == HunterKiller.AIR_ROLE else HunterKiller.AIR_ROLE
 		if _rng.randf() < config.heavy_chance:

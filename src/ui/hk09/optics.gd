@@ -215,7 +215,12 @@ func _status(left: float, right: float, y: float, air: bool) -> void:
 		_box(right - 189 + i * 18.9, y + 27, 2, 8, INK)
 	if _expiring:
 		_box(right - 184, y + 50, 184, 24, ALERT)
-		_text(right - 92, y + 62, "HOSTILE ON EXIT", 17, INK)
+		_text(right - 92, y + 62, _on_exit(), 17, INK)
+
+
+## What the machine does when the link runs out.
+func _on_exit() -> String:
+	return "HOSTILE ON EXIT"
 
 
 ## North is -Z. Tick positions wrap continuously across 359 / 000.

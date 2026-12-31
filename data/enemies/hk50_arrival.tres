@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="LastResortConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/levels/last_resort_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+crowd = Vector2(3, 8)
+near_m = 22.0
+crowd_share = 0.55
+blade_m = 5.0
+blade_share = 0.12
+hurt_seconds = 8.0
+hurt_whole = 0.5
+hurt_share = 0.45
+low_health = 0.5
+low_health_share = 0.35
+dry_share = 0.15
+enough = 0.75
+hold_seconds = 5.0
+drain = 0.5
+rest_seconds = 360.0
+first_seconds = 40.0
+first_wave = 9
+waves_apart = 4
+alone_seconds = 80.0

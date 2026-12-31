@@ -59,6 +59,8 @@ class Offer:
 				return "SYNERGY"
 			&"WILDCARD":
 				return "WILDCARD"
+			&"PRIORITY":
+				return "PRIORITY"
 			&"BOSS":
 				return "BOSS CORE"
 		return ""
@@ -561,6 +563,22 @@ func _can_offer_terminal_item(it: RunItem, ignore_wave: bool = false) -> bool:
 	return _fits_without_breaking_actives(it, true)
 
 
+## Before the HK-50 Ravager's first wave (docs/design.md §8.8l) the drop brings
+## what takes it, or the part that has to go in first.
+func _key_offer() -> Offer:
+	var it: RunItem = config.item_by_id(&"rk8_requisition_key")
+	var first: int = (load(LastResort.CONFIG) as LastResortConfig).first_wave
+	if it == null or owns(it) or wave < first - 2 or wave >= first:
+		return null
+	if _offline_reason(it, 1) != "":
+		var before: Array[RunItem] = prerequisites_for(it.item as PartData)
+		if not before.is_empty():
+			var pre: Offer = make_offer(before[0], false, &"PREREQ")
+			pre.prereq_for = it.display_name()
+			return pre
+	return make_offer(it, false, &"PRIORITY") if _can_offer_terminal_item(it, true) else null
+
+
 func _roll_slot1_track_or_pin() -> Offer:
 	# 1. Pinned wishlist target takes absolute priority in Slot 1.
 	if pinned_id != &"":
@@ -578,6 +596,10 @@ func _roll_slot1_track_or_pin() -> Offer:
 						return pre
 			if _can_offer_terminal_item(pin_it, true):
 				return make_offer(pin_it, false, &"PIN")
+
+	var key: Offer = _key_offer()
+	if key:
+		return key
 
 	# 2. Ordered Track core_chain (automatically chains prerequisites if offline!).
 	if doctrine:

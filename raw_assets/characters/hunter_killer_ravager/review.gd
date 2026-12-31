@@ -70,7 +70,7 @@ func _go() -> void:
 		for i: int in mi.mesh.get_surface_count():
 			var m := mi.mesh.surface_get_material(i) as StandardMaterial3D
 			var skin := ShaderMaterial.new()
-			skin.shader = load("res://raw_assets/characters/hunter_killer_ravager/ravager.gdshader")
+			skin.shader = load("res://src/ai/hk50/ravager.gdshader")
 			for k: Array in [["base_tex", "albedo_texture"], ["orm_tex", "roughness_texture"], ["normal_tex", "normal_texture"], ["emit_tex", "emission_texture"]]:
 				skin.set_shader_parameter(k[0], m.get(k[1]))
 			skin.set_shader_parameter(&"glow", m.emission_energy_multiplier if m.emission_enabled else 0.0)

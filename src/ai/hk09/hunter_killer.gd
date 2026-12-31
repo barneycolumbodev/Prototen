@@ -12,7 +12,10 @@ const ROLE := "hk09"
 const AIR_ROLE := "hk09f"
 ## The HK-12 heavy destroyer (HeavyDestroyer), docs/design.md §8.8k.
 const HEAVY_ROLE := "hk12"
-const ROLES: Array[String] = [ROLE, AIR_ROLE, HEAVY_ROLE]
+## The HK-50 Ravager (Ravager), docs/design.md §8.8l. Never on the usual clock:
+## src/levels/last_resort.gd decides when.
+const RAVAGER_ROLE := "hk50"
+const ROLES: Array[String] = [ROLE, AIR_ROLE, HEAVY_ROLE, RAVAGER_ROLE]
 const COVER := Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS
 const CONTACT := 1.14
 
@@ -64,7 +67,14 @@ var chest: HitboxPart
 
 
 static func spawn(level: Node3D, team: Squad, at: Vector3, role := ROLE) -> HunterKiller:
-	var robot: HunterKiller = HeavyDestroyer.new() if role == HEAVY_ROLE else HunterKiller.new()
+	var robot: HunterKiller
+	match role:
+		HEAVY_ROLE:
+			robot = HeavyDestroyer.new()
+		RAVAGER_ROLE:
+			robot = Ravager.new()
+		_:
+			robot = HunterKiller.new()
 	robot.player = team.player()
 	robot.squad = team
 	level.add_child(robot)
@@ -172,7 +182,7 @@ func hack(mark: int, duration: float, transfer: RequisitionTransfer = null) -> b
 	_enter(State.FLIGHT if state == State.FLIGHT else State.SUPPORT)
 	if mark > 1:
 		_retime(config.pilot_cycle, flight.CFG.pilot_reload if flight else 1.0)
-		pilot = HK09Pilot.new()
+		pilot = make_pilot()
 		pilot.robot = self
 		pilot.transfer = transfer
 		add_child(pilot)
@@ -187,6 +197,10 @@ func _retime(cannon: float, pods: float) -> void:
 	_cooldown *= cannon
 	if flight:
 		flight.salvo_left *= pods
+
+
+func make_pilot() -> HK09Pilot:
+	return HK09Pilot.new()
 
 
 ## The machine as its pilot sees it.

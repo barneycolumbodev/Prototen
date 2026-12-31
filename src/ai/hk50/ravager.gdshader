@@ -16,7 +16,11 @@ uniform vec3 rim_color : source_color = vec3(0.62, 0.72, 0.85);
 uniform float rim_strength = 0.8;
 uniform float rim_alive : hint_range(0.0, 1.0) = 1.0;
 uniform float fill_light = 0.5;
+// How hot it's running: the wires under the plates and the vents on its back.
+uniform float rage = 0.0;
+uniform float glow_of_rage = 0.9;
 #include "res://src/ai/character_light.gdshaderinc"
+#include "res://src/player/first_person.gdshaderinc"
 
 const vec3 KEY = vec3(-0.46, 0.70, 0.55);
 const vec3 STRIP = vec3(0.86, 0.36, -0.36);
@@ -24,6 +28,7 @@ const vec3 STRIP = vec3(0.86, 0.36, -0.36);
 varying vec3 v_place;
 
 void vertex() {
+	Z_CLIP_SCALE = held_depth;
 	vec3 wn = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	vec3 seen = normalize((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz - CAMERA_POSITION_WORLD);
 	v_place = place_light(normalize(mix(wn, reflect(seen, wn), 0.45)));
@@ -66,5 +71,7 @@ void fragment() {
 	AO = orm.r;
 	EMISSION = character_light(col, NORMAL, v_place, facing, length(VERTEX), orm.r) * shade * mix(1.0, orm.r * orm.r, strands)
 			+ col * room * hue * metal * rim_alive * mix(0.4, 1.0, orm.r)
-			+ texture(emit_tex, UV).rgb * glow;
+			+ texture(emit_tex, UV).rgb * glow * (1.0 + rage * 1.6)
+			// The wire heats between the strands, where the air can't get at it.
+			+ vec3(1.0, 0.16, 0.03) * rage * strands * (0.10 + 1.1 * pow(1.0 - orm.r, 1.5)) * glow_of_rage;
 }

@@ -43,6 +43,14 @@ const LINES: Dictionary[StringName, Array] = {
 	&"debut_emp": [
 		"Black-market specialist incoming—carrying EMP charges and a drone jammer. Keep your distance or he'll brown out your hardware.",
 	],
+	&"ravager_in": [
+		"That's not one of theirs. Mark 50, Ravager-class, off its chain. Don't trade with it, operative: put the RK-8 on it while it's roaring.",
+		"Another Ravager inbound. Nothing you're carrying will stop it. Take it, then take the block back.",
+	],
+	&"ravager_taken": [
+		"It's yours. You've got a minute before its head cooks. Make them sorry.",
+		"Link's solid. Fists, wall, repeat.",
+	],
 	&"boss_incense_warn": [
 		"Big thermal spike dropping straight into the block. That's the Incense Master—black-market Gauss prosthetic. Jump the ground pound and break line of sight when those coils whine.",
 	],

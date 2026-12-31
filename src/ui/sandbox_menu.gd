@@ -6,7 +6,7 @@ signal cancelled
 
 const LABELS: Dictionary[String, String] = {
 	"emp_specialist": "EMP Specialist", "mg42_gunner": "MG42 Team",
-	"hk09": "HK-09   /   Ground", "hk09f": "HK-09F   /   Flight", "hk12": "HK-12   /   Heavy",
+	"hk09": "HK-09   /   Ground", "hk09f": "HK-09F   /   Flight", "hk12": "HK-12   /   Heavy", "hk50": "HK-50   /   Ravager",
 }
 
 var _apply: Button

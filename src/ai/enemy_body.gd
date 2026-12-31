@@ -923,7 +923,7 @@ func is_simulating() -> bool:
 
 ## Stops simulating but keeps the pose (cheap from here on).
 func freeze() -> void:
-	if not ragdolling or frozen or hold_awake or tumbling:
+	if not ragdolling or frozen or hold_awake or tumbling or embedded():
 		return
 	# Local poses from what's shown (the simulated bones), parents first.
 	var inv: Transform3D = skeleton.global_transform.affine_inverse()
@@ -1079,8 +1079,16 @@ func _watch_impacts() -> void:
 func _physics_process(_delta: float) -> void:
 	if not ragdolling or frozen or gibbed:
 		_free_head()
+		if not _in_masks.is_empty():
+			_out_of_it()
 		set_physics_process(false)
 		return
+	if _in_left > 0.0:
+		_hold_in(_delta)
+		impacts.remember()
+		return
+	if _in_out > 0.0:
+		_step_out(_delta)
 	var man: Enemy = owner_node as Enemy
 	if man:
 		var hits: Array[RagdollImpacts.Hit] = impacts.read(TumbleConfig.shared().slam_min)
@@ -1139,6 +1147,146 @@ func _hold_head(delta: float) -> void:
 	_stuck_deep = maxf(0.0, _stuck_deep - into * delta)
 	head.linear_velocity = -_stuck_n * into
 	head.angular_velocity *= 0.3
+
+
+# ------------------------------------------------------------------ in the wall (docs/design.md §8.8l)
+
+## Into a wall at this speed he makes a hole and stays in it (0: he doesn't).
+## Set by the HK-50 Ravager when it sends him, spent on the first wall.
+var crater_from: float = 0.0
+## How long, seconds: at least and at most.
+var crater_hold: Vector2 = Vector2(0.95, 1.45)
+const EMBED: Array[StringName] = [&"chest", &"spine", &"hips", &"head", &"upper_arm.L", &"upper_arm.R", &"thigh.L", &"thigh.R"]
+var _in_left: float = 0.0
+var _in_age: float = 0.0
+var _in_at: Vector3 = Vector3.ZERO
+var _in_n: Vector3 = Vector3.ZERO
+var _in_basis: Basis = Basis.IDENTITY
+var _in_masks: Dictionary[PhysicalBone3D, int] = {}
+var _in_bled: bool = false
+
+
+func embedded() -> bool:
+	return _in_left > 0.0
+
+
+## His chest goes to `at` on the wall and stays there, `up` along his spine, his
+## back or his front (`back_first`) to it.
+func embed(at: Vector3, n: Vector3, up: Vector3, front_first: bool) -> void:
+	if not ragdolling or gibbed or embedded():
+		return
+	if frozen:
+		unfreeze()
+	_free_head()
+	crater_from = 0.0
+	_in_left = randf_range(crater_hold.x, crater_hold.y)
+	_in_age = 0.0
+	_in_bled = false
+	_in_n = n
+	_in_at = at + n * WallEmbed.DEEP
+	var face: Vector3 = -n if front_first else n
+	_in_basis = Basis(up.cross(face).normalized(), up, face).orthonormalized()
+	for bone: StringName in EMBED:
+		var pb: PhysicalBone3D = ragdoll_body(bone)
+		if pb and pb.collision_layer != 0:
+			_in_masks[pb] = pb.collision_mask
+			pb.collision_mask &= ~(Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS)
+	set_physics_process(true)
+
+
+## Hit again while he's in it.
+func drive_deeper(seconds: float) -> void:
+	if embedded():
+		_in_left = maxf(_in_left, seconds)
+		_in_at -= _in_n * 0.035
+		_in_bled = false
+		_in_age = 0.08
+
+
+## The wall has his trunk. His arms and legs go on for a moment, then hang.
+func _hold_in(delta: float) -> void:
+	_in_left -= delta
+	_in_age += delta
+	var chest: PhysicalBone3D = chest_body()
+	if chest == null or gibbed:
+		_out_of_it()
+		return
+	if _in_left <= 0.0:
+		_peel(chest)
+		return
+	if not _in_bled and _in_age >= 0.13:
+		_in_bled = true
+		_cough(1.0)
+	for bone: StringName in [&"chest", &"spine", &"hips"]:
+		var pb: PhysicalBone3D = ragdoll_body(bone)
+		if pb == null or pb.collision_layer == 0:
+			continue
+		var down: float = 0.0 if bone == &"chest" else (0.2 if bone == &"spine" else 0.4)
+		var want: Vector3 = _in_at - _in_basis.y * down
+		pb.linear_velocity = ((want - pb.global_position) / maxf(delta, 0.001) * 0.6).limit_length(24.0)
+		var rest: Basis = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).basis.orthonormalized()
+		var turn: Quaternion = (_in_basis * rest * pb.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
+		if turn.w < 0.0:
+			turn = -turn
+		pb.angular_velocity = turn.get_axis() * turn.get_angle() / maxf(delta, 0.001) * 0.35 if turn.get_angle() > 0.001 else Vector3.ZERO
+	var head: PhysicalBone3D = ragdoll_body(&"head")
+	if head and head.collision_layer != 0:
+		# Back against the brick with it first, then it drops on his chest.
+		var into: float = (head.global_position - _in_at).dot(_in_n)
+		if _in_age < 0.12:
+			head.linear_velocity -= _in_n * (6.0 if into > 0.02 else 0.0)
+		elif into < 0.03:
+			head.linear_velocity += _in_n * 0.5
+
+
+## Out of his mouth, down his chin and on to the floor.
+func _cough(much: float) -> void:
+	if severed.has(&"head"):
+		return
+	var facing: Vector3 = chest_facing()
+	var mouth: Vector3 = head_position() + facing * 0.10 - Vector3.UP * 0.04
+	var out: Vector3 = (facing + _in_n * 0.6 + Vector3.UP * 0.25).normalized()
+	Gore.spurt(mouth, out, 3.4 * much, 14, 4)
+	Gore.spray(mouth, out, 0.9 * much, 8)
+	Gore.mist(mouth, out, 0.8 * much)
+	for i: int in 3:
+		Gore.drip(mouth - Vector3.UP * 0.05 * i, 0.016)
+	add_wound(&"head", mouth, 0.028, false)
+	Gore.smear(_in_at + _in_n * 0.01 + _in_basis.y * 0.28, _in_n, Vector3.DOWN * 3.0, 0.5, 0.13)
+
+
+## The wall lets go of him, top first.
+func _peel(chest: PhysicalBone3D) -> void:
+	var tip: Vector3 = _in_basis.y.cross(_in_n) * 2.6
+	for pb: PhysicalBone3D in _bones.values():
+		if pb.collision_layer == 0:
+			continue
+		pb.linear_velocity = _in_n * 1.7 + tip.cross(pb.global_position - (chest.global_position - _in_basis.y * 0.5))
+		pb.angular_velocity = tip * 0.6
+	WallEmbed.let_out(chest.global_position, _in_n)
+	_ragdoll_time = 0.0
+	_in_left = 0.0
+	_in_out = 0.16
+
+
+## Still inside it for a few steps more: the wall is solid again once he's clear.
+var _in_out: float = 0.0
+
+
+func _step_out(delta: float) -> void:
+	_in_out -= delta
+	var chest: PhysicalBone3D = chest_body()
+	if _in_out <= 0.0 or chest == null or (chest.global_position - _in_at).dot(_in_n) > 0.17:
+		_out_of_it()
+
+
+func _out_of_it() -> void:
+	_in_left = 0.0
+	_in_out = 0.0
+	for pb: PhysicalBone3D in _in_masks:
+		if is_instance_valid(pb) and pb.collision_layer != 0:
+			pb.collision_mask = _in_masks[pb]
+	_in_masks.clear()
 
 
 func _free_head() -> void:
@@ -1251,6 +1399,7 @@ func end_tumble() -> void:
 	tumbling = false
 	damp_turn(BONE_DAMP)
 	_free_head()
+	_out_of_it()
 	if ragdolling:
 		_sim.physical_bones_stop_simulation()
 		_sim.active = false
@@ -1328,6 +1477,10 @@ func ragdoll_body(bone: StringName) -> PhysicalBone3D:
 
 # ------------------------------------------------------------------ dismemberment
 
+## What the last cut threw (RavagerKills keeps hold of it).
+var last_piece: RigidBody3D
+
+
 ## Cuts `segment` off with everything still on it (an arm off at the upper
 ## arm takes the forearm and hand). `destroy`: blown to pieces (chunks and
 ## mist, no limb). Returns false if it was already gone.
@@ -1379,6 +1532,7 @@ func sever(segment: StringName, velocity: Vector3, destroy: bool = false, cauter
 		# The mesh is centred on its middle: the body goes there.
 		var centre: Vector3 = _gib_centres[look.key() + "|" + ",".join(PackedStringArray(group))]
 		var g: RigidBody3D = Gore.throw_gib(mesh, xform * Transform3D(Basis(), centre), velocity, spin, radius, material)
+		last_piece = g
 		if cauterize and g:
 			# The limb goes off burning.
 			Fx.burn_at(g, g.global_position, Vector3.UP, 6.0, true)
