@@ -130,6 +130,8 @@ static func normalize_map_id(raw: String) -> String:
 		return "island"
 	if s.contains("freighter") or s.contains("deadweight"):
 		return "freighter"
+	if s.contains("laundry") or s.contains("spin cycle"):
+		return "laundry"
 	return s
 
 

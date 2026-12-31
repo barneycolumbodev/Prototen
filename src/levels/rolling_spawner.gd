@@ -35,6 +35,9 @@ var _next_hunter: int
 var _hunter_role: String
 var _turn := HunterKiller.AIR_ROLE
 var _roster: SandboxRoster
+## Arrivals between two machines on a map that sends none of its own, when the
+## player has picked some to come among its men (Spin Cycle).
+const PICKED_ROBOT_GAP: int = 12
 ## Most dead dogs left lying about (oldest go first).
 const MAX_DOG_BODIES: int = 4
 ## One draw for every man's contact shadow.
@@ -346,8 +349,15 @@ func pick_spawn(for_pack: bool = true, tall: bool = false) -> int:
 	return pick
 
 
+## Arrivals between two machines.
+func _hunter_gap() -> int:
+	if config.hunter_interval == 0 and _roster and not _roster.robots.is_empty():
+		return PICKED_ROBOT_GAP
+	return config.hunter_interval
+
+
 func _next_is_hunter() -> bool:
-	return config.hunter_interval > 0 and spawned_total >= _next_hunter and not _hunter_alive() and _navigation_ready()
+	return _hunter_gap() > 0 and spawned_total >= _next_hunter and not _hunter_alive() and _navigation_ready()
 
 
 func _navigation_ready() -> bool:
@@ -421,7 +431,7 @@ func _spawn_role(role: String, at: Vector3) -> void:
 			hunter.queue_free()
 		hunter = HunterKiller.spawn(level, squad, at + Vector3.UP * 0.05, role)
 		_hunter_role = _after(role)
-		_next_hunter = spawned_total + config.hunter_interval
+		_next_hunter = spawned_total + _hunter_gap()
 		spawned_total += 1
 		hunter.died.connect(func() -> void:
 			kills += 1

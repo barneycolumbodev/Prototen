@@ -19,6 +19,7 @@ const PLACES: Dictionary[String, String] = {
 	"jungle": "Red Teak camp",
 	"island": "Deep Water",
 	"freighter": "Deadweight",
+	"laundry": "Spin Cycle",
 	"test_room": "Test range",
 }
 ## One a load, in turn. Buttons as in all prompts (Glyphs).

@@ -146,7 +146,10 @@ class Scene:
         i, j = np.nonzero(pick)
         many = np.where(amount[i, j] * L["bright"][j] > 0.02, soft, 1)
         i, j, share = np.repeat(i, many), np.repeat(j, many), np.repeat(1.0 / (many * chance[i, j]), many)
-        q = rng.random((len(i), 2), np.float32)
+        # one lamp's rays from one point are spread over it evenly (R2 sequence from a random start), not at random
+        start = np.repeat(np.cumsum(many) - many, many)
+        turn = (np.arange(len(i)) - start)[:, None] * np.array([0.7548776662, 0.5698402910])
+        q = ((np.repeat(rng.random((len(many), 2)), many, 0) + turn) % 1.0).astype(np.float32)
         rad, th = np.sqrt(q[:, 0]) * L["r"][j], 2 * np.pi * q[:, 1]
         # a disc: the lamp's own for area lights, facing the point for bulbs
         ax = np.where((L["kind"][j] == 1)[:, None], L["dir"][j], d[i, j] / far[i, j][:, None])

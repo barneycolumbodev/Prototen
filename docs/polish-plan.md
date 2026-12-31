@@ -31,7 +31,7 @@ Written 2026-12-22, after a review of PR #104 ("Polish GRAFT lighting, character
 | E6 | Filmed at the slowest moment; casings, blood, smoke and the gun hold up at any frame. [Six frames](previews/polish3/e6_rx9.jpg). No change needed | |
 | F1 to F7 | Built: loading screen, first ten minutes, controls, options, results, wave cards, one page of rules ([`ui-rules.md`](ui-rules.md)) | Is it readable at arm's length? |
 | G1, G2 | Built: furniture, doors, fittings, plants and landmarks on all three maps. [Hotel](previews/polish3/g1_hotel.jpg), [docks](previews/polish3/g1_docks.jpg), [Red Teak](previews/polish3/g1_jungle.jpg), before and after | |
-| G3 | Moths, birds. Not built: swaying signs and flags, rain on the gun (design §7.6) | |
+| G3 | Moths, birds. Not built: swaying signs and flags, rain on the gun (design §7.7) | |
 | G4 | Built (design §6.4). Not built: bottles that break | |
 | G5 | Blinking, pain, slack in death, loose hems (design §5.6e). Not built: eyes that follow you, moving hair | |
 | G6 | Built: a theme per map, an ending phrase, a layer for low health (design §6.1) | Nobody has listened yet |

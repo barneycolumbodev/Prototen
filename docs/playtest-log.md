@@ -1410,3 +1410,20 @@ Design §8.8l. [In the game](previews/hk50_ingame.jpg) · [From the seat](previe
 
 - Notes from the owner:
 - Follow-ups:
+
+## 2026-12-31 — Spin Cycle, the laundry (waiting for the owner)
+
+What's in the APK: **Spin Cycle**, on the main menu and under Pause → Map, in Sandbox and Survival (design §7.6). In the cloud it passed the plan's own checks (paths, sightlines, places out of sight, what a cart and a machine stop), and both modes ran. Nobody has played it with a controller, and it hasn't run on the phone.
+
+Please try:
+
+1. **The turn.** From the counter go up the lane on the left of machine 02 and round its far end. Is there time to swap guns before you see who's there? Then the other way round.
+2. **Changing guns.** Do you swap with rounds left, or only when dry? Try starting Survival with each of the three guns.
+3. **Dispatch.** Shoot a man behind a wooden cart with the AUG, then with the MP5. Is it clear which cover stops what?
+4. **Do they ever appear in front of you?** Listen for the shutters.
+5. **The first boss (wave 5).** He should come round a wall, not out of the roof.
+6. **Dark corners.** Can you make the men out behind the walls, at your usual brightness?
+7. **Frame rate** in a fight here against the hotel, and Pause → Benchmark if there's time (it has a sixth map now, about 12 minutes).
+8. **Sound.** Everything in the room is synthesized and nobody has listened to it yet. Anything annoying after five minutes?
+
+- Notes from the owner:

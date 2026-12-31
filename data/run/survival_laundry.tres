@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="SurvivalConfig" format=3]
+
+[ext_resource type="Script" path="res://src/run/survival_config.gd" id="1"]
+[ext_resource type="Resource" path="res://data/run/survival.tres" id="2"]
+
+[resource]
+script = ExtResource("1")
+base = ExtResource("2")
+landmark = "PRESS"
+jammer_at = Vector3(-12, 0.05, 3)
+drop_at = Vector3(11, 0.05, -5)
+lift_bias = 0.0
