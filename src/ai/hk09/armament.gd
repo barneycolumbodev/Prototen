@@ -94,11 +94,6 @@ func _fit() -> void:
 	var sk := skeleton
 	rail = GUN.instantiate() as Node3D
 	cassette = SAW.instantiate() as Node3D
-	# glTF imports the finish in COLOR_0 but does not enable it on untextured PBR materials.
-	for weapon: Node3D in [rail, cassette]:
-		for mesh: MeshInstance3D in weapon.find_children("*", "MeshInstance3D", true, false):
-			var mat := mesh.get_active_material(0) as StandardMaterial3D
-			mat.vertex_color_use_as_albedo = true
 	left = Arm.new(sk, ".L", rail)
 	right = Arm.new(sk, ".R", cassette)
 	hinge = cassette.find_child("Hinge", true, false) as Node3D

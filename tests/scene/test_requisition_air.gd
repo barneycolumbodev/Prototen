@@ -64,3 +64,20 @@ func test_one_lt_press_ripples_five_rockets_then_the_pods_reload() -> void:
 	Input.action_press(&"aim")
 	await wait_physics_frames(35)
 	assert_eq(pool.launched, start + 10)
+
+
+## Its own airframe on the ground machine's skeleton: every clip and hit zone
+## hangs on the same bones.
+func test_the_gunship_has_its_own_body_on_the_same_bones() -> void:
+	var air := HunterKiller.spawn(room, squad, Vector3(0, 4, 12), HunterKiller.AIR_ROLE)
+	var ground := HunterKiller.spawn(room, squad, Vector3(6, 0, 12))
+	assert_true(air.rig is HK09F)
+	assert_false(ground.rig is HK09F)
+	assert_not_null(air.rig.shell(), "the armour that heals and goes dark")
+	assert_not_null(ground.rig.shell())
+	var a := air.kit.skeleton
+	var g := ground.kit.skeleton
+	assert_eq(a.get_bone_count(), g.get_bone_count())
+	for i: int in g.get_bone_count():
+		assert_eq(a.get_bone_name(i), g.get_bone_name(i))
+		assert_almost_eq(a.get_bone_global_rest(i).origin, g.get_bone_global_rest(i).origin, Vector3.ONE * 0.002)

@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1")
 cannon = ExtResource("2")
-health = 1900.0
+health = 2600.0
 armor_scale = 0.21
 optic_scale = 0.7
 npc_damage = 0.85

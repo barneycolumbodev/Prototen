@@ -5,9 +5,9 @@ extends HK09Armament
 
 const HAMMER := preload("res://assets/characters/hk12/impact_hammer.glb")
 const CANNON := preload("res://assets/characters/hk12/autocannon.glb")
-## The slew ring, from the Thorax joint (armament.py MOUNT, in Godot's axes).
+## The slew ring, from the Thorax joint (`magazine` in body.py, in Godot's axes).
 const MOUNT := Vector3(0.430, 0.785, -0.1605)
-## Haft to the middle of the striking face, from the left hand (armament.py).
+## Haft to the middle of the striking face, from the left hand (arms.py).
 const FACE := Vector3(0, 1.306, 0.43)
 const RECOIL := 0.085
 
@@ -44,13 +44,10 @@ func _fit() -> void:
 
 func _mount(bone: int, scene: PackedScene, at: Vector3) -> Transform3D:
 	var kit := scene.instantiate() as Node3D
-	for mesh: MeshInstance3D in kit.find_children("*", "MeshInstance3D", true, false):
-		var mat := mesh.get_active_material(0) as StandardMaterial3D
-		if mesh.name == &"Lens":
-			_lens = mat.duplicate() as StandardMaterial3D
-			mesh.material_override = _lens
-		elif mesh.name != &"Core":
-			mat.vertex_color_use_as_albedo = true
+	var lens := kit.find_child("Lens", true, false) as MeshInstance3D
+	if lens:
+		_lens = lens.get_active_material(0).duplicate() as StandardMaterial3D
+		lens.material_override = _lens
 	var socket := BoneAttachment3D.new()
 	skeleton.add_child(socket)
 	socket.bone_idx = bone

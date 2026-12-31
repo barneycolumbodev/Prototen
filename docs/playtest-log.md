@@ -1427,3 +1427,16 @@ Please try:
 8. **Sound.** Everything in the room is synthesized and nobody has listened to it yet. Anything annoying after five minutes?
 
 - Notes from the owner:
+
+## 2026-12-31 — the other three hunter-killers redesigned (waiting for the owner)
+
+Design §8.8h, §8.8i, §8.8k. [Before and after](previews/hk_redesign_before_after.jpg) · [All of them](previews/hk_lineup.jpg) · [HK-09](previews/hk09_ingame.jpg) · [HK-09F](previews/hk09f_ingame.jpg) · [HK-12](previews/hk12_ingame.jpg).
+
+- **See them at once:** test range, Pause → Hunter-Killer drill steps through all four. Or Sandbox, enemies → Robots.
+- **What changed:** only how they look, and the HK-12's health (1,900 → 2,600). How they move, aim, hit and break is the same.
+- **Please say:** which of the three is the weakest now? Can you tell the HK-09 from the HK-09F at a glance, far off and in the dark? Does the HK-12 take the right amount of killing?
+- Not measured on the phone, but cheaper on paper: armed, the HK-09 goes from 46,900 triangles to 38,000, the HK-09F from 56,500 to 37,000 and the HK-12 from 52,800 to 43,600, with the same number of draw calls. Their weapons and the wings have textures now, which they didn't before.
+
+- Notes from the owner:
+- Follow-ups:
+

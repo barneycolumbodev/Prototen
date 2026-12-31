@@ -48,8 +48,6 @@ func _init(chest: HitboxPart, sk: Skeleton3D) -> void:
 	var frame := FRAME.instantiate() as Node3D
 	chest.add_child(frame)
 	frame.position.y = -0.2
-	for mesh: MeshInstance3D in frame.find_children("*", "MeshInstance3D", true, false):
-		(mesh.get_active_material(0) as StandardMaterial3D).vertex_color_use_as_albedo = true
 	for side: String in ["L", "R"]:
 		var pod := frame.find_child("Vector" + side, true, false) as Node3D
 		_pods.append(pod)

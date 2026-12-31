@@ -1,44 +1,36 @@
-# HK-09 · Baseline hunter-killer
+# HK-09 · the headsman
 
-[Full body](previews/hero.png) · [Same-scale comparison](previews/scale.png) · [Low light](previews/portrait.png) · [Skull and optic](previews/face.png) · [Running blade](previews/foot.png) · [Side](previews/side.png) · [Rear](previews/rear.png) · [Baked mesh](previews/baked_front.png)
+The common hunter-killer, redesigned 2026-12-31 (owner: "a feared assassin droid ... something that causes dread on the battlefield"). One idea decides every part: **an executioner**. A torn thermal shroud over oxide-black slabs, edges dressed on a wheel before every job, and one red eye in a scowling mask.
 
-**Active design, further iterations planned.** Work in this folder for the default unit. Preserve the [original heavy](../hunter_killer/README.md) for a separate heavy or boss study.
+| Part | Why it looks like that |
+| --- | --- |
+| Hood, half-cape, split coat | It hides its heat and its outline. The cape covers the saw arm; the lining is dull red. Simulated cloth, weighted to the bones |
+| Mask | Two flat facets and a keel. One eye, its left; two slits for the other |
+| Chest | An inverted sword down the middle with the three power cells let into the fuller; scythe-blade ribs either side |
+| Edges | Ground bright only where they face you (`honed`, `scythe`). Everything else is black |
+| Left pauldron | One broad stroke of oxide red, half worn off, and a tally someone keeps with a scriber |
 
-The baseline keeps the single red optic, three amber chest cells and exposed claw mechanisms of the original HK-09. Each ankle carries a single upright carbon leaf with a short curved toe and a rubber wear strip. Recesses behind the cheek rails reveal the jaw supports. Thirteen chrome bars wrap around the mouth.
+The joints, the stance, the clips, the running blades' contact points and both weapon hardpoints are the old model's, so nothing in the game moved. The gunship on the same skeleton is [HK-09F](../hunter_killer_flight/README.md); the tools all three machines share are in [the shop](../hunter_killer_shop/README.md).
 
-## Armament
+## Rebuilding
 
-[Rail cannon](previews/rail_cannon.png) · [Folding saw](previews/folding_saw.png) · [Charging in Godot](previews/charging.png) · [Saw struggle in Godot](previews/struggle.png)
-
-The [combat controller](../../../src/ai/hk09/hunter_killer.gd) drives the existing locomotion rig. The [arm poses](../../../src/ai/hk09/armament.gd) use elbow hardpoints on `Forearm.L` and `Forearm.R`. The left cannon carries six copper stages around a split muzzle. The right cassette conceals a 308 mm black titanium–tungsten composite disc with a continuous ground edge. The hinge swings out and the spindle reaches roughly 12,800 rpm. Keep `Hinge` and `Disc` as separate pivots and `Induction` as a separate mesh so the charge shader can address it.
-
-Run these commands from the project root with Blender 5.2's Python module and the audio dependencies below. The generator writes the two weapon GLBs and the HK-09F lift frame in `assets/characters/hk09/` without rebuilding the body or changing the Blender master.
+From this folder, with Blender 5.2's `bpy` (`/opt/bpy-venv/bin/python`), numpy, scipy, shapely, Pillow. Keep `--maps` and `--out` outside the repository.
 
 ```sh
-python raw_assets/characters/hunter_killer_baseline/armament.py
-python raw_assets/audio/build_hk09_combat.py
-bash tools/check.sh -gselect=test_hk09
+python build.py --view hero face rear --size 900 --samples 6 --out <scratch>     # look at the master
+python build.py --bake 2048 --maps <maps> --out <out>                            # about 75 s: hk09.glb
+python build.py --finish --maps <maps> --out <out>                               # grade and export again, 3 s
+python build.py --weapons --bake 1024 --maps <maps> --out <out>                  # rail_cannon.glb, folding_saw.glb
+python build.py --load <out>/hk09.glb --view hero --out <scratch>                # look at what was exported
+python shroud.py cape|coat|hood                                                  # simulate a garment again (1 to 12 min), into drape/
 ```
 
-## Flight variant
+Copy the GLBs to `assets/characters/hk09/`, run `python3 raw_assets/_lib/glb_textures.py` on each (their maps move to `textures/`; keep the `.import` files), then `godot --headless --import`. See it on a map with [the shop's stage](../hunter_killer_shop/README.md).
 
-[Compare the two Hunters on page 10 of the field guide](../../../docs/previews/graft_enemy_guide.pdf#page=10). The flight unit uses the baseline rig and both weapon hardpoints. The additional `lift_frame.glb` bolts to the thorax. Keep `VectorL` and `VectorR` separate so each turbine rotates around the shaft. The exhaust cones start 478 mm below the pivots. [HK09Flight](../../../src/ai/hk09/flight.gd) inherits the rig’s neutral pose, then banks the pelvis and solves the knees before the cannon tracks the player.
+`body.py` is the shape, `shroud.py` the cloth, `arms.py` the cannon and the saw, `finish.py` the materials, `markings.py` the paint, `motion.py` the skeleton and clips (unchanged). Keep `Induction`, `Hinge` and `Disc` as separate parts: the game lights the first and turns the other two. The six coil stages must stay between 340 and 680 mm along the barrel.
 
-## Scale
+The design before this one is `HK-09_Baseline.blend`, `hunter_killer_baseline.glb`, `armament.py`, `compare.py`, `portrait.py` and `previews/`; nothing in the game uses them.
 
-Both versions stand on the same ground plane in the comparison. The original heavy is on the left. Its source files remain in the project's separate `hunter_killer` directory.
-
-| Measured in the Blender bind pose | Original heavy | Revised baseline |
-| --- | ---: | ---: |
-| Ground to highest point | 2.571 m | 2.720 m |
-| Outside of shoulder covers | 1.612 m | 0.991 m |
-| Shoulder joint spacing | 1.032 m | 0.712 m |
-| Width across chest assembly | 1.042 m | 0.715 m |
-
-## What changed and what to check next
-
-- The owner moved the default unit toward a tall walking exoskeleton. The hip line rose and the shoulder covers, chest and limb frames narrowed independently. Keep the joints round and the claws substantial. Check the open space at the waist and between hands and knees before resizing any part.
-- The angular cheek arches leave real openings around the exposed jaw supports. The single red optic and reflective grille should read separately in low light. Keep the finish dark with chipped graphite, oily brushed metal, subdued orange and small worn stencils.
 ## Locomotion
 
 [Watch the Godot motion study with sound](previews/locomotion.mp4). The close-up at 8.3 s plays at 40% speed until 10.2 s. The [Godot scene](../../../src/ai/hk09/hk09.tscn) faces local +Z. Place its origin at floor level. It can follow an optional Node3D `leader` on a clear, level path with a 2.4 m trailing gap. Without a leader it walks straight ahead.
@@ -61,53 +53,6 @@ During the walk, both feet support the body for nine frames. The first blade com
 The impact is a short contact sound, followed by the carriage stop and the rattle of the plates. The motor rises as the leg comes off load, then cuts out before the next strike. The sound banks for walking, running and wall contacts each have four variants. The brace has a separate winding sound and pressure release. The Godot `footfall` signal supplies the gait, side and world contact point. No contact is emitted during the airborne wall transfer.
 
 The preview uses a tracking microphone and a small room reverb. Its brief camera movement at each contact is local to the preview. In the game the sound uses the existing positional SFX pool and the dust uses the shared FX pool.
-
-## Editing in Blender
-
-Open **HK-09_Baseline.blend** in Blender 5.2. The procedural shaders, ten packed stencil masks, bevels, lighting, camera and compositor are included. Use F12 to see the metal finish and glowing optic. Solid mode uses simplified material colors. The studio is in its own collection.
-
-Select the 27-bone `Chassis` armature in Pose Mode. Choose an action in the Action Editor. The saved timeline loops Walk on frames 0–79. Each action has a terminal key at its full duration. Use Rest Position to inspect the original staggered stance.
-
-`motion.py` solves the two rigid leg links from the hip and ankle positions. `Spring` carries the bearing, `Blade` pins the clamp, `Bow` deflects the middle of the leaf and `Toe` holds the contact patch flat. The deformation is keyed. Keep the Godot speeds and motor release offsets in sync with `GAITS` in the generator. Contact intervals come from the imported clip durations.
-
-## Baked models
-
-**hunter_killer_baseline.glb** contains 32,796 triangles and one material with four embedded 4096 × 4096 maps. The same bake generates **hunter_killer_baseline_2K.glb** with identical geometry and 2048 × 2048 maps. Copy the smaller file to `assets/characters/hk09/hk09.glb` for Godot, then run `python3 raw_assets/_lib/glb_textures.py assets/characters/hk09/hk09.glb`, which moves its maps to `textures/`. Both exports face +Z in Godot (−Y in Blender) and exclude the studio.
-
-| Map | Encoding |
-| --- | --- |
-| Base color | sRGB |
-| Normal | Tangent space, glTF +Y, linear |
-| ORM | Red = ambient occlusion, green = roughness, blue = metallic, linear |
-| Emission | sRGB, with `KHR_materials_emissive_strength` set to 24 |
-
-The game ignores `raw_assets` during import. The standalone scene uses the 2K asset. Mobile performance and LODs are separate from these texture sizes.
-
-## Continuing the design safely
-
-1. Start a revision from this folder on a new branch. For hand edits, use **Save As** on the Blender master first. Keep a copy of any unsaved or uncommitted work before generating files.
-2. Decide where the change lives. `build.py` constructs both meshes in millimetres. `--master` and `--bake` both start from that code. They cannot read edits made in Blender. Carry hand edits back into the generator before rebaking, or keep the edited blend and bake from it separately. **Omitting `--out` writes into this directory and can overwrite the saved work.**
-3. For procedural edits, use `frame`, `trunk`, `arm` and `leg` for proportions, `head` for the skull, and `spring_path`, `leaf` and `spring_foot` for the supports. The `hi` branches add details to the master. Keep silhouette changes in both meshes. `finish.py` controls the surface and lighting, `markings.py` the stencils and `transfer.py` the UV layout and bake. Preserve the extra UV space for the scanner, springs and blades.
-4. Build into a fresh folder. Compare at native scale with the heavy, check hose ends and circuit boards for gaps, and inspect both blade clamps. Verify planted tips stay at ground level. Reopen the new blend to check the armature and packed masks.
-5. Inspect the exported GLB after reimport. Check the red optic, grille, markings and tread in the baked view. In Godot, check scale, material count and all four maps. Keep the mesh and its baked textures together after UV changes. Update the baseline sources, master, export, previews and measurements together once the revision passes review.
-
-## Rebuilding
-
-The saved Blender file works on its own. For generation, run the following from this directory with Blender 5.2's `bpy` Python environment, NumPy, Pillow and DejaVu Sans Mono Bold. Preserve the relative path to `../../_lib/bakeutil.py`. A separate output folder protects edits to the master.
-
-```sh
-python build.py --master --out rebuild
-python compare.py rebuild/HK-09_Baseline.blend rebuild/previews/scale.png
-python build.py --bake 4096 --out rebuild
-python build.py --view hero --size 1770 --samples 12 --out rebuild/previews
-python build.py --view face foot --size 1200 --samples 10 --out rebuild/previews
-python build.py --view rear side --size 1040 --samples 7 --out rebuild/previews
-python build.py --load rebuild/hunter_killer_baseline.glb --view front --size 1190 --samples 7 --out rebuild/inspection
-python portrait.py 1180 13 rebuild/previews/portrait.png
-```
-
-The 4096 bake writes both GLBs and loose PNGs for each size. `compare.py` links the archived heavy and the supplied master at native scale for one render. `portrait.py` always reads the master in the current directory, so its preview shows the saved version. The reimport command writes `front.png`, which is stored here as `previews/baked_front.png`.
-
 
 ## Rebuilding sound and the preview
 
