@@ -1,9 +1,11 @@
 """Build the HK-50 Ravager's sounds: half a ton that runs on its knuckles.
 
-Run from the project root with NumPy and SciPy. Layers GRAFT's own files (the
-recordings among them are CC0 cuts already credited in CREDITS.md) over the
-HK-09's synthesized motors and plates. The roar and the huffs are real apes put
-through a machine (hk50_voice.py). Weight is in the order things arrive:
+Run from the project root with NumPy, SciPy and FFmpeg. Rebuild just the roars
+with `python3 raw_assets/audio/build_hk50_sfx.py roar`.
+
+Layers GRAFT's own files and the CC0 cuts in CREDITS.md over the HK-09's
+synthesized motors and plates. The voice combines a Sound reel with real ape
+recordings (hk50_voice.py). Weight is in the order things arrive:
 steel on the ground, the frame's thump, the dampers taking it, and the loose
 plates settling after. Most of each hit sits at 150-500 Hz, where a phone
 speaker still has something to say.
@@ -11,6 +13,7 @@ speaker still has something to say.
 
 import sys
 
+import _real_gun as real
 import build_hk09_sfx as hk
 import hk50_voice as voice
 import numpy as np
@@ -29,6 +32,10 @@ def save(name, variant, x, level, drive=1.4, low=38, mids=0.6):
     x = np.tanh(peak(x) * drive * 1.35)
     fade = min(1800, len(x) // 4)
     x[-fade:] *= np.linspace(1, 0, fade) ** 1.5
+    write(name, variant, x, level)
+
+
+def write(name, variant, x, level):
     wavfile.write(hk.OUT / f"hk50_{name}_{variant}.wav", SR, (peak(x) * level * 32767).astype("<i2"))
 
 
@@ -194,26 +201,49 @@ def bellow(variant):
 
 
 def roar(variant):
-    """An ape's roar (hk50_voice.py) out of half a ton of machine: its reeds,
-    its bad clock, its steel throat, and every motor wound against its brakes."""
+    """One howler call per cue over the recorded apes. Keep the original
+    lengths and trigger levels so the grab and the charge still hit on time."""
     own_dice(500 + variant)
     t, k, ape = bellow(variant)
-    long = t[-1]
+    long = len(t) / SR
     u = t / long
-    env = voice.follow(ape, 12)
-    env /= env.max()
-    pitch = np.interp(u, [0, 0.05, 0.2, 0.42, 0.62, 0.8, 1], [46, 88, 124, 104, 116, 74, 48]) * k
-    x = voice.machine(ape, pitch, rng, k)
-    x = voice.catch(x, long * [0.60, 0.52, 0.66][variant - 1], 0.062, [3, 4, 5][variant - 1])
-    # The machine round the voice
-    add(x, 0.0, motor(long * 0.94, [(0, 0.4), (0.12, 1.5), (0.5, 1.62), (0.8, 1.1), (1, 0.3)], 96 * k), 0.12)
-    x += 0.16 * noise(t, 60, 240) * env
-    add(x, 0.0, boom(time(0.5), 130 * k, 44 * k, 0.07, 0.2), 0.45)
-    add(x, 0.03, plate(0.4), 0.3)
-    for i in range(16):  # Plates standing up along its back, shaken by it
-        add(x, 0.08 + 0.042 * i + rng.uniform(0, 0.02), plate(rng.uniform(1.2, 2.1)), 0.05)
-    add(x, long * 0.76, damper(long * 0.22, 0.7), 0.12)
-    save("roar", variant, voice.horn(x, 1.7), 0.98, 1.35, 48, 0.5)
+    # Reel offset, tape speeds, ape speed, first buffer catch, attack and drive.
+    start, speeds, rate, catch, impact, drive = [
+        (0.325, [0.58, 0.68, 0.56, 0.46, 0.40], 0.89, 0.57, 0.42, 1.39),
+        (3.380, [0.63, 0.65, 0.54, 0.48, 0.42], 0.88, 0.42, 0.50, 1.80),
+        (6.465, [0.72, 0.70, 0.75, 0.685, 0.45], 0.73, 0.65, 0.55, 1.83),
+    ][variant - 1]
+    samples = np.arange(len(t))
+    call = peak(voice.howl(start, speeds, long) + 0.84 * np.interp(samples * rate, samples, ape))
+
+    # The low growl of the second take and the strained howl of the third
+    # tie the three calls together. The throat pulses gate the octave below.
+    low = voice.level(voice.howl(3.37, [0.43, 0.55, 0.43, 0.32], long), 9, 0.32)
+    low = peak(hk.band(low, 45, 405))
+    sub = voice.octave_under(low, 96, 215) * np.sqrt(peak(voice.follow(call, 32)))
+    shadow = voice.howl(6.46, [0.41, 0.38, 0.36, 0.25], long)
+    x = call + 0.54 * low + 0.71 * sub + 0.41 * shadow
+    x += 0.62 * voice.distort(call, u, k, rng)
+
+    # Throat flutter, two short glitches, then the clock winds down.
+    pulse = np.interp(u, [0, 0.18, 0.45, 0.81, 1], [21, 33, 16, 28, 13]) * k
+    x *= 0.785 + 0.215 * np.tanh(2.7 * np.sin(2 * np.pi * np.cumsum(pulse) / SR))
+    x = 0.21 * x + 0.79 * voice.catch(x, long * catch, 0.041, 5)
+    x = 0.35 * x + 0.65 * voice.catch(x, long * 0.8, 0.035, 6, 0.8)
+    speed = np.interp(u, [0.81, 0.85, 0.94, 1], [1, 0.82, 0.54, 0.36])
+    x = np.interp(np.cumsum(speed), samples, x)
+    x *= np.interp(u, [0.74, 0.85, 0.94, 1], [1, 0.84, 0.3, 0])
+
+    add(x, long * 0.74, damper(long * 0.24, 0.56), 0.1)
+    add(x, 0, boom(time(0.5), 128 * k, 48, 0.042, 0.18), impact)
+    add(x, 0.007, plate(0.36), 0.33)
+    x = voice.horn(x, 1.45)
+    for delay, gain in [(0.053, 0.15), (0.084, -0.12), (0.124, 0.081), (0.157, -0.052), (0.203, 0.032)]:
+        add(x, delay, hk.band(x, 114, 3460), gain)
+    x = hk.band(x, 40, 13200) + 0.32 * hk.band(x, 48, 201)
+    x *= np.interp(u, [0, 0.11, 0.31, 0.65, 0.76, 0.86, 0.96, 1], [0.81, 0.83, 1, 0.95, 0.92, 0.84, 0.63, 0.33])
+    x = np.tanh(peak(x) * drive)
+    write("roar", variant, real.fade(x[:, None], 0.0006, 0.2).ravel(), 0.98)
 
 
 def huff(variant):
