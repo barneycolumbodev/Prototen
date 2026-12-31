@@ -65,10 +65,15 @@ func _connect_scanner() -> void:
 	add_child(view)
 	view.setup(robot, _cam)
 	frame(0.0)
-	_optics = HK09Optics.new()
+	_optics = make_optics()
 	_optics.robot = robot
 	add_child(_optics)
 	Sfx.play_ui(&"hk09_order", -2.0, 0.0)
+
+
+## What its pilot reads. One for each kind of machine.
+func make_optics() -> HK09Optics:
+	return HK09Optics.new()
 
 
 func release() -> void:

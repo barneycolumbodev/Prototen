@@ -389,6 +389,9 @@ func _build_water() -> void:
 	water.mesh = plane
 	water.position = Vector3(0, wz, 24.0 + 350.0 - 2.0)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var harbour := Harbour.new()
+	harbour.level = wz
+	add_child(harbour)
 	var mat: ShaderMaterial = ShaderMaterial.new()
 	mat.shader = preload("res://src/levels/chinatown/water.gdshader")
 	# Draw after every opaque world bucket so buildings and quay reject hidden water via Early-Z.

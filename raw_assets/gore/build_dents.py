@@ -103,7 +103,7 @@ def bowl(d, flat=0.35):
     return 1.0 - step(flat, 1.0, d)
 
 
-def finish(x, size_m, depth_m, opened, crack):
+def finish(x, size_m, depth_m, opened, crack, full_m=DEPTH_M):
     """Height field (m into the wall) to the two maps."""
     px = size_m / N
     gy, gx = np.gradient(depth_m, px)
@@ -116,11 +116,11 @@ def finish(x, size_m, depth_m, opened, crack):
     occ = np.zeros_like(depth_m)
     for r, w in ((4, 14.0), (12, 9.0), (34, 6.0)):
         occ += np.clip(depth_m - blur(depth_m, r), 0, None) * w
-    ao = np.clip(1.0 - occ * 1.7 - depth_m * 3.2, 0.12, 1.0)
+    ao = np.clip(1.0 - (occ * 1.7 + depth_m * 3.2) * DEPTH_M / full_m, 0.12, 1.0)
     edge = np.minimum(1.0, np.minimum.reduce([
         np.arange(N)[None, :].repeat(N, 0), np.arange(N)[:, None].repeat(N, 1),
         N - 1 - np.arange(N)[None, :].repeat(N, 0), N - 1 - np.arange(N)[:, None].repeat(N, 1)]) / 14.0)
-    shape = np.stack([0.5 + 0.5 * nx * edge, 0.5 + 0.5 * ny * edge, np.clip(depth_m / DEPTH_M, 0, 1) * edge], -1)
+    shape = np.stack([0.5 + 0.5 * nx * edge, 0.5 + 0.5 * ny * edge, np.clip(depth_m / full_m, 0, 1) * edge], -1)
     brk = np.stack([1 - (1 - ao) * edge, np.clip(opened, 0, 1) * edge, np.clip(crack, 0, 1) * edge], -1)
     return shape, brk
 
@@ -284,4 +284,5 @@ def main():
         Image.fromarray((np.clip(img, 0, 1) * 255).astype(np.uint8)).save(sys.argv[sys.argv.index("--preview") + 1])
 
 
-main()
+if __name__ == "__main__":
+    main()

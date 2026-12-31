@@ -562,6 +562,7 @@ func _refresh() -> void:
 			HunterKiller.AIR_ROLE: "HK-09F   /   Flight",
 			HunterKiller.ROLE: "HK-09   /   Ground",
 			HunterKiller.HEAVY_ROLE: "HK-12   /   Heavy",
+			HunterKiller.RAVAGER_ROLE: "HK-50   /   Ravager",
 		}[wm.get(&"drill_role")]
 	_values["bench"].text = "All maps"
 	for id: StringName in _choices:

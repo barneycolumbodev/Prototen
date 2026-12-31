@@ -47,7 +47,7 @@ func hud_name() -> String:
 
 
 func _can_track() -> bool:
-	return can_input() and not player.piloting and not player.move_lock and not player.is_mantling() \
+	return can_input() and not player.piloting and (not player.move_lock or player.seized_by != null) and not player.is_mantling() \
 			and not player.weapon().wheel_open and player.clinch.phase == PlayerClinch.Phase.IDLE
 
 
@@ -156,7 +156,10 @@ func _on_active(_delta: float) -> void:
 func _on_stop() -> void:
 	if _linked and cfg.mark == 1 and not player.dead:
 		var live := is_instance_valid(target) and not target.is_queued_for_deletion() and target.operational()
-		_view.notify("HUNTER HOSTILE" if live else "ALLY LOST")
+		if is_instance_valid(target) and target is Ravager:
+			_view.notify("RAVAGER BURNED OUT")
+		else:
+			_view.notify("HUNTER HOSTILE" if live else "ALLY LOST")
 		Sfx.play_ui(&"sd3_lost", -7.0, 0.0)
 	_release()
 

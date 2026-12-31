@@ -146,6 +146,7 @@ func fly(v: Vector3, spin: Vector3, from: Node, gravity: float) -> void:
 	(e.get_node(^"Capsule") as CollisionShape3D).set_deferred(&"disabled", true)
 	e._knock = Vector3.ZERO
 	var body: EnemyBody = e.body
+	body.crater_from = 0.0
 	body.begin_tumble(gravity)
 	body.tumble_stance(&"air")
 	var j: float = cfg.spin_jitter
@@ -197,6 +198,13 @@ func _step_fly(delta: float) -> void:
 	var body: EnemyBody = e.body
 	var v: Vector3 = body.mass_velocity()
 	e.velocity = v
+	if body.embedded():
+		# Part of the wall for now (docs/design.md §8.8l).
+		body.flex(cfg.tone_stunned, cfg.muscle_rate, delta)
+		_follow()
+		flight = minf(flight, 1.0)
+		_came_in = Vector3.ZERO
+		return
 	_came_in = v if v.length_squared() >= _came_in.length_squared() else _came_in.lerp(v, 1.0 - exp(-delta * 9.0))
 	_slam_left -= delta
 	_limp_left -= delta
@@ -530,6 +538,11 @@ func on_slam(hits: Array[RagdollImpacts.Hit]) -> void:
 		_slam_cost = 0.0
 		_slam_weight = 0.0
 		_slam_dented = false
+	var hole: RagdollImpacts.Hit = WallEmbed.worth(e.body, hits, _came_in)
+	if hole and WallEmbed.take(e.body, hole, _came_in):
+		_slam_dented = true
+		_reeled = true
+		_reel_in = -1.0
 	var cost: float = 0.0
 	var lead: RagdollImpacts.Hit = null
 	var lead_surface: SurfaceMaterial = null
@@ -792,6 +805,7 @@ func _meet(node: Node, o: Enemy, dog: AttackDog, v: Vector3, bone: StringName, o
 ## A dead man thrown (docs/design.md §5.7c): he still takes down whoever he hits.
 func carry(from: Node) -> void:
 	by = from
+	e.body.crater_from = 0.0
 	flight = 0.0
 	men = null
 	men_lethal = 13.0

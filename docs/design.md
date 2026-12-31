@@ -1747,6 +1747,7 @@ The three maps share a roster with different weights (§8.6). A check marks a bu
 | **Anti-Augment Specialist** ✓ | A blue EMP ring warns of a 25 kJ drain and 3.5 s shutdown. Leave before the pulse to dodge it. His backpack causes interference on the SD-3 link and SV-3 optics within 15 m. One per wave. | 5 | 12 |
 | **Attack dog** ✓ (owner, 2026-11-17; built 2026-11-17, §8.8b) | A German shepherd that gallops straight at you by scent, leaps the last metres and bites. Fast and low, a small target. | 1.5 | 6 |
 | **HK-12 heavy destroyer** ✓ (owner, 2026-12-22; §8.8k) | Rare Hunter-Killer: a wide, booted chassis with a 20 mm autocannon on the shoulder and an impact hammer. Slow to turn, very hard to put down. Never beside another machine. | 8 | 13 |
+| **HK-50 Ravager** ✓ (owner, 2026-12-30; §8.8l) | Not in the roster: it comes when you are being buried, and only if you carry the RK-8 to take it. A melee ape: no guns, throws men. | – | 9 |
 | **Flamer** ✓ (owner, 2026-11-23; built 2026-11-23, §8.8c) | Agile street arsonist: sprints in fast, strafes while spraying a damaging fire stream from an aerosol can and lighter. Precision shots to the red/yellow can in his hand engulf him in a fireball and ignite nearby enemies. | 3 | 7 |
 
 
@@ -1917,6 +1918,58 @@ A siege unit on the wide, booted chassis the HK-09 was slimmed down from. It sta
 **Taking it over.** The RK-8 works on it. RT holds the trigger down through a 24-round belt, then 2.2 s to feed the next (the gauge is the belt); RB sweeps; LT slams; L3 charges.
 
 It is `HeavyDestroyer` (`src/ai/hk12/`) on top of `HunterKiller`: its own rig, armament and ground drive, the same orders, squad, rescue and requisition code. The hammer blows are whole-body clips from `raw_assets/characters/hunter_killer_heavy/motion.py`, played so the head lands when the wind-up ends. Tune it in `data/enemies/hk12.tres`, `hk12_ground.tres` and `weapons/autocannon_20mm.tres`. Tests: `tests/scene/test_hk12.gd`.
+
+### 8.8l HK Mark 50 "Ravager"
+
+Owner, 2026-12-30: "a melee bruiser grappler focused hunter killer ... no firearms ... chimpanzee, spider monkey, gorilla, ape ... its sprint is like on knuckles barreling charge ... a full, like, abilities for every button ... hurling them hard enough to make them dent in walls like something out of anime and then fall out of dent. Blood comes out of their mouth ... a Superman punch to replace the dropkick ... executions ... fast and responsive, not slow like the other ones ... 1750 health ... throw this thing at the player only rarely and only in situations when he's absolutely overwhelmed ... make it a no contest, like, yeah, you need to use the RK-8." Then, of the first animations: "it moves so fast, but ... with no weight ... he does need a lot of weight, even with that mobility ... mechanical sound and weight."
+
+[In the game](previews/hk50_ingame.jpg) · [From the pilot's seat](previews/hk50_pilot.jpg) · [Executions](previews/hk50_kills.jpg)
+
+A later generation than the HK-09. 2.44 m reared up, about 1.8 m on its knuckles, 1.28 m across the shoulders, 460 kg: synthetic muscle laid as steel wire over a frame, hexagonal ablator over that, eight spider's lenses on the brow, and coiled wire under them where a face would have eyes. The model and its scripts: `raw_assets/characters/hunter_killer_ravager/`.
+
+**When it comes** (`LastResort`, `src/levels/last_resort.gd`; tuning `data/enemies/hk50_arrival.tres`). Four times a second the fight is weighed: men within 22 m of you, blades and dogs within 5 m, how much you've bled in 8 s, how little is left of you, how empty the gun is. A crowd alone isn't enough, and neither is being hurt; both together for 5 s are. Then, if you carry the RK-8 and it's charged, it's let in out of your sight. Never in the first 40 s, at most one every 6 minutes, never beside another machine or a boss. In Survival from wave 9 and at least 4 waves apart; the drops before waves 8 and 9 offer the RK-8 (or the part it needs first) to a run that has room for it. A run with three other actives never meets it. In Sandbox it's in the enemy list: with men it waits until you're losing, on its own it comes at once. In the Range: Pause → Hunter-Killer drill.
+
+**Against you.** It gallops in, rears up and roars for about a second: that's the moment for the key. After that it charges, hits in flurries of two or three, leaps over what's in its way and circles between. Out of reach it picks up the nearest triad and throws him at you (it turns him in its hand for 0.6 s first: sidestep). It can take you by the throat (2.9 s: tap RT to break its grip, or it throws you). **LB takes it out of its own hand**, whatever the D-pad was on. Left alone it burns out after 80 s, so it can't stall a wave.
+
+| What hits it | Gets through |
+|---|---|
+| Bullets | 15% |
+| Rail | 10% |
+| Plasma, fire | 5% |
+| Explosives | 30% |
+| Fists, blades, the dropkick | 35% |
+| The brow lenses | 55% |
+| Bare tendons (elbows, knees) | 30%, and enough of it drops that limb for a second |
+| The gills on its back while it rages | 80% |
+
+**Yours, with the RK-8.** Mk I: it fights for you. Mk II and III: you drive it. When the link ends its head burns out; it never turns back on you. Let go early (LB) and you're thrown clear with your gun up while it fights on for up to 3.6 s.
+
+| Button | Hands free | A man in its hand |
+|---|---|---|
+| L3 | Gallop on the knuckles, 12 m/s; runs men down | The same, with him in front as a ram |
+| RT | Right, left, both fists; hold: a haymaker | Body, body, jaw; hold: knocks him out of its hand |
+| LT | Both fists into the ground; hold for more | Swings him as a club |
+| RB | Grab, 3.1 m; a broken man is finished instead. With a man in the tail and nobody in reach: Scorpion | Throw; hold: overcharge |
+| A | Jump; hold: the great leap, up to 16 m, with a ring where it lands; in the air: **the Superman punch** | The same with him |
+| B | Dash; in the air: down on them with both fists | Chokeslam |
+| X | The tail: whoever is behind it, or a full turn; it keeps the first man it finds | Over to the tail; again: back |
+| Y | Roar: men freeze or run, then 8 s faster, the muscle glowing between its wires | Roars in his face |
+| R3 | Backhand across the front | Finishes him |
+| D-pad | Up: the lenses see men through walls for 4 s | Down: puts him down |
+
+It runs up walls (hold forward into one) and vaults what's waist high. A man it carries goes with it, out to the left and hanging, so the sight stays clear; only the grab and the punches bring him in front of you. It can't leave the map: the invisible walls have no top for it (`RavagerMoves.fence`), and under everything there's a net. A man thrown off the docks' quay goes into the harbour with a splash (`Harbour`).
+
+**Ten throws**, picked by where you look and what's there, like the Clinch's (§5.7c); the ring names it: Hurl, Wall Crush (a wall in reach), Discus (turning), Bowling (running at two or more), Skyhook (up), Spike (down), Over the Edge, Fastball (a man far off under the sight), Heads Together (hand and tail full), Scorpion (from the tail).
+
+**Into the wall** (`WallEmbed`, `WallCraters`). Thrown at 14.5 m/s or more into stone, brick or concrete, a man goes in: a hole his size with cracks round it (parallax in the shader; one draw per map), the trunk held, the limbs hanging, blood from the mouth, and 0.95 to 1.45 s later he comes off it head first with the rubble. He can be hit again in it, deeper. On a pillar he sticks but the hole is a fist's. Brick is red inside: `data/levels/brick_walls.tres` says which walls are (made by `tools/levels/brick_walls.gd` from the maps' meshes; run it again after rebuilding Chinatown or Spin Cycle, the two with brick). Other surfaces do what §5.7f says. Only the Ravager breaks brick.
+
+**Seven executions**, on R3 with a man in hand or RB on a broken one, seen from outside: Wishbone, Skullcap, Rag Doll, Drum Solo, Hood Ornament (with a wall), Headhunter, The Hanging (from the tail). They give back 10% of its hull and 3 s of link. They don't repeat until the others have been seen.
+
+**Weight.** The speed comes from 73 whole-body clips whose feet and knuckles don't slip, sprung on top in the game: the trunk sinks into each footfall by its load, the head and the plates arrive late, it leans into starts and has to dig in to stop. The sound does the same: steel first, then the frame, the dampers, then loose plates (`raw_assets/audio/build_hk50_sfx.py`, 50 clips from the project's own recordings and synthesis).
+
+**The voice** (owner, 2026-12-31: "take an aggressive gorilla or baboon or chimp roar sound, and then electronically distort it to make it sound like it was bellowed by a heavy electronic predatory beast instead of an organic"). All three, real: an alpha gorilla's roar opens it, a chimpanzee's scream with baboons behind it carries it, the gorilla's huffs end it, all at 0.3 to 0.66 of their speed so the chest is the machine's size (`raw_assets/audio/hk50_voice.py`; sources in `fetched/ravager/`, CC0). Then the apes only move the mouth: a vocoder makes them open and shut saws, a motor and ringing steel, at a pitch that jumps in steps. A mains hum rings the whole voice, a relay chops it, the clock drags as it starts and as the power goes, and near the end the buffer sticks. A low chest that the ape's own rattle shakes, a steel duct and an overdriven horn go round it. Three roars, and three huffs from the same throat.
+
+Code: `src/ai/hk50/`: `Ravager` on top of `HunterKiller`; `RavagerMoves` (legs and empty hands), `RavagerGrip` (what's in them), `RavagerKills`, `RavagerBrain`, `RavagerPilot` and `RavagerView` (the seat); `HK50` is the rig, `data/enemies/hk50/clips.tres` the marks in each clip. Tuning: `data/enemies/hk50.tres`. Tests: `tests/scene/test_ravager.gd`. The Handler's lines are text until recorded.
 
 ### 8.9 What was built first (2026-11-15)
 

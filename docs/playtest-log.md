@@ -1398,6 +1398,19 @@ Still open, for the performance work:
 - An overlay screenshot during a long drop, and Pause → Benchmark's report.
 - Notes from the owner:
 
+## 2026-12-31 — HK-50 Ravager (waiting for the owner)
+
+Design §8.8l. [In the game](previews/hk50_ingame.jpg) · [From the seat](previews/hk50_pilot.jpg) · [Executions](previews/hk50_kills.jpg).
+
+- **See it at once:** test range, Pause → Hunter-Killer drill, until it says HK-50 / Ravager. In Sandbox: enemies → Robots → HK-50 on its own. You need the RK-8 installed (Mk II or III to drive it).
+- **As it's meant to come:** Survival from wave 9, or Sandbox with men, RK-8 installed: let yourself be buried for 5 s. It roars, you press LB.
+- **Try:** L3 and hold forward to gallop; A then A for the Superman punch; RB to pick a man up, RT to hit him, RB at a wall; hold A for the great leap; R3 with a man in hand.
+- **Please say:** does the gallop have weight now, and does it sound heavy (the sounds were only checked by measurement and a listening model, no person has heard them)? **The roar is new**: a real gorilla, chimpanzee and baboons through the machine. Too much animal, or too much machine? Is it too rare, or not rare enough? Which throws never come up?
+- Nothing about it is measured on the phone yet: watch the frame rate while it hurls men into walls.
+
+- Notes from the owner:
+- Follow-ups:
+
 ## 2026-12-31 — Spin Cycle, the laundry (waiting for the owner)
 
 What's in the APK: **Spin Cycle**, on the main menu and under Pause → Map, in Sandbox and Survival (design §7.6). In the cloud it passed the plan's own checks (paths, sightlines, places out of sight, what a cart and a machine stop), and both modes ran. Nobody has played it with a controller, and it hasn't run on the phone.

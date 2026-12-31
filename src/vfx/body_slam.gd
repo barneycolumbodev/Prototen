@@ -52,7 +52,13 @@ static func corpse(body: EnemyBody, hits: Array[RagdollImpacts.Hit]) -> void:
 		if not h.collider is PhysicalBone3D and h.speed > 4.2:
 			lead = h
 			break
-	if lead == null or not body.slam_ready():
+	if lead == null:
+		return
+	if body.crater_from > 0.0:
+		var hole: RagdollImpacts.Hit = WallEmbed.worth(body, hits, lead.velocity)
+		if hole and WallEmbed.take(body, hole, hole.velocity):
+			return
+	if not body.slam_ready():
 		return
 	var mark: Mark = land(body, lead, SurfaceLibrary.shared().for_body(lead.collider, lead.at, lead.normal), hits)
 	if mark == Mark.DENT_HEAD:

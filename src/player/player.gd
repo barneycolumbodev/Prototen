@@ -117,6 +117,9 @@ var body_motion_pos: Vector3 = Vector3.ZERO
 ## Holding a man (the Clinch): sprint, crouch, jump and slide are the
 ## Clinch's while this is on, and `move_lock` holds the feet still.
 var move_lock: bool = false
+## An HK-50 Ravager has the operative by the throat (docs/design.md §8.8l): off
+## the ground, `move_lock` on, but the gun and the RK-8 still work.
+var seized_by: Node3D = null
 ## Extra slide-hit reach (m): the Clinch's slide-surf rides a man in front.
 var slide_reach_bonus: float = 0.0
 ## Set by the weapon: carrying a heavy gun cuts sprint speed and jump height.

@@ -16,6 +16,18 @@ var _next: int = 0
 var _look: float = 0.0
 
 
+func _enter_tree() -> void:
+	add_to_group(&"people_light")
+
+
+## What falls on a face turned `n` at `p`, or black if the map doesn't say.
+func on_face(p: Vector3, n: Vector3) -> Color:
+	if not grid.sample(p):
+		return Color.BLACK
+	var l: Vector3 = grid.mean + grid.slope_x * n.x + grid.slope_y * n.y + grid.slope_z * n.z
+	return Color(maxf(l.x, 0.0), maxf(l.y, 0.0), maxf(l.z, 0.0))
+
+
 func _process(delta: float) -> void:
 	_look -= delta
 	if _look <= 0.0:
