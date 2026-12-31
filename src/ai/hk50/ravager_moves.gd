@@ -36,6 +36,8 @@ var rage_wait := 0.0
 var lens_left := 0.0
 var lens_wait := 0.0
 var dash_wait := 0.0
+## Still on the way up, before a chokeslam comes down.
+var _rising := 0.0
 ## How full the blow or the leap being held is, 0..1, and where it would land.
 var charge := 0.0
 var landing := Vector3.INF
@@ -149,7 +151,11 @@ func step(delta: float) -> void:
 		Doing.SUPER:
 			_step_super(delta)
 		Doing.DIVE:
-			r.velocity = _way * cfg.dive_speed
+			if _rising > 0.0:
+				_rising -= delta
+				r.velocity.y -= cfg.gravity * delta
+			else:
+				r.velocity = _way * cfg.dive_speed
 			if time > 1.4:
 				_go(Doing.AIR)
 		Doing.DASH:
@@ -211,6 +217,10 @@ func _pick() -> void:
 	var ground := not airborne()
 	# Out of anything: away, up, or a hand on somebody.
 	if o.wants(DODGE) and doing != Doing.CLIMB:
+		if ground and r.grip.hand:
+			o.take(DODGE)
+			_hoist()
+			return
 		if ground and dash_wait <= 0.0:
 			o.take(DODGE)
 			_dash()
@@ -556,8 +566,20 @@ func _step_dash(delta: float) -> void:
 		_free(0.14)
 
 
+## Up off the ground with him over its head, and straight back down on him.
+func _hoist() -> void:
+	var flat := r.orders.move * cfg.hoist_run if r.orders.move.length() > 0.3 else r.orders.heading() * 1.5
+	_dive()
+	_way = (r.orders.heading() * 0.35 + Vector3.DOWN).normalized()
+	_rising = cfg.hoist_seconds
+	r.velocity = flat + Vector3.UP * cfg.hoist_up
+	Sfx.play_at(&"hk50_leap", r.chest_position(), 0.0)
+	rig.jolt(Vector3.UP * 0.4)
+
+
 ## Down on them out of the air.
 func _dive() -> void:
+	_rising = 0.0
 	var line := r.orders.line()
 	var flat := line.slide(Vector3.UP)
 	var down := clampf(-line.y, 0.55, 0.94)
@@ -797,7 +819,7 @@ func _reached(blow: RavagerBlow, behind := false) -> Array[Node3D]:
 
 
 ## Whoever it means to hit: nearest the way it looks.
-func _nearest(reach: float, half_deg: float) -> Node3D:
+func _nearest(reach: float, half_deg: float, tall := 1.8) -> Node3D:
 	var best: Node3D
 	var least := INF
 	var look := r.orders.heading() if r.piloted else r.global_basis.z
@@ -807,10 +829,12 @@ func _nearest(reach: float, half_deg: float) -> Node3D:
 			continue
 		var off := (at - r.global_position).slide(Vector3.UP)
 		var d := off.length()
-		if d > reach or d < 0.05 or absf(at.y - r.chest_position().y) > 1.8:
+		if d > reach or d < 0.05 or absf(at.y - r.chest_position().y) > tall:
 			continue
 		var turn := rad_to_deg(look.angle_to(off / d))
-		if turn > half_deg and d > 1.4:
+		# Close up, a step to the side is a big angle: he's still in front of it.
+		var beside := d * sin(deg_to_rad(minf(turn, 90.0)))
+		if turn > half_deg and d > 1.4 and (turn > 55.0 or beside > 0.95):
 			continue
 		var cost := d + turn * 0.06
 		if cost < least and r.clear_path(r.chest_position(), at):
@@ -886,7 +910,8 @@ func _superman() -> void:
 	var line := r.orders.line()
 	var pitch := clampf(asin(clampf(line.y, -1.0, 1.0)), deg_to_rad(cfg.super_pitch_deg.x), deg_to_rad(cfg.super_pitch_deg.y))
 	var flat := r.orders.heading()
-	_mark = _nearest(cfg.super_speed * cfg.super_seconds + 1.5, 13.0)
+	# From the top of a jump the man it's for is well below, or up on a balcony.
+	_mark = _nearest(cfg.super_speed * cfg.super_seconds + 1.5, cfg.super_assist_deg, 4.2)
 	if _mark:
 		var to := (r.heart(_mark) + Vector3.UP * 0.15) - (r.global_position + Vector3.UP * 1.35)
 		flat = to.slide(Vector3.UP).normalized()

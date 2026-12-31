@@ -1308,6 +1308,8 @@ func _slot_color(tag: StringName, accent: Color) -> Color:
 			return RunUi.C_ACCENT
 		&"WILDCARD":
 			return Color(0.74, 0.64, 1.0)
+		&"PRIORITY":
+			return RunUi.C_GOLD
 	return accent
 
 

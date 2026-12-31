@@ -340,7 +340,7 @@ func _landing() -> Vector3:
 
 
 func _burn_out() -> void:
-	if burning >= 0.0 or not alive:
+	if burning >= 0.0 or not alive or not is_inside_tree():
 		return
 	burning = 0.0
 	remove_from_group(&"enemies")

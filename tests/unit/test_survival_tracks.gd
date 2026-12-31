@@ -327,3 +327,22 @@ func test_run_profile_persistence_and_cosmetic_unlocks() -> void:
 
 	if FileAccess.file_exists(tmp_path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(tmp_path))
+
+
+## The HK-50 comes from wave 9, and only for somebody who can take it (§8.8l).
+func test_the_drop_before_the_ravager_offers_what_takes_it() -> void:
+	for d: Doctrine in cfg.doctrines:
+		var r: RunState = _start(d.display_name, 0, 5)
+		r.wave = 6
+		assert_false(_offers_key(r), "%s: not yet" % d.display_name)
+		for wave: int in [7, 8]:
+			r.wave = wave
+			if r.owns(cfg.item_by_id(&"rk8_requisition_key")):
+				continue
+			var first: RunState.Offer = r.roll_terminal_offers()[0]
+			assert_true(first.item.id() == &"rk8_requisition_key" or "RK-8" in first.prereq_for, "%s wave %d: %s" % [d.display_name, wave, first.item.id()])
+			r.take_offer(first)
+
+
+func _offers_key(r: RunState) -> bool:
+	return r.roll_terminal_offers()[0].slot_tag == &"PRIORITY"

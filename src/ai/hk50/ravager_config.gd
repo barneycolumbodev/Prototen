@@ -54,6 +54,8 @@ extends HunterConfig
 @export var super_seconds: float
 @export var super_width: float
 @export var super_pitch_deg: Vector2
+## How far off the crosshair, sideways, a man can be and still be who it's for.
+@export var super_assist_deg: float
 @export var super_blow: RavagerBlow
 
 @export_group("Hands free")
@@ -65,6 +67,10 @@ extends HunterConfig
 @export var slam_radius: Vector2
 @export var slam_full: float
 @export var dive_speed: float
+## The hop into a chokeslam from the ground: speed up, for how long, and across.
+@export var hoist_up: float
+@export var hoist_seconds: float
+@export var hoist_run: float
 @export var dive_blow: RavagerBlow
 @export var sweep: RavagerBlow
 @export var lash: RavagerBlow
@@ -116,7 +122,7 @@ extends HunterConfig
 @export var feeds_link: float
 
 @export_group("On its own")
-## Comes for you when this much has gone wrong for this long, this often at most.
+## How near it hangs about between flurries, and for how long.
 @export var npc_range: Vector2
 @export var npc_pause: Vector2
 @export var roar_seconds: float
@@ -145,5 +151,7 @@ extends HunterConfig
 @export var eye_up: float
 @export var eye_follow: float
 @export var eye_bob: float
+## How far down it looks at a man it has driven into the ground (radians).
+@export var eye_bow: float
 @export var eject_speed: float
 @export var eject_up: float

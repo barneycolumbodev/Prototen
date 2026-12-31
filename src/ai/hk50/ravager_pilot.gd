@@ -16,6 +16,8 @@ var beast: Ravager
 var head := Vector3.ZERO
 
 var _slow := Vector3(0, 1.55, 0.3)
+## Looking at what it has pinned to the ground: 0 to 1.
+var _bow := 0.0
 var _nod := Vector3.ZERO
 var _nod_v := Vector3.ZERO
 var _roll := 0.0
@@ -108,7 +110,11 @@ func frame(delta: float) -> void:
 	var side := v.dot(Basis(Vector3.UP, _yaw).x)
 	_roll = lerpf(_roll, clampf(side * -0.007 - beast._spin * v.slide(Vector3.UP).length() * 0.0016, -0.10, 0.10) * Settings.motion_scale(), 1.0 - exp(-7.0 * delta))
 	var shake := sin(_clock * 84.0) * shock * 0.013 * Settings.motion_scale()
-	var angle := Vector3(_pitch + _kick * cfg.impact_pitch + shake + _nod.x, _yaw, _roll + shake * 0.6 + _nod.y)
+	# Its head goes down after its hand, and comes back up to where you look.
+	var under := beast.grip.phase == RavagerGrip.Phase.CHOKE_LAND and beast.body.at < HK50.SHEET.at(beast.body.clip, "free")
+	_bow = lerpf(_bow, 1.0 if under else 0.0, 1.0 - exp(-(26.0 if under else 7.0) * delta))
+	var pitch := lerpf(_pitch, minf(_pitch, cfg.eye_bow), _bow)
+	var angle := Vector3(pitch + _kick * cfg.impact_pitch + shake + _nod.x, _yaw, _roll + shake * 0.6 + _nod.y)
 	robot.player.global_position = robot.global_position
 	_cam.global_transform = Transform3D(Basis.from_euler(angle), _clear(robot.global_position + robot.global_basis * seat))
 	var rush := clampf((v.length() - 5.0) * 0.9, 0.0, 9.0)
@@ -116,7 +122,7 @@ func frame(delta: float) -> void:
 		rush = 15.0
 	_wide = lerpf(_wide, rush * Settings.motion_scale(), 1.0 if delta == 0.0 else 1.0 - exp(-7.0 * delta))
 	_cam.fov = Settings.vertical_fov + _wide
-	view.frame(delta, Vector2(_yaw, _pitch), aim)
+	view.frame(delta, Vector2(_yaw, pitch), aim)
 
 
 ## Never through a wall or a ceiling, whatever the neck is doing.

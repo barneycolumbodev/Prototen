@@ -36,6 +36,7 @@ var _leapt_from := Vector3.INF
 var _leap_wait := 0.0
 ## Going round something it couldn't get over.
 var _round_left := 0.0
+var _roared := false
 var _held_s := 0.0
 var _presses := 0
 var _squeezes := 0
@@ -87,6 +88,11 @@ func think(delta: float) -> void:
 		Mood.ARRIVE:
 			_arrive(foe, at, gap, delta)
 		Mood.ROAR:
+			if not _roared and r.body.clip == &"Roar" and r.body.at > HK50.SHEET.at(&"Roar", "hit") - 0.2:
+				_roared = true
+				Sfx.play_at(&"hk50_roar", r.head_position(), 9.0, 0.02)
+				r._shake(r.global_position, 0.9, 26.0)
+				EventBus.blast_heard.emit(r, r.global_position, 40.0)
 			if r.body.clip != &"Roar" or r.body.at >= HK50.SHEET.at(&"Roar", "free"):
 				r.moves._free(0.2)
 				_turn_to(Mood.STARE)
@@ -222,9 +228,9 @@ func _arrive(foe: Node3D, at: Vector3, gap: float, delta: float) -> void:
 		r.moves._go(RavagerMoves.Doing.BLOW)
 		r.moves._lunge = Vector3.ZERO
 		r.body.act(&"Roar", 0.12)
-		Sfx.play_at(&"hk50_roar", r.head_position(), 9.0, 0.02)
-		r._shake(r.global_position, 0.9, 26.0)
-		EventBus.blast_heard.emit(r, r.global_position, 40.0)
+		_roared = false
+		Sfx.play_at(&"hk50_huff", r.head_position(), 4.0)
+		Sfx.play_at(&"hk50_creak", r.chest_position(), 2.0)
 		return
 	_go_to(at if foe else r.global_position, delta)
 

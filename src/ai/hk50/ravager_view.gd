@@ -55,7 +55,9 @@ func _place(_aim: Vector3) -> void:
 	var beast := robot as Ravager
 	# The tail coming round is really there: it's where it looks to be.
 	_tail.visible = beast.body.whirl > 0.0
-	_arms.visible = not _tail.visible
+	# Winding up the discus its own arm comes right round through the pilot's eyes.
+	var round := beast.body.clip == &"Discus" and beast.body.at > 0.13 and beast.body.at < HK50.SHEET.at(&"Discus", "go") - 0.05
+	_arms.visible = not _tail.visible and not round
 	_tail.global_transform = robot.rig._skeleton.global_transform
 	var pilot := robot.pilot as RavagerPilot
 	var striking := beast.moves.doing in [RavagerMoves.Doing.BLOW, RavagerMoves.Doing.WIND, RavagerMoves.Doing.SUPER, RavagerMoves.Doing.DIVE] \

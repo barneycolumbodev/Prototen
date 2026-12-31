@@ -429,6 +429,10 @@
       "island_bait": "This was never his party. He has friends in places we don't, and one of them sold him your landing time. Speedboat at the pier, more of them under the rocks.",
       "island_deep": "They brought you out to deep water to drown you, operative. Show them who's still swimming.",
       "island_house": "They've lost you. Glass hides you as long as it's whole. Let them crowd the door, then put your boot through it.",
+      "ravager_in_0": "That's not one of theirs. Mark 50, Ravager-class, off its chain. Don't trade with it, operative: put the RK-8 on it while it's roaring.",
+      "ravager_in_1": "Another Ravager inbound. Nothing you're carrying will stop it. Take it, then take the block back.",
+      "ravager_taken_0": "It's yours, and its head cooks the second the link drops. Spend every one of them on somebody.",
+      "ravager_taken_1": "Link's solid. Fists, wall, repeat.",
       "terminal_open_0": "Requisition uplink live. Pick fast.",
       "terminal_open_1": "Supply channel open—make every cred count.",
       "terminal_open_2": "Pod's down. Upgrade, patch up, and lock in."

@@ -48,7 +48,7 @@ const LINES: Dictionary[StringName, Array] = {
 		"Another Ravager inbound. Nothing you're carrying will stop it. Take it, then take the block back.",
 	],
 	&"ravager_taken": [
-		"It's yours. You've got a minute before its head cooks. Make them sorry.",
+		"It's yours, and its head cooks the second the link drops. Spend every one of them on somebody.",
 		"Link's solid. Fists, wall, repeat.",
 	],
 	&"boss_incense_warn": [

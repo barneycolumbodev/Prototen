@@ -32,6 +32,9 @@ var _target: Node3D
 var _lunge := Vector3.ZERO
 var _kind_in := 0.0
 var _masks: Dictionary[PhysicalBone3D, int] = {}
+## Where the hand (or the tail) that has him was a step ago, and how far it went.
+var _hand_was: Dictionary[Enemy, Vector3] = {}
+var _hand_went: Dictionary[Enemy, Vector3] = {}
 var _ease: Dictionary[Enemy, float] = {}
 var _crush_n := Vector3.ZERO
 var _spun := 0.0
@@ -76,7 +79,11 @@ func legs() -> float:
 func pick(o: RavagerOrders) -> bool:
 	if hand == null:
 		if o.take(RavagerMoves.GRAB):
-			_reach()
+			# Nobody in reach: the one in its tail goes over its head at them.
+			if tail and _pick_man() == null:
+				_throw()
+			else:
+				_reach()
 			return true
 		if tail and o.take(RavagerMoves.KNIFE):
 			r.kills.ask(tail)
@@ -215,6 +222,8 @@ func _hold_of(man: Enemy) -> bool:
 			pb.collision_mask = 0
 			PhysicsServer3D.body_set_enable_continuous_collision_detection(pb.get_rid(), true)
 	_ease[man] = 0.0
+	_hand_was.erase(man)
+	_hand_went.erase(man)
 	return true
 
 
@@ -236,6 +245,8 @@ func _lose(man: Enemy) -> void:
 	if man == tail:
 		tail = null
 	_ease.erase(man)
+	_hand_was.erase(man)
+	_hand_went.erase(man)
 	if not is_instance_valid(man):
 		return
 	for bone: StringName in EnemyBody.RAGDOLL:
@@ -410,23 +421,44 @@ func _hang(man: Enemy, at: Vector3, delta: float, by_neck: bool) -> void:
 	k = minf(1.0, k + delta * 7.0)
 	_ease[man] = k
 	var held := pb.global_position + pb.global_basis.y.normalized() * (NECK_UP if by_neck else 0.0)
-	# Where the hand will be when the step is over, not where it is.
+	# Where the hand will be when he's drawn, a step from now, not where it is.
+	var seen: Vector3 = _hand_was.get(man, at)
+	var before: Vector3 = _hand_went.get(man, Vector3.ZERO)
+	var went := at - seen - r.velocity * delta
+	if went.length() > 2.5:
+		went = Vector3.ZERO
+	_hand_was[man] = at
+	_hand_went[man] = went
+	var quick := clampf((went.length() - 0.05) / 0.1, 0.0, 1.0)
+	at += (went + (went - before).limit_length(0.5) * 0.7) * quick
 	var go := r.velocity + (at - held) / maxf(delta, 0.001) * lerpf(0.25, 0.92, k)
 	var was := pb.linear_velocity
-	pb.linear_velocity = go.limit_length(46.0)
+	pb.linear_velocity = go.limit_length(64.0)
 	var change := pb.linear_velocity - was
-	# The trunk comes with it: a neck isn't a rope.
-	for part: StringName in TRUNK:
+	# The trunk comes with it: a neck isn't a rope. When the arm really goes, all
+	# of him does, or his own weight holds him back out of the hand.
+	var whip := clampf((change.length() - 3.0) / 7.0, 0.0, 1.0)
+	for part: StringName in EnemyBody.RAGDOLL:
 		var other := body.ragdoll_body(part)
-		if other and other != pb:
-			other.linear_velocity += change * 0.55
+		if other and other != pb and other.collision_layer != 0:
+			var share := lerpf(0.55, 0.97, whip) if part in TRUNK else 0.86 * whip
+			other.linear_velocity += change * share
 	var face := Basis(Vector3.UP, r.rotation.y + (PI if by_neck else 0.0)) * Basis(Vector3.RIGHT, 0.12 if by_neck else 0.9)
+	var slammed := by_neck and phase == Phase.CHOKE_LAND and rig.at < HK50.SHEET.at(rig.clip, "free")
+	if slammed:
+		# On his back under its arm, his feet between its own.
+		var front := r.global_basis.z
+		face = Basis(front.cross(Vector3.UP), front, Vector3.UP).orthonormalized()
+		var seat := body.ragdoll_body(&"hips")
+		if seat and seat.collision_layer != 0:
+			var goal := Vector3(at.x, r.global_position.y + 0.14, at.z) - front * 0.55
+			seat.linear_velocity = ((goal - seat.global_position) / maxf(delta, 0.001) * 0.6).limit_length(34.0)
 	var rest := body.skeleton.get_bone_global_rest(body.skeleton.find_bone(bone)).basis.orthonormalized()
 	var turn := (face * rest * pb.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
 	if turn.w < 0.0:
 		turn = -turn
 	var err := turn.get_axis() * turn.get_angle() if turn.get_angle() > 0.001 else Vector3.ZERO
-	pb.angular_velocity = pb.angular_velocity.lerp(err * (11.0 if man.alive else 7.0), 0.5)
+	pb.angular_velocity = pb.angular_velocity.lerp(err * (24.0 if slammed else 11.0 if man.alive else 7.0), 0.8 if slammed else 0.5)
 	if man.alive:
 		var t := TumbleConfig.shared()
 		body.flex(t.tone_air * (1.4 if by_neck else 0.8), t.muscle_rate, delta)
