@@ -1397,3 +1397,16 @@ Still open, for the performance work:
 - What is on screen when a fight drops to 30, or to 15? A short hitch, or low for seconds?
 - An overlay screenshot during a long drop, and Pause → Benchmark's report.
 - Notes from the owner:
+
+## 2026-12-31 — HK-50 Ravager (waiting for the owner)
+
+Design §8.8l. [In the game](previews/hk50_ingame.jpg) · [From the seat](previews/hk50_pilot.jpg) · [Executions](previews/hk50_kills.jpg).
+
+- **See it at once:** test range, Pause → Hunter-Killer drill, until it says HK-50 / Ravager. In Sandbox: enemies → Robots → HK-50 on its own. You need the RK-8 installed (Mk II or III to drive it).
+- **As it's meant to come:** Survival from wave 9, or Sandbox with men, RK-8 installed: let yourself be buried for 5 s. It roars, you press LB.
+- **Try:** L3 and hold forward to gallop; A then A for the Superman punch; RB to pick a man up, RT to hit him, RB at a wall; hold A for the great leap; R3 with a man in hand.
+- **Please say:** does the gallop have weight now, and does it sound heavy (the sounds were only checked by measurement, nobody has heard them)? Is it too rare, or not rare enough? Which throws never come up?
+- Nothing about it is measured on the phone yet: watch the frame rate while it hurls men into walls.
+
+- Notes from the owner:
+- Follow-ups:

@@ -800,7 +800,7 @@ func _run_throw(delta: float) -> void:
 		return
 	# RB still down at the top of the wind-up: it goes on winding.
 	var held := r.orders.held(RavagerMoves.GRAB)
-	var left := rig.until("go")
+	var left := HK50.SHEET.at(rig.clip, "go") - rig.at
 	if held > cfg.over_after * 0.4 and left < 0.13 and over < 1.0:
 		rig.rate = 0.09
 		over = minf(1.0, over + delta / cfg.over_full)
@@ -812,6 +812,7 @@ func _run_throw(delta: float) -> void:
 		rig.rate = r.moves.pace() * 1.25
 	if rig.passed("go"):
 		_done = true
+		rig.rate = r.moves.pace() * 1.25
 		_release()
 
 
