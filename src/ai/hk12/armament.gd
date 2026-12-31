@@ -44,13 +44,10 @@ func _fit() -> void:
 
 func _mount(bone: int, scene: PackedScene, at: Vector3) -> Transform3D:
 	var kit := scene.instantiate() as Node3D
-	for mesh: MeshInstance3D in kit.find_children("*", "MeshInstance3D", true, false):
-		var mat := mesh.get_active_material(0) as StandardMaterial3D
-		if mesh.name == &"Lens":
-			_lens = mat.duplicate() as StandardMaterial3D
-			mesh.material_override = _lens
-		elif mesh.name != &"Core":
-			mat.vertex_color_use_as_albedo = true
+	var lens := kit.find_child("Lens", true, false) as MeshInstance3D
+	if lens:
+		_lens = lens.get_active_material(0).duplicate() as StandardMaterial3D
+		lens.material_override = _lens
 	var socket := BoneAttachment3D.new()
 	skeleton.add_child(socket)
 	socket.bone_idx = bone
