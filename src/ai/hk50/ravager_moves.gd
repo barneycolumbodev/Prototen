@@ -56,6 +56,8 @@ var _way := Vector3.ZERO
 var _hit: Array[Node3D] = []
 var _trod: Dictionary[int, float] = {}
 var _climb_left := 0.0
+## The last place it had ground under it.
+var _stood := Vector3.INF
 var _wall_n := Vector3.ZERO
 var _fall := 0.0
 var _leap_v := Vector3.ZERO
@@ -312,7 +314,68 @@ func _skid(flat: Vector3) -> void:
 
 
 ## After it has moved: what it ran into, and what it came down on.
+## The map's invisible walls are as high as a man jumps. In the air it's higher
+## than that: for it they have no top.
+func fence(delta: float) -> void:
+	var flat := r.velocity.slide(Vector3.UP)
+	if r.is_on_floor() or flat.length() < 0.2:
+		return
+	var tall := BoxShape3D.new()
+	tall.size = Vector3(0.3, 16.0, 0.3)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = tall
+	q.collision_mask = Ballistics.LAYER_CLIP
+	q.transform.origin = r.global_position + Vector3.UP * -5.0
+	q.motion = flat.normalized() * (r.hull.x + flat.length() * delta * 1.5)
+	var space := r.get_world_3d().direct_space_state
+	var free := space.cast_motion(q)
+	if free[1] >= 1.0:
+		return
+	q.transform.origin += q.motion * free[1]
+	q.motion = Vector3.ZERO
+	q.margin = 0.05
+	var met := space.get_rest_info(q)
+	if met.is_empty() or not _to_the_sky(met):
+		return
+	var at: Vector3 = met["normal"]
+	var n := at.slide(Vector3.UP).normalized()
+	if n.is_zero_approx() or r.velocity.dot(n) >= 0.0:
+		return
+	r.velocity = r.velocity.slide(n)
+	_leap_v = _leap_v.slide(n)
+	_way = _way.slide(n)
+
+
+## Only what closes off the map: not a rail upstairs.
+func _to_the_sky(met: Dictionary) -> bool:
+	var id: int = met["collider_id"]
+	var body := instance_from_id(id) as CollisionObject3D
+	if body == null:
+		return false
+	var index: int = met["shape"]
+	var box := body.shape_owner_get_owner(body.shape_find_owner(index)) as CollisionShape3D
+	var solid := box.shape as BoxShape3D if box else null
+	return solid != null and solid.size.y > 2.5
+
+
+## Under everything there's nothing. It comes back to the last ground it stood on.
+func _hold_the_ground() -> void:
+	if r.is_on_floor():
+		_stood = r.global_position
+		return
+	if not _stood.is_finite() or r.global_position.y > _stood.y - 7.0:
+		return
+	var from := r.global_position
+	if not r.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 40.0, SOLID)).is_empty():
+		return
+	r.global_position = _stood
+	r.velocity = Vector3.ZERO
+	r.reset_physics_interpolation()
+	_free(0.0)
+
+
 func after(before: Vector3, delta: float) -> void:
+	_hold_the_ground()
 	var floor_now := r.is_on_floor()
 	if not floor_now:
 		_fall = maxf(_fall, -r.velocity.y)
@@ -361,7 +424,7 @@ func _meet_wall(before: Vector3) -> void:
 		rig.act(&"Leap", 0.08)
 		Sfx.play_at(&"hk50_knuckle", rig.end(0), -1.0)
 		return
-	if (galloping or airborne()) and into > 4.0 and _blocked(space, here + Vector3.UP * 2.3, ahead) and Time.get_ticks_msec() - _last_wall_ms > 500:
+	if (galloping or airborne()) and into > 4.0 and _blocked(space, here + Vector3.UP * 2.3, ahead, SOLID) and Time.get_ticks_msec() - _last_wall_ms > 500:
 		_wall_n = n
 		_climb_left = cfg.climb_seconds
 		_go(Doing.CLIMB)
@@ -371,8 +434,8 @@ func _meet_wall(before: Vector3) -> void:
 		r.impulse(0.35)
 
 
-func _blocked(space: PhysicsDirectSpaceState3D, from: Vector3, by: Vector3) -> bool:
-	var ray := PhysicsRayQueryParameters3D.create(from, from + by, SOLID | Ballistics.LAYER_CLIP)
+func _blocked(space: PhysicsDirectSpaceState3D, from: Vector3, by: Vector3, what := SOLID | Ballistics.LAYER_CLIP) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(from, from + by, what)
 	return not space.intersect_ray(ray).is_empty()
 
 
@@ -453,15 +516,20 @@ func _where() -> Vector3:
 	var space := r.get_world_3d().direct_space_state
 	# Not through a wall: up to it, or on to whatever it's got on top.
 	var eye := here + Vector3.UP * 1.6
-	var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + way, SOLID))
+	var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + way, SOLID | Ballistics.LAYER_CLIP))
 	if not wall.is_empty():
 		var on: Vector3 = wall["position"]
 		way = way.normalized() * maxf(0.5, (on - eye).slide(Vector3.UP).length() - r.hull.x - 0.2)
 	var top := minf(here.y + 4.6, maxf(here.y + 2.6, to.y + 0.8 if way.distance_to((to - here).slide(Vector3.UP)) < 0.6 else 0.0))
 	var over := Vector3(here.x + way.x, top, here.z + way.z)
 	var ground := space.intersect_ray(PhysicsRayQueryParameters3D.create(over, over + Vector3.DOWN * 14.0, SOLID))
+	# Nothing there to come down on: as far as there is.
+	while ground.is_empty() and way.length() > 1.5:
+		way -= way.normalized()
+		over = Vector3(here.x + way.x, top, here.z + way.z)
+		ground = space.intersect_ray(PhysicsRayQueryParameters3D.create(over, over + Vector3.DOWN * 14.0, SOLID))
 	if ground.is_empty():
-		return Vector3(over.x, here.y, over.z)
+		return here
 	var down: Vector3 = ground["position"]
 	return down
 

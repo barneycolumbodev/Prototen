@@ -171,3 +171,25 @@ func test_its_tiles_eat_rounds_and_the_brow_does_not() -> void:
 	assert_gt(lost[0], 0.0)
 	assert_lt(lost[0], 10.0, "a pistol is wasted on its chest")
 	assert_gt(lost[1], lost[0] * 3.0, "the eight eyes are the way in")
+
+
+func test_a_leap_doesnt_clear_the_edge_of_the_map() -> void:
+	var edge := StaticBody3D.new()
+	edge.collision_layer = Ballistics.LAYER_CLIP
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = Vector3(20, 3.2, 0.3)
+	edge.add_child(shape)
+	room.add_child(edge)
+	edge.global_position = Vector3(2, 0.4, 4)  # its top at 2 m: the punch would clear it
+	var it := await _driven(Vector3(2, 0, 11))
+	Input.action_press(&"move_forward")
+	Input.action_press(&"sprint")
+	# The great leap, and at the top of it the Superman punch.
+	await _tap(&"jump", 40)
+	await wait_physics_frames(24)
+	await _tap(&"jump")
+	await wait_physics_frames(70)
+	Input.action_release(&"move_forward")
+	Input.action_release(&"sprint")
+	assert_gt(it.global_position.z, 4.0, "still this side of it")

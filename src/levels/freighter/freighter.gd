@@ -200,32 +200,4 @@ func _physics_process(_delta: float) -> void:
 
 func _water_hit(at: Vector3) -> void:
 	splash.emit(at)
-	Sfx.play_at(&"impact_water", at, 6.0, 0.1)
-	var spray := CPUParticles3D.new()
-	spray.emitting = false
-	spray.one_shot = true
-	spray.amount = 76
-	spray.lifetime = 1.05
-	spray.explosiveness = 0.94
-	spray.direction = Vector3.UP
-	spray.spread = 47.0
-	spray.initial_velocity_min = 3.1
-	spray.initial_velocity_max = 8.8
-	spray.gravity = Vector3(1.6, -15, 1.4)
-	spray.scale_amount_min = 0.35
-	spray.scale_amount_max = 1.25
-	var drop := SphereMesh.new()
-	drop.radial_segments = 5
-	drop.rings = 2
-	drop.radius = 0.116
-	drop.height = 0.41
-	var foam := StandardMaterial3D.new()
-	foam.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	foam.albedo_color = Color(0.78,0.9,1)
-	drop.material = foam
-	spray.mesh = drop
-	spray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	spray.position = at
-	add_child(spray)
-	spray.finished.connect(spray.queue_free)
-	spray.emitting = true
+	WaterSplash.at(self, at)

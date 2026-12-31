@@ -473,6 +473,7 @@ func _physics_process(delta: float) -> void:
 		moves.step(delta)
 		velocity += _shield_push
 		_shield_push = _shield_push.move_toward(Vector3.ZERO, 13.0 * delta)
+		moves.fence(delta)
 		var before := velocity
 		move_and_slide()
 		moves.after(before, delta)
