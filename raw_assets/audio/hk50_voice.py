@@ -1,10 +1,10 @@
-"""The HK-50 Ravager's voice: real apes, bellowed by a machine.
+"""The HK-50 Ravager's voice.
 
-The throat is three recordings, all CC0 (raw_assets/audio/fetched/ravager/,
-CREDITS.md): an alpha gorilla's roar in a German zoo, a chimpanzee's scream and
-a troop of baboons fighting. They are played far below their own speed, so the
-chest they come from is the size of the machine's, and then go through what the
-machine has in place of a larynx:
+The roars mix a Sound reel of howler calls with three CC0 recordings
+(raw_assets/audio/fetched/ravager/, CREDITS.md): an alpha gorilla's roar in a
+German zoo, a chimpanzee's scream and a troop of baboons fighting. One copy of
+the voice runs through the electronics in distort(). The separate huffs still
+use the full vocoder in machine().
 
   the vocoder   the ape's mouth shapes drive reeds, a motor and ringing steel,
                 not breath, and their pitch is set in steps by a controller
@@ -24,7 +24,8 @@ import numpy as np
 from build_hk09_sfx import SR, band, noise, peak, time
 from scipy import signal
 
-SRC = Path("raw_assets/audio/fetched/ravager")
+AUDIO = Path(__file__).parent
+SRC = AUDIO / "fetched/ravager"
 _tape = {}
 
 # Where each cry is in its recording, in seconds.
@@ -56,6 +57,15 @@ def cry(which, rate, seconds):
     fade = min(2600, last)
     y[last - fade : last] *= np.linspace(1, 0, fade)
     return peak(y)
+
+
+def howl(start, rates, seconds):
+    """Read the original Sound reel like tape. The playback speeds are evenly
+    spaced over the output duration, so each call can bend into its own snarl."""
+    reel = real.load(AUDIO / "sound", "howler.flac", 1).ravel()
+    speed = np.interp(np.linspace(0, 1, round(SR * seconds)), np.linspace(0, 1, len(rates)), rates)
+    y = np.interp(start * SR + np.cumsum(speed), np.arange(len(reel)), reel)
+    return peak(real.fade(y[:, None], 0.012, 0.1).ravel())
 
 
 def follow(x, hz):
@@ -230,6 +240,16 @@ def stepped(pitch, much, every=0.055):
     held = 2 ** (np.round(np.log2(held / 55) * 12 / 1.5) * 1.5 / 12) * 55
     b, a = signal.butter(1, 60, fs=SR)
     return signal.filtfilt(b, a, pitch ** (1 - much) * held**much)
+
+
+def distort(voice, u, k, rng):
+    """Parallel distortion. Leave the breath and vowel changes in the dry path."""
+    pitch = np.interp(u, [0, 0.2, 0.6, 0.7, 1], [63, 148, 131, 187, 48]) * k
+    metal = duct(shift(voice, stepped(pitch, 1)), 133 * k, 0.76, 0.033, 5.6)
+    # Change the sample clock every 16–20 ms so the grit breaks up into grains.
+    rates = rng.choice([4200, 5100, 6900, 7400, 8100, 9300], 120)
+    grit = clock(fold(metal + voice, 1.5), rates[(len(rates) * u).astype(int)], 4)
+    return metal + 0.5 * peak(band(grit, 680, 7200))
 
 
 def edge(x, ape, k):
