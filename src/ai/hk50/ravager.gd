@@ -306,6 +306,13 @@ func end_hack() -> void:
 	_burn_out()
 
 
+## The fight it was let in for is over.
+func spend() -> void:
+	kills.cut()
+	_cut_link()
+	_burn_out()
+
+
 func _cut_link() -> void:
 	grip.drop_all()
 	_unseat()

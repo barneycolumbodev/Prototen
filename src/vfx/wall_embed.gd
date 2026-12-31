@@ -45,12 +45,18 @@ static func take(body: EnemyBody, h: RagdollImpacts.Hit, came_in: Vector3) -> bo
 	if kind == &"" or (h.collider as Node).has_meta(&"dynamic_holes"):
 		return false
 	var n: Vector3 = h.normal.normalized()
-	# Where his chest is going to meet it.
+	var at: Vector3 = h.at
+	# Where his chest is going to meet it. A knee on a corner says nothing about
+	# which way the wall faces, so ask the wall.
 	var chest: Vector3 = body.bone_position(&"chest")
-	var far: float = maxf((chest - h.at).dot(n), 0.0)
 	var v: Vector3 = came_in if came_in.dot(n) < -1.0 else -n
+	var face: Dictionary = _face(body, chest, v, n)
+	if not face.is_empty():
+		n = face["normal"]
+		at = face["position"]
+	var far: float = maxf((chest - at).dot(n), 0.0)
 	var on: Vector3 = chest + v * (far / maxf(-v.dot(n), 0.1))
-	on -= n * (on - h.at).dot(n)
+	on -= n * (on - at).dot(n)
 	var floor_y: float = _floor_under(body, on + n * 0.4)
 	on.y = maxf(on.y, floor_y + 1.05)
 	var up: Vector3 = body.head_position() - body.bone_position(&"hips")
@@ -61,7 +67,7 @@ static func take(body: EnemyBody, h: RagdollImpacts.Hit, came_in: Vector3) -> bo
 	var room: float = 0.0
 	# Too near a corner or an edge: a little further along is still him.
 	var x: Vector3 = up.cross(n)
-	for shift: Vector2 in [Vector2.ZERO, Vector2(0.45, 0), Vector2(-0.45, 0), Vector2(0, -0.4), Vector2(0, 0.4)]:
+	for shift: Vector2 in [Vector2.ZERO, Vector2(0.45, 0), Vector2(-0.45, 0), Vector2(0, -0.4), Vector2(0, 0.4), Vector2(0.85, 0), Vector2(-0.85, 0)]:
 		var there: Vector3 = on + x * shift.x + up * shift.y
 		room = Fx.craters().man(kind, there, n, up, hard, Gore.lamp_light(there + n * 0.15))
 		if room > 0.0:
@@ -74,6 +80,19 @@ static func take(body: EnemyBody, h: RagdollImpacts.Hit, came_in: Vector3) -> bo
 	_break_wall(on, n, kind, surface.particle_color, hard)
 	Sfx.play_at(&"clinch_crunch", on, 5.0, 0.06)
 	return true
+
+
+## The wall in front of his chest, if it's the one he's hitting.
+static func _face(body: EnemyBody, chest: Vector3, v: Vector3, n: Vector3) -> Dictionary:
+	var space: PhysicsDirectSpaceState3D = body.get_world_3d().direct_space_state
+	for way: Vector3 in [v.normalized(), v.slide(Vector3.UP).normalized(), -n]:
+		var hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(chest - way * 0.3, chest + way * 1.6, FACE))
+		if hit.is_empty():
+			continue
+		var normal: Vector3 = hit["normal"]
+		if absf(normal.y) < 0.3 and normal.dot(n) > 0.4:
+			return hit
+	return {}
 
 
 static func _floor_under(body: EnemyBody, from: Vector3) -> float:

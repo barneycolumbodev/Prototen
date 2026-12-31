@@ -141,7 +141,7 @@ func _controls(left: float, right: float, y: float, _air: bool) -> void:
 func _sight(c: Vector2) -> void:
 	var pilot := robot.pilot
 	var man := beast.grip.hand
-	var ident := _classify(pilot.contact)
+	var ident := _classify(pilot.contact) if is_instance_valid(pilot.contact) else ""
 	var color := AMBER if _near > 0.5 or man else WHITE
 	if beast.moves.rage_left > 0.0:
 		color = RED

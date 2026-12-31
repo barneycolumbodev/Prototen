@@ -186,6 +186,9 @@ func _process(delta: float) -> void:
 		# execution its full time before the terminal pauses the world.
 		if get_tree().has_group(&"boss_cinematic"):
 			return
+		var beast := hunter as Ravager if _hunter_alive() else null
+		if beast and beast.kills.busy():
+			return
 		in_wave = false
 		clear_out()
 		EventBus.wave_changed.emit(wave, 0)
@@ -199,8 +202,11 @@ func _process(delta: float) -> void:
 ## End of a wave: the surrendered and crawling go, bodies beyond the cap go.
 func clear_out() -> void:
 	if _hunter_alive() and hunter.hacked:
-		hunter.end_hack()
-		hunter.queue_free()
+		if hunter is Ravager:
+			(hunter as Ravager).spend()
+		else:
+			hunter.end_hack()
+			hunter.queue_free()
 		hunter = null
 	_clear_objective()
 	for e: Enemy in enemies.duplicate():

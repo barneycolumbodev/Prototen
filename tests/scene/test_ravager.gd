@@ -64,8 +64,16 @@ func test_it_comes_only_when_you_are_being_buried_and_can_take_it() -> void:
 	director.wave = resort.cfg.first_wave - 1
 	assert_false(resort.may_come(), "too early in the run")
 	director.wave = resort.cfg.first_wave
-	assert_not_null(resort.bring(Vector3(2, 0, 12)))
+	var it := resort.bring(Vector3(2, 0, 12))
+	assert_not_null(it)
 	assert_false(resort.may_come(), "one is enough")
+	player.health = player.max_health()
+	await wait_physics_frames(3)
+	assert_true(it.hack(3, 60.0))
+	await wait_physics_frames(3)
+	director.clear_out()
+	assert_null(player.piloting, "the wave's over: you're out")
+	assert_gt(it.burning, -0.5, "and it burns where it stands")
 
 
 func test_the_key_takes_it_out_of_its_own_hand_and_it_burns_out_after() -> void:
@@ -110,8 +118,10 @@ func test_every_button_does_something_with_empty_hands() -> void:
 
 
 func test_a_hurled_man_goes_into_the_concrete_and_comes_out_again() -> void:
-	var it := await _driven(Vector3(0, 0, 12))
-	var man := spawn("gunman", Vector3(0, 0, 9.6))
+	var it := await _driven(Vector3(0, 0, 3))
+	(it.pilot as RavagerPilot).face(PI)
+	it.rotation.y = 0.0
+	var man := spawn("gunman", Vector3(0, 0, 5.4))
 	man.set_physics_process(true)
 	man.passive = true
 	await wait_physics_frames(4)

@@ -10,6 +10,8 @@ enum Phase { NONE, REACH, HOLD, PUNCH, WIND, THROW, CLUB, CHOKE_AIR, CHOKE_LAND,
 
 const BLOWS: Array[StringName] = [&"HoldGut", &"HoldGut", &"HoldJaw"]
 const NECK_UP := 0.17
+## How high on a wall a hurled man goes in, at least (m, his middle).
+const WALL_HEIGHT := 1.15
 const TRUNK: Array[StringName] = [&"chest", &"spine", &"hips"]
 ## Seconds a body it let go of can't be hit by the hand that threw it.
 const CLEAR_S := 0.25
@@ -848,9 +850,10 @@ func _release() -> void:
 	var v := line * speed + Vector3.UP * t.lift
 	# Lob him just enough to land where the sight is.
 	if kind in [&"hurl", &"fastball", &"discus", &"scorpion"] and r.orders.aim.is_finite():
-		var far := from.distance_to(r.orders.aim)
+		var to := _up_the_wall(from, r.orders.aim)
+		var far := from.distance_to(to)
 		if far < 38.0:
-			v = line * speed + Vector3.UP * (0.5 * t.gravity * far / speed)
+			v = (to - from) / maxf(far, 0.1) * speed + Vector3.UP * (0.5 * t.gravity * far / speed)
 	v += r.velocity.slide(Vector3.UP) * 0.35
 	var flat := v.slide(Vector3.UP).normalized() if v.slide(Vector3.UP).length() > 0.5 else front
 	var spin := flat.cross(Vector3.UP) * t.tumble + Vector3.UP * t.whirl
@@ -874,6 +877,25 @@ func _release() -> void:
 	if man.alive and Sfx.claim_death_voice():
 		man.vocal(&"death_scream", 2.0, 0.08)
 	EventBus.blast_heard.emit(r, r.global_position, 14.0)
+
+
+## Aimed at the foot of a wall he'd scrape along the floor into it. Thrown at a
+## wall a man goes in at the height of a man.
+func _up_the_wall(from: Vector3, at: Vector3) -> Vector3:
+	var space := r.get_world_3d().direct_space_state
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, at + (at - from).normalized() * 0.4, Ballistics.LAYER_WORLD))
+	if hit.is_empty():
+		return at
+	var on: Vector3 = hit["position"]
+	var n: Vector3 = hit["normal"]
+	if absf(n.y) > 0.4 or on.distance_to(at) > 1.5:
+		return at
+	var foot := on + n * 0.5 + Vector3.UP * 0.2
+	var below := space.intersect_ray(PhysicsRayQueryParameters3D.create(foot, foot + Vector3.DOWN * (WALL_HEIGHT + 0.2), Ballistics.LAYER_WORLD))
+	if below.is_empty():
+		return at
+	var ground: Vector3 = below["position"]
+	return Vector3(at.x, maxf(at.y, ground.y + WALL_HEIGHT), at.z)
 
 
 ## Off he goes, for real: what he meets decides the rest (Tumble, WallEmbed).
