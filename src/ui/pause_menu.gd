@@ -14,7 +14,7 @@ const HELP: Dictionary[String, String] = {
 	"waves": "Switch enemy spawns on or off.",
 	"roster": "Choose which enemies, bosses and robots can spawn in Sandbox.",
 	"drill": "Borrow an RK-8. Aim at the scanner and tap LB to take over. Stop Wave mode to end the drill.",
-	"bench": "Watch a 90-second fight on each of five maps, then a worst case. Allow about 10 minutes. Results are saved and copied, ready to paste.",
+	"bench": "Watch a 90-second fight on each of six maps, then a worst case. Allow about 12 minutes. Results are saved and copied, ready to paste.",
 	"sweep": "Compare the cost of each visual effect. This moves your character.",
 	"main_menu": "Return to the title screen. Your current session will end.",
 	"quit": "Close GRAFT. Your current session will end.",
@@ -622,6 +622,7 @@ const MAPS: Dictionary[String, String] = {
 	"res://src/levels/jungle/jungle.tscn": "Red Teak camp",
 	"res://src/levels/island/island.tscn": "Deep Water",
 	"res://src/levels/freighter/freighter.tscn": "Deadweight",
+	"res://src/levels/laundry/laundry.tscn": "Spin Cycle",
 	"res://src/levels/test_room.tscn": "Test range",
 }
 

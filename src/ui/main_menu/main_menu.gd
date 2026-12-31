@@ -28,6 +28,7 @@ const MAPS: Array[Array] = [
 	["res://src/levels/jungle/jungle.tscn", "Red Teak camp"],
 	["res://src/levels/island/island.tscn", "Deep Water"],
 	["res://src/levels/freighter/freighter.tscn", "Deadweight"],
+	["res://src/levels/laundry/laundry.tscn", "Spin Cycle"],
 	["res://src/levels/test_room.tscn", "Test range"],
 ]
 ## Boot camp's end card picked Survival: the menu opens on the kit screen.

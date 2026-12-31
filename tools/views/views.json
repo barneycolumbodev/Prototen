@@ -48,5 +48,15 @@
 		{"name": "bow", "eye": [7.21, 1.71, -36.91], "target": [10.3, -2, -60], "fov": 70},
 		{"name": "lee", "eye": [15.61, 1.64, -3], "target": [24, -5, -8], "fov": 70},
 		{"name": "reefer", "eye": [7.61, 1.55, 14.3], "target": [7.73, 1.24, 7.51], "fov": 70}
+	],
+	"laundry": [
+		{"name": "wash_run", "eye": [1.6, 1.65, 9.2], "target": [1.7, 1.7, -8], "fov": 65},
+		{"name": "turn", "eye": [-3.4, 1.65, -7.6], "target": [3.0, 1.7, 1.0], "fov": 65},
+		{"name": "press", "eye": [-15.2, 1.65, 2.6], "target": [-10.6, 1.5, -6.0], "fov": 65},
+		{"name": "shrine", "eye": [-15.9, 1.65, -3.4], "target": [-21.5, 1.5, -0.2], "fov": 65},
+		{"name": "dispatch", "eye": [14.2, 1.65, 12.4], "target": [13.6, 1.9, -12], "fov": 65},
+		{"name": "intake", "eye": [1.4, 1.65, 5.2], "target": [-4.2, 1.7, 10.6], "fov": 65},
+		{"name": "home", "eye": [2.6, 1.65, -12.2], "target": [5.4, 1.6, -18], "fov": 65},
+		{"name": "men", "player": true, "line_up": true, "eye": [14, 0.05, 9], "yaw": 0}
 	]
 }

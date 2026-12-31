@@ -1,5 +1,5 @@
 #!/bin/bash
-# The 40 fixed views (docs/polish-plan.md A5): 5 maps x 8, tools/views/views.json.
+# The 48 fixed views (docs/polish-plan.md A5): 6 maps x 8, tools/views/views.json.
 # Captures them with software Vulkan by default and measures contrast, edge detail and the
 # darkest and brightest 1 % (tools/views/measure.py).
 #
@@ -7,7 +7,7 @@
 #   before_dir  an earlier out_dir: prints the change and writes sheet.jpg
 #
 # Environment:
-#   MAPS="chinatown hotel jungle island freighter"   only these maps
+#   MAPS="chinatown hotel jungle island freighter laundry"   only these maps
 #   ONLY="pillars,marble"           only these views
 #   VIEWS=<json>                    another set of views
 #   METHOD=gl_compatibility         check the optional OpenGL renderer
@@ -39,7 +39,7 @@ extra=()
 [ -n "${ONLY:-}" ] && extra+=("--capture-only=$ONLY")
 for s in ${SET:-}; do extra+=("--set=$s"); done
 bad=0
-for map in ${MAPS:-chinatown hotel jungle island freighter}; do
+for map in ${MAPS:-chinatown hotel jungle island freighter laundry}; do
   log="$OUT/$map.log"
   timeout -k 10 "${VIEW_TIMEOUT:-900}" xvfb-run -a -s "-screen 0 ${RES}x24" \
     env GRAFT_FIXED_FPS=30 "$GODOT" --rendering-method "$METHOD" --rendering-driver "$driver" --resolution "$RES" \

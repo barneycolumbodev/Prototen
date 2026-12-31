@@ -2,7 +2,7 @@ extends GutTest
 ## The light people stand in (docs/design.md §6.3): every map has a baked
 ## grid, and the same man looks different in different places.
 
-const MAPS: Array[String] = ["chinatown", "hotel", "jungle"]
+const MAPS: Array[String] = ["chinatown", "hotel", "jungle", "laundry"]
 
 
 
