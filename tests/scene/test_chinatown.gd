@@ -299,19 +299,23 @@ func test_enemies_find_their_way_to_the_player() -> void:
 	map.wave_mode.start()
 	await wait_seconds(cfg.spawn_gap * cfg.start_count + 1.0)
 	assert_gt(map.nav_region.navigation_mesh.get_polygon_count(), 100, "navmesh baked")
-	var start: Dictionary[Enemy, float] = {}
+	# By id: a man who dies on the way (one of his own hit him) may be gone by
+	# the end, and a loop over men stops dead at one who isn't there.
+	var start: Dictionary[int, float] = {}
 	for e: Enemy in map.wave_mode.enemies:
-		start[e] = e.global_position.distance_to(map.player.global_position)
+		start[e.get_instance_id()] = e.global_position.distance_to(map.player.global_position)
 	await wait_seconds(14.0)
 	var closer: int = 0
 	var engaged: int = 0
 	var report: String = ""
-	for e: Enemy in start:
-		if not is_instance_valid(e):
+	for id: int in start:
+		var e: Enemy = instance_from_id(id) as Enemy
+		if e == null:
+			report += " gone;"
 			continue
 		var d: float = e.global_position.distance_to(map.player.global_position)
-		report += " %s %.0f→%.0f m;" % [e.state_name(), start[e], d]
-		if d < start[e] - 3.0:
+		report += " %s %.0f→%.0f m;" % [e.state_name(), start[id], d]
+		if d < start[id] - 3.0:
 			closer += 1
 		if e.state_name() in ["COMBAT", "combat"]:
 			engaged += 1
