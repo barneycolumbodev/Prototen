@@ -17,10 +17,11 @@ const GROUND_M: float = 3.0
 const DEPTH_M: float = 0.24
 const CHEST_UP: float = 0.06
 const LIT: float = 0.4
-const MAN_CELLS: Dictionary[StringName, Array] = {&"stone": [0, 1], &"plaster": [2], &"wood": [3], &"metal": [4]}
+const PLACE_GAIN: float = 4.0
+const MAN_CELLS: Dictionary[StringName, Array] = {&"stone": [0, 1], &"brick": [0, 1], &"plaster": [2], &"wood": [3], &"metal": [4]}
 const FIST_CELL: int = 5
 const GROUND_CELLS: Array[int] = [6, 7]
-const KINDS: Dictionary[StringName, float] = {&"plaster": 0.0, &"wood": 1.0, &"metal": 2.0, &"stone": 3.0}
+const KINDS: Dictionary[StringName, float] = {&"plaster": 0.0, &"wood": 1.0, &"metal": 2.0, &"stone": 3.0, &"brick": 4.0}
 
 var _at: PackedVector3Array = PackedVector3Array()
 var _hard: PackedFloat32Array = PackedFloat32Array()
@@ -127,6 +128,14 @@ func ground(at: Vector3, n: Vector3, radius: float, facing: Vector3, lamp: Color
 
 
 func _put(at: Vector3, x: Vector3, y: Vector3, n: Vector3, size: float, cell: int, hard: float, kind: StringName, lamp: Color, same: float) -> void:
+	if kind == &"stone" and absf(n.y) < 0.4 and BrickWalls.under(self, at):
+		kind = &"brick"
+	# The wall's own light where the map knows it: the lamps alone are too cool.
+	var place: PeopleLight = get_tree().get_first_node_in_group(&"people_light") as PeopleLight
+	if place:
+		var falls: Color = place.on_face(at + n * 0.35, n) * PLACE_GAIN
+		if falls.get_luminance() > 0.02:
+			lamp = falls
 	# In the same hole again: deeper, not another on top of it.
 	for i: int in MAX:
 		if _hard[i] > 0.0 and _at[i].distance_to(at) < same:

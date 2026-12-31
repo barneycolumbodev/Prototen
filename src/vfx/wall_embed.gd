@@ -7,6 +7,7 @@ extends RefCounted
 
 const FACE: int = Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS
 const DUST := Color(0.55, 0.52, 0.48)
+const RED := Color(0.52, 0.30, 0.22)
 ## Chest and hips, from the wall's face: this deep in it.
 const DEEP: float = 0.05
 
@@ -121,7 +122,9 @@ static func _break_wall(at: Vector3, n: Vector3, kind: StringName, color: Color,
 			Fx.puff(&"chalk", at, n, Color(0.86, 0.84, 0.79), 34, 1.0)
 			Fx.debris(at + n * 0.1, n * 3.0, Color(0.83, 0.81, 0.76), 0.045, 14, 3.4, &"drywall")
 		_:
-			Fx.puff(&"dust", at, n, DUST, 30, 1.1)
+			if BrickWalls.under(Fx, at):
+				color = RED
+			Fx.puff(&"dust", at, n, DUST.lerp(color, 0.35), 30, 1.1)
 			Fx.debris(at + n * 0.1, n * 3.4 + Vector3.UP, color, 0.055, 14, 3.4)
 			Fx.debris(at + n * 0.1 - Vector3.UP * 0.4, n * 1.8, Color(0.5, 0.46, 0.42), 0.03, 10, 3.0)
 

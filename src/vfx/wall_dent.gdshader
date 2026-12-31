@@ -5,7 +5,7 @@ shader_type spatial;
 // that covers it. The paint stays the wall's own: the hollow only shades it
 // (premultiplied alpha), and where it broke the raw plaster or wood shows.
 // INSTANCE_CUSTOM: r = atlas cell, g = how hard (0.4..1), b = 0 plaster,
-// 1 wood, 2 metal, 3 brick or concrete (wall_craters.gd), a = fade. COLOR.rgb: the map's lamps there (Gore.lamp_light).
+// 1 wood, 2 metal, 3 concrete, 4 brick (wall_craters.gd), a = fade. COLOR.rgb: the map's lamps there (Gore.lamp_light).
 render_mode blend_premul_alpha, depth_draw_never, cull_back, diffuse_lambert, specular_disabled, shadows_disabled, fog_disabled;
 
 uniform sampler2D shape : filter_linear_mipmap, repeat_disable;
@@ -20,6 +20,7 @@ uniform vec3 raw_plaster : source_color = vec3(0.80, 0.78, 0.73);
 uniform vec3 raw_paper : source_color = vec3(0.58, 0.51, 0.42);
 uniform vec3 raw_wood : source_color = vec3(0.62, 0.45, 0.28);
 uniform vec3 raw_stone : source_color = vec3(0.50, 0.46, 0.42);
+uniform vec3 raw_brick : source_color = vec3(0.66, 0.26, 0.14);
 // Most walls get their light from above and a little from one side.
 uniform vec3 light_from = vec3(-0.28, 0.6, 0.75);
 
@@ -79,7 +80,14 @@ void fragment() {
 	// Softer blows break less of the skin.
 	float opened = v_what.b > 1.5 && v_what.b < 2.5 ? 0.0 : smoothstep(0.75 - 0.55 * v_what.g, 0.9 - 0.45 * v_what.g, b.g);
 	float crack = b.b * smoothstep(0.1, 0.6, v_what.g);
-	vec3 raw = v_what.b > 2.5 ? raw_stone * (0.72 + 0.5 * s.b) : v_what.b > 0.5 ? raw_wood : mix(raw_paper, raw_plaster, smoothstep(0.05, 0.3, s.b));
+	// Broken bricks, each its own red, with the old mortar still on some of them.
+	vec2 course = uv * v_size / vec2(0.215, 0.075);
+	course.x += 0.5 * mod(floor(course.y), 2.0);
+	float of_one = fract(sin(dot(floor(course), vec2(12.7, 71.3))) * 43.7);
+	vec2 joint = abs(fract(course) - 0.5);
+	float mortar = max(smoothstep(0.44, 0.48, joint.x), smoothstep(0.36, 0.44, joint.y));
+	vec3 brick = mix(raw_brick * (0.62 + 0.75 * of_one), raw_stone, clamp(mortar * 0.5 + step(0.84, of_one) * 0.45, 0.0, 1.0));
+	vec3 raw = v_what.b > 3.5 ? brick * (0.8 + 0.4 * s.b) : v_what.b > 2.5 ? raw_stone * (0.72 + 0.5 * s.b) : v_what.b > 0.5 ? raw_wood : mix(raw_paper, raw_plaster, smoothstep(0.05, 0.3, s.b));
 	// The deepest of it is through the board, into the dark behind.
 	shade *= mix(1.0, 0.42, smoothstep(0.62, 0.95, s.b) * v_what.g * step(v_what.b, 0.5));
 	float dark = clamp((1.0 - shade) * 1.12 - 0.02, 0.0, 0.93);

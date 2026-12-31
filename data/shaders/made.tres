@@ -1992,6 +1992,7 @@ shader_parameter/raw_plaster = null
 shader_parameter/raw_paper = null
 shader_parameter/raw_wood = null
 shader_parameter/raw_stone = null
+shader_parameter/raw_brick = null
 shader_parameter/light_from = null
 
 [sub_resource type="ShaderMaterial" id="m6f6754ce69"]
