@@ -145,6 +145,148 @@ func test_a_hurled_man_goes_into_the_concrete_and_comes_out_again() -> void:
 	assert_lt(man.body.mass_centre().y, 1.0)
 
 
+## Give the picker one fresh move. For the wall and the tail the pilot has
+## to set it up, just as in a fight.
+func _execute(it: Ravager, kind: StringName) -> Enemy:
+	var wall := kind == &"ornament"
+	it.global_position = Vector3(0, 0.02, 14) if wall else Vector3(2, 0.02, 10)
+	(it.pilot as RavagerPilot).face(PI if wall else 0.0)
+	it.rotation.y = 0.0 if wall else PI
+	var man := spawn("gunman", it.global_position + it.global_basis.z * 1.4)
+	man.passive = true
+	man.set_physics_process(true)
+	await wait_physics_frames(4)
+	await _tap(&"clinch")
+	await wait_until(func() -> bool: return it.grip.hand == man and it.grip.idle(), 1.0)
+	assert_eq(it.grip.hand, man)
+	if kind == &"hanging":
+		await _tap(&"reload")
+		await wait_until(func() -> bool: return it.grip.tail == man and it.grip.idle(), 1.0)
+		assert_eq(it.grip.tail, man)
+	it.kills._recent.clear()
+	for other: StringName in RavagerKills.ANYWHERE:
+		if other != kind:
+			it.kills._recent.append(other)
+	watch_signals(man)
+	await _tap(&"melee")
+	assert_eq(it.kills.kind, kind)
+	return man
+
+
+func _released(it: Ravager, man: Enemy, mask: int) -> void:
+	assert_false(it.kills.busy())
+	assert_false(it.grip.has(man))
+	assert_false(man.clinched)
+	assert_false(man.in_scene)
+	assert_false(man.body.puppet)
+	assert_false(man.body.hold_awake)
+	assert_true(man.body.ragdolling)
+	if not man.body.embedded():
+		assert_ne(man.body.chest_body().collision_mask & Ballistics.LAYER_WORLD, 0)
+	assert_true(player.camera().current)
+	assert_eq(get_viewport().canvas_cull_mask, mask)
+
+
+func _contact(kind: StringName, rig: HK50, body: EnemyBody, index: int) -> void:
+	var beat := "%s blow %d" % [kind, index + 1]
+	match kind:
+		&"wishbone", &"ragdoll":
+			assert_lt(body.bone_position(&"foot.R").distance_to(rig.grasp()), 0.2, beat)
+			if kind == &"ragdoll":
+				assert_between(body.chest_position().y, 0.0, 0.45, beat)
+		&"drum":
+			var target := body.head_position() if index % 3 else body.chest_position()
+			assert_lt(rig.grasp(index % 2 == 1).distance_to(target), 0.45, beat)
+		&"hanging":
+			assert_lt(body.bone_position(&"neck").distance_to(rig.tail_grasp()), 0.2, beat)
+		&"ornament":
+			assert_lt(rig.grasp(false).distance_to(body.chest_position()), 0.45, beat)
+		&"skullcap", &"headhunter":
+			assert_lt(rig.grasp(false).distance_to(body.head_position()), 0.45, beat)
+
+
+func test_executions_keep_the_victim_in_shot_through_the_last_blow() -> void:
+	# Headless Godot gives us a square window. Use the project's landscape
+	# viewport so the camera sees the full width of a swing.
+	var aspect := get_window().content_scale_aspect
+	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	var it := await _driven()
+	var mask := get_viewport().canvas_cull_mask
+	var releases := {&"wishbone": "go", &"skullcap": "pop", &"ragdoll": "go", &"drum": "end",
+			&"ornament": "go", &"headhunter": "hit", &"hanging": "go"}
+	for kind: StringName in releases:
+		var man := await _execute(it, kind)
+		var camera := get_viewport().get_camera_3d()
+		assert_ne(camera, player.camera(), kind)
+		var mark: String = releases[kind]
+		var release := HK50.SHEET.at(it.body.clip, mark)
+		assert_gt(release, 0.0, kind)
+		var blows := 0
+		var clearance := INF
+		# Sample the visible torso even after death. A loose body used to
+		# disappear under the floor between the first and second impacts.
+		for frame: int in 300:
+			var chest := man.body.chest_position()
+			if not it.kills.busy() or not man.body.is_visible_in_tree() or not camera.current \
+					or not camera.is_position_in_frustum(chest) or chest.y < 0.0:
+				fail_test("%s lost the victim at %.3f s, chest %s" % [kind, it.body.at, chest])
+				break
+			if kind == &"ragdoll":
+				# The free leg used to swing through the floor just after a slam.
+				for joint: StringName in [&"hand.L", &"hand.R", &"foot.L", &"foot.R"]:
+					clearance = minf(clearance, man.body.bone_position(joint).y)
+			if blows < RavagerKills.BEATS.size() and it.body.passed(RavagerKills.BEATS[blows]):
+				_contact(kind, it.body, man.body, blows)
+				blows += 1
+			if it.body.at >= release:
+				break
+			await get_tree().physics_frame
+		assert_eq(blows, 8 if kind == &"drum" else 3 if kind == &"ragdoll" else 1, kind)
+		if kind == &"ragdoll":
+			assert_gte(clearance, 0.0, "Both hands and feet stay above the floor")
+		await wait_until(func() -> bool: return not it.kills.busy(), 5.0)
+		await wait_physics_frames(2)
+		assert_signal_emit_count(man, "died", 1, kind)
+		assert_false(man.alive)
+		assert_true(it.piloted)
+		_released(it, man, mask)
+		if kind == &"ornament":
+			assert_true(man.body.embedded())
+			var chest := man.body.chest_body()
+			await wait_until(func() -> bool: return (chest.collision_mask & Ballistics.LAYER_WORLD) != 0, 4.0)
+			assert_false(man.body.embedded())
+			assert_ne(chest.collision_mask & Ballistics.LAYER_WORLD, 0)
+		clear_signal_watcher()
+		man.queue_free()
+	get_window().content_scale_aspect = aspect
+
+
+func test_losing_the_link_before_the_blow_leaves_the_victim_alive_and_free() -> void:
+	var it := await _driven()
+	var mask := get_viewport().canvas_cull_mask
+	var man := await _execute(it, &"drum")
+	assert_false(player.camera().current)
+	it.spend()
+	await wait_physics_frames(3)
+	assert_null(player.piloting)
+	assert_true(man.alive)
+	assert_signal_not_emitted(man, "died")
+	_released(it, man, mask)
+
+
+func test_losing_the_link_after_the_first_slam_releases_the_body_once() -> void:
+	var it := await _driven()
+	var mask := get_viewport().canvas_cull_mask
+	var man := await _execute(it, &"ragdoll")
+	await wait_until(func() -> bool: return not man.alive, 3.0)
+	assert_true(it.kills.busy())
+	it.spend()
+	await wait_physics_frames(3)
+	assert_null(player.piloting)
+	assert_signal_emit_count(man, "died", 1)
+	_released(it, man, mask)
+
+
 func test_the_superman_punch_sends_a_man_across_the_yard() -> void:
 	var it := await _driven(Vector3(0, 0, 12))
 	var man := spawn("bruiser", Vector3(0, 0, 6.5))

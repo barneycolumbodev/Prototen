@@ -240,12 +240,11 @@ func _hold_of(man: Enemy) -> bool:
 	return true
 
 
-## Its killer has him now. He stays limp and held, but the hand is counted empty.
+## The scene has taken him from the grip.
 func lend(man: Enemy) -> void:
-	if man == hand:
-		hand = null
-	if man == tail:
-		tail = null
+	# The puppet already stopped the simulation. Restore the saved masks
+	# now so a second hostage can stay in the tail and this one can fall.
+	_lose(man)
 	phase = Phase.NONE
 	over = 0.0
 	_done = false
