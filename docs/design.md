@@ -1926,7 +1926,7 @@ A later generation than the HK-09. 2.44 m reared up, about 1.8 m on its knuckles
 | R3 | Backhand across the front | Finishes him |
 | D-pad | Up: the lenses see men through walls for 4 s | Down: puts him down |
 
-It runs up walls (hold forward into one) and vaults what's waist high.
+It runs up walls (hold forward into one) and vaults what's waist high. A man it carries goes with it, out to the left and hanging, so the sight stays clear; only the grab and the punches bring him in front of you.
 
 **Ten throws**, picked by where you look and what's there, like the Clinch's (§5.7c); the ring names it: Hurl, Wall Crush (a wall in reach), Discus (turning), Bowling (running at two or more), Skyhook (up), Spike (down), Over the Edge, Fastball (a man far off under the sight), Heads Together (hand and tail full), Scorpion (from the tail).
 

@@ -13,6 +13,13 @@ const NECK_UP := 0.17
 ## How high on a wall a hurled man goes in, at least (m, his middle).
 const WALL_HEIGHT := 1.15
 const TRUNK: Array[StringName] = [&"chest", &"spine", &"hips"]
+## Carried, he goes with the machine and hangs, instead of flying round its hand
+## and across the pilot's sight. A blow still swings him.
+const CARRIED: Array[Phase] = [Phase.REACH, Phase.HOLD, Phase.PUNCH, Phase.TAIL, Phase.ROAR]
+const SETTLE := 5.5
+const LEGS: Array[StringName] = [&"thigh.L", &"thigh.R", &"shin.L", &"shin.R"]
+## How hard the run blows his legs out and back (m/s², at a gallop).
+const TRAIL := Vector2(4.0, 5.0)
 ## Seconds a body it let go of can't be hit by the hand that threw it.
 const CLEAR_S := 0.25
 
@@ -41,6 +48,10 @@ var _ease: Dictionary[Enemy, float] = {}
 var _crush_n := Vector3.ZERO
 var _spun := 0.0
 var _last_yaw := 0.0
+var _went := Vector3.ZERO
+var _turned := 0.0
+var _yaw_was := 0.0
+var _turned_was := 0.0
 
 
 func _init(robot: Ravager) -> void:
@@ -324,10 +335,14 @@ func step(delta: float) -> void:
 			kind = _choose()
 	if not r.kills.busy():
 		_run_phase(delta)
+	_turned = wrapf(r.rotation.y - _yaw_was, -PI, PI) / maxf(delta, 0.001)
 	if hand:
 		_hang(hand, rig.grasp(true), delta, true)
 	if tail:
 		_hang(tail, rig.tail_grasp(), delta, false)
+	_yaw_was = r.rotation.y
+	_turned_was = _turned
+	_went = r.velocity
 
 
 func _run_phase(delta: float) -> void:
@@ -446,6 +461,8 @@ func _hang(man: Enemy, at: Vector3, delta: float, by_neck: bool) -> void:
 			var share := lerpf(0.55, 0.97, whip) if part in TRUNK else 0.86 * whip
 			other.linear_velocity += change * share
 	var face := Basis(Vector3.UP, r.rotation.y + (PI if by_neck else 0.0)) * Basis(Vector3.RIGHT, 0.12 if by_neck else 0.9)
+	if by_neck and phase in CARRIED:
+		_carry(body, pb, face, delta)
 	var slammed := by_neck and phase == Phase.CHOKE_LAND and rig.at < HK50.SHEET.at(rig.clip, "free")
 	if slammed:
 		# On his back under its arm, his feet between its own.
@@ -467,6 +484,29 @@ func _hang(man: Enemy, at: Vector3, delta: float, by_neck: bool) -> void:
 		man.velocity = Vector3.ZERO
 	var hips := body.ragdoll_body(&"hips").global_position
 	man.global_position = Vector3(hips.x, hips.y - 0.95 * man.config.body_scale, hips.z)
+
+
+func _carry(body: EnemyBody, held: PhysicalBone3D, face: Basis, delta: float) -> void:
+	var calm := 1.0 - exp(-SETTLE * delta)
+	var fast := clampf(r.velocity.length() / 12.0, 0.0, 1.0)
+	var trail := (r.global_basis.x * TRAIL.x - r.global_basis.z * TRAIL.y) * fast * delta
+	for part: StringName in EnemyBody.RAGDOLL:
+		var other := body.ragdoll_body(part)
+		if other == null or other == held or other.collision_layer == 0:
+			continue
+		var out := other.global_position - r.global_position
+		var now := r.velocity + Vector3.UP.cross(out) * _turned
+		var then := _went + Vector3.UP.cross(out) * _turned_was
+		var v := other.linear_velocity + (now - then).limit_length(6.0) * 0.9
+		other.linear_velocity = v.lerp(now, calm) + (trail if part in LEGS else Vector3.ZERO)
+	var seat := body.ragdoll_body(&"hips")
+	if seat and seat != held and seat.collision_layer != 0:
+		var rest := body.skeleton.get_bone_global_rest(body.skeleton.find_bone(&"hips")).basis.orthonormalized()
+		var turn := (face * rest * seat.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
+		if turn.w < 0.0:
+			turn = -turn
+		if turn.get_angle() > 0.05:
+			seat.angular_velocity = seat.angular_velocity.lerp(turn.get_axis() * turn.get_angle() * 6.0, 0.22)
 
 
 ## Nothing it walks into goes through the man in front of it.

@@ -13,6 +13,8 @@ signal tread(limb: int, load: float, at: Vector3)
 const SHEET: RavagerClips = preload("res://data/enemies/hk50/clips.tres")
 const GAITS: Array[StringName] = [&"Stalk", &"Lope", &"Gallop"]
 ## The same three with a man in its left hand: up on its feet, the right hand free.
+## How far the arm with a man in it goes down and out (radians).
+const ASIDE := Vector2(0.10, 0.34)
 const LADEN: Array[StringName] = [&"HoldWalk", &"HoldWalk", &"HoldRun"]
 ## Up into the next gait at this speed, back down a little under it.
 const SHIFT_UP: Array[float] = [3.3, 8.6]
@@ -51,6 +53,7 @@ var wall := 0.0
 var rage := 0.0
 var lamps := 1.0
 
+var _aside := 0.0
 var _lean := Vector2.ZERO
 var _lean_v := Vector2.ZERO
 var _sink := 0.0
@@ -170,6 +173,7 @@ func step(delta: float, velocity: Vector3, turn: float, planted: bool) -> void:
 		_travel(delta, flat, turn)
 	_weigh(delta, local, turn, planted)
 	_look(delta)
+	_bear(delta)
 
 
 ## Strides a second. Backwards the clip runs backwards.
@@ -355,6 +359,17 @@ func _weigh(delta: float, local: Vector3, turn: float, planted: bool) -> void:
 		whirl = whirl + delta * 15.0 if whirl < TAU else 0.0
 	_whirling = false
 	_model.transform = Transform3D(climb * tip * Basis(Vector3.UP, whirl), Vector3(0.0, _sink * (1.0 - hang) + CHEST * 0.35 * hang, 0.44 * hang))
+
+
+## A man it's only carrying goes out to the side, clear of what it's looking at.
+func _bear(delta: float) -> void:
+	_aside = lerpf(_aside, 1.0 if laden and not acting else 0.0, 1.0 - exp(-delta * 9.0))
+	if _aside < 0.01:
+		return
+	var i := _skeleton.find_bone(&"Biceps.L")
+	var pose := _skeleton.get_bone_global_pose(i)
+	pose.basis = Basis.from_euler(Vector3(ASIDE.x, ASIDE.y, 0.0) * _aside) * pose.basis
+	_skeleton.set_bone_global_pose(i, pose)
 
 
 ## The neck follows what it's looking at, as far as a neck goes.
