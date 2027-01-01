@@ -29,6 +29,7 @@ GUNS = {
     "mg42": "assets/weapons/mg42/mg42.gltf",
     "mossberg500": "assets/weapons/mossberg500/mossberg500.gltf",
     "rail_carbine": "assets/weapons/rail_carbine/rail_carbine.gltf",
+    "splinter": "assets/weapons/splinter/splinter.gltf",
     "m14p": "assets/weapons/m14p/m14p.gltf",
     "mp5": "assets/weapons/mp5/mp5.gltf",
     "glock22": "assets/weapons/glock22/glock22.gltf",

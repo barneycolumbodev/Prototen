@@ -171,6 +171,8 @@ def _bare(look, key, mat, bs, s, edge):
     col = g.mix(-5, g.op("MULTIPLY", -6, grime, s.get("grime", 0.55)), col, rgb(s.get("dirt", "2a2320")))
     if edge:
         col = g.mix(-4, g.op("MULTIPLY", -5, g.ramp(-6, _speckle(g, mid, fine, 0.6, 0.4), 0.42, 0.56), s.get("shine", 0.8)), col, rgb(s.get("bright", "a9aaa8")))
+    if key in look.fields:
+        col = _print(look, g, key, col, mid, fine)  # struck into it
     g.put(bs.inputs["Base Color"], col)
     r = g.op("ADD", -5, g.ramp(-6, cloud, 0.3, 0.7, s["rough"] + 0.13, s["rough"] - 0.10), g.ramp(-6, fine, 0.27, 0.73, -0.08, 0.08))
     g.put(bs.inputs["Roughness"], g.op("ADD", -4, r, g.op("MULTIPLY", -5, grime, 0.22)))

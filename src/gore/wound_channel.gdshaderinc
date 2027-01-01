@@ -10,6 +10,9 @@ void wound_channels(vec3 p, out float scorch, out float ember, out float edge, o
 	ember = 0.0;
 	edge = 0.0;
 	lip = 0.0;
+	// The skin's own plane. A slit follows it round the body.
+	vec3 skin = cross(dFdx(p), dFdy(p));
+	skin /= max(length(skin), 1e-12);
 	for (int i = 0; i < 4; i++) {
 		if (i >= hole_count) {
 			break;
@@ -19,6 +22,23 @@ void wound_channels(vec3 p, out float scorch, out float ember, out float edge, o
 		float along = dot(offset, axis);
 		float radius = holes[i].w;
 		float half_path = -hole_dirs[i].w;
+		if (half_path > 5.0) {
+			// A slit: cut into him, not through him. Deepest in the middle,
+			// closing to a point at each end, its two lips not quite matching.
+			half_path -= 10.0;
+			float t = along / half_path;
+			if (abs(t) > 1.0) {
+				continue;
+			}
+			float open = -radius * sqrt(1.0 - t * t) * (0.80 + 0.40 * vnoise(p * 150.0));
+			float across = abs(dot(offset, normalize(cross(axis, skin) + 1e-5))) / max(open, 0.0015);
+			if (across > 1.9) {
+				continue;
+			}
+			edge = max(edge, 1.0 - smoothstep(1.15, 1.9, across));
+			lip = max(lip, smoothstep(0.42, 0.95, across) * (1.0 - smoothstep(1.1, 1.7, across)));
+			continue;
+		}
 		if (abs(along) > (half_path > 0.0 ? half_path + 0.045 : 0.4)) {
 			continue;
 		}

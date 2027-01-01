@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="HeavyConfig" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="HeavyConfig" load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://src/ai/hk12/heavy_config.gd" id="1"]
 [ext_resource type="Resource" path="res://data/enemies/weapons/autocannon_20mm.tres" id="2"]
+[ext_resource type="Resource" path="res://data/enemies/hk12_drive.tres" id="3"]
 
 [resource]
 script = ExtResource("1")
@@ -51,6 +52,8 @@ melee_label = "HAMMER"
 scanner_height = 2.42
 step_dip = 0.09
 impact_pitch = 0.05
+pilot_drive = ExtResource("3")
+pilot_turn_rate = 4.5
 pilot_arc = 0.4
 pilot_shot_shock = 0.4
 pilot_shot_rumble = 0.4

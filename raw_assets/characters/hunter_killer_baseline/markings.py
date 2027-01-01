@@ -14,6 +14,8 @@ FIELDS = {
     "shoulder": ("plate", 0, 110, 330),
     "thigh": ("plate", 26, -210, 200),
     "breech": ("plate", 30, 0, 160),
+    "struck": ("bareplate", -132, 27, 88),
+    "strucker": ("bareplate", 132, 27, 88),
 }
 
 
@@ -78,6 +80,15 @@ def mask(key):
     elif key == "breech":
         text(im, 512, 440, 560, 74, "HIGH ENERGY", WHITE)
         text(im, 512, 560, 560, 44, "DISCHARGE BEFORE SERVICE", RED)
+    elif key in ("struck", "strucker"):
+        # One blow of the hammer a figure: no two sit straight
+        cjk = "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"
+        for i, (ch, x, y, h, font) in enumerate([("3", 90, 350, 300, 0), ("1", 270, 330, 300, 0), ("昆", 520, 400, 200, cjk), ("明", 750, 385, 200, cjk)] if key == "struck" else [("试", 90, 345, 290, cjk), ("K", 480, 400, 200, 0), ("-", 600, 410, 200, 0), ("4", 700, 385, 200, 0), ("0", 830, 405, 200, 0)]):
+            face = ImageFont.truetype(font or "DejaVuSansMono-Bold.ttf", h)
+            tile = Image.new("L", (h * 2, h * 2))
+            ImageDraw.Draw(tile).text((h // 2, h // 3), ch, font=face, fill=255)
+            tile = tile.rotate((i * 53 % 9) - 4, Image.Resampling.BICUBIC)
+            im.paste(BLACK, (x - h // 2, y - h // 3), tile)
     elif key == "tally":
         # Fives, scratched by hand. Nobody has ever wiped them off
         x, y = 330, 330

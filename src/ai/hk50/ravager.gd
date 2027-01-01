@@ -198,6 +198,8 @@ func on_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 	if not operational() or hit.shooter == self or hit.result == BallisticHit.Result.RICOCHET:
 		return
 	hit.damage.amount *= _share(part, hit)
+	if hit.weapon and hit.weapon.shard:
+		hit.damage.amount *= hit.weapon.shard.machine_scale
 	if hit.damage.amount <= 0.0:
 		return
 	_since_hit = 0.0

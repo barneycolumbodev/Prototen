@@ -1,4 +1,4 @@
-[gd_scene load_steps=24 format=3]
+[gd_scene load_steps=25 format=3]
 
 [ext_resource type="Script" path="res://src/player/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://src/player/viewmodel_rig.gd" id="2_rig"]
@@ -7,6 +7,7 @@
 [ext_resource type="Resource" path="res://data/player/viewmodel_mg42.tres" id="7_vmmg"]
 [ext_resource type="Resource" path="res://data/player/viewmodel_mossberg500.tres" id="10_vmmossberg"]
 [ext_resource type="Resource" path="res://data/player/viewmodel_rail.tres" id="13_vmrail"]
+[ext_resource type="Resource" path="res://data/player/viewmodel_splinter.tres" id="63_vmsplinter"]
 [ext_resource type="Resource" path="res://data/player/viewmodel_m14p.tres" id="16_vmm14"]
 [ext_resource type="Resource" path="res://data/player/viewmodel_mp5.tres" id="19_vmmp5"]
 [ext_resource type="Resource" path="res://data/player/viewmodel_m32.tres" id="41_vmm32"]
@@ -159,6 +160,12 @@ visible = false
 script = ExtResource("2_rig")
 config = ExtResource("62_vmbow")
 model_paths = PackedStringArray("res://assets/weapons/ironstave/ironstave.gltf", "res://assets/characters/fp_arms_ironstave/fp_arms_ironstave.gltf")
+
+[node name="ViewmodelSplinter" type="Node3D" parent="Head/Camera3D"]
+visible = false
+script = ExtResource("2_rig")
+config = ExtResource("63_vmsplinter")
+model_paths = PackedStringArray("res://assets/weapons/splinter/splinter.gltf", "res://assets/characters/fp_arms_rail/fp_arms_rail.gltf")
 
 [node name="Weapon" type="Node" parent="."]
 script = ExtResource("6_weapon")

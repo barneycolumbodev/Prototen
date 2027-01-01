@@ -228,10 +228,12 @@ func _ready() -> void:
 			fenrir.room = self
 			fenrir.rebound = arg.ends_with(":rebound")
 			add_child(fenrir)
-		elif arg.begins_with("--demo=hati:"):
+		elif arg.begins_with("--demo=hati:") or arg.begins_with("--demo=splinter:"):
 			var hati: HatiDemo = HatiDemo.new()
 			hati.room = self
-			hati.folder = arg.trim_prefix("--demo=hati:")
+			hati.folder = arg.trim_prefix("--demo=hati:").trim_prefix("--demo=splinter:")
+			if arg.begins_with("--demo=splinter:"):
+				hati.gun = "K-40 Splinter"
 			hati.process_mode = Node.PROCESS_MODE_ALWAYS
 			add_child(hati)
 		elif arg.begins_with("--demo=pilot:"):

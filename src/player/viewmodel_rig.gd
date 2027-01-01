@@ -368,6 +368,9 @@ func ensure_loaded() -> void:
 		_rounds_mat = ShaderMaterial.new()
 		_rounds_mat.shader = preload("res://src/weapons/mag_rounds.gdshader")
 		_mag_rounds.material_override = _rounds_mat
+		if config and config.round_colors.size() == 2:
+			_rounds_mat.set_shader_parameter(&"brass", config.round_colors[0])
+			_rounds_mat.set_shader_parameter(&"copper", config.round_colors[1])
 	if _mag_follower:
 		_follower_rest = _mag_follower.transform
 	if _crane:
@@ -392,6 +395,9 @@ func ensure_loaded() -> void:
 	elif _glow and _vent:
 		_rail_lamps = ShaderMaterial.new()
 		_rail_lamps.shader = preload("res://src/weapons/rail_lamps.gdshader")
+		if config:
+			_rail_lamps.set_shader_parameter(&"stages", float(config.lamp_stages))
+			_rail_lamps.set_shader_parameter(&"panes", config.lamp_panes)
 		_glow.material_override = _rail_lamps
 	elif _glow:
 		# Self-lit strips: no texture needed, the game sets colour and energy.
@@ -419,6 +425,7 @@ func ensure_loaded() -> void:
 			_reflex = glass
 			_reflex.set_shader_parameter(&"projected", true)
 			_reflex.set_shader_parameter(&"triangle", config.reflex == ViewmodelConfig.Reflex.GREEN_TRIANGLE)
+			_reflex.set_shader_parameter(&"ring", config.reflex_ring)
 			set_reticle_target(0.0)
 	if _pending_colors:
 		# Keep the texture cached until the material takes ownership. A
@@ -618,15 +625,16 @@ static func _clear_polymer() -> StandardMaterial3D:
 
 ## Rounds shown in a clear magazine (the fired ones hidden), and the follower
 ## turned up the magazine's curve (`step_deg` per round gone, about the line
-## along Z through `center`, magazine space).
-func set_mag_rounds(count: int, capacity: int, center: Vector3, step_deg: float) -> void:
+## along Z through `center`, magazine space) or, in a straight one, `step` along it.
+func set_mag_rounds(count: int, capacity: int, center: Vector3, step_deg: float, step := Vector3.ZERO) -> void:
 	if _rounds_mat == null or count == _shown_rounds:
 		return
 	_shown_rounds = count
 	_rounds_mat.set_shader_parameter(&"rounds", float(count))
 	if _mag_follower:
-		var a: float = deg_to_rad(step_deg) * float(maxi(capacity - count, 0))
-		_mag_follower.transform = Transform3D(Basis(), center) * Transform3D(Basis(Vector3(0, 0, 1), a), Vector3.ZERO) \
+		var gone := float(maxi(capacity - count, 0))
+		var a: float = deg_to_rad(step_deg) * gone
+		_mag_follower.transform = Transform3D(Basis(), step * gone + center) * Transform3D(Basis(Vector3(0, 0, 1), a), Vector3.ZERO) \
 				* Transform3D(Basis(), -center) * _follower_rest
 
 

@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="HunterConfig" load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://src/ai/hk09/hunter_config.gd" id="1"]
+[ext_resource type="Resource" path="res://data/enemies/weapons/rail_cannon.tres" id="2"]
+[ext_resource type="Resource" path="res://data/enemies/hk09f_drive.tres" id="3"]
+
+[resource]
+script = ExtResource("1")
+cannon = ExtResource("2")
+health = 1000.0
+armor_scale = 0.21
+optic_scale = 0.85
+npc_damage = 0.85
+support_seconds = 4.8
+pursuit_seconds = 3.6
+command_interval = 2.2
+command_radius = 30.0
+lock_seconds = 0.32
+sprint_turn_rate = 4.3
+regen_delay = 12.0
+regen_rate = 20.0
+rescue_chance = 0.85
+catastrophic_damage = 500.0
+restart_fraction = 0.35
+rise_seconds = 0.7
+shutdown_seconds = 10.0
+ripcord_seconds = 1.45
+ripcord_reach = 1.05
+reach = 1.65
+windup = 0.47
+recovery = 1.05
+damage = 94.0
+shove = 7.5
+struggle_seconds = 2.65
+trigger_presses = 10
+escape_push = 5.8
+min_mass_kg = 125.0
+min_strength = 1.35
+min_impact = 17.0
+stagger_speed = 7.6
+stagger_seconds = 1.1
+bounce_back = 7.4
+bounce_up = 5.4
+scanner_height = 2.12
+step_dip = 0.065
+impact_pitch = 0.065
+pilot_drive = ExtResource("3")
+pilot_turn_rate = 7.0
+pilot_arc = -1.0
+pilot_cycle = 0.15
+pilot_shot_shock = 0.42
+pilot_shot_rumble = 0.85
+trigger_buffer = 0.35
+reload_cue = 0.1

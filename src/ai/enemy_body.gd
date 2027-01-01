@@ -218,6 +218,10 @@ var _channels: Array[HitboxPart.Channel] = []
 var _cooling: bool = false
 var _hole_age: PackedFloat32Array = PackedFloat32Array()
 const MAX_HOLES: int = 4
+## Added to a slit's half length so the shader paints it instead of cutting through.
+const GASH: float = 10.0
+## Added to a stain's radius when a blade made it (wound_surface.gdshaderinc).
+const CUT: float = 1.0
 const HOLE_COOL_TIME: float = 7.0
 var _wound_flow := PackedVector4Array()
 var _wounds_growing: bool = false
@@ -668,8 +672,12 @@ func _mark_wound(bone: StringName, hit_point: Vector3, radius: float, exit_wound
 				best_d = d
 				best = i
 		var old: Vector4 = _wounds[best]
-		if best_d < absf(old.w) + radius:
-			_wounds[best] = Vector4(old.x, old.y, old.z, signf(old.w) * minf(absf(old.w) * 1.15 + radius * 0.3, 0.075))
+		var cut := old.w > 0.5
+		var size := old.w - CUT if cut else absf(old.w)
+		var more := radius - CUT if radius > 0.5 else radius
+		if best_d < size + more:
+			size = minf(size * 1.15 + more * 0.3, 0.075)
+			_wounds[best] = Vector4(old.x, old.y, old.z, CUT + size if cut else signf(old.w) * size)
 			_wound_flow[best] = flow
 		else:
 			_wounds[oldest] = w
@@ -728,6 +736,23 @@ func add_hole(zone: StringName, hit_point: Vector3, dir: Vector3, radius: float,
 	_hole_age.append(HOLE_COOL_TIME if torn else 0.0)
 	_cooling = _cooling or not torn
 	_push_holes()
+
+
+## What a cut loses into the cloth round it, `radius` m: it spreads and runs
+## like any wound's blood, with no hole drawn in the middle.
+func add_soak(zone: StringName, at: Vector3, radius: float) -> void:
+	add_wound(zone, at, CUT + radius, false)
+
+
+## A blade went across him: an open slit `length` long lying in the skin along
+## `along` (world), tapering to both ends, dark at the bottom with wet lips.
+## Takes one of the channels; the shader knows it by GASH on the length.
+func add_gash(zone: StringName, at: Vector3, along: Vector3, length: float, width: float) -> void:
+	var before := _holes.size()
+	add_hole(zone, at, along, width, true, length * 0.5)
+	if Gore.is_on() and (_holes.size() != before or before == MAX_HOLES):
+		_hole_dirs[-1].w -= GASH
+		_push_holes()
 
 
 ## World space to rest space (the shaders' CUSTOM0) through `bone`'s current pose.

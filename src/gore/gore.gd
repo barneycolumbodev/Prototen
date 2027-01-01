@@ -185,7 +185,11 @@ func wound(hit: BallisticHit, body: EnemyBody, zone: StringName, head: bool) -> 
 	var gun := hit.weapon
 	var dep := hit.deposited()
 	var through := hit.result == BallisticHit.Result.PENETRATED
-	if is_on():
+	if is_on() and gun and gun.shard:
+		body.add_soak(zone, hit.point, gun.shard.soak_m)
+		if through:
+			body.add_soak(zone, hit.exit_point, gun.shard.soak_m * gun.shard.exit_scale)
+	elif is_on():
 		var entry := clampf(0.011 + dep * 0.000006, 0.011, 0.024)
 		body.add_wound(zone, hit.point, entry, false)
 		if through:
@@ -216,6 +220,43 @@ func special_hit(hit: BallisticHit, body: EnemyBody) -> void:
 				gauss.name = "GaussGore"
 				add_child(gauss)
 			gauss.hit(hit, body)
+		&"shard":
+			_shard_hit(hit, body)
+
+
+## A splinter: a slit across him where it went in, a longer one where it came
+## out, and the blood leaves the way the edge threw it, in a flat sheet that
+## writes a line on whatever it reaches.
+func _shard_hit(hit: BallisticHit, body: EnemyBody) -> void:
+	if not is_on():
+		return
+	var shard := hit.weapon.shard
+	sprays_fired += 1
+	var through := hit.result == BallisticHit.Result.PENETRATED
+	var axis := hit.direction.normalized()
+	# It tumbles in flight, so no two cuts lie the same way.
+	var side := axis.cross(Vector3.UP if absf(axis.y) < 0.95 else Vector3.RIGHT).normalized()
+	var edge := side.rotated(axis, _rng.randf_range(-1.1, 1.1))
+	var length := _rng.randf_range(shard.slit_m.x, shard.slit_m.y)
+	body.add_gash(hit.zone(), hit.point, edge, length, shard.slit_width_m)
+	var out := hit.exit_point if through else hit.point
+	if through:
+		body.add_gash(hit.zone(), out, edge, length * shard.exit_scale, shard.slit_width_m * 1.25)
+	var floor_y := _floor_y(hit.point)
+	var c := drops.clock
+	var back := (hit.normal - axis * 0.4).normalized()
+	bursts_fx.emit(c, hit.point, back, config.entry_reach * 0.8, config.entry_life, 0.022, false)
+	drops.cone(hit.point, back, roundi(7 * _amount()), 1.6, 4.5, 38.0, 0.004, 0.011, 1.8, 1, Vector3.ZERO, floor_y)
+	var heading := axis if through else back
+	if through:
+		bursts_fx.emit(c, out, axis, 0.26, config.exit_life * 0.8, 0.02, true)
+	var count := roundi(shard.fan_drops * _amount() * (1.6 if is_maximum() else 1.0))
+	for i: int in count:
+		var swing := lerpf(-1.0, 1.0, (i + _rng.randf()) / float(count))
+		var dir := (heading * cos(swing) + edge * sin(swing)).normalized()
+		var size := _rng.randf_range(0.005, 0.016)
+		drops.emit(out + edge * swing * length * 0.5, dir * _rng.randf_range(shard.fan_speed.x, shard.fan_speed.y), size,
+				BloodDrops.drag_for(size, 0.7), i % 3 == 0, floor_y)
 
 
 ## A small entry kick, then the bulk of the displaced material follows the
