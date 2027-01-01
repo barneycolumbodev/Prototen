@@ -22,6 +22,8 @@ enum Reflex { NONE, GREEN_TRIANGLE, RED_DOT }
 @export var lamp_panes: Vector2 = Vector2(-0.0125, 0.005)
 ## The rounds you can see in the magazine (mag_rounds.gdshader): case and bullet.
 @export var round_colors: Array[Color] = []
+## They're blades, dull with ground edges (the K-40's), not brass and copper.
+@export var round_blades: bool = false
 
 
 ## Per-hand offsets let another grip share the same prosthetic arm meshes.

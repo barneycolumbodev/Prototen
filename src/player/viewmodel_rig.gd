@@ -371,6 +371,7 @@ func ensure_loaded() -> void:
 		if config and config.round_colors.size() == 2:
 			_rounds_mat.set_shader_parameter(&"brass", config.round_colors[0])
 			_rounds_mat.set_shader_parameter(&"copper", config.round_colors[1])
+			_rounds_mat.set_shader_parameter(&"blades", config.round_blades)
 	if _mag_follower:
 		_follower_rest = _mag_follower.transform
 	if _crane:

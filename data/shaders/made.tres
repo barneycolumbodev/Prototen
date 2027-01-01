@@ -2124,6 +2124,9 @@ shader = ExtResource("94_gjqns")
 shader_parameter/rounds = null
 shader_parameter/brass = null
 shader_parameter/copper = null
+shader_parameter/blades = null
+shader_parameter/ground = null
+shader_parameter/rack_depth = null
 
 [sub_resource type="ShaderMaterial" id="m9178ddd52b"]
 render_priority = 0

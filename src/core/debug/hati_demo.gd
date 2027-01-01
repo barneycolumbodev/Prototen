@@ -52,9 +52,9 @@ func _run() -> void:
 				await _ticks(25)
 				w.script_hold(true)
 				await _ticks(22)
-				w.script_hold(false)
 				while w.motion.slide < 0.3:
 					await _ticks(1)
+				w.script_hold(false)
 			"sprint":
 				Input.action_press(&"move_forward")
 				Input.action_press(&"sprint")

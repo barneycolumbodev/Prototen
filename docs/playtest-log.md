@@ -1458,3 +1458,17 @@ Design §4.22 (the gun), §8.8h (his arm), §8.8j (piloting). [From the seat](pr
 
 - Notes from the owner:
 - Follow-ups:
+
+## 2027-01-01 — the K-40 Splinter, graphized (waiting for the owner)
+
+Owner: "Use the graphify skill on the new k40 splinter." Design §4.22. [Before and after](previews/splinter_graphized.jpg).
+
+- Only the look changed. Damage, rate of fire, sights, hands, reload and sounds are as they were.
+- **Please say:**
+  1. Does it still read as a toy anywhere? Which part?
+  2. Down the sights: are the blades in the magazine clear enough to count by?
+  3. The HK-09's arm gun is still the first version. Should it get the same?
+- Lighter for the phone: about 12,700 triangles, from 15,100. Same four textures at the same size.
+
+- Notes from the owner:
+- Follow-ups:

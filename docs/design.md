@@ -814,12 +814,12 @@ In the story it's the trials gun Kunming sent down the line: forty of them, unpa
 - **Cutting him up** (Maximum gore). Cuts near the same joint add up: one takes a hand, two an arm or the head, three a leg. The piece comes away clean. Shards never burst a body.
 - **Machines and plate.** Five times the damage to a hunter-killer: the first thing it was made for.
 - **Heat.** One magazine won't overheat it; two straight after each other will, and the rails vent for 1.3 s.
-- **The sight.** An open one between two blades, with a red ring for across the room and a dot for further off (`ViewmodelConfig.reflex_ring`). Four panes under it show the charge. You look down into the magazine: a clear box of blades, an orange follower coming up behind them as they go.
-- **Model** (`raw_assets/weapons/splinter/build.py`, `finish.py`): the RC-6's rails, coils and sight cut short, in the RC-6's materials, with four rail sections where that has six.
+- **The sight.** An open one between two blades, with a red ring for across the room and a dot for further off (`ViewmodelConfig.reflex_ring`). Four panes under it show the charge. You look down into the magazine: an open tray of dull blades with ground edges, a red-brown follower coming up behind them as they go.
+- **Model** (`raw_assets/weapons/splinter/build.py`, `finish.py`): the RC-6's bore, grips and sight line cut short, four stages where that has six. **Graphized** the same day: the same layout, rebuilt out of things a toolroom would really put there. Coil stages like a transformer's (core laminations between end plates, through bolts, enamelled copper, amber film), two screw-terminal capacitors in printed sleeves under hose clamps, a bolted bus bar with the fitter's torque paint on it, a sawn heat sink on top (it lifts clear to vent), a folded sheet magazine with counting marks and a webbing pull. Hot-blackened plate and bare milled steel, looked after. [Before and after](previews/splinter_graphized.jpg). The HK-09's arm gun (§8.8h) is a model of its own and still the first version.
 - **Sounds** (`raw_assets/audio/build_splinter_sfx.py`): a crack like a plank breaking, dry, no boom.
 - **Where.** The wheel's Special wedge; Survival from wave 5.
 - **Tuning.** `data/weapons/splinter.tres`, `data/player/viewmodel_splinter.tres`.
-- **Evidence.** `tests/scene/test_splinter.gd` (400 a minute held down; cuts that add up and bleed him out in one piece; the arm off at the elbow). [In the game](previews/splinter_ingame.jpg), from `-- --demo=splinter:<folder>`.
+- **Evidence.** `tests/scene/test_splinter.gd` (400 a minute held down; cuts that add up and bleed him out in one piece; the arm off at the elbow). [In the game](previews/splinter_ingame.jpg) (before the new finish), from `-- --demo=splinter:<folder>`.
 - **Not checked in the cloud:** the feel on a controller, the sounds by ear, frame time on the phone.
 
 ---
