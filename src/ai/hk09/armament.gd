@@ -141,11 +141,7 @@ func update(delta: float, target: Vector3, charge: float, blade: Vector3) -> voi
 	if target.is_finite():
 		_aim = skeleton.to_local(target)
 	if _raise > 0.0:
-		var upper := Vector3(0.18, -0.83, 0.48 - _kick * 0.38).normalized()
-		var elbow := skeleton.get_bone_global_pose(left.upper).origin + upper * left.upper_length
-		var dir := (_aim - elbow).normalized()
-		var offset := Basis.looking_at(dir, Vector3.UP, true).x * 0.205
-		left.pose(upper, (_aim - elbow - offset).normalized() + Vector3.UP * _kick * 0.19, _raise)
+		_pose_gun()
 
 	_deploy = move_toward(_deploy, float(blade.is_finite()), delta * 3.8)
 	hinge.visible = _deploy > 0.0
@@ -155,6 +151,14 @@ func update(delta: float, target: Vector3, charge: float, blade: Vector3) -> voi
 	disc.rotate_x(delta * 1340.0 * _deploy)
 	if blade.is_finite():
 		_pose_saw(skeleton.to_local(blade))
+
+
+func _pose_gun() -> void:
+	var upper := Vector3(0.18, -0.83, 0.48 - _kick * 0.38).normalized()
+	var elbow := skeleton.get_bone_global_pose(left.upper).origin + upper * left.upper_length
+	var dir := (_aim - elbow).normalized()
+	var offset := Basis.looking_at(dir, Vector3.UP, true).x * 0.205
+	left.pose(upper, (_aim - elbow - offset).normalized() + Vector3.UP * _kick * 0.19, _raise)
 
 
 func _pose_saw(at: Vector3) -> void:

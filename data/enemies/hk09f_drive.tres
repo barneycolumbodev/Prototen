@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="HK09GroundConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/ai/hk09/ground_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+stride_speed = 6.0
+acceleration = 30.0
+braking = 44.0
+sprint_speed = 12.5
+strafe_scale = 0.9
+reverse_scale = 0.8
+ram_run_up = 1.0
+ram_min_speed = 6.5
+ram_damage = 78.0
+ram_push = 16.5
+ram_lift = 5.8
+saw_arc_deg = 126.0
+saw_energy_j = 2300.0
+stomp_radius = 3.8
+stomp_height = 0.6
+stomp_windup = 0.56
+stomp_recovery = 0.34
+stomp_cooldown = 5.0
+stomp_damage = 58.0
+stomp_push = 11.5
+stomp_lift = 7.5
+gravity = 21.0
+tumble_deg = 76.0
+stun_seconds = 0.8
+wall_damage = 48.0

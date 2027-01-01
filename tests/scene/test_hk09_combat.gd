@@ -5,6 +5,8 @@ const RAIL: WeaponData = preload("res://data/weapons/rail_carbine.tres")
 var room: TestRoom
 var player: Player
 var team: Squad
+## Where the machines fired from.
+var shots: Array[Vector3] = []
 
 
 func before_each() -> void:
@@ -21,15 +23,23 @@ func before_each() -> void:
 	room.add_child(team)
 	team.set_player(player)
 	team.enable_hunt()
+	shots.clear()
+	EventBus.shot_fired.connect(_on_shot)
 	await wait_physics_frames(2)
 
 
 func after_each() -> void:
+	EventBus.shot_fired.disconnect(_on_shot)
 	for action: StringName in [&"clinch", &"jump", &"fire"]:
 		Input.action_release(action)
 	TimeControl.set_dilation(1.0, 1.0)
 	TimeControl.set_slowmo(1.0)
 	Ballistics.clear()
+
+
+func _on_shot(who: Node, at: Vector3, _dir: Vector3) -> void:
+	if who is HunterKiller:
+		shots.append(at)
 
 
 func _tap(action: StringName) -> void:
@@ -51,14 +61,6 @@ func test_walk_orders_fire_from_left_and_sprint_closes_gap() -> void:
 	man.global_position = Vector3(5, 0, 1)
 	man.set_physics_process(false)
 	var robot := _spawn(11)
-	var shots: Array[Vector3] = []
-	EventBus.shot_fired.connect(func(who: Node, at: Vector3, _dir: Vector3) -> void:
-		if who == robot:
-			shots.append(at), CONNECT_ONE_SHOT)
-	var weapon := robot.config.cannon
-	assert_gt(weapon.bullet_mass_g, RAIL.bullet_mass_g)
-	assert_gt(weapon.charge_time, RAIL.charge_time)
-	assert_gt(weapon.fire_interval, RAIL.fire_interval)
 	var hp := player.health
 	await wait_physics_frames(60)
 	assert_eq(man.state, Enemy.State.COMBAT)
@@ -66,11 +68,14 @@ func test_walk_orders_fire_from_left_and_sprint_closes_gap() -> void:
 	assert_eq(shots.size(), 0)
 	assert_false(robot.kit.hinge.visible)
 	await wait_physics_frames(36)
-	assert_eq(shots.size(), 1)
-	if shots.size() == 1:
-		assert_gt(shots[0].x, robot.global_position.x + 0.3)
+	assert_between(shots.size(), 1, 2, "the coils are full: the burst has begun")
 	assert_lt(player.health, hp)
+	assert_gt(player.health, 0.0, "one shard is not the old slug")
 	player.invulnerable = true
+	await wait_physics_frames(50)
+	assert_eq(shots.size(), 5, "one burst, then it waits")
+	# The arm is up at the shoulder, with the sights in front of the lens.
+	assert_gt(shots[0].y, robot.chest_position().y + 0.1)
 	await wait_until(func() -> bool: return robot.rig.mode == HK09.Mode.SPRINT, 6.0)
 	assert_eq(robot.rig.mode, HK09.Mode.SPRINT)
 	var start := robot.global_position
@@ -82,18 +87,14 @@ func test_walk_orders_fire_from_left_and_sprint_closes_gap() -> void:
 
 func test_dodging_after_coil_lock_evades_the_round() -> void:
 	var robot := _spawn(11)
-	var shots: Array[Vector3] = []
-	EventBus.shot_fired.connect(func(who: Node, _at: Vector3, dir: Vector3) -> void:
-		if who == robot:
-			shots.append(dir), CONNECT_ONE_SHOT)
 	var hp := player.health
 	await wait_physics_frames(74)
 	assert_true(shots.is_empty())
 	player.global_position.x += 3.0
 	player.reset_camera_smoothing()
-	await wait_physics_frames(23)
-	assert_eq(shots.size(), 1)
-	assert_eq(player.health, hp)
+	await wait_physics_frames(54)
+	assert_eq(shots.size(), 5)
+	assert_eq(player.health, hp, "the burst can't swing round that fast")
 
 
 func test_close_aim_keeps_the_scanner_and_weapons_aligned_after_pose_drift() -> void:

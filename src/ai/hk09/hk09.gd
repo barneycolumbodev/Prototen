@@ -100,6 +100,20 @@ func prepare_sprint() -> void:
 		Sfx.play_at(&"hk09_load", _model.to_global(Vector3.UP * 1.2), -2.0, 0.01)
 
 
+## Straight into the run, without loading the springs first. For a pilot, who
+## asked for it now.
+func run() -> void:
+	if mode != Mode.SPRINT:
+		_play(Mode.SPRINT, 0.14)
+
+
+## Steam out of both shins, with none of the noise.
+func puff() -> void:
+	for jet in _vents:
+		jet.restart()
+		jet.emitting = true
+
+
 ## The GLB bakes three amber strips into the same emission map as the eye.
 ## Close a metal shutter over each depleted outer cell. Centre is main power.
 func set_reserves(chest: HitboxPart, remaining: int) -> void:

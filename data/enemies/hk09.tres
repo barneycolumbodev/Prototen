@@ -1,7 +1,8 @@
-[gd_resource type="Resource" script_class="HunterConfig" load_steps=3 format=3]
+[gd_resource type="Resource" script_class="ExecutionerConfig" load_steps=4 format=3]
 
-[ext_resource type="Script" path="res://src/ai/hk09/hunter_config.gd" id="1"]
-[ext_resource type="Resource" path="res://data/enemies/weapons/rail_cannon.tres" id="2"]
+[ext_resource type="Script" path="res://src/ai/hk09/executioner_config.gd" id="1"]
+[ext_resource type="Resource" path="res://data/enemies/weapons/splinter_arm.tres" id="2"]
+[ext_resource type="Resource" path="res://data/enemies/hk09_drive.tres" id="3"]
 
 [resource]
 script = ExtResource("1")
@@ -41,11 +42,50 @@ stagger_seconds = 1.1
 bounce_back = 7.4
 bounce_up = 5.4
 scanner_height = 2.12
-step_dip = 0.065
+step_dip = 0.048
 impact_pitch = 0.065
+gun_label = "SHARDS"
+pilot_drive = ExtResource("3")
+pilot_turn_rate = 15.0
 pilot_arc = -1.0
-pilot_cycle = 0.15
-pilot_shot_shock = 0.42
-pilot_shot_rumble = 0.85
-trigger_buffer = 0.35
+pilot_cycle = 1.0
+pilot_shot_shock = 0.15
+pilot_shot_rumble = 0.38
+trigger_buffer = 0.12
 reload_cue = 0.1
+burst_rounds = 5
+burst_pause = 1.7
+burst_follow = 2.2
+burst_spread_deg = 0.85
+burst_share = 0.4
+rack_rounds = 40
+rack_seconds = 1.2
+refill_delay = 0.4
+refill_rate = 48.0
+hip_spread_deg = 0.6
+sights_spread_deg = 0.07
+sights_seconds = 0.13
+sights_zoom = 0.66
+sights_look = 0.6
+sights_stride = 0.72
+raise_seconds = 0.11
+pilot_windup = 0.3
+pilot_recovery = 0.44
+punch_windup = 0.1
+punch_seconds = 0.44
+punch_reach = 2.5
+punch_arc_deg = 92.0
+punch_damage = 165.0
+punch_push = 21.0
+punch_lift = 6.4
+punch_lunge = 4.6
+punch_lunge_speed = 15.0
+punch_wall_damage = 90.0
+punch_stop = Vector2(0.065, 0.05)
+step_speed = 20.0
+step_seconds = 0.24
+step_cooldown = 0.45
+step_damage = 30.0
+step_push = 9.5
+step_lift = 4.2
+step_fov = 9.0

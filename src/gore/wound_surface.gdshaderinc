@@ -1,5 +1,6 @@
 // Rest-space marks on both human skins, with or without perforations.
-// xyz = centre, w = signed radius (negative for a torn exit).
+// xyz = centre, w = signed radius (negative for a torn exit; 1 more than the
+// radius for a blade's cut, which soaks and runs but leaves no round hole).
 uniform vec4 wounds[8];
 // xyz = gravity in the bone's rest frame when hit, w = age in game time.
 // A stain made on a bent arm stays on that sleeve when the arm swings.
@@ -12,7 +13,8 @@ void paint_wounds(vec3 p, vec3 n, float soak_scale, inout vec3 col, inout float 
 			break;
 		}
 		vec4 w = wounds[i];
-		float r = abs(w.w);
+		bool cut = w.w > 0.5;
+		float r = cut ? w.w - 1.0 : abs(w.w);
 		bool torn = w.w < 0.0;
 		float age = wound_flow[i].w;
 		vec3 down = wound_flow[i].xyz;
@@ -64,7 +66,7 @@ void paint_wounds(vec3 p, vec3 n, float soak_scale, inout vec3 col, inout float 
 		vec3 soaked = mix(vec3(0.057, 0.002, 0.004), vec3(0.158, 0.005, 0.006), smoothstep(r * 0.8, soak_r, len));
 		col = mix(col, soaked * (0.82 + 0.45 * col), stain);
 		wet = max(wet, max(run, soak * (1.0 - 0.52 * spread)));
-		if (len > rim_limit) {
+		if (cut || len > rim_limit) {
 			continue;
 		}
 		float lobe = torn ? 1.0 + 0.17 * sin(5.0 * ang + seed) + 0.1 * sin(9.0 * ang + 2.0 * seed)

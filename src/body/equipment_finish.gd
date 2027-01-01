@@ -27,6 +27,7 @@ const PAINTED: Dictionary[String, float] = {
 	"pistol_57": 0.052,
 	"m32": 0.09,
 	"rail_carbine": 0.082,
+	"splinter": 0.11,
 	"mp5": 0.063,
 	"governor": 0.061,
 	"flamethrower": 0.16,

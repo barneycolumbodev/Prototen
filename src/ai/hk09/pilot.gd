@@ -31,6 +31,7 @@ var _clock := 0.0
 var _heave := 0.0
 var _kick := 0.0
 var _trigger := 0.0
+var _assist: AimAssist
 
 
 func _ready() -> void:
@@ -40,6 +41,8 @@ func _ready() -> void:
 	_fov = _cam.fov
 	_yaw = robot.rotation.y + PI
 	_pitch = -atan2(maxf(0.0, robot.global_position.y - player.global_position.y) + 0.8, 10.0)
+	if player.aim_assist:
+		_assist = AimAssist.new(player.aim_assist.config)
 	_sight.collision_mask = Ballistics.BULLET_MASK
 	_sight.exclude = robot.ballistic_exclude()
 	if transfer:
@@ -114,7 +117,8 @@ func read(delta: float) -> void:
 	var raw := Input.get_vector(&"look_left", &"look_right", &"look_up", &"look_down", 0.0)
 	var look := Settings.look_config()
 	_tilt = _tilt + delta if look.is_full_tilt(raw) else 0.0
-	var turn := look.look_rate(raw, _tilt) * Settings.look_sensitivity * delta + _mouse * look.mouse_deg_per_pixel
+	var rate := look.look_rate(raw, _tilt) * Settings.look_sensitivity
+	var turn := _steadied(rate, delta) * delta + _mouse * look.mouse_deg_per_pixel
 	_mouse = Vector2.ZERO
 	if enabled:
 		_yaw -= deg_to_rad(turn.x)
@@ -142,6 +146,12 @@ func read(delta: float) -> void:
 	var collider: Object = hit.get("collider")
 	var part := collider as HitboxPart
 	contact = part.target if part else null
+
+
+## The same help on the stick as a gun in the hands gets (owner, 2027-01-01:
+## "so hard to aim").
+func _steadied(rate: Vector2, delta: float) -> Vector2:
+	return _assist.apply(robot.player, rate, delta) if _assist else rate
 
 
 func _step(gait: HK09.Mode, _left: bool, _point: Vector3) -> void:
@@ -182,15 +192,32 @@ func frame(delta: float) -> void:
 	_kick *= exp(-delta * 12.0)
 	var speed := robot.get_real_velocity()
 	var air := robot.state == HunterKiller.State.FLIGHT
-	var cant := clampf(speed.dot(Basis(Vector3.UP, _yaw).x) * -0.009, -0.09, 0.09) if air else 0.0
+	var cant := clampf(speed.dot(Basis(Vector3.UP, _yaw).x) * -0.009, -0.09, 0.09) if air else _lean(speed)
 	_bank = lerpf(_bank, cant, 1.0 - exp(-7.0 * delta))
-	var y := cfg.scanner_height - cfg.step_dip * _heave
+	var y := cfg.scanner_height - cfg.step_dip * _heave * _sway()
 	if robot.rig.mode == HK09.Mode.BRACE:
 		y -= 0.20 * sin(PI * clampf(robot.rig._elapsed, 0.0, 1.0))
 	var shake := sin(_clock * 84.0) * shock * 0.014 * Settings.motion_scale()
 	var angle := Vector3(_pitch + _kick * cfg.impact_pitch + shake, _yaw, _bank + shake * 0.6)
 	robot.player.global_position = robot.global_position
 	_cam.global_transform = Transform3D(Basis.from_euler(angle), robot.global_position + Vector3.UP * y)
-	var zoom := Settings.vertical_fov + clampf(speed.length() - 3.0, 0.0, 9.0)
-	_cam.fov = lerpf(_cam.fov, zoom, 1.0 if delta == 0 else 1.0 - exp(-8.0 * delta))
+	_cam.fov = lerpf(_cam.fov, _zoom(speed.length()), 1.0 if delta == 0 else 1.0 - exp(-_zoom_rate() * delta))
 	view.frame(delta, Vector2(_yaw, _pitch), aim)
+
+
+## The scanner's lean on the ground, radians.
+func _lean(_speed: Vector3) -> float:
+	return 0.0
+
+
+## How much of each step reaches the view.
+func _sway() -> float:
+	return 1.0
+
+
+func _zoom(speed: float) -> float:
+	return Settings.vertical_fov + clampf(speed - 3.0, 0.0, 9.0)
+
+
+func _zoom_rate() -> float:
+	return 8.0

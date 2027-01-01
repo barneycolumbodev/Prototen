@@ -1,6 +1,6 @@
 class_name HunterConfig
 extends Resource
-## Baseline HK-09. The chassis supplies stride speeds and the brace clip.
+## What every Hunter-Killer has. The chassis supplies stride speeds and the brace clip.
 
 @export var cannon: WeaponData
 @export var health: float
@@ -61,6 +61,11 @@ extends Resource
 @export var step_dip: float
 @export var impact_pitch: float
 @export_group("Pilot")
+## A man at the controls asks more of the legs than its own computer does
+## (owner, 2027-01-01): the drive he gets, and how fast the hull comes round to
+## where he looks, rad/s. Unset: the machine's own.
+@export var pilot_drive: HK09GroundConfig
+@export var pilot_turn_rate: float = 0.0
 ## How far off the hull's nose the pilot can fire (a dot product). The arm covers it.
 @export var pilot_arc: float
 ## What a pilot waits between shots, as a share of the machine's own time

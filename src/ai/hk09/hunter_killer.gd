@@ -9,7 +9,9 @@ enum State { SUPPORT, PURSUIT, CUT, STRUGGLE, STAGGER, DOWN, RESTART, DEAD, FLIG
 
 const RIG := preload("res://src/ai/hk09/hk09.tscn")
 const AIR_RIG := preload("res://src/ai/hk09/hk09f.tscn")
+## The hooded ground machine (Executioner), docs/design.md §8.8h.
 const ROLE := "hk09"
+## The gunship: this class as it stands, with its turbines on.
 const AIR_ROLE := "hk09f"
 ## The HK-12 heavy destroyer (HeavyDestroyer), docs/design.md §8.8k.
 const HEAVY_ROLE := "hk12"
@@ -20,7 +22,7 @@ const ROLES: Array[String] = [ROLE, AIR_ROLE, HEAVY_ROLE, RAVAGER_ROLE]
 const COVER := Ballistics.LAYER_WORLD | Ballistics.LAYER_PROPS
 const CONTACT := 1.14
 
-@export var config: HunterConfig = preload("res://data/enemies/hk09.tres")
+@export var config: HunterConfig = preload("res://data/enemies/hk09f_body.tres")
 var _cover_ray := PhysicsRayQueryParameters3D.create(Vector3.ZERO, Vector3.ZERO, COVER)
 var player: Player
 var squad: Squad
@@ -28,6 +30,7 @@ var rig: HK09
 var kit: HK09Armament
 var flight: HK09Flight
 var ground := HK09Ground.new()
+var _own_drive: HK09GroundConfig
 var pilot: HK09Pilot
 var link_duration := 0.0
 var link_left := 0.0
@@ -76,8 +79,10 @@ static func spawn(level: Node3D, team: Squad, at: Vector3, role := ROLE) -> Hunt
 			robot = HeavyDestroyer.new()
 		RAVAGER_ROLE:
 			robot = Ravager.new()
-		_:
+		AIR_ROLE:
 			robot = HunterKiller.new()
+		_:
+			robot = Executioner.new()
 	robot.airframe = role == AIR_ROLE
 	robot.player = team.player()
 	robot.squad = team
@@ -128,7 +133,7 @@ func _assemble() -> void:
 	rig = (AIR_RIG if airframe else RIG).instantiate() as HK09
 	add_child(rig)
 	rig.set_physics_process(false)
-	kit = HK09Armament.new(rig._skeleton)
+	kit = _fit_arms()
 	_eye = _zone("Scanner", Vector3(0, 0.04, 0.04), Vector3(0.29, 0.35, 0.33))
 	chest = _zone("Thorax", Vector3(0, 0.20, 0), Vector3(0.64, 0.5, 0.39))
 	_zone("Pelvis", Vector3(0, 0.09, 0), Vector3(0.38, 0.51, 0.28))
@@ -139,6 +144,10 @@ func _assemble() -> void:
 		_zone("Shin" + side, Vector3(0, -0.20, 0), Vector3(0.18, 0.46, 0.24))
 	for cue: StringName in [&"hk09_coil", &"hk09_cannon", &"hk09_rail_shot", &"hk09_breech", &"hk09_saw", &"hk09_order", &"hk09_ripcord"]:
 		Sfx.bank(cue)
+
+
+func _fit_arms() -> HK09Armament:
+	return HK09Armament.new(rig._skeleton)
 
 
 func _zone(bone: String, center: Vector3, size: Vector3) -> HitboxPart:
@@ -186,6 +195,9 @@ func hack(mark: int, duration: float, transfer: RequisitionTransfer = null) -> b
 	_enter(State.FLIGHT if state == State.FLIGHT else State.SUPPORT)
 	if mark > 1:
 		_retime(config.pilot_cycle, flight.CFG.pilot_reload if flight else 1.0)
+		_own_drive = ground.cfg
+		if config.pilot_drive:
+			ground.cfg = config.pilot_drive
 		pilot = make_pilot()
 		pilot.robot = self
 		pilot.transfer = transfer
@@ -229,6 +241,7 @@ func end_hack() -> void:
 	if pilot:
 		pilot.release()
 		pilot = null
+		ground.cfg = _own_drive
 		_retime(1.0 / config.pilot_cycle, 1.0 / flight.CFG.pilot_reload if flight else 1.0)
 	remove_from_group(&"hacked_hunters")
 	if operational() and not is_queued_for_deletion() and is_inside_tree():
@@ -350,6 +363,8 @@ func on_part_hit(part: HitboxPart, hit: BallisticHit) -> void:
 	if not operational() or hit.shooter == self or hit.result == BallisticHit.Result.RICOCHET:
 		return
 	hit.damage.amount *= config.optic_scale if part == _eye else config.armor_scale
+	if hit.weapon and hit.weapon.shard:
+		hit.damage.amount *= hit.weapon.shard.machine_scale
 	if hit.damage.amount <= 0.0:
 		return
 	_since_hit = 0.0
@@ -555,6 +570,8 @@ func _fall(_delta: float) -> void:
 
 
 func _turn_rate() -> float:
+	if piloted and config.pilot_turn_rate > 0.0:
+		return config.pilot_turn_rate
 	return config.sprint_turn_rate if state == State.PURSUIT else config.turn_rate
 
 
@@ -567,17 +584,49 @@ func _pick_blow(sight: bool, in_reach: bool, distance: float, rise: float, facin
 		_enter(State.STOMP)
 
 
+## Seconds before the saw lands, and after.
+func _saw_times() -> Vector2:
+	return Vector2(config.windup, config.recovery)
+
+
 ## One tick of the close attack. Returns where the saw should be.
 func _cut(delta: float) -> Vector3:
-	var sweep := smoothstep(config.windup - 0.18, config.windup + 0.16, _time)
+	var times := _saw_times()
+	var sweep := smoothstep(times.x - 0.18, times.x + 0.16, _time)
 	var blade := to_global(Vector3(lerpf(-0.74, 0.47, sweep), 1.68 - sweep * 0.49, 1.02))
-	if _time >= config.windup and _time - delta < config.windup:
+	if _time >= times.x and _time - delta < times.x:
 		ground.cleave(self)
-	if _time > config.windup + 0.29:
+	if _time > times.x + 0.29:
 		blade = Vector3.INF
-	if _time >= config.windup + config.recovery:
+	if _time >= times.x + times.y:
 		_enter(State.SUPPORT)
 	return blade
+
+
+## What the pilot's buttons ask for. `dir`: the way he faces.
+func _obey(dir: Vector3) -> void:
+	if state not in [State.SUPPORT, State.PURSUIT]:
+		return
+	if flight and pilot.lift > 0.0:
+		_enter(State.FLIGHT)
+	elif pilot.saw:
+		_enter(State.CUT)
+	elif pilot.secondary and ground.can_stomp(self):
+		_enter(State.STOMP)
+	elif pilot.boost and state == State.SUPPORT:
+		_enter(State.PURSUIT)
+	elif state == State.PURSUIT and (pilot.boost or pilot.move.dot(dir) < -0.3):
+		_enter(State.SUPPORT)
+
+
+## The springs can only hold a run so long.
+func _winded() -> bool:
+	return _time >= config.pursuit_seconds + 1.0
+
+
+## The last word on this tick's travel: lunges, steps to the side.
+func _maneuver(motion: Vector3, _delta: float) -> Vector3:
+	return motion
 
 
 func _physics_process(delta: float) -> void:
@@ -646,17 +695,7 @@ func _physics_process(delta: float) -> void:
 	var dir := Vector3.ZERO
 	if piloted:
 		dir = pilot.direction
-		if state in [State.SUPPORT, State.PURSUIT]:
-			if flight and pilot.lift > 0.0:
-				_enter(State.FLIGHT)
-			elif pilot.saw:
-				_enter(State.CUT)
-			elif pilot.secondary and ground.can_stomp(self):
-				_enter(State.STOMP)
-			elif pilot.boost and state == State.SUPPORT:
-				_enter(State.PURSUIT)
-			elif state == State.PURSUIT and (pilot.boost or pilot.move.dot(dir) < -0.3):
-				_enter(State.SUPPORT)
+		_obey(dir)
 	else:
 		if flight and state == State.SUPPORT and distance > 5.0 and _time > 1.0 and _charge <= 0.0:
 			_enter(State.FLIGHT)
@@ -707,7 +746,7 @@ func _physics_process(delta: float) -> void:
 				shoot = _charge_cannon(delta, on_target and (piloted or distance > config.reach), aim)
 		State.PURSUIT:
 			if rig.mode == HK09.Mode.SPRINT:
-				if _time >= config.pursuit_seconds + 1.0 or dir == Vector3.ZERO:
+				if _winded() or dir == Vector3.ZERO:
 					_enter(State.SUPPORT)
 				else:
 					motion = ground.drive(self, front if piloted else dir, delta)
@@ -725,6 +764,7 @@ func _physics_process(delta: float) -> void:
 			if _time >= config.stagger_seconds:
 				_enter(State.SUPPORT)
 
+	motion = _maneuver(motion, delta)
 	if state != State.FLIGHT:
 		motion.y = minf(velocity.y, 0.0) - 22.0 * delta
 	velocity = motion + _shield_push

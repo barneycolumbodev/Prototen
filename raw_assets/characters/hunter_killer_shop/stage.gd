@@ -20,6 +20,8 @@ const SHOTS := {
 	"rear": [Vector3(-2.8, 1.9, -4.8), Vector3(0.0, 1.38, 0.0), 36.0],
 	"back": [Vector3(-1.0, 2.2, -2.6), Vector3(0.0, 1.9, 0.0), 40.0],
 	"legs": [Vector3(1.4, 0.7, 2.5), Vector3(0.0, 0.62, 0.0), 40.0],
+	"gun": [Vector3(1.5, 1.95, 1.9), Vector3(0.15, 1.80, 0.25), 38.0],
+	"barrel": [Vector3(0.1, 1.72, 3.6), Vector3(0.05, 1.72, 0.0), 26.0],
 	"far": [Vector3(4.0, 1.6, 13.0), Vector3(0.0, 1.3, 0.0), 30.0],
 	"air": [Vector3(2.2, 1.5, 6.4), Vector3(0.0, 4.7, 0.0), 40.0],
 	"dive": [Vector3(-1.4, 1.5, 5.4), Vector3(0.0, 4.4, 0.0), 44.0],
@@ -98,6 +100,12 @@ func _stand(made: Dictionary, team: Squad, player: Player, who: String, clip: St
 		var aim := robot.global_transform * Vector3(1.5, -2.0, 9.0)
 		for i: int in 40:
 			robot.kit.update(0.05, aim, 0.8, Vector3.INF)
+		return
+	# Gun up, on a man twelve metres off ("Aim"), coils as full as the number says
+	if clip == "Aim":
+		var him := robot.global_transform * Vector3(0.0, 1.45, 12.0)
+		for i: int in 40:
+			robot.kit.update(0.05, him, at, Vector3.INF)
 		return
 	if clip == "Collapse" and who != "hk50":
 		robot.rig.collapse()

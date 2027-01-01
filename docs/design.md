@@ -795,6 +795,33 @@ Owner: "I want you to take that out of enemies' hands, and I want you to put the
 - **Evidence.** `tests/scene/test_mossberg500.gd` (6 + 1 with its parts and its own sounds; ten pellets, one shot, one kill at 5 m, the pump all the way back and home; the tube tipped out and filled with slugs; Dragon's Breath burning a man), `tests/unit/test_tube_swap.gd` (what a trigger pull does at each point of a swap; no shell made or lost). [In the game](previews/mossberg500_ingame.jpg), from the test range with `-- --demo=mossberg500:<hip|fire|raise|rack|aim|reload|swap>`.
 - **Not checked in the cloud:** the feel on a controller, the sounds by ear.
 
+### 4.22 K-40 Splinter (owner, 2027-01-01)
+
+Owner: the gun from the novelette, "a cut down version with a slightly reduced magnetic assembly and barrel length, but it shoots much lighter but incredibly sharp tungsten shards with a much faster barrel velocity ... around 400 rpm ... a player useable version that reads like a cut down but perhaps even more badass then the normal railgun ... devastating cuts and bleeding rather then the pure ballistic annihilation of the default railgun."
+
+In the story it's the trials gun Kunming sent down the line: forty of them, unpainted, numbers stamped by hand. Yours is one. A recovery crew bolted another to the arm of the HK-09 (§8.8h).
+
+| | K-40 Splinter | RC-6 Lance |
+|---|---|---|
+| Throws | a 1.1 g blade at 4,200 m/s | a tungsten rod |
+| Fires | held down, 400 a minute | a shot a pull |
+| One in the chest | cuts him, and he bleeds | kills him |
+| What it leaves | slits, blood, limbs off whole | a tunnel, and what was behind it |
+| Magazine | 40, no reserve to count | 40 |
+
+- **The cuts** (`ShardData`, `data/weapons/ammo/splinter_shard.tres`). A blade opens a slit 12 to 21 cm long where it goes in and a longer one where it comes out, no two at the same angle. The slit is painted into his skin and follows it (`EnemyBody.add_gash`), and his clothes soak round it. The blood leaves in a flat sheet along the edge and writes a line on the wall.
+- **Bleeding.** Every cut adds 9 a second to what he's losing, up to 38, and nothing closes it. Three into somebody who ducks behind a crate will often do.
+- **Cutting him up** (Maximum gore). Cuts near the same joint add up: one takes a hand, two an arm or the head, three a leg. The piece comes away clean. Shards never burst a body.
+- **Machines and plate.** Five times the damage to a hunter-killer: the first thing it was made for.
+- **Heat.** One magazine won't overheat it; two straight after each other will, and the rails vent for 1.3 s.
+- **The sight.** An open one between two blades, with a red ring for across the room and a dot for further off (`ViewmodelConfig.reflex_ring`). Four panes under it show the charge. You look down into the magazine: a clear box of blades, an orange follower coming up behind them as they go.
+- **Model** (`raw_assets/weapons/splinter/build.py`, `finish.py`): the RC-6's rails, coils and sight cut short, in the RC-6's materials, with four rail sections where that has six.
+- **Sounds** (`raw_assets/audio/build_splinter_sfx.py`): a crack like a plank breaking, dry, no boom.
+- **Where.** The wheel's Special wedge; Survival from wave 5.
+- **Tuning.** `data/weapons/splinter.tres`, `data/player/viewmodel_splinter.tres`.
+- **Evidence.** `tests/scene/test_splinter.gd` (400 a minute held down; cuts that add up and bleed him out in one piece; the arm off at the elbow). [In the game](previews/splinter_ingame.jpg), from `-- --demo=splinter:<folder>`.
+- **Not checked in the cloud:** the feel on a controller, the sounds by ear, frame time on the phone.
+
 ---
 
 ## 5. Combat simulation
@@ -1832,9 +1859,11 @@ Both land hard, lift off and can fly boots first at the operative. A hit launche
 
 In Sandbox, Chinatown, the Golden Dragon hotel and Red Teak reserve the first hidden spot with enough headroom after the opening jet trooper for a flying HK-09F. Ground and flight units alternate after that. Both share one living slot with at least 15 arrivals between deployments. Now and then the HK-12 heavy destroyer (§8.8k) comes in between. In the Range, wave 5 introduces the ground HK-09 and wave 6 introduces the HK-09F. They alternate every wave from there, with the heavy in their place on every seventh. Survival uses its own roster.
 
-During its 0.78 m/s walk the HK-09 calls nearby humans into the fight and shares your position every 2.2 seconds. Watch the six stages light up on its left forearm. The cannon takes 1.4 seconds to accelerate an 18 g slug, commits to its aim for the final 0.32 seconds and can fire once every 3.6 seconds. Sidestep late or break sight early. After 4.8 seconds of support and any shot in progress it loads the springs, vents and pursues at 10 m/s for up to 3.6 seconds. Aim for the red scanner. The chassis takes 21% of incoming damage and the scanner takes 85%.
+During its 0.78 m/s walk the HK-09 calls nearby humans into the fight and shares your position every 2.2 seconds. Watch the stages light up along the gun on its left arm. It takes 1.4 seconds to load them and commits to its aim for the last 0.32. Then five shards come at 400 a minute, walking after you slower than you run, and it waits 1.7 seconds. Sidestep late and keep moving, or break sight early. After 4.8 seconds of support and any shot in progress it loads the springs, vents and pursues at 10 m/s for up to 3.6 seconds. Aim for the red scanner. The chassis takes 21% of incoming damage and the scanner takes 85%.
 
-**A hostile machine hits 15% softer than one you control** (owner, 2026-12-22: "tune all NPC hunter killers to do slightly less damage while keeping player hijacked ones the same"). `npc_damage` in `hk09.tres` and `hk12.tres` scales everything a hostile unit does to anyone: rail or cannon, saw or hammer, stomp or slam, ram, rockets and dive. A rail hit on you goes from about 142 to 121 before armour, the saw from 94 to 80. A machine under an RK-8, any mark, keeps the full numbers. Losing the saw struggle is still lethal.
+**The arm gun** (owner, 2027-01-01: "replace the rail cannon ... with the experimental rail cannon you outlined in your lore novel ... built into the land based normal hk arm ... his arm is raised like a weapon and has a badass cqb ads"). The ground HK-09 carries a **K-40**, the Splinter's accelerator (§4.22), clamped along its left forearm by somebody who had to cut the serial plate to make it fit: 31 昆明, 试 K-40. The arm comes up level, elbow out, and the hood goes down on the sights. The hand in front of it stays free. Shards cut men open; they don't throw them. The flying HK-09F keeps the rail cannon. Model: `raw_assets/characters/hunter_killer_baseline/arms.py`; gun: `data/enemies/weapons/splinter_arm.tres`; the machine: `src/ai/hk09/executioner.gd` on `HunterKiller`, tuning `data/enemies/hk09.tres`. Against you each shard of its own carries 40% (`burst_share`), so a whole burst does less than the old slug did.
+
+**A hostile machine hits 15% softer than one you control** (owner, 2026-12-22: "tune all NPC hunter killers to do slightly less damage while keeping player hijacked ones the same"). `npc_damage` in `hk09.tres` and `hk12.tres` scales everything a hostile unit does to anyone: rail or cannon, saw or hammer, stomp or slam, ram, rockets and dive. A rail hit from the HK-09F goes from about 142 to 121 before armour, the saw from 94 to 80. A machine under an RK-8, any mark, keeps the full numbers. Losing the saw struggle is still lethal.
 
 The HK-09 has **1,000 HP**. The amber chest lights show the remaining thirds of its health. After 12 seconds without damage, a blue nanite sweep signals regeneration at 20 HP per second. Any damage interrupts it. A BW-6 shield throw can bank off the chassis. A full direct throw deals 23.1 damage through armour and pushes it back slightly without interrupting its attack.
 
@@ -1846,7 +1875,7 @@ The right forearm opens inside 1.65 m. Get clear during the 0.47 second windup. 
 
 An ordinary dropkick throws you up and back into dive fire. Activate **RX-9** and shoot on the rebound. The Juggernaut can drive the machine back several metres. This requires at least 125 kg, 1.35 usable strength and 17 units of kick impulse.
 
-Tune the encounter in `data/enemies/hk09.tres` and `data/enemies/weapons/rail_cannon.tres`. See [Blender parts and first-person captures](../raw_assets/characters/hunter_killer_baseline/README.md#armament) and `tests/scene/test_hk09_combat.gd`.
+Tune the encounter in `data/enemies/hk09.tres` and `data/enemies/weapons/splinter_arm.tres` (the HK-09F: `hk09f_body.tres` and `rail_cannon.tres`). See [Blender parts and first-person captures](../raw_assets/characters/hunter_killer_baseline/README.md#armament) and `tests/scene/test_hk09_combat.gd`.
 
 The HK-09 and its flight variant use the same arm rig. It stores the dimensions and mounting angles from the rest pose. The scanner, rail arm and saw blend rotations while raising or lowering and take the target orientation directly when raised. This avoids a hitch in the pose if a long animation leaves a small scale error in an upper bone.
 
@@ -1880,10 +1909,28 @@ Recovery crews carried these command radios through the war that ravaged China. 
 
 Anyone firing back can still hit the machine. It keeps every dent, its weapon reloads, and any restart already spent. The hull readout tracks the same three power banks as the chest lamps. The infrared camera shows exposed personnel against the cold background. The left tape reads speed on the ground and clearance above the surface in flight.
 
+**The HK-09 in your hands** (owner, 2027-01-01: "I need to be able to move and change directions faster ... quite a bit faster ... a crisp punch ability linked to the melee button that can send enemies flying ... easy to aquire and perforate targets"). On foot, this one is the fast one now.
+
+| Pad | Desktop | HK-09 |
+| --- | --- | --- |
+| Left stick | WASD | 9.2 m/s (it was 2.8). It's at speed in about 0.15 s and turned right round in about 0.25. |
+| RT | Left mouse | Shards, held, 400 a minute, no charge. Forty in the rack; let go and it refills in under a second, run it dry and it takes 1.2 s. |
+| LT | Right mouse | The gun up to the eye in 0.13 s: a cyan ring and dot between the sight's blades, and the blades left in ten lamps under it. The view closes in, the pattern tightens to almost nothing, and the look slows on a man. You keep 72% of your speed. |
+| R3 | V | **The punch.** The right fist, 0.1 s from the press. It carries you up to 4.6 m onto whoever is in front, and he leaves at 21 m/s. Walls finish it. |
+| A | Space | **Quick step**, any way the stick points: 20 m/s for a quarter of a second, ready again 0.45 s later. Goes through men. |
+| RB | F | The saw: out in 0.3 s where the old one took 0.47. |
+| B | Ctrl | The stomp. |
+| L3 | Shift | Sprint at 15.5 m/s and ram what's in the way. |
+| LB | Q | Out. |
+
+Every piloted machine now gets the gun's aim assist (slowdown near a man, a slight pull at the sights), and the HK-09F on its feet and the HK-12 drive and turn harder too (`hk09f_drive.tres`, `hk12_drive.tres`). **All of it is a pilot's** (Mk II and III): a hostile machine, or one a Mk I turns loose, moves as it always has. Tuning: `hk09.tres` (the sights, the punch, the step), `hk09_drive.tres`. Code: `executioner_ground.gd`, `executioner_pilot.gd`, `executioner_view.gd`. [From the seat](previews/hk09_splinter_pilot.jpg).
+
+**The other machines:**
+
 | Pad | Desktop | Function |
 | --- | --- | --- |
 | Left / right stick | WASD / mouse | Drive and look. The scanner can turn ahead of the chassis. |
-| RT | Left mouse | Fire the rail cannon. No charge: the slug and the report go on the trigger (owner, 2026-12-22). The next is ready 0.33 s later, near enough semi-automatic (owner, 2026-12-25: 85% off the machine's own 2.2 s). Hold RT to keep firing. |
+| RT | Left mouse | Fire the rail cannon (HK-09F). No charge: the slug and the report go on the trigger (owner, 2026-12-22). The next is ready 0.33 s later, near enough semi-automatic (owner, 2026-12-25: 85% off the machine's own 2.2 s). Hold RT to keep firing. |
 | RB or R3 | F or V | Sweep the saw through a 126° arc on foot. Start the cut before you reach the target. |
 | LT on foot | Right mouse | Load one leg and stamp. The shock launches nearby fighters into walls. A jump or solid cover beats it. |
 | L3 on foot | Shift | Brace and sprint. After 1.25 m of run-up, ram each target once. Tap again or pull back to brake. |

@@ -8,6 +8,8 @@ render_mode unshaded, blend_mix, cull_back, depth_draw_never, shadows_disabled;
 uniform vec4 aperture;
 uniform bool projected = false;
 uniform bool triangle = false;
+// A close-quarters ring round the dot, pixels at 720p, open at the bottom (0: none).
+uniform float ring = 0.0;
 uniform float aim = 0.0;
 uniform vec4 ink : source_color = vec4(1.0, 0.055, 0.025, 1.0);
 varying vec2 pane;
@@ -37,6 +39,13 @@ void fragment() {
 		if (triangle) {
 			// Filled green point, centred on the shot. Six pixels wide at 720p.
 			d = max(-p.y, 0.8660254 * abs(p.x) + 0.5 * p.y) - 1.74;
+		}
+		if (ring > 0.0) {
+			float open = 0.66 + p.y / max(rad, 0.001);
+			float hoop = max(abs(rad - ring) - 0.95, -open * ring);
+			float ticks = max(abs(abs(p.x) - ring - 3.5) - 4.0, abs(p.y) - 0.95);
+			ticks = min(ticks, max(abs(p.y - ring - 3.5) - 4.0, abs(p.x) - 0.95));
+			d = min(d, min(hoop, ticks));
 		}
 		float visible = smoothstep(0.5, 0.86, aim) * smoothstep(0.5, 0.84, dot(NORMAL, VIEW));
 		float core = (1.0 - smoothstep(-0.5 * aa, 0.5 * aa, d)) * visible;

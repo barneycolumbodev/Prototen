@@ -1,6 +1,8 @@
 class_name HK09GroundConfig
 extends Resource
 ## Shared spring drive. The walk and sprint clips supply their reference speeds.
+## A machine can have a second one for when a man is driving it
+## (HunterConfig.pilot_drive).
 
 @export_group("Stride")
 @export var stride_speed: float
@@ -8,6 +10,8 @@ extends Resource
 @export var braking: float
 @export_range(0, 1) var strafe_scale: float
 @export_range(0, 1) var reverse_scale: float
+## Flat out, m/s. 0: as fast as the clip runs.
+@export var sprint_speed: float = 0.0
 ## How far the hips sink per unit of extra stride length, so the feet still reach.
 @export var stride_drop: float = 0.17
 

@@ -8,6 +8,7 @@ The common hunter-killer, redesigned 2026-12-31 (owner: "a feared assassin droid
 | Mask | Two flat facets and a keel. One eye, its left; two slits for the other |
 | Chest | An inverted sword down the middle with the three power cells let into the fuller; scythe-blade ribs either side |
 | Edges | Ground bright only where they face you (`honed`, `scythe`). Everything else is black |
+| Left forearm (2027-01-01) | The K-40's accelerator, clamped on by somebody else: its own grey paint, its own serials (31 昆明, 试 K-40), copper coils, the sight blades it was made with. It doesn't match, and isn't meant to |
 | Left pauldron | One broad stroke of oxide red, half worn off, and a tally someone keeps with a scriber |
 
 The joints, the stance, the clips, the running blades' contact points and both weapon hardpoints are the old model's, so nothing in the game moved. The gunship on the same skeleton is [HK-09F](../hunter_killer_flight/README.md); the tools all three machines share are in [the shop](../hunter_killer_shop/README.md).
@@ -20,14 +21,15 @@ From this folder, with Blender 5.2's `bpy` (`/opt/bpy-venv/bin/python`), numpy, 
 python build.py --view hero face rear --size 900 --samples 6 --out <scratch>     # look at the master
 python build.py --bake 2048 --maps <maps> --out <out>                            # about 75 s: hk09.glb
 python build.py --finish --maps <maps> --out <out>                               # grade and export again, 3 s
-python build.py --weapons --bake 1024 --maps <maps> --out <out>                  # rail_cannon.glb, folding_saw.glb
+python build.py --weapons --bake 1024 --maps <maps> --out <out>                  # rail_cannon.glb (the HK-09F's), folding_saw.glb, splinter_arm.glb (baked at 2048), splinter_arm_blades.glb
+../../../tools/blender.sh pilot_arms.py                                                            # the forearms and fists a pilot sees, cut from hk09.glb
 python build.py --load <out>/hk09.glb --view hero --out <scratch>                # look at what was exported
 python shroud.py cape|coat|hood                                                  # simulate a garment again (1 to 12 min), into drape/
 ```
 
 Copy the GLBs to `assets/characters/hk09/`, run `python3 raw_assets/_lib/glb_textures.py` on each (their maps move to `textures/`; keep the `.import` files), then `godot --headless --import`. See it on a map with [the shop's stage](../hunter_killer_shop/README.md).
 
-`body.py` is the shape, `shroud.py` the cloth, `arms.py` the cannon and the saw, `finish.py` the materials, `markings.py` the paint, `motion.py` the skeleton and clips (unchanged). Keep `Induction`, `Hinge` and `Disc` as separate parts: the game lights the first and turns the other two. The six coil stages must stay between 340 and 680 mm along the barrel.
+`body.py` is the shape, `shroud.py` the cloth, `arms.py` the cannon, the shard gun and the saw, `finish.py` the materials, `markings.py` the paint, `motion.py` the skeleton and clips (unchanged). Keep `Induction`, `Hinge` and `Disc` as separate parts: the game lights the first and turns the other two. The six coil stages must stay between 340 and 680 mm along the barrel.
 
 The design before this one is `HK-09_Baseline.blend`, `hunter_killer_baseline.glb`, `armament.py`, `compare.py`, `portrait.py` and `previews/`; nothing in the game uses them.
 

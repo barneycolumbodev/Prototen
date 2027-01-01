@@ -18,7 +18,7 @@ func tick(robot: HunterKiller, delta: float) -> void:
 	stomp_left = maxf(0.0, stomp_left - delta)
 	if robot.state != HunterKiller.State.SUPPORT:
 		_stride = Vector3.ZERO
-	if robot.rig.mode != HK09.Mode.SPRINT:
+	if robot.rig.mode != HK09.Mode.SPRINT or robot.state != HunterKiller.State.PURSUIT:
 		_run_up = 0.0
 		_rammed.clear()
 
@@ -34,7 +34,7 @@ func drive(robot: HunterKiller, move: Vector3, delta: float) -> Vector3:
 	if robot.rig.mode == HK09.Mode.BRACE:
 		return Vector3.ZERO
 	if robot.rig.mode == HK09.Mode.SPRINT:
-		return basis.z * maxf(0.0, local.z) * robot.rig.paces[HK09.Mode.SPRINT]
+		return basis.z * maxf(0.0, local.z) * (cfg.sprint_speed if cfg.sprint_speed > 0.0 else robot.rig.paces[HK09.Mode.SPRINT])
 	local.x *= cfg.strafe_scale
 	local.z *= cfg.reverse_scale if local.z < 0.0 else 1.0
 	var desired := basis * local * cfg.stride_speed

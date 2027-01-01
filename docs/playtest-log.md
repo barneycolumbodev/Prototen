@@ -1440,3 +1440,21 @@ Design §8.8h, §8.8i, §8.8k. [Before and after](previews/hk_redesign_before_af
 - Notes from the owner:
 - Follow-ups:
 
+
+## 2027-01-01 — the K-40 Splinter, and the HK-09 as something you drive (waiting for the owner)
+
+Design §4.22 (the gun), §8.8h (his arm), §8.8j (piloting). [From the seat](previews/hk09_splinter_pilot.jpg) · [The arm gun](previews/hk09_splinter.jpg) · [Yours](previews/splinter_ingame.jpg).
+
+- **See it at once:** the K-40 is on the weapon wheel, Special, last one. For the robot: test range, Pause → Hunter-Killer drill until it says HK-09, or Sandbox with the RK-8 (Mk II or III) and enemies → Robots.
+- **Buttons in the HK-09:** RT shards (hold), LT sights, **R3 punch**, **A quick step**, RB saw, B stomp, L3 sprint, LB out. The stomp was on LT and the saw also on R3.
+- **Please say:**
+  1. Is 9.2 m/s right, or too much on the docks and in the laundry? Does it stop where you want it to?
+  2. Can you get on a man with LT now? Is the pull too strong?
+  3. Is the punch crisp: does it land when you press it, and do they go far enough?
+  4. The K-40 against the RC-6: is there a reason to take each?
+  5. A hostile HK-09 now fires a burst of five. Fairer than the one slug, or worse?
+  6. Every new sound was made by script and nobody has listened to them yet.
+- Not measured on the phone. On paper the arm gun is 1,700 triangles more than the one it replaces (the HK-09 is about 39,700 armed); a man cut up by the K-40 uses the same skin shader as a man with a hole through him, so watch the frame rate with several of them on screen.
+
+- Notes from the owner:
+- Follow-ups:

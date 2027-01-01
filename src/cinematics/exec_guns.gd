@@ -85,7 +85,7 @@ static func _bolter(c: ExecContext) -> bool:
 
 
 static func _amr(c: ExecContext) -> bool:
-	return ExecKit.gun_id(c) in [&"kestrel", &"rail_carbine", &"fenrir", &"hati"] and not c.prone
+	return ExecKit.gun_id(c) in [&"kestrel", &"rail_carbine", &"splinter", &"fenrir", &"hati"] and not c.prone
 
 
 static func _m32(c: ExecContext) -> bool:

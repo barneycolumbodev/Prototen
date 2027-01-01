@@ -1,4 +1,5 @@
-"""HK-09's two weapons: a long gun and a headsman's wheel.
+"""HK-09's weapons: a shard gun and a headsman's wheel. (The long gun before it
+is still the HK-09F's.)
 
 Forearm coordinates as the game mounts them: x out to the robot's left, y back
 along the forearm (-Y is where the hand is), z up; the elbow is the origin.
@@ -9,6 +10,7 @@ between 340 and 680, the hinge at 411, the spindle at 631, the wheel's 154.
 from math import cos, pi, sin
 
 import numpy as np
+from mathutils import Matrix
 
 import garment
 import shop as s
@@ -164,6 +166,280 @@ def induction():
     turned((BORE, -690, 0), F, [(0, 9), (3, 9)], "window", 0.5, 24)
 
 
+# ------------------------------------------------------------------ the shard gun
+#
+# The K-40 Splinter's accelerator (raw_assets/weapons/splinter), as a crew puts
+# one on a machine: no stock, no grips, laid along the top of the forearm so the
+# arm comes up to the lens the way a man shoulders a rifle. The same open build:
+# raked vertebrae with the windings bare between them, two cans where a stock
+# would be, the blades standing in an open rack, four ground prongs.
+# What the game drives keeps its place (src/ai/hk09/armament.gd): the bore at
+# SX, SH; the lamps every PITCH from FIRST; the sight line 118 over the bore.
+
+SX, SH = 72, 146
+FIRST, PITCH = 232, 57
+COUNT = 5
+RAKE = 0.26
+SIGHT = 118
+
+
+def slab(a0, a1, w, h0, h1, mat, corner=4, x=0.0, edge=1.6, rake=0.0, w1=None):
+    """A block on the bore: from a0 to a1 along it, leaning `rake` into the shot."""
+    def ring_(a, w):
+        b = w / 2
+        r = min(corner, b * 0.9, (h1 - h0) * 0.45)
+        pts = [(-b + r, h0), (b - r, h0), (b, h0 + r), (b, h1 - r), (b - r, h1), (-b + r, h1), (-b, h1 - r), (-b, h0 + r)]
+        return [(SX + x + i, -(a + h * rake), SH + h) for i, h in pts]
+    skin([ring_(a0, w), ring_(a1, w1 or w)], mat, edge)
+
+
+def tablet(a, x, h, size, mat, edge=0.8, turn=0.0):
+    """A small block by its middle: size along the bore, across, up."""
+    box((SX + x, -a, SH + h), (size[1], size[0], size[2]), mat, edge, rot(turn, "X"))
+
+
+def post(pts, x, w, mat, edge=1.4):
+    """A flame-cut plate standing along the bore. pts: (forward, up) from the bore."""
+    lay = lambda q: [(SX + q, -a, SH + h) for a, h in pts]
+    skin([lay(x - w / 2), lay(x + w / 2)][:: 1], mat, edge)
+
+
+def stud(a, x, h, r=6.5, mat="joint"):
+    d = X if x > 0 else -X
+    if f.hi:
+        disk((SX + x, -a, SH + h), d, r, 3.4, mat, 0.6, 20)
+        disk((SX + x + (3 if x > 0 else -3), -a, SH + h), d, r * 0.55, 0.8, "void", 0.2, 6)
+
+
+def prong(stations, spin):
+    """Flat on the bore, ground to a chisel outside. a, near, far, half widths."""
+    c, n = cos(spin), sin(spin)
+    rows = []
+    for a, near, far, wide, top in stations:
+        knee = near + (far - near) * 0.42
+        rows.append([(SX + y * c - o * n, -a, SH + y * n + o * c) for y, o in ((-wide, near), (wide, near), (wide, knee), (top, far), (-top, far), (-wide, knee))])
+    skin(rows, "prong", 0.7)
+
+
+def cradle():
+    """Two forged straps off the forearm's own hard points, over the top of it."""
+    for a in (94, 345):
+        # The foot on the outboard hard point, the arch, and the saddle the gun lies in
+        box((92, -a, 6), (30, 58, 104), "joint", 3, IDENTITY, 12)
+        for h in (-34, 42):
+            nut((107, -a, h), X, 9)
+        skin([[(x, -(a + d), h) for x, h in ((84, 44), (110, 44), (116, 70), (106, 92), (40, 92), (34, 80), (80, 76))] for d in (-25, 25)], "black", 2.4)
+        box((SX, -a, 91), (86, 54, 13), "joint", 2)
+        for sx in (-1, 1):
+            nut((SX + sx * 34, -a - 16, 97), Z, 7)
+            nut((SX + sx * 34, -a + 16, 97), Z, 7)
+        # A hook under the inboard edge, so a shot can't lift it
+        skin([[(x, -(a + d), h) for x, h in ((34, 92), (44, 92), (44, 76), (24, 66), (16, 71), (30, 80))] for d in (-17, 17)], "black", 1.6)
+    # The key it recoils along
+    box((SX, -215, 96), (30, 420, 8), "steel", 1.4)
+    for sx in (-1, 1):
+        cyl((SX + sx * 27, 20, 99), (SX + sx * 27, -130, 99), 8, "chrome", 0.8, 18)
+    # What it draws comes up out of the elbow, tied down, sheathed where it bends
+    hose([(52, 62, -24), (30, 96, 30), (40, 92, 82), (SX - 14, 62, 108), (SX - 16, 10, 108)], 12, "rubber", 22)
+    hose([(66, 58, -40), (76, 112, 10), (84, 110, 74), (SX + 14, 66, 110), (SX + 16, 10, 110)], 10, "cable", 26)
+    for p, d in (((31, 95, 34), Z), ((79, 112, 40), Z)):
+        clamp(p, d, 13, 9, "steel")
+
+
+def carbine():
+    # One billet, cheek plates bolted over it, the supply bus running past their windows
+    slab(-172, 196, 60, -40, 40, "bareplate", 7, edge=2.0)
+    away = s.inside((SX, -10, SH))
+    for sx in (-1, 1):
+        surf = field(lambda a, b, sx=sx: (np.full(np.shape(a), SX + sx * 30.0), -np.asarray(a, float), SH + np.asarray(b, float)))
+        honed([(-178, 30), (-166, 40), (34, 40), (56, 26), (56, -26), (36, -46), (-120, -46), (-178, -14)], surf, 9, 6, "gunplate", away, keen=lambda a, b: b > 34)
+        for a in (-132, -88, -44):
+            pts = [(a - 16, -4), (a + 10, -4), (a + 20, 23), (a - 6, 23)]
+            lay = lambda d, pts=pts, sx=sx: [(SX + sx * (39.2 + d), -q, SH + h) for q, h in pts]
+            skin([lay(0), lay(0.8)], "void", 0)
+            tablet(a + 2, sx * 39.6, 9, (22, 3, 10), "copper", 0.6)
+        for a, h in ((-160, 26), (-160, -8), (-104, -35), (6, -36), (40, 16)):
+            stud(a, sx * 39, h)
+        # Trunnion: takes the sight, the first stage and the shot
+        slab(58, 196, 18, -42, 54, "bareplate", 5, sx * 36, 1.8)
+        tablet(84, sx * 46.5, -6, (22, 6, 26), "varnish", 1.0)
+        tablet(116, sx * 47, -7, (70, 5, 11), "copper", 0.8)
+        for a, h in ((84, 1), (84, -13), (143, -7)):
+            stud(a, sx * 50, h, 5)
+        for a, h in ((108, -32), (172, -32)):
+            stud(a, sx * 45, h, 7.5, "steel")
+        hose([(SX + sx * 30, 196, SH - 16), (SX + sx * 46, 164, SH - 26), (SX + sx * 48, 90, SH - 30), (SX + sx * 47, 0, SH - 22), (SX + sx * 49, -90, SH - 24), (SX + sx * 46, -190, SH - 20)], 6.5, "cable", 0)
+        # The feed dogs' slideway, and the can behind
+        slab(-96, 30, 6, 23, 33, "void", 1, sx * 39)
+        for a0, a1, r, m in ((-296, -190, 25, "can"), (-304, -290, 26, "varnish"), (-196, -182, 26, "varnish")):
+            cyl((SX + sx * 27, -a0, SH - 2), (SX + sx * 27, -a1, SH - 2), r, m, 1.8, 36)
+        for a in (-272, -216):
+            clamp((SX + sx * 27, -a, SH - 2), Y, 26, 9, "steel")
+        for a in (-250, -243, -236):
+            ring((SX + sx * 27, -a, SH - 2), F, 25.8, 24, 2.4, "joint", 0.4)
+        nut((SX + sx * 27, 304, SH - 2), Y, 9, mat="brass")
+    tablet(-314, 0, -2, (6, 66, 12), "copper", 1)
+    slab(-306, -176, 26, 20, 34, "gunplate", 4)
+    s.louvres((SX, 173, SH + 8), 44, 26, 4, "joint", "void", rot(180, "Z"))
+    accelerator()
+    rack()
+    gate()
+    letters()
+
+
+def accelerator():
+    end = FIRST + PITCH * COUNT
+    for h in (-1, 1):
+        slab(190, end + 44, 26, 12 * h - 5, 12 * h + 5, "copper", 1, edge=0.6)
+        slab(190, end + 30, 38, 22 * h - 4, 22 * h + 4, "ceramic", 1, edge=0.6)
+    slab(196, end - 44, 56, -56, -40, "gunplate", 7)
+    for i in range(COUNT):
+        a = FIRST + PITCH * i
+        # A vertebra leans into the shot; between two, the winding
+        slab(a - 12, a + 12, 90, -46, 48, "bareplate", 15, edge=1.8, rake=RAKE)
+        slab(a - 13, a + 13, 58, 40, 52, "joint", 4, edge=1.2, rake=RAKE)
+        for sx in (-1, 1):
+            post([(a - 15, -30), (a + 3, -30), (a + 14, 30), (a - 4, 30)], sx * 47, 8, "gunplate", 1.3)
+            stud(a - 5, sx * 51, -20, 6)
+            stud(a + 5, sx * 51, 20, 6)
+            tablet(a, sx * 50.6, 0, (17, 2.4, 10), "void", 0.4)
+        for sx in (-1, 1):  # the dorsal blades
+            post([(a - 20, 51), (a + 20, 51), (a + 32, 74), (a + 14, 74), (a - 12, 58)], sx * 15, 4.5, "prong", 0.9)
+        tablet(a, 0, 54, (30, 34, 5), "joint", 0.8)
+        if i < COUNT - 1:
+            winding(a + PITCH / 2, 11)
+    winding(FIRST - 27, 7)
+    for sx in (-1, 1):
+        tube([(SX + sx * 24, -(FIRST - 8), SH + 55), (SX + sx * 24, -(end - 30), SH + 55)], 3.4, "steel", 10)
+    # The collar, and four prongs the blade leaves between with the field still on it
+    slab(end - 28, end + 4, 94, -52, 54, "gunplate", 17, edge=2.0, rake=RAKE)
+    for sx in (-1, 1):
+        for h in (-33, 33):
+            stud(end - 12 + h * RAKE, sx * 47, h, 8.5, "steel")
+            tablet(end + 9, sx * 20, h * 1.15, (12, 13, 13), "steel", 1.4)
+    prong([(end - 8, 8, 40, 20, 13), (end + 18, 8, 37, 20, 11), (end + 62, 8, 26, 15.5, 7), (end + 112, 8.5, 11, 4, 2)], 0)
+    prong([(end - 8, 8, 40, 20, 13), (end + 16, 8, 36, 20, 11), (end + 50, 8, 25, 15.5, 7), (end + 92, 8.5, 11, 4, 2)], pi)
+    for sx in (-1, 1):
+        prong([(end - 8, 24, 44, 13, 7), (end + 12, 24, 41, 13, 6.5), (end + 40, 25, 34, 9, 4), (end + 64, 26, 28.5, 2.6, 1.2)], -sx * pi / 2)
+
+
+def winding(a, n):
+    """Bare copper strip on edge round a varnished former."""
+    step = 2.9
+    w = n * step
+    slab(a - w / 2 - 1, a + w / 2 + 1, 66, -32, 34, "varnish", 11, edge=0.8, rake=RAKE)
+    if f.hi:
+        for k in range(n):
+            at_ = a + (k - (n - 1) / 2) * step
+            slab(at_ - 1.05, at_ + 1.05, 77, -38, 40, "winding", 15, edge=0.5, rake=RAKE)
+    else:
+        slab(a - w / 2, a + w / 2, 77, -38, 40, "winding", 15, rake=RAKE)
+
+
+RACK = (-252, 44)
+
+
+def rack():
+    """The open magazine: walls, straps and a rake. The blades are made apart (`blades`)."""
+    a0, a1 = RACK
+    slab(a0, a1, 64, 40, 54, "gunplate", 3)
+    for sx in (-1, 1):
+        post([(a0, 52), (a1, 52), (a1, 84), (-16, 84), (-28, 76), (a0 + 20, 76), (a0, 86)], sx * 29, 5, "bareplate", 1.1)
+        for a in range(-214, -40, 38):
+            tablet(a, sx * 32, 64, (26, 2, 9), "void", 0.3, 24)
+        tablet((a0 - 20) / 2, sx * 25, 76, (a0 * -1 - 20, 7, 3), "bareplate", 0.8)
+    slab(-20, a1, 66, 54, 90, "bareplate", 6, edge=1.5)
+    slab(-20, a1 + 2, 42, 88, 95, "gunplate", 2)
+    if f.hi:
+        for a in (-8, 3, 14, 25, 36):
+            for sx in (-1, 1):
+                tablet(a, sx * 33, 71, (4.6, 3.4, 26), "gunplate", 0.6, 17)
+    slab(a0 - 12, a0 + 22, 68, 40, 90, "gunplate", 7, edge=1.6)
+    stud(a0 + 6, 34, 66, 6)
+    stud(a0 + 6, -34, 66, 6)
+    for a in (-186, -112, -38):
+        tablet(a, 0, 88, (7, 56, 2.6), "bareplate", 0.6)
+        for sx in (-1, 1):
+            tablet(a, sx * 29, 82, (7, 5, 13), "bareplate", 0.6)
+    tablet(-116, 0, 56.5, (230, 46, 1.4), "void", 0)
+
+
+def gate():
+    """The sight: two blades and a pane, no roof. A man crossing it is never hidden."""
+    for sx in (-1, 1):
+        # They lean into the shot like everything else on it
+        wing = [(58, 48), (150, 48), (163, 84), (174, 134), (168, 146), (136, 146), (110, 112), (80, 86), (58, 76)]
+        post(wing, sx * 43, 9, "bareplate", 2.0)
+        post([(64, 54), (104, 54), (108, 84), (136, 118), (158, 118), (163, 139), (139, 139), (114, 106), (84, 80), (64, 71)], sx * 48.4, 2.6, "gunplate", 0.8)
+        post([(114, 62), (142, 62), (154, 110), (138, 110), (116, 82)], sx * 48.0, 1.6, "void", 0.2)
+        tablet(136, sx * 49.0, 86, (4, 2.4, 46), "copper", 0.5, -13)
+        stud(80, sx * 49.6, 64, 6, "steel")
+        # The dark inner cheek, the last thing the eye sees of it
+        post([(106, 98), (152, 98), (160, 136), (156, 143), (140, 143), (112, 110)], sx * 37.6, 2.4, "rubber", 0.5)
+        tablet(118, sx * 38.4, 118, (1.8, 2.6, 18), "ceramic", 0, -40)
+    slab(62, 154, 82, 48, 88, "gunplate", 6, edge=1.7)
+    slab(66, 150, 56, 86, 97, "bareplate", 4, edge=1.2)
+    tablet(94, 0, 97.6, (26, 26, 2), "void", 0.3)
+    tablet(61.5, 0, 91, (3, 50, 10), "void", 0.5)
+
+
+def letters():
+    """Struck by hand into the bare plate, where nobody could miss it."""
+    for sx, key in ((1, "struck"), (-1, "strucker")):
+        surf = field(lambda a, b, sx=sx: (np.full(np.shape(a), SX + sx * 45.0), np.asarray(a, float) * sx, SH + np.asarray(b, float)))
+        at_ = -(sx * 132)
+        honed([(at_ - 46, 8), (at_ + 46, 8), (at_ + 46, 46), (at_ - 46, 46)], surf, 1.0, 0.8, key, s.inside((SX, -132, SH)), keen=lambda a, b: False)
+
+
+def lamps():
+    """What the coil shader lights, in the order the shot runs."""
+    for i in range(COUNT):
+        for sx in (-1, 1):
+            tablet(FIRST + PITCH * i, sx * 51.9, 0, (12, 1.4, 5), "window", 0.3)
+    for i in range(COUNT):
+        tablet(59.6, 18 - 9 * i, 91, (1.2, 6.6, 4.4), "window", 0.2)
+
+
+def dogs():
+    """They snatch the next blade down, four hundred times a minute."""
+    for sx in (-1, 1):
+        slab(-92, 20, 7, 24, 32, "prong", 1.4, sx * 42, 1.0)
+        post([(18, 20), (40, 20), (40, 48), (28, 54), (18, 40)], sx * 42, 6, "prong", 1.0)
+
+
+BLADES, RANK = 40, 5.6
+
+
+def blades():
+    """Unbaked, one mesh: UV.x is the blade's place from the front, plus .25 or .75 by face."""
+    import bmesh
+    import bpy
+    from math import radians
+
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    lean = radians(27)
+    along, up = V((0, -cos(lean), sin(lean))), V((0, sin(lean), cos(lean)))
+    for i in range(BLADES):
+        root = V((SX + (11 if i % 2 else -11), (27 + i * RANK) + 6, SH + 58))
+        mid = root + along * 13
+        ring_ = [mid + up * 1.5, mid + V((9.4, 0, 0)), mid - up * 1.5, mid - V((9.4, 0, 0))]
+        vs = [bm.verts.new(p * 0.001) for p in (*ring_, root + along * 38, root)]
+        for k in range(4):
+            n = (k + 1) % 4
+            for tri, shade in (((vs[k], vs[n], vs[4]), 0.25), ((vs[n], vs[k], vs[5]), 0.75)):
+                q = bm.faces.new(tri)
+                for c in q.loops:
+                    c[uv].uv = (i + shade, 0.5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("Blades")
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("Blades", me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
 # ------------------------------------------------------------------ the wheel
 
 HUB = (-154, 411)
@@ -258,6 +534,12 @@ GUN = {
     "Rail": dict(make=rail),
     "Induction": dict(make=induction, parent="Rail"),
 }
+SPLINTER = {
+    "Cradle": dict(make=cradle),
+    "Carbine": dict(make=carbine, parent="Cradle"),
+    "Induction": dict(make=lamps, parent="Carbine"),
+    "Dogs": dict(make=dogs, parent="Carbine"),
+}
 SAW = {
     "Cassette": dict(make=cassette),
     "Hinge": dict(make=fork, pivot=(-154, -411, 0), parent="Cassette"),
@@ -271,3 +553,17 @@ def both():
         for name, part in kit.items():
             f.hold(name, m)
             part["make"]()
+
+
+def raised():
+    """The shard gun on its arm, as the kit frame has it, for a look."""
+    import body
+
+    turn = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, -1, 0, 0), (0, 0, 0, 1)))  # hanging down to reaching forward
+    was, body.rot = body.rot, lambda d, axis: turn if axis == "X" else IDENTITY
+    s.on(1)
+    body.forearm(1, ".L", V((0, 0, 1000)))
+    body.rot = was
+    for name, part in SPLINTER.items():
+        f.hold(name, s.shift(0, 0, 1000))
+        part["make"]()

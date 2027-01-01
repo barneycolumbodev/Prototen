@@ -147,6 +147,8 @@ var _cut_left: Dictionary[StringName, float] = {}
 ## forearm it's one arrival at the wrist, not two.
 var _cut_shot: Dictionary[StringName, int] = {}
 var _cut_total: Dictionary[StringName, float] = {}
+## Splinters that have gone in near each joint (ShardData).
+var _slices: Dictionary[StringName, int] = {}
 var _torso_volley: float = 0.0
 var _torso_total: float = 0.0
 var _tear_hits: int = 0
@@ -1821,11 +1823,15 @@ func _alerted_by(shooter: Node) -> void:
 
 func _record_injury(zone: StringName, part: HitboxPart, hit: BallisticHit) -> void:
 	var through := hit.result == BallisticHit.Result.PENETRATED
+	var shard: ShardData = hit.weapon.shard if hit.weapon else null
 	var mask := hit.tissues
 	injured_tissues |= mask
 	var rate := WoundTrack.bleed_rate(injured_tissues, Gore.config)
 	if through:
 		rate = maxf(rate, minf(bleed_dps + 1.5, 6.0))
+	if shard:
+		# Every slit stays open, and they add up.
+		rate = maxf(rate, minf(bleed_dps + shard.bleed_per_cut, shard.bleed_max))
 	if rate > bleed_dps:
 		bleed_dps = rate
 		_bleed_zone = zone
@@ -1867,6 +1873,9 @@ func _record_injury(zone: StringName, part: HitboxPart, hit: BallisticHit) -> vo
 		b.minor = true
 		b.time = Gore.config.spurt_time
 		b.strength = clampf(0.3 + hit.deposited() * 0.0004, 0.3, 0.62)
+		if shard:
+			b.strength = shard.spurt
+			b.time = shard.spurt_time
 	b.local_point = part.to_local(hit.exit_point if through else hit.point)
 	var axis := hit.direction if through else -hit.direction
 	var normal := hit.exit_normal if through else hit.normal
@@ -1994,6 +2003,8 @@ func _try_sever(zone: StringName, hit: BallisticHit) -> bool:
 	if not Gore.is_maximum() or body.gibbed or zone in Dismemberment.TORSO or (boss and not boss.executed):
 		return false
 	var cfg: GoreConfig = Gore.config
+	if hit.weapon and hit.weapon.shard:
+		return _slice(hit.weapon.shard, zone, hit)
 	var type: DamageInfo.Type = hit.damage.type if hit.damage else DamageInfo.Type.BALLISTIC
 	var pick: Array = Dismemberment.nearest_cut(cfg, zone, hit.point, body.cut_points(zone), body.severed)
 	var seg: StringName = pick[0]
@@ -2018,6 +2029,20 @@ func _try_sever(zone: StringName, hit: BallisticHit) -> bool:
 	var speed: float = Dismemberment.fling_speed(cfg, volley)
 	var v_out: Vector3 = hit.direction * speed + Vector3.UP * minf(1.5 + speed * 0.15, 3.0)
 	return sever(seg, v_out, destroy, hit, zone)
+
+
+## A splinter near a joint: enough of them and it comes away clean. Energy has
+## nothing to do with it, so nothing is ever broken up.
+func _slice(shard: ShardData, zone: StringName, hit: BallisticHit) -> bool:
+	var pick: Array = Dismemberment.nearest_cut(Gore.config, zone, hit.point, body.cut_points(zone), body.severed)
+	var seg: StringName = pick[0]
+	var near: float = pick[1]
+	if seg == &"" or near < shard.joint_share:
+		return false
+	_slices[seg] = _slices.get(seg, 0) + 1
+	if _slices[seg] < shard.cuts_to_sever(seg):
+		return false
+	return sever(seg, hit.direction * shard.part_speed + Vector3.UP * 1.5, false, hit, zone)
 
 
 ## Cuts `seg` off (and what's on it) and makes the man react. Also used by
@@ -2550,6 +2575,8 @@ func _try_burst(zone: StringName, hit: BallisticHit) -> bool:
 	var v: float = Dismemberment.violence(cfg, hit.deposited(), hit.energy_in, type)
 	var gun: WeaponData = hit.weapon
 	var rail := gun != null and gun.gore_style == &"rail"
+	if gun and gun.shard:
+		return false  # cut open, not blown open
 	# The HK-09 carries the torso away intact. The RC-6 still counts
 	# toward the same lethal thresholds it had before the throw.
 	if gun and gun.kill_throw != Vector2.ZERO and not rail:

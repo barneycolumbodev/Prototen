@@ -155,6 +155,9 @@ var arrow: ArrowData
 ## flies, sticks, pools and burns is in the FuelData. D-pad up shuts the
 ## igniter: the fuel leaves unlit until LT (the front grip's lever) lights it.
 @export var fuel: FuelData
+## Fires tungsten splinters (docs/design.md §4.22): an ordinary Ballistics round
+## that cuts. How it opens a man, bleeds him and takes him apart is in here.
+@export var shard: ShardData
 ## The two grip levers (rig nodes "valve_lever", "igniter_lever"): where each
 ## hinges (weapon space) and how far a hand pulls it in.
 @export var valve_hinge: Vector3 = Vector3.ZERO
@@ -287,7 +290,7 @@ var arrow: ArrowData
 
 @export_group("Ballistics")
 ## Metres per second at the muzzle (SS190 from a 4.8" barrel with can ≈ 650).
-@export_range(50.0, 3500.0) var muzzle_velocity: float = 650.0
+@export_range(50.0, 5000.0) var muzzle_velocity: float = 650.0
 @export_range(0.1, 50.0) var bullet_mass_g: float = 2.0
 ## Air drag: speed falls as v(x) = v0 * e^(-k x). 0.0015/m ≈ 14 % lost over 100 m.
 @export_range(0.0, 0.05) var drag_per_m: float = 0.0015
@@ -351,6 +354,9 @@ var arrow: ArrowData
 ## `mag_arc_center` (weapon space; the magazine's curve).
 @export var mag_arc_center: Vector3 = Vector3.ZERO
 @export_range(-5.0, 5.0) var mag_follower_step_deg: float = 0.0
+## A straight magazine instead (the Splinter's open one): metres the follower
+## moves for each round gone, weapon space.
+@export var mag_follower_step: Vector3 = Vector3.ZERO
 
 @export_group("Damage")
 ## Damage per joule the round leaves inside a body.
@@ -374,7 +380,7 @@ var arrow: ArrowData
 @export_range(0.0, 10.0) var kill_pitch := 0.0
 
 ## Gore.special_hit: "gauss" for electrocution, "rail" for a kinetic
-## through-wound. Empty keeps the standard sprays.
+## through-wound, "shard" for a cut (needs `shard`). Empty keeps the standard sprays.
 @export var gore_style: StringName = &""
 
 @export_group("Capacitor and heat")

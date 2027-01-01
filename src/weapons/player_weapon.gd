@@ -149,6 +149,7 @@ const CHAMBER_SPENT: int = 2
 	preload("res://data/weapons/kestrel.tres"),
 	preload("res://data/weapons/flamethrower.tres"),
 	preload("res://data/weapons/ironstave.tres"),
+	preload("res://data/weapons/splinter.tres"),
 ]
 @export var rig_paths: Array[NodePath] = [^"../Head/Camera3D/Viewmodel", ^"../Head/Camera3D/ViewmodelMG42",
 		^"../Head/Camera3D/ViewmodelMossberg", ^"../Head/Camera3D/ViewmodelRail", ^"../Head/Camera3D/ViewmodelM14",
@@ -157,7 +158,8 @@ const CHAMBER_SPENT: int = 2
 		^"../Head/Camera3D/ViewmodelAUG", ^"../Head/Camera3D/ViewmodelSPAS12", ^"../Head/Camera3D/ViewmodelMagnum",
 		^"../Head/Camera3D/ViewmodelMP40", ^"../Head/Camera3D/ViewmodelBolter",
 		^"../Head/Camera3D/ViewmodelFenrir", ^"../Head/Camera3D/ViewmodelKestrel",
-		^"../Head/Camera3D/ViewmodelFlamethrower", ^"../Head/Camera3D/ViewmodelIronstave"]
+		^"../Head/Camera3D/ViewmodelFlamethrower", ^"../Head/Camera3D/ViewmodelIronstave",
+		^"../Head/Camera3D/ViewmodelSplinter"]
 ## The Fenrir's other build, the Hati (WeaponData.variant).
 @export var variant_rig_path: NodePath = ^"../Head/Camera3D/ViewmodelHati"
 @export var input_enabled: bool = true
@@ -2110,7 +2112,7 @@ func _process(delta: float) -> void:
 		s.rig.set_optic(false)
 		s.rig.set_shell_color(d.hull_color)
 	if s.rig.has_part(&"mag_rounds"):
-		s.rig.set_mag_rounds(_rounds_in_view(), d.magazine_size, d.mag_arc_center, d.mag_follower_step_deg)
+		s.rig.set_mag_rounds(_rounds_in_view(), d.magazine_size, d.mag_arc_center, d.mag_follower_step_deg, d.mag_follower_step)
 	if not is_zero_approx(d.cover_open_deg):
 		var cover: float = s.rig.reload_motion.cover_open(gun)
 		s.rig.set_cover_open(cover * d.cover_open_deg, d.cover_hinge)

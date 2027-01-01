@@ -768,6 +768,9 @@ func _on_hit(hit: BallisticHit) -> void:
 	if hit.weapon.gore_style == &"rail" and hit.surface.is_flesh and hit.result == BallisticHit.Result.PENETRATED:
 		sound = &"rail_punch"
 		vol -= 6.0  # Several pass-throughs can land under one muzzle crack.
+	elif hit.weapon.shard and hit.surface.is_flesh:
+		sound = &"splinter_cut"
+		vol -= 3.0
 	if sound == &"impact_steel" and _rings(hit.point):
 		sound = &"impact_steel_ring"
 	play_at(sound, hit.point, vol)

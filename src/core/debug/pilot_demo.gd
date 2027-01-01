@@ -8,15 +8,17 @@ extends Node
 
 const AIR: Array[String] = ["air_hover", "air_forward", "air_left", "air_right", "air_back", "air_turn", "air_down",
 		"air_up", "air_climb", "air_dive", "air_fire", "air_rapid", "air_hold", "air_hold2", "air_salvo", "air_salvo2"]
-const GROUND: Array[String] = ["gnd_stand", "gnd_walk", "gnd_turn", "gnd_down", "gnd_fire", "gnd_saw", "gnd_saw2", "gnd_saw3", "gnd_ram", "gnd_stomp"]
+const GROUND: Array[String] = ["gnd_stand", "gnd_walk", "gnd_turn", "gnd_down", "gnd_fire", "gnd_sights", "gnd_sights2",
+		"gnd_cocked", "gnd_punch", "gnd_punch2", "gnd_step", "gnd_saw", "gnd_saw2", "gnd_saw3", "gnd_ram", "gnd_stomp"]
 const HEAVY: Array[String] = ["hvy_stand", "hvy_turn", "hvy_down", "hvy_sweep", "hvy_sweep2", "hvy_sweep3", "hvy_fire", "hvy_slam"]
 const HELD: Array[StringName] = [&"move_forward", &"move_back", &"move_left", &"move_right", &"jump", &"slide",
-		&"sprint", &"aim", &"fire", &"clinch"]
+		&"sprint", &"aim", &"fire", &"clinch", &"melee"]
 
 var room: TestRoom
 var folder: String = ""
 var _robot: HunterKiller
 var _team: Squad
+var _men: Array[Enemy] = []
 
 
 func _ready() -> void:
@@ -42,6 +44,7 @@ func _run() -> void:
 		man.global_position = at
 		man.health = 100000.0
 		man.set_physics_process(false)
+		_men.append(man)
 	var only: String = folder.get_slice(":", 1) if ":" in folder else ""
 	folder = folder.get_slice(":", 0)
 	for step: String in AIR + GROUND + HEAVY:
@@ -85,8 +88,23 @@ func _take(step: String) -> void:
 			_look(0.0, -0.4)
 			await _ticks(3)
 			await _hold([&"sprint"], 14)
-		"air_fire", "gnd_fire":
+		"air_fire":
 			await _hold([&"fire"], 3)
+		"gnd_fire":
+			await _hold([&"fire"], 30)
+		"gnd_sights":
+			_sight_on(_men[0])
+			await _hold([&"aim"], 20)
+		"gnd_sights2":
+			_sight_on(_men[0])
+			await _hold([&"aim", &"fire"], 32)
+		"gnd_cocked", "gnd_punch", "gnd_punch2":
+			_men[1].global_position = Vector3(0.2, 0, 7.6)
+			await _ticks(3)
+			var beats: Dictionary[String, int] = {"gnd_cocked": 5, "gnd_punch": 8, "gnd_punch2": 14}
+			await _hold([&"melee"], beats[step])
+		"gnd_step":
+			await _hold([&"move_left", &"jump"], 7)
 		"air_rapid":
 			await _hold([&"fire", &"move_left"], 48)
 		"air_hold", "air_hold2":
@@ -103,8 +121,10 @@ func _take(step: String) -> void:
 		"gnd_saw", "hvy_sweep":
 			await _hold([&"clinch"], 28)
 		"gnd_ram":
-			await _hold([&"sprint"], 72)
-		"gnd_stomp", "hvy_slam":
+			await _hold([&"move_forward", &"sprint"], 24)
+		"gnd_stomp":
+			await _hold([&"slide"], 16)
+		"hvy_slam":
 			await _hold([&"aim"], 24)
 	await _shot(step)
 	for action: StringName in HELD:
@@ -114,6 +134,12 @@ func _take(step: String) -> void:
 	Ballistics.clear()
 	BoltRounds.get_for(room).clear()
 	await _ticks(4)
+
+
+## The dot on his chest, from wherever the scanner is.
+func _sight_on(man: Enemy) -> void:
+	var way := room.player.camera().global_position.direction_to(man.body.chest_position())
+	_look(atan2(-way.x, -way.z), asin(way.y))
 
 
 func _look(yaw: float, pitch: float) -> void:

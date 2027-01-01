@@ -83,7 +83,7 @@ func test_lost_lock_costs_nothing_then_mark_two_drives_the_actual_cannon() -> vo
 	Input.action_press(&"fire")
 	await wait_physics_frames(12)
 	assert_false(man.alive)
-	assert_gt(bot._cooldown, 0.0)
+	assert_lt((bot as Executioner).rack, 40.0, "the arm gun has spent blades")
 	Input.action_press(&"active_use")
 	await wait_physics_frames(4)
 	assert_null(player.piloting)

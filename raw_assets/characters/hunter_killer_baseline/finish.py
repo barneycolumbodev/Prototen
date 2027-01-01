@@ -17,6 +17,12 @@ TABLE = {
     "mask": dict(kind="black", color="2c2f32", metal=0.88, rough=0.38, rust=0.34, rub=0.6, hits=0.30, beat=0.6),
     "ground": dict(kind="ground", color="8b8f91", metal=1.0, rough=0.30),
     "gunplate": dict(kind="black", color="2a2c2e", metal=0.80, rough=0.44, rust=0.5, rub=0.8, hits=0.25, beat=0.5),
+    # The shard gun: nobody painted it. Plain plate, browned copper, tungsten run hot
+    "bareplate": dict(kind="bare", color="5b5f62", metal=0.94, rough=0.37, grime=0.75),
+    "prong": dict(kind="bare", color="6d6a66", metal=1.0, rough=0.24, grime=0.25),
+    "winding": dict(kind="bare", color="7a3c20", metal=0.95, rough=0.33, grime=0.45),
+    "varnish": dict(kind="plain", color="2a120a", metal=0.0, rough=0.42),
+    "ceramic": dict(kind="plain", color="7d776b", metal=0.0, rough=0.55),
     "can": dict(kind="paint", skin="sheet", color="1f2224", metal=0.3, rough=0.42, chips=0.18, streak=0.2, dust=0.25, primer="303337", under="7d7f80", fade=0.2, faded="2c2f31"),
     "wheel": dict(kind="ground", color="a9adad", metal=1.0, rough=0.24, left=0.2),
     "window": dict(kind="plain", color="170a06", metal=0.1, rough=0.3, bump=0),

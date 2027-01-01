@@ -24,6 +24,10 @@ def run(sc, args):
 
 
 def weapons(sc, args, only=()):
-    for stem, parts in (("rail_cannon", arms.GUN), ("folding_saw", arms.SAW)):
+    for stem, parts in (("rail_cannon", arms.GUN), ("folding_saw", arms.SAW), ("splinter_arm", arms.SPLINTER)):
         if not only or stem in only:
-            bake.weapon(sc, args, stem, parts, finish.look, marked={"breech": 1.4})
+            # The pilot has the shard gun right in front of him
+            bake.weapon(sc, args, stem, parts, finish.look, marked={"breech": 1.4, "struck": 1.3, "strucker": 1.3}, size=2048 if stem == "splinter_arm" else 1024)
+    if not only or "splinter_arm" in only:
+        # What the game shades itself: the blades left in the rack
+        bake.export(args.out / "splinter_arm_blades.glb", [arms.blades()], False)

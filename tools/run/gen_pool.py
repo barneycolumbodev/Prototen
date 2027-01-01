@@ -33,6 +33,7 @@ POOL = [
     (W, "mg42", ["heavy"], 0.9, 4, False, "1,200 rpm of 7.62 mm from a 150-round box. Loose from the hip, slows you down.", {}, {}),
     (W, "m32", ["heavy", "tech"], 0.8, 5, False, "Six 40 mm grenades. Lase a wall with LT and they burst over the men behind it.", {}, {}),
     (W, "rail_carbine", ["precision", "tech"], 0.7, 7, False, "A personal railgun. Any torso hit kills; the slug goes on through walls and men.", {}, {}),
+    (W, "splinter", ["mobility", "tech", "close"], 0.8, 5, False, "K-40 trials carbine, a railgun cut short. 400 tungsten splinters a minute, each one a cut that doesn't close. Two in the same arm and it comes off.", {}, {}),
     (W, "governor", ["precision", "heavy"], 0.9, 3, False, "The Governor: a .45-70 lever action. Seven rounds that throw men off their feet; work the lever between shots.", {}, {}),
     (W, "aug", ["precision", "mobility"], 1.0, 2, False, "Steyr AUG: 5.56 mm bullpup with a 1.5x scope. Squeeze for single shots, pull through for automatic.", {}, {}),
     (W, "spas12", ["close", "heavy"], 1.0, 2, False, "SPAS-12, pump only: buckshot and nothing else, but more of it. Slower than the Mossberg, harder, further and tighter.", {}, {}),
@@ -192,7 +193,7 @@ DOCTRINES = [
      ["sd3_shrike_drone", "ad2_arc_projector", "cw7_crosswire", "ps2_acoustic_lure"], "tech", "precision",
      ["rk8_requisition_key", "fb1_fuel_bladder", "cw7_crosswire", "ps2_acoustic_lure", "sb2_spinal_bus",
       "fc1_fire_control", "cb4_cryo_baffle", "ad2_arc_projector", "sv3_salvage_optics"],
-     ["aug", "slagger", "m32", "rail_carbine"], (0.66, 0.56, 1.0, 1.0)),
+     ["aug", "slagger", "splinter", "rail_carbine"], (0.66, 0.56, 1.0, 1.0)),
 ]
 
 STARTER_WEAPONS = ["pistol_57", "mp5", "mossberg500"]
