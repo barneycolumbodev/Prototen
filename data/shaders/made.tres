@@ -2124,6 +2124,9 @@ shader = ExtResource("94_gjqns")
 shader_parameter/rounds = null
 shader_parameter/brass = null
 shader_parameter/copper = null
+shader_parameter/blades = null
+shader_parameter/ground = null
+shader_parameter/rack_depth = null
 
 [sub_resource type="ShaderMaterial" id="m9178ddd52b"]
 render_priority = 0
@@ -2140,7 +2143,9 @@ shader = ExtResource("96_kmxij")
 shader_parameter/aperture = null
 shader_parameter/projected = null
 shader_parameter/triangle = null
-shader_parameter/ring = null
+shader_parameter/shards = null
+shader_parameter/kick = null
+shader_parameter/enemy = null
 shader_parameter/aim = null
 shader_parameter/ink = null
 

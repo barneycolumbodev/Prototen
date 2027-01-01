@@ -309,12 +309,26 @@ def bake_maps(high, low, materials, size, out_dir, spread=0.0, cage=0.0009, ray=
 
 
 def bake_finished(high, low, materials, size, tex_dir, prefix, finish_py, maps, spread=0.0, cage=0.0012, ray=0.004,
-                  log=print, emission=True):
+                  log=print, emission=True, shape_py=""):
     """In place of bake_textures() for a gun with its own finish.py: bakes the maps into `maps`, runs the finish over
     them with the system Python (NumPy, SciPy, Pillow) and returns the same {key: image}. The maps stay, so the
-    finish can be changed and run again on its own in about a minute (.claude/skills/graphize)."""
+    finish can be changed and run again on its own in about a minute (.claude/skills/graphize). With `shape_py`, the
+    build script, maps it already baked at this size are used again for as long as the script is unchanged."""
+    import hashlib
     import subprocess
-    bake_maps(high, low, materials, size, maps, spread, cage, ray, log)
+    key, stamp = "", os.path.join(maps, "baked_from.txt")
+    if shape_py:
+        with open(shape_py, "rb") as f:
+            key = f"{hashlib.sha256(f.read()).hexdigest()} {size}"
+    if key and os.path.exists(stamp) and open(stamp).read() == key:
+        log("maps: the shape hasn't changed, using", maps)
+    else:
+        if os.path.exists(stamp):
+            os.remove(stamp)
+        bake_maps(high, low, materials, size, maps, spread, cage, ray, log)
+        if key:
+            with open(stamp, "w") as f:
+                f.write(key)
     subprocess.run(["python3", finish_py, "--maps", maps, "--out", tex_dir], check=True)
     channels = ["basecolor", "orm", "normal"]
     if emission:

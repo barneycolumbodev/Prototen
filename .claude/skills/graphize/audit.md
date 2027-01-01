@@ -20,9 +20,18 @@ The owner called out the revolver on 2026-12-28. The review covered 26 held weap
 | – | [Lance](../../../docs/previews/rail_carbine_graphized.jpg) `rail_carbine` | **Done** | Replaced the tube, clamps and separate reticle mesh with a reflex built into the receiver. Kept the heat tint and the red point. | Swept guards, copper power runs and an open top. |
 | – | [MP5/SD-L](../../../docs/previews/mp5_graphized.jpg) `mp5` | **Done** | Separated the enamel, phosphated hardware and suppressor finish. Set four screws into the optic and marked the sight drum. | Dark stamped steel, clean coated glass and fine turning lines. |
 | – | [Governor](../../../docs/previews/governor_graphized.jpg) `governor` | **Done** | Polished the bluing lengthwise and gave the barrel a turned finish. Cut the hammer grooves, slotted the plugs and sealed the stock cut. | Dark bluing over steel, oiled bolt and stippled black polymer. |
+| – | [K-40 Splinter](../../../docs/previews/splinter_graphized.jpg) `splinter` | **Done** | Rebuilt the toy parts as real ones (the owner asked by name, 2027-01-01): laminated stacks, screw-terminal capacitors, a bolted bus bar, a sawn heat sink, a folded magazine. Gone: shark fins, slashed windows, camouflage plate, orange plastic. | Blackened plate and bare milled steel, oiled every night. 0.30 |
 | – | Flamethrower, Ironstave | **Leave** | The painted tanks, bow limbs and hardware already read as different materials | |
 | – | Hati, Slagger, Uzi and Type 56 (the snatched and the enemy's), Mossberg 500 `mossberg500` (the player's since 2026-12-25) | **Done** | Redone 2026-12-21 (the owner), 2026-12-24 and 2026-12-25 | |
 | – | Saiga-12K `saiga12k` (the Bruiser's and the snatched one since 2026-12-25) | **Done** | Rebuilt 2026-12-25 with modern kit (the owner asked by name) | A duty gun, cleaned but not babied. 0.34 |
+
+**Learned on the Splinter (2027-01-01).**
+- An invented gun gets real by swapping each part for the catalogue part that does its job. Then the printing, the torque paint and the clamps come with it for nothing.
+- A chip scan at high contrast on dark plate turns into camouflage once it's compressed. Put the scan in the roughness and barely move the colour.
+- Look for big hidden faces in the atlas before you judge sharpness: `gunkit.cull()` on LOW, and a small `closeup` factor for what stands behind something.
+- A fully metallic flat part shows nothing but sky: navy blue in daylight. Dull the body (metal 0.5, rough) and keep the mirror for the ground edge (`round_blades`). glTF turns a UV's V over, so check which end is lit.
+- Look at the gun nearly empty, down the sights (`--demo=...:aim_low`): the follower fills the middle of the picture.
+- `bake_finished(..., shape_py=__file__)` keeps the baked maps while the build script is unchanged.
 
 **Learned on the Saiga (2026-12-25).**
 - `VIEWS=right tools/gun_lineup.sh ...` shows the port side, and `HIDE=optic` leaves off a part the game hides.

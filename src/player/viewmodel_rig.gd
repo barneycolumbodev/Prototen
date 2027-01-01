@@ -371,6 +371,7 @@ func ensure_loaded() -> void:
 		if config and config.round_colors.size() == 2:
 			_rounds_mat.set_shader_parameter(&"brass", config.round_colors[0])
 			_rounds_mat.set_shader_parameter(&"copper", config.round_colors[1])
+			_rounds_mat.set_shader_parameter(&"blades", config.round_blades)
 	if _mag_follower:
 		_follower_rest = _mag_follower.transform
 	if _crane:
@@ -425,7 +426,7 @@ func ensure_loaded() -> void:
 			_reflex = glass
 			_reflex.set_shader_parameter(&"projected", true)
 			_reflex.set_shader_parameter(&"triangle", config.reflex == ViewmodelConfig.Reflex.GREEN_TRIANGLE)
-			_reflex.set_shader_parameter(&"ring", config.reflex_ring)
+			_reflex.set_shader_parameter(&"shards", config.reflex == ViewmodelConfig.Reflex.RED_SHARDS)
 			set_reticle_target(0.0)
 	if _pending_colors:
 		# Keep the texture cached until the material takes ownership. A
@@ -873,8 +874,11 @@ func set_pips(lit: int, color: Color) -> void:
 
 ## Preserve a reflex sight's native hue. The Lance deepens to crimson
 ## over a target, the pistol's green triangle grows a little brighter.
-func set_reticle_target(enemy: float) -> void:
+## `kick` is 1 at a shot and falls to 0: the K-40's blades jump open with it.
+func set_reticle_target(enemy: float, kick: float = 0.0) -> void:
 	if _reflex:
+		_reflex.set_shader_parameter(&"enemy", enemy)
+		_reflex.set_shader_parameter(&"kick", kick)
 		var color: Color = Color(1.0, 0.055, 0.025).lerp(ReticleStyle.CRIMSON, enemy)
 		if config.reflex == ViewmodelConfig.Reflex.GREEN_TRIANGLE:
 			color = Color(0.08, 0.94, 0.28).lerp(Color(0.38, 1.0, 0.45), enemy)

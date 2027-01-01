@@ -17,6 +17,7 @@ const STEEL_CONTRAST: Dictionary[String, float] = {
 	"magnum44": 0.9,
 	"mp40": 0.63,
 	"mg42": 0.36,
+	"splinter": 0.62,
 }
 # Guns whose atlas is painted all over: the brushed scoring would read as wood grain.
 const PAINTED: Dictionary[String, float] = {
@@ -27,7 +28,7 @@ const PAINTED: Dictionary[String, float] = {
 	"pistol_57": 0.052,
 	"m32": 0.09,
 	"rail_carbine": 0.082,
-	"splinter": 0.11,
+	"splinter": 0.05,
 	"mp5": 0.063,
 	"governor": 0.061,
 	"flamethrower": 0.16,

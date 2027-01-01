@@ -106,6 +106,7 @@ func test_textures_are_vram_compressed() -> void:
 			"res://assets/weapons/m32/textures/m32",
 			"res://assets/weapons/spas12/textures/spas12",
 			"res://assets/weapons/rail_carbine/textures/rail_carbine",
+			"res://assets/weapons/splinter/textures/splinter",
 			"res://assets/weapons/m14p/textures/m14p",
 			"res://assets/weapons/mp5/textures/mp5", "res://assets/weapons/glock22/textures/glock22",
 			"res://assets/weapons/aug/textures/aug",
@@ -125,7 +126,7 @@ func test_textures_are_vram_compressed() -> void:
 			var mode: int = cfg.get_value("params", "compress/mode", -1)
 			assert_eq(mode, 2, "%s uses VRAM compression" % path)
 			if prefix.get_file() in ["magnum44", "mp40", "mg42", "m32", "bolter", "pistol_57",
-					"rail_carbine", "mp5", "governor", "spas12", "fenrir", "kestrel"]:
+					"rail_carbine", "splinter", "mp5", "governor", "spas12", "fenrir", "kestrel"]:
 				var mipmaps: bool = cfg.get_value("params", "mipmaps/generate", false)
 				assert_true(mipmaps, "%s has mipmaps" % path)
 				if name == "normal":

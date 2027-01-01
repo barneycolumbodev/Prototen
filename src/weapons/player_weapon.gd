@@ -2076,16 +2076,17 @@ func _process(delta: float) -> void:
 		var back := d.charging_handle_travel * s.motion.slide
 		s.rig.set_charging_handle(back if s.motion.slide_locked() else minf(back, s.rig.charging_handle_back()))
 	s.rig.set_aimed(a)
+	var kick: float = clampf(1.0 - _since_shot / 0.14, 0.0, 1.0)
 	if d.underbarrel:
 		s.rig.set_reticle_visible(gun.under_cant < 0.15 and a > 0.62)
 		s.rig.set_reticle_color(Color(1.0, 0.055, 0.025))
 		var lamp: Color = d.glow_hot_color if gun.under_selected else d.glow_color
 		s.rig.set_glow(lamp, d.glow_energy.x if gun.under_reload > 0.0 else d.glow_energy.y)
 	else:
-		s.rig.set_reticle_target(enemy_amount)
+		s.rig.set_reticle_target(enemy_amount, kick)
 	if s.rig.has_part(&"holo"):
 		var full: float = float(gun.magazine) / float(maxi(d.magazine_size, 1))
-		s.rig.set_holo(gun.magazine, d.magazine_size, gun.chambered, a, enemy_amount, clampf(1.0 - _since_shot / 0.14, 0.0, 1.0))
+		s.rig.set_holo(gun.magazine, d.magazine_size, gun.chambered, a, enemy_amount, kick)
 		s.rig.set_pips(ceili(full * 4.0), d.glow_hot_color if full <= 0.25 else d.glow_color)
 	if d.slide_slam:
 		if s.motion.slide_hit_rear:
