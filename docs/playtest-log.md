@@ -1470,5 +1470,5 @@ Owner: "Use the graphify skill on the new k40 splinter." Design §4.22. [Before 
   3. The HK-09's arm gun is still the first version. Should it get the same?
 - Lighter for the phone: about 12,700 triangles, from 15,100. Same four textures at the same size.
 
-- Notes from the owner:
-- Follow-ups:
+- Notes from the owner (same day, from the pictures): "Make the optic in the sight smaller and more of a dot or maybe a small complex shape, badass".
+- Follow-ups: the red ring is gone. The mark is a dot with three blades closing on it from below, 32 pixels across instead of 81; they jump open with each shot. [Picture](previews/splinter_sight.jpg). To hear: is the dot big enough to find in a hurry on the phone?

@@ -12,10 +12,9 @@ extends Resource
 
 ## Single-pane reflex sights. A moving slide can carry the glass while
 ## the illuminated mark stays on the camera's line of fire.
-enum Reflex { NONE, GREEN_TRIANGLE, RED_DOT }
+## RED_SHARDS: a small dot with three blades closing on it (the K-40).
+enum Reflex { NONE, GREEN_TRIANGLE, RED_DOT, RED_SHARDS }
 @export var reflex: Reflex = Reflex.NONE
-## A ring round the dot for work across a room: its radius, pixels at 720p (0: none).
-@export_range(0.0, 60.0) var reflex_ring: float = 0.0
 ## A railgun's telltales (rail_lamps.gdshader): how many stages it has, then the
 ## first pane under the sight and the step to the next (weapon-space Z, metres).
 @export_range(1, 8) var lamp_stages: int = 6

@@ -4,8 +4,7 @@
 
 [resource]
 script = ExtResource("1_vm")
-reflex = 2
-reflex_ring = 33.0
+reflex = 3
 lamp_stages = 4
 lamp_panes = Vector2(-0.0129, 0.0086)
 round_colors = Array[Color]([Color(0.3, 0.29, 0.275, 1), Color(0.24, 0.235, 0.225, 1)])
