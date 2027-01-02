@@ -61,7 +61,7 @@ func _take(step: String) -> void:
 	room.player.input_enabled = true
 	_robot = HunterKiller.spawn(room, _team, Vector3(0, 3.0 if air else 0.0, 10), role)
 	_robot.rotation.y = PI
-	_robot.hack(3, 60.0)
+	_robot.hack(3, INF)
 	_look(0.0, -0.12 if air else 0.0)
 	await _ticks(45)
 	match step:

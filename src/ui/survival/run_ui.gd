@@ -267,6 +267,8 @@ const NAMES: Dictionary[StringName, String] = {
 static func _num(v: Variant) -> String:
 	if v is float:
 		var f: float = v
+		if is_inf(f):
+			return "no limit"
 		return ("%.0f" % f) if absf(f - roundf(f)) < 0.001 else ("%.2f" % f).trim_suffix("0")
 	return str(v)
 

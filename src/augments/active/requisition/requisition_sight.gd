@@ -56,7 +56,7 @@ func _draw_sight() -> void:
 		var warning := robot.link_left <= cfg.warning_s
 		tint = cfg.lock_color if warning else cfg.link_color
 		label = ("REVERT  %.1fs" if warning else "ALLY  %.1fs") % robot.link_left
-		fraction = clampf(robot.link_left / robot.link_duration, 0.0, 1.0)
+		fraction = robot.link_share()
 	elif part.state == ActivePart.State.DEPLOYING:
 		fraction = part.blend
 		label = "LINK   %d%%" % roundi(fraction * 100.0)

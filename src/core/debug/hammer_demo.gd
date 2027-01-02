@@ -135,7 +135,7 @@ func _take(what: String, how: Dictionary, outside := false) -> void:
 	team.set_player(player)
 	_robot = HunterKiller.spawn(map, team, _start, HunterKiller.HEAVY_ROLE) as HeavyDestroyer
 	_robot.rotation.y = _yaw
-	_robot.hack(3, 60.0)
+	_robot.hack(3, INF)
 	_robot.pilot._yaw = _yaw + PI
 	_robot.pilot._pitch = -0.1
 	var extra: Array[Node] = [team, _robot]

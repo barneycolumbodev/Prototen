@@ -151,9 +151,9 @@ POOL = [
     (P, "fr2_modular_rails", ["heavy", "mobility", "close"], 1.0, 2, False, "", {}, {}),
     # Let a Handler requisition the key in time for the first Hunter-Killer.
     (P, "rk8_requisition_key", ["tech", "heavy"], 1.5, 4, False,
-     "Aim at a Hunter-Killer and tap LB. Mk I turns it against the triad for 20 seconds. Mk II lets you pilot it. Mk III links faster and lasts 45 seconds.",
-     {"mark": 1, "duration": 20.0, "reach": 35.0, "deploy_time": 0.85, "regen_per_s": 0.04},
-     {"mark": 2, "duration": 25.0, "reach": 45.0, "deploy_time": 0.60, "regen_per_s": 0.05}),
+     "Aim at a Hunter-Killer and tap LB. Mk I: it's on your side for 30 seconds. Mk II: you pilot it for 45. Mk III: no time limit, until it goes down or you tap LB.",
+     {"mark": 1, "duration": 30.0, "reach": 35.0, "deploy_time": 0.85, "regen_per_s": 0.04},
+     {"mark": 2, "duration": 45.0, "reach": 45.0, "deploy_time": 0.60, "regen_per_s": 0.05}),
 ]
 
 # (name, description, parts, starter actives, primary, secondary, core_chain, recommended_weapons, badge_color_rgba)

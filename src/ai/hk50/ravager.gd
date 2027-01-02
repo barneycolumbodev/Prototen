@@ -301,6 +301,7 @@ func end_hack() -> void:
 		_unseat()
 		link_mark = 1
 		link_left = loose_left
+		link_duration = loose_left
 		orders.clear()
 		Sfx.play_at(&"hk50_roar", head_position(), 1.0)
 		return

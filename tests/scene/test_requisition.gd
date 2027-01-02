@@ -30,6 +30,7 @@ func test_mark_one_retargets_without_moving_the_operator_then_reverts() -> void:
 	assert_false(bot.is_in_group(&"enemies"))
 	assert_false(bot.is_threat())
 	assert_null(player.piloting)
+	assert_eq(bot.link_duration, 30.0)
 	assert_eq(key.charge, 0.0)
 	await wait_until(func() -> bool: return not man.alive, 2.8)
 	assert_false(man.alive)
@@ -78,7 +79,7 @@ func test_lost_lock_costs_nothing_then_mark_two_drives_the_actual_cannon() -> vo
 	assert_false(room.combat_hud.visible)
 	var warm: bool = man.body.material.get_shader_parameter(&"hk09_ir")
 	assert_true(warm)
-	assert_eq(bot.link_duration, 25.0)
+	assert_eq(bot.link_duration, 45.0)
 	bot.set_physics_process(true)
 	Input.action_press(&"fire")
 	# Two or three blades as a rule. One in an arm, and it's four.
@@ -93,6 +94,40 @@ func test_lost_lock_costs_nothing_then_mark_two_drives_the_actual_cannon() -> vo
 	assert_true(player.visible)
 	assert_lt(key.charge, 0.1)
 	assert_false(key.is_running())
+
+
+func test_mark_three_holds_until_the_pilot_lets_go_or_the_machine_goes_down() -> void:
+	for down: bool in [false, true]:
+		var key := _install(3)
+		key.charge = 1.0
+		var bot := HunterKiller.spawn(room, squad, Vector3(2, 0, 11))
+		player.set_view(PI, 0)
+		await wait_physics_frames(3)
+		key.toggle()
+		await wait_until(func() -> bool: return bot.piloted, 1.8)
+		assert_eq(player.piloting, bot)
+		assert_eq(key.hud_name(), "RK-8   PILOT", "no clock to read")
+		# Two minutes of it. A Mk II is over in 45 seconds.
+		bot.link_left -= 120.0
+		await wait_physics_frames(30)
+		assert_eq(player.piloting, bot)
+		assert_eq(bot.link_share(), 1.0)
+		if down:
+			bot.restarted = true
+			AugHit.strike(bot.chest, bot.config.cannon, player, bot.chest_position(), Vector3.FORWARD,
+					90000.0, 0.0, 500.0, DamageInfo.Type.BALLISTIC, false)
+			assert_false(bot.alive)
+		else:
+			Input.action_press(&"active_use")
+			await wait_physics_frames(4)
+			Input.action_release(&"active_use")
+			assert_true(bot.alive)
+			assert_false(bot.hacked)
+		assert_null(player.piloting)
+		await wait_physics_frames(4)
+		assert_false(key.is_running())
+		bot.queue_free()
+		await wait_physics_frames(3)
 
 
 func test_external_transfer_stays_in_the_world_and_emp_aborts_it() -> void:
@@ -170,7 +205,16 @@ func test_survival_shares_one_slot_and_releases_the_pilot_before_the_drop() -> v
 		if not machine:
 			return
 		assert_eq(machine.flight != null, wave == 7)
-		assert_true(machine.hack(3, 20.0))
+		assert_true(machine.hack(3, INF))
+		# Another one due while you're in this one waits. It never takes the slot.
+		machine.global_position = Vector3(2, 0.05, 11)
+		machine.pilot.frame(0.0)
+		assert_gte(director.pick_spawn(true, true), 0, "there's room for it")
+		director.queue.assign([HunterKiller.ROLE])
+		director._process(1.3)
+		assert_eq(director.hunter, machine)
+		assert_eq(player.piloting, machine)
+		director.queue.clear()
 		assert_eq(director.alive(), 1)
 		assert_eq(director.left(), 0)
 		director._process(0.1)

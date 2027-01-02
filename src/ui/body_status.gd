@@ -1118,8 +1118,9 @@ func _card() -> String:
 	if c is RequisitionKeyData and (inn or not locked):
 		var radio := (working.find(c.id) if inn else c) as RequisitionKeyData
 		var mode := "Ally" if radio.mark == 1 else "Pilot"
-		lines.append("[color=%s]%s · range %.0f m · lock %.2f s · link %.0f s[/color]" % [
-			C_GOOD, mode, radio.reach, radio.deploy_time, radio.duration])
+		var link := "no time limit" if is_inf(radio.duration) else "link %.0f s" % radio.duration
+		lines.append("[color=%s]%s · range %.0f m · lock %.2f s · %s[/color]" % [
+			C_GOOD, mode, radio.reach, radio.deploy_time, link])
 	var effects: PackedStringArray = PackedStringArray()
 	for m: StatModifier in c.modifiers:
 		var sgn: int = Stats.modifier_sign(m)

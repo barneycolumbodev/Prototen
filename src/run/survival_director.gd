@@ -161,7 +161,8 @@ func _process(delta: float) -> void:
 		var need: int = 2 if queue[0] == "mg42_gunner" else 1
 		if _timer <= 0.0 and alive() + need <= config.max_alive:
 			var tall := queue[0] in HunterKiller.ROLES
-			var i := pick_spawn(true, tall)
+			# One machine at a time. The one that's in, yours included, keeps the slot.
+			var i := -1 if tall and _hunter_alive() else pick_spawn(true, tall)
 			# A concealed doorway can fit a man but never a turbine frame.
 			# Keep sending the rest of the squad while waiting for a tall slot.
 			if tall and i < 0:

@@ -1490,3 +1490,16 @@ Design §8.8k. [Watch it, with sound](previews/hk12_hammer.mp4) · [Frame by fra
 
 - Notes from the owner:
 - Follow-ups:
+
+## 2027-01-02 — the RK-8's three marks (waiting for the owner)
+
+Owner: "stage one just turns enemies on your side for 30 seconds. Mark 2 let's you control them for 45 seconds. Mark 3 lets you control them until they go down or you back out with no time limit." Design §8.8j.
+
+- **See it at once:** Mk III is what Sandbox and the Hunter-Killer drill give you. Mk I and II only exist in Survival.
+- **Please say:**
+  1. In Survival, clearing the wave still puts you back on foot for the supply drop and the machine is gone. Should a Mk III machine come with you into the next wave?
+  2. The Anti-Augment Specialist's EMP ring still throws you out of a Mk III. Keep it?
+  3. Is a machine with no clock too strong? It repairs itself when nobody hits it for a while.
+
+- Notes from the owner:
+- Follow-ups:

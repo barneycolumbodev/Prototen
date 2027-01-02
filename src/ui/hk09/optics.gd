@@ -61,7 +61,7 @@ func _ready() -> void:
 	_cam = robot.player.camera()
 	_health = robot.health
 	var key := robot.player.loadout.find(&"rk8_requisition_key") as RequisitionKeyData
-	_warning_s = key.warning_s if key else robot.link_duration * 0.1
+	_warning_s = key.warning_s if key else 0.0 if robot.untimed() else robot.link_duration * 0.1
 	for node: CanvasLayer in get_tree().get_nodes_in_group(&"operative_hud"):
 		if node.visible:
 			node.hide()
@@ -149,8 +149,7 @@ func _process(delta: float) -> void:
 	if not _expiring and robot.link_left <= _warning_s:
 		_expiring = true
 		Sfx.play_ui(&"sd3_alarm", -6.0, 0.0)
-	var link := robot.link_left / maxf(robot.link_duration, 0.01)
-	_feed.set_shader_parameter(&"signal_state", Vector4(_age, robot.pilot.shock, _damage, link))
+	_feed.set_shader_parameter(&"signal_state", Vector4(_age, robot.pilot.shock, _damage, robot.link_share()))
 	_glass.queue_redraw()
 
 
@@ -204,9 +203,13 @@ func _status(left: float, right: float, y: float, air: bool) -> void:
 		var x := left + 62.0 + 8.0 * i + floorf(i / 5.0) * 3.0
 		_box(x, y + 26, 6, 10, hull_color if i < hull * 15.0 else Color(GRAY, 0.22))
 
-	var link := clampf(robot.link_left / maxf(robot.link_duration, 0.01), 0.0, 1.0)
+	var link := robot.link_share()
 	var color := ALERT if _expiring else AMBER
 	_text(right - 194, y, "RK-8 MK " + "I".repeat(robot.link_mark), 18, WHITE)
+	if robot.untimed():
+		_text(right - 53, y, "LINKED", 28, color)
+		_text(right - 72, y + 31, "NO TIME LIMIT", 18, GRAY)
+		return
 	_text(right - 53, y, "%04.1f S" % maxf(0.0, robot.link_left), 28, color)
 	_text(right - 223, y + 31, "LINK", 18, color if _expiring else GRAY)
 	_box(right - 189, y + 27, 189, 8, Color(GRAY, 0.22))

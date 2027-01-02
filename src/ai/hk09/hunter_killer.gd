@@ -32,6 +32,7 @@ var flight: HK09Flight
 var ground := HK09Ground.new()
 var _own_drive: HK09GroundConfig
 var pilot: HK09Pilot
+## Seconds, or INF while nothing but the machine or its pilot ends the link.
 var link_duration := 0.0
 var link_left := 0.0
 var link_mark := 0
@@ -205,6 +206,16 @@ func hack(mark: int, duration: float, transfer: RequisitionTransfer = null) -> b
 	else:
 		Sfx.play_at(&"hk09_order", head_position(), 2.0)
 	return true
+
+
+## A Mk III link: no clock on it.
+func untimed() -> bool:
+	return is_inf(link_left)
+
+
+## How much of the link is left, 0..1.
+func link_share() -> float:
+	return 1.0 if untimed() else clampf(link_left / maxf(link_duration, 0.01), 0.0, 1.0)
 
 
 ## The guns cycle faster under a pilot. Whatever was left of a reload when he

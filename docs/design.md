@@ -1902,11 +1902,13 @@ Recovery crews carried these command radios through the war that ravaged China. 
 
 | Radio | Range | Lock | Link | Result |
 | --- | ---: | ---: | ---: | --- |
-| Mk I | 35 m | 0.85 s | 20 s | The unit fights independently. Keep your gun and move with it. |
-| Mk II | 45 m | 0.60 s | 25 s | Take the scanner and controls. Your body leaves play. |
-| Mk III | 65 m | 0.32 s | 45 s | Faster acquisition and a longer sortie, with the same onboard weapons. |
+| Mk I | 35 m | 0.85 s | 30 s | The unit fights independently. Keep your gun and move with it. |
+| Mk II | 45 m | 0.60 s | 45 s | Take the scanner and controls. Your body leaves play. |
+| Mk III | 65 m | 0.32 s | No limit | The same controls and weapons, until it goes down or you let it go. |
 
-**Taking control.** With Mk II or III, the gun lowers while the key acquires the target. A successful lock spends one charge. The right index finger presses the illuminated key on the left cuff. A white flash and a brief burst of TV static cover the change to the infrared scanner. An outside camera sees the suit break into nanites and stream into the Hunter’s chest. The press takes 0.36 seconds and the transfer takes 0.46 seconds. The sortie clock and controls start together when the signal clears. Mk I leaves you on foot.
+Owner, 2027-01-02: "stage one just turns enemies on your side for 30 seconds. Mark 2 let's you control them for 45 seconds. Mark 3 lets you control them until they go down or you back out with no time limit." (Before: 20, 25 and 45 s.) No limit is `duration = inf` on the part; the scanner then reads LINKED / NO TIME LIMIT where the clock was. Two other things still end a Mk III link: the Anti-Augment Specialist's EMP if you're in the ring, and a cleared wave (below). In Survival another machine that comes due waits while one is in, yours included; before, it took the slot and the machine you were in with it.
+
+**Taking control.** With Mk II or III, the gun lowers while the key acquires the target. A successful lock spends one charge. The right index finger presses the illuminated key on the left cuff. A white flash and a brief burst of TV static cover the change to the infrared scanner. An outside camera sees the suit break into nanites and stream into the Hunter’s chest. The press takes 0.36 seconds and the transfer takes 0.46 seconds. The controls, and a Mk II's clock, start together when the signal clears. Mk I leaves you on foot.
 
 Anyone firing back can still hit the machine. It keeps every dent, its weapon reloads, and any restart already spent. The hull readout tracks the same three power banks as the chest lamps. The infrared camera shows exposed personnel against the cold background. The left tape reads speed on the ground and clearance above the surface in flight.
 
@@ -2046,7 +2048,7 @@ It runs up walls (hold forward into one) and vaults what's waist high. A man it 
 
 **Into the wall** (`WallEmbed`, `WallCraters`). Thrown at 14.5 m/s or more into stone, brick or concrete, a man goes in: a hole his size with cracks round it (parallax in the shader; one draw per map), the trunk held, the limbs hanging, blood from the mouth, and 0.95 to 1.45 s later he comes off it head first with the rubble. He can be hit again in it, deeper. On a pillar he sticks but the hole is a fist's. Brick is red inside: `data/levels/brick_walls.tres` says which walls are (made by `tools/levels/brick_walls.gd` from the maps' meshes; run it again after rebuilding Chinatown or Spin Cycle, the two with brick). Other surfaces do what §5.7f says. Only the Ravager breaks brick.
 
-**Seven executions** switch to a third-person camera when you press R3 with someone in the claw or tail, or RB on a broken enemy. Wishbone, Skullcap, Rag Doll, Drum Solo and Headhunter rotate in open space. A wall enables Hood Ornament and the tail enables The Hanging. A finish restores 10% hull and 3 seconds of link.
+**Seven executions** switch to a third-person camera when you press R3 with someone in the claw or tail, or RB on a broken enemy. Wishbone, Skullcap, Rag Doll, Drum Solo and Headhunter rotate in open space. A wall enables Hood Ornament and the tail enables The Hanging. A finish restores 10% hull and, on a Mk II, 3 seconds of link.
 
 The two bodies and the camera follow the same clip marks. `RavagerVictim` takes the enemy's pose from the grip, solves his arms and legs with the operative's `Puppet` system and locks each contact to the moving claws. He stays on that track through the last blow, even when the first one kills him. The release hands the final pose to physics. Hood Ornament leaves him embedded in the wall. Only Maximum gore allows pieces to come off.
 
