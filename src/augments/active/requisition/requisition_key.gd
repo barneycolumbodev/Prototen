@@ -42,7 +42,8 @@ func hud_name() -> String:
 	if _linked and is_instance_valid(target):
 		if target.pilot and not target.piloted:
 			return "%s   LINKING" % data.short_name
-		return "%s   %s   %.1fs" % [data.short_name, "PILOT" if target.piloted else "ALLY", target.link_left]
+		var role := "%s   %s" % [data.short_name, "PILOT" if target.piloted else "ALLY"]
+		return role if target.untimed() else "%s   %.1fs" % [role, target.link_left]
 	return data.short_name
 
 

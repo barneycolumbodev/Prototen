@@ -5,7 +5,8 @@ extends ActivePartData
 
 @export_group("Command link")
 @export_range(1, 3) var mark: int = 3
-@export var duration: float = 45.0
+## Seconds on the link. `inf`: until the machine goes down or you let it go.
+@export var duration: float = INF
 @export var reach: float = 65.0
 ## Half angle in degrees at the normal FOV. A moving lock can stray a little.
 @export var cone_deg: float = 12.0
