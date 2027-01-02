@@ -81,7 +81,8 @@ func test_lost_lock_costs_nothing_then_mark_two_drives_the_actual_cannon() -> vo
 	assert_eq(bot.link_duration, 25.0)
 	bot.set_physics_process(true)
 	Input.action_press(&"fire")
-	await wait_physics_frames(12)
+	# Two or three blades as a rule. One in an arm, and it's four.
+	await wait_until(func() -> bool: return not man.alive, 0.5)
 	assert_false(man.alive)
 	assert_lt((bot as Executioner).rack, 40.0, "the arm gun has spent blades")
 	Input.action_press(&"active_use")
