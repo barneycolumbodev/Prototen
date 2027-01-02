@@ -629,6 +629,17 @@ func _maneuver(motion: Vector3, _delta: float) -> Vector3:
 	return motion
 
 
+## The way the hull turns to face, told to face `dir`.
+func _heading(dir: Vector3, _delta: float) -> float:
+	return atan2(dir.x, dir.z)
+
+
+## It has moved and the body is where this tick leaves it: what it's swinging
+## can hit something now.
+func _settle(_delta: float) -> void:
+	pass
+
+
 func _physics_process(delta: float) -> void:
 	# This chassis collides with the player. Jolt keeps the old player
 	# capsule until the end of the exchange tick, so resume motion next tick.
@@ -707,7 +718,7 @@ func _physics_process(delta: float) -> void:
 		elif _last_known.is_finite():
 			dir = _steer(_last_known, delta)
 	if state != State.STAGGER and dir.length_squared() > 0.01:
-		var yaw := atan2(dir.x, dir.z)
+		var yaw := _heading(dir, delta)
 		rotation.y = yaw if state == State.STRUGGLE else rotate_toward(rotation.y, yaw,
 				delta * _turn_rate())
 	var front := global_basis.z
@@ -781,6 +792,7 @@ func _physics_process(delta: float) -> void:
 			_enter(State.CUT)
 		rig.advance_gait(delta * ground.gait_pace(self))
 		ground.pose(self)
+		_settle(delta)
 	var flinch := sin(PI * _time / config.stagger_seconds) if state == State.STAGGER else 0.0
 	rig.rotation.x = flinch * 0.19
 	var motor_delta := TimeControl.real_delta(delta) if state == State.STRUGGLE else delta

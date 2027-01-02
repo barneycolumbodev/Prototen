@@ -3,6 +3,9 @@ extends HK09Ground
 ## The heavy's charge and hammer. Slower than the spring drive, wider and
 ## harder: a sweep to back out of, a slam to jump.
 
+## Where a piloted slam came down (HammerContact), for the shock round it.
+var landing := Vector3.INF
+
 
 func _init() -> void:
 	cfg = preload("res://data/enemies/hk12_ground.tres")
@@ -19,6 +22,8 @@ func gait_pace(robot: HunterKiller) -> float:
 
 
 func _epicentre(robot: HunterKiller) -> Vector3:
+	if landing.is_finite():
+		return landing
 	var from := robot.global_position + Vector3.UP * 0.6
 	var to := from + robot.global_basis.z * cfg.stomp_ahead
 	var space := robot.get_world_3d().direct_space_state
@@ -44,7 +49,8 @@ func cleave(robot: HunterKiller) -> void:
 func stomp(robot: HunterKiller, elapsed: float, delta: float) -> bool:
 	if stomp_left <= 0.0:
 		stomp_left = cfg.stomp_cooldown
-	if elapsed >= cfg.stomp_windup and elapsed - delta < cfg.stomp_windup and robot.is_on_floor():
+	# A pilot's hammer is followed down to where it really lands (HammerContact).
+	if (robot as HeavyDestroyer).blow == null and elapsed >= cfg.stomp_windup and elapsed - delta < cfg.stomp_windup and robot.is_on_floor():
 		var at := _epicentre(robot) + Vector3.UP * 0.035
 		if Fx.enabled:
 			Fx.explosion_fx().shockwave(at, Vector3.UP, cfg.stomp_radius)

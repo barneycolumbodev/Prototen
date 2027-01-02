@@ -110,15 +110,18 @@ func stamp(kind: StringName, head: Vector3, normal: Vector3, up: Vector3, body: 
 		return stamp(kind, head, normal, up, false, hard, lamp)
 	if fits < 0.6:
 		return false
-	size *= fits
+	_lay(at, x, y, n, size * fits, BODY_CELLS[kind] if body else HEAD_CELLS[kind], kind, hard, lamp, 0.3 if body else 0.14)
+	return true
+
+
+func _lay(at: Vector3, x: Vector3, y: Vector3, n: Vector3, size: float, cells: Array, kind: StringName, hard: float, lamp: Color, same: float) -> void:
 	# In the same hole again: deeper, not another on top of it.
 	for i: int in MAX:
-		if _hard[i] > 0.0 and _at[i].distance_to(at) < (0.3 if body else 0.14):
+		if _hard[i] > 0.0 and _at[i].distance_to(at) < same:
 			hard = minf(1.0, maxf(hard, _hard[i]) + 0.15)
 			_drop(i)
 	var k: int = _next
 	_next = (_next + 1) % MAX
-	var cells: Array = BODY_CELLS[kind] if body else HEAD_CELLS[kind]
 	var cell: int = cells[_rng.randi() % cells.size()]
 	multimesh.set_instance_transform(k, Transform3D(Basis(x * size, y * size, n), at + n * 0.003))
 	multimesh.set_instance_custom_data(k, Color(float(cell), hard, float(KINDS.find(kind)), 1.0))
@@ -128,6 +131,22 @@ func stamp(kind: StringName, head: Vector3, normal: Vector3, up: Vector3, body: 
 	multimesh.visible_instance_count = maxi(multimesh.visible_instance_count, k + 1)
 	_at[k] = at
 	_hard[k] = hard
+
+
+## Something heavy came down on boards or plate at `at`: the same split boards
+## and dished sheet, lying flat along `grain`. False if there isn't the floor for it.
+func stamp_floor(kind: StringName, at: Vector3, normal: Vector3, grain: Vector3, size: float, hard: float, lamp: Color) -> bool:
+	if not BODY_CELLS.has(kind) or normal.y < 0.7:
+		return false
+	var n: Vector3 = normal.normalized()
+	var y: Vector3 = grain.slide(n).normalized()
+	if y.is_zero_approx():
+		y = Vector3.FORWARD.slide(n).normalized()
+	var x: Vector3 = y.cross(n)
+	var fits: float = _fits(at, n, x, y, size * 0.36)
+	if fits <= 0.0:
+		return false
+	_lay(at, x, y, n, size * fits, BODY_CELLS[kind], kind, clampf(hard, 0.35, 1.0), lamp, 0.4)
 	return true
 
 

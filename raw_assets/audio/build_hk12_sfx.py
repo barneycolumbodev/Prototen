@@ -119,6 +119,48 @@ def step(variant):
     save("step", variant, x, 0.95)
 
 
+def catch():
+    """Pilot only. The hips lock on a bearing: a short, dry latch, no ring."""
+    t = time(0.17)
+    x = 0.9 * boom(t, 260, 118, 0.008, 0.022) + 0.5 * noise(t, 700, 5200) * np.exp(-t / 0.006)
+    add(x, 0.0, plate(1.15)[: round(0.1 * SR)], 0.55)
+    add(x, 0.034, plate(0.82)[: round(0.12 * SR)], 0.8)
+    x += 0.35 * noise(t, 320, 1900) * np.exp(-((t - 0.036) ** 2) / 0.00006)
+    save("catch", 1, x * np.exp(-t / 0.07), 0.8)
+
+
+def plant(variant):
+    """The near boot, a stride ahead of everything else it weighs."""
+    k = hk.rng.uniform(0.95, 1.05)
+    t = time(0.75)
+    x = np.zeros_like(t)
+    x += 1.1 * boom(t, 118 * k, 33, 0.028, 0.15)
+    add(x, 0, sample("impact_concrete", 0.62 * k, 1 + variant % 3), 0.75)
+    add(x, 0, sample("hk12_step", 0.84 * k, 1 + variant % 4), 0.9)
+    add(x, 0.018, plate(0.38 * k), 0.5)
+    # The knee takes it: a strut going down on its oil
+    sink = np.interp(t, [0, 0.03, 0.10, 0.26, 0.75], [0, 0.2, 1, 0, 0])
+    x += 0.34 * noise(t, 420, 2400) * sink
+    add(x, 0.05, motor(0.24, [(0, 1.3), (0.35, 0.7), (1, 0.3)], 118), 0.3)
+    # and grit from under the pads
+    x += 0.4 * noise(t, 1500, 7000) * np.exp(-t / 0.09) * (hk.rng.random(len(t)) > 0.82)
+    save("plant", variant, x, 0.95, 1.5)
+
+
+def stop(variant):
+    """Nothing there. Ninety kilos brought up short by the arms alone."""
+    k = hk.rng.uniform(0.96, 1.05)
+    t = time(0.66)
+    x = np.zeros_like(t)
+    add(x, 0, motor(0.34, [(0, 2.1), (0.3, 1.5), (0.75, 0.55), (1, 0.2)], 176 * k), 0.75)
+    x += 0.5 * noise(t, 240, 1500) * np.interp(t, [0, 0.04, 0.22, 0.66], [0, 0.8, 0.1, 0])
+    add(x, 0.20, plate(0.62 * k), 0.65)
+    add(x, 0.215, sample("fenrir_back", 0.62 * k), 0.5)
+    x += 0.5 * boom(t, 96 * k, 48, 0.02, 0.05) * (t > 0)
+    add(x, 0.31, plate(0.95 * k), 0.24)
+    save("stop", variant, x * np.exp(-t / 0.4), 0.8)
+
+
 if __name__ == "__main__":
     for i in range(1, 5):
         cannon(i)
@@ -129,3 +171,9 @@ if __name__ == "__main__":
         strike("slam", i, True)
     spool()
     belt()
+    # Last, and from their own seed, so that the rest come out as they were.
+    hk.rng = np.random.default_rng(2027)
+    catch()
+    for i in (1, 2):
+        plant(i)
+        stop(i)

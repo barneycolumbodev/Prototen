@@ -122,7 +122,7 @@ func test_pilot_holds_the_trigger_through_a_belt_and_swings() -> void:
 	await wait_physics_frames(3)
 	Input.action_release(&"clinch")
 	assert_eq(robot.state, HunterKiller.State.CUT)
-	assert_eq((robot.rig as HK12).clip, &"Sweep")
+	assert_eq((robot.rig as HK12).clip, &"SweepDrive")
 
 
 func test_it_dies_on_its_knees() -> void:

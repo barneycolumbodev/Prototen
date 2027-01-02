@@ -1472,3 +1472,21 @@ Owner: "Use the graphify skill on the new k40 splinter." Design §4.22. [Before 
 
 - Notes from the owner (same day, from the pictures): "Make the optic in the sight smaller and more of a dot or maybe a small complex shape, badass".
 - Follow-ups: the red ring is gone. The mark is a dot with three blades closing on it from below, 32 pixels across instead of 81; they jump open with each shot. [Picture](previews/splinter_sight.jpg). To hear: is the dot big enough to find in a hurry on the phone?
+
+## 2027-01-02 — the HK-12's hammer, from the seat (waiting for the owner)
+
+Design §8.8k. [Watch it, with sound](previews/hk12_hammer.mp4) · [Frame by frame](previews/hk12_hammer.jpg).
+
+- **See it at once:** test range, Pause → Hunter-Killer drill until it says HK-12. Better: Sandbox in the Golden Dragon with the RK-8 (Mk II or III) and enemies → Robots. It has windows, plaster, carpet and a drop.
+- **Buttons, as before:** RB or R3 sweep, LT slam. It now steps up to two metres into either and turns with the man you pressed it for. Only while you're flying it: one that's hunting you is the same as ever.
+- **Please say:**
+  1. Do you start moving sideways first, to line a man up with a wall or a window? That's what it's for. If not, what's in the way?
+  2. Is the reach right? From rest it gets a man 4.45 m off with a sweep, 4.1 m with a slam.
+  3. Does it follow the man you meant, and does it ever feel like it's driving for you?
+  4. Do you last longer in it now, or do they still shoot you to bits on the way in? The gun, the walking speed and the armour weren't touched.
+  5. A slam nods the view down so you see it land. Good, or in the way?
+  6. The new sounds (the boot, the catch, the stop after a miss) were made by script. Too loud, too quiet?
+- **Not measured on the phone.** A slam puts at most one crater, one ring of dust and one burst man on the screen. If the first slam of a session stutters, say so.
+
+- Notes from the owner:
+- Follow-ups:

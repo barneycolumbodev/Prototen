@@ -1469,7 +1469,7 @@ func pop_weapon(by: Node, _force: bool = false) -> SnatchableWeapon:
 	var s_cfg: SnatchConfig = p.snatch_config if (p and p.snatch_config) else preload("res://data/player/snatch_default.tres")
 	var at: Vector3 = body.gun.global_position
 	var toward: Vector3 = Vector3.ZERO
-	if p:
+	if p and not p.piloting:  # a machine's pilot can't catch it: it'd only fly in his eye
 		var flat: Vector3 = p.global_position - at
 		flat.y = 0.0
 		if flat.length() > 0.25:

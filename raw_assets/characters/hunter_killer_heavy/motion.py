@@ -26,6 +26,12 @@ SIDES = ((1, ".L"), (-1, ".R"))
 GAITS = {"Walk": (84, 52, 0.95), "Sprint": (40, 12, 5.4)}
 # Seconds to the blow, seconds after it. hk12_ground.tres keeps the same times.
 SWINGS = {"Sweep": (0.72, 1.10), "Slam": (0.95, 1.20)}
+# The same two with a pilot behind them, over a full step (hk12.tres: metres, and
+# the shares of the wind-up it starts and ends at, and the boot lands at). The
+# feet are where a full step leaves them: the game blends in as much of it as
+# the chassis really went (HK12Ground.stride).
+SWINGS |= {name + "Drive": times for name, times in list(SWINGS.items())}
+STEP, STEP_FROM, STEP_TO, STEP_PLANT = 2.0, 0.32, 0.88, 0.90
 COLLAPSE = 1.4
 # Along the haft from the left hand to the right, and to the hammer head
 GRIP, HEAD = 0.60, 1.22
@@ -156,9 +162,44 @@ def brace(t):
     return Pose(root, pelvis, spine, legs, place, GRIP + (0.52 - GRIP) * smooth(t), shock=shock, look=0.3 * smooth(t))
 
 
+def travelled(u):
+    """Unscaled metres the chassis has gone, `u` of the wind-up in."""
+    return STEP / SCALE * smooth((u - STEP_FROM) / (STEP_TO - STEP_FROM))
+
+
+def footwork(legs, u):
+    """Both feet through a full step: the right leg drives, the left comes
+    through and lands ahead of the blow, the right drags up after it. `u`: shares
+    of the wind-up. A foot on the ground stays there while the chassis goes on."""
+    (front, _, yaw_f), (rear, _, yaw_r) = legs
+    gone = travelled(u)
+    off, down = 0.345, STEP_PLANT
+    v = min(1, max(0, (u - off) / (down - off)))
+    at = front.copy()
+    at.y += gone if u < off else travelled(off) * (1 - smooth(v)) + 0.10 * sin(pi * v) * (1 - v)
+    at.z += 0.17 * sin(pi * v) ** 0.9 if 0 < v < 1 else 0
+    at.x += 0.03 * sin(pi * v)
+    pitch = curve(v, (0, 0), (0.16, 0.55), (0.45, 0.20), (0.80, -0.26), (0.95, -0.16), (1, 0))
+    near = (at, pitch if 0 < v < 1 else 0, yaw_f)
+    # The driving leg lets go once it's straight, and its toe scrapes along
+    let_go, home, last = 0.53, 1.12, 0.26
+    at = rear.copy()
+    w = min(1, max(0, (u - let_go) / (home - let_go)))
+    at.y += gone if u < let_go else travelled(let_go) * (1 - smooth(w)) + last * smooth(w)
+    at.z += 0.085 * sin(pi * w) ** 0.8 if 0 < w < 1 else 0
+    push = curve(u, (0, 0), (0.30, 0.0), (let_go, 0.95), (0.80, 1.0), (home, 0.42), (1.45, 0.42), (1.7, 0.1))
+    # and steps back under it while the hammer is hauled home
+    w = min(1, max(0, (u - 1.66) / 0.36))
+    at.y -= last * smooth(w)
+    at.z += 0.07 * sin(pi * w) if 0 < w < 1 else 0
+    return near, (at, push * (1 - smooth((u - 1.66) / 0.2)), yaw_r)
+
+
 def swing(name, t):
-    """t in seconds from the start. Both feet stay where the walk left them."""
+    """t in seconds from the start. Both feet stay where the walk left them,
+    unless it's driven into (footwork)."""
     a = stride("Walk", 0)
+    driven = name.endswith("Drive")
     hit, after = SWINGS[name]
     end = hit + after
     settle = smooth(t / 0.2) * (1 - smooth((t - end + 0.25) / 0.25))
@@ -166,15 +207,18 @@ def swing(name, t):
     front, rear = legs
     home = seat(CARRY, a.root, a.spine)
     look = 0.0
-    if name == "Sweep":
+    # Weight down and forward over the near knee as it goes
+    u = t / hit
+    lunge = curve(u, (0, 0), (0.30, -0.25), (0.62, 0.85), (1, 1), (1.45, 0.7), (1.9, 0)) if driven else 0
+    if name.startswith("Sweep"):
         # Coil over the right leg, then the hips lead and the head follows
         coil = curve(t, (0, 0), (0.42, 0.92), (0.56, 1), (0.66, 0.35), (hit, -0.35), (hit + 0.22, -0.95), (hit + 0.42, -1), (end, 0))
         hips = curve(t, (0, 0), (0.38, 0.95), (0.52, 0.9), (0.64, -0.1), (hit, -0.65), (hit + 0.2, -1), (hit + 0.5, -0.9), (end, 0))
         deep = curve(t, (0, 0), (0.45, 0.8), (0.58, 1), (hit, 0.75), (hit + 0.3, 0.85), (end, 0))
         shock = curve(t, (0, 0), (hit - 0.02, 0), (hit + 0.06, 1), (hit + 0.17, -0.3), (hit + 0.32, 0), (end, 0))
-        root = a.root + V((-0.075 * hips, 0.09 * hips - 0.05 * deep, -0.085 * deep))
-        pelvis = a.pelvis + V((0.05 * deep, 0.03 * hips, -0.36 * hips))
-        spine = a.spine + V((0.17 * deep, 0.05 * coil, -0.80 * coil))
+        root = a.root + V((-0.075 * hips, 0.09 * hips - 0.05 * deep - 0.07 * lunge, -0.085 * deep - 0.055 * max(0, lunge)))
+        pelvis = a.pelvis + V((0.05 * deep + 0.07 * lunge, 0.03 * hips, -0.36 * hips))
+        spine = a.spine + V((0.17 * deep + 0.08 * lunge, 0.05 * coil, -0.80 * coil))
         rear = (rear[0], 0.46 * smooth((t - 0.52) / 0.2) * (1 - smooth((t - hit - 0.55) / 0.4)), rear[2] + 0.4 * max(0, -hips))
         q = lambda az, el: V((sin(az) * cos(el), -cos(az) * cos(el), sin(el)))
         blow = lambda az: V((cos(az), sin(az), 0))
@@ -185,9 +229,17 @@ def swing(name, t):
         past = haft((0.30, -0.42, 1.34), q(1.25, 0.10), blow(1.25))
         wrap = haft((0.42, -0.24, 1.46), q(1.95, 0.30), blow(1.95))
         across = haft((0.24, -0.58, 1.40), q(0.10, 0.75), (-0.2, -0.75, -0.6))
+        early, late = 0.62, 0.11
+        if driven:
+            # The face is 0.4 m ahead of the haft. It gets to dead ahead as the
+            # clock says, not before it, and comes round faster.
+            early, late = 0.60, 0.125
+            whip = haft((-0.16, -0.60, 1.42), q(-1.42, 0.06), blow(-1.42))
+            front_hit = haft((0.02, -0.56, 1.28), q(-0.30, -0.04), blow(-0.30))
+            past = haft((0.28, -0.46, 1.32), q(1.16, 0.08), blow(1.16))
         place = path(
             t,
-            (0, home, 0), (0.50, back, 0), (0.62, whip, 2.0), (hit, front_hit, 1), (hit + 0.11, past, 1),
+            (0, home, 0), (0.50, back, 0), (early, whip, 2.0), (hit, front_hit, 1), (hit + late, past, 1),
             (hit + 0.34, wrap, -2.2), (hit + 0.50, wrap, 0), (hit + 0.74, across, 0), (end, home, 0),
         )
         right = curve(t, (0, GRIP), (0.45, 0.50), (0.62, 0.42), (hit, 0.32), (hit + 0.2, 0.25), (hit + 0.52, 0.24), (hit + 0.78, 0.44), (end, GRIP))
@@ -197,7 +249,7 @@ def swing(name, t):
         rise = curve(t, (0, 0), (0.30, -0.45), (0.62, 0.9), (0.76, 1), (hit, 0), (end, 0))
         fall = curve(t, (0, 0), (0.78, 0), (hit, 0.92), (hit + 0.10, 1), (hit + 0.42, 0.98), (hit + 0.95, 0.15), (end, 0))
         shock = curve(t, (0, 0), (hit - 0.01, 0), (hit + 0.05, 1), (hit + 0.16, -0.35), (hit + 0.3, 0.12), (hit + 0.45, 0), (end, 0))
-        root = a.root + V((0, 0.07 * rise - 0.13 * fall, 0.045 * rise - 0.24 * fall))
+        root = a.root + V((0, 0.07 * rise - 0.13 * fall - 0.10 * lunge, 0.045 * rise - 0.24 * fall - 0.02 * max(0, lunge)))
         pelvis = a.pelvis + V((-0.07 * rise + 0.24 * fall, 0, -0.12 * rise + 0.10 * fall))
         spine = a.spine + V((-0.20 * rise + 0.72 * fall, 0, -0.42 * rise + 0.12 * fall))
         rear = (rear[0], 0.35 * max(0, rise) + 0.62 * fall, rear[2])
@@ -206,6 +258,10 @@ def swing(name, t):
         over = haft((-0.02, -0.76, 1.72), (-0.18, -0.60, 0.78), (0.05, -0.8, -0.6))
         # HEAD along this line lands on the floor 1.9 m ahead
         slam = haft((0.02, -0.76, 0.80), (-0.03, -0.935, -0.35), (0, 0.35, -0.935))
+        if driven:
+            # and 2.10 m ahead once enlarged, which is where the game puts it
+            slam = haft((0.02, -0.955, 0.80), (-0.03, -0.935, -0.35), (0, 0.35, -0.935))
+            over = haft((-0.02, -0.90, 1.72), (-0.18, -0.60, 0.78), (0.05, -0.8, -0.6))
         lifted = haft((0.16, -0.62, 1.12), (-0.45, -0.75, 0.30), (-0.2, -0.6, -0.8))
         place = path(
             t,
@@ -217,6 +273,8 @@ def swing(name, t):
         right = curve(t, (0, GRIP), (0.55, 0.62), (0.76, 0.60), (hit, 0.30), (hit + 0.42, 0.30), (end, GRIP))
         look = 0.35 * fall
         turn = -spine.z
+    if driven:
+        front, rear = footwork(a.legs, u)
     return Pose(root, pelvis, spine, [front, rear], place, right, head=turn, look=look, shock=shock)
 
 
@@ -414,7 +472,7 @@ def install(objects, joints, frames, grip, names=None, rig_name="Chassis"):
             bpy.data.objects.remove(pivot, do_unlink=True)
     rig.animation_data_create()
     worst = {}
-    for name in names or ("Collapse", "Slam", "Sweep", "Brace", "Sprint", "Walk"):
+    for name in names or ("Collapse", "SlamDrive", "SweepDrive", "Slam", "Sweep", "Brace", "Sprint", "Walk"):
         action = bpy.data.actions.new(name)
         action.use_fake_user = True
         rig.animation_data.action = action

@@ -8,6 +8,10 @@ const HEAVY_RIG := preload("res://src/ai/hk12/hk12.tscn")
 
 var heavy: HeavyConfig
 var arms: HK12Armament
+## The swing its pilot is in the middle of, or null. Nothing else swings it:
+## the machine's own blows are `_cut` and the ground's `stomp`.
+var blow: HammerBlow
+var _contact: HammerContact
 var belt := 0
 var _burst := 0
 var _next_round := 0.0
@@ -43,7 +47,7 @@ func _assemble() -> void:
 		_zone("Shin" + side, Vector3(x * 0.02, -0.26, -0.03), Vector3(0.32, 0.66, 0.38))
 	rig.footfall.connect(_tread)
 	for cue: StringName in [&"hk12_cannon_shot", &"hk12_spool", &"hk12_belt", &"hk12_swing", &"hk12_smash",
-			&"hk12_slam", &"hk09_order", &"hk09_ripcord"]:
+			&"hk12_slam", &"hk12_catch", &"hk12_plant", &"hk12_stop", &"hk09_order", &"hk09_ripcord"]:
 		Sfx.bank(cue)
 
 
@@ -83,15 +87,18 @@ func end_hack() -> void:
 
 
 func _begin() -> void:
+	# Whatever it was swinging is over, however this came about.
+	blow = HammerBlow.new(self, state == State.STOMP) if piloted and state in [State.CUT, State.STOMP] else null
+	_contact = HammerContact.new(self, blow) if blow else null
 	_burst = 0
 	arms.heat = 0.0
 	var body := rig as HK12
 	match state:
 		State.CUT:
-			body.strike(&"Sweep", config.windup)
+			body.strike(&"SweepDrive" if blow else &"Sweep", config.windup)
 			kit.sound(&"hk09_load", config.windup)
 		State.STOMP:
-			body.strike(&"Slam", ground.cfg.stomp_windup)
+			body.strike(&"SlamDrive" if blow else &"Slam", ground.cfg.stomp_windup)
 			kit.sound(&"hk09_load", ground.cfg.stomp_windup)
 		State.DEAD:
 			kit.power_off()
@@ -114,7 +121,37 @@ func _fall(delta: float) -> void:
 		get_tree().create_timer(9.0).timeout.connect(queue_free)
 
 
+func _heading(dir: Vector3, delta: float) -> float:
+	return blow.steer(dir, delta) if blow else super(dir, delta)
+
+
+func _maneuver(motion: Vector3, delta: float) -> Vector3:
+	return motion + blow.drive(delta) if blow else motion
+
+
+func _settle(delta: float) -> void:
+	if blow:
+		var gone := blow.travelled
+		blow.settle(delta)
+		(rig as HK12).tread(blow.travelled - gone, blow.share(), blow.clock / blow.windup, delta)
+		_contact.step()
+
+
+## The haft comes back into the pilot's hands.
+func struck() -> void:
+	if piloted and pilot.view is HK12PilotView:
+		(pilot.view as HK12PilotView).jolt()
+
+
+func _exit_tree() -> void:
+	blow = null
+	_contact = null
+	super()
+
+
 func _turn_rate() -> float:
+	if blow:
+		return blow.turn_rate()
 	var windup := config.windup if state == State.CUT else ground.cfg.stomp_windup
 	if state in [State.CUT, State.STOMP] and _time > windup * heavy.commit:
 		return 0.0
@@ -134,7 +171,7 @@ func _pick_blow(sight: bool, in_reach: bool, distance: float, rise: float, facin
 
 func _cut(delta: float) -> Vector3:
 	_ignite(config.windup, delta)
-	if _time >= config.windup and _time - delta < config.windup:
+	if not blow and _time >= config.windup and _time - delta < config.windup:
 		ground.cleave(self)
 	if _time >= config.windup + config.recovery:
 		_enter(State.SUPPORT)

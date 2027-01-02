@@ -1660,7 +1660,9 @@ func stump(segment: StringName) -> Transform3D:
 ## Blows the whole body apart: every limb and the head fly off (some in
 ## pieces), the torso bursts into ribs, spine, organs and meat, blood
 ## everywhere. `velocity`: the push of what did it.
-func burst(velocity: Vector3, track: BallisticHit = null) -> void:
+## `under`: something came down on him there, on the floor. Then it all goes out
+## flat, and none of it up.
+func burst(velocity: Vector3, track: BallisticHit = null, under: Vector3 = Vector3.INF) -> void:
 	if gibbed:
 		return
 	var centre: Vector3 = chest_position()
@@ -1670,10 +1672,14 @@ func burst(velocity: Vector3, track: BallisticHit = null) -> void:
 			continue
 		var out: Vector3 = (cut_point(seg) - centre).normalized()
 		var v: Vector3 = velocity * 0.6 + (out + Vector3.UP * 0.4).normalized() * speed * randf_range(0.6, 1.2)
+		if under.is_finite():
+			out = (cut_point(seg) - under).slide(Vector3.UP)
+			out = out.normalized() if out.length() > 0.05 else Vector3.RIGHT.rotated(Vector3.UP, randf() * TAU)
+			v = velocity + out * speed * randf_range(0.35, 0.75)
 		sever(seg, v, seg != &"head" and randf() < 0.25)
 	gibbed = true
 	if gun:
-		drop_gun(velocity * 0.4 + Vector3.UP * 3.0)
+		drop_gun(velocity * 0.4 + Vector3.UP * (1.2 if under.is_finite() else 3.0))
 	for h: HitboxPart in hitboxes.values():
 		h.collision_layer = 0
 	for pl: StaticBody3D in _plates:
@@ -1689,7 +1695,10 @@ func burst(velocity: Vector3, track: BallisticHit = null) -> void:
 	skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
 	set_physics_process(false)
 	_model.visible = false
-	Gore.burst_torso(centre, velocity, track)
+	if under.is_finite():
+		Gore.burst_torso(under + Vector3.UP * 0.3, Vector3.ZERO, track, 0.16)
+	else:
+		Gore.burst_torso(centre, velocity, track)
 
 
 # ------------------------------------------------------------------ split mesh

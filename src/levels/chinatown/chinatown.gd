@@ -518,6 +518,14 @@ func _start_game(survival_mode: bool = false) -> void:
 			isd.map = self
 			isd.shot = arg.trim_prefix("--demo=ironstave:")
 			add_child.call_deferred(isd)
+		if arg.begins_with("--demo=hammer:"):
+			spawns_on = false
+			var ham: HammerDemo = HammerDemo.new()
+			ham.map = self
+			ham.player = player
+			ham.folder = arg.trim_prefix("--demo=hammer:")
+			ham.process_mode = Node.PROCESS_MODE_ALWAYS
+			add_child.call_deferred(ham)
 		if arg == "--demo=clinch_glass":
 			spawns_on = false
 			var cg: ClinchDemo = ClinchDemo.new()

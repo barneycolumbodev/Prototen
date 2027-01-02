@@ -198,7 +198,7 @@ func frame(delta: float) -> void:
 	if robot.rig.mode == HK09.Mode.BRACE:
 		y -= 0.20 * sin(PI * clampf(robot.rig._elapsed, 0.0, 1.0))
 	var shake := sin(_clock * 84.0) * shock * 0.014 * Settings.motion_scale()
-	var angle := Vector3(_pitch + _kick * cfg.impact_pitch + shake, _yaw, _bank + shake * 0.6)
+	var angle := Vector3(_pitch + view.nod(_pitch) + _kick * cfg.impact_pitch + shake, _yaw, _bank + shake * 0.6)
 	robot.player.global_position = robot.global_position
 	_cam.global_transform = Transform3D(Basis.from_euler(angle), robot.global_position + Vector3.UP * y)
 	_cam.fov = lerpf(_cam.fov, _zoom(speed.length()), 1.0 if delta == 0 else 1.0 - exp(-_zoom_rate() * delta))

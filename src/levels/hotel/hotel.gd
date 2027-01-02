@@ -32,41 +32,58 @@ const PAPERED: String = "acgtfpS"
 const PAINTED: String = "sk"
 const PANELLED: String = "b"
 const DADO: float = 1.0
+const CARPETED: String = "Secgtf"
 
 
 func _enter_tree() -> void:
 	SurfaceLibrary.facing = wall_facing
+	SurfaceLibrary.laid = floor_laid
 
 
 func _exit_tree() -> void:
 	SurfaceLibrary.facing = Callable()
+	SurfaceLibrary.laid = Callable()
 
 
 ## The face of the wall at `at`, looking out along `normal` (a surface id).
 func wall_facing(at: Vector3, normal: Vector3) -> StringName:
-	if absf(normal.y) > 0.5 or not layout.has("cells"):
+	if absf(normal.y) > 0.5:
 		return &""
+	var up: bool = at.y > fnum(layout, "floor2", 4.5) - 0.3
+	var room: String = _room_at(at + normal * 0.4)
+	if room == "":
+		return &""
+	if room in PAINTED:
+		return &"drywall"
+	if room in PAPERED:
+		return &"wood" if at.y - (fnum(layout, "floor2", 4.5) if up else 0.0) < DADO and room != "S" else &"drywall"
+	return &"wood" if room in PANELLED else &""
+
+
+## What's on the floor at `at`.
+func floor_laid(at: Vector3) -> StringName:
+	var room: String = _room_at(at)
+	if room == "":
+		return &""
+	return &"carpet" if room in CARPETED else &"wood" if room in PANELLED else &""
+
+
+## The cell type at `p` on its storey (build.py, TYPES), or "" off the plan.
+func _room_at(p: Vector3) -> String:
+	if not layout.has("cells"):
+		return ""
 	var cells: Dictionary = layout["cells"]
-	var floor2: float = fnum(layout, "floor2", 4.5)
-	var up: bool = at.y > floor2 - 0.3
+	var up: bool = p.y > fnum(layout, "floor2", 4.5) - 0.3
 	var rows: Array = cells["l2" if up else "l1"]
 	var origin: Array = cells["origin"]
 	var x0: float = origin[0]
 	var y1: float = origin[1]
-	var p: Vector3 = at + normal * 0.4
 	var col: int = floori(p.x - x0)
 	var row: int = floori(y1 + p.z)
 	if row < 0 or row >= rows.size():
-		return &""
+		return ""
 	var line: String = rows[row]
-	if col < 0 or col >= line.length():
-		return &""
-	var room: String = line[col]
-	if room in PAINTED:
-		return &"drywall"
-	if room in PAPERED:
-		return &"wood" if at.y - (floor2 if up else 0.0) < DADO and room != "S" else &"drywall"
-	return &"wood" if room in PANELLED else &""
+	return line[col] if col >= 0 and col < line.length() else ""
 
 
 func layout_path() -> String:

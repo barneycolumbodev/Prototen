@@ -926,7 +926,8 @@ func burst_head(at: Vector3, velocity: Vector3) -> void:
 
 ## A torso blown apart: ribs, spine, pelvis, organs, gut and meat flung out,
 ## blood thrown all round (it lands on everything near), a pool where it stood.
-func burst_torso(at: Vector3, velocity: Vector3, track: BallisticHit = null) -> void:
+## `rise`: how much of it goes up, of what usually does.
+func burst_torso(at: Vector3, velocity: Vector3, track: BallisticHit = null, rise: float = 1.0) -> void:
 	if not is_on():
 		return
 	bursts += 1
@@ -942,7 +943,7 @@ func burst_torso(at: Vector3, velocity: Vector3, track: BallisticHit = null) -> 
 			var m: Mesh = gib_piece(TORSO_GIBS[i])
 			if m == null:
 				continue
-			var out: Vector3 = Vector3(_rng.randf_range(-1, 1), _rng.randf_range(0.1, 1.0), _rng.randf_range(-1, 1)).normalized()
+			var out: Vector3 = Vector3(_rng.randf_range(-1, 1), _rng.randf_range(0.1, 1.0) * rise, _rng.randf_range(-1, 1)).normalized()
 			var v: Vector3 = push * 0.5 + out * config.gib_speed * _rng.randf_range(0.5, 1.2)
 			var at_i: Vector3 = at + out * 0.12 + Vector3.DOWN * 0.1 * float(i % 3)
 			var spin := _spin(14.0)
@@ -956,7 +957,7 @@ func burst_torso(at: Vector3, velocity: Vector3, track: BallisticHit = null) -> 
 				spin = axis * 19.0 + spin * 0.35
 			throw_gib(m, Transform3D(Basis.from_euler(Vector3(_rng.randf() * TAU, _rng.randf() * TAU, _rng.randf() * TAU)), at_i),
 					v, spin, _gib_radius(m), _gib_mat)
-		burst_chunks(at, push.normalized() + Vector3.UP * 0.4, 4, config.gib_speed)
+		burst_chunks(at, push.normalized() + Vector3.UP * 0.4, 4, config.gib_speed * lerpf(0.5, 1.0, rise))
 	var most: bool = is_maximum()
 	var k: float = _amount() * (config.splatter * 0.75 * drops.crowding() if most else 1.0)
 	var floor_y: float = _floor_y(at)
@@ -964,8 +965,8 @@ func burst_torso(at: Vector3, velocity: Vector3, track: BallisticHit = null) -> 
 	var turn: float = _rng.randf() * TAU
 	for i: int in 3:
 		var a: float = turn + TAU * float(i) / 3.0
-		var d: Vector3 = Vector3(cos(a), _rng.randf_range(0.3, 0.9), sin(a)).normalized()
-		drops.cone(at, d, roundi(26.0 * k), 2.0, 9.5, 55.0, 0.008, 0.026, 0.7, 5 if not most else 9, push * 0.4, floor_y)
+		var d: Vector3 = Vector3(cos(a), _rng.randf_range(0.3, 0.9) * rise, sin(a)).normalized()
+		drops.cone(at, d, roundi(26.0 * k), 2.0, 9.5, 20.0 + 35.0 * rise, 0.008, 0.026, 0.7, 5 if not most else 9, push * 0.4, floor_y)
 		# A gout each way: the big stains on the walls and floor round it.
 		drops.emit(at, d * _rng.randf_range(5.0, 8.0) + push * 0.4, 0.034, 0.35, true, floor_y, BloodDrops.MAX_FLIGHT,
 				_rng.randf_range(0.4, 0.65) * (1.7 if most else 1.0))
@@ -973,7 +974,7 @@ func burst_torso(at: Vector3, velocity: Vector3, track: BallisticHit = null) -> 
 			bursts_fx.emit(drops.clock + 0.03 * float(i), at, d, 1.15, 0.42, 0.07, i > 0)
 	mist(at, Vector3.UP, 2.4)
 	_tick_gouts = 0
-	_throw_gouts(at, Vector3.UP, 7, 80.0, 3.0, 7.5, 1.25, floor_y, push * 0.4)
+	_throw_gouts(at, Vector3.UP, 7, 80.0, 3.0 * rise, 7.5 * rise, 1.25, floor_y, push * 0.4)
 	pool_under(at, 0.8 if not most else 1.3)
 
 

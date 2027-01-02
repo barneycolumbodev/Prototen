@@ -242,6 +242,13 @@ func _ready() -> void:
 			pilot_demo.folder = arg.trim_prefix("--demo=pilot:")
 			pilot_demo.process_mode = Node.PROCESS_MODE_ALWAYS
 			add_child(pilot_demo)
+		elif arg.begins_with("--demo=hammer:"):
+			var hammer_demo := HammerDemo.new()
+			hammer_demo.map = self
+			hammer_demo.player = player
+			hammer_demo.folder = arg.trim_prefix("--demo=hammer:")
+			hammer_demo.process_mode = Node.PROCESS_MODE_ALWAYS
+			add_child(hammer_demo)
 		elif arg.begins_with("--demo=bolter:"):
 			var bd: BolterDemo = BolterDemo.new()
 			bd.room = self

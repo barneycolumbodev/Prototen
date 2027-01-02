@@ -1268,6 +1268,7 @@ Before this a launched man was one capsule with an animation on it, turned by ha
   - **Glass** (`GlassPanes.pane_ahead`): he goes out through a window or over a balustrade only if that's where he's going. The wall or the column next to it still stops him; before 2026-12-27 a window within reach burst and let him fly through the wall beside it.
   - Where: plaster is all through the Golden Dragon (papered and painted rooms, over the panelling) and Deep Water's houses. Chinatown is mostly brick, wood and tin, Red Teak wood.
   - Drawn as one batch of flat pieces with depth in the shader (`wall_dent.gdshader`), 28 at most, oldest out first; shapes from `raw_assets/gore/build_dents.py`. Sounds: `slam_{brick,plaster,wood,metal}`, `raw_assets/audio/build_slam_sfx.py`, layered from sounds already in the project, no paid calls.
+- **Floors keep one too** (2027-01-02, the HK-12's slam, §8.8k). Stone breaks in a pit about 2.5 m wide (`WallCraters.ground`), boards split and sheet metal dishes (`WallDents.stamp_floor`, the wall marks laid flat and bigger). **Carpet doesn't crack:** the map says what's laid over its concrete (`SurfaceLibrary.laid`; the hotel's corridors and bar, `HotelMap.floor_laid`) the way it already said what its walls are faced with. Earth only gives up its dust.
 - **Man into men.** A man who's hit takes his share of the speed by weight and turns by where he was hit: high, he goes over backwards; low, his feet go from under him; off to one side, he spins. An arm or a boot only shoves him. The flyer loses what they took and goes on into the next. From 9 m/s it kills.
 - **Budget.** At most 5 living men tumbling at once (one more falls the old way) and 3 dead ragdolls, 5 for a moment while they're still flying. **Not measured on the phone yet.**
 - **Evidence:** `tests/scene/test_clinch.gd` (a wall in reach is a smash; plaster keeps the mark, concrete doesn't; a fresh man is broken and executable after concrete; slung at two men, both go down), `test_dropkick.gd`, `test_island.gd` (thrown through a shut door; a wall beside a window stops him), `test_hotel.gd` (papered walls give, marble doesn't; through the balustrade and over). In a loop of 112 smashes into plaster, 112 left a hole. Filmstrips: `-- --demo=tumble:<name>` in the test room (`src/core/debug/tumble_demo.gd`). [The wall smash](previews/throw_smash.jpg), [into a group](previews/throw_pack.jpg), [the kick into four](previews/tumble_group.jpg).
@@ -1949,6 +1950,8 @@ Every piloted machine now gets the gun's aim assist (slowdown near a man, a slig
 
 **Survival.** Look for the key from wave 4, particularly on the Handler track. Wave 6 introduces the ground chassis, wave 7 the turbine frame. They share one slot, ground on even waves and flight on odd ones. A map needs a concealed spawn with enough overhead clearance.
 
+**The HK-12's hammer in your hands** (2027-01-02) is its own thing now: it steps into the blow, follows the man you pressed it for and throws him where you aimed. On the pad it's still RB or R3 for the sweep and LT for the slam. All of it is in §8.8k. Like the rest of the piloting it is Mk II and III only.
+
 Both operators use the same [spring drive](../src/ai/hk09/ground.gd), [lift frame](../src/ai/hk09/flight.gd), armature, cover checks and damage rules. Only the pilot skips the charge: a machine under its own control still charges for 1.4 s with the coil whine as your warning, then waits 2.2 s. The faster guns are a pilot's only (Mk II and III; `pilot_cycle` in `hk09.tres`, `pilot_reload` in `hk09f.tres`): a hostile machine, or one a Mk I turns loose, keeps its own timing, and whatever is left of a reload when you take over or let go is the same share of the new one. The HK-12's autocannon already fires a belt at a time and is unchanged. While you pilot, the gun arm stays up on your aim and the view no longer zooms or slows as you pull the trigger. Tune the two drives in `data/enemies/hk09_ground.tres` and `data/enemies/hk09f.tres`, the scanner in `data/enemies/hk09.tres`, and radio marks in `tools/run/gen_pool.py`. The instrument lettering is built by `raw_assets/ui/hk09/build.py`.
 
 ### 8.8k HK-12 heavy destroyer
@@ -1968,9 +1971,34 @@ A siege unit. The baseline's mind drives it: it calls the squad in, walks its gu
 - **Charge.** 5.4 m/s, half the HK-09's sprint, and it can't turn well. Its footsteps shake the view inside 13 m.
 - **Durability.** 2,600 HP (1,900 before 2026-12-31; owner: "a little bit more health") behind the same armour (21% of incoming damage; the scanner 70%): 2.6 times the HK-09, and the hardest of the four machines to wear down, the Mark 50 included. A dropkick only staggers it from a body of 140 kg and 1.5 usable strength. The rescue chance is 35%. It goes down on one knee behind the hammer, shut down or dead.
 
+**The hammer with you at the controls** (owner, 2027-01-02: "the overall low movement speed makes them die rapidly when under player control ... adding some speed, dynamism, tracking ... to the hammer is meant to address this and make the devastation the playable heavy can rend match its badass design"; the plan: [`heavy hammer plan 2027.md`](../heavy%20hammer%20plan%202027.md)).
+
+[Watch it, with sound](previews/hk12_hammer.mp4) · [Frame by frame](previews/hk12_hammer.jpg)
+
+| | Hostile, or on a Mk I link | You (Mk II, III) |
+| --- | --- | --- |
+| **Sweep**, RB or R3 | 2.45 m, standing still | Steps up to 2.0 m first: **4.45 m** |
+| **Slam**, LT | Lands 2.1 m ahead, shakes 3.6 m round it | Lands up to **4.1 m** ahead, same 3.6 m |
+| Turns with its man | 62% of the wind-up | 70%, and up to 18° further than you're facing |
+| What a clean sweep gives him | 15 m/s | 20 m/s, 3 m/s of it up, along the arc |
+| Blow, recovery, damage | 0.72 s, 1.10 s, 105 · 0.95 s, 1.20 s, 120, ready again after 6.5 s | The same |
+
+- **It picks one man at the press and never another** (`HammerBlow`). The one under the sight, or else the nearest to it within 16°. It needs a clear way to him and floor to step on. The hull comes round to him by itself; **your sight is never touched**, so you can already be looking at the next one. Look more than 25° away, pull back, or let him get behind something, and it lets go and brakes.
+- **At 70% it's committed**: a mechanical catch tells you (0.50 s into a sweep, 0.67 s into a slam). From there he can still get out of the way, and then you've missed.
+- **The step is only as long as it has to be**: it leaves 2.1 m between you, so at 1.5 m it stays planted and at 4.0 m it goes 1.9. Nobody there: 0.8 m if you hold forward, none if you don't. It stops for walls, people and drops of more than 0.55 m, and it isn't a ram. Coming out of a run it doesn't stop dead: what it was doing already counts against the 2.0 m.
+- **A sweep clears a lane** (`HammerContact`). People are hit in the order the head gets to them, each once, shoulders first. What happens next is up to the room: through the window, into the plaster, along the brick, off the quay, into the man behind. Glass, thin walls, doors and loose things give way to the head; a pillar stops it, and whoever is past the pillar is safe. A man lying down is under it.
+- **A slam makes a hole.** The one man within 0.55 m of where it lands goes **down** with it; everybody else in 3.6 m goes up. Jump it, or get behind something solid. It works on a man lying down. Over no floor there's no shock; into a wall, it's only what's on your side of it.
+- **Nothing is made to die for show.** Damage is settled first, then the look of it follows. Maximum: a slam that killed the man under it, on a hard floor, leaves only pieces, thrown out low. Standard: a splash, a streak, a stain. Off: dust, sparks and a limp body. Swept bodies stay whole.
+- **The feel.** Boot, steel, room: three sounds in that order, the last one from whatever it hit. 35 ms of stop on a clean sweep, 50 ms on a direct slam, once a swing, none on a miss. The seat nods down with a slam so you see it land (less with camera motion reduced, not at all with it off).
+- **No hull and no link time for a kill.** That stays the Ravager's.
+
+The step has its own clips, `SweepDrive` and `SlamDrive`: a push off the back leg, the front boot down just before the head. `HK12.tread` takes as much of the clip's step as the chassis really went, so a blocked half-step doesn't skate. Tuning: the *Piloted hammer* groups in `data/enemies/hk12.tres`. Tests: `tests/scene/test_hk12_hammer.gd`. Filmstrips and films: `--demo=hammer:<folder>[:cases]` in the range, or on a map for the cases that need a real room (`src/core/debug/hammer_demo.gd`).
+
+Seen only from outside, which no player is: with a wall within arm's reach in front, a slam's head passes through it on its way to the foot of it. Nobody behind that wall is hurt.
+
 **Rare.** In Sandbox about one machine in six after the first is the heavy (`heavy_chance` in the maps' `*_spawns.tres`), never two in a row. In Survival it debuts on wave 13, then turns up in roughly 2 to 11% of waves, and never in a wave with another machine. In the Range it replaces the HK-09 every seventh wave.
 
-**Taking it over.** The RK-8 works on it. RT holds the trigger down through a 24-round belt, then 2.2 s to feed the next (the gauge is the belt); RB sweeps; LT slams; L3 charges.
+**Taking it over.** The RK-8 works on it. RT holds the trigger down through a 24-round belt, then 2.2 s to feed the next (the gauge is the belt); RB or R3 sweeps; LT slams; L3 charges.
 
 It is `HeavyDestroyer` (`src/ai/hk12/`) on top of `HunterKiller`: its own rig, armament and ground drive, the same orders, squad, rescue and requisition code. The hammer blows are whole-body clips from `raw_assets/characters/hunter_killer_heavy/motion.py`, played so the head lands when the wind-up ends. Tune it in `data/enemies/hk12.tres`, `hk12_ground.tres` and `weapons/autocannon_20mm.tres`. Tests: `tests/scene/test_hk12.gd`.
 
