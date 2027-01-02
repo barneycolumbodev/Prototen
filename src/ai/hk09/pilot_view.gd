@@ -109,11 +109,17 @@ func frame(delta: float, look: Vector2, aim: Vector3) -> void:
 
 
 ## The hull's own pose as it looks with the head facing front, carried round
-## with the view (`lift` in its axes). For anything an animation moves.
-func carried(lift := Vector3.ZERO) -> Transform3D:
+## with the view (`lift` in its axes). For anything an animation moves. `off`
+## and `up`: how far round and above the view to show it, radians.
+func carried(lift := Vector3.ZERO, off := 0.0, up := 0.0) -> Transform3D:
 	var seat := Transform3D(Basis(Vector3.UP, robot.rotation.y + PI),
 			robot.global_position + Vector3.UP * robot.config.scanner_height)
-	return _cam.global_transform * Transform3D(Basis.IDENTITY, lift) * seat.affine_inverse()
+	return _cam.global_transform * Transform3D(Basis(Vector3.RIGHT, up) * Basis(Vector3.UP, off), lift) * seat.affine_inverse()
+
+
+## How far the scanner looks away from the sight, radians, while it's at `pitch`.
+func nod(_pitch: float) -> float:
+	return 0.0
 
 
 ## A mount fixed to the view, dragging a little behind every move.

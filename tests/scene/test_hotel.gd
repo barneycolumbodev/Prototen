@@ -180,6 +180,10 @@ func test_the_papered_walls_give_and_the_marble_doesnt() -> void:
 	gut.p("soft %d hard %d" % [soft, hard])
 	assert_gt(soft, 8, "walls a head goes into")
 	assert_gt(hard, 8, "and walls it doesn't")
+	# Underfoot: carpet in the corridors, boards in the bar, marble in the lobby.
+	assert_eq(map.floor_laid(Vector3(-35.5, 0, -18.5)), &"carpet")
+	assert_eq(map.floor_laid(Vector3(-27.5, 0, -8.5)), &"wood")
+	assert_eq(map.floor_laid(Vector3(0.5, 0, 0.5)), &"")
 
 
 func test_a_man_thrown_at_the_balustrade_goes_through_the_glass_and_over() -> void:

@@ -34,6 +34,9 @@ func get_material(id: StringName) -> SurfaceMaterial:
 ## walls: masonry to a bullet, silk on plaster to a man's head). The map being
 ## played sets this: (point, normal) -> StringName, &"" where nothing differs.
 static var facing: Callable = Callable()
+## And what's laid over a floor that is concrete to a bullet:
+## (point) -> StringName, &"carpet", &"wood", or &"" for bare.
+static var laid: Callable = Callable()
 
 
 ## What a body meets at `at`: the wall's face if the map knows it.
